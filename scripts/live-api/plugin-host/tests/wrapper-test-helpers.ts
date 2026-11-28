@@ -1,5 +1,5 @@
 // Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) 2026 Adam Murray, joyshmitz
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
@@ -34,6 +34,10 @@ export interface Rig {
   nameRow: { text: string | null; hidden: number | null };
   /** LiveAPI objects made with a callback, to observe a property */
   observers: { callback: unknown; path: unknown; api: { property: unknown } }[];
+  /** Whether vst~ takes a restored state (off: the plug-in ignores it) */
+  restores: { take: boolean };
+  /** What the wrapper posted to the Max console */
+  posts: string[];
 }
 
 /**
@@ -59,6 +63,8 @@ export function loadWrapper(
     message: (...args: unknown[]) => sent.push([name, ...args]),
   });
   const observers: Rig["observers"] = [];
+  const restores = { take: true };
+  const posts: string[] = [];
   let cancels = 0;
   let lastParsed = "";
 
@@ -112,25 +118,8 @@ export function loadWrapper(
     Task,
     Dict,
     MaxobjListener: class {},
-    LiveAPI: class {
-      id = "1";
-      property: unknown;
-      constructor(callback?: unknown, path?: unknown) {
-        if (typeof callback === "function") {
-          observers.push({ callback, path, api: this });
-        }
-      }
-
-      getcount = () => 0;
-      get = () => {
-        if (device.name == null) {
-          throw new Error("not ready");
-        }
-
-        return [device.name];
-      };
-    },
-    post: () => {},
+    LiveAPI: liveApiStub(device, observers),
+    post: (text: string) => posts.push(text),
     outlet,
     patcher: {
       getnamed: (name: string) =>
@@ -142,12 +131,20 @@ export function loadWrapper(
             : name.startsWith("knob")
               ? recorder(name)
               : undefined),
-      newdefault: () => ({ message: () => {} }),
+      newdefault: () => ({
+        message: (name: string) => {
+          if (name === "dictionary" && restores.take) {
+            mirror.state = lastParsed;
+          }
+        },
+      }),
       remove: () => {},
     },
   });
 
   vm.runInContext(wrapperCode, context);
+  // As after the Set has loaded; a test of the load itself sets it back.
+  vm.runInContext("adopted = true;", context);
 
   return {
     run: (code) => vm.runInContext(code, context),
@@ -162,5 +159,37 @@ export function loadWrapper(
     device,
     nameRow,
     observers,
+    restores,
+    posts,
+  };
+}
+
+/**
+ * A LiveAPI that reads the device's name and records observers.
+ * @param device - The Live device's name (null: unreadable)
+ * @param observers - Where LiveAPI objects made with a callback go
+ * @returns The LiveAPI class
+ */
+function liveApiStub(
+  device: Rig["device"],
+  observers: Rig["observers"],
+): new (callback?: unknown, path?: unknown) => object {
+  return class {
+    id = "1";
+    property: unknown;
+    constructor(callback?: unknown, path?: unknown) {
+      if (typeof callback === "function") {
+        observers.push({ callback, path, api: this });
+      }
+    }
+
+    getcount = () => 0;
+    get = () => {
+      if (device.name == null) {
+        throw new Error("not ready");
+      }
+
+      return [device.name];
+    };
   };
 }

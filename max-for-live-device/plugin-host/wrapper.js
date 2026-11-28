@@ -1,5 +1,5 @@
 // Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) 2026 Adam Murray, joyshmitz
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
@@ -51,6 +51,10 @@ function request(id, json) {
 
   try {
     const before = WRITE_OPS.has(req.op) ? readState() : null;
+
+    // The plug-in held its stored state before this change: the restore took
+    // (maybe late), so this request saves as usual.
+    if (before != null) noteStoredHeld(before);
     const result = handle(req);
 
     if (req.op === "load") {
@@ -60,7 +64,7 @@ function request(id, json) {
       settleThenFinish(id, result);
     } else if (before != null) {
       deferred = true;
-      changeThenFinish(id, result, before);
+      changeThenFinish(id, result, before, req);
     } else if (isRead(req, result)) {
       reply(id, { success: true, ...result });
     } else {
@@ -76,8 +80,10 @@ function request(id, json) {
 
 // Inside the request, so the tool call's own undo step covers the write.
 // A failed write must not fail the request: say so in the reply instead.
-function finish(id, result) {
-  const stateError = saveState("request");
+// sent: the request sent the plug-in a change, which makes it an edit (see
+// isEdit).
+function finish(id, result, sent = false) {
+  const stateError = saveState("request", sent);
 
   reply(id, {
     success: true,
@@ -96,17 +102,24 @@ function settleThenFinish(id, result) {
   const started = Date.now();
   let previous = readState();
 
-  finishWhen(SETTLE_INTERVAL_MS, id, result, () => {
-    const current = readState();
+  finishWhen(
+    SETTLE_INTERVAL_MS,
+    id,
+    result,
+    () => {
+      const current = readState();
 
-    if (current !== previous && Date.now() - started < SETTLE_MAX_MS) {
-      previous = current;
+      if (current !== previous && Date.now() - started < SETTLE_MAX_MS) {
+        previous = current;
 
-      return false;
-    }
+        return false;
+      }
 
-    return true;
-  });
+      return true;
+    },
+    // A load is an edit: saved even over a restore Live made meanwhile.
+    () => finish(id, result, true),
+  );
 }
 
 // Ops that change nothing. They never save: a write would add an undo step to
@@ -122,11 +135,12 @@ function isRead(req, result) {
 // Saving before that leaves the write to the 2 s poll, and a duplicate or Set
 // save right after the call loses it. So wait for the change, at most
 // CHANGE_MAX_MS (a write that changes nothing waits that long).
-const WRITE_OPS = new Set(["set", "write"]);
+// raw too: it can change the plug-in (a program change).
+const WRITE_OPS = new Set(["set", "write", "raw"]);
 const CHANGE_INTERVAL_MS = 5;
 const CHANGE_MAX_MS = 250;
 
-function changeThenFinish(id, result, before) {
+function changeThenFinish(id, result, before, req) {
   const started = Date.now();
 
   finishWhen(
@@ -134,19 +148,42 @@ function changeThenFinish(id, result, before) {
     id,
     result,
     () => readState() !== before || Date.now() - started >= CHANGE_MAX_MS,
+    () => finish(id, result, sentChange(req, result, before, started)),
+  );
+}
+
+// Whether a write request sent the plug-in a change, which makes it an edit.
+// A refused write isn't one: saving it would write the plug-in's defaults over
+// an untaken restore. set and write go by the result, not the state: a
+// plug-in can apply a write after CHANGE_MAX_MS, and slots can move the state
+// meanwhile. raw can't say (it can be a read, like "get"), so the state must
+// have changed with no slot writing since it was sent. While a restore is
+// unconfirmed, a raw change that shows only later waits for the next edit.
+function sentChange(req, result, before, sentAt) {
+  if (req.op === "write") return result.params.some((entry) => entry.ok);
+  if (req.op === "set") return result.params.length > 0;
+
+  return (
+    result.sent?.length > 0 && readState() !== before && slotWriteAt < sentAt
   );
 }
 
 // Every intervalMs, ask done(); once it says yes, save and reply. busy stays
 // up until then.
-function finishWhen(intervalMs, id, result, done) {
+function finishWhen(
+  intervalMs,
+  id,
+  result,
+  done,
+  save = () => finish(id, result),
+) {
   const task = new Task(function () {
     if (!done()) return;
 
     task.cancel();
 
     try {
-      finish(id, result);
+      save();
     } catch (error) {
       reply(id, { success: false, error: String(error?.message ?? error) });
     } finally {
@@ -192,6 +229,10 @@ function pval(index, value, ...display) {
     }
 
     slotEditAt = Date.now();
+    slotEdited = true;
+    markEdited(true);
+
+    return;
   }
 
   // Anything else is an edit in the plug-in's own window.
@@ -283,6 +324,16 @@ function load({ format, file, path, sub, name, siblings, ids, synth }) {
 
   state.plugin = null;
   state.names = [];
+  // A load replaces the stored state on purpose, even one that failed: a
+  // pending restore check would restore the old plug-in over it.
+  restoreCheck = null;
+  restoreFailed = false;
+  restoreCheckTask.cancel();
+  restoreSoon.cancel();
+  // Nor may the Set's first restore, if it hasn't run yet, and adoptStored
+  // mustn't take the new plug-in's state as saved before the load saves it.
+  restoreTried = true;
+  storedReplaced = true;
 
   let result = null;
   let problem = null;
@@ -296,6 +347,9 @@ function load({ format, file, path, sub, name, siblings, ids, synth }) {
 
   if (problem) {
     outlet(0, "unplug");
+    // An empty vst~ has nothing to store: with lastSaved null, no save
+    // writes it over the stored state.
+    lastSaved = null;
     state.names = [];
     state.info = {};
     showName(null);
@@ -303,6 +357,10 @@ function load({ format, file, path, sub, name, siblings, ids, synth }) {
   }
 
   state.plugin = label;
+  // Compare the new state with what's stored, not with the last one seen:
+  // after an ignored restore that's the same plug-in's defaults, so a reload
+  // of it would save nothing and leave the old state stored.
+  lastSaved = null;
   nameDevice(label);
   saveName(label, {
     format: Object.keys(FORMATS).find((key) => FORMATS[key] === kind),
@@ -588,6 +646,14 @@ const POLL_MS = 2000;
 let savedAt = 0; // when lastSaved was last written or adopted
 let lastSaved = null; // the state string we last wrote or found stored
 let edited = false;
+// The edit in debounce: when a window change to a param no slot drives, or a
+// knob turn, last came (0: none), and whether a slot's param changed in the
+// window too (slotEditAt says when).
+let editAt = 0;
+let slotEdited = false;
+// Until adoptStored() runs, the Set's restore may not have: a quiet save then
+// would write the plug-in's defaults over the stored state.
+let adopted = false;
 const editTask = new Task(flushEdit);
 const initTask = new Task(adoptStored);
 const pollTask = new Task(pollState);
@@ -605,8 +671,11 @@ initTask.schedule(1500);
 
 function adoptStored() {
   watchStored();
-  if (lastSaved == null) restoreStored();
-  if (lastSaved == null && storedState() != null) lastSaved = stateOf();
+  if (lastSaved == null && !restoreTried) restoreStored();
+  if (lastSaved == null && !storedReplaced && storedState() != null) {
+    lastSaved = stateOf();
+  }
+  adopted = true;
 
   slotsReady = true;
   slotCache = null;
@@ -642,6 +711,7 @@ function loadbang() {
 // Never before the restore has had its chance: where vst~ brings the plug-in
 // back itself (macOS), this must do nothing.
 let restoreTried = false;
+let storedReplaced = false; // a load replaced the Set's stored state
 const restoreSoon = new Task(() => restoreStored());
 const replugCheck = new Task(() => {
   // A tick later: a state restored in the tick the plug-in loads is lost.
@@ -688,23 +758,57 @@ function watchStored() {
 }
 
 function onStoredChange() {
-  // Our own write: the plug-in already has it.
-  if (lastSaved != null && storedState() === lastSaved) return;
+  const stored = storedState();
 
+  // Live put a state in vststate (load, duplicate, undo, redo): a check or
+  // failed restore of the state that was there no longer counts.
+  restoreFailed = false;
+  if (restoreCheck != null && restoreCheck.stored !== stored) {
+    restoreCheck = null;
+    restoreCheckTask.cancel();
+  }
+  // Our own write: the plug-in already has it. Not "equals lastSaved": after
+  // an undo the plug-in can hold B while lastSaved is still A, and a redo of A
+  // then went unrestored, so the next edit wrote B over A.
+  const own = ownWrite;
+
+  ownWrite = null;
+  if (own != null && stored === own) return;
+
+  // lastSaved names the state Live just replaced: compare the next save with
+  // the stored one instead, or a request that brings that state back isn't
+  // saved. Not when vststate is now empty (an undo of the first save): with
+  // nothing stored to compare with, the poll would write the state back.
+  if (stored != null) lastSaved = null;
   restoreStored();
 }
 
 function restoreStored() {
+  const stored = storedState();
+
+  if (stored == null) return;
+  // The plug-in holds it already: the restore has had its chance.
+  // (And it's saved: a window edit made before adoptStored is then saved
+  // as a change, not adopted.)
+  if (stored === readState()) {
+    restoreTried = true;
+    confirmRestore(stored);
+    // No restore ran, so nothing rewrites it: saved even before adoptStored.
+    lastSaved = stored;
+
+    return;
+  }
+
+  // From now on, even while the restore waits for a restorer: a save in that
+  // tick would write over the state Live just put in vststate.
+  expectRestore(stored);
+
   // Used up this tick: come back when the next one is made.
   if (restorer == null) {
     restoreSoon.schedule(0);
 
     return;
   }
-
-  const stored = storedState();
-
-  if (stored == null || stored === readState()) return;
 
   const dict = new Dict();
 
@@ -714,12 +818,216 @@ function restoreStored() {
   busy++;
   try {
     restoreInto(dict.name);
+    // Not into an empty vst~: replugCheck loads the plug-in and restores again.
+    if (restoreCheck != null && loadedPlugin() != null) restoreCheck.ran = true;
+    // Most plug-ins take the state in the call. Check now, before slots, an
+    // edit or Vital's own rewrite can change it.
+    const held = readState();
+
+    if (restoreCheck != null && holdsStored(held, restoreCheck)) {
+      confirmRestore(held);
+    }
   } finally {
     busy--;
     restoredAt = Date.now();
     restoreTried = true;
     replugCheck.schedule(0);
   }
+}
+
+// A plug-in can ignore a restore (too early in a Set load, or it just does)
+// and keep its defaults. The next save would then write those defaults over
+// the stored state for good. So for RESTORE_SETTLE_MS after a restore, check
+// that the plug-in's blob reaches the stored one; if it never does, restore
+// again (RESTORE_TRIES in all), then keep the stored state: no automatic save
+// writes over it until the plug-in is seen holding it after all, Live restores
+// again (reopen, duplicate, undo, redo), a plug-in is loaded, or an edit is
+// saved (see isEdit).
+// Two tests that look right and aren't:
+// - "the blob moved off its defaults": the plug-in's echo of the restore or a
+//   settle-window edit moves it too, so an ignored restore would pass.
+// - "pluginsaveduniqueid matches": it names the plug-in, not its state, so the
+//   defaults match too (and the same id after an edit blocked every save).
+// The blob is sampled from 50 ms, doubling, not read once: Vital rewrites its
+// blob about a second after a restore, so it matches only early.
+// Each try waits twice as long as the last (3, 6, then 12 s), for a big Set
+// that keeps Live busy while it loads, and samples at least 3 times however
+// late its Tasks run.
+const RESTORE_TRIES = 3;
+const RESTORE_SAMPLE_MS = 50;
+const RESTORE_MIN_SAMPLES = 3;
+const RESTORE_PENDING =
+  "not saved: the plug-in hasn't taken its saved state yet, so that state is " +
+  "kept. Try again in a few seconds.";
+// {stored, blob, tries, ran, started, wait, samples, touched}: a restore not
+// confirmed yet. ran: the restore reached a loaded plug-in (it can wait a tick
+// for a restorer or for replugCheck). touched: a window edit that wasn't
+// saved changed the plug-in meanwhile, so a retry would undo it.
+let restoreCheck = null;
+let restoreFailed = false;
+let ownWrite = null; // the state this script last wrote to vststate
+const restoreCheckTask = new Task(checkRestore);
+
+function expectRestore(stored) {
+  // A retry keeps its check.
+  if (restoreCheck?.stored !== stored) {
+    restoreCheck = {
+      stored,
+      blob: snapshotOf(stored)?.blob ?? null,
+      tries: 1,
+      ran: false,
+      touched: false,
+    };
+  }
+
+  restoreFailed = false;
+  sampleRestore(restoreCheck);
+}
+
+function sampleRestore(check) {
+  check.started = Date.now();
+  check.wait = RESTORE_SAMPLE_MS;
+  check.samples = 0;
+  restoreCheckTask.cancel();
+  restoreCheckTask.schedule(RESTORE_SAMPLE_MS);
+}
+
+function checkRestore() {
+  const check = restoreCheck;
+
+  if (check == null) return;
+
+  const now = readState();
+
+  if (holdsStored(now, check)) {
+    confirmRestore(now);
+
+    return;
+  }
+
+  const span = RESTORE_SETTLE_MS * 2 ** (check.tries - 1);
+  const left = span - (Date.now() - check.started);
+
+  check.samples++;
+  if (left > 0 || check.samples < RESTORE_MIN_SAMPLES) {
+    check.wait = Math.max(RESTORE_SAMPLE_MS, Math.min(check.wait * 2, left));
+    restoreCheckTask.schedule(check.wait);
+
+    return;
+  }
+
+  // A request is talking to the plug-in: restoring now would undo its write.
+  if (busy > 0) {
+    restoreCheckTask.schedule(RESTORE_SAMPLE_MS);
+
+    return;
+  }
+
+  // Restoring again would undo an edit made in the plug-in's window meanwhile,
+  // even one still in its debounce, or what slots wrote. (A request's change
+  // ends the check.)
+  const touched = check.touched || edited || slotWriteAt > check.started;
+
+  if (check.tries < RESTORE_TRIES && !touched) {
+    post(
+      `ppal-plugin-host: restore ignored, retrying (${restoreSummary(check.stored, now)})\n`,
+    );
+    check.tries++;
+    // Here too, in case the retry finds nothing to restore.
+    sampleRestore(check);
+    restoreStored();
+
+    return;
+  }
+
+  restoreCheck = null;
+  restoreFailed = true;
+  // What the plug-in holds, so a late restore shows as a change. Not with an
+  // edit in its debounce: the flush would find nothing changed and drop it.
+  if (now != null && !edited) lastSaved = now;
+  const what =
+    loadedPlugin() == null
+      ? "the plug-in isn't loaded, so it can't take its saved state"
+      : `${pluginName() ?? "the plug-in"} may have ignored its saved state`;
+
+  post(
+    `ppal-plugin-host: ${what} (${restoreSummary(check.stored, now)}). ` +
+      "Keeping it until the next edit, which is saved over it.\n",
+  );
+}
+
+// Confirm a pending restore, or clear a failed one, when the plug-in holds
+// the stored state.
+function noteStoredHeld(json) {
+  if (restoreCheck != null && holdsStored(json, restoreCheck)) {
+    confirmRestore(json);
+  }
+  if (restoreFailed && holdsStoredState(json, storedState())) {
+    restoreFailed = false;
+    lastSaved = json;
+  }
+}
+
+// The plug-in holds its stored state, so the restore took and what it holds
+// is saved. Left as it was, lastSaved could name a state polled meanwhile, and
+// a change back to that one would answer success unsaved.
+// Not before adoptStored: some plug-ins (Avenger) rewrite their state a moment
+// after a restore, and adoptStored must take that as saved, or the first poll
+// writes it (an undo step on every Set load).
+function confirmRestore(held) {
+  restoreCheck = null;
+  restoreCheckTask.cancel();
+  restoreSoon.cancel();
+  if (adopted) lastSaved = held;
+}
+
+function holdsStoredState(json, stored) {
+  return (
+    stored != null && holdsStored(json, { stored, blob: snapshotOf(stored)?.blob })
+  );
+}
+
+// Whether a state is the stored one, whatever its key order. A VST2 without
+// a chunk has no blob, only its param values: compare the whole snapshot.
+function holdsStored(json, { stored, blob }) {
+  if (json == null) return false;
+  if (json === stored) return true;
+
+  const now = snapshotOf(json);
+
+  if (blob != null) return now?.blob === blob;
+
+  const want = snapshotOf(stored);
+
+  return now != null && want != null && canonical(now) === canonical(want);
+}
+
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value == null || typeof value !== "object") return JSON.stringify(value);
+
+  const keys = Object.keys(value).sort();
+  const entries = keys.map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`);
+
+  return `{${entries.join(",")}}`;
+}
+
+function snapshotOf(json) {
+  try {
+    return JSON.parse(json).snapshot ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function restoreSummary(stored, current) {
+  const describe = (json) => {
+    const snapshot = json == null ? null : snapshotOf(json);
+
+    return `id ${snapshot?.pluginsaveduniqueid}, ${snapshot?.blob?.length} chars`;
+  };
+
+  return `stored ${describe(stored)}; plug-in ${describe(current)}`;
 }
 
 // vst~ only takes a state from a pattr bound to it, and a pattr left bound
@@ -796,17 +1104,79 @@ function storedForm(json) {
 // message or null; never throws. However it ends (saved, adopted, nothing to
 // save, or failed) the pending edit is cleared, so polling resumes: after a
 // failure the next poll retries.
-function saveState(why) {
+function saveState(why, changed = false) {
   const previous = lastSaved;
 
   try {
     // A wrapper with no plug-in has nothing to store; don't write an empty one.
     if (lastSaved == null && !loadedPlugin()) return settled();
+    if (!adopted && (why === "poll" || why === "edit")) return settled();
+
+    // A request before the Set's restore has run (Live can restore vststate
+    // before the listener is up) would write the plug-in's defaults over it.
+    if (!adopted && !restoreTried && storedState() != null) {
+      settled();
+
+      return RESTORE_PENDING;
+    }
 
     const current = stateOf();
 
+    // A plug-in that ignored its restore took it after all. Taking it changes
+    // what the plug-in holds, so an unchanged state skips the stored one,
+    // which can be megabytes to parse every poll. Before lastSaved is filled
+    // from the stored state below, which would hide that it was taken.
+    if (
+      restoreFailed &&
+      current !== lastSaved &&
+      holdsStoredState(current, storedState())
+    ) {
+      restoreFailed = false;
+      lastSaved = current;
+    }
     if (lastSaved == null) lastSaved = storedState();
-    if (current === lastSaved) return settled();
+    // Before the early return below, or a save that finds nothing changed
+    // leaves a restore the plug-in took late unconfirmed.
+    if (restoreCheck != null && holdsStored(current, restoreCheck)) {
+      confirmRestore(current);
+    }
+    // A request that sent a change saves even with nothing changed since
+    // lastSaved: after an undo emptied vststate (nothing holds the state), and
+    // while the stored state is kept (a poll can have taken it as seen
+    // without saving it).
+    const kept =
+      changed &&
+      (storedState() == null || restoreCheck != null || restoreFailed);
+    // Before the early return: a plug-in can report a window edit's param
+    // change before its state shows it, and the poll that then sees it must
+    // be free to save it. An edit that ends the check saves even a state a
+    // poll took as seen.
+    const ended = isEdit(why, changed) && endUnconfirmedRestore();
+
+    if (current === lastSaved && !kept && !ended) return settled();
+
+    const settling = Date.now() - restoredAt < RESTORE_SETTLE_MS;
+    // Only slots' params changed in this debounce, then slots wrote: playback
+    // started, and Live sent the slots' first values before saying so.
+    const playbackStart =
+      (why === "edit" || why === "stop") &&
+      slotEdited &&
+      editAt === 0 &&
+      slotWriteAt >= slotEditAt;
+
+    // Don't write over a stored state the plug-in hasn't taken (see
+    // expectRestore). A quiet change is taken as saved, like the settle window
+    // below.
+    if (restoreCheck != null) {
+      // A window edit still in its debounce counts too: settled() drops it.
+      if (why === "edit" || why === "stop" || edited) {
+        restoreCheck.touched = true;
+      }
+      if (why === "poll" || why === "edit") lastSaved = current;
+      settled();
+
+      return changed ? RESTORE_PENDING : null;
+    }
 
     // Slots wrote since the last save and nothing else changed the plug-in, or
     // a restore is settling (Vital changes its state on its own about a second
@@ -814,15 +1184,11 @@ function saveState(why) {
     // take the new state as saved without writing it, so neither adds an undo
     // step (which would also drop a redo) or overwrites the restored state.
     // (A program change or plug-in-window edit made meanwhile is missed too.)
-    const settling = Date.now() - restoredAt < RESTORE_SETTLE_MS;
     const quiet = why === "poll" || why === "edit";
-    // A stopped change to a slot's param, then slot writes: playback started.
-    const playbackStart =
-      why === "edit" && slotEditAt > savedAt && slotWriteAt >= slotEditAt;
 
     if (
-      quiet &&
-      ((why === "poll" && slotWriteAt > savedAt) || playbackStart || settling)
+      playbackStart ||
+      (quiet && ((why === "poll" && slotWriteAt > savedAt) || settling))
     ) {
       lastSaved = current;
       savedAt = Date.now();
@@ -830,9 +1196,17 @@ function saveState(why) {
       return settled();
     }
 
+    const stored = storedState();
+
     // Live restored an older or newer stored state (undo, redo): the blob
     // already holds it, and writing again would drop the redo.
-    if (current === storedState()) {
+    if (current === stored || holdsStoredState(current, stored)) {
+      lastSaved = current;
+
+      return settled();
+    }
+    if (restoreFailed) {
+      // Taken as seen, so the poll doesn't compare it again every 2 s.
       lastSaved = current;
 
       return settled();
@@ -842,6 +1216,9 @@ function saveState(why) {
 
     dict.parse(storedForm(current));
     lastSaved = current;
+    ownWrite = current;
+    // What's stored is ours now: no first restore to wait for.
+    restoreTried = true;
     this.patcher.getnamed("vststate").message("dictionary", dict.name);
     savedAt = Date.now();
 
@@ -849,22 +1226,62 @@ function saveState(why) {
   } catch (error) {
     // Forget the failed state so the next poll sees it as changed and retries.
     lastSaved = previous;
-    edited = false;
-    editTask.cancel();
+    settled();
     post(`ppal-plugin-host: could not save state: ${error}\n`);
 
     return `could not save the plug-in state: ${error?.message ?? error}`;
   }
 }
 
+// An edit is saved even over a stored state the plug-in may not have taken: a
+// plug-in whose state shows a change late (Massive X) looks just like one that
+// ignored its restore, and every edit to it was lost. Only automatic saves
+// keep the stored state. An edit is a request that sent the plug-in a change
+// (see sentChange), or a window edit whose last change came after the settle
+// window. Not its flush time: an echo of the restore late in the window
+// flushes after it. A slot's param counts only if no slot wrote after it:
+// otherwise it was the first value of playback starting.
+function isEdit(why, changed) {
+  if (changed) return true;
+  if (!edited) {
+    return (
+      (why === "edit" || why === "stop") &&
+      Date.now() - restoredAt >= RESTORE_SETTLE_MS
+    );
+  }
+
+  const slot = slotEdited && slotWriteAt < slotEditAt ? slotEditAt : 0;
+
+  return Math.max(editAt, slot) - restoredAt >= RESTORE_SETTLE_MS;
+}
+
+// Not before the restore has reached the plug-in (it can wait a tick for a
+// restorer, or for replugCheck to load the plug-in): the edit would be saved
+// over what Live just restored. Returns whether it ended one.
+function endUnconfirmedRestore() {
+  if (!(restoreCheck?.ran || restoreFailed)) return false;
+
+  post("ppal-plugin-host: saving an edit over an unconfirmed restore\n");
+  restoreCheck = null;
+  restoreCheckTask.cancel();
+  restoreSoon.cancel();
+  restoreFailed = false;
+
+  return true;
+}
+
 function settled() {
   edited = false;
+  editAt = 0;
+  slotEdited = false;
   editTask.cancel();
 
   return null;
 }
 
-function markEdited() {
+// slot: a change to a param a slot drives, timed by slotEditAt instead.
+function markEdited(slot = false) {
+  if (!slot) editAt = Date.now();
   edited = true;
   editTask.cancel();
   editTask.schedule(EDIT_DEBOUNCE_MS);

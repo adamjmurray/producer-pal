@@ -329,6 +329,65 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   restore the wrapper adopts state changes without writing them: Vital changes
   its state about a second later, and Cassette echoes late while still reporting
   its old state, which a write would save over the restored one.
+- **A restore the plug-in ignores is caught.** Right after a restore, then every
+  50 ms doubling (at least 3 times), the wrapper checks that the plug-in's blob
+  equals the stored one (key order doesn't count; a VST2 without a chunk
+  compares its whole snapshot). A write request that finds the stored state
+  before its change confirms it too. If it doesn't within 3 s, the wrapper
+  restores again, up to 3 tries waiting 3, 6 and 12 s, but not while a request
+  is in flight, after an edit in the plug-in's window, or after slot writes, any
+  of which a restore would undo. If every try is ignored, no automatic save
+  (poll, adopt) writes over `vststate` until the plug-in is seen holding it
+  after all, Live restores again (reopen, duplicate, undo, redo), a plug-in is
+  loaded, or an edit is saved. Before this, a poll wrote the plug-in's defaults
+  over the saved state for good. The Max console names both snapshots'
+  `pluginsaveduniqueid` and blob sizes.
+- **An edit is always saved**, even while a restore is unconfirmed or failed: a
+  `load`, a `set`, a `write` with at least one param taken (read from the
+  result: a plug-in can apply a write after the request's wait, and slots can
+  move its state meanwhile), a `raw` that changed the state within the wait with
+  no slot writing (it can be a read), or an edit in the plug-in's window or a
+  knob turn whose last change came after the 3 s settle window. A window change
+  to a param a slot drives counts only if no slot wrote after it: otherwise it
+  was playback starting (Live sends the slots' first values before it says so),
+  and a debounce with only those changes is taken as saved, on Stop too. It ends
+  the check, even when the state doesn't show the edit yet, and posts "saving an
+  edit over an unconfirmed restore". The check can't be trusted to block edits:
+  Massive X reports its state one change late, so after a restore it reports the
+  state from before it, exactly like a plug-in that ignored the restore, and
+  blocking lost every edit until the Set was reopened. The cost: an edit to a
+  plug-in that really ignored its restore saves its defaults plus the edit,
+  which the user hears. Not an edit, so the stored state stays: a `write` with
+  every param refused, a window "edit" whose last change came in the settle
+  window (it can be the plug-in's echo of the restore), and the first slot
+  values as playback starts, even if playback stops again within the debounce.
+- Nothing writes before the Set's first restore has had its chance
+  (`adoptStored`, 1.5 s in): Live can restore `vststate` before the listener is
+  up. Only a load or a request on a wrapper with nothing stored writes then, and
+  the stored state isn't restored over it. A write request (`set`, `write`,
+  `raw`) then, or an edit request to a loaded plug-in that a restore hasn't
+  reached yet (it waits a tick for a restorer), answers `stateError`, as does
+  one whose save to `vststate` fails.
+  - Not "the blob moved off its defaults": the plug-in's echo of the restore or
+    a settle-window edit moves it too, so an ignored restore would pass.
+  - Not "`pluginsaveduniqueid` matches": it names the plug-in, so the defaults
+    carry it too, and every edit after a restore kept it (which blocked every
+    save). Nexus 5, VPS Avenger and VPS Q4ntum Sets that lost their state had it
+    stored as 0, likely because VST3 and AU have no 32-bit id (unconfirmed).
+  - Sampled from the restore call on, not read once later: Vital rewrites its
+    blob about a second after a restore, and slots playing during an undo or a
+    duplicate change it within 20 ms.
+  - The guard starts before the restore, even one waiting a tick for a spare
+    `pattr`: a save in that tick wrote over the state Live had just stored.
+  - A change to `vststate` is skipped as the wrapper's own only when it equals
+    the state the wrapper last wrote, not when it equals `lastSaved`: after an
+    undo the plug-in can hold B while `lastSaved` is still A, so a redo of A
+    went unrestored and the next edit wrote B over A.
+  - The cost: a plug-in that takes a restore but never reports the stored blob
+    exactly (say, after a plug-in update changed how it saves) is treated as one
+    that ignored it, so its changes are saved only by an edit. So is a change
+    that only the poll sees (a program change in the window) while the restore
+    is unconfirmed.
 - With that, Vital, Pigments, Sumu and Efx FRAGMENTS keep a write through a
   track duplicate and a reopen every time (Microtonic too, through a duplicate;
   its reopen is untested). Before, all lost it on reopen. Cassette keeps it most
@@ -351,10 +410,11 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
     so the tool call's own undo step covers it. Reads (`info`, `params`,
     `slots`) never write: that would add an undo step and mark the Set changed
     (one `ppal-update-device` call is 1 step)
-  - (`set` and `write` first wait for the state to change, for at most 250 ms:
-    most plug-ins apply a written value 1–5 ms after the request, but Aalto's
-    VST2 takes about 115 ms on Live 13. Saving sooner found nothing new and left
-    the write to the poll, so a duplicate made just after the call lost it.)
+  - (`set`, `write` and `raw` first wait for the state to change, for at most
+    250 ms: most plug-ins apply a written value 1–5 ms after the request, but
+    Aalto's VST2 takes about 115 ms on Live 13. Saving sooner found nothing new
+    and left the write to the poll, so a duplicate made just after the call lost
+    it.)
   - (`load` first waits until two reads of the state, 250 ms apart, agree, for
     at most 3 s: a fresh u-he plug-in's state changes once just after loading,
     which would leave a second write outside the call's undo step. That adds
