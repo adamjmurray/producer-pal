@@ -66,9 +66,9 @@ part is a file beside it.
 - [live-api/generated-plugin-devices.md](live-api/generated-plugin-devices.md) —
   spike findings: a device generated per plug-in, with a Live param per plug-in
   param.
-- [live-api/mpe-adapter.md](live-api/mpe-adapter.md) — spike findings: a Max
-  MIDI effect whose per-pitch parameters, automated by clip envelopes, become
-  per-note pitch bend, pressure and slide.
+- [live-api/mpe-adapter.md](live-api/mpe-adapter.md) — a Max MIDI effect,
+  shipped with Producer Pal, whose per-pitch parameters, automated by clip
+  envelopes, become per-note pitch bend, pressure and slide.
 
 ## Clients
 

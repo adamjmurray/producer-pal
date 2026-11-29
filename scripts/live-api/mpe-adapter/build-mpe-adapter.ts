@@ -6,15 +6,14 @@
 
 /**
  * Rebuild the MPE adapter device in max-for-live-device/mpe-adapter/ from
- * adapter.js beside it.
+ * adapter.js beside it. `npm run install:plugin-host` copies it into the User
+ * Library with the other companion devices.
  *
- * Usage: npm run mpe-adapter:build [-- --install]
- *   --install  also copy it into the User Library's Max MIDI Effect folder
+ * Usage: npm run mpe-adapter:build
  */
 
-import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveInstallLibraryOrExit } from "../install/helpers/install-library.ts";
 import {
   buildMpeAdapterDevice,
   MPE_ADAPTER_FILE,
@@ -24,22 +23,9 @@ const dir = join(
   import.meta.dirname,
   "../../../max-for-live-device/mpe-adapter",
 );
-const path = join(dir, MPE_ADAPTER_FILE);
 const built = buildMpeAdapterDevice(
   readFileSync(join(dir, "adapter.js"), "utf8"),
 );
 
-writeFileSync(path, built);
+writeFileSync(join(dir, MPE_ADAPTER_FILE), built);
 console.log(`${MPE_ADAPTER_FILE} ${built.length}`);
-
-if (process.argv.includes("--install")) {
-  const library = await resolveInstallLibraryOrExit();
-  const installed = join(
-    library.path,
-    "Presets/MIDI Effects/Max MIDI Effect",
-    MPE_ADAPTER_FILE,
-  );
-
-  copyFileSync(path, installed);
-  console.log(`installed ${installed}`);
-}

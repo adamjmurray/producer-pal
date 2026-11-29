@@ -361,7 +361,7 @@ describe("enrichConnect", () => {
       expect(blocks.at(-1)).toBe(UP_TO_DATE_NEW_CHAT);
     });
 
-    it("names a plug-in wrapper device to install after the script line, with no new-chat line", async () => {
+    it("names a companion device to install after the script line, with no new-chat line", async () => {
       pluginHostStates.mockReturnValue([
         { name: "PPal Plug-in Effect", path: "/lib/e.amxd", state: "differs" },
       ]);
@@ -370,7 +370,9 @@ describe("enrichConnect", () => {
 
       expect(blocks).toHaveLength(3);
       expect(blocks[1]).toMatch(/^remoteScript: /);
-      expect(blocks[2]).toMatch(/^pluginWrappers: PPal Plug-in Effect differs/);
+      expect(blocks[2]).toMatch(
+        /^companionDevices: PPal Plug-in Effect differs/,
+      );
     });
 
     it.each([

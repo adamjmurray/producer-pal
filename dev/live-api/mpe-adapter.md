@@ -1,4 +1,4 @@
-# MPE Adapter Device (Spike)
+# MPE Adapter Device
 
 The Live API can't read or write the per-note pitch bend, pressure and slide
 stored in a clip. The workaround: a Max for Live MIDI effect on the track whose
@@ -23,8 +23,14 @@ Wavetable. The track's audio was recorded and its pitches measured.
 ## How it works
 
 `max-for-live-device/mpe-adapter/PPal MPE Adapter.amxd` is generated whole from
-`adapter.js` beside it (`npm run mpe-adapter:build`, `-- --install` to copy it
-into the User Library). It goes on the track before an MPE-capable instrument.
+`adapter.js` beside it (`npm run mpe-adapter:build`). It goes on the track
+before an MPE-capable instrument.
+
+It ships like the plug-in host wrappers, as a companion device: every build
+embeds it and every install copies it to the User Library's
+`Presets/MIDI Effects/Max MIDI Effect/`, so Live's browser finds it by name. In
+a checkout, `npm run install:plugin-host` copies it. See
+[plugin-hosting.md](plugin-hosting.md#installing-the-devices).
 
 - **Parameters.** Three per MIDI pitch, 384 in all: `<pitch> Bend` (semitones,
   -48 to 48), `<pitch> Pressure` and `<pitch> Slide` (0 to 1). Pitch names use
@@ -92,7 +98,6 @@ them behind, and arrangement clips had nothing stable to key on.
   by name.
 - **Placement.** The adapter must sit before the instrument, and the instrument
   must be MPE-capable.
-- The adapter isn't in the installers.
 
 ## Not tested
 

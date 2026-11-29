@@ -281,7 +281,7 @@ export interface InstallIncompleteInput {
    */
   remoteScriptCurrent: boolean | null;
   /**
-   * Whether both plug-in wrapper devices in the User Library match this build.
+   * Whether every companion device in the User Library matches this build.
    * Null when there is no User Library to look in, or it hasn't been read yet.
    */
   wrappersCurrent: boolean | null;

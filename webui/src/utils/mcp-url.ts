@@ -173,9 +173,9 @@ export function getDeviceInstallActionUrl(): string {
 }
 
 /**
- * Gets the plug-in wrapper devices endpoint URL (POST copies only the wrappers
- * into the given User Library, which a development build can do).
- * @returns {string} The plug-in wrapper devices endpoint URL
+ * Gets the companion devices endpoint URL (POST copies only them into the given
+ * User Library, which a development build can do).
+ * @returns {string} The companion devices endpoint URL
  */
 export function getDevicePluginHostUrl(): string {
   return serverUrl("/device-install/plugin-host");

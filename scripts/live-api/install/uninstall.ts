@@ -11,7 +11,7 @@
  *   --device           the installed device; other copies are listed, kept
  *   --other-copies     with --device, delete the other copies too
  *   --remote-script    the remote script and its temp/backup folders
- *   --plugin-host      the plug-in host wrapper devices
+ *   --plugin-host      the companion devices (plug-in wrappers, MPE adapter)
  */
 
 import { errorMessage } from "#src/shared/error-message.ts";

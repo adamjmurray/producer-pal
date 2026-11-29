@@ -9,8 +9,9 @@ Max for Live device built around Max's `vst~` object.
 can't be hosted. On Windows (Live 12.4) VST3 and VST2 load, set, map and survive
 a duplicate and a Set reload. VST2 shell plug-ins are untested.
 
-Run `npm run install:plugin-host` to copy the wrapper devices into the User
-Library (Live's browser must find them by name).
+Run `npm run install:plugin-host` to copy the wrapper devices (and the
+[MPE adapter](mpe-adapter.md)) into the User Library (Live's browser must find
+them by name).
 
 ## How it works
 
@@ -633,12 +634,16 @@ After editing the code inside Max's code box instead,
 
 Live's browser must find the wrappers by name, so they go in the User Library:
 `Presets/Audio Effects/Max Audio Effect/` and
-`Presets/Instruments/Max Instrument/`.
+`Presets/Instruments/Max Instrument/`. The [MPE adapter](mpe-adapter.md) rides
+the same mechanism into `Presets/MIDI Effects/Max MIDI Effect/`: together they
+are the companion devices, listed in `PLUGIN_HOST_WRAPPERS`
+(`src/portal/setup/plugin-host/plugin-host-wrappers.ts`). Everything below
+applies to all three; user-facing text calls them "companion devices".
 
-- **Bundles.** The device and portal bundles embed both `.amxd` files as base64
+- **Bundles.** The device and portal bundles embed the `.amxd` files as base64
   (`config/rolldown-plugin-embed-plugin-host.mjs` replaces
-  `src/portal/setup/plugin-host/embedded-plugin-host-wrappers.ts`). Only a build
-  in every build.
+  `src/portal/setup/plugin-host/embedded-plugin-host-wrappers.ts`), in every
+  build: no build flag gates them.
 - **Where they install.** Every install path copies them: `ppal-manage`
   `install-producer-pal` (device and portal), `update-producer-pal`, the
   portal's offline `add-producer-pal`, and the chat UI's Settings → Installation
@@ -654,9 +659,9 @@ Live's browser must find the wrappers by name, so they go in the User Library:
   offers that on a development build when a wrapper is missing or differs.
 - **Notices.** A wrapper that is missing or differs counts as an unfinished
   install: the device shows "Finish installation…" and the Installation tab gets
-  its dot (`isInstallIncomplete`). `ppal-connect` adds a `pluginWrappers:` line
-  naming it (`plugin-host-notice-inject.ts`; see the
-  [ppal-connect spec](../specs/tool-behavior/ppal-connect.md#the-plug-in-wrapper-line)).
+  its dot (`isInstallIncomplete`). `ppal-connect` adds a `companionDevices:`
+  line naming it (`plugin-host-notice-inject.ts`; see the
+  [ppal-connect spec](../specs/tool-behavior/ppal-connect.md#the-companion-device-line)).
 - **Bytes decide.** A wrapper that differs from the embedded one is replaced; no
   version is compared. A Set that's already open keeps the old wrapper until
   it's reopened.
