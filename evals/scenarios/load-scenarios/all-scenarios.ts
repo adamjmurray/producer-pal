@@ -16,6 +16,7 @@ import {
   automationDisplayValuesDeviceParam,
   automationDisplayValuesMixer,
   automationNoRemoteScript,
+  automationPerNoteBend,
   automationReadEnvelopes,
   automationWriteCurve,
   automationWriteRandomSteps,
@@ -242,6 +243,7 @@ export const allScenarios: EvalScenario[] = [
   automationDisplayValuesDeviceParam,
   automationDisplayValuesMixer,
   automationNoRemoteScript,
+  automationPerNoteBend,
   pathLocatorCoordinate,
   // Object-path addressing (2.2.0). Contiguous and on one Live Set:
   // path-session-slot resets the slots it writes, so it can reuse the open one.

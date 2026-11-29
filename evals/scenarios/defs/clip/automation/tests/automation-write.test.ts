@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { automationWriteMixer } from "./automation-write.ts";
+import { automationWriteMixer } from "../automation-write.ts";
 
 /** The mixer scenario's read-back check, run on a clip with these envelopes. */
 function grade(volumeEvents: string): { passed: boolean; why: string } {

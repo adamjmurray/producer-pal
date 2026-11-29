@@ -25,6 +25,7 @@ export {
   automationDisplayValuesMixer,
 } from "./clip/automation/automation-display-values.ts";
 export { automationNoRemoteScript } from "./clip/automation/automation-no-remote-script.ts";
+export { automationPerNoteBend } from "./clip/automation/automation-per-note-bend.ts";
 export { automationReadEnvelopes } from "./clip/automation/automation-read.ts";
 export {
   automationWriteCurve,
