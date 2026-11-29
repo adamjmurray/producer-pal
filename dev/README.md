@@ -67,7 +67,8 @@ part is a file beside it.
   spike findings: a device generated per plug-in, with a Live param per plug-in
   param.
 - [live-api/mpe-adapter.md](live-api/mpe-adapter.md) — spike findings: a Max
-  MIDI effect that adds per-note pitch bend, pressure and slide as a clip plays.
+  MIDI effect whose per-pitch parameters, automated by clip envelopes, become
+  per-note pitch bend, pressure and slide.
 
 ## Clients
 
