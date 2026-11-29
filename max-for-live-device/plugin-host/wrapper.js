@@ -1,5 +1,5 @@
 // Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) 2026 Adam Murray, joyshmitz
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
@@ -806,7 +806,12 @@ function saveState(why) {
     const current = stateOf();
 
     if (lastSaved == null) lastSaved = storedState();
-    if (current === lastSaved) return settled();
+    if (current === lastSaved) {
+      // Saved as of now: slot writes before this no longer explain a change.
+      savedAt = Date.now();
+
+      return settled();
+    }
 
     // Slots wrote since the last save and nothing else changed the plug-in, or
     // a restore is settling (Vital changes its state on its own about a second
@@ -816,9 +821,17 @@ function saveState(why) {
     // (A program change or plug-in-window edit made meanwhile is missed too.)
     const settling = Date.now() - restoredAt < RESTORE_SETTLE_MS;
     const quiet = why === "poll" || why === "edit";
-    // A stopped change to a slot's param, then slot writes: playback started.
+    // A change to a slot's param just before Live reported playing, then slot
+    // writes: playback started. Without `playing`, a stopped preset change
+    // that moves one slot's param and matches another's dial looked the same;
+    // without the time check, so did an edit during playback after an older
+    // stopped slot change. Both were lost.
     const playbackStart =
-      why === "edit" && slotEditAt > savedAt && slotWriteAt >= slotEditAt;
+      why === "edit" &&
+      playing &&
+      slotEditAt > savedAt &&
+      slotEditAt >= startedAt - PLAY_LEAD_MS &&
+      slotWriteAt >= slotEditAt;
 
     if (
       quiet &&
@@ -849,8 +862,7 @@ function saveState(why) {
   } catch (error) {
     // Forget the failed state so the next poll sees it as changed and retries.
     lastSaved = previous;
-    edited = false;
-    editTask.cancel();
+    settled();
     post(`ppal-plugin-host: could not save state: ${error}\n`);
 
     return `could not save the plug-in state: ${error?.message ?? error}`;
@@ -860,6 +872,9 @@ function saveState(why) {
 function settled() {
   edited = false;
   editTask.cancel();
+  // Spent: a stopped slot change counts only for the save right after it.
+  // Left set, a later edit in the same playback looked like playback starting.
+  slotEditAt = 0;
 
   return null;
 }
@@ -892,6 +907,7 @@ function onTransport(args) {
   const wasPlaying = playing;
 
   playing = Number(args[1]) === 1;
+  if (!wasPlaying && playing) startedAt = Date.now();
   if (wasPlaying && !playing) stoppedAt = Date.now();
   if (wasPlaying && !playing && edited) saveState("stop");
 }
@@ -936,6 +952,10 @@ let slotWriteAt = 0; // when a slot last wrote to vst~
 const routed = {}; // slot -> what its prepend sends: a param index or "ignore"
 const slotOfIndex = new Map(); // param index -> the slot that drives it
 let stoppedAt = 0; // when Live's transport last stopped
+let startedAt = 0; // when Live's transport last started
+// Live sends a slot's first value up to about 20 ms before it reports playing
+// (1-3 ms measured on Live 12.4).
+const PLAY_LEAD_MS = 50;
 let slotEditAt = 0; // when a slot's param last changed while stopped
 
 // Each dial reaches vst~ through its "slotprep<n>" prepend and one shared
