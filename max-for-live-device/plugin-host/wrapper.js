@@ -133,7 +133,15 @@ function changeThenFinish(id, result, before) {
     CHANGE_INTERVAL_MS,
     id,
     result,
-    () => readState() !== before || Date.now() - started >= CHANGE_MAX_MS,
+    () => {
+      const now = readState();
+
+      // A failed read (null) is not a change: keep waiting.
+      return (
+        (now != null && now !== before) ||
+        Date.now() - started >= CHANGE_MAX_MS
+      );
+    },
   );
 }
 

@@ -89,3 +89,41 @@ describe("wrapper saveState clears the pending edit", () => {
     expect(rig.writes).toStrictEqual(['{"snapshot":{"a":4}}']);
   });
 });
+
+describe("wrapper change wait", () => {
+  let rig: Rig;
+
+  // Start a write's wait and hand back its "done yet?" check.
+  const startWait = (): (() => unknown) => {
+    rig.run(
+      "var waitDone; finishWhen = (ms, id, result, done) => { waitDone = done; };",
+    );
+    rig.run("changeThenFinish(1, {}, readState());");
+
+    return () => rig.run("waitDone()");
+  };
+
+  beforeEach(() => {
+    rig = loadWrapper();
+  });
+
+  it("keeps waiting while the state is unchanged", () => {
+    expect(startWait()()).toBe(false);
+  });
+
+  it("ends when the state changes", () => {
+    const done = startWait();
+
+    rig.mirror.state = '{"snapshot":{"a":2}}';
+
+    expect(done()).toBe(true);
+  });
+
+  it("keeps waiting when the state can't be read", () => {
+    const done = startWait();
+
+    rig.run('stateOf = () => { throw new Error("busy"); };');
+
+    expect(done()).toBe(false);
+  });
+});
