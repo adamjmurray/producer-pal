@@ -245,7 +245,7 @@ that only needs a few tools stops paying for the rest in every session. See
 [Choosing a Toolset](/features#toolset).
 
 ```bash
-# Hide clip creation, clip updates, and deletion for this request
+# No clip writing or deleting, and the Skills leave out those instructions too
 curl -X POST http://localhost:3350/api/tools/ppal-connect \
   -H 'Content-Type: application/json' \
   -H 'x-producer-pal-disabled-tools: ppal-create-clip,ppal-update-clip,ppal-delete' \
