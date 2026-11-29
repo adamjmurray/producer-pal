@@ -111,7 +111,7 @@ describe("uninstallFromLibrary", () => {
     expect(existsSync(COPY())).toBe(true);
   });
 
-  it("--plugin-host removes both wrappers and nothing else", () => {
+  it("--plugin-host removes every companion device and nothing else", () => {
     fillLibrary();
 
     const wrappers = PLUGIN_HOST_WRAPPERS.map((wrapper) =>
@@ -130,7 +130,7 @@ describe("uninstallFromLibrary", () => {
     expect(existsSync(SCRIPT())).toBe(true);
   });
 
-  it("--plugin-host names a wrapper that isn't there", () => {
+  it("--plugin-host names a device that isn't there", () => {
     touch(pluginHostPath(library, PLUGIN_HOST_WRAPPERS[0]));
 
     const result = uninstallFromLibrary(library, options({ pluginHost: true }));
@@ -138,6 +138,7 @@ describe("uninstallFromLibrary", () => {
     expect(result.removed).toHaveLength(1);
     expect(result.absent).toStrictEqual([
       pluginHostPath(library, PLUGIN_HOST_WRAPPERS[1]),
+      pluginHostPath(library, PLUGIN_HOST_WRAPPERS[2]),
     ]);
   });
 

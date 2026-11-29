@@ -5,11 +5,11 @@
 
 import { describe, expect, it } from "vitest";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { type EvalScenario } from "../../../types.ts";
+import { type EvalScenario } from "../../../../types.ts";
 import {
   automationCcControlModWheel,
   automationCcControlPitchBend,
-} from "./automation-cc-control.ts";
+} from "../automation-cc-control.ts";
 
 /** Run one of a scenario's state checks on a canned read. */
 function grade(

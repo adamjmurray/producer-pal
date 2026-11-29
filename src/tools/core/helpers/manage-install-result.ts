@@ -39,8 +39,8 @@ export interface InstallContext {
 /**
  * The result of an install the route answered. Each file reports for itself, so
  * one that installed is never hidden by one that didn't. Only a call that
- * installed nothing at all is an error: a wrapper that failed is reported and
- * never makes the call fail, and a wrapper that landed keeps it a result.
+ * installed nothing at all is an error: a companion device that failed is
+ * reported and never makes the call fail, and one that landed keeps it a result.
  * @param reply - What the install route answered
  * @param context - Where the call was answered
  * @returns Both files' outcomes, and what the user does next
@@ -73,7 +73,7 @@ export function manageInstallResult(
 
   const steps =
     remoteScript.ok === false && device.ok === false
-      ? `Only the plug-in wrapper devices were installed; neither the remote script nor the device was (see remoteScript and device). Tell the user why, and call ${INSTALL} again to retry.`
+      ? `Only the companion devices were installed; neither the remote script nor the device was (see remoteScript and device). Tell the user why, and call ${INSTALL} again to retry.`
       : nextSteps(remoteScript, device, context);
 
   return {
@@ -139,8 +139,8 @@ function unchanged(part: InstallPart): boolean {
 }
 
 /**
- * @param part - What became of one wrapper
- * @returns True when the wrapper file was written
+ * @param part - What became of one companion device
+ * @returns True when its file was written
  */
 function landed(part: PluginHostPart): boolean {
   return (
@@ -150,8 +150,8 @@ function landed(part: PluginHostPart): boolean {
 }
 
 /**
- * @param pluginHost - The wrappers' parts, at least one of which failed
- * @returns What to tell the user about the wrappers that didn't install
+ * @param pluginHost - The companion devices' parts, at least one of which failed
+ * @returns What to tell the user about the devices that didn't install
  */
 function wrapperRetry(pluginHost: PluginHostPart[]): string {
   const names = pluginHost
@@ -159,7 +159,7 @@ function wrapperRetry(pluginHost: PluginHostPart[]): string {
     .map((part) => part.name)
     .join(", ");
 
-  return `Full plug-in control needs ${names} (see pluginHost): tell the user why, and call ${INSTALL} again to retry.`;
+  return `${names} didn't install (see pluginHost): tell the user why, and call ${INSTALL} again to retry.`;
 }
 
 /**

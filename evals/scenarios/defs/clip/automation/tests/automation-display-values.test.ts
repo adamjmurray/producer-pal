@@ -8,8 +8,8 @@ import {
   automationDisplayValuesDeviceParam,
   automationDisplayValuesMixer,
   displayedValues,
-} from "./automation-display-values.ts";
-import { type EvalScenario } from "../../../types.ts";
+} from "../automation-display-values.ts";
+import { type EvalScenario } from "../../../../types.ts";
 
 /**
  * Run a scenario's read-back check on a clip with these envelopes.

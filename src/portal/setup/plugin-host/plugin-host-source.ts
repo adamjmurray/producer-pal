@@ -3,35 +3,45 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type PluginHostSource } from "./plugin-host-wrappers.ts";
+import {
+  PLUGIN_HOST_WRAPPERS,
+  type PluginHostSource,
+} from "./plugin-host-wrappers.ts";
+
+// Imported by config/rolldown-plugin-embed-plugin-host.mjs too, so this file
+// and plugin-host-wrappers.ts must stay free of `#src` imports.
 
 /**
- * Where the wrapper source files live in the repo.
+ * Where each companion device's source file lives in the repo.
  *
  * @param rootDir - The repo root
- * @returns Absolute path of the folder
+ * @returns Absolute paths, one per device
  */
-export function pluginHostSourceDir(rootDir: string): string {
-  return join(rootDir, "max-for-live-device", "plugin-host");
+export function pluginHostSourcePaths(rootDir: string): string[] {
+  return PLUGIN_HOST_WRAPPERS.map((device) => sourcePath(rootDir, device));
 }
 
 /**
- * Read the wrapper devices out of a folder. Repo checkouts only: a bundled
+ * Read the companion devices out of the repo. Repo checkouts only: a bundled
  * build has the files embedded instead.
  *
- * @param dir - The folder holding the .amxd files
- * @returns Their bytes as base64, by file name; no other files
+ * @param rootDir - The repo root
+ * @returns Their bytes as base64, by file name
  */
-export function readPluginHostSource(dir: string): PluginHostSource {
-  const source: PluginHostSource = {};
+export function readPluginHostSource(rootDir: string): PluginHostSource {
+  return Object.fromEntries(
+    PLUGIN_HOST_WRAPPERS.map((device) => [
+      device.fileName,
+      readFileSync(sourcePath(rootDir, device)).toString("base64"),
+    ]),
+  );
+}
 
-  for (const name of readdirSync(dir)) {
-    if (name.endsWith(".amxd") && !name.startsWith(".")) {
-      source[name] = readFileSync(join(dir, name)).toString("base64");
-    }
-  }
-
-  return source;
+function sourcePath(
+  rootDir: string,
+  { repoDir, fileName }: (typeof PLUGIN_HOST_WRAPPERS)[number],
+): string {
+  return join(rootDir, "max-for-live-device", repoDir, fileName);
 }

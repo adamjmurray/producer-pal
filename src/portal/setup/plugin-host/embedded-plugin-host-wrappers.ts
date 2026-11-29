@@ -4,10 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { join } from "node:path";
-import {
-  pluginHostSourceDir,
-  readPluginHostSource,
-} from "./plugin-host-source.ts";
+import { readPluginHostSource } from "./plugin-host-source.ts";
 import { type PluginHostSource } from "./plugin-host-wrappers.ts";
 
 // The device is a frozen .amxd with no repo to read, so
@@ -16,6 +13,6 @@ import { type PluginHostSource } from "./plugin-host-wrappers.ts";
 // Renaming this file without updating that plugin fails the build.
 const ROOT_DIR = join(import.meta.dirname, "../../../..");
 
-/** The wrapper devices as base64. */
+/** The companion devices as base64. */
 export const EMBEDDED_PLUGIN_HOST_WRAPPERS: PluginHostSource =
-  readPluginHostSource(pluginHostSourceDir(ROOT_DIR));
+  readPluginHostSource(ROOT_DIR);

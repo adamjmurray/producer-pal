@@ -315,9 +315,15 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
         expect(result.nextSteps).toContain(
           "Only the remote script was installed; the device was not (see device).",
         );
-        expect(existsSync(join(userLibrary, "Presets/MIDI Effects"))).toBe(
-          false,
-        );
+        // The MPE adapter shares the device's folder, so check the file.
+        expect(
+          existsSync(
+            join(
+              userLibrary,
+              "Presets/MIDI Effects/Max MIDI Effect/Producer_Pal.amxd",
+            ),
+          ),
+        ).toBe(false);
       } else {
         expect(result.device.status).toBe("installed");
         expect(existsSync(result.device.path!)).toBe(true);
@@ -326,7 +332,7 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
     },
   );
 
-  it("installs both plug-in host wrappers into the User Library, and leaves them alone when current", async () => {
+  it("installs every companion device into the User Library, and leaves them alone when current", async () => {
     const userLibrary = scratchLibrary();
     const first = parseToolResult<InstallResult>(
       await manageWith(ctx, "install-producer-pal", { userLibrary }),
@@ -335,8 +341,10 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
     expect(first.pluginHost?.map((part) => part.name)).toStrictEqual([
       "PPal Plug-in Effect",
       "PPal Plug-in Instrument",
+      "PPal MPE Adapter",
     ]);
     expect(first.pluginHost?.map((part) => part.status)).toStrictEqual([
+      "installed",
       "installed",
       "installed",
     ]);
@@ -356,12 +364,21 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
         ),
       ),
     ).toBe(true);
+    expect(
+      existsSync(
+        join(
+          userLibrary,
+          "Presets/MIDI Effects/Max MIDI Effect/PPal MPE Adapter.amxd",
+        ),
+      ),
+    ).toBe(true);
 
     const second = parseToolResult<InstallResult>(
       await manageWith(ctx, "install-producer-pal", { userLibrary }),
     );
 
     expect(second.pluginHost?.map((part) => part.status)).toStrictEqual([
+      "current",
       "current",
       "current",
     ]);

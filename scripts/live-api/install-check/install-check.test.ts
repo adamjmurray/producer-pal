@@ -47,9 +47,11 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "install-check-test-"));
   repo = join(root, "repo");
   library = join(root, "library");
-  mkdirSync(join(repo, "max-for-live-device", "plugin-host"), {
-    recursive: true,
-  });
+
+  for (const dir of ["plugin-host", "mpe-adapter"]) {
+    mkdirSync(join(repo, "max-for-live-device", dir), { recursive: true });
+  }
+
   mkdirSync(library);
   writeBundle('defineTool("ppal-plugin-host", {})');
 
@@ -57,7 +59,11 @@ beforeEach(() => {
     writeFileSync(join(wrapperDir(), `${name}.amxd`), `${name} bytes`);
   }
 
-  installPluginHostWrappers(library, readPluginHostSource(wrapperDir()));
+  writeFileSync(
+    join(repo, "max-for-live-device", "mpe-adapter", "PPal MPE Adapter.amxd"),
+    "adapter bytes",
+  );
+  installPluginHostWrappers(library, readPluginHostSource(repo));
 });
 
 afterEach(() => {
@@ -196,7 +202,7 @@ describe("installCheck", () => {
     );
 
     expect(await installCheck(deps())).toStrictEqual([
-      "Plug-in wrappers don't match this checkout: PPal Plug-in Effect (differs), PPal Plug-in Instrument (missing). Run `npm run install:plugin-host`.",
+      "Companion devices don't match this checkout: PPal Plug-in Effect (differs), PPal Plug-in Instrument (missing). Run `npm run install:plugin-host`.",
     ]);
   });
 });
