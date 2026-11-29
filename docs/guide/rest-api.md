@@ -245,15 +245,16 @@ that only needs a few tools stops paying for the rest in every session. See
 [Choosing a Toolset](/features#toolset).
 
 ```bash
-# A read-only session: no writers, and no note-writing instructions either
+# Hide clip creation, clip updates, and deletion for this request
 curl -X POST http://localhost:3350/api/tools/ppal-connect \
   -H 'Content-Type: application/json' \
   -H 'x-producer-pal-disabled-tools: ppal-create-clip,ppal-update-clip,ppal-delete' \
   -d '{}'
 ```
 
-Unrecognized names are ignored. `ppal-connect` itself can be withheld; nothing
-is reserved here, unlike the `npx producer-pal` flags.
+Send the header with each request that should use the same toolset. Unrecognized
+names are ignored. `ppal-connect` itself can be withheld; nothing is reserved
+here, unlike the `npx producer-pal` flags.
 
 #### Small model mode {#per-request-small-model-mode}
 
