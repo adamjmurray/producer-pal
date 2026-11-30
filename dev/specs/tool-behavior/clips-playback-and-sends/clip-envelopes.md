@@ -195,7 +195,9 @@ target's entry says what was dropped. A return track counts as a track.
 - **A session clip copied to another track's arrangement**, at any length, says
   what Live wrote to the lane, then the session wording above: the lane gets the
   mixer envelopes and no device ones. On its own track it says only the lane
-  write.
+  write. When the lane took nothing, it says that in place of the lane write
+  (see the duplicate entries in
+  [delete-and-duplicate.md](../skip-entries-by-tool/delete-and-duplicate.md)).
 - **Paths that re-create the clip** (an arrangement clip moved or copied to a
   slot, or onto a take lane) already say `automation envelopes aren't copied`
   and add nothing.
@@ -227,6 +229,14 @@ stamp writes them all.
   `the clip and its lane are unchanged`. The clip is not parked. If the remote
   script goes missing after some lines landed, those are stamped and a `detail`
   names the rest.
+- **The lane took nothing** (Live does this while Options > Lock Envelopes is
+  on, which the API can't read): `envelopes: 0` and
+  `not written to the lane: Live copied no automation, as it does while Options > Lock Envelopes is on; have the user turn it off, then re-run`.
+  The clip has still been re-created. Checked after the stamp: any stamped
+  parameter with no lane means none was written. Not caught when every stamped
+  parameter already had a lane, when the track plays from Session, or when the
+  remote script doesn't answer the check. `ppal-duplicate` checks its copies of
+  a session clip the same way.
 - **Refused before anything is touched**, as the `envelopes` text: a clip on a
   take lane, a frozen track, an audio clip when the silence file isn't known.
 - **Failure after Live changed.** The clip is parked a bar past the Set's end
