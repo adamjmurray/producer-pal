@@ -65,6 +65,7 @@ source and other technical details are in [DEVELOPERS.md](./DEVELOPERS.md).
 Thanks to everyone who has contributed to Producer Pal:
 
 - Jeferson Araujo ([@jepharaujo](https://github.com/jepharaujo))
+- [@egemenkaraokhiroba](https://github.com/egemenkaraokhiroba)
 - Eike Haß ([@eike-hass](https://github.com/eike-hass))
 - Taylor Haun ([@taylorhaun](https://github.com/taylorhaun))
 - Guido Macchi (outside contributor)
