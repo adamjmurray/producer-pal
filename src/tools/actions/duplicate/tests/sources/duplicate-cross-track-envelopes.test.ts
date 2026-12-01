@@ -14,6 +14,7 @@ import "../duplicate-mocks-test-helpers.ts";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import {
   registerArrangementClip,
+  registerSessionClipWithEnvelopes,
   registerTrackWithArrangementDup,
 } from "#src/tools/actions/duplicate/helpers/duplicate-arrangement-test-helpers.ts";
 import {
@@ -346,15 +347,7 @@ describe("ppal-duplicate - a session clip copied to another track's arrangement"
   beforeEach(() => {
     vi.clearAllMocks();
     answerEnvelopeList([FREQUENCY_ENVELOPE, PAN_ENVELOPE]);
-    registerMockObject("clip1", {
-      path: livePath.track(0).clipSlot(0).clip(),
-      properties: {
-        is_midi_clip: 1,
-        is_arrangement_clip: 0,
-        has_envelopes: 1,
-        length: 4,
-      },
-    });
+    registerSessionClipWithEnvelopes();
     registerTrackWithArrangementDup(0);
     registerTrackWithArrangementDup(2, { has_midi_input: 1 });
     registerArrangementClip(0, 0, 8);

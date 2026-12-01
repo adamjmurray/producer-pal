@@ -119,7 +119,12 @@ export async function createClipForLength(
       copyLengthBeats(sourceClip),
     )
   ) {
-    return withLaneWriteNote(sourceClip, await copyFrom(sourceClip));
+    return await withLaneWriteNote(
+      sourceClip,
+      track,
+      await copyFrom(sourceClip),
+      context,
+    );
   }
 
   return await stampAutomation(

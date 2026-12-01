@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadWrapper, type Rig } from "./wrapper-test-helpers.ts";
+import { loadWrapper, type Rig } from "../wrapper-test-helpers.ts";
 
 const snapshot = (id: number, blob: string): string =>
   JSON.stringify({ snapshot: { pluginsaveduniqueid: id, blob } });
@@ -43,6 +43,13 @@ describe("wrapper keeps a stored state the plug-in didn't take", () => {
     for (let i = 0; i < 3; i++) {
       check();
     }
+  };
+
+  // The failed restore is cleared, and the next change is saved.
+  const expectSavesAgain = (): void => {
+    expect(rig.run("restoreFailed")).toBe(false);
+    expect(change(snapshot(7, "MORE"))).toBeNull();
+    expect(rig.writes).toStrictEqual([storedForm(7, "MORE")]);
   };
 
   // A request here sends the plug-in a change (set, write), unless sent is
@@ -221,9 +228,7 @@ describe("wrapper keeps a stored state the plug-in didn't take", () => {
     fail();
     change(snapshot(7, "SAVED"), "edit");
 
-    expect(rig.run("restoreFailed")).toBe(false);
-    expect(change(snapshot(7, "MORE"))).toBeNull();
-    expect(rig.writes).toStrictEqual([storedForm(7, "MORE")]);
+    expectSavesAgain();
   });
 
   // A write request, as Producer Pal sends it (no params: it changes nothing).
@@ -601,9 +606,7 @@ describe("wrapper keeps a stored state the plug-in didn't take", () => {
     rig.mirror.state = SAVED;
     rig.run("pollState()");
 
-    expect(rig.run("restoreFailed")).toBe(false);
-    expect(change(snapshot(7, "MORE"))).toBeNull();
-    expect(rig.writes).toStrictEqual([storedForm(7, "MORE")]);
+    expectSavesAgain();
   });
 
   it("confirms a restore the plug-in took in the call", () => {

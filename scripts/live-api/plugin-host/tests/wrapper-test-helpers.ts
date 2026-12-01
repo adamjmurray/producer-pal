@@ -38,6 +38,12 @@ export interface Rig {
   restores: { take: boolean };
   /** What the wrapper posted to the Max console */
   posts: string[];
+  /** What vst~'s currentplug reads (null: nothing loaded) */
+  plug: { current: string | null };
+  /** The stored vstname dict (null: nothing stored) */
+  storedName: { dict: Record<string, unknown> | null };
+  /** Each state sent to vst~ to restore, taken or not */
+  restored: string[];
 }
 
 /**
@@ -65,19 +71,14 @@ export function loadWrapper(
   const observers: Rig["observers"] = [];
   const restores = { take: true };
   const posts: string[] = [];
+  const plug: Rig["plug"] = { current: plugin };
+  const storedName: Rig["storedName"] = { dict: null };
+  const restored: string[] = [];
   let cancels = 0;
   let lastParsed = "";
 
-  class Task {
-    interval = 0;
-    constructor(readonly fn?: () => void) {}
+  const Task = taskStub(() => cancels++);
 
-    schedule(): void {}
-    repeat(): void {}
-    cancel(): void {
-      cancels++;
-    }
-  }
   class Dict {
     name = "dict";
     parse(json: string): void {
@@ -109,8 +110,9 @@ export function loadWrapper(
         writes.push(lastParsed);
       },
     },
+    vstname: { getvalueof: () => dictStub(storedName.dict) },
     vst: {
-      getattr: () => plugin,
+      getattr: () => plug.current,
       getvalueof: () => ({ stringify: () => mirror.state }),
     },
   };
@@ -133,7 +135,13 @@ export function loadWrapper(
               : undefined),
       newdefault: () => ({
         message: (name: string) => {
-          if (name === "dictionary" && restores.take) {
+          if (name !== "dictionary") {
+            return;
+          }
+
+          restored.push(lastParsed);
+
+          if (restores.take) {
             mirror.state = lastParsed;
           }
         },
@@ -161,6 +169,9 @@ export function loadWrapper(
     observers,
     restores,
     posts,
+    plug,
+    storedName,
+    restored,
   };
 }
 
@@ -192,4 +203,56 @@ function liveApiStub(
       return [device.name];
     };
   };
+}
+
+/**
+ * A plug-in state as vst~ reports it, for plug-in id 7.
+ * @param blob - The plug-in's own state
+ * @returns The state's JSON
+ */
+export function blobState(blob: string): string {
+  return JSON.stringify({ snapshot: { pluginsaveduniqueid: 7, blob } });
+}
+
+/**
+ * That state as the wrapper stores it in the Set, its blob in parts.
+ * @param blob - The plug-in's own state
+ * @returns The stored JSON
+ */
+export function blobStoredForm(blob: string): string {
+  return JSON.stringify({
+    snapshot: { pluginsaveduniqueid: 7, blobparts: [blob] },
+  });
+}
+
+/** The stored state, the plug-in's defaults, and an edit, as vst~ reports them */
+export const SAVED = blobState("SAVED");
+export const DEFAULTS = blobState("DEFAULTS");
+export const EDITED = blobState("EDITED");
+
+/**
+ * A Task that never runs on its own: a test calls `fn`.
+ * @param onCancel - Called for each cancel()
+ * @returns The Task class
+ */
+function taskStub(onCancel: () => void): new (fn?: () => void) => object {
+  return class {
+    interval = 0;
+    constructor(readonly fn?: () => void) {}
+
+    schedule(): void {}
+    repeat(): void {}
+    cancel(): void {
+      onCancel();
+    }
+  };
+}
+
+/**
+ * What a pattr holding a dict answers getvalueof() with.
+ * @param dict - The dict's entries (null: nothing stored)
+ * @returns A dict to read with get(), or 0 as an empty pattr answers
+ */
+function dictStub(dict: Record<string, unknown> | null): unknown {
+  return dict == null ? 0 : { get: (key: string) => dict[key] };
 }

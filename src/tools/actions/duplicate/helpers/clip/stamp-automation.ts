@@ -17,6 +17,10 @@
 import { errorMessage } from "#src/shared/error-message.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { isDeadlineExceeded } from "#src/shared/max/v8-request-deadline.ts";
+import {
+  laneTookNothing,
+  LOCK_ENVELOPES_CAUSE,
+} from "#src/tools/clip/envelopes/arrangement/check-lane-written.ts";
 import { clipFromDuplicateResult } from "#src/tools/shared/arrangement/helpers/arrangement-duplicate-result.ts";
 import {
   openScratchSlot,
@@ -61,6 +65,9 @@ interface Stamped {
 const LANE_WRITE_NOTE =
   "wrote its automation to the track's arrangement lane over this span";
 
+/** What it says instead when the lane took nothing. */
+const LANE_UNWRITTEN_NOTE = `its automation was not written to the track's arrangement lane: ${LOCK_ENVELOPES_CAUSE}`;
+
 /**
  * Whether copying this session clip to the arrangement writes its automation
  * into the track's lane. MIDI and warped audio carry automation; an unwarped
@@ -79,17 +86,22 @@ export function writesLane(source: LiveAPI): boolean {
 }
 
 /**
- * Say on a copy's entry that Live wrote the clip's automation to the lane.
+ * Say on a copy's entry that Live wrote the clip's automation to the lane, or
+ * that the lane took nothing.
  * @param source - The clip that was copied
+ * @param track - The track it was copied to
  * @param placed - The copy's entry, if a copy landed
+ * @param context - The call's deadline and who the caller is
  * @returns The same entry
  */
-export function withLaneWriteNote(
+export async function withLaneWriteNote(
   source: LiveAPI,
+  track: LiveAPI,
   placed: MinimalClipInfo | undefined,
-): MinimalClipInfo | undefined {
+  context: StampContext,
+): Promise<MinimalClipInfo | undefined> {
   if (placed != null && writesLane(source)) {
-    appendDetail(placed, LANE_WRITE_NOTE);
+    appendDetail(placed, await checkedLaneNote(source, track, context));
   }
 
   return placed;
@@ -151,7 +163,12 @@ export async function stampAutomation(
   if (placed != null) {
     appendDetail(
       placed,
-      [stampedNote(stamped, lengthBeats), ...notes].join("; "),
+      [
+        stamped.problem == null
+          ? await checkedLaneNote(request.source, request.track, context)
+          : problemNote(stamped, stamped.problem, lengthBeats),
+        ...notes,
+      ].join("; "),
     );
 
     return placed;
@@ -168,6 +185,34 @@ export async function stampAutomation(
 }
 
 // --- Helpers below main exports ---
+
+/**
+ * What a copy's entry says about the lane, after looking at it.
+ * @param source - The session clip that was copied
+ * @param track - The track it was copied to
+ * @param context - The call's deadline and who the caller is
+ * @returns That the lane was written, or that it took nothing
+ */
+async function checkedLaneNote(
+  source: LiveAPI,
+  track: LiveAPI,
+  context: StampContext,
+): Promise<string> {
+  const { trackIndex, sceneIndex } = source;
+  const toTrackIndex = track.trackIndex;
+
+  if (trackIndex == null || sceneIndex == null || toTrackIndex == null) {
+    return LANE_WRITE_NOTE;
+  }
+
+  return (await laneTookNothing(
+    { trackIndex, slot: sceneIndex },
+    toTrackIndex,
+    context,
+  ))
+    ? LANE_UNWRITTEN_NOTE
+    : LANE_WRITE_NOTE;
+}
 
 /**
  * Stamp the lane, then hand `place` a fresh copy with the envelopes cleared.
@@ -418,18 +463,6 @@ function problemNote(
   return stamped.beats <= 0
     ? `automation not written (${problem})`
     : `automation written for the first ${beatsText(stamped.beats)} of ${beatsText(lengthBeats)} beats only (${problem})`;
-}
-
-/**
- * What the entry says about the lane: that it was written, or how far it got.
- * @param stamped - How far the stamping got
- * @param lengthBeats - The length it was after
- * @returns The note for the clip's entry
- */
-function stampedNote(stamped: Stamped, lengthBeats: number): string {
-  return stamped.problem == null
-    ? LANE_WRITE_NOTE
-    : problemNote(stamped, stamped.problem, lengthBeats);
 }
 
 /**

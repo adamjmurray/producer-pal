@@ -3,16 +3,15 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadWrapper, type Rig } from "./wrapper-test-helpers.ts";
-
-const state = (blob: string): string =>
-  JSON.stringify({ snapshot: { pluginsaveduniqueid: 7, blob } });
-const storedForm = (blob: string): string =>
-  JSON.stringify({ snapshot: { pluginsaveduniqueid: 7, blobparts: [blob] } });
-
-const SAVED = state("SAVED");
-const DEFAULTS = state("DEFAULTS");
-const EDITED = state("EDITED");
+import {
+  DEFAULTS,
+  EDITED,
+  SAVED,
+  blobState as state,
+  blobStoredForm as storedForm,
+  loadWrapper,
+  type Rig,
+} from "../wrapper-test-helpers.ts";
 
 describe("wrapper saves only real edits over an unconfirmed restore", () => {
   let rig: Rig;
@@ -42,6 +41,15 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
   };
 
   const pending = (): unknown => rig.run("restoreCheck != null");
+
+  // The edit ended the check, and the poll that sees its state saves it.
+  const expectCheckEndedAndNextPollSaves = (): void => {
+    expect(pending()).toBe(false);
+    rig.mirror.state = EDITED;
+    rig.run('saveState("poll")');
+
+    expect(rig.writes.at(-1)).toBe(storedForm("EDITED"));
+  };
 
   // A request through request(). The plug-in's state turns `during` once the
   // handler has run; the wait for the change then runs at once, 250 ms later
@@ -92,11 +100,7 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
       handled: "{ params: [{ ok: true }] }",
     });
 
-    expect(pending()).toBe(false);
-    rig.mirror.state = EDITED;
-    rig.run('saveState("poll")');
-
-    expect(rig.writes.at(-1)).toBe(storedForm("EDITED"));
+    expectCheckEndedAndNextPollSaves();
   });
 
   it("counts a set as an edit", () => {
@@ -183,7 +187,9 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
     rig.run(`${SLOT_PARAM} pval(5, 0.3); playing = true; pval(5, 0.4);`);
   };
 
-  it("saves a window edit in the debounce playback started in", () => {
+  // A plug-in can move linked params when automation starts, and saving them
+  // would add an undo step to every start.
+  it("takes another param moving in the debounce playback started in as playback's", () => {
     check();
     at(5000);
     playbackStarts();
@@ -191,7 +197,8 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
     rig.mirror.state = EDITED;
     rig.run("flushEdit()");
 
-    expect(rig.writes).toStrictEqual([storedForm("EDITED")]);
+    expect(rig.writes).toStrictEqual([]);
+    expect(pending()).toBe(true);
   });
 
   it("saves a slot's param edited in the window while stopped", () => {
@@ -271,11 +278,7 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
     rig.run("pval(2, 0.7);");
     rig.run("flushEdit()");
 
-    expect(pending()).toBe(false);
-    rig.mirror.state = EDITED;
-    rig.run('saveState("poll")');
-
-    expect(rig.writes.at(-1)).toBe(storedForm("EDITED"));
+    expectCheckEndedAndNextPollSaves();
   });
 
   it("saves a window edit back to a state a poll took as seen", () => {

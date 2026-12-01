@@ -3,16 +3,15 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadWrapper, type Rig } from "./wrapper-test-helpers.ts";
-
-const state = (blob: string): string =>
-  JSON.stringify({ snapshot: { pluginsaveduniqueid: 7, blob } });
-const storedForm = (blob: string): string =>
-  JSON.stringify({ snapshot: { pluginsaveduniqueid: 7, blobparts: [blob] } });
-
-const SAVED = state("SAVED");
-const DEFAULTS = state("DEFAULTS");
-const EDITED = state("EDITED");
+import {
+  DEFAULTS,
+  EDITED,
+  SAVED,
+  blobState as state,
+  blobStoredForm as storedForm,
+  loadWrapper,
+  type Rig,
+} from "../wrapper-test-helpers.ts";
 
 describe("wrapper confirms a restore whenever it sees the plug-in took it", () => {
   let rig: Rig;
