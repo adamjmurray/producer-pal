@@ -38,9 +38,9 @@ describe("wrapper keeps a stored state the plug-in didn't take", () => {
     );
   };
 
-  // Every try ignored.
+  // Every try ignored: the three quick retries, then the three slow tries.
   const fail = (): void => {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       check();
     }
   };
@@ -580,11 +580,11 @@ describe("wrapper keeps a stored state the plug-in didn't take", () => {
     loadSet();
     rig.run("restoreCheck.started = 0; checkRestore(); checkRestore();");
 
-    expect(rig.run("restoreCheck?.tries")).toBe(1);
+    expect(rig.run("restoreCheck?.fast")).toBe(0);
 
     rig.run("checkRestore();");
 
-    expect(rig.run("restoreCheck?.tries")).toBe(2);
+    expect(rig.run("restoreCheck?.fast")).toBe(1);
   });
 
   it("takes a restore that only the third try lands", () => {

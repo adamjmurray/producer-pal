@@ -667,6 +667,7 @@ let slotEdited = false;
 // Until adoptStored() runs, the Set's restore may not have: a quiet save then
 // would write the plug-in's defaults over the stored state.
 let adopted = false;
+let adopting = false;
 const editTask = new Task(flushEdit);
 const initTask = new Task(adoptStored);
 const pollTask = new Task(pollState);
@@ -680,9 +681,13 @@ pollTask.repeat();
 // hasn't yet), then take what the plug-in reports as saved, so the first poll
 // doesn't write it back. (The two strings can differ in key order even when the
 // state is the same.)
+// A fallback: a restore the plug-in is seen to hold adopts at once (see
+// confirmRestore). This is for a wrapper with nothing stored or no plug-in.
 initTask.schedule(1500);
 
 function adoptStored() {
+  adopting = true;
+  initTask.cancel();
   watchStored();
   if (lastSaved == null && !restoreTried) restoreStored();
   if (lastSaved == null && !storedReplaced && storedState() != null) {
@@ -710,6 +715,7 @@ function stateOf() {
 // Live restores vststate at load, on a duplicate, and on undo or redo.
 let storedListener = null;
 let nameListener = null;
+let plugListener = null;
 const RESTORE_SETTLE_MS = 3000;
 let restoredAt = 0;
 
@@ -782,6 +788,26 @@ function watchStored() {
   nameListener = new MaxobjListener(this.patcher.getnamed("vstname"), () =>
     replugCheck.schedule(0),
   );
+  // vst~ has no "plug-in loaded" message, but its currentplug attribute
+  // changes when one loads, and that calls a listener.
+  plugListener = new MaxobjListener(
+    this.patcher.getnamed("vst"),
+    "currentplug",
+    () => onPlugChange(),
+  );
+}
+
+// A plug-in loaded while a restore is unconfirmed: restore now, not at the
+// next retry. Once per check: a restore that makes vst~ swap plug-ins would
+// otherwise repeat, several times a second.
+function onPlugChange() {
+  if (loadedPlugin() == null || restoreCheck == null || restoreCheck.replugged) {
+    return;
+  }
+
+  restoreCheck.replugged = true;
+  // A tick later: a state restored in the tick the plug-in loads is lost.
+  restoreSoon.schedule(0);
 }
 
 function onStoredChange() {
@@ -842,13 +868,18 @@ function restoreStored(stored = storedState()) {
   const dict = new Dict();
 
   dict.parse(wanted);
+  const before = loadedPlugin() == null ? null : readState();
+
   // Up, so the plug-in's echoes of the restore don't count as edits: saving
   // them would add an undo step and drop the redo.
   busy++;
   try {
     restoreInto(dict.name);
     // Not into an empty vst~: replugCheck loads the plug-in and restores again.
-    if (restoreCheck != null && loadedPlugin() != null) restoreCheck.ran = true;
+    if (restoreCheck != null && loadedPlugin() != null) {
+      restoreCheck.ran = true;
+      restoreCheck.before = before;
+    }
     // Most plug-ins take the state in the call. Check now, before slots, an
     // edit or Vital's own rewrite can change it.
     const held = readState();
@@ -883,6 +914,11 @@ function restoreStored(stored = storedState()) {
 // that keeps Live busy while it loads, and samples at least 3 times however
 // late its Tasks run.
 const RESTORE_TRIES = 3;
+// A plug-in can ignore a restore made just after it loads (Pianoteq 9, one
+// load in two), and its state then reads as it did before the restore. That
+// is retried sooner and apart from RESTORE_TRIES: after 250, 500 and 1000 ms.
+const RESTORE_FAST_TRIES = 3;
+const RESTORE_FAST_MS = 250;
 const RESTORE_SAMPLE_MS = 50;
 const RESTORE_MIN_SAMPLES = 3;
 const RESTORE_PENDING =
@@ -904,6 +940,8 @@ function expectRestore(stored) {
       stored,
       blob: snapshotOf(stored)?.blob ?? null,
       tries: 1,
+      fast: 0,
+      before: null,
       ran: false,
       touched: false,
     };
@@ -934,7 +972,14 @@ function checkRestore() {
     return;
   }
 
-  const span = RESTORE_SETTLE_MS * 2 ** (check.tries - 1);
+  // Unchanged since before the restore: the plug-in ignored it.
+  const ignored =
+    check.fast < RESTORE_FAST_TRIES &&
+    check.before != null &&
+    now === check.before;
+  const span = ignored
+    ? RESTORE_FAST_MS * 2 ** check.fast
+    : RESTORE_SETTLE_MS * 2 ** (check.tries - 1);
   const left = span - (Date.now() - check.started);
 
   check.samples++;
@@ -957,11 +1002,12 @@ function checkRestore() {
   // ends the check.)
   const touched = check.touched || edited || slotWriteAt > check.started;
 
-  if (check.tries < RESTORE_TRIES && !touched) {
+  if ((ignored || check.tries < RESTORE_TRIES) && !touched) {
     post(
       `ppal-plugin-host: restore ignored, retrying (${restoreSummary(check.stored, now)})\n`,
     );
-    check.tries++;
+    if (ignored) check.fast++;
+    else check.tries++;
     // Here too, in case the retry finds nothing to restore.
     sampleRestore(check);
     restoreStored();
@@ -1008,6 +1054,9 @@ function confirmRestore(held) {
   restoreCheckTask.cancel();
   restoreSoon.cancel();
   if (adopted) lastSaved = held;
+  // The Set's restore has landed, so there is nothing left to wait for. A
+  // tick later: this can run inside the restore.
+  else if (!adopting) initTask.schedule(0);
 }
 
 function holdsStoredState(json, stored) {
