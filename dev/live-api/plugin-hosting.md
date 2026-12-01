@@ -383,7 +383,9 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   the stored state isn't restored over it. A write request (`set`, `write`,
   `raw`) then, or an edit request to a loaded plug-in that a restore hasn't
   reached yet (it waits a tick for a restorer), answers `stateError`, as does
-  one whose save to `vststate` fails.
+  one whose save to `vststate` fails. create-device and update-device pass it
+  on: `set, but <stateError>` on each param that was set,
+  `loaded, but <stateError>` on a created device.
   - Not "the blob moved off its defaults": the plug-in's echo of the restore or
     a settle-window edit moves it too, so an ignored restore would pass.
   - Not "`pluginsaveduniqueid` matches": it names the plug-in, so the defaults

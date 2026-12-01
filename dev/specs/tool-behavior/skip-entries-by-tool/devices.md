@@ -70,10 +70,14 @@ Part of [Skip entries, tool by tool](README.md).
   show), or a number has a unit the param doesn't show (`800 ms` on a Hz param:
   `not set: wrong unit: the param shows Hz/kHz, not ms`), and the param is left
   as it was. Two entries reaching one param, by name and by id, write the last.
-  A wrapper that doesn't answer may have written: the entries say
-  `may have changed` and the hosted devices after it say they weren't tried. A
-  list too big for one request (a few hundred entries; Max cuts a message near
-  30 KB) is refused unsent, each entry
+  When the wrapper set params but didn't save the plug-in's state (a write
+  before the plug-in has taken the state stored in the Set, or a save that
+  failed), each param it set reports its `value` with the `detail`
+  `set, but <the wrapper's reason>`: the change isn't in the Live Set, and a
+  restore can undo it. A wrapper that doesn't answer may have written: the
+  entries say `may have changed` and the hosted devices after it say they
+  weren't tried. A list too big for one request (a few hundred entries; Max cuts
+  a message near 30 KB) is refused unsent, each entry
   `not set: too large for one call; split the params across calls`: nothing
   changed, so it never says `may have changed` and the devices after it are not
   stopped by it. create-device's `params` follow the same rule, however the
@@ -196,11 +200,13 @@ Part of [Skip entries, tool by tool](README.md).
   `paramCount`, the total a read-device of it pages through (the wrapper hides
   some of the plug-in's own params), from the moment the plug-in loads, so an
   entry kept after a later step fails has them too. A wrapper that gives no
-  count leaves `paramCount` out without failing the target. A plug-in that won't
-  load, or that doesn't answer in time, deletes the wrapper again and skips the
-  target with the reason (`could not load "<plug-in>": ...`), leaving the other
-  paths alone. A wrapper that can't be deleted stays: the entry keeps its `id`
-  and `path`, and the detail says so.
+  count leaves `paramCount` out without failing the target. A plug-in that
+  loaded but whose state the wrapper couldn't save is created, with the `detail`
+  `loaded, but <the wrapper's reason>`. A plug-in that won't load, or that
+  doesn't answer in time, deletes the wrapper again and skips the target with
+  the reason (`could not load "<plug-in>": ...`), leaving the other paths alone.
+  A wrapper that can't be deleted stays: the entry keeps its `id` and `path`,
+  and the detail says so.
 - **A path that would add a chain to a rack with fixed chains is that path's
   skip.** create-device's `c+` or `c<n>` past the last chain, and a `toPath` of
   update-device that names one, fail the one target with the rack's limit and

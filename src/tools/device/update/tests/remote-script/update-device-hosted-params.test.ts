@@ -177,6 +177,41 @@ describe("updateDevice hosted plug-in params", () => {
     });
   });
 
+  it("says so on each param it set when the wrapper didn't save the state", async () => {
+    installWrapper({
+      info: () => infoReply("Serum 2"),
+      write: () => ({
+        success: true,
+        params: [
+          landed(24, "Mix", "75.00"),
+          { ok: false, kind: "nomatch", error: "it shows 1/16" },
+        ],
+        stateError: "not saved: try again in a few seconds.",
+      }),
+    });
+
+    expect(
+      await update({
+        id: "device-123",
+        params: [
+          { name: "Mix", value: "75" },
+          { name: "Time Base", value: "9" },
+        ],
+      }),
+    ).toStrictEqual({
+      ...HIT,
+      params: [
+        {
+          id: "h24",
+          name: "Mix",
+          value: "75.00",
+          detail: "set, but not saved: try again in a few seconds.",
+        },
+        { name: "Time Base", ok: false, detail: "not set: it shows 1/16" },
+      ],
+    });
+  });
+
   it("always reports a value written as text", async () => {
     wrapperWrites([
       landed(4, "Waveform", "Triangle"),
