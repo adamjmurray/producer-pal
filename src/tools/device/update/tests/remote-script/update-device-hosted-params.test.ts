@@ -18,6 +18,7 @@ import {
 } from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
 import {
   NO_PLUGIN_LOADED,
+  PLUGIN_LOADING,
   PLUGIN_NOT_LOADED,
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
 import { writeHostedParams } from "../../helpers/call/hosted-params.ts";
@@ -551,6 +552,11 @@ describe("updateDevice hosted plug-in params", () => {
   it.each([
     ["has no plug-in", infoReply(null), NO_PLUGIN_LOADED],
     ["has lost its plug-in", infoReply(null, "Enstriate"), PLUGIN_NOT_LOADED],
+    [
+      "is still loading its plug-in",
+      infoReply(null, "Enstriate", true),
+      PLUGIN_LOADING,
+    ],
   ])(
     "fails every entry, unsent, for a wrapper that %s",
     async (_, reply, why) => {

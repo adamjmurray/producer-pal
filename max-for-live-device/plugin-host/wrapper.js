@@ -507,6 +507,9 @@ function info() {
     plugin: state.plugin ?? storedName() ?? loaded,
     loaded,
     ...(missing && { missing: String(missing) }),
+    // Not loaded yet, which isn't "not installed": until adoptStored the Set's
+    // restore, which loads it, may still be on its way.
+    ...(missing && !adopted && { loading: true }),
     numParams: num(-4),
     numInputs: num(-1),
     numOutputs: num(-2),

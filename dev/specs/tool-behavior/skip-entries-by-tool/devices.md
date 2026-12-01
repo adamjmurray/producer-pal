@@ -100,7 +100,10 @@ Part of [Skip entries, tool by tool](README.md).
   plug-in loaded reads as the plug-in it was saved for
   (`instrument: Enstriate`), with no `parameters` and a `detail`:
   `plug-in not loaded (not installed on this computer?); its saved state is kept for when it is`,
-  or `no plug-in loaded` for a bare wrapper. Every device listing carries it.
+  or `no plug-in loaded` for a bare wrapper. For the moment after a Set opens or
+  a track is duplicated, while the wrapper is still bringing the plug-in back,
+  it is `plug-in still loading; try again in a moment`. Every device listing
+  carries it, and a write to such a wrapper is refused with the same words.
 - **read-device shows a pad's fader even at its defaults.** A read aimed at one
   pad (its path or id, or one of its chains by path or id) lists each drum
   chain's `gainDb` and `pan` even at 0 dB / center, so the pad's own fader is

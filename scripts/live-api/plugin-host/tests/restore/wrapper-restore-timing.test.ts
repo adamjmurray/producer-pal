@@ -154,6 +154,19 @@ describe("wrapper restore timing", () => {
       expect(scheduled()).toStrictEqual([]);
     });
 
+    it("says a saved plug-in is still loading until then, not missing", () => {
+      rig.plug.current = null;
+      rig.storedName.dict = { name: "Serum 2", file: "Serum2" };
+      rig.run("adopted = false;");
+
+      expect(rig.run("info().loading")).toBe(true);
+
+      rig.run("adopted = true;");
+
+      expect(rig.run("info().loading")).toBeUndefined();
+      expect(rig.run("info().missing")).toBe("Serum 2");
+    });
+
     it("isn't scheduled again from inside adoptStored", () => {
       rig.restores.take = true;
       rig.run("adopted = false; restoreTried = false; adoptStored();");
