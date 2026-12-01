@@ -63,6 +63,22 @@ describe("wrapper restore after a Set reload", () => {
     expect(rig.restored).toStrictEqual([snapshot(BY_PATH, 7, "saved")]);
   });
 
+  it("confirms a restore of a state with no blob under the plug-in's new name", () => {
+    const chunkless = (name: string, value: number): string =>
+      JSON.stringify({
+        origin: name,
+        snapshot: { pluginname: name, pluginsaveduniqueid: 7, params: [value] },
+      });
+
+    rig.stored.state = chunkless(BY_NAME, 0.5);
+    rig.plug.current = `${BY_PATH} 7`;
+    rig.mirror.state = chunkless(BY_PATH, 0.1);
+    restore();
+
+    expect(rig.restored).toStrictEqual([chunkless(BY_PATH, 0.5)]);
+    expect(rig.run("restoreCheck")).toBeNull();
+  });
+
   it("restores nothing when the loaded plug-in already has the state", () => {
     rig.plug.current = `${BY_PATH} 7`;
     rig.mirror.state = snapshot(BY_PATH, 7, "saved");

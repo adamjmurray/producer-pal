@@ -1030,7 +1030,13 @@ function holdsStored(json, { stored, blob }) {
 
   const want = snapshotOf(stored);
 
-  return now != null && want != null && canonical(now) === canonical(want);
+  return now != null && want != null && unnamed(now) === unnamed(want);
+}
+
+// Not pluginname: forLoaded() restores a state under the name vst~ has for
+// the plug-in now, which can differ from the stored one.
+function unnamed(snapshot) {
+  return canonical({ ...snapshot, pluginname: null });
 }
 
 function canonical(value) {
