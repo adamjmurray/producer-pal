@@ -236,6 +236,19 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
   tick as the load, the state is lost. It never loads before the restore has had
   its chance, so it does nothing where `vst~` brings the plug-in back itself. A
   Set saved before `format` was stored is left alone.
+- **A stored state names its plug-in, and the name can go stale.** The state
+  holds what `vst~` knew the plug-in by when it was saved (`origin` and
+  `pluginname`: `Serum 2 FX.vst3info` after a load by name, `Serum2.vst3` after
+  one by path). Restoring a state makes `vst~` load that name first, and when it
+  can't, it unloads the plug-in it has. Max rewrites its `.vst3info` records
+  when Live starts, and with Live's custom VST3 folder on it points them into
+  that folder, so a name that loaded when the Set was saved can fail on the next
+  start. So a state restored into a loaded plug-in is given the names `vst~` has
+  for that plug-in now, when both carry the same `pluginsaveduniqueid` (the
+  `plug_id`). A shared file whose `vstname` has no `id` is reloaded by path with
+  that id, then by its bare path. The wrapper reloads once per stored state: if
+  the restore unloads the plug-in again, loading it again only repeats that,
+  several times a second.
 - **Verify every load.** Loading by name goes wrong silently:
   `plug_vst3 "Serum 2 FX"` loads the AU, `plug_au Serum2` loads the VST3, a
   failed load keeps the old plug-in or loads nothing, and a wrong `subname`

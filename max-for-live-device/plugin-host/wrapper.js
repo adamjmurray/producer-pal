@@ -649,11 +649,18 @@ function loadbang() {
 // restore leaves nothing loaded, load what vstname says and restore again.
 // Never before the restore has had its chance: where vst~ brings the plug-in
 // back itself (macOS), this must do nothing.
+// Once per stored state: if the restore after it unloads the plug-in again,
+// loading it once more would only repeat that, several times a second.
 let restoreTried = false;
+let replugged = false;
+let replugRead = null; // what currentplug read after a load by path and id
 const restoreSoon = new Task(() => restoreStored());
 const replugCheck = new Task(() => {
+  if (!restoreTried || replugged || !replugStored()) return;
+
+  replugged = true;
   // A tick later: a state restored in the tick the plug-in loads is lost.
-  if (restoreTried && replugStored()) restoreSoon.schedule(0);
+  restoreSoon.schedule(0);
 });
 
 // Returns whether it loaded one.
@@ -672,14 +679,23 @@ function replugStored() {
 
   send(kind.message, stored.get("file"));
   if (loadedPlugin() == null && stored.get("path")) {
-    const id = stored.get("id");
+    // A shared file loaded by path is picked by id, not subname. One loaded
+    // by name stored no id, but its state has it.
+    const id = stored.get("id") ?? (stored.get("sub") ? storedId() : null);
 
-    // A shared file loaded by path was picked by id, not subname.
-    if (id == null) send("plug", stored.get("path"));
-    else outlet(0, "plug", String(stored.get("path")), Number(id));
+    if (id != null) outlet(0, "plug", String(stored.get("path")), Number(id));
+    // Picked by id, so it is the plug-in the name was stored for.
+    replugRead = id == null ? null : loadedPlugin();
+    if (loadedPlugin() == null) send("plug", stored.get("path"));
   }
 
   return loadedPlugin() != null;
+}
+
+function storedId() {
+  const stored = storedState();
+
+  return stored == null ? null : JSON.parse(stored).snapshot?.pluginsaveduniqueid;
 }
 
 function watchStored() {
@@ -699,6 +715,7 @@ function onStoredChange() {
   // Our own write: the plug-in already has it.
   if (lastSaved != null && storedState() === lastSaved) return;
 
+  replugged = false;
   restoreStored();
 }
 
@@ -711,12 +728,13 @@ function restoreStored() {
   }
 
   const stored = storedState();
+  const wanted = stored == null ? null : forLoaded(stored);
 
-  if (stored == null || stored === readState()) return;
+  if (wanted == null || wanted === readState()) return;
 
   const dict = new Dict();
 
-  dict.parse(stored);
+  dict.parse(wanted);
   // Up, so the plug-in's echoes of the restore don't count as edits: saving
   // them would add an undo step and drop the redo.
   busy++;
@@ -728,6 +746,35 @@ function restoreStored() {
     restoreTried = true;
     replugCheck.schedule(0);
   }
+}
+
+// vst~ loads the plug-in a state names before it takes the state, and when it
+// can't, it unloads the one it has. It can't when the plug-in was loaded by
+// path, or when Max's record of it has changed since the save (Max rewrites
+// them when Live's custom VST3 folder is on). So a state for the plug-in that
+// is loaded is given the names vst~ has for it now.
+function forLoaded(stored) {
+  const current = loadedPlugin() == null ? null : readState();
+
+  if (current == null) return stored;
+
+  const now = JSON.parse(current);
+  const wanted = JSON.parse(stored);
+  const idNow = now.snapshot?.pluginsaveduniqueid;
+
+  // Not the same plug-in: the bare path of a shared file loads its first.
+  if (idNow == null || idNow !== wanted.snapshot?.pluginsaveduniqueid) {
+    return stored;
+  }
+
+  wanted.origin = now.origin;
+  wanted.snapshot.pluginname = now.snapshot.pluginname;
+
+  const dict = new Dict();
+
+  dict.parse(JSON.stringify(wanted));
+
+  return dict.stringify();
 }
 
 // vst~ only takes a state from a pattr bound to it, and a pattr left bound
@@ -1690,12 +1737,16 @@ function saveName(name, { format, file, path, sub, id }) {
   }
 }
 
-// Trusted only for the file it was saved with.
+// Trusted only for the file it was saved with, or the plug-in replugStored()
+// picked by id.
 function storedName() {
   const stored = storedNameDict();
   const name = stored?.get("name");
+  const known =
+    stored?.get("file") === loadedFile() ||
+    (replugRead != null && replugRead === loadedPlugin());
 
-  return name && stored.get("file") === loadedFile() ? String(name) : null;
+  return name && known ? String(name) : null;
 }
 
 function storedNameDict() {

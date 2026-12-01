@@ -32,6 +32,12 @@ export interface Rig {
   device: { name: string | null };
   /** The panel's name row: its text and hidden flag */
   nameRow: { text: string | null; hidden: number | null };
+  /** What vst~'s currentplug reads (null: nothing loaded) */
+  plug: { current: string | null };
+  /** The stored vstname dict (null: nothing stored) */
+  storedName: { dict: Record<string, unknown> | null };
+  /** Each state restored into vst~ */
+  restores: string[];
   /** LiveAPI objects made with a callback, to observe a property */
   observers: { callback: unknown; path: unknown; api: { property: unknown } }[];
 }
@@ -59,19 +65,14 @@ export function loadWrapper(
     message: (...args: unknown[]) => sent.push([name, ...args]),
   });
   const observers: Rig["observers"] = [];
+  const plug: Rig["plug"] = { current: plugin };
+  const storedName: Rig["storedName"] = { dict: null };
+  const restores: string[] = [];
   let cancels = 0;
   let lastParsed = "";
 
-  class Task {
-    interval = 0;
-    constructor(readonly fn?: () => void) {}
+  const Task = taskStandIn(() => cancels++);
 
-    schedule(): void {}
-    repeat(): void {}
-    cancel(): void {
-      cancels++;
-    }
-  }
   class Dict {
     name = "dict";
     parse(json: string): void {
@@ -103,8 +104,15 @@ export function loadWrapper(
         writes.push(lastParsed);
       },
     },
+    vstname: {
+      getvalueof: () => {
+        const dict = storedName.dict;
+
+        return dict == null ? 0 : { get: (key: string) => dict[key] };
+      },
+    },
     vst: {
-      getattr: () => plugin,
+      getattr: () => plug.current,
       getvalueof: () => ({ stringify: () => mirror.state }),
     },
   };
@@ -112,24 +120,7 @@ export function loadWrapper(
     Task,
     Dict,
     MaxobjListener: class {},
-    LiveAPI: class {
-      id = "1";
-      property: unknown;
-      constructor(callback?: unknown, path?: unknown) {
-        if (typeof callback === "function") {
-          observers.push({ callback, path, api: this });
-        }
-      }
-
-      getcount = () => 0;
-      get = () => {
-        if (device.name == null) {
-          throw new Error("not ready");
-        }
-
-        return [device.name];
-      };
-    },
+    LiveAPI: liveApiStandIn(device, observers),
     post: () => {},
     outlet,
     patcher: {
@@ -142,7 +133,13 @@ export function loadWrapper(
             : name.startsWith("knob")
               ? recorder(name)
               : undefined),
-      newdefault: () => ({ message: () => {} }),
+      newdefault: () => ({
+        message: (message: string) => {
+          if (message === "dictionary") {
+            restores.push(lastParsed);
+          }
+        },
+      }),
       remove: () => {},
     },
   });
@@ -162,5 +159,57 @@ export function loadWrapper(
     device,
     nameRow,
     observers,
+    plug,
+    storedName,
+    restores,
+  };
+}
+
+/**
+ * A stand-in for Max's LiveAPI: it reports the device's name and records the
+ * objects made to observe a property.
+ * @param device - The Live device's name holder
+ * @param observers - Where observing objects are recorded
+ * @returns The class to hand the wrapper as `LiveAPI`
+ */
+function liveApiStandIn(
+  device: Rig["device"],
+  observers: Rig["observers"],
+): new (callback?: unknown, path?: unknown) => unknown {
+  return class {
+    id = "1";
+    property: unknown;
+    constructor(callback?: unknown, path?: unknown) {
+      if (typeof callback === "function") {
+        observers.push({ callback, path, api: this });
+      }
+    }
+
+    getcount = () => 0;
+    get = () => {
+      if (device.name == null) {
+        throw new Error("not ready");
+      }
+
+      return [device.name];
+    };
+  };
+}
+
+/**
+ * A stand-in for Max's Task that never runs on its own: a test calls `fn`.
+ * @param onCancel - Called for each cancel()
+ * @returns The class to hand the wrapper as `Task`
+ */
+function taskStandIn(onCancel: () => void): new (fn?: () => void) => unknown {
+  return class {
+    interval = 0;
+    constructor(readonly fn?: () => void) {}
+
+    schedule(): void {}
+    repeat(): void {}
+    cancel(): void {
+      onCancel();
+    }
   };
 }
