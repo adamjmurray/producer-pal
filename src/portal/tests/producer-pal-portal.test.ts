@@ -125,7 +125,7 @@ describe("producer-pal-portal", () => {
     const calls = await importPortalAndGetCalls();
 
     expect(mockBridge.start).toHaveBeenCalled();
-    expect(calls[0]?.[0]).toMatch(/^http:\/\/localhost:\d+\/mcp$/);
+    expect(calls[0]?.[0]).toBe("http://127.0.0.1:3350/mcp");
   });
 
   it("strips a trailing slash from MCP_SERVER_ORIGIN to avoid //mcp", async () => {
