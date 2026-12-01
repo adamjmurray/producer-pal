@@ -73,6 +73,7 @@ Thanks to everyone who has contributed to Producer Pal:
 - Serhii ([@joyshmitz](https://github.com/joyshmitz))
 - Dominik Zeman
   ([@dominikzeman56-cloud](https://github.com/dominikzeman56-cloud))
+- [@sytham](https://github.com/sytham)
 
 ## Open Source
 
