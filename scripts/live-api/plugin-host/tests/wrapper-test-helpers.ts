@@ -1,5 +1,5 @@
 // Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) 2026 Adam Murray, joyshmitz
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
@@ -32,14 +32,18 @@ export interface Rig {
   device: { name: string | null };
   /** The panel's name row: its text and hidden flag */
   nameRow: { text: string | null; hidden: number | null };
+  /** LiveAPI objects made with a callback, to observe a property */
+  observers: { callback: unknown; path: unknown; api: { property: unknown } }[];
+  /** Whether vst~ takes a restored state (off: the plug-in ignores it) */
+  restores: { take: boolean };
+  /** What the wrapper posted to the Max console */
+  posts: string[];
   /** What vst~'s currentplug reads (null: nothing loaded) */
   plug: { current: string | null };
   /** The stored vstname dict (null: nothing stored) */
   storedName: { dict: Record<string, unknown> | null };
-  /** Each state restored into vst~ */
-  restores: string[];
-  /** LiveAPI objects made with a callback, to observe a property */
-  observers: { callback: unknown; path: unknown; api: { property: unknown } }[];
+  /** Each state sent to vst~ to restore, taken or not */
+  restored: string[];
 }
 
 /**
@@ -65,13 +69,15 @@ export function loadWrapper(
     message: (...args: unknown[]) => sent.push([name, ...args]),
   });
   const observers: Rig["observers"] = [];
+  const restores = { take: true };
+  const posts: string[] = [];
   const plug: Rig["plug"] = { current: plugin };
   const storedName: Rig["storedName"] = { dict: null };
-  const restores: string[] = [];
+  const restored: string[] = [];
   let cancels = 0;
   let lastParsed = "";
 
-  const Task = taskStandIn(() => cancels++);
+  const Task = taskStub(() => cancels++);
 
   class Dict {
     name = "dict";
@@ -104,13 +110,7 @@ export function loadWrapper(
         writes.push(lastParsed);
       },
     },
-    vstname: {
-      getvalueof: () => {
-        const dict = storedName.dict;
-
-        return dict == null ? 0 : { get: (key: string) => dict[key] };
-      },
-    },
+    vstname: { getvalueof: () => dictStub(storedName.dict) },
     vst: {
       getattr: () => plug.current,
       getvalueof: () => ({ stringify: () => mirror.state }),
@@ -120,8 +120,8 @@ export function loadWrapper(
     Task,
     Dict,
     MaxobjListener: class {},
-    LiveAPI: liveApiStandIn(device, observers),
-    post: () => {},
+    LiveAPI: liveApiStub(device, observers),
+    post: (text: string) => posts.push(text),
     outlet,
     patcher: {
       getnamed: (name: string) =>
@@ -134,9 +134,15 @@ export function loadWrapper(
               ? recorder(name)
               : undefined),
       newdefault: () => ({
-        message: (message: string) => {
-          if (message === "dictionary") {
-            restores.push(lastParsed);
+        message: (name: string) => {
+          if (name !== "dictionary") {
+            return;
+          }
+
+          restored.push(lastParsed);
+
+          if (restores.take) {
+            mirror.state = lastParsed;
           }
         },
       }),
@@ -145,6 +151,8 @@ export function loadWrapper(
   });
 
   vm.runInContext(wrapperCode, context);
+  // As after the Set has loaded; a test of the load itself sets it back.
+  vm.runInContext("adopted = true;", context);
 
   return {
     run: (code) => vm.runInContext(code, context),
@@ -159,23 +167,24 @@ export function loadWrapper(
     device,
     nameRow,
     observers,
+    restores,
+    posts,
     plug,
     storedName,
-    restores,
+    restored,
   };
 }
 
 /**
- * A stand-in for Max's LiveAPI: it reports the device's name and records the
- * objects made to observe a property.
- * @param device - The Live device's name holder
- * @param observers - Where observing objects are recorded
- * @returns The class to hand the wrapper as `LiveAPI`
+ * A LiveAPI that reads the device's name and records observers.
+ * @param device - The Live device's name (null: unreadable)
+ * @param observers - Where LiveAPI objects made with a callback go
+ * @returns The LiveAPI class
  */
-function liveApiStandIn(
+function liveApiStub(
   device: Rig["device"],
   observers: Rig["observers"],
-): new (callback?: unknown, path?: unknown) => unknown {
+): new (callback?: unknown, path?: unknown) => object {
   return class {
     id = "1";
     property: unknown;
@@ -197,11 +206,36 @@ function liveApiStandIn(
 }
 
 /**
- * A stand-in for Max's Task that never runs on its own: a test calls `fn`.
- * @param onCancel - Called for each cancel()
- * @returns The class to hand the wrapper as `Task`
+ * A plug-in state as vst~ reports it, for plug-in id 7.
+ * @param blob - The plug-in's own state
+ * @returns The state's JSON
  */
-function taskStandIn(onCancel: () => void): new (fn?: () => void) => unknown {
+export function blobState(blob: string): string {
+  return JSON.stringify({ snapshot: { pluginsaveduniqueid: 7, blob } });
+}
+
+/**
+ * That state as the wrapper stores it in the Set, its blob in parts.
+ * @param blob - The plug-in's own state
+ * @returns The stored JSON
+ */
+export function blobStoredForm(blob: string): string {
+  return JSON.stringify({
+    snapshot: { pluginsaveduniqueid: 7, blobparts: [blob] },
+  });
+}
+
+/** The stored state, the plug-in's defaults, and an edit, as vst~ reports them */
+export const SAVED = blobState("SAVED");
+export const DEFAULTS = blobState("DEFAULTS");
+export const EDITED = blobState("EDITED");
+
+/**
+ * A Task that never runs on its own: a test calls `fn`.
+ * @param onCancel - Called for each cancel()
+ * @returns The Task class
+ */
+function taskStub(onCancel: () => void): new (fn?: () => void) => object {
   return class {
     interval = 0;
     constructor(readonly fn?: () => void) {}
@@ -212,4 +246,13 @@ function taskStandIn(onCancel: () => void): new (fn?: () => void) => unknown {
       onCancel();
     }
   };
+}
+
+/**
+ * What a pattr holding a dict answers getvalueof() with.
+ * @param dict - The dict's entries (null: nothing stored)
+ * @returns A dict to read with get(), or 0 as an empty pattr answers
+ */
+function dictStub(dict: Record<string, unknown> | null): unknown {
+  return dict == null ? 0 : { get: (key: string) => dict[key] };
 }

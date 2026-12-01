@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadWrapper, type Rig } from "./wrapper-test-helpers.ts";
+import { loadWrapper, type Rig } from "../wrapper-test-helpers.ts";
 
 const PATH = "C:/VST3/Serum2.vst3";
 const BY_NAME = "Serum 2 FX.vst3info";
@@ -60,7 +60,7 @@ describe("wrapper restore after a Set reload", () => {
     rig.mirror.state = snapshot(BY_PATH, 7, "defaults");
     restore();
 
-    expect(rig.restores).toStrictEqual([snapshot(BY_PATH, 7, "saved")]);
+    expect(rig.restored).toStrictEqual([snapshot(BY_PATH, 7, "saved")]);
   });
 
   it("restores nothing when the loaded plug-in already has the state", () => {
@@ -68,7 +68,7 @@ describe("wrapper restore after a Set reload", () => {
     rig.mirror.state = snapshot(BY_PATH, 7, "saved");
     restore();
 
-    expect(rig.restores).toStrictEqual([]);
+    expect(rig.restored).toStrictEqual([]);
   });
 
   it("leaves a state for another plug-in as it was stored", () => {
@@ -76,13 +76,13 @@ describe("wrapper restore after a Set reload", () => {
     rig.mirror.state = snapshot(BY_PATH, 8, "defaults");
     restore();
 
-    expect(rig.restores).toStrictEqual([snapshot(BY_NAME, 7, "saved")]);
+    expect(rig.restored).toStrictEqual([snapshot(BY_NAME, 7, "saved")]);
   });
 
   it("leaves the state as it was stored when nothing is loaded", () => {
     restore();
 
-    expect(rig.restores).toStrictEqual([snapshot(BY_NAME, 7, "saved")]);
+    expect(rig.restored).toStrictEqual([snapshot(BY_NAME, 7, "saved")]);
   });
 
   it("loads a shared file by the id in the stored state", () => {
