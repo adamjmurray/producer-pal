@@ -3,7 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { VERSION } from "#src/shared/config.ts";
 import {
   answerOfflineCall,
@@ -19,6 +19,7 @@ import { responseText } from "./offline-add-producer-pal-test-helpers.ts";
 import {
   expectNothingTouched,
   fakeOfflineDeps,
+  MCP_URL,
   noDevice,
 } from "./offline-test-helpers.ts";
 
@@ -196,7 +197,14 @@ function call(
   host: string | null = HOST,
   manageOffered = true,
 ): OfflineCall {
-  return { name, args, manageOffered, connect: noDevice, remoteHost: host };
+  return {
+    name,
+    args,
+    manageOffered,
+    connect: noDevice,
+    remoteHost: host,
+    mcpUrl: MCP_URL,
+  };
 }
 
 describe("answerOfflineCall for a device on another computer", () => {
@@ -249,6 +257,35 @@ Check on Live's computer:
 Setup help: ${SETUP_URL}
 
 (Producer Pal ${VERSION})`);
+      expectNothingTouched(deps);
+    },
+  );
+});
+
+describe("answerOfflineCall for a device whose replies arrive damaged", () => {
+  it.each([
+    ["on this machine", "ppal-connect", {}, null],
+    ["on another computer", "ppal-read-live-set", {}, HOST],
+    [
+      "asked to install",
+      "ppal-manage",
+      { action: "install-producer-pal" },
+      null,
+    ],
+  ])(
+    "says so instead of the setup guidance (%s)",
+    async (_, name, args, host) => {
+      const deps = fakeOfflineDeps({
+        replyAltered: vi.fn(() => Promise.resolve(true)),
+      });
+      const response = await answerOfflineCall(call(name, args, host), deps);
+      const text = response.content[0]?.text;
+
+      expect(deps.replyAltered).toHaveBeenCalledWith(MCP_URL);
+      expect(response.isError).toBe(true);
+      expect(text).toContain("replies are being damaged");
+      expect(text).toContain("Something answered at http://localhost:3350,");
+      expect(text).toContain("troubleshooting#connection-issues");
       expectNothingTouched(deps);
     },
   );

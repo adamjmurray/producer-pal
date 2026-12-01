@@ -9,6 +9,7 @@
 import { isLoopbackHost } from "#src/shared/config.ts";
 import { canonicalManageAction } from "#src/tools/core/helpers/manage-contract.ts";
 import { type McpResponse } from "#src/shared/mcp-responses.ts";
+import { alteredReplyResponse } from "../device/detect-altered-reply.ts";
 import { type OfflineDeps } from "./offline-deps.ts";
 import { offlineGuidance, remoteGuidance } from "./offline-guidance.ts";
 import { offlineManage } from "./offline-manage.ts";
@@ -27,12 +28,15 @@ export interface OfflineCall {
   deadline?: number;
   /** The device's `host[:port]` when it is on another computer; see `remoteHost` */
   remoteHost?: string | null;
+  /** The device's MCP URL */
+  mcpUrl: string;
 }
 
 /**
  * Answer a call the device didn't: ppal-manage does what it can on its own,
  * and anything else is told how to get Producer Pal running. A device on
- * another computer gets neither: nothing here looks at this machine.
+ * another computer gets neither: nothing here looks at this machine. A device
+ * whose replies arrive damaged is running, so it gets that said instead.
  * @param call - The tool call and what this portal offers
  * @param deps - What the answers reach out to
  * @returns The response
@@ -41,6 +45,10 @@ export async function answerOfflineCall(
   call: OfflineCall,
   deps: OfflineDeps,
 ): Promise<McpResponse> {
+  if (await deps.replyAltered(call.mcpUrl)) {
+    return alteredReplyResponse(call.mcpUrl);
+  }
+
   if (call.remoteHost != null) {
     return isSetupCall(call.name, call.args, call.manageOffered)
       ? remoteSetupRefusal(call.remoteHost, call.args.action)

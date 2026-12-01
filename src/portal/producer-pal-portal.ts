@@ -7,7 +7,7 @@ import { errorMessage } from "#src/shared/error-message.ts";
 import { logger } from "./file-logger.ts";
 import { parsePortalArgs } from "./portal-args.ts";
 import { StdioHttpBridge } from "./stdio-http-bridge.ts";
-import { formatToolListing } from "./tool-listing.ts";
+import { formatToolListing } from "./device/tool-listing.ts";
 
 const { mcpUrl, bridgeOptions, listTools } = parsePortalArgs(
   process.argv.slice(2),

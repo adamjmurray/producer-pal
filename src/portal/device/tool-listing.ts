@@ -14,11 +14,11 @@ import {
   READ_ONLY_TOOLS,
   TOOL_GROUPS,
 } from "#src/shared/tool-groups.ts";
-import { buildFallbackTools } from "./fallback-tools.ts";
+import { buildFallbackTools } from "../fallback-tools.ts";
 import {
   type BridgeOptions,
   requestHeaderTransportOptions,
-} from "./portal-settings.ts";
+} from "../portal-settings.ts";
 
 /**
  * Build the `--list-tools` output: the group aliases this portal understands,

@@ -32,7 +32,7 @@ vi.mock(import("../file-logger.ts"), () => ({
 
 // Stubbed so --list-tools doesn't reach for a real device here; what it prints
 // is tool-listing.test.ts's business.
-vi.mock(import("../tool-listing.ts"), () => ({
+vi.mock(import("../device/tool-listing.ts"), () => ({
   formatToolListing: vi.fn(() => Promise.resolve("TOOL LISTING")),
 }));
 
