@@ -808,12 +808,10 @@ function onStoredChange() {
   // nothing stored to compare with, the poll would write the state back.
   if (stored != null) lastSaved = null;
   replugged = false;
-  restoreStored();
+  restoreStored(stored);
 }
 
-function restoreStored() {
-  const stored = storedState();
-
+function restoreStored(stored = storedState()) {
   if (stored == null) return;
 
   const wanted = forLoaded(stored);
@@ -1172,6 +1170,9 @@ function storedForm(json) {
 // failure the next poll retries.
 function saveState(why, changed = false) {
   const previous = lastSaved;
+  // Read at most once a call: a big plug-in's state is megabytes to rebuild.
+  let stored;
+  const storedOnce = () => (stored === undefined ? (stored = storedState()) : stored);
 
   try {
     // A wrapper with no plug-in has nothing to store; don't write an empty one.
@@ -1180,7 +1181,7 @@ function saveState(why, changed = false) {
 
     // A request before the Set's restore has run (Live can restore vststate
     // before the listener is up) would write the plug-in's defaults over it.
-    if (!adopted && !restoreTried && storedState() != null) {
+    if (!adopted && !restoreTried && storedOnce() != null) {
       settled();
 
       return RESTORE_PENDING;
@@ -1195,12 +1196,12 @@ function saveState(why, changed = false) {
     if (
       restoreFailed &&
       current !== lastSaved &&
-      holdsStoredState(current, storedState())
+      holdsStoredState(current, storedOnce())
     ) {
       restoreFailed = false;
       lastSaved = current;
     }
-    if (lastSaved == null) lastSaved = storedState();
+    if (lastSaved == null) lastSaved = storedOnce();
     // Before the early return below, or a save that finds nothing changed
     // leaves a restore the plug-in took late unconfirmed.
     if (restoreCheck != null && holdsStored(current, restoreCheck)) {
@@ -1212,7 +1213,7 @@ function saveState(why, changed = false) {
     // without saving it).
     const kept =
       changed &&
-      (storedState() == null || restoreCheck != null || restoreFailed);
+      (storedOnce() == null || restoreCheck != null || restoreFailed);
     // A slot's param changed just before Live reported playing, then slots
     // wrote: playback started, and Live sent the slots' first values before
     // saying so. Other params moving in that debounce are the plug-in's own
@@ -1273,11 +1274,9 @@ function saveState(why, changed = false) {
       return settled();
     }
 
-    const stored = storedState();
-
     // Live restored an older or newer stored state (undo, redo): the blob
     // already holds it, and writing again would drop the redo.
-    if (current === stored || holdsStoredState(current, stored)) {
+    if (current === storedOnce() || holdsStoredState(current, storedOnce())) {
       lastSaved = current;
 
       return settled();

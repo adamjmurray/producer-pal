@@ -99,8 +99,12 @@ export function loadWrapper(
       },
     },
     vststate: {
-      getvalueof: () =>
-        stored.state == null ? 0 : { stringify: () => stored.state },
+      // One read of stored.state per call, so a test can count the calls.
+      getvalueof: () => {
+        const { state } = stored;
+
+        return state == null ? 0 : { stringify: () => state };
+      },
       message: () => {
         if (failWrites.on) {
           throw new Error("boom");

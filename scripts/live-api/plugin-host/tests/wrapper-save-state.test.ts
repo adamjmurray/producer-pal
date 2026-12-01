@@ -127,3 +127,53 @@ describe("wrapper change wait", () => {
     expect(done()).toBe(false);
   });
 });
+
+describe("wrapper reads the stored state once", () => {
+  let rig: Rig;
+
+  beforeEach(() => {
+    rig = loadWrapper();
+    rig.stored.state = rig.mirror.state;
+    rig.run("makeRestorer(); lastSaved = storedState();");
+  });
+
+  // A big plug-in's stored state is megabytes to rebuild on every read.
+  const countReads = (): (() => number) => {
+    let reads = 0;
+    let kept = rig.stored.state;
+
+    Object.defineProperty(rig.stored, "state", {
+      get: () => {
+        reads++;
+
+        return kept;
+      },
+      set: (value: string | null) => {
+        kept = value;
+      },
+    });
+
+    return () => reads;
+  };
+
+  it("for a request's save", () => {
+    rig.mirror.state = '{"snapshot":{"a":2}}';
+
+    const reads = countReads();
+
+    expect(rig.run('saveState("request", true)')).toBeNull();
+    expect(rig.writes).toStrictEqual(['{"snapshot":{"a":2}}']);
+    expect(reads()).toBe(1);
+  });
+
+  it("when Live puts another state in vststate", () => {
+    rig.stored.state = '{"snapshot":{"a":3}}';
+
+    const reads = countReads();
+
+    rig.run("onStoredChange()");
+
+    expect(rig.restored).toStrictEqual(['{"snapshot":{"a":3}}']);
+    expect(reads()).toBe(1);
+  });
+});
