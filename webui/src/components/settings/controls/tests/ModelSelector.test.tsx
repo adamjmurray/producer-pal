@@ -101,9 +101,11 @@ describe("ModelSelector", () => {
       expectModelSelected("gpt-6-luna", setModel);
     });
 
-    it("includes the realtime (voice) model in the OpenAI dropdown", () => {
+    it("includes the realtime (voice) models in the OpenAI dropdown", () => {
       renderModelSelector({ provider: "openai", model: "gpt-6.2-sol" });
-      expect(screen.getByRole("option", { name: /Realtime/ })).toBeDefined();
+      expect(screen.getAllByRole("option", { name: /Realtime/ })).toHaveLength(
+        2,
+      );
     });
   });
 

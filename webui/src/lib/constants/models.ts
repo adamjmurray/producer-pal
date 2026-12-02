@@ -153,6 +153,11 @@ export const OPENAI_MODELS: ModelPresetItem[] = [
     label: "GPT Realtime 2.1 (Voice)",
     kind: "realtime",
   },
+  {
+    value: "gpt-realtime-2.1-mini",
+    label: "GPT Realtime 2.1 Mini (Voice)",
+    kind: "realtime",
+  },
   OTHER_MODEL_OPTION,
 ];
 

@@ -188,10 +188,13 @@ describe("GEMINI_MODELS", () => {
 });
 
 describe("OPENAI_MODELS", () => {
-  it("includes the realtime model with kind marker", () => {
-    const entry = OPENAI_MODELS.find((m) => m.value === OPENAI_REALTIME_MODEL);
+  it.each([OPENAI_REALTIME_MODEL, "gpt-realtime-2.1-mini"])(
+    "includes %s with the realtime kind marker",
+    (model) => {
+      const entry = OPENAI_MODELS.find((m) => m.value === model);
 
-    expect(entry).toBeDefined();
-    expect(entry?.kind).toBe("realtime");
-  });
+      expect(entry).toBeDefined();
+      expect(entry?.kind).toBe("realtime");
+    },
+  );
 });
