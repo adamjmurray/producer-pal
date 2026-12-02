@@ -48,6 +48,10 @@ export default {
   // parsers are .js and are never matched by *.ts.
   mutate: scope.mutate,
 
+  // Stryker copies the whole tree into its sandbox and ignores .gitignore.
+  // .claude holds a symlinked directory it can't copy, plus local worktrees.
+  ignorePatterns: [".claude"],
+
   reporters: ["html", "clear-text", "progress"],
 
   // Per-scope report + incremental cache so runs of different scopes don't
