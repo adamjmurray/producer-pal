@@ -42,6 +42,10 @@ export default {
   // instead of the whole 8k-test suite per mutant — the main runtime win.
   coverageAnalysis: "perTest",
 
+  // Broad scopes run most of the suite first (~3 min on a dev machine), which
+  // passes the 5-minute default on CI runners.
+  dryRunTimeoutMinutes: 30,
+
   // Source to mutate, selected by MUTATION_SCOPE (see mutation-scopes.mjs).
   // Excludes tests, test helpers, and type-only modules; generated peggy
   // parsers are .js and are never matched by *.ts.
