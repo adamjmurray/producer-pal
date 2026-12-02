@@ -357,7 +357,9 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   tick after that (once per stored state, in case a restore makes `vst~` swap
   plug-ins). `live.thisdevice` is no use here: it bangs when `vststate` is
   filled, before the plug-in exists. Nothing reports that a state was applied,
-  so the read-back below stays.
+  so the read-back below stays. `vst~`'s own snapshots are no way around it: a
+  forum report says they are lost on Set reload in Max for Live (not tested
+  here).
 - **A restore the plug-in ignores is caught.** Right after a restore, then every
   50 ms doubling (at least 3 times), the wrapper checks that the plug-in's blob
   equals the stored one (key order doesn't count; a VST2 without a chunk
@@ -441,7 +443,16 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   was likely never saved (seen once before this fix too). Lost every time, by
   the plug-in: Generate's and RANDOM's state never holds the value (it hashes
   the same whatever the setting), and DrumComputer and ShaperBox 3 ignore a
-  restored state. Falcon wasn't traced.
+  restored state. Falcon wasn't traced. Serum 2 FX's "FX Main Param 1" reads 0
+  after a duplicate or a reopen while its other params are kept (macOS and
+  Windows); likely the plug-in doesn't store it with the FX slot empty, not
+  proven.
+- **Not tested**: whether a restore retry reloads samples or is audible on
+  Kontakt and other sample players, undo and redo on Windows, and a big Set. A
+  plug-in whose state never matches gets the extra restores on every Set load,
+  duplicate, undo and redo. If that proves costly, the options are to retry less
+  when the plug-in is loaded and only reports a different state, or to remember
+  per plug-in that it never matches.
 - 19 more keep a write through a duplicate made right after the call: Diva,
   Hive, Zebra3, Bazille, Repro-1, Tekno, BA-1, Grainferno, Pro-C 3, Pro-L 2,
   Filterverse, Spaced Out, Transit 2, Gatekeeper, Smooth Operator Pro (and, on
