@@ -109,6 +109,7 @@ describe("isRealtimeModelId", () => {
 
 describe("isGeminiRealtimeModelId", () => {
   it("matches Gemini live / native-audio ids, not 'realtime' ids", () => {
+    expect(isGeminiRealtimeModelId("gemini-4-live")).toBe(true);
     expect(isGeminiRealtimeModelId("gemini-3.8-live")).toBe(true);
     expect(isGeminiRealtimeModelId("gemini-3.8-live-extended-thinking")).toBe(
       true,

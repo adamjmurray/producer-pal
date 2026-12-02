@@ -30,13 +30,13 @@ export const OPENAI_REALTIME_MODEL = "gpt-realtime-2.1";
  * the realtime fallback when the saved Gemini selection isn't itself a realtime
  * model, mirroring OPENAI_REALTIME_MODEL for the OpenAI side.
  */
-export const GEMINI_REALTIME_MODEL = "gemini-3.8-live";
+export const GEMINI_REALTIME_MODEL = "gemini-4-live";
 
 /**
  * Prebuilt voices for the Gemini Live API (distinct from OpenAI's
  * REALTIME_VOICES). The voice is set in the session config at connect time.
  * Labels include Google's tonal descriptor. All 30 are empirically verified to
- * produce audio on gemini-3.8-live; Puck is listed first as the
+ * produce audio on gemini-4-live; Puck is listed first as the
  * default. Source: Gemini TTS voice catalog (ai.google.dev).
  */
 export const GEMINI_REALTIME_VOICES = [
@@ -137,7 +137,7 @@ export const GEMINI_MODELS: ModelPresetItem[] = [
   { value: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
   {
     value: GEMINI_REALTIME_MODEL,
-    label: "Gemini 3.8 Live (Voice)",
+    label: "Gemini 4 Live (Voice)",
     kind: "realtime",
   },
   OTHER_MODEL_OPTION,
