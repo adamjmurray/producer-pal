@@ -12,7 +12,7 @@
 //   npm run mutation -- clip         # one tool domain
 //   npm run mutation -- tools        # all tool domains (group)
 //   npm run mutation -- notation clip
-//   npm run mutation -- all          # notation + every tool domain
+//   npm run mutation -- all          # every scope
 //   npm run mutation -- --list all   # print the resolved scopes as JSON, run nothing
 //
 // Plain ESM (not scripts/*.ts) so it needs no build step and can import the

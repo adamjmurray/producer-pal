@@ -30,7 +30,9 @@ are hours, so we mutate one area ("scope") at a time.
 Scopes are defined in `config/mutation-scopes.mjs`, which also holds each
 scope's `break` floor (the table under "Baselines" mirrors them):
 
-- **`notation`** — `src/notation/` (the default).
+- **`notation`** — `src/notation/` except `transform/` (the default).
+- **`notationTransform`** — `src/notation/transform/`. Split from `notation`
+  because, as one scope, it didn't finish inside a CI job's 6-hour cap.
 - **One scope per `src/tools/` domain** — `actions`, `advanced`, `clip`, `core`,
   `device`, `live-set`, `scene`, `session`, `shared`, `track`. Each excludes
   tests, test helpers, `.def.ts` tool-definition files, `*-disabled.ts`
@@ -95,7 +97,7 @@ one you're working on.
 
 | Scope                                      | Break             | Baseline                                         |
 | ------------------------------------------ | ----------------- | ------------------------------------------------ |
-| `notation`                                 | 86                | [notation.md](baselines/notation.md)             |
+| `notation` / `notationTransform`           | 86 / 86           | [notation.md](baselines/notation.md)             |
 | `track`                                    | 85                | [track.md](baselines/track.md)                   |
 | `session`                                  | 89                | [session.md](baselines/session.md)               |
 | `actions`                                  | 90                | [actions.md](baselines/actions.md)               |
