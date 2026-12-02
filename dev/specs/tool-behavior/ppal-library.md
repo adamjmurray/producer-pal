@@ -132,7 +132,8 @@ quits, so a read can miss them.
   holds the browser's plug-ins (no version, category or subcategories).
 - Without the remote script, or when it doesn't answer in time or is too old to
   know `plugins_only`, the list is the database alone, with `stalenessNote`
-  under the rule above.
+  under the rule above. A plug-in installed in two folders has two database rows
+  and is listed once.
 - **Unknown-category note.** A plug-in with no category and no subcategories
   (not in the database) can't match a `deviceKind` or `subcategory` filter, so a
   filtered call leaves it out. When it does, the result carries a short `note`
