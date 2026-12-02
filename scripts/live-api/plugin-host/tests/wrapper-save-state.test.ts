@@ -126,6 +126,61 @@ describe("wrapper change wait", () => {
 
     expect(done()).toBe(false);
   });
+
+  describe("when the read before the write fails", () => {
+    const replies = (): unknown =>
+      JSON.parse(String(rig.run("JSON.stringify(replies)")));
+
+    const send = (op: string): void => {
+      rig.run(`
+        ownDeviceId = () => "1";
+        handle = () => ({ params: [{ ok: true }], sent: [1] });
+        globalThis.replies = [];
+        reply = (id, payload) => replies.push(payload);
+        var waitDone, waitSave;
+        finishWhen = (ms, id, result, done, save) => { waitDone = done; waitSave = save; };
+        stateOf = () => { throw new Error("busy"); };
+      `);
+      rig.run(`request(1, JSON.stringify({ deviceId: "1", op: "${op}" }))`);
+    };
+
+    it("waits out the cap, then saves the write", () => {
+      rig.run("lastSaved = readState();");
+      send("set");
+
+      expect(replies()).toStrictEqual([]);
+
+      rig.run(`stateOf = () => '{"snapshot":{"a":2}}';`);
+
+      expect(rig.run("waitDone()")).toBe(false);
+
+      rig.run("const realNow = Date.now; Date.now = () => realNow() + 300;");
+
+      expect(rig.run("waitDone()")).toBe(true);
+
+      rig.run("waitSave()");
+
+      expect(rig.writes).toStrictEqual(['{"snapshot":{"a":2}}']);
+      expect(replies()).toStrictEqual([
+        { success: true, params: [{ ok: true }], sent: [1] },
+      ]);
+    });
+
+    it("doesn't count a raw as a change", () => {
+      const sent = "sentChange({ op: 'raw' }, { sent: [1] }, null, Date.now())";
+
+      expect(rig.run(sent)).toBe(false);
+    });
+
+    it("doesn't wait when no plug-in is loaded", () => {
+      rig.plug.current = null;
+      send("set");
+
+      expect(rig.run("typeof waitDone")).toBe("undefined");
+      expect(replies()).toHaveLength(1);
+      expect(rig.writes).toStrictEqual([]);
+    });
+  });
 });
 
 describe("wrapper reads the stored state once", () => {

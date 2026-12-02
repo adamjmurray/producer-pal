@@ -167,6 +167,62 @@ describe("wrapper restore timing", () => {
       expect(rig.run("info().missing")).toBe("Serum 2");
     });
 
+    describe("with no plug-in to read yet", () => {
+      beforeEach(() => {
+        rig.plug.current = null;
+        rig.restores.take = true;
+        rig.run(`
+          const realStateOf = stateOf;
+          stateOf = () => {
+            if (loadedPlugin() == null) throw new Error("empty");
+            return realStateOf();
+          };
+          adopted = false; restoreTried = false; adoptStored();
+        `);
+      });
+
+      // The plug-in loads with its defaults, as vst~ brings it back late.
+      const pluginLoads = (): void => {
+        rig.plug.current = "Plug";
+        rig.mirror.state = DEFAULTS;
+      };
+
+      it("still ends adoption", () => {
+        expect(rig.run("adopted")).toBe(true);
+        expect(rig.run("slotsReady")).toBe(true);
+        expect(rig.run("lastSaved")).toBeNull();
+        expect(rig.run("info().loading")).toBeUndefined();
+      });
+
+      it("restores a plug-in that loads later, not saving its defaults", () => {
+        rig.run('saveState("poll")');
+        pluginLoads();
+        rig.run('saveState("poll")');
+        rig.run("onPlugChange()");
+
+        expect(scheduled()).toStrictEqual([["restoreSoon", 0]]);
+
+        restore();
+        rig.run('restoredAt = 0; saveState("poll")');
+
+        expect(rig.mirror.state).toBe(SAVED);
+        expect(rig.writes).toStrictEqual([]);
+      });
+
+      it("writes nothing when the plug-in loads after the check gave up", () => {
+        checkAfter(3010);
+        checkAfter(6010);
+        checkAfter(12010);
+
+        expect(rig.run("restoreFailed")).toBe(true);
+
+        pluginLoads();
+        rig.run('restoredAt = 0; saveState("poll")');
+
+        expect(rig.writes).toStrictEqual([]);
+      });
+    });
+
     it("isn't scheduled again from inside adoptStored", () => {
       rig.restores.take = true;
       rig.run("adopted = false; restoreTried = false; adoptStored();");

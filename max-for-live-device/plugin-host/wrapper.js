@@ -51,6 +51,9 @@ function request(id, json) {
 
   try {
     const before = WRITE_OPS.has(req.op) ? readState() : null;
+    // A failed read with a plug-in loaded still waits: the write lands later.
+    const wait =
+      before != null || (WRITE_OPS.has(req.op) && loadedPlugin() != null);
 
     // The plug-in held its stored state before this change: the restore took
     // (maybe late), so this request saves as usual.
@@ -62,7 +65,7 @@ function request(id, json) {
       // it now would leave a second write behind, outside this call's undo step.
       deferred = true;
       settleThenFinish(id, result);
-    } else if (before != null) {
+    } else if (wait) {
       deferred = true;
       changeThenFinish(id, result, before, req);
     } else if (isRead(req, result)) {
@@ -150,9 +153,10 @@ function changeThenFinish(id, result, before, req) {
     () => {
       const now = readState();
 
-      // A failed read (null) is not a change: keep waiting.
+      // A failed read (null) is not a change: keep waiting. With no state
+      // from before (null), no change can be seen: wait it out.
       return (
-        (now != null && now !== before) ||
+        (before != null && now != null && now !== before) ||
         Date.now() - started >= CHANGE_MAX_MS
       );
     },
@@ -175,6 +179,7 @@ function sentChange(req, result, before, sentAt) {
 
   return (
     result.sent?.length > 0 &&
+    before != null &&
     now != null &&
     now !== before &&
     slotWriteAt < sentAt
@@ -693,8 +698,10 @@ function adoptStored() {
   initTask.cancel();
   watchStored();
   if (lastSaved == null && !restoreTried) restoreStored();
+  // A failed read (no plug-in yet, or not installed) leaves it null: adoption
+  // must still end, or nothing is saved for the rest of the session.
   if (lastSaved == null && !storedReplaced && storedState() != null) {
-    lastSaved = stateOf();
+    lastSaved = readState();
   }
   adopted = true;
 
