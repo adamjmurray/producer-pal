@@ -7,7 +7,13 @@
 // timers only as a fallback.
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { blobState, loadWrapper, type Rig } from "../wrapper-test-helpers.ts";
+import {
+  blobState,
+  blobStoredForm,
+  EDITED,
+  loadWrapper,
+  type Rig,
+} from "../wrapper-test-helpers.ts";
 
 const SAVED = blobState("SAVED");
 const DEFAULTS = blobState("DEFAULTS");
@@ -24,6 +30,7 @@ describe("wrapper restore timing", () => {
       globalThis.scheduled = [];
       restoreSoon.schedule = (ms) => scheduled.push(["restoreSoon", ms]);
       initTask.schedule = (ms) => scheduled.push(["initTask", ms]);
+      lateRestoreTask.schedule = (ms) => scheduled.push(["lateRestoreTask", ms]);
       makeRestorer();
     `);
   });
@@ -129,6 +136,21 @@ describe("wrapper restore timing", () => {
       expect(scheduled()).toStrictEqual([]);
     });
 
+    // Nexus 5, VPS Avenger: loaded throughout, it ignored every try.
+    it("isn't restored again when it reloads after ignoring every try", () => {
+      restore();
+
+      for (const ms of [260, 510, 1010, 3010, 6010, 12010]) {
+        checkAfter(ms);
+      }
+
+      expect(rig.run("restoreFailed")).toBe(true);
+
+      rig.run("onPlugChange()");
+
+      expect(scheduled()).toStrictEqual([]);
+    });
+
     it("is left alone when it unloaded", () => {
       restore();
       rig.plug.current = null;
@@ -209,17 +231,167 @@ describe("wrapper restore timing", () => {
         expect(rig.writes).toStrictEqual([]);
       });
 
-      it("writes nothing when the plug-in loads after the check gave up", () => {
-        checkAfter(3010);
-        checkAfter(6010);
-        checkAfter(12010);
+      describe("after the check gave up", () => {
+        // The check's three slow tries, all with no plug-in loaded.
+        const giveUp = (): void => {
+          checkAfter(3010);
+          checkAfter(6010);
+          checkAfter(12010);
+        };
 
-        expect(rig.run("restoreFailed")).toBe(true);
+        const lateRestore = (): unknown =>
+          rig.run("makeRestorer(); lateRestoreTask.fn()");
+        const poll = (): unknown =>
+          rig.run('restoredAt = 0; saveState("poll")');
 
-        pluginLoads();
-        rig.run('restoredAt = 0; saveState("poll")');
+        const edit = (): unknown => {
+          rig.mirror.state = EDITED;
 
-        expect(rig.writes).toStrictEqual([]);
+          return rig.run('saveState("request", true)');
+        };
+
+        let tries: number;
+
+        beforeEach(() => {
+          giveUp();
+          tries = rig.restored.length;
+        });
+
+        it("restores a plug-in that loads, writing nothing until an edit", () => {
+          expect(rig.run("restoreFailed")).toBe(true);
+
+          pluginLoads();
+          poll();
+          rig.run("onPlugChange()");
+
+          expect(scheduled()).toStrictEqual([["lateRestoreTask", 0]]);
+
+          lateRestore();
+          poll();
+
+          expect(rig.mirror.state).toBe(SAVED);
+          expect(rig.run("restoreCheck")).toBeNull();
+          expect(rig.run("restoreFailed")).toBe(false);
+          expect(rig.run("lastSaved")).toBe(SAVED);
+          expect(rig.writes).toStrictEqual([]);
+
+          edit();
+
+          expect(rig.writes).toStrictEqual([blobStoredForm("EDITED")]);
+        });
+
+        it("keeps the state again when the plug-in ignores the late restore", () => {
+          rig.restores.take = false;
+          pluginLoads();
+          rig.run("onPlugChange()");
+          lateRestore();
+
+          expect(rig.run("restoreCheck != null")).toBe(true);
+
+          for (const ms of [260, 510, 1010, 3010, 6010, 12010]) {
+            checkAfter(ms);
+          }
+
+          expect(rig.run("restoreCheck")).toBeNull();
+          expect(rig.run("restoreFailed")).toBe(true);
+          expect(rig.restored).toHaveLength(tries + 6);
+
+          // Not restored again when it reloads.
+          rig.run("onPlugChange()");
+          poll();
+
+          expect(scheduled()).toStrictEqual([["lateRestoreTask", 0]]);
+          expect(rig.writes).toStrictEqual([]);
+
+          edit();
+
+          expect(rig.writes).toStrictEqual([blobStoredForm("EDITED")]);
+        });
+
+        it("is restored once, however often the plug-in changes", () => {
+          pluginLoads();
+          rig.run("onPlugChange(); onPlugChange();");
+
+          expect(scheduled()).toStrictEqual([["lateRestoreTask", 0]]);
+        });
+
+        it("waits for a request in flight", () => {
+          pluginLoads();
+          rig.run("onPlugChange(); busy = 1;");
+          lateRestore();
+
+          expect(rig.restored).toHaveLength(tries);
+          expect(scheduled()).toContainEqual(["lateRestoreTask", 50]);
+
+          rig.run("busy = 0;");
+          lateRestore();
+
+          expect(rig.mirror.state).toBe(SAVED);
+        });
+
+        it("isn't restored when it loads holding its state", () => {
+          pluginLoads();
+          rig.mirror.state = SAVED;
+          rig.run("onPlugChange()");
+          lateRestore();
+
+          expect(rig.restored).toHaveLength(tries);
+          expect(rig.run("restoreFailed")).toBe(false);
+          expect(rig.run("lastSaved")).toBe(SAVED);
+        });
+
+        const blockers: [string, () => unknown][] = [
+          [
+            "a load replaced the stored state",
+            () => rig.run("storedReplaced = true"),
+          ],
+          ["an edit was saved", edit],
+        ];
+
+        it.each(blockers)("isn't restored after %s", (_, block) => {
+          pluginLoads();
+          block();
+          rig.run("onPlugChange()");
+
+          expect(scheduled()).toStrictEqual([]);
+        });
+
+        it.each(blockers)(
+          "isn't restored when %s before the restore ran",
+          (_, block) => {
+            pluginLoads();
+            rig.run("onPlugChange()");
+            block();
+            lateRestore();
+
+            expect(rig.restored).toHaveLength(tries);
+          },
+        );
+
+        it("isn't restored over a window edit still in its debounce", () => {
+          pluginLoads();
+          rig.run("onPlugChange()");
+          rig.run("edited = true");
+          lateRestore();
+
+          expect(rig.restored).toHaveLength(tries);
+        });
+
+        it("is restored again for a new stored state", () => {
+          pluginLoads();
+          rig.run("onPlugChange()");
+          rig.plug.current = null;
+          rig.stored.state = blobState("OTHER");
+          rig.run("onStoredChange()");
+          giveUp();
+          pluginLoads();
+          rig.run("onPlugChange()");
+
+          expect(scheduled()).toStrictEqual([
+            ["lateRestoreTask", 0],
+            ["lateRestoreTask", 0],
+          ]);
+        });
       });
     });
 

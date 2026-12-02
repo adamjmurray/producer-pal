@@ -235,8 +235,8 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
   when a state restore leaves nothing loaded the wrapper loads the plug-in again
   (name, then path) and restores the state a tick later: restored in the same
   tick as the load, the state is lost. It never loads before the restore has had
-  its chance, so it does nothing where `vst~` brings the plug-in back itself. A
-  Set saved before `format` was stored is left alone.
+  its chance. At a Set open on macOS it runs too (see the timeline below). A Set
+  saved before `format` was stored is left alone.
 - **A stored state names its plug-in, and the name can go stale.** The state
   holds what `vst~` knew the plug-in by when it was saved (`origin` and
   `pluginname`: `Serum 2 FX.vst3info` after a load by name, `Serum2.vst3` after
@@ -347,13 +347,17 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   with Serum 2, Diva, Pianoteq 9 and Pro-Q 4), from when the script starts:
   `loadbang()` at about 30 ms, with `vststate` still empty. Live fills
   `vststate` at 0.5 to 0.9 s (0.1 to 0.25 s on a duplicate) and the listener
-  fires; `vst~` is still empty, so that restore lands nothing. The plug-in
-  appears 0.75 to 0.9 s later (about 0.1 s on a duplicate). `vst~` has no
-  "loaded" message, but a `MaxobjListener` on its `currentplug` attribute fires
-  when a plug-in loads, and the wrapper restores a tick after that (once per
-  stored state, in case a restore makes `vst~` swap plug-ins). `live.thisdevice`
-  is no use here: it bangs when `vststate` is filled, before the plug-in exists.
-  Nothing reports that a state was applied, so the read-back below stays.
+  fires; `vst~` is still empty (its state reads as a short string, not an
+  error), so that restore lands nothing. The plug-in appeared 0.75 to 0.9 s
+  later (about 0.1 s on a duplicate) when this was first measured. Measured
+  again on a cold Set open with Serum 2, the reload above loads it about 0.12 s
+  after `vststate` fills, the restore is confirmed 20 ms later, and there is no
+  second load. `vst~` has no "loaded" message, but a `MaxobjListener` on its
+  `currentplug` attribute fires when a plug-in loads, and the wrapper restores a
+  tick after that (once per stored state, in case a restore makes `vst~` swap
+  plug-ins). `live.thisdevice` is no use here: it bangs when `vststate` is
+  filled, before the plug-in exists. Nothing reports that a state was applied,
+  so the read-back below stays.
 - **A restore the plug-in ignores is caught.** Right after a restore, then every
   50 ms doubling (at least 3 times), the wrapper checks that the plug-in's blob
   equals the stored one (key order doesn't count; a VST2 without a chunk
@@ -370,7 +374,13 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   holding it after all, Live restores again (reopen, duplicate, undo, redo), a
   plug-in is loaded, or an edit is saved. Before this, a poll wrote the
   plug-in's defaults over the saved state for good. The Max console names both
-  snapshots' `pluginsaveduniqueid` and blob sizes.
+  snapshots' `pluginsaveduniqueid` and blob sizes. A plug-in that appears only
+  after the tries ran out with none loaded (not seen in Live) is restored then,
+  once no request is in flight and no window edit is pending, and checked anew;
+  if it ignores that too, the stored state is kept as above. Once per stored
+  state: a plug-in that ignored its restore while loaded (Nexus 5, VPS Avenger)
+  isn't restored again when it reloads, and a restore that makes `vst~` swap
+  plug-ins can't loop.
 - **An edit is always saved**, even while a restore is unconfirmed or failed: a
   `load`, a `set`, a `write` with at least one param taken (read from the
   result: a plug-in can apply a write after the request's wait, and slots can

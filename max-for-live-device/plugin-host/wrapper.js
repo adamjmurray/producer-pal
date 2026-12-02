@@ -698,8 +698,9 @@ function adoptStored() {
   initTask.cancel();
   watchStored();
   if (lastSaved == null && !restoreTried) restoreStored();
-  // A failed read (no plug-in yet, or not installed) leaves it null: adoption
-  // must still end, or nothing is saved for the rest of the session.
+  // A failed read leaves it null: adoption must still end, or nothing is saved
+  // for the rest of the session. (Nothing is known to make it fail: an empty
+  // vst~ reads as a short state.)
   if (lastSaved == null && !storedReplaced && storedState() != null) {
     lastSaved = readState();
   }
@@ -737,8 +738,8 @@ function loadbang() {
 // On Windows vst~ doesn't bring the plug-in back from the stored state after
 // a Set reload, and nowhere can it bring back one loaded by path. So when a
 // restore leaves nothing loaded, load what vstname says and restore again.
-// Never before the restore has had its chance: where vst~ brings the plug-in
-// back itself (macOS), this must do nothing.
+// Never before the restore has had its chance. At a Set open on macOS this
+// runs too: vst~ is still empty when the restore lands (Live 12.4.16).
 // Once per stored state: if the restore after it unloads the plug-in again,
 // loading it once more would only repeat that, several times a second.
 let restoreTried = false;
@@ -807,13 +808,43 @@ function watchStored() {
   );
 }
 
+// A plug-in that loads after the check gave up, when no restore reached a
+// plug-in while it ran, is restored then and checked anew. (Not seen in Live:
+// at a Set open replugCheck loads the plug-in at once.) "due" then "done": once per stored state, so a restore that
+// swaps plug-ins can't loop, and a plug-in that ignored its restore (Nexus 5)
+// isn't restored again when it reloads.
+let lateRestore = null;
+const lateRestoreTask = new Task(() => {
+  if (!restoreFailed || storedReplaced || loadedPlugin() == null) return;
+  // A request is talking to the plug-in: restoring now would undo its write.
+  if (busy > 0) {
+    lateRestoreTask.schedule(RESTORE_SAMPLE_MS);
+
+    return;
+  }
+
+  // Restoring would undo an edit made in the plug-in's window meanwhile.
+  if (edited) return;
+
+  // It may have loaded holding its state.
+  noteStoredHeld(readState());
+  if (!restoreFailed) return;
+
+  post("ppal-plugin-host: the plug-in loaded late; restoring its saved state\n");
+  restoreStored();
+});
+
 // A plug-in loaded while a restore is unconfirmed: restore now, not at the
 // next retry. Once per check: a restore that makes vst~ swap plug-ins would
 // otherwise repeat, several times a second.
 function onPlugChange() {
-  if (loadedPlugin() == null || restoreCheck == null || restoreCheck.replugged) {
-    return;
+  if (loadedPlugin() == null) return;
+  if (lateRestore === "due" && restoreFailed && !storedReplaced) {
+    lateRestore = "done";
+    // A tick later, as below.
+    lateRestoreTask.schedule(0);
   }
+  if (restoreCheck == null || restoreCheck.replugged) return;
 
   restoreCheck.replugged = true;
   // A tick later: a state restored in the tick the plug-in loads is lost.
@@ -844,6 +875,7 @@ function onStoredChange() {
   // nothing stored to compare with, the poll would write the state back.
   if (stored != null) lastSaved = null;
   replugged = false;
+  lateRestore = null;
   restoreStored(stored);
 }
 
@@ -1027,6 +1059,7 @@ function checkRestore() {
 
   restoreCheck = null;
   restoreFailed = true;
+  if (!check.ran) lateRestore ??= "due";
   // What the plug-in holds, so a late restore shows as a change. Not with an
   // edit in its debounce: the flush would find nothing changed and drop it.
   if (now != null && !edited) lastSaved = now;
