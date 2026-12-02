@@ -208,7 +208,7 @@ export function buildOrReuse(target: string): LiveAPI {
 export function prepareHostDevice(): void {
   const held = heldHostDevice();
 
-  if (held?.exists() === true) {
+  if (held != null && isOnItsDevice(held)) {
     return;
   }
 
@@ -237,6 +237,16 @@ export function surrenderHostDevice(api: LiveAPI): void {
   }
 }
 
+/**
+ * Whether a held object still points at its device. A deleted object keeps its
+ * id, so exists() stays true: only its path clears.
+ * @param api - The held object
+ * @returns true when it can still be used
+ */
+function isOnItsDevice(api: LiveAPI): boolean {
+  return api.exists() && api.path !== "";
+}
+
 /** Build an object from this_device and hold it, untracked and unpooled. */
 function holdNewHostDevice(): void {
   recordLiveApiConstruct();
@@ -255,7 +265,7 @@ function holdNewHostDevice(): void {
 function hostDeviceObject(): LiveAPI {
   const held = heldHostDevice();
 
-  if (held?.exists() === true) {
+  if (held != null && isOnItsDevice(held)) {
     return held;
   }
 

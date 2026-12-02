@@ -561,7 +561,13 @@ export async function mcp_request(
   try {
     // Here, before any await: later in the call an object can be built on
     // behalf of another device, and this_device would then mean that device.
-    prepareHostDevice();
+    try {
+      prepareHostDevice();
+    } catch (error) {
+      // Still answer the call: a tool that needs the device builds its own.
+      maxError(`Could not hold the device's object: ${errorMessage(error)}`);
+    }
+
     await handleRequest(requestId, tool, argsJSON, contextJSON);
   } finally {
     endLiveApiScope();

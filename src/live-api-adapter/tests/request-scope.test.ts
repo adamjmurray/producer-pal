@@ -129,6 +129,33 @@ describe("request scope", () => {
     expect(held?.path).toBe("this_device");
   });
 
+  it("still answers when the device's object can't be built", async () => {
+    class Unbuildable extends LiveAPI {
+      constructor(path: string) {
+        if (path === "this_device") {
+          throw new Error("Live API is not initialized");
+        }
+
+        super(path);
+      }
+    }
+
+    vi.stubGlobal("LiveAPI", Unbuildable);
+
+    try {
+      await mcp_request(
+        "req-1",
+        "ppal-live-api",
+        JSON.stringify({ path: "live_set", operations: [{ type: "exists" }] }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(lastResponseJson()).toContain("live_set");
+    expect(heldHostDevice()).toBeNull();
+  });
+
   it("clears them even when the tool call fails", async () => {
     // A failed call armed the listeners just the same. A method that isn't on
     // the object fails only after it is built (a malformed operation is refused
