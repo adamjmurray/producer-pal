@@ -133,7 +133,6 @@ export const ANTHROPIC_MODELS = [
 
 export const GEMINI_MODELS: ModelPresetItem[] = [
   { value: "gemini-4-neon", label: "Gemini 4 Neon" },
-  { value: "gemini-4-argon", label: "Gemini 4 Argon" },
   { value: "gemini-4-carbon", label: "Gemini 4 Carbon" },
   { value: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
   {
@@ -191,10 +190,6 @@ export const OPENROUTER_MODELS = [
     label: "[Paid] Google Gemini 4 Neon",
   },
   {
-    value: "google/gemini-4-argon",
-    label: "[Paid] Google Gemini 4 Argon",
-  },
-  {
     value: "google/gemini-4-carbon",
     label: "[Paid] Google Gemini 4 Carbon",
   },
@@ -244,7 +239,6 @@ export const VERCEL_MODELS = [
   { value: "openai/gpt-6.2-astra", label: "OpenAI GPT-6.2 Astra" },
   { value: "openai/gpt-6-luna", label: "OpenAI GPT-6 Luna" },
   { value: "google/gemini-4-neon", label: "Google Gemini 4 Neon" },
-  { value: "google/gemini-4-argon", label: "Google Gemini 4 Argon" },
   { value: "google/gemini-4-carbon", label: "Google Gemini 4 Carbon" },
   { value: "google/gemini-4-hydrogen", label: "Google Gemini 4 Hydrogen" },
   { value: "alibaba/qwen4-max", label: "Qwen 4 Max" },

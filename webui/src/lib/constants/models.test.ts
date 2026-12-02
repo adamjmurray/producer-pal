@@ -124,7 +124,7 @@ describe("isGeminiRealtimeModelId", () => {
 
   it("does not match standard Gemini chat ids", () => {
     expect(isGeminiRealtimeModelId("gemini-4-carbon")).toBe(false);
-    expect(isGeminiRealtimeModelId("gemini-4-argon")).toBe(false);
+    expect(isGeminiRealtimeModelId("gemini-4-neon")).toBe(false);
   });
 
   it("returns false for null or undefined", () => {

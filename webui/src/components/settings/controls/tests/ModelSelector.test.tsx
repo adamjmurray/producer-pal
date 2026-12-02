@@ -52,7 +52,7 @@ describe("ModelSelector", () => {
   it("displays all model options", () => {
     renderModelSelector();
     expect(
-      screen.getByRole("option", { name: /^Gemini 4 Argon$/ }),
+      screen.getByRole("option", { name: /^Gemini 4 Neon$/ }),
     ).toBeDefined();
     expect(
       screen.getByRole("option", { name: /^Gemini 4 Carbon$/ }),
@@ -64,16 +64,15 @@ describe("ModelSelector", () => {
     const options = screen.getAllByRole("option") as HTMLOptionElement[];
 
     expect(options[0]!.value).toBe("gemini-4-neon");
-    expect(options[1]!.value).toBe("gemini-4-argon");
-    expect(options[2]!.value).toBe("gemini-4-carbon");
-    expect(options[3]!.value).toBe("gemini-4-hydrogen");
+    expect(options[1]!.value).toBe("gemini-4-carbon");
+    expect(options[2]!.value).toBe("gemini-4-hydrogen");
   });
 
   it("triggers setModel callback on change", () => {
     const { setModel } = renderModelSelector();
 
-    expectModelSelected("gemini-4-argon", setModel);
-    expect(setModel).toHaveBeenCalledExactlyOnceWith("gemini-4-argon");
+    expectModelSelected("gemini-4-neon", setModel);
+    expect(setModel).toHaveBeenCalledExactlyOnceWith("gemini-4-neon");
   });
 
   it("can select gemini-4-carbon", () => {

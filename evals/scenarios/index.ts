@@ -152,7 +152,7 @@ program
   )
   .option(
     "-m, --model <provider/model>",
-    "Model(s) to test (e.g., gemini-4-argon, local/qwen3.8)",
+    "Model(s) to test (e.g., gemini-4-neon, local/qwen3.8)",
     collectValues,
     [],
   )
