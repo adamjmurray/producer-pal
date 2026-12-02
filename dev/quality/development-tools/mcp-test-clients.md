@@ -185,7 +185,7 @@ device on connect, below):
 npx @modelcontextprotocol/inspector node /absolute/path/to/producer-pal/npm/producer-pal-portal.js
 ```
 
-The portal is a Node-side stdio→HTTP bridge to `localhost:3350/mcp`, so it
+The portal is a Node-side stdio→HTTP bridge to `127.0.0.1:3350/mcp`, so it
 sidesteps CORS entirely (server-to-server fetch, no browser involved). Use an
 absolute path — `npx` resolves relative paths against its own cwd.
 

@@ -48,13 +48,24 @@ function isHttpParserError(error: unknown): boolean {
 
 /**
  * @param httpUrl - The device's MCP URL the portal was given
+ * @param remoteHost - The device's host when it is on another computer, else
+ *   null
  * @returns The error response for a device whose replies arrive damaged
  */
-export function alteredReplyResponse(httpUrl: string): McpResponse {
+export function alteredReplyResponse(
+  httpUrl: string,
+  remoteHost: string | null | undefined,
+): McpResponse {
+  // Always an IP address: the security software takes no exception for a name.
+  const address =
+    remoteHost == null
+      ? `the device's address (127.0.0.1 on this computer) in their security software, and to use that address, not "localhost", as the device URL`
+      : "the device computer's IP address in their security software, and to use that IP address in the device URL";
+
   return formatErrorResponse(`❌ Producer Pal's replies are being damaged on the way here.
 
-Something answered at ${httpUrl.replace(/\/mcp$/, "")}, but the reply could not be read. Antivirus web protection (such as Norton Safe Web) causes this.
-Tell the user to add an exception for the device's address (127.0.0.1 on this computer) in their security software, and to use that address, not "localhost", as the device URL: ${TROUBLESHOOTING_URL}
+Something answered at ${httpUrl.replace(/\/mcp$/, "")}, but the reply could not be read. Antivirus web protection (such as Norton Safe Web) likely causes this.
+Tell the user to add an exception for ${address}: ${TROUBLESHOOTING_URL}
 
 (Producer Pal ${VERSION})`);
 }

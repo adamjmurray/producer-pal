@@ -264,17 +264,30 @@ Setup help: ${SETUP_URL}
 
 describe("answerOfflineCall for a device whose replies arrive damaged", () => {
   it.each([
-    ["on this machine", "ppal-connect", {}, null],
-    ["on another computer", "ppal-read-live-set", {}, HOST],
+    [
+      "on this machine",
+      "ppal-connect",
+      {},
+      null,
+      "the device's address (127.0.0.1",
+    ],
+    [
+      "on another computer",
+      "ppal-read-live-set",
+      {},
+      HOST,
+      "the device computer's IP",
+    ],
     [
       "asked to install",
       "ppal-manage",
       { action: "install-producer-pal" },
       null,
+      "the device's address (127.0.0.1",
     ],
   ])(
     "says so instead of the setup guidance (%s)",
-    async (_, name, args, host) => {
+    async (_, name, args, host, address) => {
       const deps = fakeOfflineDeps({
         replyAltered: vi.fn(() => Promise.resolve(true)),
       });
@@ -285,6 +298,7 @@ describe("answerOfflineCall for a device whose replies arrive damaged", () => {
       expect(response.isError).toBe(true);
       expect(text).toContain("replies are being damaged");
       expect(text).toContain("Something answered at http://localhost:3350,");
+      expect(text).toContain(`exception for ${address}`);
       expect(text).toContain("troubleshooting#connection-issues");
       expectNothingTouched(deps);
     },

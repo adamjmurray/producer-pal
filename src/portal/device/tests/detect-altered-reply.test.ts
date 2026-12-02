@@ -45,17 +45,35 @@ describe("detectAlteredReply", () => {
 });
 
 describe("alteredReplyResponse", () => {
-  it("names the address, the cause and where the fix is", () => {
-    const response = alteredReplyResponse("http://localhost:3350/mcp");
+  it("names the address, the likely cause and where the fix is", () => {
+    const response = alteredReplyResponse("http://localhost:3350/mcp", null);
     const text = response.content[0]?.text;
 
     expect(response.isError).toBe(true);
     expect(text).toContain("Something answered at http://localhost:3350,");
-    expect(text).toContain("Norton Safe Web");
-    expect(text).toContain("127.0.0.1");
+    expect(text).toContain("Norton Safe Web) likely causes this.");
+    expect(text).toContain(
+      'exception for the device\'s address (127.0.0.1 on this computer) in their security software, and to use that address, not "localhost", as the device URL:',
+    );
     expect(text).toContain(
       "https://producer-pal.org/support/troubleshooting#connection-issues",
     );
     expect(text).toContain(`(Producer Pal ${VERSION})`);
   });
+
+  it.each([
+    ["http://192.168.1.20:3350/mcp", "192.168.1.20:3350"],
+    ["http://studio.local:3350/mcp", "studio.local:3350"],
+  ])(
+    "points a device on another computer at its IP address (%s)",
+    (url, host) => {
+      const text = alteredReplyResponse(url, host).content[0]?.text;
+
+      expect(text).toContain(
+        "exception for the device computer's IP address in their security software, and to use that IP address in the device URL: https://",
+      );
+      expect(text).not.toContain("127.0.0.1");
+      expect(text).not.toContain("localhost");
+    },
+  );
 });

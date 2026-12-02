@@ -46,7 +46,7 @@ export async function answerOfflineCall(
   deps: OfflineDeps,
 ): Promise<McpResponse> {
   if (await deps.replyAltered(call.mcpUrl)) {
-    return alteredReplyResponse(call.mcpUrl);
+    return alteredReplyResponse(call.mcpUrl, call.remoteHost);
   }
 
   if (call.remoteHost != null) {
