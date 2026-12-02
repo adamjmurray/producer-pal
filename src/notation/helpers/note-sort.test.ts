@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { expectWithinBudget } from "#src/notation/tests/expect-within-budget.ts";
 import { seededRandom } from "#src/test/test-data-builders.ts";
 import { dedupeNotesKeepingLast, isSameSlot } from "./note-sort.ts";
 
@@ -143,7 +144,7 @@ describe("dedupeNotesKeepingLast()", () => {
     const result = dedupeNotesKeepingLast(notes);
 
     // Quadratic dedupe took many seconds here; this is a generous bound.
-    expect(performance.now() - started).toBeLessThan(2000);
+    expectWithinBudget(started, 2000);
     expect(result.length).toBeGreaterThan(0);
   });
 });

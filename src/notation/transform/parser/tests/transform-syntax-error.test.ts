@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { expectWithinBudget } from "#src/notation/tests/expect-within-budget.ts";
 import { type PeggySyntaxError } from "#src/notation/peggy-parser-types.ts";
 import { errorFor } from "#src/notation/transform/parser/tests/transform-syntax-error-test-helpers.ts";
 import { formatTransformSyntaxError } from "#src/notation/transform/parser/transform-syntax-error.ts";
@@ -448,7 +449,7 @@ describe("hints that aren't sure fall back to the generic error", () => {
 
     errorFor(source);
 
-    expect(performance.now() - start).toBeLessThan(1000);
+    expectWithinBudget(start, 1000);
   });
 });
 

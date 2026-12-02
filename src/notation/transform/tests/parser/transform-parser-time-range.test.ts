@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { expectWithinBudget } from "#src/notation/tests/expect-within-budget.ts";
 import { sweepBorrows } from "#src/notation/barbeat/parser/tests/barbeat-parser-test-helpers.ts";
 import * as parser from "#src/notation/transform/parser/transform-parser.ts";
 import { expectTimeRangeBounds } from "./parse-test-helpers.ts";
@@ -235,7 +236,7 @@ describe("Transform Parser - time range selectors", () => {
     const [result] = parser.parse("1|1-n1000000000/1-1|1: velocity += 1");
 
     // The bar-at-a-time loop took over a minute here.
-    expect(performance.now() - started).toBeLessThan(2000);
+    expectWithinBudget(started, 2000);
     expect((result as { timeRange: unknown }).timeRange).toStrictEqual({
       startBar: 1 - 1_000_000_000,
       startBeat: 1,

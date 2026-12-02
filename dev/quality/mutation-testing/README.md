@@ -69,10 +69,13 @@ Mechanics:
   running one scope no longer clobbers another's cache. Open the HTML report to
   browse survivors per file with the exact source diff of each mutant.
 
-The config reuses the project `vitest.config.ts`, so path aliases (`#src` etc.),
-the test environment, and env flags all apply unchanged.
-`coverageAnalysis: "perTest"` means each mutant only re-runs the tests that
-cover it, not the whole ~8k-test suite — this is the main reason a run is
+The config runs `config/vitest.mutation.config.ts`: the project
+`vitest.config.ts` minus tests that scan source text (`src/test/**` and the
+config-key parity test). Stryker rewrites mutated files in its sandbox, so those
+tests fail there. A test with a wall-clock budget uses `expectWithinBudget()`,
+which skips the timing check under Stryker, since instrumented code runs ~100x
+slower. `coverageAnalysis: "perTest"` means each mutant only re-runs the tests
+that cover it, not the whole ~8k-test suite — this is the main reason a run is
 minutes, not hours.
 
 ### Adding a new scope
