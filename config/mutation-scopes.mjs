@@ -47,9 +47,23 @@ function toolDomain(name) {
   ];
 }
 
-// src/notation runs as two scopes: as one, it doesn't finish inside a CI job's
-// 6-hour cap. `notationTransform` is src/notation/transform; `notation` is the
-// rest (bar|beat, Stark, MIDI JSON, chords).
+// src/tools/shared runs as three scopes: as one, it doesn't finish inside a CI
+// job's 6-hour cap. Each part here is its own scope; `shared` is the rest.
+const SHARED_PARTS = {
+  sharedDevice: ["device"],
+  sharedArrangementValidation: ["arrangement", "validation"],
+};
+
+const SHARED_REST_GLOBS = [
+  ...toolDomain("shared"),
+  ...Object.values(SHARED_PARTS)
+    .flat()
+    .map((dir) => `!src/tools/shared/${dir}/**`),
+];
+
+// src/notation runs as two scopes: as one, it came within minutes of a CI
+// job's 6-hour cap. `notationTransform` is src/notation/transform; `notation`
+// is the rest (bar|beat, Stark, MIDI JSON, chords).
 const NOTATION_TRANSFORM_DIR = "src/notation/transform";
 
 const NOTATION_EXCLUDES = [
@@ -217,11 +231,23 @@ export const SCOPES = {
       { mutate: toolDomain(name), break: TOOL_DOMAIN_BREAKS[name] ?? null },
     ]),
   ),
+  // All three shared scopes inherit the floor shared had as one scope until
+  // each has a score of its own.
+  shared: { mutate: SHARED_REST_GLOBS, break: TOOL_DOMAIN_BREAKS.shared },
+  ...Object.fromEntries(
+    Object.entries(SHARED_PARTS).map(([name, dirs]) => [
+      name,
+      {
+        mutate: dirs.flatMap((dir) => toolDomain(`shared/${dir}`)),
+        break: TOOL_DOMAIN_BREAKS.shared,
+      },
+    ]),
+  ),
 };
 
 // Named groups the runner expands into multiple scopes.
 export const SCOPE_GROUPS = {
-  tools: [...TOOL_DOMAINS],
+  tools: [...TOOL_DOMAINS, ...Object.keys(SHARED_PARTS)],
   all: [
     "notation",
     "notationTransform",
@@ -229,5 +255,6 @@ export const SCOPE_GROUPS = {
     "mcpServer",
     "v8Adapter",
     ...TOOL_DOMAINS,
+    ...Object.keys(SHARED_PARTS),
   ],
 };

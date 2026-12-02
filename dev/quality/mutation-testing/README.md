@@ -32,7 +32,7 @@ scope's `break` floor (the table under "Baselines" mirrors them):
 
 - **`notation`** — `src/notation/` except `transform/` (the default).
 - **`notationTransform`** — `src/notation/transform/`. Split from `notation`
-  because, as one scope, it didn't finish inside a CI job's 6-hour cap.
+  because, as one scope, it came within minutes of a CI job's 6-hour cap.
 - **One scope per `src/tools/` domain** — `actions`, `advanced`, `clip`, `core`,
   `device`, `live-set`, `scene`, `session`, `shared`, `track`. Each excludes
   tests, test helpers, `.def.ts` tool-definition files, `*-disabled.ts`
@@ -40,6 +40,9 @@ scope's `break` floor (the table under "Baselines" mirrors them):
   domain starts in **baseline mode** (`break: null`, measure-only) until its
   survivors are triaged in its own PR and it earns a floor in
   `TOOL_DOMAIN_BREAKS`.
+- **`src/tools/shared/` is three scopes**, since as one it ran past a CI job's
+  6-hour cap: `sharedDevice` (`device/`), `sharedArrangementValidation`
+  (`arrangement/` and `validation/`), and `shared` (the rest).
 - **`sharedRuntime`** — `src/shared/` (cross-cutting utilities shared by the
   Node MCP server and the V8 Max runtime: pitch, notation identity, compact
   serializer/parser, path builders, config, error/response utils, v8 console /
@@ -95,19 +98,19 @@ changed, and the lessons that still apply. They are dated records: file and
 function names are as of the baseline, and code has moved since. Read only the
 one you're working on.
 
-| Scope                                      | Break             | Baseline                                         |
-| ------------------------------------------ | ----------------- | ------------------------------------------------ |
-| `notation` / `notationTransform`           | 86 / 86           | [notation.md](baselines/notation.md)             |
-| `track`                                    | 85                | [track.md](baselines/track.md)                   |
-| `session`                                  | 89                | [session.md](baselines/session.md)               |
-| `actions`                                  | 90                | [actions.md](baselines/actions.md)               |
-| `device`                                   | 90                | [device.md](baselines/device.md)                 |
-| `clip`                                     | 96                | [clip.md](baselines/clip.md)                     |
-| `advanced` / `core` / `scene` / `live-set` | 97 / 99 / 96 / 98 | [read-op-tier.md](baselines/read-op-tier.md)     |
-| `shared` (`src/tools/shared/`)             | 94                | [shared.md](baselines/shared.md)                 |
-| `sharedRuntime` (`src/shared/`)            | 94                | [shared-runtime.md](baselines/shared-runtime.md) |
-| `mcpServer`                                | 87                | [mcp-server.md](baselines/mcp-server.md)         |
-| `v8Adapter`                                | 97                | [v8-adapter.md](baselines/v8-adapter.md)         |
+| Scope                                          | Break             | Baseline                                         |
+| ---------------------------------------------- | ----------------- | ------------------------------------------------ |
+| `notation` / `notationTransform`               | 86 / 86           | [notation.md](baselines/notation.md)             |
+| `track`                                        | 85                | [track.md](baselines/track.md)                   |
+| `session`                                      | 89                | [session.md](baselines/session.md)               |
+| `actions`                                      | 90                | [actions.md](baselines/actions.md)               |
+| `device`                                       | 90                | [device.md](baselines/device.md)                 |
+| `clip`                                         | 96                | [clip.md](baselines/clip.md)                     |
+| `advanced` / `core` / `scene` / `live-set`     | 97 / 99 / 96 / 98 | [read-op-tier.md](baselines/read-op-tier.md)     |
+| `shared` + its two parts (`src/tools/shared/`) | 94 each           | [shared.md](baselines/shared.md)                 |
+| `sharedRuntime` (`src/shared/`)                | 94                | [shared-runtime.md](baselines/shared-runtime.md) |
+| `mcpServer`                                    | 87                | [mcp-server.md](baselines/mcp-server.md)         |
+| `v8Adapter`                                    | 97                | [v8-adapter.md](baselines/v8-adapter.md)         |
 
 The `break` gate is **ratcheted**: a run fails (exit 1) below the floor. Raise
 it as a score climbs; never lower it without triaging the regression. The floors
