@@ -43,15 +43,15 @@
  * There is exactly one Song, one Application and one master track, and no tool,
  * user, or concurrent request can repoint any of them.
  *
- * this_device is on the list for a different reason: it names one device, and
- * Live keeps the held object pointed at it. Measured on 12.4.3, holding the
- * object built from this_device while shifting everything around it — a track
- * inserted or deleted ahead of the host, a device moved in front of it on the
- * host track, the same with Producer Pal wrapped in a rack — the object rewrote
- * its own path each time, kept its id, and read the same trackIndex a fresh
- * lookup did. That last one is the case that had to pass: delete's "don't
- * remove Producer Pal's own track" guard compares against exactly that number.
- * See dev/live-api/object-reuse.md.
+ * this_device IS NEVER RESOLVED THROUGH A POOLED OBJECT. It means "the device
+ * this object was built for", and an object built in the code after an awaited
+ * plug-in wrapper request was built for the wrapper. Sent to this_device it
+ * lands on the wrapper, even once pooled and reused by later requests, and so
+ * does a new object built there. Other targets resolve normally on it.
+ *
+ * So one object is built from this_device at the start of a tool call, where
+ * the caller is always Producer Pal's own patch, and held: Live keeps it on its
+ * device through every index shift. See dev/live-api/object-reuse.md.
  *
  * Repeats of anything else are fixed where they happen, by resolving once and
  * passing the object down.
@@ -68,6 +68,8 @@ import {
 import { NONEXISTENT_ID } from "./live-api-id-or-path.ts";
 import {
   acquirePooledObject,
+  heldHostDevice,
+  holdHostDevice,
   memoizeObject,
   memoizedObject,
   trackLiveApiObject,
@@ -85,8 +87,9 @@ const STABLE_TARGETS = new Set([
   "live_set",
   "live_set master_track",
   "live_set view",
-  "this_device",
 ]);
+
+const HOST_DEVICE = "this_device";
 
 /**
  * Point a pooled object at an "id N" target.
@@ -173,6 +176,10 @@ function constructObject(target: string): LiveAPI {
 export function buildOrReuse(target: string): LiveAPI {
   recordLiveApiResolve(target);
 
+  if (target === HOST_DEVICE) {
+    return hostDeviceObject();
+  }
+
   if (!STABLE_TARGETS.has(target)) {
     return acquireObject(target);
   }
@@ -186,6 +193,81 @@ export function buildOrReuse(target: string): LiveAPI {
   const api = acquireObject(target);
 
   memoizeObject(target, api);
+
+  return api;
+}
+
+/**
+ * Build the held object for the Producer Pal device, unless a live one is
+ * already held.
+ *
+ * Call it only where the caller is Producer Pal's own patch: at the start of a
+ * tool call, before anything is awaited. An object built later in the call can
+ * belong to another device.
+ */
+export function prepareHostDevice(): void {
+  const held = heldHostDevice();
+
+  if (held?.exists() === true) {
+    return;
+  }
+
+  if (held != null) {
+    // Its device is gone, so hand it to this request to release.
+    trackLiveApiObject(held);
+  }
+
+  holdNewHostDevice();
+}
+
+/**
+ * Give up the held object if this is it, so the caller can retarget it. It is
+ * released with the request, and a new one is held in its place.
+ *
+ * The replacement is built here, not on the next lookup: that lookup can come
+ * from an overlapping request running after a wrapper's reply. So call this
+ * only from a tool's own synchronous code.
+ *
+ * @param api - The object about to be retargeted
+ */
+export function surrenderHostDevice(api: LiveAPI): void {
+  if (api === heldHostDevice()) {
+    trackLiveApiObject(api);
+    holdNewHostDevice();
+  }
+}
+
+/** Build an object from this_device and hold it, untracked and unpooled. */
+function holdNewHostDevice(): void {
+  recordLiveApiConstruct();
+  holdHostDevice(new LiveAPI(HOST_DEVICE));
+}
+
+/**
+ * The object for the Producer Pal device: the held one, or a newly built one
+ * when none is held. Never a pooled object, which can belong to another device.
+ *
+ * The built one is only right outside the code after a wrapper await. A tool
+ * call always holds one, so that takes a held object whose device is gone.
+ *
+ * @returns An object pointing at the Producer Pal device
+ */
+function hostDeviceObject(): LiveAPI {
+  const held = heldHostDevice();
+
+  if (held?.exists() === true) {
+    return held;
+  }
+
+  const memoized = memoizedObject(HOST_DEVICE);
+
+  if (memoized?.exists() === true) {
+    return memoized;
+  }
+
+  const api = constructObject(HOST_DEVICE);
+
+  memoizeObject(HOST_DEVICE, api);
 
   return api;
 }

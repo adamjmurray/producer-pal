@@ -24,9 +24,8 @@ describe("live-api memo", () => {
     );
   });
 
-  // this_device resolves to an indexed path (live_set tracks 3 devices 0), but
-  // the held object follows its device: shift a track or a device ahead of it
-  // and Live rewrites the path. Measured — see live-api-build.ts.
+  // With no held object (no tool call started), one is built and reused for
+  // the rest of the request. See live-api-host-device.test.ts for the held one.
   it("hands back the same object for this_device", () => {
     expect(LiveAPI.from("this_device")).toBe(LiveAPI.from("this_device"));
   });

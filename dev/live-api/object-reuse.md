@@ -12,10 +12,11 @@ never takes it down, so held objects slow the whole Live Set. Constructing an
 object is also costly and can't be undone short of a device reload. So objects
 are tracked as built and **released when the request ends**: mode reset to 0,
 path cleared, onto a free list the next request retargets. Nothing holds a
-`LiveAPI` across requests (`live-api-adapter/live-api-release.ts`). A stale
-reference fails quietly: just after release it reads as nonexistent, and once
-recycled it points at a different Live object, with no error. Hence "build them
-where you use them".
+`LiveAPI` across requests (`live-api-adapter/live-api-release.ts`), except the
+one object for the Producer Pal device
+([below](#which-device-this_device-means)). A stale reference fails quietly:
+just after release it reads as nonexistent, and once recycled it points at a
+different Live object, with no error. Hence "build them where you use them".
 
 - Both path and id targets retarget a pooled object (`retargetToId`,
   `buildOrReuse` in `live-api-adapter/live-api-build.ts`).
@@ -46,7 +47,9 @@ now sits there — create a clip in an empty slot, delete a device, insert a cha
 **Holding across requests was measured and rejected**, on memory as well as
 correctness: it cuts Live's memory growth to about a third but reinstates the
 armed path listeners that `live-api-release.ts` exists to clear, and a cached
-deleted object reports `exists()` true. See `dev/live-api/performance.md`.
+deleted object reports `exists()` true. See `dev/live-api/performance.md`. The
+one `this_device` object is held anyway: one listener, and no other way of
+getting it is safe.
 
 **An id target is not exempt.** At mode 0 an id resolves to a path once and
 follows that path afterward, so an object built from `id N` is exposed the same
@@ -88,10 +91,10 @@ case above — including clearing its path on delete while keeping the stale id.
 
 ### Devices, `this_device`, and rack chains
 
-Measured the same way, because the memo needed it: `this_device` was kept off
-`STABLE_TARGETS` on the theory that a remembered device would keep reporting the
-host track it was resolved against. It doesn't. A held device object follows its
-device through every index shift the tools can cause, at any depth:
+Measured the same way, because holding the `this_device` object depends on it: a
+remembered device does not keep reporting the host track it was resolved
+against. A held device object follows its device through every index shift the
+tools can cause, at any depth:
 
 | What moved                                                    | The held `this_device` afterwards                                              |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -107,6 +110,33 @@ park-on-a-free-pad technique from `delete-drum-chain.ts`.
 
 Still not measured: the user editing the Set from the UI mid-request. Nothing
 suggests it differs, but it is inference.
+
+### Which device `this_device` means
+
+`this_device` means the device an object belongs to, and that is settled when
+the object is built. Measured on 12.4.16 with a hosted plug-in wrapper, which is
+a Max device of its own:
+
+| Where the object was built                                          | `goto("this_device")` on it    |
+| ------------------------------------------------------------------- | ------------------------------ |
+| In a tool call, before any wrapper request                          | Producer Pal                   |
+| After a wrapper request answered inside the call (`info`, a probe)  | Producer Pal                   |
+| After an awaited wrapper request answered later (`write`)           | **The wrapper**                |
+| Before that await, and used after it                                | Producer Pal                   |
+| After that await, then cleared, pooled and reused by later requests | **The wrapper**, on each reuse |
+
+A new object built from `this_device` after that await is the wrapper too. On
+the same objects `live_set`, the other stable targets, ordinary paths and ids
+all resolve normally, so nothing else about a pooled object depends on where it
+was built. What it was first built from (an id or a path) makes no difference.
+
+This is why `this_device` never goes through the pool. One object is built from
+it at the start of each tool call, where the caller is always Producer Pal's own
+patch, and held for the life of the device. The previous section shows a held
+device object stays on its device. When none is held, one is built rather than a
+pooled one retargeted, which is only right outside the code after a wrapper
+await. So the held object is replaced the moment it is given up, never on a
+later lookup. See `prepareHostDevice` in `live-api-adapter/live-api-build.ts`.
 
 ### What the mock models
 
@@ -178,8 +208,11 @@ uses. In practice:
   extends no lifetime and cannot go stale. `getChildCount` / `getChildAt` /
   `someChild` instead of `getChildren(...)`, or skipping a walk whose result is
   discarded, are always safe.
-- **Safe:** the six `STABLE_TARGETS` in `live-api-adapter/live-api-build.ts`.
+- **Safe:** the five `STABLE_TARGETS` in `live-api-adapter/live-api-build.ts`.
   Each names one object for the life of the Live Set.
+- **Unsafe:** sending a pooled object to `this_device`, or building one from it
+  after an awaited wrapper request. Use `LiveAPI.from("this_device")`, which
+  hands back the held object.
 - **Needs review:** holding an object across a read-only stretch. Sound unless
   the user edits the Set mid-request, which no request can rule out.
 - **Safe:** holding an object across a mutation that only shifts indices —
@@ -192,7 +225,8 @@ uses. In practice:
 - **Unsafe:** resolving a path that is empty and expecting the object to notice
   when something lands there. It never binds. Build it after the write.
 
-Nothing may outlive the request either way; see `live-api-release.ts`.
+Nothing may outlive the request either way, except the one held `this_device`
+object; see `live-api-release.ts`.
 
 ## Reviewing for it
 

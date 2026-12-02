@@ -6,6 +6,7 @@
 // Every Max entry point releases the LiveAPI objects it built, so Live's path
 // listeners don't outlive the request. See live-api-release.ts.
 
+import { heldHostDevice } from "#src/live-api-adapter/live-api-release.ts";
 import { describe, expect, it, vi } from "vitest";
 import { MIN_LIVE_VERSION } from "#src/shared/config.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -18,7 +19,7 @@ vi.mock(import("#src/live-api-adapter/project-context-sync.ts"), () => ({
   resetProjectContextSyncMemo: vi.fn(),
 }));
 
-const { backupProjectContextOnEdit } =
+const { backupProjectContextOnEdit, syncProjectContextBackup } =
   await import("#src/live-api-adapter/project-context-sync.ts");
 
 const { checkLiveVersion, mcp_request, projectContext } =
@@ -94,6 +95,38 @@ describe("request scope", () => {
     );
 
     expectAllReleased(created);
+  });
+
+  // Built at the start of the call, where this_device can only mean Producer
+  // Pal, and kept: an object built later in a call can belong to another device.
+  it("holds the Producer Pal device's object across tool calls", async () => {
+    const request = (): Promise<void> =>
+      mcp_request(
+        "req-1",
+        "ppal-live-api",
+        JSON.stringify({ operations: [{ type: "exists" }] }),
+      );
+
+    // Held before the call's first await, not merely by its end.
+    let heldAtFirstAwait: LiveAPI | null = null;
+
+    vi.mocked(syncProjectContextBackup).mockImplementationOnce(() => {
+      heldAtFirstAwait = heldHostDevice();
+
+      return Promise.resolve(null);
+    });
+
+    await request();
+
+    const held = heldHostDevice();
+
+    expect(held?.path).toBe("this_device");
+    expect(heldAtFirstAwait).toBe(held);
+
+    await request();
+
+    expect(heldHostDevice()).toBe(held);
+    expect(held?.path).toBe("this_device");
   });
 
   it("clears them even when the tool call fails", async () => {

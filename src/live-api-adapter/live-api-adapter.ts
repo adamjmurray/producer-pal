@@ -70,6 +70,7 @@ import {
   beginLiveApiBuildStats,
   reportLiveApiBuildStats,
 } from "./live-api-build-stats.ts";
+import { prepareHostDevice } from "./live-api-build.ts";
 import { beginLiveApiScope, endLiveApiScope } from "./live-api-release.ts";
 import {
   handleNodeResponse,
@@ -558,6 +559,9 @@ export async function mcp_request(
   beginLiveApiScope();
 
   try {
+    // Here, before any await: later in the call an object can be built on
+    // behalf of another device, and this_device would then mean that device.
+    prepareHostDevice();
     await handleRequest(requestId, tool, argsJSON, contextJSON);
   } finally {
     endLiveApiScope();

@@ -6,9 +6,10 @@
 ## Decision
 
 Objects are released when the request ends and pooled for the next one; nothing
-holds a `LiveAPI` across requests. Live arms a listener on every collection
-along a path-based object's path and never takes it down, and construction can't
-be undone short of a device reload (measurements in
+holds a `LiveAPI` across requests, except the one object for the Producer Pal
+device (a pooled object can take another device for `this_device`). Live arms a
+listener on every collection along a path-based object's path and never takes it
+down, and construction can't be undone short of a device reload (measurements in
 `dev/live-api/performance.md`). How release and pooling work is in
 `dev/live-api/object-reuse.md`.
 

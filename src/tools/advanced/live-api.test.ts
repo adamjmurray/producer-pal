@@ -4,9 +4,11 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prepareHostDevice } from "#src/live-api-adapter/live-api-build.ts";
 import {
   beginLiveApiScope,
   endLiveApiScope,
+  heldHostDevice,
   resetLiveApiTracking,
 } from "#src/live-api-adapter/live-api-release.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -306,6 +308,36 @@ describe("liveApi", () => {
 
       expect(after).not.toBe(before);
       expect(after.path).toBe(livePath.liveSet);
+    });
+  });
+
+  describe("the held Producer Pal device object", () => {
+    // It outlives the request, so a retarget would stick for every later one.
+    it.each([
+      ["as the call's path", { path: "this_device" }, {}],
+      ["as an operation's path", {}, { path: "this_device" }],
+    ])("gives it up before retargeting it %s", (_case, top, perOperation) => {
+      vi.stubEnv("ENABLE_OBJECT_PROBE", "true");
+      beginLiveApiScope();
+      prepareHostDevice();
+
+      const held = heldHostDevice();
+
+      liveApi({
+        ...top,
+        operations: [
+          { ...perOperation, type: "goto", value: String(livePath.track(0)) },
+        ],
+      });
+
+      expect(heldHostDevice()).not.toBe(held);
+      expect(LiveAPI.from("this_device")).toBe(heldHostDevice());
+      expect(LiveAPI.from("this_device").path).toBe("this_device");
+
+      endLiveApiScope();
+      vi.unstubAllEnvs();
+
+      expect(held?.path).toBe("");
     });
   });
 
