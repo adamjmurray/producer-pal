@@ -38,6 +38,9 @@ const ctx = setupMcpTestContext();
 
 const SLOT_PATH = `t${AUDIO_TRACK}/s1`;
 
+/** The two ways a one-bar length can come back. */
+const ONE_BAR = ["n/1", "1bar"];
+
 /**
  * A clip's reported length in real Ableton beats.
  * @param clip - A clip read back from Live
@@ -181,10 +184,10 @@ describe("ppal-update-clip audio warping", () => {
 
   it("reports a bar-long sample as exactly one bar, warped or not", async () => {
     // The one assertion the sub-bar sample can't make: a whole number of bars.
-    // `n/1` is a whole note — one bar in 4/4. Every other length here comes out
-    // of the same conversion the code under test uses, so a shared error would
-    // cancel; this literal is independent of it, and a tempo or unit slip lands
-    // off the bar line as a fraction rather than a round note value.
+    // `n/1` and `1bar` both mean one bar in 4/4; float noise picks which one.
+    // Every other length here comes out of the same conversion the code under
+    // test uses, so a shared error would cancel; these literals are independent
+    // of it, and a tempo or unit slip lands off the bar line as a fraction.
     const { created, clip: unwarped } = await createAndRead(ctx.client!, {
       sampleFile: DRUM_LOOP_FILE,
       path: SLOT_PATH,
@@ -194,14 +197,14 @@ describe("ppal-update-clip audio warping", () => {
 
     expect(unwarped.warping).toBe(false);
     expect(unwarped.start).toBe("1|1");
-    expect(unwarped.length).toBe("n/1");
+    expect(ONE_BAR).toContain(unwarped.length);
 
     const { clip } = await updateAndRead(ctx.client!, created.id, {
       warping: true,
     });
 
     expect(clip.warping).toBe(true);
-    expect(clip.length).toBe("n/1");
+    expect(ONE_BAR).toContain(clip.length);
   });
 
   it("writes a region to an unwarped clip in the unit Live is using", async () => {

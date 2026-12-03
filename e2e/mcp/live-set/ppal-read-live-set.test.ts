@@ -113,40 +113,46 @@ describe("ppal-read-live-set", () => {
   // An all-digit name resolves as an id, which points at whichever locator
   // carries it (999999 is past any id Live hands out here). A trailing
   // backslash escapes the comma after it in a list. Max reads a stored `\\`
-  // back as one backslash on macOS, so the sent name doubles it.
-  it.each([
+  // back as one backslash on macOS, so the sent name doubles it. On Windows
+  // Max reads a backslash back as `:/`, a known bug with no fix yet.
+  it.for([
     ["named like an ID", "999999", "999999"],
     ["whose name ends in a backslash", "Ends\\\\", "Ends\\"],
-  ])("falls back to the ID for a locator %s", async (_label, sent, name) => {
-    await ctx.client!.callTool({
-      name: "ppal-update-live-set",
-      arguments: {
-        locatorOperation: "create",
-        locatorTime: "2|1",
-        locatorName: sent,
-      },
-    });
-    await sleep(100);
+  ])(
+    "falls back to the ID for a locator %s",
+    async ([, sent, name], { skip }) => {
+      skip(process.platform === "win32" && name!.includes("\\"));
 
-    try {
-      const parsed = parseToolResult<ReadLiveSetResult>(
-        await ctx.client!.callTool({
-          name: "ppal-read-live-set",
-          arguments: { include: ["locators"] },
-        }),
-      );
-      const named = parsed.locators?.find((l) => l.name === name);
-
-      expect(named).toBeDefined();
-      expect(named!.position).toBe(`loc:${named!.id}`);
-      expect(named!.id).not.toBe(name);
-    } finally {
       await ctx.client!.callTool({
         name: "ppal-update-live-set",
-        arguments: { locatorOperation: "delete", locatorTime: "2|1" },
+        arguments: {
+          locatorOperation: "create",
+          locatorTime: "2|1",
+          locatorName: sent,
+        },
       });
-    }
-  });
+      await sleep(100);
+
+      try {
+        const parsed = parseToolResult<ReadLiveSetResult>(
+          await ctx.client!.callTool({
+            name: "ppal-read-live-set",
+            arguments: { include: ["locators"] },
+          }),
+        );
+        const named = parsed.locators?.find((l) => l.name === name);
+
+        expect(named).toBeDefined();
+        expect(named!.position).toBe(`loc:${named!.id}`);
+        expect(named!.id).not.toBe(name);
+      } finally {
+        await ctx.client!.callTool({
+          name: "ppal-update-live-set",
+          arguments: { locatorOperation: "delete", locatorTime: "2|1" },
+        });
+      }
+    },
+  );
 
   // The whole point of Live's own id: a caller can send one back a turn later.
   it("keeps a locator's ID when an earlier locator is deleted", async () => {

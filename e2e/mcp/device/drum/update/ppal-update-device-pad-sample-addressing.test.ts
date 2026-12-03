@@ -36,6 +36,10 @@ import {
   createTrackWithDrumRack,
   readDrumPad,
 } from "../drum-pad-test-helpers.ts";
+import {
+  DRUM_LOOP_FILE_REPORTED,
+  KICK_FILE_REPORTED,
+} from "../../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext();
 
@@ -204,9 +208,11 @@ describe("a pad holding several layers", () => {
 
     expect(warnings).toStrictEqual([]);
     expect(params).toStrictEqual([
-      { name: "pD1/c1/sample", value: DRUM_LOOP_FILE },
+      { name: "pD1/c1/sample", value: DRUM_LOOP_FILE_REPORTED },
     ]);
-    expect(await sampleAt(`${rackPath}/pD1/c1/d0`)).toBe(DRUM_LOOP_FILE);
+    expect(await sampleAt(`${rackPath}/pD1/c1/d0`)).toBe(
+      DRUM_LOOP_FILE_REPORTED,
+    );
     expect(await sampleAt(`${rackPath}/pD1/c0/d0`)).toBe(untouched);
   });
 });
@@ -246,8 +252,10 @@ describe("a device index that is not the pad's instrument", () => {
     );
 
     expect(warnings).toStrictEqual([]);
-    expect(params).toStrictEqual([{ name: "pC1/d1/sample", value: KICK_FILE }]);
-    expect(await sampleAt(`${rackPath}/pC1/c0/d1`)).toBe(KICK_FILE);
+    expect(params).toStrictEqual([
+      { name: "pC1/d1/sample", value: KICK_FILE_REPORTED },
+    ]);
+    expect(await sampleAt(`${rackPath}/pC1/c0/d1`)).toBe(KICK_FILE_REPORTED);
   });
 });
 
@@ -261,8 +269,12 @@ describe("a sample addressed by the pad's own path", () => {
     );
 
     expect(warnings).toStrictEqual([]);
-    expect(params).toStrictEqual([{ name: "sample", value: DRUM_LOOP_FILE }]);
-    expect(await sampleAt(`${rackPath}/pC1/c0/d0`)).toBe(DRUM_LOOP_FILE);
+    expect(params).toStrictEqual([
+      { name: "sample", value: DRUM_LOOP_FILE_REPORTED },
+    ]);
+    expect(await sampleAt(`${rackPath}/pC1/c0/d0`)).toBe(
+      DRUM_LOOP_FILE_REPORTED,
+    );
   });
 
   it("writes the layer a chain path names and leaves the other alone", async () => {
@@ -275,7 +287,9 @@ describe("a sample addressed by the pad's own path", () => {
     );
 
     expect(warnings).toStrictEqual([]);
-    expect(await sampleAt(`${rackPath}/pD1/c1/d0`)).toBe(DRUM_LOOP_FILE);
+    expect(await sampleAt(`${rackPath}/pD1/c1/d0`)).toBe(
+      DRUM_LOOP_FILE_REPORTED,
+    );
     expect(await sampleAt(`${rackPath}/pD1/c0/d0`)).toBe(untouched);
   });
 
@@ -311,7 +325,9 @@ describe("a sample addressed by the pad's own path", () => {
     );
 
     expect(warnings).toStrictEqual([]);
-    expect(params).toStrictEqual([{ name: "sample", value: KICK_FILE }]);
+    expect(params).toStrictEqual([
+      { name: "sample", value: KICK_FILE_REPORTED },
+    ]);
   });
 
   // An empty pad has no chain to write to, and used to answer "Live ignores
@@ -329,9 +345,11 @@ describe("a sample addressed by the pad's own path", () => {
     );
 
     expect(warnings).toStrictEqual([]);
-    expect(params).toStrictEqual([{ name: "sample", value: KICK_FILE }]);
+    expect(params).toStrictEqual([
+      { name: "sample", value: KICK_FILE_REPORTED },
+    ]);
 
-    expect(await sampleOfOnlySimplerOnPadF1(rackPath)).toBe(KICK_FILE);
+    expect(await sampleOfOnlySimplerOnPadF1(rackPath)).toBe(KICK_FILE_REPORTED);
   });
 });
 
