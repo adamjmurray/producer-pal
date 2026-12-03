@@ -3,19 +3,9 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  buildMpeAdapterDevice,
-  MPE_ADAPTER_FILE,
-} from "./mpe-adapter-device.ts";
+import { buildMpeAdapterDevice } from "./mpe-adapter-device.ts";
 import { BEND_RANGE_NAME, mpeParamName } from "./mpe-param-boxes.ts";
-
-const dir = join(
-  import.meta.dirname,
-  "../../../max-for-live-device/mpe-adapter",
-);
 
 interface Valueof {
   parameter_longname: string;
@@ -144,12 +134,5 @@ describe("buildMpeAdapterDevice", () => {
       valueof.parameter_mmax,
       valueof.parameter_initial[0],
     ]).toStrictEqual([1, 1, 48, 48]);
-  });
-
-  it("matches the committed device (run npm run mpe-adapter:build)", () => {
-    const code = readFileSync(join(dir, "adapter.js"), "utf8");
-    const committed = readFileSync(join(dir, MPE_ADAPTER_FILE));
-
-    expect(buildMpeAdapterDevice(code).equals(committed)).toBe(true);
   });
 });

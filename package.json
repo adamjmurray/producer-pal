@@ -50,7 +50,7 @@
     "fix": "npm run lint:fix && npm run format",
     "parser:build": "peggy --format es --output src/notation/barbeat/parser/generated-barbeat-parser.js src/notation/barbeat/parser/barbeat-grammar.peggy && peggy --format es --output src/notation/transform/parser/generated-transform-parser.js src/notation/transform/parser/transform-grammar.peggy && peggy --format es --output src/notation/stark/parser/generated-stark-parser.js src/notation/stark/parser/stark-grammar.peggy",
     "parser:watch": "chokidar 'src/**/*.peggy' -c 'npm run parser:build'",
-    "plugin-host:build": "node scripts/live-api/plugin-host/build-plugin-host.ts",
+    "plugin-host:build": "npm run mpe-adapter:build --silent && node scripts/live-api/plugin-host/build-plugin-host.ts",
     "mpe-adapter:build": "node scripts/live-api/mpe-adapter/build-mpe-adapter.ts",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",

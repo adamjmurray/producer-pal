@@ -175,9 +175,10 @@ UI.
 
 - **Generated parsers**: `generated-*-parser.js` files are gitignored and built
   from the `.peggy` grammars. Never commit them; regenerate
-  (`npm run parser:build`) after editing a grammar. The plug-in host `.amxd`
-  devices are the same: built by `npm run plugin-host:build` from the `.maxpat`
-  templates and `wrapper.js` beside them.
+  (`npm run parser:build`) after editing a grammar. The companion `.amxd`
+  devices are the same: `npm run plugin-host:build` builds the plug-in hosts
+  from the `.maxpat` templates and `wrapper.js` beside them, and the MPE adapter
+  from `adapter.js`.
 
 - **Note-value grammar is duplicated on purpose** across both `.peggy` grammars
   and the regexes in `src/notation/barbeat/time/barbeat-time.ts` — don't extract

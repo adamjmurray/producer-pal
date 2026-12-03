@@ -23,8 +23,10 @@ Wavetable. The track's audio was recorded and its pitches measured.
 ## How it works
 
 `max-for-live-device/mpe-adapter/PPal MPE Adapter.amxd` is generated whole from
-`adapter.js` beside it (`npm run mpe-adapter:build`). It goes on the track
-before an MPE-capable instrument.
+`adapter.js` beside it (`npm run mpe-adapter:build`) and is not committed:
+`npm run plugin-host:build` builds it with the plug-in hosts, and tests, builds
+and `install:plugin-host` run that first. It goes on the track before an
+MPE-capable instrument.
 
 It ships like the plug-in host wrappers, as a companion device: every build
 embeds it and every install copies it to the User Library's

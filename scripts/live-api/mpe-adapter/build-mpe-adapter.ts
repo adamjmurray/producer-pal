@@ -5,9 +5,10 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Rebuild the MPE adapter device in max-for-live-device/mpe-adapter/ from
- * adapter.js beside it. `npm run install:plugin-host` copies it into the User
- * Library with the other companion devices.
+ * Build the MPE adapter device in max-for-live-device/mpe-adapter/ from
+ * adapter.js beside it. The built .amxd is gitignored.
+ * `npm run install:plugin-host` copies it into the User Library with the other
+ * companion devices.
  *
  * Usage: npm run mpe-adapter:build
  */
