@@ -17,9 +17,12 @@ import { execFile } from "node:child_process";
 import { styleText } from "node:util";
 import { openLiveSet } from "../../open-live-set.ts";
 import { LiveStuckError } from "./open-live-set-dialogs.ts";
+import { ABLETON_APP } from "./ableton-app.ts";
+import { liveImageName } from "./windows/live-windows-ui.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { sleep } from "#evals/shared/sleep.ts";
 
+/** Live's process name on macOS. */
 const ABLETON_PROCESS = "Live";
 
 /** How many times to try the open in total, including the first attempt. */
@@ -96,6 +99,13 @@ async function recoverBeforeRetry(attempt: number): Promise<void> {
  * Kill Live, escalating to SIGKILL when it does not go quietly.
  */
 async function killLive(): Promise<void> {
+  if (process.platform === "win32") {
+    // Without /F, taskkill asks Live to quit, which puts up "Save changes?".
+    await run("taskkill", ["/F", "/IM", liveImageName(ABLETON_APP)]);
+
+    return;
+  }
+
   await run("killall", [ABLETON_PROCESS]);
   await sleep(FORCE_KILL_WAIT_MS);
 

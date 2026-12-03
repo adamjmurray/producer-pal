@@ -39,6 +39,18 @@ export function liveExePath(app: string): string {
 }
 
 /**
+ * The image name Windows lists Live's process under, like
+ * "Ableton Live 12 Suite.exe".
+ *
+ * @param app - App name or .exe path
+ * @returns The exe's file name
+ */
+export function liveImageName(app: string): string {
+  // win32: the path has backslashes, which posix basename keeps
+  return win32.basename(liveExePath(app));
+}
+
+/**
  * Opens a Set in Live, cold-launching it if needed. A running Live takes the
  * file from the new process, which then exits.
  *
@@ -186,8 +198,7 @@ export function windowsLiveMajorVersion(app: string): number | null {
  * @returns PowerShell defining $wins, $dialogs and the dialog functions
  */
 function prelude(app: string): string {
-  // win32: the path has backslashes, which posix basename keeps
-  const name = win32.basename(liveExePath(app), ".exe");
+  const name = liveImageName(app).replace(/\.exe$/i, "");
 
   return `
     $ErrorActionPreference = 'Stop'

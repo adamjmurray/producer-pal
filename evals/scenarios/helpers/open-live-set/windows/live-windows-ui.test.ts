@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   launchLiveWindows,
   liveExePath,
+  liveImageName,
   windowsDialogScan,
   windowsDialogText,
   windowsDismissDialog,
@@ -65,6 +66,11 @@ describe("live-windows-ui", () => {
     it("keeps an absolute exe path as given", () => {
       expect(liveExePath("D:/Live/Live.exe")).toBe("D:/Live/Live.exe");
     });
+  });
+
+  it("names the process image after the exe", () => {
+    expect(liveImageName(APP)).toBe(`${APP}.exe`);
+    expect(liveImageName("D:\\Live\\Live 13.exe")).toBe("Live 13.exe");
   });
 
   it("launches the exe with the Set, detached", async () => {
