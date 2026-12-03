@@ -723,17 +723,21 @@ fields Max expects (such as `searchpath`) crashes Live on load**, inside
 `project_deserialize_searchpath`. Start from Live's own templates in
 `Ableton Live 12 Suite.app/Contents/App-Resources/Misc/Max Devices/`.
 
-`npm run plugin-host:build` rebuilds both devices in place
-(`scripts/live-api/plugin-host/build-plugin-host.ts`). It puts `wrapper.js` into
-each `v8.codebox` and regenerates the 128 automation dials, their
-`prepend slot N` boxes and cords, the `vstslots` pattr, the slot list, the name
-comment, the Open button with its prepend and cords, the tabs and knobs, and
-takes `vst~` out of the panel. It leaves every other box, and the `project`
-block, alone. Edit `wrapper.js` and the generated boxes through the script; edit
-the rest of the patch in Max, then run the script so the files match what a
-rebuild gives. A test fails while a device is out of date with `wrapper.js`.
-After editing the code inside Max's code box instead,
-`npm run plugin-host:build -- --extract` copies it back into `wrapper.js` first.
+The `.amxd` files are built, not committed. Each has a `.maxpat` template beside
+it: the hand-made patch as text, with an empty code box and none of the
+generated boxes. `npm run plugin-host:build`
+(`scripts/live-api/plugin-host/build-plugin-host.ts`) builds each device from
+its template and `wrapper.js`; tests, builds and `install:plugin-host` run it
+first. It puts `wrapper.js` into the `v8.codebox` and generates the 128
+automation dials, their `prepend slot N` boxes and cords, the `vstslots` pattr,
+the name comment, the Open button with its prepend and cords, the tabs and
+knobs. It leaves every other box, and the `project` block, alone.
+
+Edit `wrapper.js` and the generated boxes through the script. To change the rest
+of the patch, or the code inside Max's code box, edit the built `.amxd` in Max
+and run `npm run plugin-host:build -- --extract`, which copies the code back
+into `wrapper.js` and the patch back into the templates. A test fails while a
+template holds code or a generated box.
 
 ### Installing the devices
 
