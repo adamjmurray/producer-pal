@@ -132,9 +132,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build parser
+      - name: Build parsers and plug-in host devices
         id: parser
-        run: npm run parser:build
+        run: npm run test:setup
 
       # The remote script's Python, against fake Live objects. ubuntu-latest
       # ships python3, and the tests use only the standard library.

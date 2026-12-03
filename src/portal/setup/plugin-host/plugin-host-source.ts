@@ -3,7 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type PluginHostSource } from "./plugin-host-wrappers.ts";
 
@@ -26,11 +26,17 @@ export function pluginHostSourceDir(rootDir: string): string {
  */
 export function readPluginHostSource(dir: string): PluginHostSource {
   const source: PluginHostSource = {};
+  const names = existsSync(dir) ? readdirSync(dir) : [];
 
-  for (const name of readdirSync(dir)) {
+  for (const name of names) {
     if (name.endsWith(".amxd") && !name.startsWith(".")) {
       source[name] = readFileSync(join(dir, name)).toString("base64");
     }
+  }
+
+  // The devices are built, not committed.
+  if (Object.keys(source).length === 0) {
+    throw new Error(`${dir} has no devices: run npm run plugin-host:build`);
   }
 
   return source;

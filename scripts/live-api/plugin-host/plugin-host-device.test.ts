@@ -8,7 +8,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   buildPluginHostDevice,
+  type DeviceType,
+  extractTemplate,
   extractWrapperCode,
+  templateDevice,
 } from "./plugin-host-device.ts";
 
 const dir = join(
@@ -75,17 +78,61 @@ function builtStale() {
   };
 }
 
-describe("buildPluginHostDevice", () => {
-  it.each(["PPal Plug-in Effect.amxd", "PPal Plug-in Instrument.amxd"])(
-    "%s is already built from wrapper.js (run npm run plugin-host:build)",
-    (device) => {
-      const file = readFileSync(join(dir, device));
+describe("the committed templates", () => {
+  it.each<[string, DeviceType]>([
+    ["PPal Plug-in Effect.maxpat", "effect"],
+    ["PPal Plug-in Instrument.maxpat", "instrument"],
+  ])(
+    "%s holds nothing the build makes (run npm run plugin-host:build -- --extract)",
+    (file, type) => {
+      const template = readFileSync(join(dir, file), "utf8");
       const code = readFileSync(join(dir, "wrapper.js"), "utf8");
+      const built = buildPluginHostDevice(templateDevice(template, type), code);
 
-      expect(buildPluginHostDevice(file, code).equals(file)).toBe(true);
+      expect(extractTemplate(built)).toBe(template);
     },
   );
+});
 
+describe("extractTemplate", () => {
+  it("drops the code and the generated boxes and cords, keeping the rest", () => {
+    const template = extractTemplate(buildPluginHostDevice(stale, CODE));
+    const { patcher } = JSON.parse(template) as ReturnType<typeof parse>;
+
+    expect(patcher.boxes.map((b) => b.box.id)).toStrictEqual([
+      "code",
+      "vst",
+      "vststate",
+      "other",
+    ]);
+    expect(patcher.boxes[0]?.box.code).toBe("");
+    expect(patcher.lines).toHaveLength(1);
+    expect(patcher.project).toStrictEqual({ searchpath: {} });
+    expect(template).toContain("20.0");
+    expect(template.endsWith("}\n")).toBe(true);
+  });
+});
+
+describe("templateDevice", () => {
+  it.each<[DeviceType, string]>([
+    ["effect", "aaaa"],
+    ["instrument", "iiii"],
+  ])("wraps a template as an %s device", (type, code) => {
+    const template = extractTemplate(stale);
+    const device = templateDevice(template, type);
+
+    expect(device.toString("latin1", 0, 4)).toBe("ampf");
+    expect(device.toString("latin1", 8, 16)).toBe(`${code}meta`);
+    expect(extractTemplate(device)).toBe(template);
+    expect(
+      buildPluginHostDevice(device, CODE)
+        .subarray(32)
+        .equals(buildPluginHostDevice(stale, CODE).subarray(32)),
+    ).toBe(true);
+  });
+});
+
+describe("buildPluginHostDevice", () => {
   it("replaces the code and stale slot boxes, keeping everything else", () => {
     const built = buildPluginHostDevice(stale, CODE);
     const { patcher } = parse(built);

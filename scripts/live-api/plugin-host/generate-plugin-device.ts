@@ -23,7 +23,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { buildPluginHostDevice } from "./plugin-host-device.ts";
+import { buildPluginHostDevice, templateDevice } from "./plugin-host-device.ts";
 import {
   type AuParam,
   groupParams,
@@ -59,7 +59,10 @@ const dir = join(
   "../../../max-for-live-device/plugin-host",
 );
 const kind = values.effect ? "Effect" : "Instrument";
-const template = readFileSync(join(dir, `PPal Plug-in ${kind}.amxd`));
+const template = templateDevice(
+  readFileSync(join(dir, `PPal Plug-in ${kind}.maxpat`), "utf8"),
+  values.effect ? "effect" : "instrument",
+);
 const code = readFileSync(join(dir, "wrapper.js"), "utf8");
 
 const slots = uniqueNames(params.slice(0, limit));
