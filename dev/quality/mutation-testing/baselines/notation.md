@@ -1,5 +1,8 @@
 # Mutation baseline — 2026-07-14, `src/notation/`
 
+This baseline is from when `src/notation/` was one scope. It now runs as two,
+`notation` and `notationTransform` (`transform/`), both at the old floor of 86.
+
 Current full pass — Stryker 9.6.1, Node 24, `coverageAnalysis: "perTest"`:
 
 | Metric                     | Value      |

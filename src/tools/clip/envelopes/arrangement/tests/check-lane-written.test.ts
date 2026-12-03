@@ -1,0 +1,164 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+// After a stamp, the entry says when the lane took nothing, which is what
+// Live does while Options > Lock Envelopes is on.
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
+import { applyClipEnvelopes } from "#src/tools/clip/envelopes/apply-clip-envelopes.ts";
+import { LANE_NOT_WRITTEN } from "#src/tools/clip/envelopes/arrangement/check-lane-written.ts";
+import { ENVELOPE_ROUTES } from "#src/tools/clip/envelopes/remote-script-envelope-contract.ts";
+import { type ClipResult } from "#src/tools/clip/helpers/clip-results.ts";
+import {
+  CLIP_ID,
+  type LaneWorld,
+  registerLaneWorld,
+} from "./lane-world-test-helpers.ts";
+
+vi.mock(
+  import("#src/live-api-adapter/protocols/node-request-v8-protocol.ts"),
+  () => ({
+    requestNode: vi.fn(),
+    handleNodeResponse: vi.fn(),
+  }),
+);
+
+const LINES = [
+  { target: "volume", notation: "1|1 0 / 3|1 1" },
+  { target: "pan", notation: "1|1 0 / 3|1 1" },
+];
+
+/**
+ * Have the write route succeed and the list route report each stamped
+ * parameter's `automation_state`.
+ * @param states - One per parameter the scratch clip automates, or null for
+ *   a remote script that has gone
+ */
+function answerRoutes(states: number[] | null): void {
+  vi.mocked(requestNode).mockReset();
+  vi.mocked(requestNode).mockImplementation((route) => {
+    if (route !== ENVELOPE_ROUTES.list) {
+      return Promise.resolve({
+        success: true,
+        result: { available: true, result: {} },
+      });
+    }
+
+    return Promise.resolve({
+      success: true,
+      result:
+        states == null
+          ? { available: false }
+          : {
+              available: true,
+              result: {
+                envelopes: states.map((state) => ({
+                  parameter: { automation_state: state },
+                })),
+              },
+            },
+    });
+  });
+}
+
+/**
+ * @returns The args of each list route call, less the expiry
+ */
+function lists(): unknown[] {
+  return vi
+    .mocked(requestNode)
+    .mock.calls.filter((call) => call[0] === ENVELOPE_ROUTES.list)
+    .map(([, args]) => {
+      const { expiresInMs: _expiry, ...rest } = args as Record<string, unknown>;
+
+      return rest;
+    });
+}
+
+describe("applyClipEnvelopes - arrangement clip - lane check", () => {
+  let world: LaneWorld;
+
+  /**
+   * @param playingSlotIndex - The track's `playing_slot_index`
+   * @returns The clip's entry after writing both lines
+   */
+  async function apply(playingSlotIndex = -1): Promise<ClipResult> {
+    world = registerLaneWorld({ playingSlotIndex });
+
+    const entry: ClipResult = { id: CLIP_ID, path: "t0[5|1]" };
+
+    await applyClipEnvelopes(entry, LINES, {});
+
+    return entry;
+  }
+
+  beforeEach(() => {
+    answerRoutes([1, 1]);
+  });
+
+  it("reports the lines written when every stamped parameter has a lane", async () => {
+    const entry = await apply();
+
+    expect(entry).toStrictEqual({ id: "802", path: "t0[5|1]", envelopes: 2 });
+    expect(lists()).toStrictEqual([{ track: "t0", slot: 1 }]);
+    expect(world.scratchClipLeft()).toBe(false);
+  });
+
+  it("says the lane wasn't written when a stamped parameter has none", async () => {
+    answerRoutes([0, 0]);
+
+    const entry = await apply();
+
+    expect(entry).toStrictEqual({
+      id: "802",
+      path: "t0[5|1]",
+      envelopes: 0,
+      detail: LANE_NOT_WRITTEN,
+    });
+    expect(world.scratchClipLeft()).toBe(false);
+  });
+
+  it("says so even when another parameter already had a lane", async () => {
+    answerRoutes([1, 0]);
+
+    const entry = await apply();
+
+    expect(entry.envelopes).toBe(0);
+    expect(entry.detail).toBe(LANE_NOT_WRITTEN);
+  });
+
+  it("doesn't look while the track plays from Session, where nothing reads as automated", async () => {
+    answerRoutes([0, 0]);
+
+    const entry = await apply(2);
+
+    expect(entry).toStrictEqual({ id: "802", path: "t0[5|1]", envelopes: 2 });
+    expect(lists()).toStrictEqual([]);
+  });
+
+  it("stays silent when the remote script can't be asked", async () => {
+    answerRoutes(null);
+
+    const entry = await apply();
+
+    expect(entry).toStrictEqual({ id: "802", path: "t0[5|1]", envelopes: 2 });
+  });
+
+  it("doesn't look when the stamp failed", async () => {
+    world = registerLaneWorld({ playingSlotIndex: -1 });
+
+    world.onCopy = () => {
+      throw new Error("no");
+    };
+
+    const entry: ClipResult = { id: CLIP_ID, path: "t0[5|1]" };
+
+    await applyClipEnvelopes(entry, LINES, {});
+
+    expect(entry.envelopes).toBe(0);
+    expect(lists()).toStrictEqual([]);
+  });
+});

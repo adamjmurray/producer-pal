@@ -5,9 +5,10 @@ name: "Mutation Testing"
 # each (GitHub caps a job at 6 hours). Every scope has a `break` floor, and a
 # scope under its floor turns its own job red. That is a signal, not a gate.
 #
-# The scope list comes from config/mutation-scopes.mjs (scopes: notation, the
-# runtime areas, and each src/tools/ domain; groups: tools, all). Nothing is
-# restored from a cache, so every run is a full one (no incremental file).
+# The scope list comes from config/mutation-scopes.mjs (scopes: the two
+# notation ones, the runtime areas, and each src/tools/ domain; groups: tools,
+# all). Nothing is restored from a cache, so every run is a full one (no
+# incremental file).
 #
 # Heads-up: shared runners are slower and noisier than a dev machine. Stryker
 # counts a timed-out mutant as killed, and which ones time out varies from run

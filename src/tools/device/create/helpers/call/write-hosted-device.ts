@@ -11,7 +11,10 @@ import { errorMessage } from "#src/shared/error-message.ts";
 import { getDeviceInsertionPoint } from "#src/tools/device/update/helpers/wrap/wrapped-rack.ts";
 import { errorWithChainsLeft } from "#src/tools/shared/device/helpers/path/chains-left.ts";
 import { countHostedParams } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
-import { joinDetails } from "#src/tools/shared/helpers/entry-details.ts";
+import {
+  appendDetail,
+  joinDetails,
+} from "#src/tools/shared/helpers/entry-details.ts";
 import { unreachedDetail } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { type Step } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import { createBrowserDevice } from "../browser-devices.ts";
@@ -45,13 +48,19 @@ export async function createHostedDevice(
     { deadline, timeoutMs, manageAvailable, smallModelMode },
   );
   const left = deadline == null ? undefined : deadline - Date.now();
-  const failure =
+  const { failure, unsaved } =
     left != null && left <= 0
-      ? `could not load "${plan.device}": ${unreachedDetail("path")}`
+      ? {
+          failure: `could not load "${plan.device}": ${unreachedDetail("path")}`,
+        }
       : await loadPluginInto(created.device.id, plan.hosted, left);
 
   if (failure != null) {
     throw failedHostedLoad(failure, created, step);
+  }
+
+  if (unsaved != null) {
+    appendDetail(created.entry, `loaded, but ${unsaved}`);
   }
 
   // Before placing, so an entry kept by a later failure says it too. A count

@@ -346,7 +346,7 @@ describe("provider wire conformance", () => {
 
   describe.each([
     ["gemini-3.8-flash", { thinkingLevel: "low" }],
-    ["gemini-4-argon", { thinkingLevel: "low" }],
+    ["gemini-4-neon", { thinkingLevel: "low" }],
     ["gemini-3.5-flash-lite", { thinkingLevel: "low" }],
     ["gemini-2.5-flash", { thinkingBudget: 0 }],
     ["gemini-2.5-flash-lite", { thinkingBudget: 0 }],

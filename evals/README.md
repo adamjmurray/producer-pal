@@ -126,10 +126,10 @@ be inferred from the prefix:
 
 | Format                        | Provider    |
 | ----------------------------- | ----------- |
-| `gemini-4-argon`              | google      |
+| `gemini-4-neon`               | google      |
 | `claude-sonnet-5-5`           | anthropic   |
 | `gpt-6.2-sol`                 | openai      |
-| `google/gemini-4-argon`       | google      |
+| `google/gemini-4-neon`        | google      |
 | `anthropic/claude-sonnet-5-5` | anthropic   |
 | `codex-code/sol`              | codex-code  |
 | `codex-code/luna`             | codex-code  |
@@ -173,10 +173,10 @@ another: each run saves to its own folder.
 
 ```bash
 # Run all scenarios with a specific model
-scripts/eval -a -m gemini-4-argon
+scripts/eval -a -m gemini-4-neon
 
 # Compare two models on one scenario
-scripts/eval -t connect-to-ableton -m gemini-4-argon -m claude-sonnet-5-5
+scripts/eval -t connect-to-ableton -m gemini-4-neon -m claude-sonnet-5-5
 
 # Compare Codex subscription models (requires `codex login`)
 scripts/eval -t connect-to-ableton \
@@ -186,13 +186,13 @@ scripts/eval -t connect-to-ableton \
 scripts/eval -t connect-to-ableton -m codex-code/luna -m claude-code/sonnet
 
 # Run one family instead of the whole suite
-scripts/eval --tag notation -m gemini-4-argon
+scripts/eval --tag notation -m gemini-4-neon
 
 # Two families at once (repeat the flag or comma-separate)
-scripts/eval --tag paths,clips -m gemini-4-argon
+scripts/eval --tag paths,clips -m gemini-4-neon
 
 # Narrow a family to named scenarios (both filters must match)
-scripts/eval --tag paths -t path-session-slot -m gemini-4-argon
+scripts/eval --tag paths -t path-session-slot -m gemini-4-neon
 
 # Run Luna at high reasoning effort, the other model at its default
 scripts/eval -m codex-code/luna -m openai/gpt-6.2-sol --thinking codex-code/luna=high -t connect-to-ableton
@@ -360,13 +360,13 @@ the run stops when no model is left.
 
 ```bash
 # Default environment
-scripts/eval -t connect-to-ableton -m gemini-4-argon
+scripts/eval -t connect-to-ableton -m gemini-4-neon
 
 # Small-model mode (transforms/bracket scenarios will skip)
 scripts/eval -a -m local/qwen3.8 --small-model
 
 # A restricted toolset (scenarios needing other tools will skip)
-scripts/eval -a -m gemini-4-argon --tools connect,read-track,create-clip
+scripts/eval -a -m gemini-4-neon --tools connect,read-track,create-clip
 ```
 
 **Know what an environment grades before you pay for the run.** `--list` takes
@@ -709,7 +709,7 @@ model is tested.
 
 ```bash
 # 2 scenarios x 2 models = 4 runs, one table
-scripts/eval -a -m gemini-4-argon -m claude-sonnet-5-5
+scripts/eval -a -m gemini-4-neon -m claude-sonnet-5-5
 ```
 
 To compare environments (e.g. default vs `--small-model`), do a run per
@@ -757,7 +757,7 @@ Without `-i` they use the agent-CLI system prompt, not the built-in one.
 
 ```bash
 # Quick one-shot test with Gemini
-scripts/chat -m gemini-4-argon -1 "list tracks in the set"
+scripts/chat -m gemini-4-neon -1 "list tracks in the set"
 
 # Interactive session with Claude
 scripts/chat -m claude-sonnet-5-5

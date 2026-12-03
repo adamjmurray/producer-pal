@@ -76,8 +76,8 @@ editor, the same one the **Open Editor** button opens. See
   app uses this port). If you do change it, point your clients at the new port
   too: use the new URL directly wherever a doc shows `http://localhost:3350`,
   and for the `npx producer-pal` bridge set the `MCP_SERVER_ORIGIN` environment
-  variable (e.g. `MCP_SERVER_ORIGIN=http://localhost:3400`), which defaults to
-  `http://localhost:3350`.
+  variable (e.g. `MCP_SERVER_ORIGIN=http://127.0.0.1:3400`), which defaults to
+  `http://127.0.0.1:3350`.
 - **Timeout** - Maximum time for AI operations (default: 45 sec, max 55 sec;
   increase on slow computers if experiencing timeouts during complex
   operations). The cap stays under 60 sec because that is where most AI clients

@@ -18,6 +18,7 @@ import {
 } from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
 import {
   NO_PLUGIN_LOADED,
+  PLUGIN_LOADING,
   PLUGIN_NOT_LOADED,
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
 import { writeHostedParams } from "../../helpers/call/hosted-params.ts";
@@ -173,6 +174,41 @@ describe("updateDevice hosted plug-in params", () => {
           value: "100.00",
           detail: "value read back as shown, not as sent",
         },
+      ],
+    });
+  });
+
+  it("says so on each param it set when the wrapper didn't save the state", async () => {
+    installWrapper({
+      info: () => infoReply("Serum 2"),
+      write: () => ({
+        success: true,
+        params: [
+          landed(24, "Mix", "75.00"),
+          { ok: false, kind: "nomatch", error: "it shows 1/16" },
+        ],
+        stateError: "not saved: try again in a few seconds.",
+      }),
+    });
+
+    expect(
+      await update({
+        id: "device-123",
+        params: [
+          { name: "Mix", value: "75" },
+          { name: "Time Base", value: "9" },
+        ],
+      }),
+    ).toStrictEqual({
+      ...HIT,
+      params: [
+        {
+          id: "h24",
+          name: "Mix",
+          value: "75.00",
+          detail: "set, but not saved: try again in a few seconds.",
+        },
+        { name: "Time Base", ok: false, detail: "not set: it shows 1/16" },
       ],
     });
   });
@@ -516,6 +552,11 @@ describe("updateDevice hosted plug-in params", () => {
   it.each([
     ["has no plug-in", infoReply(null), NO_PLUGIN_LOADED],
     ["has lost its plug-in", infoReply(null, "Enstriate"), PLUGIN_NOT_LOADED],
+    [
+      "is still loading its plug-in",
+      infoReply(null, "Enstriate", true),
+      PLUGIN_LOADING,
+    ],
   ])(
     "fails every entry, unsent, for a wrapper that %s",
     async (_, reply, why) => {

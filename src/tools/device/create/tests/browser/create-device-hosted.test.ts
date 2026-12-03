@@ -195,6 +195,26 @@ describe("createDevice hosted", () => {
     ]);
   });
 
+  it("says so on the entry when the plug-in loaded but its state wasn't saved", async () => {
+    wrapperLoads({
+      success: true,
+      plugin: "Serum 2 FX",
+      stateError: "could not save the plug-in state: no dict",
+    });
+
+    expect(
+      await createDevice({ device: "Serum 2 FX", hosted: true, path: "t0/d+" }),
+    ).toStrictEqual({
+      id: "loaded-1",
+      path: "t0/d1",
+      hosted: true,
+      format: "VST3",
+      vendor: "Xfer Records",
+      paramCount: 543,
+      detail: "loaded, but could not save the plug-in state: no dict",
+    });
+  });
+
   it("asks the wrapper for a zero-size page to count the params", async () => {
     const heard = wrapperLoads();
 

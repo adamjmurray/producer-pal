@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { expectWithinBudget } from "#src/notation/tests/expect-within-budget.ts";
 import { isBarbeatSharp } from "../barbeat/parser/helpers/barbeat-comments.ts";
 import {
   commentFreeLine,
@@ -120,7 +121,7 @@ describe("hint helpers", () => {
 
     stripComments("/*".repeat(50_000), isBarbeatSharp);
 
-    expect(performance.now() - start).toBeLessThan(1000);
+    expectWithinBudget(start, 1000);
   });
 
   it("finds the failing line without comments, even across lines", () => {

@@ -242,8 +242,9 @@ Producer Pal includes an experimental hands-free voice mode for talking with the
 AI out loud. It's available on two providers, each requiring that provider's API
 key:
 
-- **OpenAI**: the **GPT Realtime 2.1 (Voice)** model
-- **Google**: the **Gemini 3.8 Live (Voice)** model
+- **OpenAI**: the **GPT Realtime 2.1 (Voice)** model, or the faster, cheaper
+  **GPT Realtime 2.1 Mini (Voice)**
+- **Google**: the **Gemini 4 Live (Voice)** model
 
 To enter voice mode, open [Settings](#settings), set the **Provider**, and
 select that provider's voice model. The chat composer is replaced by the voice
@@ -372,9 +373,10 @@ The default is almost always right. Change it if:
 #### Voice
 
 There's no separate Voice tab. Select a voice model on this **Connection** tab
-(**GPT Realtime 2.1 (Voice)** for OpenAI, **Gemini 3.8 Live (Voice)** for
-Google) and a **Voice** dropdown and a collapsible **Voice Settings** section
-appear below it. See [Voice Mode](#voice-mode) for what it does.
+(**GPT Realtime 2.1 (Voice)** or **GPT Realtime 2.1 Mini (Voice)** for OpenAI,
+**Gemini 4 Live (Voice)** for Google) and a **Voice** dropdown and a collapsible
+**Voice Settings** section appear below it. See [Voice Mode](#voice-mode) for
+what it does.
 
 <img src="/img/producer-pal-chat-settings-voice.png" alt="Voice settings" width="500"/>
 

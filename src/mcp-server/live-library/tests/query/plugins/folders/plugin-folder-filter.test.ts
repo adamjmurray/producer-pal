@@ -5,7 +5,7 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { pluginFolderFilter } from "../../../query/plugins/plugin-folder-filter.ts";
+import { pluginFolderFilter } from "../../../../query/plugins/plugin-folder-filter.ts";
 
 // [plug-in name, module id]
 const PLUGINS: [string, number][] = [

@@ -109,6 +109,7 @@ describe("isRealtimeModelId", () => {
 
 describe("isGeminiRealtimeModelId", () => {
   it("matches Gemini live / native-audio ids, not 'realtime' ids", () => {
+    expect(isGeminiRealtimeModelId("gemini-4-live")).toBe(true);
     expect(isGeminiRealtimeModelId("gemini-3.8-live")).toBe(true);
     expect(isGeminiRealtimeModelId("gemini-3.8-live-extended-thinking")).toBe(
       true,
@@ -124,7 +125,7 @@ describe("isGeminiRealtimeModelId", () => {
 
   it("does not match standard Gemini chat ids", () => {
     expect(isGeminiRealtimeModelId("gemini-4-carbon")).toBe(false);
-    expect(isGeminiRealtimeModelId("gemini-4-argon")).toBe(false);
+    expect(isGeminiRealtimeModelId("gemini-4-neon")).toBe(false);
   });
 
   it("returns false for null or undefined", () => {
@@ -187,10 +188,13 @@ describe("GEMINI_MODELS", () => {
 });
 
 describe("OPENAI_MODELS", () => {
-  it("includes the realtime model with kind marker", () => {
-    const entry = OPENAI_MODELS.find((m) => m.value === OPENAI_REALTIME_MODEL);
+  it.each([OPENAI_REALTIME_MODEL, "gpt-realtime-2.1-mini"])(
+    "includes %s with the realtime kind marker",
+    (model) => {
+      const entry = OPENAI_MODELS.find((m) => m.value === model);
 
-    expect(entry).toBeDefined();
-    expect(entry?.kind).toBe("realtime");
-  });
+      expect(entry).toBeDefined();
+      expect(entry?.kind).toBe("realtime");
+    },
+  );
 });

@@ -88,16 +88,19 @@ export function registerWrapperDevice(options: {
  * What a wrapper says about itself.
  * @param plugin - The plug-in it hosts, or null for none
  * @param missing - With none loaded: the name of the plug-in it was saved with
+ * @param loading - Whether the wrapper is still bringing that plug-in back
  * @returns The reply to `info`
  */
 export function infoReply(
   plugin: string | null,
   missing?: string,
+  loading = false,
 ): WrapperMessage {
   return {
     success: true,
     plugin,
     loaded: plugin,
     ...(missing != null && { missing }),
+    ...(loading && { loading: true }),
   };
 }

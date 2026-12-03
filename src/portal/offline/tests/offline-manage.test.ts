@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { type McpResponse } from "#src/shared/mcp-responses.ts";
 import { answerOfflineCall } from "../offline-call.ts";
 import { offlineManage } from "../offline-manage.ts";
-import { fakeOfflineDeps, noDevice } from "./offline-test-helpers.ts";
+import { fakeOfflineDeps, MCP_URL, noDevice } from "./offline-test-helpers.ts";
 
 /**
  * @param response - A tool response
@@ -77,6 +77,7 @@ describe("answerOfflineCall", () => {
           args: { action, userLibrary: tmpdir() },
           manageOffered: true,
           connect: noDevice,
+          mcpUrl: MCP_URL,
         },
         fakeOfflineDeps({
           installRemoteScript,
@@ -97,6 +98,7 @@ describe("answerOfflineCall", () => {
         args: { action: "undo" },
         manageOffered: true,
         connect: noDevice,
+        mcpUrl: MCP_URL,
       },
       fakeOfflineDeps(),
     );
@@ -112,6 +114,7 @@ describe("answerOfflineCall", () => {
         args: { action: "install-producer-pal" },
         manageOffered: false,
         connect: noDevice,
+        mcpUrl: MCP_URL,
       },
       fakeOfflineDeps({ installRemoteScript }),
     );
@@ -127,6 +130,7 @@ describe("answerOfflineCall", () => {
         args: {},
         manageOffered: true,
         connect: noDevice,
+        mcpUrl: MCP_URL,
       },
       fakeOfflineDeps(),
     );

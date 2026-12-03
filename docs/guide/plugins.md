@@ -70,6 +70,9 @@ parameter's name. See [Automation](#automation) below.
   presets, is only in the plug-in's own window.
 - **Not supported:** AUv3 plug-ins, VST2 shell plug-ins (such as Waves'
   WaveShell), and AU MIDI effects.
+- **A plug-in that ignores its saved state** when the Set opens is left with
+  that state kept until you change the plug-in: your change is saved, over the
+  saved sound. If it sounds wrong, reopen the Set before changing anything.
 - **Undo** reverts the plug-in's whole previous state at once, not one parameter
   at a time.
 - **Setting a value sweeps the parameter.** To set a value in the plug-in's

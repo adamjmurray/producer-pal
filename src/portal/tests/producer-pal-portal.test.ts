@@ -32,7 +32,7 @@ vi.mock(import("../file-logger.ts"), () => ({
 
 // Stubbed so --list-tools doesn't reach for a real device here; what it prints
 // is tool-listing.test.ts's business.
-vi.mock(import("../tool-listing.ts"), () => ({
+vi.mock(import("../device/tool-listing.ts"), () => ({
   formatToolListing: vi.fn(() => Promise.resolve("TOOL LISTING")),
 }));
 
@@ -125,7 +125,7 @@ describe("producer-pal-portal", () => {
     const calls = await importPortalAndGetCalls();
 
     expect(mockBridge.start).toHaveBeenCalled();
-    expect(calls[0]?.[0]).toMatch(/^http:\/\/localhost:\d+\/mcp$/);
+    expect(calls[0]?.[0]).toBe("http://127.0.0.1:3350/mcp");
   });
 
   it("strips a trailing slash from MCP_SERVER_ORIGIN to avoid //mcp", async () => {
