@@ -20,6 +20,8 @@ import {
 
 const ctx = setupMcpTestContext({ once: true });
 
+const IS_WINDOWS = process.platform === "win32";
+
 describe("ppal-read-live-set", () => {
   it("reads basic live set info and tracks", async () => {
     // Test 1: Default call (no include param) - returns counts, not arrays
@@ -111,42 +113,23 @@ describe("ppal-read-live-set", () => {
   });
 
   // An all-digit name resolves as an id, which points at whichever locator
-  // carries it (999999 is past any id Live hands out here). A trailing
-  // backslash escapes the comma after it in a list. Max reads a stored `\\`
-  // back as one backslash on macOS, so the sent name doubles it.
-  it.each([
-    ["named like an ID", "999999", "999999"],
-    ["whose name ends in a backslash", "Ends\\\\", "Ends\\"],
-  ])("falls back to the ID for a locator %s", async (_label, sent, name) => {
-    await ctx.client!.callTool({
-      name: "ppal-update-live-set",
-      arguments: {
-        locatorOperation: "create",
-        locatorTime: "2|1",
-        locatorName: sent,
-      },
-    });
-    await sleep(100);
-
-    try {
-      const parsed = parseToolResult<ReadLiveSetResult>(
-        await ctx.client!.callTool({
-          name: "ppal-read-live-set",
-          arguments: { include: ["locators"] },
-        }),
-      );
-      const named = parsed.locators?.find((l) => l.name === name);
-
-      expect(named).toBeDefined();
-      expect(named!.position).toBe(`loc:${named!.id}`);
-      expect(named!.id).not.toBe(name);
-    } finally {
-      await ctx.client!.callTool({
-        name: "ppal-update-live-set",
-        arguments: { locatorOperation: "delete", locatorTime: "2|1" },
-      });
-    }
+  // carries it (999999 is past any id Live hands out here).
+  it("falls back to the ID for a locator named like an ID", async () => {
+    await expectIdPosition("999999", "999999");
   });
+
+  // A trailing backslash escapes the comma after it in a list. Live stores the
+  // name as sent, but Max misreads it: macOS drops one of two backslashes, so
+  // the name sent there doubles it, and Windows reads this one as "Ends:/", so
+  // the test fails there until that's fixed. A retry would hide the fix: this
+  // file fails every retry, which would count as the expected failure.
+  it(
+    "falls back to the ID for a locator whose name ends in a backslash",
+    { fails: IS_WINDOWS, retry: 0 },
+    async () => {
+      await expectIdPosition(IS_WINDOWS ? "Ends\\" : "Ends\\\\", "Ends\\");
+    },
+  );
 
   // The whole point of Live's own id: a caller can send one back a turn later.
   it("keeps a locator's ID when an earlier locator is deleted", async () => {
@@ -230,4 +213,40 @@ interface ReadLiveSetResult {
     time: string;
     position: string;
   }>;
+}
+
+/**
+ * Create a locator and check that its position falls back to its ID.
+ * @param sent - The name to send
+ * @param name - The name it reads back with
+ */
+async function expectIdPosition(sent: string, name: string): Promise<void> {
+  await ctx.client!.callTool({
+    name: "ppal-update-live-set",
+    arguments: {
+      locatorOperation: "create",
+      locatorTime: "2|1",
+      locatorName: sent,
+    },
+  });
+  await sleep(100);
+
+  try {
+    const parsed = parseToolResult<ReadLiveSetResult>(
+      await ctx.client!.callTool({
+        name: "ppal-read-live-set",
+        arguments: { include: ["locators"] },
+      }),
+    );
+    const named = parsed.locators?.find((l) => l.name === name);
+
+    expect(named).toBeDefined();
+    expect(named!.position).toBe(`loc:${named!.id}`);
+    expect(named!.id).not.toBe(name);
+  } finally {
+    await ctx.client!.callTool({
+      name: "ppal-update-live-set",
+      arguments: { locatorOperation: "delete", locatorTime: "2|1" },
+    });
+  }
 }

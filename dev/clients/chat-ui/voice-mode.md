@@ -5,7 +5,7 @@ Part of the [Chat UI docs](README.md).
 Voice mode is a realtime speech-to-speech conversation with the model, reached
 by selecting a realtime model (`App.tsx` routes to `VoiceApp` via
 `isRealtimeSelection`). The provider is derived from the model id
-(`gpt-realtime-2.1` → OpenAI, `gemini-3.8-live` → Gemini). It reuses the chat
+(`gpt-realtime-2.1` → OpenAI, `gemini-4-live` → Gemini). It reuses the chat
 conversation store, transcript rendering, and MCP tools — only the transport and
 audio handling are new.
 

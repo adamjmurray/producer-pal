@@ -33,6 +33,11 @@ export const BUILD_SHA = process.env.BUILD_SHA ?? "";
 export const DEFAULT_MCP_PORT = 3350;
 export const DEFAULT_MCP_ORIGIN = `http://localhost:${DEFAULT_MCP_PORT}`;
 export const DEFAULT_MCP_URL = `${DEFAULT_MCP_ORIGIN}/mcp`;
+// The portal and the Claude Desktop extension use the IP, not `localhost`:
+// antivirus web protection can break the connection, and some (Norton) only
+// take an exception for an IP. Browsers keep `localhost`, where a new origin
+// would lose the chat UI's saved settings.
+export const DEFAULT_PORTAL_ORIGIN = `http://127.0.0.1:${DEFAULT_MCP_PORT}`;
 
 const LOOPBACK_NAME =
   /^(?:[^.:/@\s]+\.)*localhost(?::\d+)?$|^\[::1\](?::\d+)?$/i;

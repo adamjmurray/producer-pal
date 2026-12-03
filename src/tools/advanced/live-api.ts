@@ -3,6 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { surrenderHostDevice } from "#src/live-api-adapter/live-api-build.ts";
 import {
   clearLiveApiMemo,
   untrackLiveApiObject,
@@ -191,7 +192,21 @@ function objectForOperation(
   // handles reports "not stale" for the wrong reason.
   clearLiveApiMemo();
 
-  return LiveAPI.from(operation.path);
+  return ownObject(operation.path);
+}
+
+/**
+ * Resolve a path to an object this tool may retarget. The Producer Pal device's
+ * object is held across requests, so it is given up first.
+ * @param path - Path or "id N" string
+ * @returns The object
+ */
+function ownObject(path: string): LiveAPI {
+  const api = LiveAPI.from(path);
+
+  surrenderHostDevice(api);
+
+  return api;
 }
 
 /**
@@ -220,7 +235,7 @@ export function liveApi(
   // keeps the retargeted object from being handed out under its original path.
   clearLiveApiMemo();
 
-  const api = LiveAPI.from(path ?? defaultPath);
+  const api = ownObject(path ?? defaultPath);
   const results: unknown[] = [];
   let failed: LiveApiResult["failed"];
 

@@ -108,7 +108,7 @@ recommended.
 ![Producer Pal extension settings](/img/claude-desktop-extension-settings.png)
 
 - **Ableton device URL** — where to reach the Max for Live device (default
-  `http://localhost:3350`). Change only if you moved the device's port or are
+  `http://127.0.0.1:3350`). Change only if you moved the device's port or are
   connecting over the network.
 - **MIDI notation** — how Producer Pal reads and writes clip notes. Three valid
   values: `barbeat` (recommended for Claude Sonnet, Opus, and Fable), `stark`

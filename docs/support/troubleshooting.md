@@ -31,6 +31,11 @@ support tools.
 
 - Ensure Producer Pal device is loaded and running in Ableton Live
 - Check that port 3350 is not blocked by firewall
+- Antivirus web protection (for example Norton Safe Web) can break the
+  connection even on the same computer. Add an exception for `127.0.0.1` in the
+  antivirus. If your AI app connects with a `localhost` URL, change it to
+  `http://127.0.0.1:3350` so the exception applies. Claude Desktop and
+  `npx producer-pal` use `127.0.0.1` by default since v2.6.1.
 - Connecting from another computer or phone, a VM, WSL2, or Docker? Turn on
   **Remote Control** in the device's [Setup tab](/guide/device#setup-tab). It's
   off by default.

@@ -187,12 +187,20 @@ Part of [Skip entries, tool by tool](README.md).
   over the copy's span, replacing what the lane held there for those parameters.
   The copy's entry (a clip copy's, or each track's in a scene copy) says
   `wrote its automation to the track's arrangement lane over this span`, once. A
-  copy that stopped early says its own note above instead. A clip with no
-  automation, an unwarped audio clip and an arrangement source write nothing, so
-  say nothing. An arrangement source gets no "automation left behind" note
-  either: the lane can't be read, so it can't tell whether anything was left,
-  and checking every parameter on the track costs too much. The tool
-  descriptions warn before the call instead.
+  copy that stopped early says its own note above instead. When the lane took
+  nothing (Live does this while Options > Lock Envelopes is on, which the API
+  can't read), the entry says instead
+  `its automation was not written to the track's arrangement lane: Live copied no automation, as it does while Options > Lock Envelopes is on; have the user turn it off, then re-run`.
+  The clip is still copied. Checked after the copy: a parameter the clip
+  automates has no lane on the destination track (on another track, only its
+  mixer parameters). Not caught when each already had a lane, when the track
+  plays from Session, or when the remote script doesn't answer; the check waits
+  no longer than a detail read does. A clip with no automation, an unwarped
+  audio clip and an arrangement source write nothing, so say nothing. An
+  arrangement source gets no "automation left behind" note either: the lane
+  can't be read, so it can't tell whether anything was left, and checking every
+  parameter on the track costs too much. The tool descriptions warn before the
+  call instead.
 - **duplicate: a pad sent to `t+` goes through the remote script.** The pad's
   chain is copied onto a new MIDI track after the last track, and the entry is
   that track's `id` and `path`; `name` names the track. An empty pad, a rack

@@ -28,6 +28,8 @@ export const RUNNING: RemoteScriptPing = {
   otherOnPort: null,
 };
 
+export const MCP_URL = "http://localhost:3350/mcp";
+
 /** A device that never answers. */
 export function noDevice(): Promise<void> {
   return Promise.reject(new Error("no device"));
@@ -62,6 +64,7 @@ export function fakeOfflineDeps(
       throw new Error("deviceFileStatus not set up");
     }),
     fileExists: vi.fn(() => false),
+    replyAltered: vi.fn(() => Promise.resolve(false)),
     sleep: vi.fn(() => Promise.resolve()),
     now: vi.fn(() => 0),
     ...overrides,
@@ -70,11 +73,17 @@ export function fakeOfflineDeps(
 
 /**
  * Assert that nothing looked at this machine. The clock and sleep are left out:
- * the bridge reads the clock for every setup call.
+ * the bridge reads the clock for every setup call. So is the damaged-reply
+ * check, which asks the device.
  * @param deps - Dependencies made by `fakeOfflineDeps`
  */
 export function expectNothingTouched(deps: OfflineDeps): void {
-  const { now: _now, sleep: _sleep, ...touching } = deps;
+  const {
+    now: _now,
+    sleep: _sleep,
+    replyAltered: _replyAltered,
+    ...touching
+  } = deps;
 
   for (const dep of Object.values(touching)) {
     expect((dep as Mock).mock.calls).toHaveLength(0);

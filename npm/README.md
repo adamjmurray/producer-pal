@@ -182,7 +182,7 @@ alone: the chat UI and your other MCP clients keep their own settings.
 Optional environment variables can be configured through your MCP client:
 
 - `MCP_SERVER_ORIGIN` - URL for the Max for Live device (default:
-  `http://localhost:3350`)
+  `http://127.0.0.1:3350`)
 - `TOOLS` / `DISABLE_TOOLS` - Env forms of the `--tools` / `--disable-tools`
   flags.
 - `SMALL_MODEL_MODE` - Enable small model mode. Env form of the
@@ -212,7 +212,7 @@ Example with environment variables:
       "command": "npx",
       "args": ["-y", "producer-pal@latest"],
       "env": {
-        "MCP_SERVER_ORIGIN": "http://localhost:3350",
+        "MCP_SERVER_ORIGIN": "http://127.0.0.1:3350",
         "ENABLE_LOGGING": "true"
       }
     }

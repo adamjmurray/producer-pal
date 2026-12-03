@@ -6,12 +6,13 @@ End-to-end tests that verify Producer Pal tools via the MCP protocol.
 
 1. **Build the project**: `npm run build:debug`
 2. **Ableton Live installed** (the tests will open it automatically)
-3. **Accessibility permission** (System Settings → Privacy & Security →
+3. **macOS: Accessibility permission** (System Settings → Privacy & Security →
    Accessibility) for the app responsible for the process — the terminal or
    editor you run the tests from, plus AEServer when macOS cannot pin one down.
    An entry already switched on can go stale; toggle it off and back on to
    re-record it. Without the grant the harness cannot click the dialogs that
-   block a Set swap, and every open fails.
+   block a Set swap, and every open fails. Windows needs no setup: the harness
+   uses UI Automation.
 
 ## Running Tests
 
@@ -47,6 +48,10 @@ heap that is never freed, and a full run loads a Set about 2,000 times. On a
 Live that has already been through a run, that ends in a V8 out-of-memory crash
 part-way through. See
 [performance.md](../../dev/live-api/performance.md#v8-heap-grows-per-set-load).
+
+On Windows Live's memory grows much faster (about 0.1 GB a minute), and a full
+run crashes Live in V8 even from a fresh start. The harness relaunches it and
+carries on, so expect one crash, and a retry on the test it hit.
 
 Quit every other Live too. A second Live (another version, say) holds the MCP
 port, so the tests talk to the wrong one and every test times out.
@@ -122,7 +127,8 @@ Tests automatically:
 
 1. Open a Live Set from `e2e/live-sets/` in Ableton Live
 2. Click away the dialogs that block the swap — "Save changes before closing?"
-   and, after a crash, "recover your work?" (via AppleScript)
+   and, after a crash, "recover your work?" (AppleScript on macOS, UI Automation
+   on Windows)
 3. Wait for the running MCP server to go away and the new Set's to answer
 4. Run the test suite
 
@@ -178,7 +184,9 @@ A server on another machine refuses the remote script switches, so
 
 `ABLETON_APP` names the app bundle the tests open Sets with, so a Live installed
 side-by-side can be tested without changing anything else. It defaults to
-`Ableton Live 12 Suite`.
+`Ableton Live 12 Suite`. On Windows it finds that name's .exe under
+`C:\ProgramData\Ableton\`, or takes a full .exe path. The harness launches the
+.exe directly, because `.als` files may open in another installed Live.
 
 Pass the **full bundle path**. `open -a` resolves the default install by name,
 but has been seen to reject a side-by-side one — `"Ableton Live 12 Suite 12.3"`

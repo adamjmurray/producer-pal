@@ -47,17 +47,47 @@ function toolDomain(name) {
   ];
 }
 
-// The notation scope's globs, preserved verbatim from the original single-scope
-// config so its baseline (and the break: 86 ratchet) is unchanged.
-const NOTATION_GLOBS = [
-  "src/notation/**/*.ts",
+// src/tools/shared runs as three scopes: as one, it doesn't finish inside a CI
+// job's 6-hour cap. Each part here is its own scope; `shared` is the rest.
+const SHARED_PARTS = {
+  sharedDevice: ["device"],
+  sharedArrangementValidation: ["arrangement", "validation"],
+};
+
+const SHARED_REST_GLOBS = [
+  ...toolDomain("shared"),
+  ...Object.values(SHARED_PARTS)
+    .flat()
+    .map((dir) => `!src/tools/shared/${dir}/**`),
+];
+
+// src/notation runs as two scopes: as one, it came within minutes of a CI
+// job's 6-hour cap. `notationTransform` is src/notation/transform; `notation`
+// is the rest (bar|beat, Stark, MIDI JSON, chords).
+const NOTATION_TRANSFORM_DIR = "src/notation/transform";
+
+const NOTATION_EXCLUDES = [
   "!src/notation/**/*.test.ts",
   "!src/notation/**/tests/**",
   "!src/notation/**/*-test-helpers.ts",
   "!src/notation/types.ts",
-  "!src/notation/peggy-parser-types.ts",
   "!src/notation/**/peggy-parser-types.ts",
 ];
+
+const NOTATION_GLOBS = [
+  "src/notation/**/*.ts",
+  `!${NOTATION_TRANSFORM_DIR}/**`,
+  ...NOTATION_EXCLUDES,
+];
+
+const NOTATION_TRANSFORM_GLOBS = [
+  `${NOTATION_TRANSFORM_DIR}/**/*.ts`,
+  ...NOTATION_EXCLUDES,
+];
+
+// Both halves inherit the 86 floor src/notation had as one scope (triaged at
+// 86.90%) until each has a score of its own.
+const NOTATION_BREAK = 86;
 
 // src/shared holds cross-cutting utility modules (pitch, notation, compact
 // serializer/parser, path builders, mcp-response, config, error-message, v8
@@ -187,7 +217,11 @@ const MCP_SERVER_BREAK = 87;
 const V8_ADAPTER_BREAK = 97;
 
 export const SCOPES = {
-  notation: { mutate: NOTATION_GLOBS, break: 86 },
+  notation: { mutate: NOTATION_GLOBS, break: NOTATION_BREAK },
+  notationTransform: {
+    mutate: NOTATION_TRANSFORM_GLOBS,
+    break: NOTATION_BREAK,
+  },
   sharedRuntime: { mutate: SHARED_RUNTIME_GLOBS, break: SHARED_RUNTIME_BREAK },
   mcpServer: { mutate: MCP_SERVER_GLOBS, break: MCP_SERVER_BREAK },
   v8Adapter: { mutate: V8_ADAPTER_GLOBS, break: V8_ADAPTER_BREAK },
@@ -197,10 +231,30 @@ export const SCOPES = {
       { mutate: toolDomain(name), break: TOOL_DOMAIN_BREAKS[name] ?? null },
     ]),
   ),
+  // All three shared scopes inherit the floor shared had as one scope until
+  // each has a score of its own.
+  shared: { mutate: SHARED_REST_GLOBS, break: TOOL_DOMAIN_BREAKS.shared },
+  ...Object.fromEntries(
+    Object.entries(SHARED_PARTS).map(([name, dirs]) => [
+      name,
+      {
+        mutate: dirs.flatMap((dir) => toolDomain(`shared/${dir}`)),
+        break: TOOL_DOMAIN_BREAKS.shared,
+      },
+    ]),
+  ),
 };
 
 // Named groups the runner expands into multiple scopes.
 export const SCOPE_GROUPS = {
-  tools: [...TOOL_DOMAINS],
-  all: ["notation", "sharedRuntime", "mcpServer", "v8Adapter", ...TOOL_DOMAINS],
+  tools: [...TOOL_DOMAINS, ...Object.keys(SHARED_PARTS)],
+  all: [
+    "notation",
+    "notationTransform",
+    "sharedRuntime",
+    "mcpServer",
+    "v8Adapter",
+    ...TOOL_DOMAINS,
+    ...Object.keys(SHARED_PARTS),
+  ],
 };

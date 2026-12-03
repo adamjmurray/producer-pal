@@ -36,7 +36,10 @@ import {
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
 import { type SettledParams } from "./simpler-pitch-bend.ts";
 import { isDeviceClass } from "#src/tools/shared/device/is-device-class.ts";
-import { linkReplacer } from "#src/tools/shared/helpers/entry-details.ts";
+import {
+  joinDetails,
+  linkReplacer,
+} from "#src/tools/shared/helpers/entry-details.ts";
 import {
   differsAtPublishedResolution,
   readBackDetail,
@@ -45,6 +48,7 @@ import {
   NO_ANSWER,
   type PluginHostResponse,
   requestPluginHost,
+  unsavedPluginState,
 } from "#src/live-api-adapter/protocols/plugin-host-v8-protocol.ts";
 import { namedAgain } from "#src/shared/max/named-again-wording.ts";
 import { unreachedDetail } from "#src/tools/shared/validation/lists/named-targets.ts";
@@ -272,8 +276,10 @@ function readReply(
     call.landed("params");
   }
 
+  const state = unsavedPluginState(reply);
+  const unsaved = state == null ? undefined : `set, but ${state}`;
   const outcomes = sent.map((item, i) =>
-    outcomeFor(target, item, results[i] as WrapperResult, sent),
+    outcomeFor(target, item, results[i] as WrapperResult, { sent, unsaved }),
   );
 
   for (const [i, item] of sent.entries()) {
@@ -307,14 +313,17 @@ function spelled(item: SentEntry | undefined): string {
  * @param item.key - The name or id as the call spelled it
  * @param item.byId - Whether the call addressed the param by id
  * @param result - What the wrapper answered for it
- * @param sent - Every entry sent, to name the one that replaces this one
+ * @param write - The whole write
+ * @param write.sent - Every entry sent, to name the one that replaces this one
+ * @param write.unsaved - What a param that was set says when the wrapper
+ *   didn't save the plug-in's state
  * @returns The entry's outcome
  */
 function outcomeFor(
   target: LiveAPI,
   { entry, key, byId }: SentEntry,
   result: WrapperResult,
-  sent: SentEntry[],
+  { sent, unsaved }: { sent: SentEntry[]; unsaved: string | undefined },
 ): ParamOutcome {
   if ("superseded" in result) {
     return supersededParam(
@@ -325,7 +334,7 @@ function outcomeFor(
   }
 
   if (result.ok) {
-    return landed(entry, result);
+    return landed(entry, result, unsaved);
   }
 
   const reason = failureReason(target, result);
@@ -362,18 +371,21 @@ function failureReason(
 
 /**
  * The outcome for a param that was written: it reports its value unless the
- * bare number asked for landed, and says so when a number landed elsewhere.
+ * bare number asked for landed, and says so when a number landed elsewhere or
+ * the plug-in's state wasn't saved.
  * @param entry - The entry sent
  * @param result - What the wrapper answered
  * @param result.index - The plug-in's number for the param
  * @param result.name - The param's name
  * @param result.display - What the plug-in shows for the value
  * @param result.scale - What the wrapper multiplied a bare number by (kHz, s)
+ * @param unsaved - What to say when the plug-in's state wasn't saved
  * @returns The outcome
  */
 function landed(
   entry: ParamEntry,
   result: { index: number; name: string; display?: string; scale?: number },
+  unsaved: string | undefined,
 ): ParamOutcome {
   const { index } = result;
   const name = result.name.trim();
@@ -384,15 +396,14 @@ function landed(
   const moved = bare
     ? bareMoved(Number(asked) * (result.scale ?? 1), shown)
     : unitMoved(asked, shown);
+  const detail = joinDetails([
+    moved ? readBackDetail(["value"]) : undefined,
+    unsaved,
+  ]);
   const reported: LandedParam | ParamValueResult =
-    bare && !moved
+    bare && detail == null
       ? { id, name }
-      : {
-          id,
-          name,
-          value: shown,
-          ...(moved && { detail: readBackDetail(["value"]) }),
-        };
+      : { id, name, value: shown, ...(detail != null && { detail }) };
 
   return { id, name, reported };
 }

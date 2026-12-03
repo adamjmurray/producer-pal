@@ -11,6 +11,7 @@ import {
 import {
   NO_ANSWER,
   requestPluginHost,
+  unsavedPluginState,
 } from "#src/live-api-adapter/protocols/plugin-host-v8-protocol.ts";
 import {
   LIVE_API_DEVICE_TYPE_AUDIO_EFFECT,
@@ -121,13 +122,14 @@ export async function planPluginLoad(
  * @param deviceId - Live id of the wrapper device
  * @param plan - What to load
  * @param maxWaitMs - Wait at most this long, when that is less than a load's usual wait
- * @returns Null when the plug-in loaded, else why it didn't
+ * @returns `failure` when the plug-in didn't load; `unsaved` when it loaded
+ *   but the wrapper didn't save its state
  */
 export async function loadPluginInto(
   deviceId: string,
   plan: PluginPlan,
   maxWaitMs?: number,
-): Promise<string | null> {
+): Promise<{ failure?: string; unsaved?: string }> {
   const name = plan.plugin.name;
   const reply = await requestPluginHost(
     deviceId,
@@ -137,18 +139,24 @@ export async function loadPluginInto(
   );
 
   if (reply.success) {
-    return null;
+    const unsaved = unsavedPluginState(reply);
+
+    return unsaved == null ? {} : { unsaved };
   }
 
   if (reply.error?.startsWith(NO_ANSWER)) {
-    return `could not load "${name}": it didn't finish loading in time`;
+    return {
+      failure: `could not load "${name}": it didn't finish loading in time`,
+    };
   }
 
   const error = reply.error ?? "no answer";
 
-  return error.startsWith("could not load")
-    ? error
-    : `could not load "${name}": ${error}`;
+  return {
+    failure: error.startsWith("could not load")
+      ? error
+      : `could not load "${name}": ${error}`,
+  };
 }
 
 /**

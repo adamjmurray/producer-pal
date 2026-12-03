@@ -14,11 +14,19 @@ import {
   findLivePluginsDbPath,
 } from "../../../live-db-path.ts";
 
-// [name, vendor, enabled, dev_identifier, module path]
-export type PluginSeed = [string, string | null, number, string, string];
+// [name, vendor, enabled, dev_identifier, module path, folder on (default 1)]
+export type PluginSeed = [
+  string,
+  string | null,
+  number,
+  string,
+  string,
+  number?,
+];
 
 /**
- * Build a plug-in database with the plugins and plugin_modules tables.
+ * Build a plug-in database with the plugins, plugin_modules and plugin_domains
+ * tables, as Live 12.3 has them. Each module gets one folder entry.
  *
  * @param dir - Folder to put it in
  * @param seeds - The plug-ins to put in it
@@ -35,23 +43,36 @@ export function buildPluginDb(
 
   db.exec(
     `CREATE TABLE plugins (name TEXT, vendor TEXT, enabled INTEGER,
-       dev_identifier TEXT, module_id INTEGER);
+       dev_identifier TEXT, module_id INTEGER, version TEXT,
+       scanstate INTEGER, subcategories TEXT);
      CREATE TABLE ${withModules ? "plugin_modules" : "other"}
        (module_id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT);`,
   );
 
   if (withModules) {
+    db.exec(
+      `CREATE TABLE plugin_domains (id TEXT, module_id INTEGER, relpath TEXT,
+         enabled INTEGER)`,
+    );
+
     const addModule = db.prepare(
       "INSERT INTO plugin_modules (path) VALUES (?)",
     );
-    const addPlugin = db.prepare("INSERT INTO plugins VALUES (?, ?, ?, ?, ?)");
+    const addDomain = db.prepare(
+      "INSERT INTO plugin_domains VALUES ('local', ?, NULL, ?)",
+    );
+    const addPlugin = db.prepare(
+      `INSERT INTO plugins (name, vendor, enabled, dev_identifier, module_id)
+       VALUES (?, ?, ?, ?, ?)`,
+    );
     const ids = new Map<string, number>();
 
-    for (const [name, vendor, enabled, devId, path] of seeds) {
+    for (const [name, vendor, enabled, devId, path, folderOn = 1] of seeds) {
       let id = ids.get(path);
 
       if (id == null) {
         id = Number(addModule.run(path).lastInsertRowid);
+        addDomain.run(id, folderOn);
         ids.set(path, id);
       }
 

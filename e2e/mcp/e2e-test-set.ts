@@ -10,7 +10,7 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { liveAppMajorVersion } from "#evals/scenarios/helpers/open-live-set/live-app-major-version.ts";
-import { ABLETON_APP } from "#evals/scenarios/open-live-set.ts";
+import { ABLETON_APP } from "#evals/scenarios/helpers/open-live-set/ableton-app.ts";
 
 /** Opened before each test unless a suite names another Set. */
 export const LIVE_SET_PATH =
@@ -74,6 +74,12 @@ export const DRUM_LOOP_FILE = resolve(
   "../live-sets/samples/drum-loop-1bar.wav",
 );
 
+// Live reports a Windows path with forward slashes, while the paths above are
+// native, so tools are fed backslashes there. Compare read-backs with these.
+export const SAMPLE_FILE_REPORTED = reportedPath(SAMPLE_FILE);
+export const KICK_FILE_REPORTED = reportedPath(KICK_FILE);
+export const DRUM_LOOP_FILE_REPORTED = reportedPath(DRUM_LOOP_FILE);
+
 /** Eight bars of 4/4 at 96 BPM, for multi-bar regions in arrangement-sections. */
 export const DRUM_LOOP_8BAR_FILE = resolve(
   __dirname,
@@ -93,3 +99,12 @@ if (LIVE_MAJOR == null) {
 
 /** False when the Live is Live 12 or can't be read, so Live 13 suites skip. */
 export const LIVE_13_OR_NEWER = (LIVE_MAJOR ?? 0) >= 13;
+
+/**
+ * A native file path in the spelling Live reports it back in.
+ * @param path - A native file path
+ * @returns The path as Live reports it
+ */
+function reportedPath(path: string): string {
+  return process.platform === "win32" ? path.replaceAll("\\", "/") : path;
+}

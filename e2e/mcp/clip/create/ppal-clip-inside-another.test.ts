@@ -22,7 +22,6 @@ import {
   type CreateClipResult,
   getToolErrorMessage,
   isToolError,
-  KICK_FILE,
   parseToolResultWithWarnings,
   type ReadClipResult,
   SAMPLE_FILE,
@@ -39,7 +38,11 @@ import {
   readArrangementClips,
 } from "../helpers/arrangement-clip-query-test-helpers.ts";
 import { liveVersionAtLeast } from "../../workflow/helpers/server-capability-test-helpers.ts";
-import { EMPTY_MIDI_TRACK } from "../../e2e-test-set.ts";
+import {
+  EMPTY_MIDI_TRACK,
+  KICK_FILE_REPORTED,
+  SAMPLE_FILE_REPORTED,
+} from "../../e2e-test-set.ts";
 
 // Take lanes are append-only, so each test needs a fresh Set (no `once`).
 const ctx = setupMcpTestContext();
@@ -102,7 +105,7 @@ const KICK_CLIP = {
   start: "1|1-n0.0705/4",
   end: "1|2+n0.8933/4",
   length: "n1.9638/4",
-  sampleFile: KICK_FILE,
+  sampleFile: KICK_FILE_REPORTED,
   sampleLength: 1694,
   sampleRate: 22050,
   warpMode: "beats",
@@ -131,7 +134,7 @@ const SPLIT_KICK = [
     start: "1|1",
     end: "1|2+n0.9638/4",
     length: "n1.9638/4",
-    sampleFile: SAMPLE_FILE,
+    sampleFile: SAMPLE_FILE_REPORTED,
     sampleLength: 24056,
     sampleRate: 22050,
     warping: false,

@@ -115,7 +115,13 @@ UI.
   `src/live-api-adapter/live-api-release.ts`. A meta test
   (`live-api-not-held.test.ts`) catches the module-scope and class-field case
   only; debug builds warn in the Max console when a stale object is used
-  (`live-api-stale-check.ts`).
+  (`live-api-stale-check.ts`). The one exception is the held `this_device`
+  object in the next rule.
+
+- **Get the Producer Pal device with `LiveAPI.from("this_device")` only** —
+  never `goto("this_device")`. `this_device` means the device an object was
+  built for, and an object built after an awaited plug-in wrapper request
+  belongs to the wrapper. `LiveAPI.from` hands back the one object held for it.
 
 - **Tool design follows `dev/PRINCIPLES.md`** — addressing, multi-target,
   relocation, partial completion, observability, warnings, destruction,

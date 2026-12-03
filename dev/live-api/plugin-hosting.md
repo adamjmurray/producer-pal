@@ -119,11 +119,12 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
   - **When the panel is filled**: every time Live builds the device (Set load,
     track or device duplicate, the `.amxd` replaced under an open Set) the boxes
     start at the patch's defaults: "—" under greyed knobs, "No plug-in loaded".
-    The wrapper fills the name row and the knobs once the Set's restore has run,
-    1.5 s after it starts, so the panel is blank for that long. After that the
-    knobs are redrawn when the page or the mapping changes: on a tab press, a
-    `map` or `unmap`, and the 2 s poll. A replaced `.amxd` is only reloaded when
-    Live next becomes the front app; the old wrapper keeps running until then.
+    The wrapper fills the name row and the knobs once the Set's restore has run:
+    as soon as the plug-in is seen holding its stored state, or 1.5 s after the
+    wrapper starts when there is nothing to wait for. After that the knobs are
+    redrawn when the page or the mapping changes: on a tab press, a `map` or
+    `unmap`, and the 2 s poll. A replaced `.amxd` is only reloaded when Live
+    next becomes the front app; the old wrapper keeps running until then.
   - A knob shows `vst~`'s echo for its slot's param, so it follows automation,
     Producer Pal and the plug-in window alike. Echoes are ignored for 150 ms
     after a turn, so they don't pull the knob back mid-drag.
@@ -235,8 +236,21 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
   when a state restore leaves nothing loaded the wrapper loads the plug-in again
   (name, then path) and restores the state a tick later: restored in the same
   tick as the load, the state is lost. It never loads before the restore has had
-  its chance, so it does nothing where `vst~` brings the plug-in back itself. A
-  Set saved before `format` was stored is left alone.
+  its chance. At a Set open on macOS it runs too (see the timeline below). A Set
+  saved before `format` was stored is left alone.
+- **A stored state names its plug-in, and the name can go stale.** The state
+  holds what `vst~` knew the plug-in by when it was saved (`origin` and
+  `pluginname`: `Serum 2 FX.vst3info` after a load by name, `Serum2.vst3` after
+  one by path). Restoring a state makes `vst~` load that name first, and when it
+  can't, it unloads the plug-in it has. Max rewrites its `.vst3info` records
+  when Live starts, and with Live's custom VST3 folder on it points them into
+  that folder, so a name that loaded when the Set was saved can fail on the next
+  start. So a state restored into a loaded plug-in is given the names `vst~` has
+  for that plug-in now, when both carry the same `pluginsaveduniqueid` (the
+  `plug_id`). A shared file whose `vstname` has no `id` is reloaded by path with
+  that id, then by its bare path. The wrapper reloads once per stored state: if
+  the restore unloads the plug-in again, loading it again only repeats that,
+  several times a second.
 - **Verify every load.** Loading by name goes wrong silently:
   `plug_vst3 "Serum 2 FX"` loads the AU, `plug_au Serum2` loads the VST3, a
   failed load keeps the old plug-in or loads nothing, and a wrong `subname`
@@ -366,6 +380,99 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   restore the wrapper adopts state changes without writing them: Vital changes
   its state about a second later, and Cassette echoes late while still reporting
   its old state, which a write would save over the restored one.
+- **What happens when Live builds the device** (measured on macOS, Live 12.4.16,
+  with Serum 2, Diva, Pianoteq 9 and Pro-Q 4), from when the script starts:
+  `loadbang()` at about 30 ms, with `vststate` still empty. Live fills
+  `vststate` at 0.5 to 0.9 s (0.1 to 0.25 s on a duplicate) and the listener
+  fires; `vst~` is still empty (its state reads as a short string, not an
+  error), so that restore lands nothing. The plug-in appeared 0.75 to 0.9 s
+  later (about 0.1 s on a duplicate) when this was first measured. Measured
+  again on a cold Set open with Serum 2, the reload above loads it about 0.12 s
+  after `vststate` fills, the restore is confirmed 20 ms later, and there is no
+  second load. `vst~` has no "loaded" message, but a `MaxobjListener` on its
+  `currentplug` attribute fires when a plug-in loads, and the wrapper restores a
+  tick after that (once per stored state, in case a restore makes `vst~` swap
+  plug-ins). `live.thisdevice` is no use here: it bangs when `vststate` is
+  filled, before the plug-in exists. Nothing reports that a state was applied,
+  so the read-back below stays. `vst~`'s own snapshots are no way around it: a
+  forum report says they are lost on Set reload in Max for Live (not tested
+  here).
+- **A restore the plug-in ignores is caught.** Right after a restore, then every
+  50 ms doubling (at least 3 times), the wrapper checks that the plug-in's blob
+  equals the stored one (key order doesn't count; a VST2 without a chunk
+  compares its whole snapshot). A write request that finds the stored state
+  before its change confirms it too. If it doesn't within 3 s, the wrapper
+  restores again, up to 3 tries waiting 3, 6 and 12 s. A plug-in whose state
+  still reads as it did before the restore ignored it (Pianoteq 9 does, one load
+  in two, when restored a tick after it loads): that is retried sooner, after
+  250, 500 and 1000 ms, before the slow tries. A state that changed to something
+  else may be the plug-in's own rewrite, so it waits the 3 s. No retry runs
+  while a request is in flight, after an edit in the plug-in's window, or after
+  slot writes, any of which a restore would undo. If every try is ignored, no
+  automatic save (poll, adopt) writes over `vststate` until the plug-in is seen
+  holding it after all, Live restores again (reopen, duplicate, undo, redo), a
+  plug-in is loaded, or an edit is saved. Before this, a poll wrote the
+  plug-in's defaults over the saved state for good. The Max console names both
+  snapshots' `pluginsaveduniqueid` and blob sizes. A plug-in that appears only
+  after the tries ran out with none loaded (not seen in Live) is restored then,
+  once no request is in flight and no window edit is pending, and checked anew;
+  if it ignores that too, the stored state is kept as above. Once per stored
+  state: a plug-in that ignored its restore while loaded (Nexus 5, VPS Avenger)
+  isn't restored again when it reloads, and a restore that makes `vst~` swap
+  plug-ins can't loop.
+- **An edit is always saved**, even while a restore is unconfirmed or failed: a
+  `load`, a `set`, a `write` with at least one param taken (read from the
+  result: a plug-in can apply a write after the request's wait, and slots can
+  move its state meanwhile), a `raw` that changed the state within the wait with
+  no slot writing (it can be a read), or an edit in the plug-in's window or a
+  knob turn whose last change came after the 3 s settle window. A window change
+  to a param a slot drives counts only if no slot wrote after it: otherwise it
+  was playback starting (Live sends the slots' first values before it says so),
+  and the debounce it started in is taken as saved, other params that moved in
+  it included: a plug-in can move linked params when automation starts, and
+  saving them would add an undo step to every start. If playback stops again
+  inside the debounce, only one with nothing but slots' params is. An edit ends
+  the check, even when the state doesn't show the edit yet, and posts "saving an
+  edit over an unconfirmed restore". The check can't be trusted to block edits:
+  Massive X reports its state one change late, so after a restore it reports the
+  state from before it, exactly like a plug-in that ignored the restore, and
+  blocking lost every edit until the Set was reopened. The cost: an edit to a
+  plug-in that really ignored its restore saves its defaults plus the edit,
+  which the user hears. Not an edit, so the stored state stays: a `write` with
+  every param refused, a window "edit" whose last change came in the settle
+  window (it can be the plug-in's echo of the restore), and the first slot
+  values as playback starts, even if playback stops again within the debounce.
+- Nothing writes before the Set's first restore has had its chance
+  (`adoptStored`): Live can restore `vststate` before the listener is up.
+  `adoptStored` runs a tick after the plug-in is seen holding the stored state,
+  with a 1.5 s timer as the fallback for a wrapper with nothing stored or no
+  plug-in. Only a load or a request on a wrapper with nothing stored writes
+  then, and the stored state isn't restored over it. A write request (`set`,
+  `write`, `raw`) then, or an edit request to a loaded plug-in that a restore
+  hasn't reached yet (it waits a tick for a restorer), answers `stateError`, as
+  does one whose save to `vststate` fails. create-device and update-device pass
+  it on: `set, but <stateError>` on each param that was set,
+  `loaded, but <stateError>` on a created device.
+  - Not "the blob moved off its defaults": the plug-in's echo of the restore or
+    a settle-window edit moves it too, so an ignored restore would pass.
+  - Not "`pluginsaveduniqueid` matches": it names the plug-in, so the defaults
+    carry it too, and every edit after a restore kept it (which blocked every
+    save). Nexus 5, VPS Avenger and VPS Q4ntum Sets that lost their state had it
+    stored as 0, likely because VST3 and AU have no 32-bit id (unconfirmed).
+  - Sampled from the restore call on, not read once later: Vital rewrites its
+    blob about a second after a restore, and slots playing during an undo or a
+    duplicate change it within 20 ms.
+  - The guard starts before the restore, even one waiting a tick for a spare
+    `pattr`: a save in that tick wrote over the state Live had just stored.
+  - A change to `vststate` is skipped as the wrapper's own only when it equals
+    the state the wrapper last wrote, not when it equals `lastSaved`: after an
+    undo the plug-in can hold B while `lastSaved` is still A, so a redo of A
+    went unrestored and the next edit wrote B over A.
+  - The cost: a plug-in that takes a restore but never reports the stored blob
+    exactly (say, after a plug-in update changed how it saves) is treated as one
+    that ignored it, so its changes are saved only by an edit. So is a change
+    that only the poll sees (a program change in the window) while the restore
+    is unconfirmed.
 - With that, Vital, Pigments, Sumu and Efx FRAGMENTS keep a write through a
   track duplicate and a reopen every time (Microtonic too, through a duplicate;
   its reopen is untested). Before, all lost it on reopen. Cassette keeps it most
@@ -373,7 +480,16 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   was likely never saved (seen once before this fix too). Lost every time, by
   the plug-in: Generate's and RANDOM's state never holds the value (it hashes
   the same whatever the setting), and DrumComputer and ShaperBox 3 ignore a
-  restored state. Falcon wasn't traced.
+  restored state. Falcon wasn't traced. Serum 2 FX's "FX Main Param 1" reads 0
+  after a duplicate or a reopen while its other params are kept (macOS and
+  Windows); likely the plug-in doesn't store it with the FX slot empty, not
+  proven.
+- **Not tested**: whether a restore retry reloads samples or is audible on
+  Kontakt and other sample players, undo and redo on Windows, and a big Set. A
+  plug-in whose state never matches gets the extra restores on every Set load,
+  duplicate, undo and redo. If that proves costly, the options are to retry less
+  when the plug-in is loaded and only reports a different state, or to remember
+  per plug-in that it never matches.
 - 19 more keep a write through a duplicate made right after the call: Diva,
   Hive, Zebra3, Bazille, Repro-1, Tekno, BA-1, Grainferno, Pro-C 3, Pro-L 2,
   Filterverse, Spaced Out, Transit 2, Gatekeeper, Smooth Operator Pro (and, on
@@ -388,10 +504,12 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
     so the tool call's own undo step covers it. Reads (`info`, `params`,
     `slots`) never write: that would add an undo step and mark the Set changed
     (one `ppal-update-device` call is 1 step)
-  - (`set` and `write` first wait for the state to change, for at most 250 ms:
-    most plug-ins apply a written value 1–5 ms after the request, but Aalto's
-    VST2 takes about 115 ms on Live 13. Saving sooner found nothing new and left
-    the write to the poll, so a duplicate made just after the call lost it.)
+  - (`set`, `write` and `raw` first wait for the state to change, for at most
+    250 ms: most plug-ins apply a written value 1–5 ms after the request, but
+    Aalto's VST2 takes about 115 ms on Live 13. Saving sooner found nothing new
+    and left the write to the poll, so a duplicate made just after the call lost
+    it. If the state can't be read before the write, a loaded plug-in waits the
+    full 250 ms.)
   - (`load` first waits until two reads of the state, 250 ms apart, agree, for
     at most 3 s: a fresh u-he plug-in's state changes once just after loading,
     which would leave a second write outside the call's undo step. That adds
@@ -586,11 +704,11 @@ together.
   qualifies the line is skipped. Reclaiming is off while the track plays from
   Session, since `automation_state` reads 0 there whatever the lane holds. It
   maps with `map`, then writes the envelope to the slot's Live parameter (found
-  by name) like any parameter id. A wrapper still loading (`map` refuses for
-  about 1.5 s after a Set opens or a track is duplicated) skips the line with a
-  "try again" detail. Clearing a hosted target clears its slot's envelope, and
-  does nothing when no slot drives the param. Slots are asked about once per
-  call per wrapper.
+  by name) like any parameter id. A wrapper still loading (`map` refuses until
+  the plug-in holds its stored state, at most about 1.5 s after a Set opens or a
+  track is duplicated) skips the line with a "try again" detail. Clearing a
+  hosted target clears its slot's envelope, and does nothing when no slot drives
+  the param. Slots are asked about once per call per wrapper.
 - **Reads**: `ppal-read-clip` names an envelope on a mapped slot by the
   plug-in's param, with `id` `t3/d0/h206` and `slot` "Slot 002"; an unmapped
   slot reads as any parameter. `ppal-read-device` adds `slot`, and with values

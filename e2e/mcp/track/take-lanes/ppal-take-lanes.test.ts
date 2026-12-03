@@ -42,6 +42,7 @@ import {
   CHILD_TRACK,
   EMPTY_MIDI_TRACK,
   RACKS_TRACK,
+  SAMPLE_FILE_REPORTED,
 } from "../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext();
@@ -543,7 +544,7 @@ describe("take lanes", () => {
 
     expect(audioCopy.type).toBe("audio");
     expect(audioCopy.name).toBe("Original Sample");
-    expect(audioCopy.sampleFile).toBe(SAMPLE_FILE);
+    expect(audioCopy.sampleFile).toBe(SAMPLE_FILE_REPORTED);
     expect(audioCopy.warping).toBe(true);
 
     // An audio copy is resized too. How far it grows depends on the sample, so

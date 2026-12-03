@@ -266,16 +266,8 @@ describe("StdioHttpBridge reconnect with calls in flight", () => {
   });
 
   it("closes a client still waiting on a call when the bridge stops", async () => {
-    const slow = deferred<unknown>();
+    const { handler, bridge, slow, first } = await startSlowCall();
 
-    state.slow = slow.promise;
-
-    const { handler, bridge } = await startBridge();
-    const first = handler(SLOW);
-
-    await vi.waitFor(() => {
-      expect(clients[0]?.callTool).toHaveBeenCalledTimes(1);
-    });
     await handler(CONNECT);
     await bridge.stop();
 

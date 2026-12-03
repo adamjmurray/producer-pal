@@ -51,7 +51,7 @@ export function droppedMidCallResponse(): McpResponse {
 export function invalidUrlResponse(httpUrl: string): McpResponse {
   return formatErrorResponse(`❌ Invalid MCP server URL: "${httpUrl.replace(/\/mcp$/, "")}"
 
-The URL must include protocol (e.g. http://localhost:3350).
+The URL must include protocol (e.g. http://127.0.0.1:3350).
 Tell the user to check ${SETUP_URL} for configuration help.
 
 (Producer Pal ${VERSION})`);

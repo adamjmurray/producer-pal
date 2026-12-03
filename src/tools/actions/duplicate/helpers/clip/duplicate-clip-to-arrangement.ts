@@ -102,7 +102,12 @@ export async function duplicateClipToArrangement(
     // Skip a silent Ableton dup failure (["id", 0]) rather than push a phantom
     // clip, matching the guard in update-clip.
     if (newClip.exists()) {
-      copy = withLaneWriteNote(clip, finishCopy(newClip, name, color));
+      copy = await withLaneWriteNote(
+        clip,
+        track,
+        finishCopy(newClip, name, color),
+        context,
+      );
     }
   }
 

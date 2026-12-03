@@ -121,6 +121,8 @@ function mtimeOf(file) {
 export async function buildChatUI(env) {
   await promisify(execFile)("npm", ["run", "ui:build"], {
     cwd: rootDir,
+    // Windows' npm is npm.cmd, which Node only runs through a shell
+    shell: process.platform === "win32",
     env: { ...process.env, ...env, BUILD_SHA },
     maxBuffer: 64 * 1024 * 1024,
   });
