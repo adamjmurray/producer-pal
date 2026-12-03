@@ -44,11 +44,15 @@ function resolveScopes(args) {
   return [...new Set(expanded)];
 }
 
+// Windows' npm and npx are .cmd files, which Node only runs through a shell.
+const USE_SHELL = process.platform === "win32";
+
 // Regenerate the peggy parsers first (tests import them transitively). Fail
 // fast if that step errors.
 function buildParsers() {
   const result = spawnSync("npm", ["run", "parser:build"], {
     stdio: "inherit",
+    shell: USE_SHELL,
     env: process.env,
   });
 
@@ -78,6 +82,7 @@ for (const scope of scopes) {
     ["stryker", "run", "config/stryker.config.mjs"],
     {
       stdio: "inherit",
+      shell: USE_SHELL,
       env: { ...process.env, MUTATION_SCOPE: scope },
     },
   );
