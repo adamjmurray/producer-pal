@@ -10,12 +10,16 @@
  *
  * Usage: node scripts/live-api/plugin-host/generate-plugin-device.ts \
  *   <params.json> --name Diva --file Diva [--format VST3] [--effect] [--limit N]
- *   [--au "<AU name>"]
+ *   [--au "<AU name>"] [--path <plug-in file>] [--sub <name>] [--id <n>]...
  *
  * params.json: [{index, name, value}], as ppal-plugin-host `params` lists
  * them for a freshly loaded plug-in. Each value becomes its dial's initial one.
  * With --au (macOS), the plug-in's Audio Unit says which group each param is
  * in, and repeated names get their group in front.
+ * --path, --sub and --id are for a plug-in in a file it shares with others:
+ * the file's full path, the plug-in's name in it, and the ids to pick it by
+ * (the wrapper's `load` takes the same). The path is baked in, so the device
+ * only works where the plug-in is installed at that path.
  */
 
 import { execFileSync } from "node:child_process";
@@ -41,6 +45,9 @@ const { values, positionals } = parseArgs({
     effect: { type: "boolean", default: false },
     limit: { type: "string" },
     au: { type: "string" },
+    path: { type: "string" },
+    sub: { type: "string" },
+    id: { type: "string", multiple: true },
   },
 });
 
@@ -72,6 +79,9 @@ const built = buildPluginHostDevice(template, code, {
     file: values.file,
     name: values.name,
     synth: !values.effect,
+    ...(values.path != null && { path: values.path }),
+    ...(values.sub != null && { sub: values.sub }),
+    ...(values.id != null && { ids: values.id.map(Number) }),
   },
   slots,
   pages: knobPages(slots),

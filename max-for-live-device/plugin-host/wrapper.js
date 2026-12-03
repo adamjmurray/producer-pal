@@ -305,7 +305,6 @@ function debugInfo() {
 }
 
 let checking = false; // the check's own reads echo too
-let followSetAt = 0; // when a check last set dials
 
 function noteFollow(index, value) {
   if (checking || !slotOfIndex.has(index)) return;
@@ -340,7 +339,6 @@ function followSettled() {
     // state write (Live keeps a Max write as its own step) and the dials.
     // Undoing the dials' step brings their values back; the state's step
     // brings the whole sound.
-    followSetAt = Date.now();
     saveState("follow");
     setDials(changes);
     logFollow(`setting ${changes.length} of ${indexes.length} (compare ${Date.now() - compareStart} ms)`);
@@ -357,6 +355,8 @@ function followSettled() {
 const REMOTE_SCRIPT_PORTS = [3349, 3351, 3352, 3353, 3354, 3355, 3356, 3357, 3358];
 // After a scan finds no script, use the Live API this long before scanning again.
 const REMOTE_SCRIPT_RETRY_MS = 30000;
+// How long one request may go unanswered. A round trip takes under 100 ms.
+const REMOTE_SCRIPT_TIMEOUT_MS = 1000;
 let remotePort = null; // the port that last set this device's dials
 let remoteMissingAt = 0;
 
@@ -385,16 +385,32 @@ function postDials(changes, ports, started) {
   }
 
   const xhr = new XMLHttpRequest();
+  let done = false;
+  // No answer at all: XMLHttpRequest itself is stuck (seen in a Live that had
+  // been open a long time, until it was restarted), so skip the other ports.
+  const giveUp = new Task(() => {
+    if (done) return;
+
+    done = true;
+    logFollow(`:${port} no answer in ${REMOTE_SCRIPT_TIMEOUT_MS} ms`);
+    postDials(changes, [], started);
+  });
 
   xhr.open("POST", `http://127.0.0.1:${port}/spike/set-params`);
   xhr.onreadystatechange = function () {
-    if (xhr.readyState !== 4) return;
-    if (xhr.status !== 200) return postDials(changes, rest, started);
+    if (xhr.readyState !== 4 || done) return;
+
+    done = true;
+    giveUp.cancel();
+    if (xhr.status !== 200) {
+      logFollow(`:${port} answered ${xhr.status} ${String(xhr.responseText).slice(0, 80)}`);
+
+      return postDials(changes, rest, started);
+    }
 
     const { set, skipped } = JSON.parse(xhr.responseText);
 
     remotePort = port;
-    followSetAt = Date.now();
     logFollow(`set ${set} via remote script :${port} in ${Date.now() - started} ms, ${skipped} automated`);
   };
   xhr.send(
@@ -406,6 +422,7 @@ function postDials(changes, ports, started) {
       skip_automated: true,
     }),
   );
+  giveUp.schedule(REMOTE_SCRIPT_TIMEOUT_MS);
 }
 
 // Through the Live API, not messages to the dials: Live gives each dial
@@ -421,7 +438,6 @@ function setDialsByApi(changes) {
   } finally {
     new LiveAPI("live_set").call("end_undo_step");
   }
-  followSetAt = Date.now();
 }
 
 // The dials that differ from their param now.
@@ -431,6 +447,9 @@ function followChanges(echoes) {
   // be older than the dials, and Live restores the dials itself.
   if (playing || Date.now() - stoppedAt < STOP_GRACE_MS) return skip("playing");
   if (Date.now() - restoredAt < RESTORE_SETTLE_MS) return skip("restoring");
+  // A retry may still replace what the plug-in holds, and nothing is saved
+  // meanwhile. The dials are pushed once the check ends (pushBakedDials).
+  if (restoreCheck != null) return skip("restore unconfirmed");
 
   const changes = [];
 
@@ -906,13 +925,13 @@ function adoptStored() {
 }
 
 // Spike: a fresh generated device loads its plug-in and sets every dial to its
-// param; one restored from a Set routes the dials it already has.
-// A restored one pushes its dials into the plug-in: Live saved them, and the
-// plug-in's stored state can be older (see noteFollow).
+// param; one restored from a Set pushes the dials it already has.
 function adoptBaked() {
   const fresh = loadedPlugin() == null && storedNameDict() == null;
 
-  if (fresh) load(BAKED.load);
+  if (!fresh) return pushBakedDials();
+
+  load(BAKED.load);
 
   const map = readSlots();
 
@@ -922,15 +941,46 @@ function adoptBaked() {
       const dial = Number(this.patcher.getnamed(`slotdial${n}`)?.getvalueof());
       const param = readParam(map[n].index).value;
 
-      if (Math.abs(dial - param) < 1e-4) continue;
       // Each set is an undo step, so the device bakes in the plug-in's
       // defaults and a fresh one should need none.
-      if (fresh) setDial(n, param);
-      else outlet(0, Number(map[n].index), dial);
+      if (Math.abs(dial - param) >= 1e-4) setDial(n, param);
     }
   } finally {
     busy--;
   }
+}
+
+// Spike: a restored generated device pushes its dials into the plug-in: Live
+// saved them, and the plug-in's stored state can be older (see noteFollow).
+// Only once the plug-in has loaded and no restore is still being checked: a
+// retry would undo the push, and the push would read as an ignored restore.
+// Runs at adoption and each time a restore check ends.
+const bakedPushTask = new Task(pushBakedDials);
+
+function pushBakedDials() {
+  if (!BAKED || !adopted || restoreCheck != null || loadedPlugin() == null) {
+    return;
+  }
+
+  const map = readSlots();
+  let pushed = 0;
+
+  busy++;
+  try {
+    for (const n of Object.keys(map)) {
+      const dial = Number(this.patcher.getnamed(`slotdial${n}`)?.getvalueof());
+      const param = Number(readParam(map[n].index).value);
+
+      if (!isFinite(dial) || Math.abs(dial - param) < 1e-4) continue;
+      outlet(0, Number(map[n].index), dial);
+      pushed++;
+    }
+  } finally {
+    busy--;
+  }
+  // Slots wrote: the next poll takes the change as saved, not as an edit.
+  if (pushed > 0) slotWriteAt = Date.now();
+  logFollow(`pushed ${pushed} dials`);
 }
 
 function stateOf() {
@@ -1278,6 +1328,7 @@ function checkRestore() {
 
   restoreCheck = null;
   restoreFailed = true;
+  if (BAKED) bakedPushTask.schedule(0);
   if (!check.ran) lateRestore ??= "due";
   // What the plug-in holds, so a late restore shows as a change. Not with an
   // edit in its debounce: the flush would find nothing changed and drop it.
@@ -1316,6 +1367,8 @@ function confirmRestore(held) {
   restoreCheckTask.cancel();
   restoreSoon.cancel();
   if (adopted) lastSaved = held;
+  // A tick later too: the plug-in is still taking the restore.
+  if (BAKED) bakedPushTask.schedule(0);
   // The Set's restore has landed, so there is nothing left to wait for. A
   // tick later: this can run inside the restore.
   else if (!adopting) initTask.schedule(0);
@@ -1537,10 +1590,7 @@ function saveState(why, changed = false) {
       slotEdited &&
       slotEditAt >= startedAt - PLAY_LEAD_MS &&
       slotWriteAt >= slotEditAt &&
-      ((why === "edit" && playing) || (why === "stop" && editAt === 0)) &&
-      // Spike: a generated device's follow sets dials right after an edit, and
-      // their writes aren't playback starting.
-      !(BAKED && followSetAt >= slotEditAt);
+      ((why === "edit" && playing) || (why === "stop" && editAt === 0));
     // Before the early return: a plug-in can report a window edit's param
     // change before its state shows it, and the poll that then sees it must
     // be free to save it. An edit that ends the check saves even a state a
