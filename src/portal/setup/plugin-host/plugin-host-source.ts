@@ -3,7 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   PLUGIN_HOST_WRAPPERS,
@@ -34,9 +34,18 @@ export function readPluginHostSource(rootDir: string): PluginHostSource {
   return Object.fromEntries(
     PLUGIN_HOST_WRAPPERS.map((device) => [
       device.fileName,
-      readFileSync(sourcePath(rootDir, device)).toString("base64"),
+      readDevice(sourcePath(rootDir, device)).toString("base64"),
     ]),
   );
+}
+
+// The plug-in host devices are built, not committed.
+function readDevice(path: string): Buffer {
+  if (!existsSync(path)) {
+    throw new Error(`${path} is missing: run npm run plugin-host:build`);
+  }
+
+  return readFileSync(path);
 }
 
 function sourcePath(

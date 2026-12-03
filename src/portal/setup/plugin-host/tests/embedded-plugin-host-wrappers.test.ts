@@ -47,6 +47,12 @@ describe("the companion device table", () => {
     );
   });
 
+  it("says how to build a device that is missing", () => {
+    expect(() =>
+      readPluginHostSource(join(projectRoot, "no-such-dir")),
+    ).toThrow("run npm run plugin-host:build");
+  });
+
   it("matches the files in the repo", () => {
     expect(
       Object.keys(readPluginHostSource(projectRoot)).toSorted(byName),

@@ -17,6 +17,7 @@ const SLOTS = 128;
 const NAME_WIDTH = Math.max(2, String(SLOTS).length);
 const COLUMNS = 8;
 const HEADER_SIZE = 32;
+const CODE_BOX = "v8.codebox";
 const SLOT_BOX = /^slot(dial|lim|prep)\d+$/;
 // Live sends a moving slot about 670 values a second (one per audio block).
 // Passing at most one per this many ms keeps the plug-in's CPU down.
@@ -26,6 +27,13 @@ const SLOT_ROUTE = "slotroute";
 // change, which glitches the audio while automation moves. The slot list was
 // the panel before the knobs.
 const REMOVED_BOXES = new Set(["vstmirror", "slotlist"]);
+
+export type DeviceType = "effect" | "instrument";
+
+const TYPE_CODES: Record<DeviceType, string> = {
+  effect: "aaaa",
+  instrument: "iiii",
+};
 
 interface Box {
   box: Json;
@@ -58,12 +66,10 @@ export function buildPluginHostDevice(
   const code = setSlotCount(wrapperCode);
   const json = readPatcher(amxd);
   const p = json.patcher;
-  const boxes = p.boxes.filter(
-    (b) => !isOurs(b.box.id) && !isRemoved(b.box.id),
-  );
+  const boxes = handMadeBoxes(p);
 
   for (const b of boxes) {
-    if (b.box.maxclass === "v8.codebox") {
+    if (b.box.maxclass === CODE_BOX) {
       b.box.code = code;
     }
 
@@ -80,15 +86,58 @@ export function buildPluginHostDevice(
   }
 
   p.boxes = [...boxes, ...ownedBoxes().map((box) => ({ box }))];
-  p.lines = [
-    ...p.lines.filter((l) => !touchesOurs(l) && !feedsVst(l)),
-    ...ownedLines(),
-  ];
+  p.lines = [...handMadeLines(p), ...ownedLines()];
   p.parameters ??= { parameterbanks: {}, inherited_shortname: 1 };
 
-  const body = Buffer.from(`${JSON.stringify(json, null, 2)}\n\0`);
+  const body = Buffer.from(`${patcherText(json)}\0`);
   const header = Buffer.from(amxd.subarray(0, HEADER_SIZE));
 
+  header.writeUInt32LE(body.length, 28);
+
+  return Buffer.concat([header, body]);
+}
+
+/**
+ * Take a built device back to its template: the patch as made in Max, with the
+ * wrapper code and everything the build generates removed. Only the template is
+ * committed, so a change to wrapper.js or the generated boxes never touches it.
+ *
+ * @param amxd - A built device file
+ * @returns The template: Max patcher JSON, as text
+ */
+export function extractTemplate(amxd: Buffer): string {
+  const json = readPatcher(amxd);
+  const p = json.patcher;
+
+  p.boxes = handMadeBoxes(p);
+  p.lines = handMadeLines(p);
+
+  for (const b of p.boxes) {
+    if (b.box.maxclass === CODE_BOX) {
+      b.box.code = "";
+    }
+  }
+
+  return patcherText(json);
+}
+
+/**
+ * Wrap a template in an .amxd header, ready for {@link buildPluginHostDevice}.
+ *
+ * @param template - The template's patcher JSON
+ * @param type - The device type
+ * @returns An unbuilt device file
+ */
+export function templateDevice(template: string, type: DeviceType): Buffer {
+  const body = Buffer.from(`${template}\0`);
+  const header = Buffer.alloc(HEADER_SIZE);
+
+  header.write("ampf", 0, "latin1");
+  header.writeUInt32LE(4, 4);
+  header.write(TYPE_CODES[type], 8, "latin1");
+  header.write("meta", 12, "latin1");
+  header.writeUInt32LE(4, 16);
+  header.write("ptch", 24, "latin1");
   header.writeUInt32LE(body.length, 28);
 
   return Buffer.concat([header, body]);
@@ -102,7 +151,7 @@ export function buildPluginHostDevice(
  */
 export function extractWrapperCode(amxd: Buffer): string {
   const box = readPatcher(amxd).patcher.boxes.find(
-    (b) => b.box.maxclass === "v8.codebox",
+    (b) => b.box.maxclass === CODE_BOX,
   );
 
   if (typeof box?.box.code !== "string") {
@@ -125,6 +174,18 @@ function readPatcher(amxd: Buffer): Patcher {
   return RawJson.parse(text, (_key, value, context) =>
     typeof value === "number" ? RawJson.rawJSON(context.source) : value,
   ) as Patcher;
+}
+
+function patcherText(json: Patcher): string {
+  return `${JSON.stringify(json, null, 2)}\n`;
+}
+
+function handMadeBoxes(p: Patcher["patcher"]): Box[] {
+  return p.boxes.filter((b) => !isOurs(b.box.id) && !isRemoved(b.box.id));
+}
+
+function handMadeLines(p: Patcher["patcher"]): Patchline[] {
+  return p.lines.filter((l) => !touchesOurs(l) && !feedsVst(l));
 }
 
 function setSlotCount(code: string): string {
