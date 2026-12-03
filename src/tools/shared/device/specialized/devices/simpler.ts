@@ -124,23 +124,50 @@ function sampleWriteFailed(write: PseudoParamWrite): string | undefined {
 }
 
 /**
- * Whether Live's read-back is the path the call asked for. Live reports a
- * Windows path with forward slashes, however the caller wrote it.
+ * Whether Live's read-back is the path the call asked for.
  * @param readBack - The path Live reports
  * @param requested - The path the call asked for
  * @returns True when both name the same file
  */
 function samePath(readBack: unknown, requested: string | number): boolean {
-  if (readBack === requested) {
-    return true;
+  return (
+    readBack === requested ||
+    (typeof requested === "string" && readBack === reportedPath(requested))
+  );
+}
+
+/**
+ * A path as Live reports it after loading the file. Live rewrites a Windows
+ * one: forward slashes, "." and ".." resolved, and a share's `//server/share`
+ * as `server:/share`. It keeps the case it was sent.
+ * @param path - The path the call asked for
+ * @returns The path Live reports
+ */
+function reportedPath(path: string): string {
+  const [, drive, server, rest] =
+    /^(?:([a-z]:)|[\\/]{2}([^\\/]+))[\\/](.*[^\\/])$/i.exec(path) ?? [];
+
+  if (rest == null) {
+    return path;
   }
 
-  return (
-    typeof readBack === "string" &&
-    typeof requested === "string" &&
-    /^[A-Za-z]:[\\/]/.test(requested) &&
-    readBack === requested.replaceAll("\\", "/")
-  );
+  const folders: string[] = [];
+  const rootFolders = drive == null ? 1 : 0; // the share's own name
+
+  for (const folder of rest.split(/[\\/]+/)) {
+    if (folder === "..") {
+      // Live can't load a path that climbs above its root.
+      if (folders.length <= rootFolders) {
+        return path;
+      }
+
+      folders.pop();
+    } else if (folder !== "" && folder !== ".") {
+      folders.push(folder);
+    }
+  }
+
+  return [drive ?? `${server}:`, ...folders].join("/");
 }
 
 // Max can't reach the pitch bend ranges: ppal-update-device writes them through
