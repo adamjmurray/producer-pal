@@ -15,9 +15,10 @@
  * back. A dialog watcher runs the whole time to clear the modals that would
  * otherwise block the swap forever.
  *
- * NOTE: macOS only. Needs Accessibility (System Settings → Privacy & Security
- * → Accessibility) for the app responsible for this process — the terminal or
- * editor the tests run under, and AEServer when macOS cannot pin one down.
+ * NOTE: macOS and Windows. On macOS it needs Accessibility (System Settings →
+ * Privacy & Security → Accessibility) for the app responsible for this process
+ * — the terminal or editor the tests run under, and AEServer when macOS cannot
+ * pin one down. Windows uses UI Automation (windows/live-windows-ui.ts).
  *
  * IMPORTANT: Any projects that are auto-opened need to have the Producer Pal device in them.
  *            If using Live templates, the device must be frozen or the code will be missing
@@ -45,12 +46,17 @@ import {
   type DialogWatcher,
 } from "./helpers/open-live-set/open-live-set-dialogs.ts";
 import { nextReadyStreak } from "./helpers/open-live-set/open-live-set-ready.ts";
+import { ABLETON_APP } from "./helpers/open-live-set/ableton-app.ts";
+import {
+  launchLiveWindows,
+  windowsDialogText,
+  windowsDismissDialog,
+  windowsWindowTitles,
+} from "./helpers/open-live-set/windows/live-windows-ui.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import { sleep } from "#evals/shared/sleep.ts";
 
-// For `open -a`. Override to test against a differently-named bundle
-// (e.g. a side-by-side older version).
-export const ABLETON_APP = process.env.ABLETON_APP ?? "Ableton Live 12 Suite";
+const IS_WINDOWS = process.platform === "win32";
 const POLL_INTERVAL_MS = 250;
 // Consecutive successful probes required before the server counts as up. See
 // nextReadyStreak() for why one success alone isn't enough.
@@ -131,6 +137,10 @@ export async function serverIsAnswering(): Promise<boolean> {
  * and on re-records it.
  */
 async function assertAssistiveAccess(): Promise<void> {
+  if (IS_WINDOWS) {
+    return;
+  }
+
   // Finder is always running, so this probes the permission rather than
   // whether some particular app happens to be up.
   const { error } = await runOsascript(
@@ -152,6 +162,12 @@ async function assertAssistiveAccess(): Promise<void> {
  * @returns A promise that resolves when the open command completes
  */
 async function openAbletonLiveProject(projectPath: string): Promise<void> {
+  if (IS_WINDOWS) {
+    await launchLiveWindows(ABLETON_APP, projectPath, envWithoutTestMarkers());
+
+    return;
+  }
+
   return await new Promise((resolve, reject) => {
     exec(
       `open -g -a "${ABLETON_APP}" "${projectPath}"`,
@@ -322,6 +338,10 @@ async function verifyLoadedSet(projectPath: string): Promise<void> {
  * @returns Live's own message, or null if the alert is not showing
  */
 async function dismissUnsupportedVersionAlert(): Promise<string | null> {
+  if (IS_WINDOWS) {
+    return await windowsDismissDialog(ABLETON_APP, UNSUPPORTED_VERSION_TEXT);
+  }
+
   return await runAppleScript(`
     tell application "System Events"
       tell process "${LIVE_PROCESS}"
@@ -354,7 +374,24 @@ async function dismissUnsupportedVersionAlert(): Promise<string | null> {
  */
 async function describeLiveState(): Promise<string> {
   const titles = await liveWindowTitles();
-  const dialog = await runAppleScript(`
+  const dialog = IS_WINDOWS
+    ? await windowsDialogText(ABLETON_APP)
+    : await liveDialogText();
+
+  const state =
+    titles.length > 0
+      ? `Live windows: ${titles.join(", ")}.`
+      : "Live has no readable windows (not running, or stuck on a dialog?).";
+
+  return dialog == null ? state : `${state} Dialog on screen: ${dialog}`;
+}
+
+/**
+ * The messages of any dialogs Live is showing (macOS).
+ * @returns The messages, or null when there are none
+ */
+async function liveDialogText(): Promise<string | null> {
+  return await runAppleScript(`
     tell application "System Events"
       tell process "${LIVE_PROCESS}"
         set out to ""
@@ -371,13 +408,6 @@ async function describeLiveState(): Promise<string> {
       end tell
     end tell
   `);
-
-  const state =
-    titles.length > 0
-      ? `Live windows: ${titles.join(", ")}.`
-      : "Live has no readable windows (not running, or stuck on a dialog?).";
-
-  return dialog == null ? state : `${state} Dialog on screen: ${dialog}`;
 }
 
 /**
@@ -385,6 +415,10 @@ async function describeLiveState(): Promise<string> {
  * @returns The titles, or an empty array if Live isn't scriptable right now
  */
 async function liveWindowTitles(): Promise<string[]> {
+  if (IS_WINDOWS) {
+    return await windowsWindowTitles(ABLETON_APP);
+  }
+
   const output = await runAppleScript(`
     tell application "System Events"
       tell process "${LIVE_PROCESS}"

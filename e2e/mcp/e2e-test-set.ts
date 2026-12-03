@@ -10,7 +10,7 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { liveAppMajorVersion } from "#evals/scenarios/helpers/open-live-set/live-app-major-version.ts";
-import { ABLETON_APP } from "#evals/scenarios/open-live-set.ts";
+import { ABLETON_APP } from "#evals/scenarios/helpers/open-live-set/ableton-app.ts";
 
 /** Opened before each test unless a suite names another Set. */
 export const LIVE_SET_PATH =
