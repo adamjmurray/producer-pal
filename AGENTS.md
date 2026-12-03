@@ -173,12 +173,16 @@ UI.
   overrides, global context, custom system prompt) are MCP/REST concerns that
   never touch the Live API. See `dev/architecture/runtime-boundary.md`.
 
-- **Generated parsers**: `generated-*-parser.js` files are gitignored and built
-  from the `.peggy` grammars. Never commit them; regenerate
+- **Generated files are never committed**: `generated-*-parser.js` files are
+  gitignored and built from the `.peggy` grammars; regenerate
   (`npm run parser:build`) after editing a grammar. The companion `.amxd`
-  devices are the same: `npm run plugin-host:build` builds the plug-in hosts
-  from the `.maxpat` templates and `wrapper.js` beside them, and the MPE adapter
-  from `adapter.js`.
+  devices are gitignored too: `npm run plugin-host:build` builds the plug-in
+  hosts from the `.maxpat` templates and `wrapper.js` beside them, and the MPE
+  adapter from `adapter.js`. A new device built from code works the same way:
+  commit its source, plus a `.maxpat` template if part of the patch is made by
+  hand, and add it to that build. `Producer_Pal.amxd` is the one committed
+  device, since it is edited in Max. A meta test (`committed-devices.test.ts`)
+  enforces it.
 
 - **Note-value grammar is duplicated on purpose** across both `.peggy` grammars
   and the regexes in `src/notation/barbeat/time/barbeat-time.ts` — don't extract
