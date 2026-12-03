@@ -320,6 +320,18 @@ it's about CI sequencing, and an unsigned commit is never what anyone meant.
 commit, on any branch, and refuses the push if either fails. Only `--no-verify`
 skips it.
 
+With SSH signing, git can't verify a signature until you list your key, and the
+hook then reads every commit as unsigned:
+
+```bash
+echo "$(git config user.email) namespaces=\"git\" $(cat ~/.ssh/id_ed25519.pub)" > .git/allowed_signers
+git config gpg.ssh.allowedSignersFile .git/allowed_signers
+```
+
+The lint check links `node_modules` into a scratch checkout of the pushed
+commit. On a drive that can't hold links (exFAT), it runs in your checkout
+instead, which must then be exactly the pushed commit.
+
 ## Releasing
 
 See [Releasing](dev/process/releasing.md) for the complete release process,
