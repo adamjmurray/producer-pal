@@ -93,6 +93,11 @@ export { deviceKitByName } from "./device/presets/device-kit-by-name.ts";
 export { deviceCopyInPlace } from "./device/device-copy-in-place.ts";
 export { deviceMappedMacros } from "./device/params/device-mapped-macros.ts";
 export { deviceOptionParams } from "./device/params/device-option-params.ts";
+export {
+  pluginAutomateParam,
+  pluginLoadNative,
+  pluginSetParam,
+} from "./device/params/plugin-control.ts";
 export { devicePresetSwapByName } from "./device/presets/device-preset-swap-by-name.ts";
 export { deviceLibraryPadSamples } from "./device/device-library-pad-samples.ts";
 export { drumPadForceGuard } from "./device/pads/drum-pad-force-guard.ts";

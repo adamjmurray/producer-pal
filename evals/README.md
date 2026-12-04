@@ -341,11 +341,11 @@ server-side state applied before each scenario:
 
 Tests declare what they need via `requires` (e.g. the transforms DSL, bracket
 notation, a specific tool, a small-model-excluded param, a minimum Live major
-version via `liveVersion`, checked against `ABLETON_APP`). When the active
-environment can't satisfy a requirement — e.g. a transforms scenario under
-`--small-model`, or a scenario needing a tool you left out of `--tools` — the
-scenario is **skipped** (reported as `skipped`, not `fail`) so scores stay
-apples-to-apples.
+version via `liveVersion`, checked against `ABLETON_APP`, or an installed VST3
+plug-in via `vst3`). When the active environment can't satisfy a requirement —
+e.g. a transforms scenario under `--small-model`, or a scenario needing a tool
+you left out of `--tools` — the scenario is **skipped** (reported as `skipped`,
+not `fail`) so scores stay apples-to-apples.
 
 A run that tested nothing about the model is reported as `error`, and is
 likewise kept out of pass/fail counts and scores: Live would not open the Set,
@@ -405,6 +405,9 @@ there, else the port in `~/.producer-pal/remote-script-port.txt`). One scenario,
 run as if it weren't installed (a device built before the switch existed ignores
 it, so the run fails at setup instead of using the real script); `resetConfig()`
 turns it back on after every scenario.
+
+The `plugin-*` scenarios use Valhalla Supermassive (free, from Valhalla DSP) and
+skip when its VST3 isn't installed.
 
 A scenario can set `toolOverrides` to change what a tool returns to the model: a
 canned result, or the real one with changes (`callReal()` makes the real call).
