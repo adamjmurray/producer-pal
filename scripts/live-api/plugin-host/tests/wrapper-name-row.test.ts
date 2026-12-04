@@ -76,10 +76,10 @@ describe("wrapper name row", () => {
   it("observes the device's name once the device has loaded", () => {
     const rig = loadWrapper();
 
-    // Nothing observed before the delayed task runs: LiveAPI isn't ready yet.
+    // Nothing observed before the device has loaded: LiveAPI isn't ready yet.
     expect(rig.observers).toHaveLength(0);
 
-    rig.run("nameWatchTask.fn()");
+    rig.run("watchDeviceName()");
 
     const watcher = rig.observers.find((o) => o.path === "this_device");
 

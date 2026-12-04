@@ -149,7 +149,7 @@ export function loadWrapper(
 
   vm.runInContext(wrapperCode, context);
   // As after the Set has loaded; a test of the load itself sets it back.
-  vm.runInContext("adopted = true;", context);
+  vm.runInContext("adopted = true; liveReady = true;", context);
 
   return {
     run: (code) => vm.runInContext(code, context),

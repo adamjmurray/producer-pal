@@ -96,13 +96,25 @@ describe("buildPluginHostDevice", () => {
     expect(ids).not.toContain("slotlist");
     expect(ids).toContain("slotdial128");
     expect(ids.filter((id) => id === "vstslots")).toHaveLength(1);
-    // other>code, 3 per slot, slotroute>vst, then the panel's
-    expect(patcher.lines).toHaveLength(1 + 128 * 3 + 1 + 4 + 16 * 2);
+    // other>code, 3 per slot, slotroute>vst, the ready signal's 2, the panel's
+    expect(patcher.lines).toHaveLength(1 + 128 * 3 + 1 + 2 + 4 + 16 * 2);
     expect(patcher.project).toStrictEqual({ searchpath: {} });
     expect(built.readUInt32LE(28)).toBe(built.length - 32);
     expect(built.toString()).toMatch(/\[\s+20\.0,\s+1\.5\s+\]/);
     expect(built.toString()).toContain('"parameter_longname": "Slot 001"');
     expect(buildPluginHostDevice(built, CODE).equals(built)).toBe(true);
+  });
+
+  it("tells the code when the device has loaded", () => {
+    const { patcher, box, cords } = builtStale();
+
+    expect(box("liveready")?.text).toBe("live.thisdevice");
+    expect(box("livereadyprep")?.text).toBe("prepend liveready");
+    expect(cords).toContain("liveready>livereadyprep");
+    expect(cords).toContain("livereadyprep>code");
+    expect(patcher.boxes.filter((b) => b.box.id === "liveready")).toHaveLength(
+      1,
+    );
   });
 
   it("owns the name, the Open button and its cords, and hides vst~", () => {
