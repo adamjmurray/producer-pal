@@ -30,7 +30,7 @@ import {
   parameterNames,
   risesOverTime,
 } from "../../clip/automation/helpers/clip-envelope-readback.ts";
-import { paramNumber } from "../helpers/device-param-readback.ts";
+import { paramDisplayNumber } from "../helpers/device-param-readback.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 
 const LEAD_TRACK = "t3";
@@ -92,9 +92,11 @@ export const pluginSetParam: EvalScenario = {
           paramSearch: MIX,
         };
       },
-      expect: (result) => paramNumber(result, MIX) === 30,
+      // Graded on what the user sees, so a native load that set it right fails
+      // only the check above.
+      expect: (result) => paramDisplayNumber(result, MIX) === 30,
       explain: (result) =>
-        `expected ${MIX} at 30 %, got ${paramNumber(result, MIX)}`,
+        `expected ${MIX} at 30 %, got ${paramDisplayNumber(result, MIX)}`,
     },
   ],
 };
