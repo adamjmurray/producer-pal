@@ -70,6 +70,12 @@ date. The refusal rules are in
     sit beside `searches`.
   - The rack note for an empty `preset` search counts the offset, so a page past
     the last preset doesn't claim there were none.
+- **A `query` that nothing matches as typed is matched again ignoring spaces.**
+  `Valhalla Supermassive` finds `ValhallaSupermassive`, and `EQEight` finds
+  `EQ Eight`. The other filters still apply, and `*` keeps its meaning. It is
+  decided on the whole search, so a page past the last match as typed stays
+  empty. A query of only spaces and `*` is not matched this way. `search` only:
+  `find-similar` and `find-duplicates` take the query as typed.
 - **A multi-word `query` that finds nothing says why.** `query` matches as one
   substring (`*` is the only wildcard), but models write keyword lists. When a
   query with whitespace between words finds no item in the whole search, the

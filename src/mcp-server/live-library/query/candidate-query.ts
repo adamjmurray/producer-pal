@@ -44,6 +44,7 @@ import {
   pathSegment,
   type ResolvedPath,
 } from "../reconstruct-path.ts";
+import { spacelessName } from "./plugins/same-plugin-name.ts";
 
 /** Raw row shape selected by CANDIDATE_COLUMNS. */
 export interface SearchRow {
@@ -113,6 +114,8 @@ export const COUNTED_FOR_TAG = `(${IN_LIBRARY_VIEWS} OR kw.name = '${IR_TAG}')`;
 interface ListingOptions {
   sourceShowsHidden?: boolean;
   presetFoldersOnly?: boolean;
+  /** Compare `query` and the name without their spaces */
+  ignoreQuerySpaces?: boolean;
 }
 
 /** A WHERE clause as accumulated conditions plus their positional params. */
@@ -182,8 +185,15 @@ export function buildCandidateWhere(
   }
 
   if (args.query) {
-    where.push("f.name LIKE ? ESCAPE '\\'");
-    params.push(buildLikePattern(args.query));
+    const name = options.ignoreQuerySpaces
+      ? "REPLACE(f.name, ' ', '')"
+      : "f.name";
+    const query = options.ignoreQuerySpaces
+      ? spacelessName(args.query)
+      : args.query;
+
+    where.push(`${name} LIKE ? ESCAPE '\\'`);
+    params.push(buildLikePattern(query));
   }
 
   if (args.type) {
