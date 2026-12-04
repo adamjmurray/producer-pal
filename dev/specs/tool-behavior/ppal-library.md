@@ -120,6 +120,10 @@ quits, so a read can miss them.
     `subcategory` filters never match them. When one of those filters left out
     such plug-ins (and nothing else ruled them out), the result has a short
     `note`: see "Unknown-category note" below.
+  - `query` is a substring of the name, ignoring case. When no plug-in that
+    passes the `vendor` and `format` filters has it in its name as typed, it is
+    matched again with spaces ignored on both sides (`Valhalla Supermassive`
+    finds `ValhallaSupermassive`). A query of only spaces is not.
   - A plug-in is matched by format and name (ignoring case). The vendor is the
     browser's folder name; version, category and subcategories come from the
     database. When several database rows share the name, the one whose vendor

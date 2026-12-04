@@ -100,6 +100,23 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-library list-plugins", () => {
     expect(found.plugins.map((p) => p.name)).toContain(first!.name);
   });
 
+  it("finds a plug-in by a query that differs from its name only by spaces", async ({
+    skip,
+  }) => {
+    const all = await listPlugins({ limit: 1000 });
+    const [first] = all.plugins;
+
+    skip(first == null, "no plug-ins are installed");
+
+    const { name } = first!;
+    const respelled = name.includes(" ")
+      ? name.replaceAll(" ", "")
+      : `${name.slice(0, 1)} ${name.slice(1)}`;
+    const found = await listPlugins({ query: respelled, limit: 1000 });
+
+    expect(found.plugins.map((p) => p.name)).toContain(name);
+  });
+
   it("filters by deviceKind, noting exactly the plug-ins with an unknown category", async ({
     skip,
   }) => {
