@@ -1778,7 +1778,10 @@ function showKnobs(map) {
     const knobBox = this.patcher.getnamed(`knob${i}`);
 
     this.patcher.getnamed(`knoblabel${i}`)?.message("set", dialName(n));
-    this.patcher.getnamed(`knobname${i}`)?.message("set", knobName(entry));
+    const nameBox = this.patcher.getnamed(`knobname${i}`);
+
+    nameRects[i] ??= nameBox?.getattr("presentation_rect");
+    nameBox?.message("set", knobName(entry));
     // Set the value first: making a knob active sends what it holds.
     const value = entry ? shownValue(n, entry.index) : 0;
 
@@ -1796,6 +1799,33 @@ function showKnobs(map) {
 
     knobBox?.message("annotation", help);
     this.patcher.getnamed(`knobhelp${i}`)?.message("annotation", help);
+  }
+
+}
+
+// A name set before the panel is first drawn (a Set opened with the device off
+// screen) makes live.comment resize itself to the text on one line, some time
+// after the set, and it stays that way: the name runs over its neighbours.
+// Putting the width back right after the set doesn't hold, so it is checked
+// for as long as the device lives.
+const NAME_FIT_MS = 1000;
+const nameRects = {}; // each name box's place in the panel, as built
+const nameFitTask = new Task(fitNames);
+
+nameFitTask.interval = NAME_FIT_MS;
+nameFitTask.repeat();
+
+function fitNames() {
+  for (let i = 1; i <= KNOB_COUNT; i++) {
+    const box = this.patcher.getnamed(`knobname${i}`);
+    const rect = nameRects[i];
+
+    if (box == null || rect == null) continue;
+
+    // The width only: Max picks the height once the text wraps.
+    if (box.getattr("presentation_rect")?.[2] !== rect[2]) {
+      box.message("presentation_rect", ...rect);
+    }
   }
 }
 

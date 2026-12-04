@@ -111,6 +111,12 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
     than a line wherever the line fills. The wrapper works out the wrapping from
     a table of the font's character widths and cuts a longer name, ending it in
     "…".
+  - **Gotcha:** a name set before the panel is first drawn (a Set opened with
+    the wrapper's track not selected) makes `live.comment` widen itself to the
+    name on one line, some time after the `set`, and it never wraps again:
+    setting the same text does nothing. Restoring `presentation_rect` right
+    after the `set`, or once 100 ms later, doesn't hold. So the wrapper
+    remembers each name box's rect and checks the widths every second.
   - Knobs and tabs are Live parameters set to Hidden (`parameter_invisible` 2):
     Live neither stores nor automates them, they add no undo steps, and Live's
     parameter list stays Device On plus the slots. Without parameter mode,

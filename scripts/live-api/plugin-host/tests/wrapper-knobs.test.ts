@@ -144,6 +144,33 @@ describe("wrapper panel knobs", () => {
     expect(loadWrapper().run("NAME_LINE_PT")).toBe(CELL_WIDTH - 9);
   });
 
+  // Seen in Live: a Set opened with the wrapper off screen. Max widens the box
+  // to the name on one line some time after the set.
+  it("puts a name box back to its width after Max resizes it", () => {
+    const rig = mapped();
+
+    rig.run("showKnobs(slotCache.map)");
+    rig.rects.knobname3 = [4, 67, 80, 17];
+    rig.sent.length = 0;
+    rig.run("fitNames()");
+
+    expect(rig.sent).toStrictEqual([
+      ["knobname3", "presentation_rect", 4, 67, 56, 24],
+    ]);
+  });
+
+  // Max picks the height itself once the text wraps.
+  it("leaves a name box alone when only its height changed", () => {
+    const rig = mapped();
+
+    rig.run("showKnobs(slotCache.map)");
+    rig.rects.knobname3 = [4, 67, 56, 28];
+    rig.sent.length = 0;
+    rig.run("fitNames()");
+
+    expect(rig.sent).toHaveLength(0);
+  });
+
   // Making a knob active sends the value it holds, which is not a turn.
   it("ignores the value a knob sends when a page change activates it", () => {
     const rig = answering({ 206: 0.4, 300: 0.9 });
