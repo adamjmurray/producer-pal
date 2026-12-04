@@ -85,9 +85,10 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
   a name that differs from the device's (the user renamed it), and hides itself
   (the box's `hidden`) otherwise. "No plug-in loaded" always shows. It is set
   after a load, a failed load, and once the Set's restore has run, from the same
-  sources as `info`'s `plugin`, and again when `this_device`'s `name` changes:
-  the wrapper observes it with a `LiveAPI` callback, created like the transport
-  observer once `live.thisdevice` says the device has loaded.
+  sources as `info`'s `plugin`, again when `vst~` reports a plug-in loaded (it
+  can load after the row was set), and again when `this_device`'s `name`
+  changes: the wrapper observes it with a `LiveAPI` callback, created like the
+  transport observer once `live.thisdevice` says the device has loaded.
 - **Tabs**: `knobpage`, one tab per page of 16 slots, each named for its first
   slot ("1", "17", … "113").
 - **Info View**: every control carries a title and text for Live's Info View:

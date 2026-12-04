@@ -843,6 +843,8 @@ const lateRestoreTask = new Task(() => {
 // otherwise repeat, several times a second.
 function onPlugChange() {
   if (loadedPlugin() == null) return;
+  // The name row can have been set before the plug-in loaded.
+  showName(pluginName());
   if (lateRestore === "due" && restoreFailed && !storedReplaced) {
     lateRestore = "done";
     // A tick later, as below.
