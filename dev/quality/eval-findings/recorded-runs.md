@@ -52,6 +52,8 @@ fails, gemma passes" until run 2 turned out to predate the refusal of
 | 38  | deepseek-v4-flash  | default           | `c398d5cc2`? | 3      | 402 | 376 (94%) | 67.3M  | 13h03m |
 | 39  | qwen3.8-flash-next | default           | `0a04078a9`  | 3      | 408 | 395 (97%) | 88.8M  | 6h13m  |
 | 40  | inkling-2-mini     | `thinking:medium` | `c7d029dfb`  | 3      | 408 | 395 (97%) | 100.8M | 10h26m |
+| 41  | gpt-6-luna         | `thinking:high`   | `a25c62a4e`  | 3      | 417 | 407 (98%) | 168.2M | 6h15m  |
+| 42  | claude-haiku-5-5   | default           | `a25c62a4e`  | 3      | 417 | 412 (99%) | 95.7M  | 1h28m  |
 
 **Run 6 was stopped after 22 of 101 scenarios** and is not a suite result — the
 70% is over the scenarios it reached, which are the expensive front of the list.
@@ -195,3 +197,10 @@ with Luna judging escalations; Jev decided 66 of 99 judged replies. No errored
 trial or Live restart. Five turns hit the 32K output cap. The 7 `live-13-*`
 scenarios and `delete-targets` (which needs `--live-api`) skipped. Wall is first
 to last trial.
+
+**Runs 41 and 42 are Luna and Haiku again** (Live 12.4.16), run together as one
+invocation on a debug build of `a25c62a4e`, with the flags of runs 34 and 35:
+`--decider jev`, Luna at high effort judging escalations. Jev decided 146 of 198
+judged replies. No errored trial or Live restart; Live grew from 1.4 to 5.3 GB
+over the run. The 7 `live-13-*` scenarios and `live-api-escape-hatch` (which
+needs `--live-api`) skipped. Wall is scenario time.
