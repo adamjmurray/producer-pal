@@ -110,6 +110,20 @@ again with the same value. That saves it, along with any earlier changes to the
 same plug-in. Making a different change instead doesn't help: it saves the
 earlier one but not itself.
 
+## Full Control Fails After Collect All and Save
+
+Adding a plug-in with [full control](/guide/plugins) can fail in a Set saved
+with Live's **Collect All and Save**, with an error that the wrapper's name
+"matches 2 devices". With its User Library option on (Live's default), Collect
+All and Save copies the wrapper devices into the project folder, and Live's
+browser then lists each wrapper twice under the same name. Plug-ins already in
+the Set keep working. A fix is planned.
+
+**Workaround:** in the Collect All and Save dialog, set **Files from User
+Library** to **No**. The project folder then won't hold the wrappers, so whoever
+you share the Set with needs Producer Pal installed. In a Set that already has
+the copies, don't delete them: the plug-ins already in the Set use them.
+
 ## Live's Memory Grows Over Very Long Sessions
 
 Each request uses a tiny bit of Live's memory, which Live gives back only when
