@@ -373,7 +373,10 @@ describe("updateDevice pitch bend params without a good answer", () => {
 describe("writePitchBendParams out of time", () => {
   it("writes nothing, and holds back the Simplers after it", async () => {
     const stall: { reason?: string } = {};
-    const simpler = { type: "SimplerDevice", path: FIRST } as LiveAPI;
+    const simpler = {
+      type: "SimplerDevice",
+      path: FIRST,
+    } as unknown as LiveAPI;
     const entry = { name: "pitchBendRange", value: "12" };
     const settled = await writePitchBendParams(simpler, [entry], stall, {
       deadline: Date.now() - 1,

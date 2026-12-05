@@ -206,8 +206,8 @@ async function runScenario(
     },
   });
 
-  for await (const part of result.stream) {
-    void part;
+  for await (const _ of result.stream) {
+    /* consume */
   }
 }
 

@@ -35,6 +35,11 @@ function staleTrack(): LiveAPI {
   return track;
 }
 
+// Reading a property is what the check watches for.
+function use(api: LiveAPI): string {
+  return api.path;
+}
+
 describe("stale LiveAPI check", () => {
   // Outside Max, v8-max-console.error falls back to the Node console.
   let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -58,8 +63,8 @@ describe("stale LiveAPI check", () => {
 
       expect(errorSpy).not.toHaveBeenCalled();
 
-      void track.path;
-      void track.path;
+      use(track);
+      use(track);
 
       expect(errorSpy).toHaveBeenCalledTimes(1);
       expect(String(errorSpy.mock.calls[0]?.[0])).toMatch(STALE);
@@ -149,7 +154,7 @@ describe("stale LiveAPI check", () => {
       const track = staleTrack();
 
       markReleased(track);
-      void track.path;
+      use(track);
 
       expect(errorSpy).not.toHaveBeenCalled();
     });

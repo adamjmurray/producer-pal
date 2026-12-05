@@ -78,7 +78,9 @@ describe("isProducerPalDevice", () => {
     };
 
     expect(
-      isProducerPalDevice({ path: "live_set tracks 0 devices 0" } as LiveAPI),
+      isProducerPalDevice({
+        path: "live_set tracks 0 devices 0",
+      } as unknown as LiveAPI),
     ).toBe(false);
 
     g.LiveAPI = originalLiveAPI;

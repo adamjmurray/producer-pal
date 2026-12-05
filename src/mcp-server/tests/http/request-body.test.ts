@@ -13,7 +13,7 @@ import { requestBody } from "#src/mcp-server/helpers/http/request-body.ts";
  * @returns A Request-shaped object with the given body
  */
 function reqWith(body: unknown): Request {
-  return { body } as Request;
+  return { body } as unknown as Request;
 }
 
 describe("requestBody", () => {

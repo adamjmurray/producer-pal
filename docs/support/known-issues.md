@@ -110,6 +110,37 @@ again with the same value. That saves it, along with any earlier changes to the
 same plug-in. Making a different change instead doesn't help: it saves the
 earlier one but not itself.
 
+## A Value in the Wrong Unit Can Be Set Without a Warning
+
+With a plug-in added with [full control](/guide/plugins), a value in a unit the
+setting doesn't show is usually refused. It can slip through when the setting
+shows bare numbers, note lengths (`1/16`) or a less common unit. Producer Pal
+then goes by the number alone:
+
+- `30%` on a Mix that shows 0 to 1 is set to the maximum.
+- `500 ms` on a rate that also shows note lengths is set as 500 of whatever the
+  setting uses.
+- `-inf dB` is set to -70 dB, even when the setting goes lower.
+
+The AI is told the value it landed on, but not that it differs from what you
+asked for. A fix is planned.
+
+**Workaround:** if a setting sounds wrong, ask the AI to read it and set it
+again using the numbers the plug-in shows.
+
+## A Preset Picked Right After Automated Playback May Not Be Saved
+
+This affects a plug-in added with [full control](/guide/plugins) that has
+automated parameters. If you pick a preset in the plug-in's own window within a
+few seconds of stopping playback, Producer Pal can miss the change. The preset
+plays, but reopening the Set brings back the old one. A change made in the
+plug-in's window just as you press play can be missed the same way. A fix is
+planned.
+
+**Workaround:** wait a few seconds after stopping before picking the preset. If
+you already picked it, turn any knob in the plug-in's window afterwards: that
+saves the plug-in's settings, preset included.
+
 ## Full Control Fails After Collect All and Save
 
 Adding a plug-in with [full control](/guide/plugins) can fail in a Set saved

@@ -35,7 +35,7 @@ function fakeResponse(headersSent = false): FakeResponse {
   return { res, status, json };
 }
 
-const request = {} as Request;
+const request = {} as unknown as Request;
 
 /**
  * Run the middleware and report what it answered.

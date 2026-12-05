@@ -117,8 +117,8 @@ async function wireMessages(
     onError: () => {},
   });
 
-  for await (const part of result.stream) {
-    void part;
+  for await (const _ of result.stream) {
+    /* consume */
   }
 
   return bodies[0]?.messages ?? [];
@@ -297,8 +297,8 @@ describe("a replayed step matches the one the SDK sent within the turn", () => {
     }
 
     // Drain the rest so the SDK's own second request is recorded.
-    for await (const part of first.stream) {
-      void part;
+    for await (const _ of first.stream) {
+      /* consume */
     }
 
     step.responseModel = SONNET;
@@ -320,8 +320,8 @@ describe("a replayed step matches the one the SDK sent within the turn", () => {
       providerOptions,
     });
 
-    for await (const part of replay.stream) {
-      void part;
+    for await (const _ of replay.stream) {
+      /* consume */
     }
 
     const inTurn = assistants(bodies[1]!.messages)[0]!;
