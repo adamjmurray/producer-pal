@@ -49,11 +49,12 @@ script.
   `add-producer-pal` and `update-producer-pal` use, so the files land where
   `add-producer-pal` later looks. Both files go to the same library.
 - **The script** is replaced whole, whatever is there.
-- **The plug-in host wrappers** (`PPal Plug-in Effect` and
-  `PPal Plug-in Instrument`) go in beside them, in the folders Live files Max
-  audio effects and instruments under. They are embedded in the bundle like the
-  script. Bytes decide: a wrapper that differs is replaced, one that matches is
-  left (`current`). They are not version-aware and never `kept`.
+- **The companion devices** (the plug-in host wrappers `PPal Plug-in Effect` and
+  `PPal Plug-in Instrument`, and `PPal MPE Adapter`) go in beside them, in the
+  folders Live files Max audio effects, instruments and MIDI effects under. They
+  are embedded in the bundle like the script. Bytes decide: one that differs is
+  replaced, one that matches is left (`current`). They are not version-aware and
+  never `kept`. Below, "wrapper" means any of them.
 - **The device** is version-aware, as the Chat UI's install without `force`: an
   older one is replaced; the same one is left (`current`); a newer one, or one
   that can't be ordered against it, is left (`kept`, with a `detail`). The file
@@ -74,8 +75,8 @@ script.
   lock a file Live has open: the `detail` says to close the Sets that use it, or
   quit Live, then run `install-producer-pal` again) never fails the call and
   never hides the others: the script or device installed still reports as
-  installed, and `nextSteps` adds that the wrapper is missing and to call
-  `install-producer-pal` again. Two wrappers' outcomes are independent, and
+  installed, and `nextSteps` names the wrapper that didn't install and says to
+  call `install-producer-pal` again. The wrappers' outcomes are independent, and
   independent of the device's: they are tried even when the device was `kept` or
   failed.
 
@@ -152,7 +153,7 @@ unless the user already asked for it.
   is newer or can't be ordered, or kept because the update failed, with why).
   `nextSteps` is `Call ppal-connect next.` The wrappers are copied before the
   load, so a later failure (the load request, the wait for the server) ends with
-  a `Plug-in wrapper devices: ...` line saying what became of each.
+  a `Companion devices: ...` line saying what became of each.
 - **An installed device newer than the bundled one:** it is loaded as it is, and
   `device` adds that this portal is older than it and the user should update the
   portal (the npx package or the Claude Desktop extension).
@@ -252,8 +253,8 @@ to ask the user first, unless the user already asked for it.
   `install-producer-pal`). The wrappers are copied right after the device and
   before the swap; a wrapper that fails never refuses the update. A failure
   after the wrappers were copied (a refused or lost swap, a new server that
-  doesn't answer) ends with a `Plug-in wrapper devices: ...` line saying what
-  became of each. `nextSteps` is
+  doesn't answer) ends with a `Companion devices: ...` line saying what became
+  of each. `nextSteps` is
   `Now call ppal-connect without versionCheck to load the Skills and confirm the update.`
   until a plain `ppal-connect` has worked through this portal (the chat can't
   have connected yet), and after that
@@ -276,7 +277,9 @@ to ask the user first, unless the user already asked for it.
 Step Live's own history, through the remote script's `/undo/undo` and
 `/undo/redo`. The history holds the user's edits in Live as well as Producer
 Pal's, so an undo can revert something the user did; the tool description says
-so. One step is one write call, since each is closed as one undo step.
+so. One step is one write call that changed something, parallel calls included,
+since each is closed as its own undo step. A call that changed nothing (every
+target skipped, refused up front, or not run) makes no step.
 
 - **`steps`:** how many steps, a whole number from 1 to 50, default 1. Above 50
   (or below 1, or not whole) is refused, never cut down: the caller would think
@@ -322,6 +325,11 @@ the device doesn't. It does this only when the failure is a connection failure,
 not an error the device sent, and only for `ppal-manage` when this portal lists
 it (small-model mode and `--disable-tools` drop it).
 
+- **A call the device already had when the connection dropped** (any tool) gets
+  `Error: the connection to Producer Pal dropped while this call was running. It may still have taken effect: read the current state before trying again.`
+  It doesn't say the device is gone: switching Remote Control drops every
+  connection while the device keeps running. The next call gets the answers
+  below if it really is gone.
 - **`ppal-manage` args are checked first**, by the same code the device uses
   (`manage-args.ts`), so a bad call reads the same either way. Errors read
   `Error: <why>`, as on the device.

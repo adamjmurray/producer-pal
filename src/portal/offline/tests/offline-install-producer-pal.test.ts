@@ -126,9 +126,7 @@ describe("offline install-producer-pal", () => {
     expect(response.isError).toBeUndefined();
     expect(textOf(response)).toContain('remoteScript:{status:"installed"');
     expect(textOf(response)).toContain('device:{status:"installed"');
-    expect(textOf(response)).toContain(
-      "Full plug-in control needs PPal Plug-in Effect",
-    );
+    expect(textOf(response)).toContain("PPal Plug-in Effect didn't install");
   });
 
   it("leaves pluginHost out when the build hosts no plug-ins", async () => {
@@ -282,7 +280,7 @@ describe("offline install-producer-pal when one install fails", () => {
 
     expect(response.isError).toBeUndefined();
     expect(text).toContain('pluginHost:[{name:"PPal Plug-in Effect"');
-    expect(text).toContain("Only the plug-in wrapper devices were installed");
+    expect(text).toContain("Only the companion devices were installed");
     expect(text).not.toContain("nothing was installed");
   });
 

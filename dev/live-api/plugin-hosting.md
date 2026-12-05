@@ -9,8 +9,9 @@ Max for Live device built around Max's `vst~` object.
 can't be hosted. On Windows (Live 12.4) VST3 and VST2 load, set, map and survive
 a duplicate and a Set reload. VST2 shell plug-ins are untested.
 
-Run `npm run install:plugin-host` to copy the wrapper devices into the User
-Library (Live's browser must find them by name).
+Run `npm run install:plugin-host` to copy the wrapper devices (and the
+[MPE adapter](mpe-adapter.md)) into the User Library (Live's browser must find
+them by name).
 
 ## How it works
 
@@ -289,18 +290,54 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
 `vst~` has no way to turn a 0–1 value into text without setting the param. So
 `write` searches: it sets 129 evenly spaced values and reads the text each
 shows. A sample whose text matches (ignoring case and spaces; or the text in
-brackets, as in `[-17.9 dB]`) wins. Otherwise, given a number, it bisects
-between the two samples that bracket it, comparing the leading number of the
-text (`kHz` and `s` scaled to Hz and ms), and keeps the closest. `number` is
-already in Hz or ms; with `bare` (the text had no unit) it is in the unit the
-param showed before the search, so the wrapper scales it by that (1000 for kHz
-or s) and answers with the `scale` it used. A number whose unit is a different
-kind from every unit the param shows (`ms` on Hz, `%` on dB) is refused, naming
-the units it shows; an unknown unit on either side isn't compared. If nothing
-matches, it puts the param back and says what the param does show. One request
-covers a whole `params` list. It resolves names exactly, then ignoring case and
-padding; a name that matches more than one param is refused; two entries
-reaching one param write the last.
+brackets, as in `[-17.9 dB]`) wins; `-inf` takes the sample showing it.
+Otherwise, given a number, it bisects between the two samples that bracket it,
+comparing the leading number of the text (`kHz` and `s` scaled to Hz and ms),
+and keeps the closest. An end that shows no number (`-inf dB`) brackets
+everything past the number beside it. `number` is already in Hz or ms; with
+`bare` (the text had no unit) it is in the unit the param showed before the
+search, so the wrapper scales it by that (1000 for kHz or s) and answers with
+the `scale` it used. A number whose unit is a different kind from every unit the
+param shows (`ms` on Hz, `%` on dB) is refused, naming the units it shows; an
+unknown unit on either side isn't compared. If nothing matches, it puts the
+param back and says what the param does show. One request covers a whole
+`params` list. It resolves names exactly, then ignoring case and padding; a name
+that matches more than one param is refused; two entries reaching one param
+write the last.
+
+Every search sweeps the param. Checked by ear on Diva (VST3) under a held note,
+setting the filter frequency, an oscillator's tune and the chorus mix: not
+jarring or glitchy, at most a slight pitch glide. Other plug-ins are unchecked.
+
+Keeping each param's samples, so only its first search sweeps, was built and
+dropped: on Diva it sounded the same and a write took as long (about 0.2 s
+either way). A plug-in can change what a param shows (a rate going from Hz to
+1/16 when sync turns on), so kept samples have to be read again before they're
+trusted, and a stale one sets a wrong value silently. Worth another look only if
+a sweep is audible on some plug-in.
+
+### Params the plug-in names alike
+
+Plug-ins repeat names across modules: two envelopes, each with an "Attack". The
+wrapper gives every repeat a number, in the plug-in's own order: "Attack",
+"Attack (2)", "Attack (3)", skipping a number whose name another param already
+has, so every name is distinct. Reads list those names and writes, slots and the
+panel's knobs match them, so each param can be reached by name. The first keeps
+the plain name, so "Attack" means the first. An Audio Unit also puts its params
+in groups ("ENV1"), which would make a better name, but `vst~` doesn't report
+them.
+
+`lookup` answers which params a name reaches, matched as a write matches one.
+Clip envelopes use it for a target that names a hosted param (`t3/d0/Cutoff`).
+
+`find` runs the same search for one param and a list of values, then puts the
+param back where it was: it answers each value's 0–1 position and saves nothing.
+Clip envelopes use it to turn a display value into the raw value a slot takes.
+The param is sampled once however many values are asked. A number past every
+value the param shows comes back flagged `outside`, with what the param shows at
+0 and 1 (`low`, `high`). The search is short (well under half a second for a
+param) and leaves a playing slot's automation alone, but the plug-in does sweep
+the param while it runs.
 
 ### Naming the plug-in
 
@@ -723,28 +760,36 @@ fields Max expects (such as `searchpath`) crashes Live on load**, inside
 `project_deserialize_searchpath`. Start from Live's own templates in
 `Ableton Live 12 Suite.app/Contents/App-Resources/Misc/Max Devices/`.
 
-`npm run plugin-host:build` rebuilds both devices in place
-(`scripts/live-api/plugin-host/build-plugin-host.ts`). It puts `wrapper.js` into
-each `v8.codebox` and regenerates the 128 automation dials, their
-`prepend slot N` boxes and cords, the `vstslots` pattr, the slot list, the name
-comment, the Open button with its prepend and cords, the tabs and knobs, and
-takes `vst~` out of the panel. It leaves every other box, and the `project`
-block, alone. Edit `wrapper.js` and the generated boxes through the script; edit
-the rest of the patch in Max, then run the script so the files match what a
-rebuild gives. A test fails while a device is out of date with `wrapper.js`.
-After editing the code inside Max's code box instead,
-`npm run plugin-host:build -- --extract` copies it back into `wrapper.js` first.
+The `.amxd` files are built, not committed. Each has a `.maxpat` template beside
+it: the hand-made patch as text, with an empty code box and none of the
+generated boxes. `npm run plugin-host:build`
+(`scripts/live-api/plugin-host/build-plugin-host.ts`) builds each device from
+its template and `wrapper.js`; tests, builds and `install:plugin-host` run it
+first. It puts `wrapper.js` into the `v8.codebox` and generates the 128
+automation dials, their `prepend slot N` boxes and cords, the `vstslots` pattr,
+the name comment, the Open button with its prepend and cords, the tabs and
+knobs. It leaves every other box, and the `project` block, alone.
+
+Edit `wrapper.js` and the generated boxes through the script. To change the rest
+of the patch, or the code inside Max's code box, edit the built `.amxd` in Max
+and run `npm run plugin-host:build -- --extract`, which copies the code back
+into `wrapper.js` and the patch back into the templates. A test fails while a
+template holds code or a generated box.
 
 ### Installing the devices
 
 Live's browser must find the wrappers by name, so they go in the User Library:
 `Presets/Audio Effects/Max Audio Effect/` and
-`Presets/Instruments/Max Instrument/`.
+`Presets/Instruments/Max Instrument/`. The [MPE adapter](mpe-adapter.md) rides
+the same mechanism into `Presets/MIDI Effects/Max MIDI Effect/`: together they
+are the companion devices, listed in `PLUGIN_HOST_WRAPPERS`
+(`src/portal/setup/plugin-host/plugin-host-wrappers.ts`). Everything below
+applies to all three; user-facing text calls them "companion devices".
 
-- **Bundles.** The device and portal bundles embed both `.amxd` files as base64
+- **Bundles.** The device and portal bundles embed the `.amxd` files as base64
   (`config/rolldown-plugin-embed-plugin-host.mjs` replaces
-  `src/portal/setup/plugin-host/embedded-plugin-host-wrappers.ts`). Only a build
-  in every build.
+  `src/portal/setup/plugin-host/embedded-plugin-host-wrappers.ts`), in every
+  build: no build flag gates them.
 - **Where they install.** Every install path copies them: `ppal-manage`
   `install-producer-pal` (device and portal), `update-producer-pal`, the
   portal's offline `add-producer-pal`, and the chat UI's Settings → Installation
@@ -760,9 +805,9 @@ Live's browser must find the wrappers by name, so they go in the User Library:
   offers that on a development build when a wrapper is missing or differs.
 - **Notices.** A wrapper that is missing or differs counts as an unfinished
   install: the device shows "Finish installation…" and the Installation tab gets
-  its dot (`isInstallIncomplete`). `ppal-connect` adds a `pluginWrappers:` line
-  naming it (`plugin-host-notice-inject.ts`; see the
-  [ppal-connect spec](../specs/tool-behavior/ppal-connect.md#the-plug-in-wrapper-line)).
+  its dot (`isInstallIncomplete`). `ppal-connect` adds a `companionDevices:`
+  line naming it (`plugin-host-notice-inject.ts`; see the
+  [ppal-connect spec](../specs/tool-behavior/ppal-connect.md#the-companion-device-line)).
 - **Bytes decide.** A wrapper that differs from the embedded one is replaced; no
   version is compared. A Set that's already open keeps the old wrapper until
   it's reopened.

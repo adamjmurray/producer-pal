@@ -6,29 +6,39 @@
 import { join } from "node:path";
 
 /**
- * The plug-in host wrapper devices, and the folder Live files each one under.
- * `name` is what Live's browser calls it (`WRAPPER_NAMES` in the tools).
+ * The companion devices every install copies into the User Library: the plug-in
+ * host wrappers and the MPE adapter. `name` is what Live's browser calls each
+ * one (`WRAPPER_NAMES` in the tools for the wrappers), `folder` is where Live
+ * files it, and `repoDir` is its folder under `max-for-live-device/`.
  */
 export const PLUGIN_HOST_WRAPPERS = [
   {
     name: "PPal Plug-in Effect",
     fileName: "PPal Plug-in Effect.amxd",
     folder: ["Presets", "Audio Effects", "Max Audio Effect"],
+    repoDir: "plugin-host",
   },
   {
     name: "PPal Plug-in Instrument",
     fileName: "PPal Plug-in Instrument.amxd",
     folder: ["Presets", "Instruments", "Max Instrument"],
+    repoDir: "plugin-host",
+  },
+  {
+    name: "PPal MPE Adapter",
+    fileName: "PPal MPE Adapter.amxd",
+    folder: ["Presets", "MIDI Effects", "Max MIDI Effect"],
+    repoDir: "mpe-adapter",
   },
 ] as const;
 
-/** The wrapper files' bytes, base64, keyed by file name. */
+/** The companion device files' bytes, base64, keyed by file name. */
 export type PluginHostSource = Record<string, string>;
 
 /**
  * @param userLibrary - Absolute path to the User Library
  * @param wrapper - One of {@link PLUGIN_HOST_WRAPPERS}
- * @returns Where that wrapper is, or would be
+ * @returns Where that device is, or would be
  */
 export function pluginHostPath(
   userLibrary: string,

@@ -108,6 +108,6 @@ describe("pluginHostStatus when the path can't be read", () => {
 
     expect(
       pluginHostStatus(library, fakeSource()).map((entry) => entry.state),
-    ).toStrictEqual(["differs", "missing"]);
+    ).toStrictEqual(["differs", "missing", "missing"]);
   });
 });

@@ -294,7 +294,7 @@ export const SKILL_SLOTS: Record<SkillSlotName, SkillSlotDef> = {
   "plugins-and-max-devices": {
     title: "Devices: loading plug-ins, Max devices & presets",
     description:
-      "Loading VST/AU plug-ins, Max for Live devices and presets with create-device and update-device, found through library search. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode. Needs the devices guide it sits under.",
+      "Loading VST/AU plug-ins, Max for Live devices and presets with create-device and update-device, found through library search, and adding the MPE adapter for per-note expression. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode. Needs the devices guide it sits under.",
     builtIn: pluginsAndMaxDevices,
   },
 
@@ -336,7 +336,7 @@ export const SKILL_SLOTS: Record<SkillSlotName, SkillSlotDef> = {
   "automation-write": {
     title: "Clip automation: writing",
     description:
-      "Writing a clip's automation envelopes, the envelope notation, and converting an audio clip to a new track. Only update-clip can act on it, so a read-only caller never gets it. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode. Needs the clip automation guide it sits under.",
+      "Writing a clip's automation envelopes, the envelope notation, per-note expression through the MPE adapter, and converting an audio clip to a new track. Only update-clip can act on it, so a read-only caller never gets it. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode. Needs the clip automation guide it sits under.",
     builtIn: automationWrite,
   },
 
