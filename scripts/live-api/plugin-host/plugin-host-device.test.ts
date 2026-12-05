@@ -8,7 +8,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   buildPluginHostDevice,
+  type DeviceType,
+  extractTemplate,
   extractWrapperCode,
+  templateDevice,
 } from "./plugin-host-device.ts";
 
 const dir = join(
@@ -75,17 +78,61 @@ function builtStale() {
   };
 }
 
-describe("buildPluginHostDevice", () => {
-  it.each(["PPal Plug-in Effect.amxd", "PPal Plug-in Instrument.amxd"])(
-    "%s is already built from wrapper.js (run npm run plugin-host:build)",
-    (device) => {
-      const file = readFileSync(join(dir, device));
+describe("the committed templates", () => {
+  it.each<[string, DeviceType]>([
+    ["PPal Plug-in Effect.maxpat", "effect"],
+    ["PPal Plug-in Instrument.maxpat", "instrument"],
+  ])(
+    "%s holds nothing the build makes (run npm run plugin-host:build -- --extract)",
+    (file, type) => {
+      const template = readFileSync(join(dir, file), "utf8");
       const code = readFileSync(join(dir, "wrapper.js"), "utf8");
+      const built = buildPluginHostDevice(templateDevice(template, type), code);
 
-      expect(buildPluginHostDevice(file, code).equals(file)).toBe(true);
+      expect(extractTemplate(built)).toBe(template);
     },
   );
+});
 
+describe("extractTemplate", () => {
+  it("drops the code and the generated boxes and cords, keeping the rest", () => {
+    const template = extractTemplate(buildPluginHostDevice(stale, CODE));
+    const { patcher } = JSON.parse(template) as ReturnType<typeof parse>;
+
+    expect(patcher.boxes.map((b) => b.box.id)).toStrictEqual([
+      "code",
+      "vst",
+      "vststate",
+      "other",
+    ]);
+    expect(patcher.boxes[0]?.box.code).toBe("");
+    expect(patcher.lines).toHaveLength(1);
+    expect(patcher.project).toStrictEqual({ searchpath: {} });
+    expect(template).toContain("20.0");
+    expect(template.endsWith("}\n")).toBe(true);
+  });
+});
+
+describe("templateDevice", () => {
+  it.each<[DeviceType, string]>([
+    ["effect", "aaaa"],
+    ["instrument", "iiii"],
+  ])("wraps a template as an %s device", (type, code) => {
+    const template = extractTemplate(stale);
+    const device = templateDevice(template, type);
+
+    expect(device.toString("latin1", 0, 4)).toBe("ampf");
+    expect(device.toString("latin1", 8, 16)).toBe(`${code}meta`);
+    expect(extractTemplate(device)).toBe(template);
+    expect(
+      buildPluginHostDevice(device, CODE)
+        .subarray(32)
+        .equals(buildPluginHostDevice(stale, CODE).subarray(32)),
+    ).toBe(true);
+  });
+});
+
+describe("buildPluginHostDevice", () => {
   it("replaces the code and stale slot boxes, keeping everything else", () => {
     const built = buildPluginHostDevice(stale, CODE);
     const { patcher } = parse(built);
@@ -143,7 +190,7 @@ describe("buildPluginHostDevice", () => {
     expect(box("vst")).not.toHaveProperty("presentation_rect");
   });
 
-  it("adds a page of knobs, labels and tabs that Live doesn't store or automate", () => {
+  it("adds a page of knobs, labels and a page menu that Live doesn't store or automate", () => {
     const { box, cords, patcher } = builtStale();
     const ids = patcher.boxes.map((b) => b.box.id);
     const valueof = (id: string) =>
@@ -166,7 +213,7 @@ describe("buildPluginHostDevice", () => {
       expect.objectContaining({
         maxclass: "ubutton",
         hltcolor: [0, 0, 0, 0],
-        presentation_rect: [396, 98, 56, 67],
+        presentation_rect: [452, 98, 64, 56],
         annotation: box("knob16")?.annotation,
       }),
     );
@@ -179,7 +226,16 @@ describe("buildPluginHostDevice", () => {
     expect(valueof("knobpage")).toStrictEqual(
       expect.objectContaining({
         parameter_invisible: 2,
-        parameter_enum: ["1", "17", "33", "49", "65", "81", "97", "113"],
+        parameter_enum: [
+          "Slots 1–16",
+          "Slots 17–32",
+          "Slots 33–48",
+          "Slots 49–64",
+          "Slots 65–80",
+          "Slots 81–96",
+          "Slots 97–112",
+          "Slots 113–128",
+        ],
       }),
     );
     expect(cords).toContain("knob16>knobprep16");
@@ -188,18 +244,17 @@ describe("buildPluginHostDevice", () => {
     expect(cords).toContain("knobpageprep>code");
   });
 
-  it("lays the panel out 456 px wide, the button first and the tabs last", () => {
+  it("lays the panel out 520 px wide: the button, the name, then the menu", () => {
     const { box } = builtStale();
     const rect = (id: string) => box(id)?.presentation_rect as number[];
     const right = (id: string) => (rect(id)[0] ?? 0) + (rect(id)[2] ?? 0);
 
     expect(rect("openeditor")).toStrictEqual([4, 4, 72, 16]);
-    expect(rect("knobpage")).toStrictEqual([244, 4, 208, 16]);
-    expect(rect("knob1")[0]).toBe(4 + (56 - 28) / 2);
-    expect(right("knobname8")).toBe(452);
-    expect(right("knobpage")).toBe(452);
-    // The name row fills the gap between the button and the tabs.
-    expect(rect("pluginname")).toStrictEqual([80, 4, 160, 16]);
+    expect(rect("knobpage")).toStrictEqual([396, 4, 120, 16]);
+    expect(rect("knob1")[0]).toBe(4 + (64 - 28) / 2);
+    expect(right("knobname8")).toBe(516);
+    expect(right("knobpage")).toBe(516);
+    expect(rect("pluginname")).toStrictEqual([80, 4, 312, 16]);
   });
 
   it("gives every control Info View text, on the box and its parameter", () => {
@@ -210,14 +265,13 @@ describe("buildPluginHostDevice", () => {
 
     expect(box("knobpage")).toStrictEqual(
       expect.objectContaining({
-        annotation_name: "Automation Slots",
-        annotation:
-          "Picks which 16 automation slots the knobs show. Each tab is named for its first slot.",
+        annotation_name: "Knob Page",
+        annotation: "Picks which parameters the knobs show.",
       }),
     );
     expect(valueof("knobpage")).toStrictEqual(
       expect.objectContaining({
-        parameter_annotation_name: "Automation Slots",
+        parameter_annotation_name: "Knob Page",
         parameter_info: box("knobpage")?.annotation,
       }),
     );

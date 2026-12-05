@@ -4,7 +4,9 @@ What we learned spiking a device generated for one plug-in, with a real Live
 param for every plug-in param. It revisits the alternative ADR-0061 rejected.
 Nothing here ships. The shipped design is in
 [plugin-hosting.md](plugin-hosting.md). The spike's code is on the
-`spike/generated-plugin-device` branch; the scripts named below live there.
+`spike/generated-plugin-device` branch; the scripts named below live there. The
+branch is merged up to 2.6.1 and was retested on it with Diva (Live 12.4.16,
+macOS).
 
 ## How it works
 
@@ -27,6 +29,9 @@ from the wrapper template. The User Library gets `PPal <name>.amxd`:
   Without it, inserting the device adds an undo step per param.
 - The wrapper code gets a `BAKED` block: the load request and the dial → param
   index map. On insert it loads the plug-in by itself. The slots are fixed.
+- `--path`, `--sub` and `--id` bake in a load by path, for a plug-in in a file
+  it shares with others (as the wrapper's `load` takes them). Untested, and the
+  device then only works where the plug-in is installed at that path.
 
 Tried with Diva (281 params) and Serum 2 (543). Insert takes about as long as
 the generic wrapper (under 2 s). The file is about 2.5 KB per param.
@@ -39,6 +44,8 @@ the generic wrapper (under 2 s). The file is about 2.5 KB per param.
   window, or playback would overwrite them.
 - **Follow:** turning a knob or loading a preset in the plug-in's window moves
   the device's dials.
+- Undoing and redoing a preset load, and duplicating the track: the dials and
+  the plug-in's params agree after every step.
 
 ## Live undo facts (found by trial)
 
@@ -84,11 +91,21 @@ duplicate doesn't get its contents).
   params (setting one overrides its automation). Never `setvalueof` on the
   dials: a dial message per param floods undo. If the remote script doesn't
   answer, the wrapper sets them through the Live API in one undo group.
-- **Don't follow while playing, for 1 s after a stop, or for 3 s after a state
-  restore.** Echoes then are automation or the restore, not the user.
-- **Follow's dial sets must not look like playback.** The generic wrapper skips
-  a state save when slot writes follow an edit, taking it for playback starting.
-  Follow's own sets trip that rule, which lost every preset load's state.
+- **Don't follow while playing, for 1 s after a stop, for 3 s after a state
+  restore, or while a restore is still being checked.** Echoes then are
+  automation or the restore, not the user. The check can retry a restore for
+  over 20 s, and nothing is saved until it ends.
+- **A restored device pushes its dials into the plug-in when the restore check
+  ends,** not at load: Live saved the dials, and the stored state can be older.
+  Pushed earlier, a retry undoes the push, and the push itself reads as a
+  plug-in that ignored its restore. So a redo of the state step leaves the
+  plug-in on the dials' values until the dials' step is redone too.
+- **Follow's dial sets no longer need a playback exemption.** The generic
+  wrapper once took slot writes after an edit for playback starting, which lost
+  every preset load's state. 2.6.1 fixed that rule for all wrappers (it needs
+  Live to be playing).
+- **A request with no answer in 1 s falls back to the Live API.** Without it a
+  stuck request left the dials unset for good.
 - **No extra edit mark after following.** It only adds an empty undo step.
 
 ## Costs and open problems
@@ -101,6 +118,13 @@ duplicate doesn't get its contents).
   round trip to Python. Notes:
   - `XMLHttpRequest` works in Max 9.1.5 (Live 12.4). `fetch()` arrives only in
     Max 9.2 (Live 13), which also rewrote `XMLHttpRequest`, so check it there.
+  - **`XMLHttpRequest` can stop working.** In one Live that had been open a long
+    time, no request from any generated device got an answer (the script
+    answered `curl` and Producer Pal throughout), and a preset load took 38 s to
+    reach the dials. Restarting Live fixed it; the cause isn't known. The 1 s
+    timeout now bounds it. A channel that avoids Max's HTTP client: ask the
+    Producer Pal device over the wrapper's request channel and let its Node side
+    call the script. Untried, and it needs Producer Pal in the Set.
   - Follow at full speed needs the remote script; the Live API fallback still
     stalls. A cap on dials per device (512 or 1024) and a warning would bound
     that case.
@@ -125,8 +149,15 @@ duplicate doesn't get its contents).
 - **Groups need the AU.** A VST3-only plug-in, or Windows, falls back to " (2)"
   names and pages of 16. VST3 has its own groups (units), but reading them needs
   a VST3 host. Diva's group names are terse ("VCC", "Rtary1").
-- **Knob labels** are cut at 11 characters, because `live.comment` wraps.
+- **Knob labels** are cut to one line by measured width, because `live.comment`
+  wraps.
 - **Producer Pal's tools** still treat the device as a slot wrapper.
+- **Restores that don't take.** 2.6.1 retries a restore the plug-in ignored,
+  restores a plug-in that loads late, and keeps a stored state the plug-in never
+  took (writes then answer "not saved"). A generated device inherits all three,
+  untested: none could be provoked with Diva. Known gap: a window edit made
+  while a restore is unconfirmed isn't followed, and the dial push at the end of
+  the check overwrites it.
 - **Generating** needs a step that loads the plug-in, reads its params, writes a
   file and waits for Live's browser. That's the per-plug-in file ADR-0061 wanted
   to avoid.
