@@ -1,5 +1,5 @@
 // Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) 2026 Adam Murray, joyshmitz
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
@@ -28,12 +28,24 @@ export interface Rig {
   dials: Record<string, number>;
   /** Messages sent to the slot dials and the panel's knobs, as [box, ...args] */
   sent: unknown[][];
+  /** A panel box's place in the panel, by box name, when a test moves it */
+  rects: Record<string, number[]>;
   /** The Live device's name, as `this_device` reports it (null: unreadable) */
   device: { name: string | null };
   /** The panel's name row: its text and hidden flag */
   nameRow: { text: string | null; hidden: number | null };
   /** LiveAPI objects made with a callback, to observe a property */
   observers: { callback: unknown; path: unknown; api: { property: unknown } }[];
+  /** Whether vst~ takes a restored state (off: the plug-in ignores it) */
+  restores: { take: boolean };
+  /** What the wrapper posted to the Max console */
+  posts: string[];
+  /** What vst~'s currentplug reads (null: nothing loaded) */
+  plug: { current: string | null };
+  /** The stored vstname dict (null: nothing stored) */
+  storedName: { dict: Record<string, unknown> | null };
+  /** Each state sent to vst~ to restore, taken or not */
+  restored: string[];
 }
 
 /**
@@ -53,25 +65,20 @@ export function loadWrapper(
   const prepends: unknown[][] = [];
   const dials: Record<string, number> = {};
   const sent: unknown[][] = [];
+  const rects: Record<string, number[]> = {};
   const device: { name: string | null } = { name: "Plug" };
   const nameRow: Rig["nameRow"] = { text: null, hidden: null };
-  const recorder = (name: string) => ({
-    message: (...args: unknown[]) => sent.push([name, ...args]),
-  });
   const observers: Rig["observers"] = [];
+  const restores = { take: true };
+  const posts: string[] = [];
+  const plug: Rig["plug"] = { current: plugin };
+  const storedName: Rig["storedName"] = { dict: null };
+  const restored: string[] = [];
   let cancels = 0;
   let lastParsed = "";
 
-  class Task {
-    interval = 0;
-    constructor(readonly fn?: () => void) {}
+  const Task = taskStub(() => cancels++);
 
-    schedule(): void {}
-    repeat(): void {}
-    cancel(): void {
-      cancels++;
-    }
-  }
   class Dict {
     name = "dict";
     parse(json: string): void {
@@ -92,8 +99,12 @@ export function loadWrapper(
       },
     },
     vststate: {
-      getvalueof: () =>
-        stored.state == null ? 0 : { stringify: () => stored.state },
+      // One read of stored.state per call, so a test can count the calls.
+      getvalueof: () => {
+        const { state } = stored;
+
+        return state == null ? 0 : { stringify: () => state };
+      },
       message: () => {
         if (failWrites.on) {
           throw new Error("boom");
@@ -103,8 +114,9 @@ export function loadWrapper(
         writes.push(lastParsed);
       },
     },
+    vstname: { getvalueof: () => dictStub(storedName.dict) },
     vst: {
-      getattr: () => plugin,
+      getattr: () => plug.current,
       getvalueof: () => ({ stringify: () => mirror.state }),
     },
   };
@@ -112,42 +124,32 @@ export function loadWrapper(
     Task,
     Dict,
     MaxobjListener: class {},
-    LiveAPI: class {
-      id = "1";
-      property: unknown;
-      constructor(callback?: unknown, path?: unknown) {
-        if (typeof callback === "function") {
-          observers.push({ callback, path, api: this });
-        }
-      }
-
-      getcount = () => 0;
-      get = () => {
-        if (device.name == null) {
-          throw new Error("not ready");
-        }
-
-        return [device.name];
-      };
-    },
-    post: () => {},
+    LiveAPI: liveApiStub(device, observers),
+    post: (text: string) => posts.push(text),
     outlet,
     patcher: {
       getnamed: (name: string) =>
-        objects[name] ??
-        (name.startsWith("slotprep")
-          ? { message: (...args: unknown[]) => prepends.push([name, ...args]) }
-          : name.startsWith("slotdial")
-            ? { ...recorder(name), getvalueof: () => dials[name] ?? 0 }
-            : name.startsWith("knob")
-              ? recorder(name)
-              : undefined),
-      newdefault: () => ({ message: () => {} }),
+        objects[name] ?? generatedBox(name, { prepends, dials, sent, rects }),
+      newdefault: () => ({
+        message: (name: string) => {
+          if (name !== "dictionary") {
+            return;
+          }
+
+          restored.push(lastParsed);
+
+          if (restores.take) {
+            mirror.state = lastParsed;
+          }
+        },
+      }),
       remove: () => {},
     },
   });
 
   vm.runInContext(wrapperCode, context);
+  // As after the Set has loaded; a test of the load itself sets it back.
+  vm.runInContext("adopted = true; liveReady = true;", context);
 
   return {
     run: (code) => vm.runInContext(code, context),
@@ -159,8 +161,129 @@ export function loadWrapper(
     prepends,
     dials,
     sent,
+    rects,
     device,
     nameRow,
     observers,
+    restores,
+    posts,
+    plug,
+    storedName,
+    restored,
   };
+}
+
+/**
+ * A LiveAPI that reads the device's name and records observers.
+ * @param device - The Live device's name (null: unreadable)
+ * @param observers - Where LiveAPI objects made with a callback go
+ * @returns The LiveAPI class
+ */
+function liveApiStub(
+  device: Rig["device"],
+  observers: Rig["observers"],
+): new (callback?: unknown, path?: unknown) => object {
+  return class {
+    id = "1";
+    property: unknown;
+    constructor(callback?: unknown, path?: unknown) {
+      if (typeof callback === "function") {
+        observers.push({ callback, path, api: this });
+      }
+    }
+
+    getcount = () => 0;
+    get = () => {
+      if (device.name == null) {
+        throw new Error("not ready");
+      }
+
+      return [device.name];
+    };
+  };
+}
+
+/**
+ * A plug-in state as vst~ reports it, for plug-in id 7.
+ * @param blob - The plug-in's own state
+ * @returns The state's JSON
+ */
+export function blobState(blob: string): string {
+  return JSON.stringify({ snapshot: { pluginsaveduniqueid: 7, blob } });
+}
+
+/**
+ * That state as the wrapper stores it in the Set, its blob in parts.
+ * @param blob - The plug-in's own state
+ * @returns The stored JSON
+ */
+export function blobStoredForm(blob: string): string {
+  return JSON.stringify({
+    snapshot: { pluginsaveduniqueid: 7, blobparts: [blob] },
+  });
+}
+
+/** The stored state, the plug-in's defaults, and an edit, as vst~ reports them */
+export const SAVED = blobState("SAVED");
+export const DEFAULTS = blobState("DEFAULTS");
+export const EDITED = blobState("EDITED");
+
+// Where a panel box answers that it is, unless a test moves it.
+const PANEL_RECT = [4, 67, 56, 24];
+
+/**
+ * A box the build script generates per slot or per knob.
+ * @param name - The box's scripting name
+ * @param rig - Where the box records what it is sent, and reads its state
+ * @returns The box, or undefined when the name isn't a generated one
+ */
+function generatedBox(
+  name: string,
+  rig: Pick<Rig, "prepends" | "dials" | "sent" | "rects">,
+): object | undefined {
+  const message = (...args: unknown[]): number =>
+    rig.sent.push([name, ...args]);
+
+  if (name.startsWith("slotprep")) {
+    return {
+      message: (...args: unknown[]) => rig.prepends.push([name, ...args]),
+    };
+  }
+
+  if (name.startsWith("slotdial")) {
+    return { message, getvalueof: () => rig.dials[name] ?? 0 };
+  }
+
+  if (name.startsWith("knob")) {
+    return { message, getattr: () => rig.rects[name] ?? PANEL_RECT };
+  }
+
+  return undefined;
+}
+
+/**
+ * A Task that never runs on its own: a test calls `fn`.
+ * @param onCancel - Called for each cancel()
+ * @returns The Task class
+ */
+function taskStub(onCancel: () => void): new (fn?: () => void) => object {
+  return class {
+    interval = 0;
+    constructor(readonly fn?: () => void) {}
+
+    schedule(): void {}
+    repeat(): void {}
+    cancel(): void {
+      onCancel();
+    }
+  };
+}
+
+/**
+ * What a pattr holding a dict answers getvalueof() with.
+ * @param dict - The dict's entries (null: nothing stored)
+ * @returns A dict to read with get(), or 0 as an empty pattr answers
+ */
+function dictStub(dict: Record<string, unknown> | null): unknown {
+  return dict == null ? 0 : { get: (key: string) => dict[key] };
 }

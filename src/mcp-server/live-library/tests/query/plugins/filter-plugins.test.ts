@@ -25,6 +25,50 @@ const unknown: PluginItem = {
 };
 
 describe("filterPlugins", () => {
+  const squashed: PluginItem = { ...known, name: "ValhallaSupermassive" };
+
+  it("matches a query typed with a space the name doesn't have", () => {
+    expect(
+      filterPlugins([known, squashed], { query: "valhalla supermassive" })
+        .matches,
+    ).toStrictEqual([squashed]);
+  });
+
+  it("matches a query typed without a space the name has", () => {
+    expect(
+      filterPlugins([known, squashed], { query: "reverbone" }).matches,
+    ).toStrictEqual([known]);
+  });
+
+  it("matches nothing for a query of only spaces no name contains", () => {
+    expect(
+      filterPlugins([known, squashed], { query: " \t " }).matches,
+    ).toStrictEqual([]);
+  });
+
+  it("ignores spaces when the name as typed is another vendor's", () => {
+    const acme: PluginItem = { ...known, name: "Pro Q" };
+    const beta: PluginItem = { ...known, name: "ProQ", vendor: "Beta" };
+
+    expect(
+      filterPlugins([acme, beta], { query: "pro q", vendor: "beta" }).matches,
+    ).toStrictEqual([beta]);
+    expect(
+      filterPlugins([acme, beta], { query: "pro q" }).matches,
+    ).toStrictEqual([acme]);
+  });
+
+  it("ignores spaces only when no name contains the query as typed", () => {
+    const spaced: PluginItem = { ...known, name: "Reverb On Echo" };
+
+    expect(
+      filterPlugins([known, spaced], { query: "reverb on" }).matches,
+    ).toStrictEqual([known, spaced]);
+    expect(
+      filterPlugins([known, spaced], { query: "b one" }).matches,
+    ).toStrictEqual([known]);
+  });
+
   it("counts unknown-category plug-ins a category filter left out", () => {
     const result = filterPlugins([known, unknown], { category: "audiofx" });
 

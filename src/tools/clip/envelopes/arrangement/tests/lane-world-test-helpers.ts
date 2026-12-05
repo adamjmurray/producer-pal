@@ -46,6 +46,8 @@ export interface LaneWorldOptions {
   noScenes?: boolean;
   /** Whether Live makes no clip when asked to create one in a session slot */
   noScratchClip?: boolean;
+  /** The track's `playing_slot_index`: -1 when it follows the arrangement */
+  playingSlotIndex?: number;
 }
 
 /** What a hook says about the call it is shown. */
@@ -126,6 +128,9 @@ export function registerLaneWorld(options: LaneWorldOptions = {}): LaneWorld {
     trackProps: {
       has_midi_input: options.audio === true ? 0 : 1,
       is_frozen: options.frozen === true ? 1 : 0,
+      ...(options.playingSlotIndex != null && {
+        playing_slot_index: options.playingSlotIndex,
+      }),
     },
     songProps: {
       signature_numerator: 4,

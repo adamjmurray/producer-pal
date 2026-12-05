@@ -7,13 +7,18 @@
  * Tests for skip-scenario.ts
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { hasVst3 } from "#evals/scenarios/run-env/has-vst3.ts";
 import { TOOL_NAMES } from "#src/mcp-server/create-mcp-server.ts";
 import {
   type EvalScenario,
   type ScenarioRequirements,
 } from "../../../types.ts";
 import { buildSkippedResult, shouldSkipScenario } from "../skip-scenario.ts";
+
+vi.mock(import("#evals/scenarios/run-env/has-vst3.ts"), () => ({
+  hasVst3: vi.fn(),
+}));
 
 function makeScenario(requires?: ScenarioRequirements): EvalScenario {
   return {
@@ -249,6 +254,24 @@ describe("shouldSkipScenario", () => {
         "requires Live 13 or newer (could not read the Live version from ABLETON_APP)",
       );
     });
+  });
+});
+
+describe("vst3 requirement", () => {
+  const scenario = makeScenario({ vst3: "ValhallaSupermassive.vst3" });
+
+  it("skips when the plug-in isn't installed", () => {
+    vi.mocked(hasVst3).mockReturnValue(false);
+
+    expect(shouldSkipScenario(scenario, fullEnv)).toBe(
+      "requires a plug-in that isn't installed: ValhallaSupermassive.vst3",
+    );
+  });
+
+  it("does not skip when the plug-in is installed", () => {
+    vi.mocked(hasVst3).mockReturnValue(true);
+
+    expect(shouldSkipScenario(scenario, fullEnv)).toBeNull();
   });
 });
 

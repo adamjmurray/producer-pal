@@ -15,7 +15,8 @@ import {
 } from "#src/test/helpers/meta-test-helpers.ts";
 
 // Nothing may hold a LiveAPI across requests: released objects are pooled and
-// reused, so a stale reference silently points at a different Live object.
+// reused, so a stale reference silently points at a different Live object. The
+// Producer Pal device's own object is the one exception, in ALLOWED below.
 //
 // This catches the static shapes only: a module-scope binding, or a class
 // field (static or instance), that is typed LiveAPI or built from it. It does
@@ -33,6 +34,8 @@ const ALLOWED: Record<string, string> = {
     "The pool: objects here have a cleared path and are not in use.",
   "src/live-api-adapter/live-api-release.ts:memoizedObjects":
     "Cleared in the same step that releases tracked objects.",
+  "src/live-api-adapter/live-api-release.ts:hostDevice":
+    "The Producer Pal device's own object. A pooled object can resolve this_device to another device, and Live keeps a held one on its device.",
   "src/tools/shared/device/helpers/path/with-device-path-cache.ts:cache":
     "Set and restored in a try/finally around one synchronous callback.",
   "src/tools/shared/clip/recreate-clip.ts:partialClip":

@@ -70,10 +70,14 @@ Part of [Skip entries, tool by tool](README.md).
   show), or a number has a unit the param doesn't show (`800 ms` on a Hz param:
   `not set: wrong unit: the param shows Hz/kHz, not ms`), and the param is left
   as it was. Two entries reaching one param, by name and by id, write the last.
-  A wrapper that doesn't answer may have written: the entries say
-  `may have changed` and the hosted devices after it say they weren't tried. A
-  list too big for one request (a few hundred entries; Max cuts a message near
-  30 KB) is refused unsent, each entry
+  When the wrapper set params but didn't save the plug-in's state (a write
+  before the plug-in has taken the state stored in the Set, or a save that
+  failed), each param it set reports its `value` with the `detail`
+  `set, but <the wrapper's reason>`: the change isn't in the Live Set, and a
+  restore can undo it. A wrapper that doesn't answer may have written: the
+  entries say `may have changed` and the hosted devices after it say they
+  weren't tried. A list too big for one request (a few hundred entries; Max cuts
+  a message near 30 KB) is refused unsent, each entry
   `not set: too large for one call; split the params across calls`: nothing
   changed, so it never says `may have changed` and the devices after it are not
   stopped by it. create-device's `params` follow the same rule, however the
@@ -96,7 +100,10 @@ Part of [Skip entries, tool by tool](README.md).
   plug-in loaded reads as the plug-in it was saved for
   (`instrument: Enstriate`), with no `parameters` and a `detail`:
   `plug-in not loaded (not installed on this computer?); its saved state is kept for when it is`,
-  or `no plug-in loaded` for a bare wrapper. Every device listing carries it.
+  or `no plug-in loaded` for a bare wrapper. For the moment after a Set opens or
+  a track is duplicated, while the wrapper is still bringing the plug-in back,
+  it is `plug-in still loading; try again in a moment`. Every device listing
+  carries it, and a write to such a wrapper is refused with the same words.
 - **read-device shows a pad's fader even at its defaults.** A read aimed at one
   pad (its path or id, or one of its chains by path or id) lists each drum
   chain's `gainDb` and `pan` even at 0 dB / center, so the pad's own fader is
@@ -131,17 +138,29 @@ Part of [Skip entries, tool by tool](README.md).
   name installed in several formats loads the one in the best format: VST3, else
   AU, else VST2, whoever made the others. Native and hosted loads answer the
   same. Two plug-ins of the name in that best format are refused as ambiguous,
-  listing each path to pass instead. A path's vendor folder names one maker when
-  it matches loosely: case aside, one is the other followed by a
-  non-alphanumeric boundary (`Acme` and `Acme Audio`, `u-he` and `u-he.com`; not
-  `Acme` and `Acmetone`). A name spelled `Plug-Ins/<format>/<vendor>/<name>`
-  (VST2 has no vendor folder: `Plug-Ins/VST/<name>`) loads only that format,
-  never another. The format segment is `VST3`, `AU` (or Live's own `AUv2`) or
-  `VST` (or `VST2`), in any case; `VST` is VST2, as `list-plugins` says.
-  Anything else names no format. A native load finds the plug-in at that path
-  (one more listing, only when the segment isn't Live's own folder name); a
-  plug-in that isn't at that path (a wrong vendor folder, a format it isn't
-  installed in) is refused with
+  listing each path to pass instead. A bare name that nothing matches as spelled
+  (exactly, or natively as part of a name) is matched again ignoring spaces, so
+  `Valhalla Supermassive` loads `ValhallaSupermassive` and `DrumRack` loads
+  `Drum Rack`. That second pass takes whole names only, covers every kind of
+  device on a native load (plug-ins but not their presets), and never outranks a
+  name that matched as spelled, nor a hosted VST that Live lists under the typed
+  spelling but hasn't scanned yet. It runs wherever a hosted plug-in is named,
+  so loading one into an existing wrapper answers the same. Running out of time
+  in it is the usual out-of-time error, never a not-found. Names that differ
+  only by spaces are each loaded by their own spelling; a spelling that is
+  neither is refused, listing them (natively as an ambiguous `deviceName` with
+  each path; hosted as `No plug-in named "<name>". Similar plug-ins: <names>`).
+  A path spelling is never matched this way; a hosted one's refusal still offers
+  the name as similar. A path's vendor folder names one maker when it matches
+  loosely: case aside, one is the other followed by a non-alphanumeric boundary
+  (`Acme` and `Acme Audio`, `u-he` and `u-he.com`; not `Acme` and `Acmetone`). A
+  name spelled `Plug-Ins/<format>/<vendor>/<name>` (VST2 has no vendor folder:
+  `Plug-Ins/VST/<name>`) loads only that format, never another. The format
+  segment is `VST3`, `AU` (or Live's own `AUv2`) or `VST` (or `VST2`), in any
+  case; `VST` is VST2, as `list-plugins` says. Anything else names no format. A
+  native load finds the plug-in at that path (one more listing, only when the
+  segment isn't Live's own folder name); a plug-in that isn't at that path (a
+  wrong vendor folder, a format it isn't installed in) is refused with
   `invalid device "<path>": no plug-in is at that path; Live lists it at "<its paths>"`,
   its paths in the asked format when it has that one. A name no plug-in has, or
   a search for it that fails, leaves the usual "no native device, plug-in, or
@@ -196,11 +215,13 @@ Part of [Skip entries, tool by tool](README.md).
   `paramCount`, the total a read-device of it pages through (the wrapper hides
   some of the plug-in's own params), from the moment the plug-in loads, so an
   entry kept after a later step fails has them too. A wrapper that gives no
-  count leaves `paramCount` out without failing the target. A plug-in that won't
-  load, or that doesn't answer in time, deletes the wrapper again and skips the
-  target with the reason (`could not load "<plug-in>": ...`), leaving the other
-  paths alone. A wrapper that can't be deleted stays: the entry keeps its `id`
-  and `path`, and the detail says so.
+  count leaves `paramCount` out without failing the target. A plug-in that
+  loaded but whose state the wrapper couldn't save is created, with the `detail`
+  `loaded, but <the wrapper's reason>`. A plug-in that won't load, or that
+  doesn't answer in time, deletes the wrapper again and skips the target with
+  the reason (`could not load "<plug-in>": ...`), leaving the other paths alone.
+  A wrapper that can't be deleted stays: the entry keeps its `id` and `path`,
+  and the detail says so.
 - **A path that would add a chain to a rack with fixed chains is that path's
   skip.** create-device's `c+` or `c<n>` past the last chain, and a `toPath` of
   update-device that names one, fail the one target with the rack's limit and

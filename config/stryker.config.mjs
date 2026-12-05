@@ -33,20 +33,31 @@ export default {
   packageManager: "npm",
   testRunner: "vitest",
 
-  // Reuse the project's vitest config so path aliases (#src, #webui, #evals),
-  // the happy-dom/node environment, and env flags all apply unchanged.
+  // The project's vitest config minus the repo-hygiene tests in src/test.
   vitest: {
-    configFile: "vitest.config.ts",
+    configFile: "config/vitest.mutation.config.ts",
   },
 
   // perTest coverage lets Stryker run only the tests that cover each mutant
   // instead of the whole 8k-test suite per mutant — the main runtime win.
   coverageAnalysis: "perTest",
 
+  // Broad scopes run most of the suite first (~3 min on a dev machine), which
+  // passes the 5-minute default on CI runners.
+  dryRunTimeoutMinutes: 30,
+
   // Source to mutate, selected by MUTATION_SCOPE (see mutation-scopes.mjs).
   // Excludes tests, test helpers, and type-only modules; generated peggy
   // parsers are .js and are never matched by *.ts.
   mutate: scope.mutate,
+
+  // Stryker copies the whole tree into its sandbox and ignores .gitignore.
+  // .claude holds a symlinked directory it can't copy, plus local worktrees.
+  ignorePatterns: [".claude"],
+
+  // Off: it prepends `// @ts-nocheck` to files tests compare byte for byte
+  // (plug-in host wrapper.js). Vitest doesn't type-check, so it isn't needed.
+  disableTypeChecks: false,
 
   reporters: ["html", "clear-text", "progress"],
 

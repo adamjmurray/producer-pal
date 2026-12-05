@@ -12,27 +12,27 @@ import {
   it,
   vi,
 } from "vitest";
-import { resolvePlugin } from "../../../query/plugins/resolve-plugin.ts";
+import { resolvePlugin } from "../../../../query/plugins/resolve-plugin.ts";
 import {
   buildPluginDb,
   type PluginSeed,
   useTempDir,
-} from "./plugin-db-fixture.ts";
+} from "../plugin-db-fixture.ts";
 
-vi.mock(import("../../../live-db-path.ts"), () => ({
+vi.mock(import("../../../../live-db-path.ts"), () => ({
   findLiveFilesDbPath: vi.fn(),
   findLivePluginsDbPath: vi.fn(),
   liveDatabaseDir: vi.fn(),
 }));
 
 vi.mock(
-  import("../../../../rpc/remote-script/browser/browser-plugins.ts"),
+  import("../../../../../rpc/remote-script/browser/browser-plugins.ts"),
   () => ({ listBrowserPlugins: vi.fn() }),
 );
 
-const dbPathMod = await import("../../../live-db-path.ts");
+const dbPathMod = await import("../../../../live-db-path.ts");
 const browserMod =
-  await import("../../../../rpc/remote-script/browser/browser-plugins.ts");
+  await import("../../../../../rpc/remote-script/browser/browser-plugins.ts");
 
 const DIR = "/Library/Audio/Plug-Ins";
 
@@ -86,6 +86,14 @@ const SEEDS: PluginSeed[] = [
   ["Lonely", "A Co", 1, "device:vst3:instr:k", `${DIR}/VST3/Lonely.vst3`],
   ["Lonely Ghost", "A Co", 0, "device:vst3:instr:l", `${DIR}/VST3/Lonely.vst3`],
   ["Mystery", "Nobody", 1, "device:vst3:", `${DIR}/VST3/Mystery.vst3`],
+  // One plug-in installed in two folders, neither file there.
+  ["Copy", "A Co", 1, "device:vst3:instr:m", `${DIR}/VST3/Copy.vst3`],
+  ["Copy", "A Co", 1, "device:vst3:instr:m", "/Elsewhere/Copy.vst3"],
+  // And one whose second copy is a file that exists (this one).
+  ["Moved", "A Co", 1, "device:vst3:instr:n", `${DIR}/VST3/Moved.vst3`],
+  ["Moved", "A Co", 1, "device:vst3:instr:n", import.meta.filename],
+  // Only in a folder switched off in Live's settings.
+  ["Hidden", "A Co", 1, "device:vst3:instr:o", `${DIR}/VST3/Hidden.vst3`, 0],
 ];
 
 describe("resolvePlugin", () => {
@@ -127,7 +135,37 @@ describe("resolvePlugin", () => {
       file: `${DIR}/VST3/Serum2.vst3`,
       shared: true,
       siblings: ["Serum 2 FX"],
+      // The fixture's class id is a stand-in, so there is nothing to hash.
+      ids: [],
     });
+  });
+
+  it("takes a plug-in installed in two folders as one plug-in", async () => {
+    useDb(goodDb);
+
+    // Neither file is there, so the first path in sort order wins.
+    await expect(resolvePlugin({ name: "Copy" })).resolves.toStrictEqual(
+      expect.objectContaining({
+        file: "/Elsewhere/Copy.vst3",
+        shared: false,
+      }),
+    );
+  });
+
+  it("prefers the copy whose file is there", async () => {
+    useDb(goodDb);
+
+    await expect(resolvePlugin({ name: "Moved" })).resolves.toStrictEqual(
+      expect.objectContaining({ file: import.meta.filename }),
+    );
+  });
+
+  it("leaves out a plug-in whose folder is switched off", async () => {
+    useDb(goodDb);
+
+    await expect(resolvePlugin({ name: "Hidden" })).rejects.toThrow(
+      'No plug-in named "Hidden"',
+    );
   });
 
   it("says a bundle is not shared when it holds one plug-in", async () => {

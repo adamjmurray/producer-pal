@@ -20,6 +20,8 @@
 
 import { execFile } from "node:child_process";
 import { sleep } from "#evals/shared/sleep.ts";
+import { ABLETON_APP } from "./ableton-app.ts";
+import { windowsDialogScan } from "./windows/live-windows-ui.ts";
 
 /** System Events' name for Ableton Live. */
 export const LIVE_PROCESS = "Live";
@@ -169,7 +171,11 @@ async function restartSystemEvents(): Promise<void> {
 }
 
 const realDeps: WatcherDeps = {
-  run: runOsascript,
+  // Windows runs its own UI Automation scan in place of the AppleScript.
+  run:
+    process.platform === "win32"
+      ? async (_script, signal) => await windowsDialogScan(ABLETON_APP, signal)
+      : runOsascript,
   restartSystemEvents,
   now: () => Date.now(),
   sleep,

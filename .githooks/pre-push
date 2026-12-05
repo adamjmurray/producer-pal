@@ -89,6 +89,26 @@ trap on_exit EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Link a directory into the throwaway worktree. Git Bash's ln -s copies the
+# whole tree unless Windows Developer Mode is on, so use a junction there:
+# it needs no special rights, and cleanup removes the link, not its target.
+# Fails where the drive can't hold links at all (exFAT).
+link_dir() {
+	case "$(uname -s)" in
+	MINGW* | MSYS* | CYGWIN*)
+		cmd //c "mklink /J \"$(cygpath -w "$2")\" \"$(cygpath -w "$1")\"" >/dev/null 2>&1
+		;;
+	*) ln -s "$1" "$2" ;;
+	esac
+}
+
+# Whether this checkout holds exactly the commit's files: no edits, no
+# untracked files.
+checkout_is() {
+	git diff --quiet "$1" -- &&
+		[ -z "$(git ls-files --others --exclude-standard)" ]
+}
+
 # Run format:check and lint against one commit's own files.
 check_commit() {
 	short=$(printf %.8s "$1")
@@ -106,10 +126,28 @@ check_commit() {
 		return 1
 	fi
 
-	ln -s "$root/node_modules" "$wt/tree/node_modules"
-	ln -s "$root/webui/node_modules" "$wt/tree/webui/node_modules"
+	check_dir="$wt/tree"
 
-	(cd "$wt/tree" && npm run format:check --silent && npm run lint --silent) </dev/null >"$log" 2>&1
+	if ! link_dir "$root/node_modules" "$wt/tree/node_modules" ||
+		! link_dir "$root/webui/node_modules" "$wt/tree/webui/node_modules"; then
+		# No links on this drive. The checkout itself is good enough when it
+		# matches the commit exactly.
+		cleanup
+		check_dir=$root
+
+		if ! checkout_is "$1"; then
+			rm -f "$log"
+			echo "pre-push: refusing to push $short — can't link node_modules here." >&2
+			echo "" >&2
+			echo "  This drive can't hold links, so the check runs in this checkout," >&2
+			echo "  which must match $short exactly. Check it out with no edits or" >&2
+			echo "  untracked files, and push again." >&2
+			echo "  Override: git push --no-verify ..." >&2
+			return 1
+		fi
+	fi
+
+	(cd "$check_dir" && npm run format:check --silent && npm run lint --silent) </dev/null >"$log" 2>&1
 	status=$?
 
 	cleanup

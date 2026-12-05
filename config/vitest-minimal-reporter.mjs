@@ -6,45 +6,68 @@
 /**
  * Minimal vitest reporter that only shows failures and a final summary line.
  * Used by npm run test/check to reduce output verbosity.
+ *
+ * A suite can fail with no failing test case (an import error, a beforeAll
+ * that throws or times out), and vitest still exits 1. Those count as failures
+ * here too, or the summary says "0 failed" over a failed run.
  */
 export default class MinimalReporter {
   failures = [];
-  testCount = 0;
+  passedCount = 0;
 
   onTestCaseResult(testCase) {
-    this.testCount++;
     // Check task.result.state for the actual test state
     const state = testCase.task?.result?.state;
 
-    if (state === "fail") {
-      this.failures.push(testCase);
+    if (state === "pass") {
+      this.passedCount++;
+    } else if (state === "fail") {
+      this.failures.push({
+        name: testCase.fullName,
+        errors: testCase.task?.result?.errors ?? [],
+      });
     }
   }
 
-  onTestRunEnd(testModules) {
+  onTestRunEnd(testModules, unhandledErrors = []) {
     const files = testModules.length;
 
+    for (const testModule of testModules) {
+      this.addSuiteFailure(testModule.relativeModuleId, testModule.errors());
+
+      for (const suite of testModule.children.allSuites()) {
+        this.addSuiteFailure(
+          `${testModule.relativeModuleId} > ${suite.fullName}`,
+          suite.errors(),
+        );
+      }
+    }
+
+    this.addSuiteFailure("Unhandled errors", unhandledErrors);
+
     // Print failures with error messages
-    for (const test of this.failures) {
-      process.stdout.write(`\n❌ ${test.fullName}\n`);
-      const errors = test.task?.result?.errors;
+    for (const failure of this.failures) {
+      process.stdout.write(`\n❌ ${failure.name}\n`);
 
-      if (errors?.length) {
-        for (const error of errors) {
-          const msg = error.message || error.stack || String(error);
+      for (const error of failure.errors) {
+        const msg = error.message || error.stack || String(error);
 
-          process.stdout.write(`   ${msg}\n`);
-        }
+        process.stdout.write(`   ${msg}\n`);
       }
     }
 
     // Single summary line
     const status = this.failures.length > 0 ? "❌" : "✓";
     const failedCount = this.failures.length;
-    const passedCount = this.testCount - failedCount;
 
     process.stdout.write(
-      `\n${status} ${files} files, ${passedCount} passed, ${failedCount} failed\n`,
+      `\n${status} ${files} files, ${this.passedCount} passed, ${failedCount} failed\n`,
     );
+  }
+
+  addSuiteFailure(name, errors) {
+    if (errors.length > 0) {
+      this.failures.push({ name, errors });
+    }
   }
 }

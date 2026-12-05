@@ -47,9 +47,13 @@ export function findOversizedFolders(
   ignoreItems: Set<string> = new Set([".DS_Store"]),
 ): OversizedFolder[] {
   const results: OversizedFolder[] = [];
-  const items = fs
-    .readdirSync(dirPath)
-    .filter((item) => !ignoreItems.has(item) && !isGitIgnored(dirPath, item));
+  const items = fs.readdirSync(dirPath).filter(
+    (item) =>
+      !ignoreItems.has(item) &&
+      // Live writes a .asd analysis cache beside every sample it loads
+      !item.endsWith(".asd") &&
+      !isGitIgnored(dirPath, item),
+  );
 
   if (items.length > maxItems) {
     results.push({

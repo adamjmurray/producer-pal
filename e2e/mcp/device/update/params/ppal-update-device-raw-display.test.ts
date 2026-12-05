@@ -17,14 +17,12 @@
  * Run with: npm run e2e:mcp -- device/update/params/ppal-update-device-raw-display
  */
 import { describe, expect, it } from "vitest";
+import { hasVst3 } from "#evals/scenarios/run-env/has-vst3.ts";
 import {
   createMidiTrack,
   setupMcpTestContext,
 } from "../../../mcp-test-helpers";
-import {
-  hasVst3,
-  hostedPluginHelpers,
-} from "../../helpers/hosted-plugin-test-helpers";
+import { hostedPluginHelpers } from "../../helpers/hosted-plugin-test-helpers";
 import {
   REMOTE_SCRIPT_E2E,
   requireRemoteScript,

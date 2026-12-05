@@ -70,6 +70,12 @@ date. The refusal rules are in
     sit beside `searches`.
   - The rack note for an empty `preset` search counts the offset, so a page past
     the last preset doesn't claim there were none.
+- **A `query` that nothing matches as typed is matched again ignoring spaces.**
+  `Valhalla Supermassive` finds `ValhallaSupermassive`, and `EQEight` finds
+  `EQ Eight`. The other filters still apply, and `*` keeps its meaning. It is
+  decided on the whole search, so a page past the last match as typed stays
+  empty. A query of only spaces and `*` is not matched this way. `search` only:
+  `find-similar` and `find-duplicates` take the query as typed.
 - **A multi-word `query` that finds nothing says why.** `query` matches as one
   substring (`*` is the only wildcard), but models write keyword lists. When a
   query with whitespace between words finds no item in the whole search, the
@@ -120,6 +126,10 @@ quits, so a read can miss them.
     `subcategory` filters never match them. When one of those filters left out
     such plug-ins (and nothing else ruled them out), the result has a short
     `note`: see "Unknown-category note" below.
+  - `query` is a substring of the name, ignoring case. When no plug-in that
+    passes the `vendor` and `format` filters has it in its name as typed, it is
+    matched again with spaces ignored on both sides (`Valhalla Supermassive`
+    finds `ValhallaSupermassive`). A query of only spaces is not.
   - A plug-in is matched by format and name (ignoring case). The vendor is the
     browser's folder name; version, category and subcategories come from the
     database. When several database rows share the name, the one whose vendor
@@ -132,7 +142,8 @@ quits, so a read can miss them.
   holds the browser's plug-ins (no version, category or subcategories).
 - Without the remote script, or when it doesn't answer in time or is too old to
   know `plugins_only`, the list is the database alone, with `stalenessNote`
-  under the rule above.
+  under the rule above. A plug-in installed in two folders has two database rows
+  and is listed once.
 - **Unknown-category note.** A plug-in with no category and no subcategories
   (not in the database) can't match a `deviceKind` or `subcategory` filter, so a
   filtered call leaves it out. When it does, the result carries a short `note`

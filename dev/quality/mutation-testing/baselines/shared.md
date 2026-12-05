@@ -1,5 +1,9 @@
 # Mutation baseline — 2026-07-16, `shared` — `src/tools/shared/`
 
+This baseline is from when `src/tools/shared/` was one scope. It now runs as
+three, `sharedDevice`, `sharedArrangementValidation` and `shared` (the rest),
+all at the old floor of 94.
+
 The largest tool domain: 50 mutated files / ~9,400 source LOC of cross-cutting
 infrastructure (the tool framework, validation, arrangement helpers, the device
 reader, and the specialized-device specs). It was triaged in four independent

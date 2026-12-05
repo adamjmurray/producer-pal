@@ -1,6 +1,6 @@
 {
   "name": "producer-pal",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "Producer Pal — Ableton MCP server bringing AI to Ableton Live via a Max for Live device",
   "homepage": "https://producer-pal.org",
   "repository": {
@@ -179,7 +179,7 @@
     "@types/express": "5.0.6",
     "@types/node": "26.6.6",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.1",
     "chokidar-cli": "3.0.0",
     "commander": "15.1.0",
     "eslint-plugin-sonarjs": "4.2.2",
@@ -189,15 +189,15 @@
     "jscpd": "5.4.3",
     "oxfmt": "0.79.0",
     "oxlint": "1.94.0",
-    "oxlint-tsgolint": "7.0.2007",
+    "oxlint-tsgolint": "7.0.2008",
     "peggy": "5.1.1",
     "rolldown": "1.3.2",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "undici": "8.12.4",
+    "undici": "8.13.1",
     "vite": "8.3.8",
     "vite-plugin-singlefile": "2.3.4",
     "vitepress": "1.6.4",
-    "vitest": "5.1.0",
+    "vitest": "5.1.1",
     "yaml": "2.9.1"
   },
   "overrides": {

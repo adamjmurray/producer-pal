@@ -41,7 +41,9 @@ parameter's name. See [Automation](#automation) below.
 - **Every parameter**, read and set in the plug-in's own units, by number or by
   the text it shows (`"1/16"`, `"-6 dB"`). A value the plug-in never shows, or
   one in a unit it doesn't use (`"500 ms"` on a frequency), is refused, with
-  what it does show.
+  what it does show. A wrong unit can
+  [slip through](/support/known-issues#a-value-in-the-wrong-unit-can-be-set-without-a-warning)
+  on settings that show bare numbers or note lengths.
 - **Automation:** the AI can automate the plug-in's parameters on clips. See
   [Automation](#automation) below.
 - **Plug-in window:** the wrapper has an **Open Plug-in** button that opens the
@@ -70,6 +72,9 @@ parameter's name. See [Automation](#automation) below.
   presets, is only in the plug-in's own window.
 - **Not supported:** AUv3 plug-ins, VST2 shell plug-ins (such as Waves'
   WaveShell), and AU MIDI effects.
+- **A plug-in that ignores its saved state** when the Set opens is left with
+  that state kept until you change the plug-in: your change is saved, over the
+  saved sound. If it sounds wrong, reopen the Set before changing anything.
 - **Undo** reverts the plug-in's whole previous state at once, not one parameter
   at a time.
 - **Setting a value sweeps the parameter.** To set a value in the plug-in's
@@ -78,7 +83,9 @@ parameter's name. See [Automation](#automation) below.
 - **Sharing a Set:** the other person needs Max for Live, the plug-in, and the
   wrapper device. Live's **Collect All and Save** copies the wrappers the Set
   uses into its project folder, as long as its User Library option is on (Live's
-  default).
+  default). Those copies stop new plug-ins being added with full control in that
+  Set: see
+  [Known Issues](/support/known-issues#full-control-fails-after-collect-all-and-save).
 
 ## Automation
 

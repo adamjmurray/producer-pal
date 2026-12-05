@@ -1,5 +1,5 @@
 // Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) 2026 Adam Murray, joyshmitz
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
@@ -44,6 +44,9 @@ function request(id, json) {
 
   // Every host hears every request; only the addressed device answers.
   if (String(req.deviceId) !== ownDeviceId()) return;
+  // A request can beat live.thisdevice's bang (a load, right after the device
+  // is created). An id that matches says Live's API is up.
+  liveready();
 
   busy++;
 
@@ -51,6 +54,13 @@ function request(id, json) {
 
   try {
     const before = WRITE_OPS.has(req.op) ? readState() : null;
+    // A failed read with a plug-in loaded still waits: the write lands later.
+    const wait =
+      before != null || (WRITE_OPS.has(req.op) && loadedPlugin() != null);
+
+    // The plug-in held its stored state before this change: the restore took
+    // (maybe late), so this request saves as usual.
+    if (before != null) noteStoredHeld(before);
     const result = handle(req);
 
     if (req.op === "load") {
@@ -58,9 +68,9 @@ function request(id, json) {
       // it now would leave a second write behind, outside this call's undo step.
       deferred = true;
       settleThenFinish(id, result);
-    } else if (before != null) {
+    } else if (wait) {
       deferred = true;
-      changeThenFinish(id, result, before);
+      changeThenFinish(id, result, before, req);
     } else if (isRead(req, result)) {
       reply(id, { success: true, ...result });
     } else {
@@ -76,8 +86,10 @@ function request(id, json) {
 
 // Inside the request, so the tool call's own undo step covers the write.
 // A failed write must not fail the request: say so in the reply instead.
-function finish(id, result) {
-  const stateError = saveState("request");
+// sent: the request sent the plug-in a change, which makes it an edit (see
+// isEdit).
+function finish(id, result, sent = false) {
+  const stateError = saveState("request", sent);
 
   reply(id, {
     success: true,
@@ -96,17 +108,24 @@ function settleThenFinish(id, result) {
   const started = Date.now();
   let previous = readState();
 
-  finishWhen(SETTLE_INTERVAL_MS, id, result, () => {
-    const current = readState();
+  finishWhen(
+    SETTLE_INTERVAL_MS,
+    id,
+    result,
+    () => {
+      const current = readState();
 
-    if (current !== previous && Date.now() - started < SETTLE_MAX_MS) {
-      previous = current;
+      if (current !== previous && Date.now() - started < SETTLE_MAX_MS) {
+        previous = current;
 
-      return false;
-    }
+        return false;
+      }
 
-    return true;
-  });
+      return true;
+    },
+    // A load is an edit: saved even over a restore Live made meanwhile.
+    () => finish(id, result, true),
+  );
 }
 
 // Ops that change nothing. They never save: a write would add an undo step to
@@ -122,31 +141,70 @@ function isRead(req, result) {
 // Saving before that leaves the write to the 2 s poll, and a duplicate or Set
 // save right after the call loses it. So wait for the change, at most
 // CHANGE_MAX_MS (a write that changes nothing waits that long).
-const WRITE_OPS = new Set(["set", "write"]);
+// raw too: it can change the plug-in (a program change).
+const WRITE_OPS = new Set(["set", "write", "raw"]);
 const CHANGE_INTERVAL_MS = 5;
 const CHANGE_MAX_MS = 250;
 
-function changeThenFinish(id, result, before) {
+function changeThenFinish(id, result, before, req) {
   const started = Date.now();
 
   finishWhen(
     CHANGE_INTERVAL_MS,
     id,
     result,
-    () => readState() !== before || Date.now() - started >= CHANGE_MAX_MS,
+    () => {
+      const now = readState();
+
+      // A failed read (null) is not a change: keep waiting. With no state
+      // from before (null), no change can be seen: wait it out.
+      return (
+        (before != null && now != null && now !== before) ||
+        Date.now() - started >= CHANGE_MAX_MS
+      );
+    },
+    () => finish(id, result, sentChange(req, result, before, started)),
+  );
+}
+
+// Whether a write request sent the plug-in a change, which makes it an edit.
+// A refused write isn't one: saving it would write the plug-in's defaults over
+// an untaken restore. set and write go by the result, not the state: a
+// plug-in can apply a write after CHANGE_MAX_MS, and slots can move the state
+// meanwhile. raw can't say (it can be a read, like "get"), so the state must
+// have changed with no slot writing since it was sent. While a restore is
+// unconfirmed, a raw change that shows only later waits for the next edit.
+function sentChange(req, result, before, sentAt) {
+  if (req.op === "write") return result.params.some((entry) => entry.ok);
+  if (req.op === "set") return result.params.length > 0;
+
+  const now = readState();
+
+  return (
+    result.sent?.length > 0 &&
+    before != null &&
+    now != null &&
+    now !== before &&
+    slotWriteAt < sentAt
   );
 }
 
 // Every intervalMs, ask done(); once it says yes, save and reply. busy stays
 // up until then.
-function finishWhen(intervalMs, id, result, done) {
+function finishWhen(
+  intervalMs,
+  id,
+  result,
+  done,
+  save = () => finish(id, result),
+) {
   const task = new Task(function () {
     if (!done()) return;
 
     task.cancel();
 
     try {
-      finish(id, result);
+      save();
     } catch (error) {
       reply(id, { success: false, error: String(error?.message ?? error) });
     } finally {
@@ -192,6 +250,10 @@ function pval(index, value, ...display) {
     }
 
     slotEditAt = Date.now();
+    slotEdited = true;
+    markEdited(true);
+
+    return;
   }
 
   // Anything else is an edit in the plug-in's own window.
@@ -261,7 +323,9 @@ const FORMATS = {
 // and some plug-ins are in neither (not scanned, or in Live's custom VST
 // folder). So try the file, then the name, then a plug-in sharing the file
 // ("siblings") with the name as its subname, then the file's full "path".
-function load({ format, file, path, sub, name, siblings, synth }) {
+// A load by path ignores subname, so a shared file gets one of its "ids" with
+// the path instead.
+function load({ format, file, path, sub, name, siblings, ids, synth }) {
   if (!file) throw new Error("load needs file");
 
   const kind = FORMATS[format ?? "VST3"];
@@ -270,10 +334,27 @@ function load({ format, file, path, sub, name, siblings, synth }) {
 
   const label = String(name ?? sub ?? file);
   const picked = !!sub && kind === FORMATS.VST3;
-  const tries = loadTries(kind, { file, path, sub: picked && sub, name, siblings });
+  const tries = loadTries(kind, {
+    file,
+    path,
+    sub: picked && sub,
+    name,
+    siblings,
+    ids,
+  });
 
   state.plugin = null;
   state.names = [];
+  // A load replaces the stored state on purpose, even one that failed: a
+  // pending restore check would restore the old plug-in over it.
+  restoreCheck = null;
+  restoreFailed = false;
+  restoreCheckTask.cancel();
+  restoreSoon.cancel();
+  // Nor may the Set's first restore, if it hasn't run yet, and adoptStored
+  // mustn't take the new plug-in's state as saved before the load saves it.
+  restoreTried = true;
+  storedReplaced = true;
 
   let result = null;
   let problem = null;
@@ -287,6 +368,9 @@ function load({ format, file, path, sub, name, siblings, synth }) {
 
   if (problem) {
     outlet(0, "unplug");
+    // An empty vst~ has nothing to store: with lastSaved null, no save
+    // writes it over the stored state.
+    lastSaved = null;
     state.names = [];
     state.info = {};
     showName(null);
@@ -294,12 +378,17 @@ function load({ format, file, path, sub, name, siblings, synth }) {
   }
 
   state.plugin = label;
+  // Compare the new state with what's stored, not with the last one seen:
+  // after an ignored restore that's the same plug-in's defaults, so a reload
+  // of it would save nothing and leave the old state stored.
+  lastSaved = null;
   nameDevice(label);
   saveName(label, {
     format: Object.keys(FORMATS).find((key) => FORMATS[key] === kind),
     file: used.token,
     path: kind !== FORMATS.AU && path ? String(path) : null,
     sub: used.sub,
+    id: used.id,
   });
   showName(label);
   // A mapping stored before this load was for another plug-in, so there is
@@ -314,8 +403,10 @@ function load({ format, file, path, sub, name, siblings, synth }) {
 // Each try: the message and what it loads, the subname to send after it, and
 // "token", what currentplug then reads after the prefix. A load by path reads
 // as the bare file name ("Serum2.vst3"), which is "leaf". "changed": the
-// subname must move vst~ off the plug-in the first message loaded.
-function loadTries(kind, { file, path, sub, name, siblings }) {
+// subname must move vst~ off the plug-in the first message loaded. "id" goes
+// with the path in place of the subname: `plug <path> <id>` reads back as
+// "<leaf> <id>", and a wrong id loads nothing.
+function loadTries(kind, { file, path, sub, name, siblings, ids }) {
   const message = kind.message;
   const token = String(file);
   const tries = [{ message, target: token, token, sub: sub ? String(sub) : null }];
@@ -335,13 +426,17 @@ function loadTries(kind, { file, path, sub, name, siblings }) {
     });
   }
   if (path) {
-    tries.push({
+    const byPath = {
       message: "plug",
       target: String(path),
       token,
       sub: sub ? String(sub) : null,
       leaf: String(path).replace(/^.*\//, ""),
-    });
+    };
+    const picks = sub ? (ids ?? []) : [];
+
+    for (const id of picks) tries.push({ ...byPath, id: Number(id) });
+    if (picks.length === 0) tries.push(byPath);
   }
 
   return tries;
@@ -350,11 +445,13 @@ function loadTries(kind, { file, path, sub, name, siblings }) {
 function tryLoad(kind, attempt, label, synth) {
   state.info = {};
   outlet(0, "unplug");
-  outlet(0, attempt.message, attempt.target);
+
+  if (attempt.id == null) outlet(0, attempt.message, attempt.target);
+  else outlet(0, attempt.message, attempt.target, attempt.id);
 
   const before = attempt.changed ? info().loaded : null;
 
-  if (attempt.sub) outlet(0, "subname", attempt.sub);
+  if (attempt.sub && attempt.id == null) outlet(0, "subname", attempt.sub);
 
   const result = info();
   const want = { kind, attempt, label, before };
@@ -375,13 +472,15 @@ function loadProblem({ kind, attempt, label, before }, synth, result) {
 
   if (!loaded) return fail(`nothing loaded from "${token}"`);
 
-  const bare = leaf != null && loaded === leaf;
+  // A load by path reads as the bare file name, then the id it was sent with.
+  const withId = attempt.id != null && loaded === `${leaf} ${attempt.id}`;
+  const bare = leaf != null && (loaded === leaf || withId);
 
   if (!bare && !loaded.startsWith(prefix)) {
     return fail(`loaded ${loaded} instead of ${format} "${token}"`);
   }
 
-  const rest = bare ? "" : loaded.slice(prefix.length);
+  const rest = bare ? loaded.slice(leaf.length) : loaded.slice(prefix.length);
 
   if (rest !== "" && !/^ -?\d+$/.test(rest)) {
     return fail(`loaded ${loaded} instead of ${format} "${token}"`);
@@ -416,6 +515,9 @@ function info() {
     plugin: state.plugin ?? storedName() ?? loaded,
     loaded,
     ...(missing && { missing: String(missing) }),
+    // Not loaded yet, which isn't "not installed": until adoptStored the Set's
+    // restore, which loads it, may still be on its way.
+    ...(missing && !adopted && { loading: true }),
     numParams: num(-4),
     numInputs: num(-1),
     numOutputs: num(-2),
@@ -568,6 +670,15 @@ const POLL_MS = 2000;
 let savedAt = 0; // when lastSaved was last written or adopted
 let lastSaved = null; // the state string we last wrote or found stored
 let edited = false;
+// The edit in debounce: when a window change to a param no slot drives, or a
+// knob turn, last came (0: none), and whether a slot's param changed in the
+// window too (slotEditAt says when).
+let editAt = 0;
+let slotEdited = false;
+// Until adoptStored() runs, the Set's restore may not have: a quiet save then
+// would write the plug-in's defaults over the stored state.
+let adopted = false;
+let adopting = false;
 const editTask = new Task(flushEdit);
 const initTask = new Task(adoptStored);
 const pollTask = new Task(pollState);
@@ -581,18 +692,31 @@ pollTask.repeat();
 // hasn't yet), then take what the plug-in reports as saved, so the first poll
 // doesn't write it back. (The two strings can differ in key order even when the
 // state is the same.)
-initTask.schedule(1500);
+// A fallback: a restore the plug-in is seen to hold adopts at once (see
+// confirmRestore). This is for a wrapper with nothing stored or no plug-in.
+// Scheduled by liveready(), ADOPT_MS after the device has loaded.
+const ADOPT_MS = 1500;
 
 function adoptStored() {
+  adopting = true;
+  initTask.cancel();
   watchStored();
-  if (lastSaved == null) restoreStored();
-  if (lastSaved == null && storedState() != null) lastSaved = stateOf();
+  if (lastSaved == null && !restoreTried) restoreStored();
+  // A failed read leaves it null: adoption must still end, or nothing is saved
+  // for the rest of the session. (Nothing is known to make it fail: an empty
+  // vst~ reads as a short state.)
+  if (lastSaved == null && !storedReplaced && storedState() != null) {
+    lastSaved = readState();
+  }
+  adopted = true;
 
   slotsReady = true;
   slotCache = null;
   // Don't push the dials into the plug-in here: a dial is synced only when
   // mapped, so its saved value can be older than the restored state.
   showName(pluginName());
+  // Fill the knobs now: until then the panel shows the patch's blank defaults.
+  readSlots();
 }
 
 function stateOf() {
@@ -606,6 +730,7 @@ function stateOf() {
 // Live restores vststate at load, on a duplicate, and on undo or redo.
 let storedListener = null;
 let nameListener = null;
+let plugListener = null;
 const RESTORE_SETTLE_MS = 3000;
 let restoredAt = 0;
 
@@ -617,13 +742,21 @@ function loadbang() {
 // On Windows vst~ doesn't bring the plug-in back from the stored state after
 // a Set reload, and nowhere can it bring back one loaded by path. So when a
 // restore leaves nothing loaded, load what vstname says and restore again.
-// Never before the restore has had its chance: where vst~ brings the plug-in
-// back itself (macOS), this must do nothing.
+// Never before the restore has had its chance. At a Set open on macOS this
+// runs too: vst~ is still empty when the restore lands (Live 12.4.16).
+// Once per stored state: if the restore after it unloads the plug-in again,
+// loading it once more would only repeat that, several times a second.
 let restoreTried = false;
+let storedReplaced = false; // a load replaced the Set's stored state
+let replugged = false;
+let replugRead = null; // what currentplug read after a load by path and id
 const restoreSoon = new Task(() => restoreStored());
 const replugCheck = new Task(() => {
+  if (!restoreTried || replugged || !replugStored()) return;
+
+  replugged = true;
   // A tick later: a state restored in the tick the plug-in loads is lost.
-  if (restoreTried && replugStored()) restoreSoon.schedule(0);
+  restoreSoon.schedule(0);
 });
 
 // Returns whether it loaded one.
@@ -642,10 +775,21 @@ function replugStored() {
 
   send(kind.message, stored.get("file"));
   if (loadedPlugin() == null && stored.get("path")) {
-    send("plug", stored.get("path"));
+    // A shared file loaded by path is picked by id, not subname. One loaded
+    // by name stored no id, but its state has it.
+    const id = stored.get("id") ?? (stored.get("sub") ? storedId() : null);
+
+    if (id != null) outlet(0, "plug", String(stored.get("path")), Number(id));
+    // Picked by id, so it is the plug-in the name was stored for.
+    replugRead = id == null ? null : loadedPlugin();
+    if (loadedPlugin() == null) send("plug", stored.get("path"));
   }
 
   return loadedPlugin() != null;
+}
+
+function storedId() {
+  return snapshotOf(storedState())?.pluginsaveduniqueid;
 }
 
 function watchStored() {
@@ -659,16 +803,109 @@ function watchStored() {
   nameListener = new MaxobjListener(this.patcher.getnamed("vstname"), () =>
     replugCheck.schedule(0),
   );
+  // vst~ has no "plug-in loaded" message, but its currentplug attribute
+  // changes when one loads, and that calls a listener.
+  plugListener = new MaxobjListener(
+    this.patcher.getnamed("vst"),
+    "currentplug",
+    () => onPlugChange(),
+  );
+}
+
+// A plug-in that loads after the check gave up, when no restore reached a
+// plug-in while it ran, is restored then and checked anew. (Not seen in Live:
+// at a Set open replugCheck loads the plug-in at once.) "due" then "done": once per stored state, so a restore that
+// swaps plug-ins can't loop, and a plug-in that ignored its restore (Nexus 5)
+// isn't restored again when it reloads.
+let lateRestore = null;
+const lateRestoreTask = new Task(() => {
+  if (!restoreFailed || storedReplaced || loadedPlugin() == null) return;
+  // A request is talking to the plug-in: restoring now would undo its write.
+  if (busy > 0) {
+    lateRestoreTask.schedule(RESTORE_SAMPLE_MS);
+
+    return;
+  }
+
+  // Restoring would undo an edit made in the plug-in's window meanwhile.
+  if (edited) return;
+
+  // It may have loaded holding its state.
+  noteStoredHeld(readState());
+  if (!restoreFailed) return;
+
+  post("ppal-plugin-host: the plug-in loaded late; restoring its saved state\n");
+  restoreStored();
+});
+
+// A plug-in loaded while a restore is unconfirmed: restore now, not at the
+// next retry. Once per check: a restore that makes vst~ swap plug-ins would
+// otherwise repeat, several times a second.
+function onPlugChange() {
+  if (loadedPlugin() == null) return;
+  // The name row can have been set before the plug-in loaded.
+  showName(pluginName());
+  if (lateRestore === "due" && restoreFailed && !storedReplaced) {
+    lateRestore = "done";
+    // A tick later, as below.
+    lateRestoreTask.schedule(0);
+  }
+  if (restoreCheck == null || restoreCheck.replugged) return;
+
+  restoreCheck.replugged = true;
+  // A tick later: a state restored in the tick the plug-in loads is lost.
+  restoreSoon.schedule(0);
 }
 
 function onStoredChange() {
-  // Our own write: the plug-in already has it.
-  if (lastSaved != null && storedState() === lastSaved) return;
+  const stored = storedState();
 
-  restoreStored();
+  // Live put a state in vststate (load, duplicate, undo, redo): a check or
+  // failed restore of the state that was there no longer counts.
+  restoreFailed = false;
+  if (restoreCheck != null && restoreCheck.stored !== stored) {
+    restoreCheck = null;
+    restoreCheckTask.cancel();
+  }
+  // Our own write: the plug-in already has it. Not "equals lastSaved": after
+  // an undo the plug-in can hold B while lastSaved is still A, and a redo of A
+  // then went unrestored, so the next edit wrote B over A.
+  const own = ownWrite;
+
+  ownWrite = null;
+  if (own != null && stored === own) return;
+
+  // lastSaved names the state Live just replaced: compare the next save with
+  // the stored one instead, or a request that brings that state back isn't
+  // saved. Not when vststate is now empty (an undo of the first save): with
+  // nothing stored to compare with, the poll would write the state back.
+  if (stored != null) lastSaved = null;
+  replugged = false;
+  lateRestore = null;
+  restoreStored(stored);
 }
 
-function restoreStored() {
+function restoreStored(stored = storedState()) {
+  if (stored == null) return;
+
+  const wanted = forLoaded(stored);
+
+  // The plug-in holds it already: the restore has had its chance.
+  // (And it's saved: a window edit made before adoptStored is then saved
+  // as a change, not adopted.)
+  if (wanted === readState()) {
+    restoreTried = true;
+    confirmRestore(wanted);
+    // No restore ran, so nothing rewrites it: saved even before adoptStored.
+    lastSaved = wanted;
+
+    return;
+  }
+
+  // From now on, even while the restore waits for a restorer: a save in that
+  // tick would write over the state Live just put in vststate.
+  expectRestore(stored);
+
   // Used up this tick: come back when the next one is made.
   if (restorer == null) {
     restoreSoon.schedule(0);
@@ -676,24 +913,283 @@ function restoreStored() {
     return;
   }
 
-  const stored = storedState();
-
-  if (stored == null || stored === readState()) return;
-
   const dict = new Dict();
 
-  dict.parse(stored);
+  dict.parse(wanted);
+  const before = loadedPlugin() == null ? null : readState();
+
   // Up, so the plug-in's echoes of the restore don't count as edits: saving
   // them would add an undo step and drop the redo.
   busy++;
   try {
     restoreInto(dict.name);
+    // Not into an empty vst~: replugCheck loads the plug-in and restores again.
+    if (restoreCheck != null && loadedPlugin() != null) {
+      restoreCheck.ran = true;
+      restoreCheck.before = before;
+    }
+    // Most plug-ins take the state in the call. Check now, before slots, an
+    // edit or Vital's own rewrite can change it.
+    const held = readState();
+
+    if (restoreCheck != null && holdsStored(held, restoreCheck)) {
+      confirmRestore(held);
+    }
   } finally {
     busy--;
     restoredAt = Date.now();
     restoreTried = true;
     replugCheck.schedule(0);
   }
+}
+
+// A plug-in can ignore a restore (too early in a Set load, or it just does)
+// and keep its defaults. The next save would then write those defaults over
+// the stored state for good. So for RESTORE_SETTLE_MS after a restore, check
+// that the plug-in's blob reaches the stored one; if it never does, restore
+// again (RESTORE_TRIES in all), then keep the stored state: no automatic save
+// writes over it until the plug-in is seen holding it after all, Live restores
+// again (reopen, duplicate, undo, redo), a plug-in is loaded, or an edit is
+// saved (see isEdit).
+// Two tests that look right and aren't:
+// - "the blob moved off its defaults": the plug-in's echo of the restore or a
+//   settle-window edit moves it too, so an ignored restore would pass.
+// - "pluginsaveduniqueid matches": it names the plug-in, not its state, so the
+//   defaults match too (and the same id after an edit blocked every save).
+// The blob is sampled from 50 ms, doubling, not read once: Vital rewrites its
+// blob about a second after a restore, so it matches only early.
+// Each try waits twice as long as the last (3, 6, then 12 s), for a big Set
+// that keeps Live busy while it loads, and samples at least 3 times however
+// late its Tasks run.
+const RESTORE_TRIES = 3;
+// A plug-in can ignore a restore made just after it loads (Pianoteq 9, one
+// load in two), and its state then reads as it did before the restore. That
+// is retried sooner and apart from RESTORE_TRIES: after 250, 500 and 1000 ms.
+const RESTORE_FAST_TRIES = 3;
+const RESTORE_FAST_MS = 250;
+const RESTORE_SAMPLE_MS = 50;
+const RESTORE_MIN_SAMPLES = 3;
+const RESTORE_PENDING =
+  "not saved: the plug-in hasn't taken its saved state yet, so that state is " +
+  "kept. Try again in a few seconds.";
+// {stored, blob, tries, ran, started, wait, samples, touched}: a restore not
+// confirmed yet. ran: the restore reached a loaded plug-in (it can wait a tick
+// for a restorer or for replugCheck). touched: a window edit that wasn't
+// saved changed the plug-in meanwhile, so a retry would undo it.
+let restoreCheck = null;
+let restoreFailed = false;
+let ownWrite = null; // the state this script last wrote to vststate
+const restoreCheckTask = new Task(checkRestore);
+
+function expectRestore(stored) {
+  // A retry keeps its check.
+  if (restoreCheck?.stored !== stored) {
+    restoreCheck = {
+      stored,
+      blob: snapshotOf(stored)?.blob ?? null,
+      tries: 1,
+      fast: 0,
+      before: null,
+      ran: false,
+      touched: false,
+    };
+  }
+
+  restoreFailed = false;
+  sampleRestore(restoreCheck);
+}
+
+function sampleRestore(check) {
+  check.started = Date.now();
+  check.wait = RESTORE_SAMPLE_MS;
+  check.samples = 0;
+  restoreCheckTask.cancel();
+  restoreCheckTask.schedule(RESTORE_SAMPLE_MS);
+}
+
+function checkRestore() {
+  const check = restoreCheck;
+
+  if (check == null) return;
+
+  const now = readState();
+
+  if (holdsStored(now, check)) {
+    confirmRestore(now);
+
+    return;
+  }
+
+  // Unchanged since before the restore: the plug-in ignored it.
+  const ignored =
+    check.fast < RESTORE_FAST_TRIES &&
+    check.before != null &&
+    now === check.before;
+  const span = ignored
+    ? RESTORE_FAST_MS * 2 ** check.fast
+    : RESTORE_SETTLE_MS * 2 ** (check.tries - 1);
+  const left = span - (Date.now() - check.started);
+
+  check.samples++;
+  if (left > 0 || check.samples < RESTORE_MIN_SAMPLES) {
+    check.wait = Math.max(RESTORE_SAMPLE_MS, Math.min(check.wait * 2, left));
+    restoreCheckTask.schedule(check.wait);
+
+    return;
+  }
+
+  // A request is talking to the plug-in: restoring now would undo its write.
+  if (busy > 0) {
+    restoreCheckTask.schedule(RESTORE_SAMPLE_MS);
+
+    return;
+  }
+
+  // Restoring again would undo an edit made in the plug-in's window meanwhile,
+  // even one still in its debounce, or what slots wrote. (A request's change
+  // ends the check.)
+  const touched = check.touched || edited || slotWriteAt > check.started;
+
+  if ((ignored || check.tries < RESTORE_TRIES) && !touched) {
+    post(
+      `ppal-plugin-host: restore ignored, retrying (${restoreSummary(check.stored, now)})\n`,
+    );
+    if (ignored) check.fast++;
+    else check.tries++;
+    // Here too, in case the retry finds nothing to restore.
+    sampleRestore(check);
+    restoreStored();
+
+    return;
+  }
+
+  restoreCheck = null;
+  restoreFailed = true;
+  if (!check.ran) lateRestore ??= "due";
+  // What the plug-in holds, so a late restore shows as a change. Not with an
+  // edit in its debounce: the flush would find nothing changed and drop it.
+  if (now != null && !edited) lastSaved = now;
+  const what =
+    loadedPlugin() == null
+      ? "the plug-in isn't loaded, so it can't take its saved state"
+      : `${pluginName() ?? "the plug-in"} may have ignored its saved state`;
+
+  post(
+    `ppal-plugin-host: ${what} (${restoreSummary(check.stored, now)}). ` +
+      "Keeping it until the next edit, which is saved over it.\n",
+  );
+}
+
+// Confirm a pending restore, or clear a failed one, when the plug-in holds
+// the stored state.
+function noteStoredHeld(json) {
+  if (restoreCheck != null && holdsStored(json, restoreCheck)) {
+    confirmRestore(json);
+  }
+  if (restoreFailed && holdsStoredState(json, storedState())) {
+    restoreFailed = false;
+    lastSaved = json;
+  }
+}
+
+// The plug-in holds its stored state, so the restore took and what it holds
+// is saved. Left as it was, lastSaved could name a state polled meanwhile, and
+// a change back to that one would answer success unsaved.
+// Not before adoptStored: some plug-ins (Avenger) rewrite their state a moment
+// after a restore, and adoptStored must take that as saved, or the first poll
+// writes it (an undo step on every Set load).
+function confirmRestore(held) {
+  restoreCheck = null;
+  restoreCheckTask.cancel();
+  restoreSoon.cancel();
+  if (adopted) lastSaved = held;
+  // The Set's restore has landed, so there is nothing left to wait for. A
+  // tick later: this can run inside the restore.
+  else if (!adopting) initTask.schedule(0);
+}
+
+function holdsStoredState(json, stored) {
+  return (
+    stored != null && holdsStored(json, { stored, blob: snapshotOf(stored)?.blob })
+  );
+}
+
+// Whether a state is the stored one, whatever its key order. A VST2 without
+// a chunk has no blob, only its param values: compare the whole snapshot.
+function holdsStored(json, { stored, blob }) {
+  if (json == null) return false;
+  if (json === stored) return true;
+
+  const now = snapshotOf(json);
+
+  if (blob != null) return now?.blob === blob;
+
+  const want = snapshotOf(stored);
+
+  return now != null && want != null && unnamed(now) === unnamed(want);
+}
+
+// Not pluginname: forLoaded() restores a state under the name vst~ has for
+// the plug-in now, which can differ from the stored one.
+function unnamed(snapshot) {
+  return canonical({ ...snapshot, pluginname: null });
+}
+
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value == null || typeof value !== "object") return JSON.stringify(value);
+
+  const keys = Object.keys(value).sort();
+  const entries = keys.map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`);
+
+  return `{${entries.join(",")}}`;
+}
+
+function snapshotOf(json) {
+  try {
+    return JSON.parse(json).snapshot ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function restoreSummary(stored, current) {
+  const describe = (json) => {
+    const snapshot = json == null ? null : snapshotOf(json);
+
+    return `id ${snapshot?.pluginsaveduniqueid}, ${snapshot?.blob?.length} chars`;
+  };
+
+  return `stored ${describe(stored)}; plug-in ${describe(current)}`;
+}
+
+// vst~ loads the plug-in a state names before it takes the state, and when it
+// can't, it unloads the one it has. It can't when the plug-in was loaded by
+// path, or when Max's record of it has changed since the save (Max rewrites
+// them when Live's custom VST3 folder is on). So a state for the plug-in that
+// is loaded is given the names vst~ has for it now.
+function forLoaded(stored) {
+  const current = loadedPlugin() == null ? null : readState();
+
+  if (current == null) return stored;
+
+  const now = JSON.parse(current);
+  const wanted = JSON.parse(stored);
+  const idNow = now.snapshot?.pluginsaveduniqueid;
+
+  // Not the same plug-in: the bare path of a shared file loads its first.
+  if (idNow == null || idNow !== wanted.snapshot?.pluginsaveduniqueid) {
+    return stored;
+  }
+
+  wanted.origin = now.origin;
+  wanted.snapshot.pluginname = now.snapshot.pluginname;
+
+  const dict = new Dict();
+
+  dict.parse(JSON.stringify(wanted));
+
+  return dict.stringify();
 }
 
 // vst~ only takes a state from a pattr bound to it, and a pattr left bound
@@ -770,17 +1266,93 @@ function storedForm(json) {
 // message or null; never throws. However it ends (saved, adopted, nothing to
 // save, or failed) the pending edit is cleared, so polling resumes: after a
 // failure the next poll retries.
-function saveState(why) {
+function saveState(why, changed = false) {
   const previous = lastSaved;
+  // Read at most once a call: a big plug-in's state is megabytes to rebuild.
+  let stored;
+  const storedOnce = () => (stored === undefined ? (stored = storedState()) : stored);
 
   try {
     // A wrapper with no plug-in has nothing to store; don't write an empty one.
     if (lastSaved == null && !loadedPlugin()) return settled();
+    if (!adopted && (why === "poll" || why === "edit")) return settled();
+
+    // A request before the Set's restore has run (Live can restore vststate
+    // before the listener is up) would write the plug-in's defaults over it.
+    if (!adopted && !restoreTried && storedOnce() != null) {
+      settled();
+
+      return RESTORE_PENDING;
+    }
 
     const current = stateOf();
 
-    if (lastSaved == null) lastSaved = storedState();
-    if (current === lastSaved) return settled();
+    // A plug-in that ignored its restore took it after all. Taking it changes
+    // what the plug-in holds, so an unchanged state skips the stored one,
+    // which can be megabytes to parse every poll. Before lastSaved is filled
+    // from the stored state below, which would hide that it was taken.
+    if (
+      restoreFailed &&
+      current !== lastSaved &&
+      holdsStoredState(current, storedOnce())
+    ) {
+      restoreFailed = false;
+      lastSaved = current;
+    }
+    if (lastSaved == null) lastSaved = storedOnce();
+    // Before the early return below, or a save that finds nothing changed
+    // leaves a restore the plug-in took late unconfirmed.
+    if (restoreCheck != null && holdsStored(current, restoreCheck)) {
+      confirmRestore(current);
+    }
+    // A request that sent a change saves even with nothing changed since
+    // lastSaved: after an undo emptied vststate (nothing holds the state), and
+    // while the stored state is kept (a poll can have taken it as seen
+    // without saving it).
+    const kept =
+      changed &&
+      (storedOnce() == null || restoreCheck != null || restoreFailed);
+    // A slot's param changed just before Live reported playing, then slots
+    // wrote: playback started, and Live sent the slots' first values before
+    // saying so. Other params moving in that debounce are the plug-in's own
+    // (linked params), not an edit: saving them would add an undo step to
+    // every start. Without the playing and time checks, a stopped preset
+    // change that moves one slot's param and matches another's dial looked
+    // the same, and was lost. On a stop inside the debounce Live no longer
+    // plays, so only a debounce holding nothing but slots' params counts.
+    const playbackStart =
+      slotEdited &&
+      slotEditAt >= startedAt - PLAY_LEAD_MS &&
+      slotWriteAt >= slotEditAt &&
+      ((why === "edit" && playing) || (why === "stop" && editAt === 0));
+    // Before the early return: a plug-in can report a window edit's param
+    // change before its state shows it, and the poll that then sees it must
+    // be free to save it. An edit that ends the check saves even a state a
+    // poll took as seen.
+    const ended =
+      !playbackStart && isEdit(why, changed) && endUnconfirmedRestore();
+
+    if (current === lastSaved && !kept && !ended) {
+      // Saved as of now: slot writes before this no longer explain a change.
+      savedAt = Date.now();
+
+      return settled();
+    }
+
+    const settling = Date.now() - restoredAt < RESTORE_SETTLE_MS;
+    // Don't write over a stored state the plug-in hasn't taken (see
+    // expectRestore). A quiet change is taken as saved, like the settle window
+    // below.
+    if (restoreCheck != null) {
+      // A window edit still in its debounce counts too: settled() drops it.
+      if (why === "edit" || why === "stop" || edited) {
+        restoreCheck.touched = true;
+      }
+      if (why === "poll" || why === "edit") lastSaved = current;
+      settled();
+
+      return changed ? RESTORE_PENDING : null;
+    }
 
     // Slots wrote since the last save and nothing else changed the plug-in, or
     // a restore is settling (Vital changes its state on its own about a second
@@ -788,15 +1360,11 @@ function saveState(why) {
     // take the new state as saved without writing it, so neither adds an undo
     // step (which would also drop a redo) or overwrites the restored state.
     // (A program change or plug-in-window edit made meanwhile is missed too.)
-    const settling = Date.now() - restoredAt < RESTORE_SETTLE_MS;
     const quiet = why === "poll" || why === "edit";
-    // A stopped change to a slot's param, then slot writes: playback started.
-    const playbackStart =
-      why === "edit" && slotEditAt > savedAt && slotWriteAt >= slotEditAt;
 
     if (
-      quiet &&
-      ((why === "poll" && slotWriteAt > savedAt) || playbackStart || settling)
+      playbackStart ||
+      (quiet && ((why === "poll" && slotWriteAt > savedAt) || settling))
     ) {
       lastSaved = current;
       savedAt = Date.now();
@@ -806,7 +1374,13 @@ function saveState(why) {
 
     // Live restored an older or newer stored state (undo, redo): the blob
     // already holds it, and writing again would drop the redo.
-    if (current === storedState()) {
+    if (current === storedOnce() || holdsStoredState(current, storedOnce())) {
+      lastSaved = current;
+
+      return settled();
+    }
+    if (restoreFailed) {
+      // Taken as seen, so the poll doesn't compare it again every 2 s.
       lastSaved = current;
 
       return settled();
@@ -816,6 +1390,9 @@ function saveState(why) {
 
     dict.parse(storedForm(current));
     lastSaved = current;
+    ownWrite = current;
+    // What's stored is ours now: no first restore to wait for.
+    restoreTried = true;
     this.patcher.getnamed("vststate").message("dictionary", dict.name);
     savedAt = Date.now();
 
@@ -823,22 +1400,65 @@ function saveState(why) {
   } catch (error) {
     // Forget the failed state so the next poll sees it as changed and retries.
     lastSaved = previous;
-    edited = false;
-    editTask.cancel();
+    settled();
     post(`ppal-plugin-host: could not save state: ${error}\n`);
 
     return `could not save the plug-in state: ${error?.message ?? error}`;
   }
 }
 
+// An edit is saved even over a stored state the plug-in may not have taken: a
+// plug-in whose state shows a change late (Massive X) looks just like one that
+// ignored its restore, and every edit to it was lost. Only automatic saves
+// keep the stored state. An edit is a request that sent the plug-in a change
+// (see sentChange), or a window edit whose last change came after the settle
+// window. Not its flush time: an echo of the restore late in the window
+// flushes after it. A slot's param counts only if no slot wrote after it:
+// otherwise it was the first value of playback starting.
+function isEdit(why, changed) {
+  if (changed) return true;
+  if (!edited) {
+    return (
+      (why === "edit" || why === "stop") &&
+      Date.now() - restoredAt >= RESTORE_SETTLE_MS
+    );
+  }
+
+  const slot = slotEdited && slotWriteAt < slotEditAt ? slotEditAt : 0;
+
+  return Math.max(editAt, slot) - restoredAt >= RESTORE_SETTLE_MS;
+}
+
+// Not before the restore has reached the plug-in (it can wait a tick for a
+// restorer, or for replugCheck to load the plug-in): the edit would be saved
+// over what Live just restored. Returns whether it ended one.
+function endUnconfirmedRestore() {
+  if (!(restoreCheck?.ran || restoreFailed)) return false;
+
+  post("ppal-plugin-host: saving an edit over an unconfirmed restore\n");
+  restoreCheck = null;
+  restoreCheckTask.cancel();
+  restoreSoon.cancel();
+  restoreFailed = false;
+
+  return true;
+}
+
 function settled() {
   edited = false;
+  editAt = 0;
   editTask.cancel();
+  // Spent: a stopped slot change counts only for the save right after it.
+  // Left set, a later edit in the same playback looked like playback starting.
+  slotEdited = false;
+  slotEditAt = 0;
 
   return null;
 }
 
-function markEdited() {
+// slot: a change to a param a slot drives, timed by slotEditAt instead.
+function markEdited(slot = false) {
+  if (!slot) editAt = Date.now();
   edited = true;
   editTask.cancel();
   editTask.schedule(EDIT_DEBOUNCE_MS);
@@ -866,34 +1486,70 @@ function onTransport(args) {
   const wasPlaying = playing;
 
   playing = Number(args[1]) === 1;
+  if (!wasPlaying && playing) startedAt = Date.now();
   if (wasPlaying && !playing) stoppedAt = Date.now();
   if (wasPlaying && !playing && edited) saveState("stop");
 }
 
-// Live's transport. Observed after load: LiveAPI isn't usable before then.
-const watchTask = new Task(function () {
+// --- Live's API ---
+// LiveAPI isn't usable when the script loads, and a call made too early
+// doesn't throw: ids read as nothing, and an observer made then never fires.
+// A timer can't wait it out. When a slow load holds the thread, every timer
+// set at load fires at once, before the API is up. So live.thisdevice says
+// when: its bang arrives here through a prepend.
+let liveReady = false;
+
+function liveready() {
+  if (liveReady) return;
+
+  liveReady = true;
+  liveReadyCheck.cancel();
+  watchTransport();
+  watchDeviceName();
+  if (!adopted && !adopting) initTask.schedule(ADOPT_MS);
+}
+
+// In case the bang never comes (the script reloaded alone, after an edit
+// inside Max): without adoption nothing is saved for the rest of the session.
+const LIVE_READY_CHECK_MS = 5000;
+const LIVE_READY_RETRY_MS = 1000;
+const liveReadyCheck = new Task(function () {
+  if (liveReady) return;
+
+  if (liveApiUp()) liveready();
+  else liveReadyCheck.schedule(LIVE_READY_RETRY_MS);
+});
+
+liveReadyCheck.schedule(LIVE_READY_CHECK_MS);
+
+function liveApiUp() {
+  try {
+    return Number(new LiveAPI("this_device").id) > 0;
+  } catch {
+    return false;
+  }
+}
+
+// Live's transport.
+function watchTransport() {
   try {
     transport = new LiveAPI(onTransport, "live_set");
     transport.property = "is_playing";
   } catch (error) {
     post(`ppal-plugin-host: could not watch playback: ${error}\n`);
   }
-});
-
-watchTask.schedule(1000);
+}
 
 // The Live device's name. The user can rename it at any time, which shows or
-// hides the panel's name row. Like the transport, observed after load.
-const nameWatchTask = new Task(function () {
+// hides the panel's name row.
+function watchDeviceName() {
   try {
     nameWatcher = new LiveAPI(onDeviceName, "this_device");
     nameWatcher.property = "name";
   } catch (error) {
     post(`ppal-plugin-host: could not watch the device name: ${error}\n`);
   }
-});
-
-nameWatchTask.schedule(1000);
+}
 
 // --- Automation slots ---
 // SLOT_COUNT live.dials are the parameters Live can automate. Each can drive
@@ -910,6 +1566,10 @@ let slotWriteAt = 0; // when a slot last wrote to vst~
 const routed = {}; // slot -> what its prepend sends: a param index or "ignore"
 const slotOfIndex = new Map(); // param index -> the slot that drives it
 let stoppedAt = 0; // when Live's transport last stopped
+let startedAt = 0; // when Live's transport last started
+// Live sends a slot's first value up to about 20 ms before it reports playing
+// (1-3 ms measured on Live 12.4).
+const PLAY_LEAD_MS = 50;
 let slotEditAt = 0; // when a slot's param last changed while stopped
 
 // Each dial reaches vst~ through its "slotprep<n>" prepend and one shared
@@ -1088,12 +1748,31 @@ function saveSlots(map) {
 // to Hidden, which Live neither automates nor gives undo steps. A knob shows its
 // param as the plug-in reports it (vst~'s echo), whatever moved it. Turning one
 // moves its slot's dial, which drives the plug-in and is what Live automates.
-// An unmapped slot's knob is inactive and reads 0.
+// An unmapped slot's knob is inactive, ignores the mouse and reads 0.
 const KNOB_COUNT = 16;
 // Echoes trail a drag by up to one speedlim interval; showing them would pull
 // the knob back under the mouse.
 const DRAG_HOLD_MS = 150;
-const NAME_CHARS = 16; // about two lines under a knob
+// A name gets two lines under its knob. Max doesn't clip a third: it draws it
+// over the row below. So a longer name is cut, which takes knowing how Max
+// wraps it: from these widths (Ableton Sans Medium, ASCII 32-126, in
+// hundredths of an em) at the label's font size.
+const CHAR_EM = [
+  23, 31, 46, 59, 59, 84, 72, 25, 40, 40, 45, 59, 31, 41, 30, 47, 59, 59, 59,
+  59, 59, 59, 59, 59, 59, 59, 30, 32, 60, 59, 59, 48, 92, 65, 61, 68, 68, 57,
+  55, 71, 70, 28, 54, 64, 50, 85, 72, 73, 60, 73, 64, 57, 59, 69, 65, 97, 63,
+  61, 60, 38, 47, 37, 59, 60, 60, 53, 58, 52, 57, 53, 38, 56, 56, 24, 24, 51,
+  24, 81, 56, 55, 58, 58, 40, 45, 40, 55, 50, 72, 48, 49, 46, 44, 40, 40, 60,
+];
+const NAME_FONT_PT = 9;
+// A knob cell's width (CELL_WIDTH in plugin-host-panel.ts) less the label's
+// 8 pt of padding, and 1 pt more because the widths leave out kerning.
+const NAME_LINE_PT = 47;
+// A knob's Info View text. Unmapped, it is KNOB_HELP in plugin-host-panel.ts.
+// Mapped, it gives the param's whole name, since the one under the knob may be
+// cut.
+const KNOB_HELP = "Shows and sets the plug-in parameter this slot automates.";
+const UNMAPPED_HELP = `${KNOB_HELP} Inactive until Producer Pal assigns a parameter to the slot.`;
 let knobPage = 0;
 let knobsShown = null; // the page and mapping the knobs last showed
 const turnedAt = {}; // knob -> when the user last turned it
@@ -1140,20 +1819,110 @@ function showKnobs(map) {
     const knobBox = this.patcher.getnamed(`knob${i}`);
 
     this.patcher.getnamed(`knoblabel${i}`)?.message("set", dialName(n));
-    this.patcher.getnamed(`knobname${i}`)?.message("set", knobName(entry));
+    const nameBox = this.patcher.getnamed(`knobname${i}`);
+
+    nameRects[i] ??= nameBox?.getattr("presentation_rect");
+    nameBox?.message("set", knobName(entry));
     // Set the value first: making a knob active sends what it holds.
     const value = entry ? shownValue(n, entry.index) : 0;
 
     knobIndex[i] = entry ? Number(entry.index) : undefined;
     setKnob(i, value);
     knobBox?.message("active", entry ? 1 : 0);
+    // "active 0" only greys a knob out: it still turns, and sends nothing, so
+    // it can't be turned back. With the mouse ignored, the box behind the knob
+    // gets the hover, and shows the same Info View text.
+    knobBox?.message("ignoreclick", entry ? 0 : 1);
+
+    const help = entry
+      ? `${KNOB_HELP}\n\nMapped to: ${entry.name}`
+      : UNMAPPED_HELP;
+
+    knobBox?.message("annotation", help);
+    this.patcher.getnamed(`knobhelp${i}`)?.message("annotation", help);
+  }
+
+}
+
+// A name set before the panel is first drawn (a Set opened with the device off
+// screen) makes live.comment resize itself to the text on one line, some time
+// after the set, and it stays that way: the name runs over its neighbours.
+// Putting the width back right after the set doesn't hold, so it is checked
+// for as long as the device lives.
+const NAME_FIT_MS = 1000;
+const nameRects = {}; // each name box's place in the panel, as built
+const nameFitTask = new Task(fitNames);
+
+nameFitTask.interval = NAME_FIT_MS;
+nameFitTask.repeat();
+
+function fitNames() {
+  for (let i = 1; i <= KNOB_COUNT; i++) {
+    const box = this.patcher.getnamed(`knobname${i}`);
+    const rect = nameRects[i];
+
+    if (box == null || rect == null) continue;
+
+    // The width only: Max picks the height once the text wraps.
+    if (box.getattr("presentation_rect")?.[2] !== rect[2]) {
+      box.message("presentation_rect", ...rect);
+    }
   }
 }
 
 function knobName(entry) {
   const name = entry?.name ?? "—";
 
-  return name.length > NAME_CHARS ? `${name.slice(0, NAME_CHARS - 1)}…` : name;
+  if (nameLines(name) <= 2) return name;
+
+  for (let end = name.length - 1; end > 0; end--) {
+    const cut = `${name.slice(0, end).trimEnd()}…`;
+
+    if (nameLines(cut) <= 2) return cut;
+  }
+
+  return "…";
+}
+
+// How many lines Max wraps a name into. It breaks at spaces only, and a word
+// wider than a line wherever the line fills.
+function nameLines(name) {
+  let lines = 1;
+  let used = 0;
+
+  for (const word of name.split(" ")) {
+    const space = used > 0 ? textWidth(" ") : 0;
+
+    if (used + space + textWidth(word) <= NAME_LINE_PT) {
+      used += space + textWidth(word);
+      continue;
+    }
+
+    if (used > 0) {
+      lines++;
+      used = 0;
+    }
+
+    for (const char of word) {
+      if (used + textWidth(char) > NAME_LINE_PT) {
+        lines++;
+        used = 0;
+      }
+
+      used += textWidth(char);
+    }
+  }
+
+  return lines;
+}
+
+// Anything outside the table counts as a full em, wider than nearly all of it.
+function textWidth(text) {
+  let em = 0;
+
+  for (const char of text) em += CHAR_EM[char.charCodeAt(0) - 32] ?? 100;
+
+  return (em * NAME_FONT_PT) / 100;
 }
 
 // What a slot's knob shows: the param as the plug-in reports it, or the slot's
@@ -1526,6 +2295,8 @@ function onDeviceName(args) {
 }
 
 function deviceName() {
+  if (!liveReady) return null;
+
   try {
     return String(new LiveAPI("this_device").get("name")[0]);
   } catch {
@@ -1541,7 +2312,7 @@ function pluginName() {
 // After a reload, vst~ knows only the file, so the name loaded with it is
 // saved with the Set. The device name can't hold it: it may be renamed.
 // "format", "path" and "sub" are what replugStored() loads it again with.
-function saveName(name, { format, file, path, sub }) {
+function saveName(name, { format, file, path, sub, id }) {
   try {
     const dict = new Dict();
 
@@ -1550,18 +2321,23 @@ function saveName(name, { format, file, path, sub }) {
     dict.set("format", format);
     if (path) dict.set("path", path);
     if (sub) dict.set("sub", sub);
+    if (id != null) dict.set("id", id);
     this.patcher.getnamed("vstname").message("dictionary", dict.name);
   } catch (error) {
     post(`ppal-plugin-host: could not save the plug-in name: ${error}\n`);
   }
 }
 
-// Trusted only for the file it was saved with.
+// Trusted only for the file it was saved with, or the plug-in replugStored()
+// picked by id.
 function storedName() {
   const stored = storedNameDict();
   const name = stored?.get("name");
+  const known =
+    stored?.get("file") === loadedFile() ||
+    (replugRead != null && replugRead === loadedPlugin());
 
-  return name && stored.get("file") === loadedFile() ? String(name) : null;
+  return name && known ? String(name) : null;
 }
 
 function storedNameDict() {
@@ -1599,13 +2375,15 @@ function showName(name) {
 // "<prefix><file> <id>", and the id can be missing right after a load. So
 // "Pro-Q 4" with no id reads like file "Pro-Q" with id 4: when the file this
 // device loaded fits either reading, it wins. A plug-in loaded by path reads
-// as its bare file name ("Serum2.vst3").
+// as its bare file name ("Serum2.vst3"), then the id it was picked by, if any.
 function loadedFile() {
   const plug = loadedPlugin();
   const match = /^C74_\w+:\/(.*?)( -?\d+)?$/.exec(plug ?? "");
 
   if (match == null) {
-    return plug == null ? null : plug.replace(/\.(vst3|vst|dll)$/i, "");
+    return plug == null
+      ? null
+      : plug.replace(/\.(vst3|vst|dll)( -?\d+)?$/i, "");
   }
 
   const known = storedNameDict()?.get("file");

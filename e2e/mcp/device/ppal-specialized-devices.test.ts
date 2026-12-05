@@ -30,6 +30,7 @@ import {
   trackIndexFromPath,
 } from "../mcp-test-helpers";
 import { callForParamError } from "./helpers/device-param-test-helpers.ts";
+import { SAMPLE_FILE_REPORTED } from "../e2e-test-set.ts";
 
 interface PseudoParam {
   id?: string;
@@ -701,7 +702,9 @@ describe("specialized devices: Simpler", () => {
     // never landed — which means Live has to report the path it was handed.
     const params = await writeSample(id, SAMPLE_FILE);
 
-    expect(params).toStrictEqual([{ name: "sample", value: SAMPLE_FILE }]);
+    expect(params).toStrictEqual([
+      { name: "sample", value: SAMPLE_FILE_REPORTED },
+    ]);
   });
 
   it('include: ["*"] emits both the top-level sample field and the sample param entry', async () => {

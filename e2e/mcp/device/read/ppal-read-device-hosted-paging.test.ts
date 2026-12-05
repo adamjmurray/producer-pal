@@ -16,10 +16,10 @@
  * Run with: npm run e2e:mcp -- device/read/ppal-read-device-hosted-paging
  */
 import { describe, expect, it } from "vitest";
+import { hasVst3 } from "#evals/scenarios/run-env/has-vst3.ts";
 import { setupMcpTestContext } from "../../mcp-test-helpers";
 import {
   type HostedDevice,
-  hasVst3,
   hostedPluginHelpers,
 } from "../helpers/hosted-plugin-test-helpers";
 import {

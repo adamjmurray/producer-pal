@@ -42,7 +42,7 @@ program
   .showHelpAfterError(true)
   .option(
     "-m, --model [model]",
-    "Model as provider/model (e.g., google/gemini-4-argon). The provider can be omitted for claude-*, gpt-* and gemini-* models (e.g., claude-sonnet-5-5)",
+    "Model as provider/model (e.g., google/gemini-4-neon). The provider can be omitted for claude-*, gpt-* and gemini-* models (e.g., claude-sonnet-5-5)",
   )
   .option(
     "--list-models [provider]",

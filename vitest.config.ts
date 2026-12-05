@@ -47,8 +47,11 @@ export default defineConfig({
     ],
     setupFiles: ["src/test/test-setup.ts"],
     // Windows file I/O is slow enough under a full parallel run that tests
-    // touching many files pass 5s
-    ...(process.platform === "win32" && { testTimeout: 30_000 }),
+    // and hooks touching many files pass their 5s and 10s defaults
+    ...(process.platform === "win32" && {
+      testTimeout: 30_000,
+      hookTimeout: 30_000,
+    }),
     clearMocks: true,
     restoreMocks: true,
     execArgv,

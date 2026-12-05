@@ -49,6 +49,20 @@ Deleting the arrangement copy afterwards leaves the lane as written.
 Warped audio clips behave like MIDI clips. An unwarped audio clip writes nothing
 to the lane, matching its envelopes never playing.
 
+**Lock Envelopes.** With Options > Lock Envelopes on, the copy places the clip
+and writes nothing to the lane, without an error (Live 12.4.16). Nothing in the
+Python or Max API reads the setting. What does show it: right after a copy that
+wrote a lane, the parameter's `automation_state` reads 1 in the same tick; with
+the lock on it stays 0. `ppal-update-clip` `envelopes` and `ppal-duplicate`
+check that after copying (`check-lane-written.ts`). A parameter that already had
+a lane reads 1 either way, so that case can't be told apart.
+
+The setting is Live's, not the Set's: the saved `.als` is the same with it on or
+off, toggling it doesn't mark the Set changed, and it survives a restart. It is
+a `LockEnvelope` entry in Live's binary `Preferences.cfg`, which was rewritten
+when a Set was saved (not checked: whether the toggle alone writes it). The Lock
+Envelopes button is also in Live's accessibility tree on macOS.
+
 **Other lengths.** A copy at the clip's own length does the above. At any other
 `arrangementLength`, `ppal-duplicate` writes the lane itself, by stamping (see
 [arrangement-operations/core-techniques.md](arrangement-operations/core-techniques.md#stamping-a-session-clips-automation)):

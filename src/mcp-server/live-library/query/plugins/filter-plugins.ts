@@ -4,10 +4,13 @@
 // SPDX-License-Identifier: MIT
 
 import { type ListPluginsArgs, type PluginItem } from "../../library-types.ts";
+import { spacelessName } from "./same-plugin-name.ts";
 
 /**
  * Apply the list-plugins filters (name/vendor substring, format, category,
- * subcategory). Substring matches are case-insensitive.
+ * subcategory). Substring matches are case-insensitive. A query that no name
+ * passing the vendor and format filters contains is matched again ignoring
+ * spaces, so "Valhalla Supermassive" finds "ValhallaSupermassive".
  *
  * A plug-in with no category or subcategories (not in Live's DB) can't match a
  * category or subcategory filter. It is left out, and counted when nothing else
@@ -22,7 +25,18 @@ export function filterPlugins(
   plugins: PluginItem[],
   args: ListPluginsArgs,
 ): { matches: PluginItem[]; unknownCategoryLeftOut: number } {
-  const candidates = plugins.filter((item) => matchesBasicFilters(item, args));
+  const { query } = args;
+  const inScope = plugins.filter((item) => matchesVendorAndFormat(item, args));
+  const typed = query
+    ? inScope.filter((item) => includesIgnoreCase(item.name, query))
+    : inScope;
+  // A query of only spaces would match every name once they are ignored.
+  const candidates =
+    typed.length > 0 || !query || spacelessName(query) === ""
+      ? typed
+      : inScope.filter((item) =>
+          includesIgnoreCase(spacelessName(item.name), spacelessName(query)),
+        );
   const matches = candidates.filter((item) => matchesKindFilters(item, args));
   const unknownCategoryLeftOut = candidates.filter(
     (item) =>
@@ -37,13 +51,12 @@ export function filterPlugins(
 /**
  * @param item - Candidate plug-in
  * @param args - Filter parameters
- * @returns true if the item passes the name, vendor and format filters
+ * @returns true if the item passes the vendor and format filters
  */
-function matchesBasicFilters(item: PluginItem, args: ListPluginsArgs): boolean {
-  if (args.query && !includesIgnoreCase(item.name, args.query)) {
-    return false;
-  }
-
+function matchesVendorAndFormat(
+  item: PluginItem,
+  args: ListPluginsArgs,
+): boolean {
   if (args.vendor && !includesIgnoreCase(item.vendor ?? "", args.vendor)) {
     return false;
   }

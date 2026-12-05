@@ -12,6 +12,7 @@ import {
   type BrowserItem,
   type BrowserItemResolution,
 } from "#src/tools/device/create/helpers/remote-script-contract.ts";
+import { spacelessName } from "../../../live-library/query/plugins/same-plugin-name.ts";
 import { pathSegment } from "../../../live-library/reconstruct-path.ts";
 import {
   type RemoteScriptReply,
@@ -52,7 +53,8 @@ export const PRESET_FILE = /\.(?:adv|adg)$/i;
 /**
  * Find the one browser item a device name refers to. `<section>/<path>`, e.g.
  * `Plug-Ins/VST3/FabFilter/Pro-Q 4`, names one directly. Anything else is
- * searched for in every section: exact names first, else substrings.
+ * searched for in every section: exact names first, else substrings, else
+ * names that are the same once spaces are ignored.
  * @param deviceName - The name the call used
  * @param endsAt - When the whole lookup must be done, in epoch ms
  * @returns The item, an error worded for the model, or `available: false`
@@ -419,7 +421,9 @@ async function searchSections(
     return candidates;
   }
 
-  const matches = nameMatches(candidates, key);
+  const spelled = nameMatches(candidates, key);
+  const matches =
+    spelled.length > 0 ? spelled : await spacelessMatches(key, endsAt);
   const chosen = matches.length === 1 ? matches[0] : preferredFormat(matches);
 
   if (chosen != null) {
@@ -438,6 +442,56 @@ async function searchSections(
         // So a preset can still settle which device the name means.
         candidates: matches.map(browserItem),
       };
+}
+
+/**
+ * The devices whose name is the wanted one once spaces are ignored
+ * ("Valhalla Supermassive" for "ValhallaSupermassive"). The remote script's
+ * search can't find these, so every section is listed whole.
+ * @param key - The name, normalized, which nothing matched as spelled
+ * @param endsAt - When the lookup must be done, in epoch ms
+ * @returns The matches, or none when a listing fails
+ * @throws RemoteScriptTimeout when `endsAt` passes first, as the search does
+ */
+async function spacelessMatches(
+  key: string,
+  endsAt: number,
+): Promise<Candidate[]> {
+  const wanted = spacelessName(key);
+  let candidates: Candidate[] | BrowserItemResolution;
+
+  // Only a second chance: a listing that fails leaves the not-found. Running
+  // out of time doesn't, or a device that is there would read as missing.
+  try {
+    candidates = pooledCandidates(
+      key,
+      await Promise.all(
+        SECTIONS.map(async (section) => ({
+          section,
+          // Plug-ins without their presets, which only a spelled name loads.
+          reply: await listBrowser(
+            {
+              type: section.type,
+              ...(section.type === "plugin" && { plugins_only: "true" }),
+            },
+            endsAt,
+          ),
+        })),
+      ),
+    );
+  } catch (error) {
+    if (error instanceof RemoteScriptTimeout) {
+      throw error;
+    }
+
+    return [];
+  }
+
+  return Array.isArray(candidates)
+    ? candidates.filter(
+        (item) => spacelessName(normalizedName(item.name)) === wanted,
+      )
+    : [];
 }
 
 /**

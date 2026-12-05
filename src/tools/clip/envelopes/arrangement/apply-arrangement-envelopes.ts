@@ -33,6 +33,7 @@ import {
   type ClipAddress,
   writeEachLine,
 } from "../write-envelope-lines.ts";
+import { checkLaneWritten } from "./check-lane-written.ts";
 import { stampClipLane } from "./stamp-clip-lane.ts";
 
 /** Why an audio clip can't be given a lane without the silence file. */
@@ -121,6 +122,8 @@ export async function applyArrangementEnvelopes(
         { clipId: entry.id, trackIndex, startBeats, endBeats, carrierId },
         context,
       );
+      // Before the scratch clip goes: the check reads what it automates.
+      await checkLaneWritten(entry, { trackIndex, carrierId }, context);
     }
   } finally {
     if (scratch != null) {

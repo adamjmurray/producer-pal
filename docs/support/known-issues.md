@@ -96,6 +96,79 @@ and adjusts. Reaching an exact value can take a few tries.
 **Workaround:** add the plug-in with [full control](/guide/plugins), which sets
 its parameters in their own units.
 
+## Some Plug-ins Can Lose the Latest Change
+
+With some plug-ins added with [full control](/guide/plugins), the last change
+Producer Pal made may be missing after you reopen the Set or duplicate the
+device. Seen with SWAM Violin 3, Atoms, Crystalline, Super VHS and Comeback Kid.
+These plug-ins take a moment to update the settings they save, and Producer Pal
+saves them too soon. Changes made in the plug-in's own window may be affected
+too. A fix is planned.
+
+**Workaround:** wait a couple of seconds after the last change, then ask for it
+again with the same value. That saves it, along with any earlier changes to the
+same plug-in. Making a different change instead doesn't help: it saves the
+earlier one but not itself.
+
+## A Value in the Wrong Unit Can Be Set Without a Warning
+
+With a plug-in added with [full control](/guide/plugins), a value in a unit the
+setting doesn't show is usually refused. It can slip through when the setting
+shows bare numbers, note lengths (`1/16`) or a less common unit. Producer Pal
+then goes by the number alone:
+
+- `30%` on a Mix that shows 0 to 1 is set to the maximum.
+- `500 ms` on a rate that also shows note lengths is set as 500 of whatever the
+  setting uses.
+- `-inf dB` is set to -70 dB, even when the setting goes lower.
+
+The AI is told the value it landed on, but not that it differs from what you
+asked for. A fix is planned.
+
+**Workaround:** if a setting sounds wrong, ask the AI to read it and set it
+again using the numbers the plug-in shows.
+
+## A Preset Picked Right After Automated Playback May Not Be Saved
+
+This affects a plug-in added with [full control](/guide/plugins) that has
+automated parameters. If you pick a preset in the plug-in's own window within a
+few seconds of stopping playback, Producer Pal can miss the change. The preset
+plays, but reopening the Set brings back the old one. A change made in the
+plug-in's window just as you press play can be missed the same way. A fix is
+planned.
+
+**Workaround:** wait a few seconds after stopping before picking the preset. If
+you already picked it, turn any knob in the plug-in's window afterwards: that
+saves the plug-in's settings, preset included.
+
+## Full Control Fails After Collect All and Save
+
+Adding a plug-in with [full control](/guide/plugins) can fail in a Set saved
+with Live's **Collect All and Save**, with an error that the wrapper's name
+"matches 2 devices". With its User Library option on (Live's default), Collect
+All and Save copies the wrapper devices into the project folder, and Live's
+browser then lists each wrapper twice under the same name. Plug-ins already in
+the Set keep working. A fix is planned.
+
+**Workaround:** in the Collect All and Save dialog, set **Files from User
+Library** to **No**. The project folder then won't hold the wrappers, so whoever
+you share the Set with needs Producer Pal installed. In a Set that already has
+the copies, don't delete them: the plug-ins already in the Set use them.
+
+## A Plug-in From a Custom Folder Can Reopen at Its Defaults
+
+A plug-in added with [full control](/guide/plugins) can come back at its default
+settings when you reopen the Set. This happens when the plug-in's VST3 is in
+Live's custom plug-in folder and a VST2 of the same plug-in, with the same name,
+is also installed. On reopen, the VST2 gets loaded in place of the VST3, and it
+can't read the VST3's settings. A plug-in you just installed or moved can do the
+same until Live picks it up, which can take a restart or two.
+
+Your settings are still saved in the Set until you change that plug-in, and
+changing it saves over them.
+
+**Workaround:** keep the plug-in's VST3 in the standard system plug-in folder.
+
 ## Live's Memory Grows Over Very Long Sessions
 
 Each request uses a tiny bit of Live's memory, which Live gives back only when

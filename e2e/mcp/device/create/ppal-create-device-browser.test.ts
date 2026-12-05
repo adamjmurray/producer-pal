@@ -203,6 +203,18 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
       expect(await trackCount()).toBe(before);
     });
 
+    it("loads a native device typed without the space its name has", async () => {
+      const created = await createDevice("AutoFilter", "t0/d+");
+      const device = parseToolResult<{ type: string }>(
+        await ctx.client!.callTool({
+          name: "ppal-read-device",
+          arguments: { path: created.path },
+        }),
+      );
+
+      expect(device.type).toContain("Auto Filter");
+    });
+
     // The Set under test already has Producer Pal — that's how these tests
     // reach Live at all. The tool refuses on its own; the remote script's own
     // guard needs a direct request, since the tool never reaches it.
@@ -480,6 +492,21 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
           true,
         );
         expect(created.hosted).toBe(hosted ? true : undefined);
+      });
+
+      it("loads it for a name that differs only by spaces", async () => {
+        const { name } = plugin!;
+        const respelled = name.includes(" ")
+          ? name.replaceAll(" ", "")
+          : `${name.slice(0, 1)} ${name.slice(1)}`;
+        const created = parseToolResult<Created>(
+          await create(respelled, hosted),
+        );
+
+        expect(created.format).toBe("VST3");
+        expect(sameVendor(created.vendor, plugin!.vendors.get("VST3"))).toBe(
+          true,
+        );
       });
 
       it.each(["VST3", "AU"])("loads the %s a path names", async (format) => {

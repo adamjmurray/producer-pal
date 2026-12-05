@@ -30,13 +30,13 @@ export const OPENAI_REALTIME_MODEL = "gpt-realtime-2.1";
  * the realtime fallback when the saved Gemini selection isn't itself a realtime
  * model, mirroring OPENAI_REALTIME_MODEL for the OpenAI side.
  */
-export const GEMINI_REALTIME_MODEL = "gemini-3.8-live";
+export const GEMINI_REALTIME_MODEL = "gemini-4-live";
 
 /**
  * Prebuilt voices for the Gemini Live API (distinct from OpenAI's
  * REALTIME_VOICES). The voice is set in the session config at connect time.
  * Labels include Google's tonal descriptor. All 30 are empirically verified to
- * produce audio on gemini-3.8-live; Puck is listed first as the
+ * produce audio on gemini-4-live; Puck is listed first as the
  * default. Source: Gemini TTS voice catalog (ai.google.dev).
  */
 export const GEMINI_REALTIME_VOICES = [
@@ -133,12 +133,11 @@ export const ANTHROPIC_MODELS = [
 
 export const GEMINI_MODELS: ModelPresetItem[] = [
   { value: "gemini-4-neon", label: "Gemini 4 Neon" },
-  { value: "gemini-4-argon", label: "Gemini 4 Argon" },
   { value: "gemini-4-carbon", label: "Gemini 4 Carbon" },
   { value: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
   {
     value: GEMINI_REALTIME_MODEL,
-    label: "Gemini 3.8 Live (Voice)",
+    label: "Gemini 4 Live (Voice)",
     kind: "realtime",
   },
   OTHER_MODEL_OPTION,
@@ -152,6 +151,11 @@ export const OPENAI_MODELS: ModelPresetItem[] = [
   {
     value: OPENAI_REALTIME_MODEL,
     label: "GPT Realtime 2.1 (Voice)",
+    kind: "realtime",
+  },
+  {
+    value: "gpt-realtime-2.1-mini",
+    label: "GPT Realtime 2.1 Mini (Voice)",
     kind: "realtime",
   },
   OTHER_MODEL_OPTION,
@@ -189,10 +193,6 @@ export const OPENROUTER_MODELS = [
   {
     value: "google/gemini-4-neon",
     label: "[Paid] Google Gemini 4 Neon",
-  },
-  {
-    value: "google/gemini-4-argon",
-    label: "[Paid] Google Gemini 4 Argon",
   },
   {
     value: "google/gemini-4-carbon",
@@ -244,7 +244,6 @@ export const VERCEL_MODELS = [
   { value: "openai/gpt-6.2-astra", label: "OpenAI GPT-6.2 Astra" },
   { value: "openai/gpt-6-luna", label: "OpenAI GPT-6 Luna" },
   { value: "google/gemini-4-neon", label: "Google Gemini 4 Neon" },
-  { value: "google/gemini-4-argon", label: "Google Gemini 4 Argon" },
   { value: "google/gemini-4-carbon", label: "Google Gemini 4 Carbon" },
   { value: "google/gemini-4-hydrogen", label: "Google Gemini 4 Hydrogen" },
   { value: "alibaba/qwen4-max", label: "Qwen 4 Max" },

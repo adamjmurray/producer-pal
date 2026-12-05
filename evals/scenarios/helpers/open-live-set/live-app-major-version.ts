@@ -4,14 +4,23 @@
 // SPDX-License-Identifier: MIT
 
 import { execFileSync } from "node:child_process";
+import { windowsLiveMajorVersion } from "./windows/live-windows-ui.ts";
 
 /**
  * The major version of a Live app, read from its bundle.
  *
- * @param app - App name for `open -a` (like "Ableton Live 12 Suite"), or an absolute bundle path
+ * @param app - App name (like "Ableton Live 12 Suite"), or an absolute bundle or .exe path
+ * @param platform - The OS to read it on (defaults to this one)
  * @returns The major version, or null when it can't be read
  */
-export function liveAppMajorVersion(app: string): number | null {
+export function liveAppMajorVersion(
+  app: string,
+  platform: NodeJS.Platform = process.platform,
+): number | null {
+  if (platform === "win32") {
+    return windowsLiveMajorVersion(app);
+  }
+
   const bundle = app.startsWith("/") ? app : `/Applications/${app}.app`;
 
   try {

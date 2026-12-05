@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { expectWithinBudget } from "#src/notation/tests/expect-within-budget.ts";
 import { errorFor } from "#src/notation/transform/parser/tests/transform-syntax-error-test-helpers.ts";
 
 // The hints read the failing line the way the grammar does: `#` starts a
@@ -109,6 +110,6 @@ describe("transform hints stay fast on many comments", () => {
 
     errorFor(source);
 
-    expect(performance.now() - start).toBeLessThan(1000);
+    expectWithinBudget(start, 1000);
   });
 });

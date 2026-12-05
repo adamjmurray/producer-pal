@@ -25,10 +25,13 @@ import {
 } from "../../list-plugins.ts";
 import { openLiveDb } from "../../live-db.ts";
 import { pathSegment } from "../../reconstruct-path.ts";
+import { pluginFolderFilter } from "./plugin-folder-filter.ts";
+import { distinctPlugins } from "./distinct-plugins.ts";
 import { parsePluginPath } from "./plugin-path.ts";
 import { resolveAuPlugin } from "./resolve-au-plugin.ts";
-import { samePluginName } from "./same-plugin-name.ts";
+import { samePluginName, spacelessPluginName } from "./same-plugin-name.ts";
 import { vendorMatches } from "./same-vendor.ts";
+import { vst3PluginIds } from "./vst3-plugin-ids.ts";
 
 export interface ResolvePluginArgs {
   name?: string;
@@ -116,6 +119,14 @@ export async function resolvePlugin(
     throw new Error(failure);
   }
 
+  // A bare name that differs from one plug-in's only by spaces means that one.
+  const [close, ...others] =
+    format == null ? spacelessMatches(rows, browserPlugins, wanted) : [];
+
+  if (close != null && others.length === 0) {
+    return await resolvePlugin({ name: close }, auDirs, appDirs);
+  }
+
   throw new Error(notFoundMessage(rows, browserPlugins, wanted, format));
 }
 
@@ -145,7 +156,7 @@ async function readPluginRows(): Promise<{
         .prepare(
           `SELECT p.name, p.vendor, p.dev_identifier, m.path
            FROM plugins p JOIN plugin_modules m ON m.module_id = p.module_id
-           WHERE p.enabled = 1`,
+           WHERE p.enabled = 1 ${pluginFolderFilter(db, "p")}`,
         )
         .all() as unknown as PluginModuleRow[];
 
@@ -179,14 +190,17 @@ function resolveDbPlugin(
   vendor?: string | null,
 ): ResolvedPlugin | null {
   const label = format === "VST" ? "VST2" : format;
-  const named = withVendor(
-    rows.filter(
-      (row) =>
-        deriveFormat(row.dev_identifier) === format &&
-        row.path != null &&
-        samePluginName(row.name, wanted),
+  // A plug-in installed in two folders is one plug-in, not two of one name.
+  const named = distinctPlugins(
+    withVendor(
+      rows.filter(
+        (row) =>
+          deriveFormat(row.dev_identifier) === format &&
+          row.path != null &&
+          samePluginName(row.name, wanted),
+      ),
+      vendor,
     ),
-    vendor,
   );
   const [match] = named;
 
@@ -235,6 +249,8 @@ function resolveDbPlugin(
     file: match.path,
     shared,
     ...(format === "VST3" && siblings.length > 0 && { siblings }),
+    ...(format === "VST3" &&
+      shared && { ids: vst3PluginIds(match.dev_identifier) }),
   };
 }
 
@@ -269,30 +285,84 @@ function notFoundMessage(
   }
 
   const lower = wanted.toLowerCase();
-  const names = [
-    ...rows
-      .filter((row) => {
-        const rowFormat = deriveFormat(row.dev_identifier);
-
-        return (
-          (rowFormat === "VST3" || rowFormat === "VST") &&
-          inFormat(rowFormat) &&
-          row.path != null
-        );
-      })
-      .map((row) => row.name),
-    ...browserPlugins
-      .filter((item) => item.format === "AU" && inFormat("AU"))
-      .map((item) => item.name),
-  ];
+  const spaceless = spacelessPluginName(wanted);
   const label = format == null ? "" : `${formatLabel(format)} `;
-  const similar = [
-    ...new Set(names.filter((item) => item.toLowerCase().includes(lower))),
-  ].slice(0, MAX_SUGGESTIONS);
+  const similar = hostableNames(rows, browserPlugins, format)
+    .filter(
+      (item) =>
+        item.toLowerCase().includes(lower) ||
+        spacelessPluginName(item).includes(spaceless),
+    )
+    .slice(0, MAX_SUGGESTIONS);
 
   return similar.length > 0
     ? `No ${label}plug-in named "${wanted}". Similar plug-ins: ${similar.join(", ")}`
     : `No ${label}plug-in named "${wanted}"`;
+}
+
+/**
+ * @param rows - Every enabled plug-in
+ * @param browserPlugins - The plug-ins Live's browser lists
+ * @param format - The only format wanted, if one was named
+ * @returns The names that can be hosted, each once
+ */
+function hostableNames(
+  rows: PluginModuleRow[],
+  browserPlugins: BrowserPlugin[],
+  format: PluginFormat | undefined,
+): string[] {
+  const inFormat = (candidate: PluginFormat | null): boolean =>
+    format == null || candidate === format;
+
+  return [
+    ...new Set([
+      ...rows
+        .filter((row) => {
+          const rowFormat = deriveFormat(row.dev_identifier);
+
+          return (
+            (rowFormat === "VST3" || rowFormat === "VST") &&
+            inFormat(rowFormat) &&
+            row.path != null
+          );
+        })
+        .map((row) => row.name),
+      ...browserPlugins
+        .filter((item) => item.format === "AU" && inFormat("AU"))
+        .map((item) => item.name),
+    ]),
+  ];
+}
+
+/**
+ * @param rows - Every enabled plug-in
+ * @param browserPlugins - The plug-ins Live's browser lists
+ * @param wanted - The name asked for, which no plug-in has as spelled
+ * @returns The names that are `wanted` once spaces are ignored, a name two
+ *   formats spell differently only by case counted once
+ */
+function spacelessMatches(
+  rows: PluginModuleRow[],
+  browserPlugins: BrowserPlugin[],
+  wanted: string,
+): string[] {
+  // A VST Live lists under this spelling isn't scanned yet: that is the answer.
+  if (
+    browserPlugins.some(
+      (item) => item.format !== "AU" && samePluginName(item.name, wanted),
+    )
+  ) {
+    return [];
+  }
+
+  const key = spacelessPluginName(wanted);
+
+  return hostableNames(rows, browserPlugins, undefined).filter(
+    (name, index, names) =>
+      !samePluginName(name, wanted) &&
+      spacelessPluginName(name) === key &&
+      names.findIndex((other) => samePluginName(other, name)) === index,
+  );
 }
 
 /**

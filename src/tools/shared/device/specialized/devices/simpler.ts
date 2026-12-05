@@ -116,11 +116,31 @@ function sampleAction(method: string) {
 function sampleWriteFailed(write: PseudoParamWrite): string | undefined {
   const { before, after } = write;
 
-  if (after === write.requested || after !== before) {
+  if (after !== before || samePath(after, write.requested)) {
     return undefined;
   }
 
   return `not loaded — check the path; "${String(before)}" is still there`;
+}
+
+/**
+ * Whether Live's read-back is the path the call asked for. Live reports a
+ * Windows path with forward slashes, however the caller wrote it.
+ * @param readBack - The path Live reports
+ * @param requested - The path the call asked for
+ * @returns True when both name the same file
+ */
+function samePath(readBack: unknown, requested: string | number): boolean {
+  if (readBack === requested) {
+    return true;
+  }
+
+  return (
+    typeof readBack === "string" &&
+    typeof requested === "string" &&
+    /^[A-Za-z]:[\\/]/.test(requested) &&
+    readBack === requested.replaceAll("\\", "/")
+  );
 }
 
 // Max can't reach the pitch bend ranges: ppal-update-device writes them through

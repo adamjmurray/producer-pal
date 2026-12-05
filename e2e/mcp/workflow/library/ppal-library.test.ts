@@ -253,6 +253,22 @@ describe("ppal-library", () => {
       }
     });
 
+    it("finds an item by a query that differs from its name only by spaces", async () => {
+      const [first] = (await search({ source: "builtin", query: "kick" }))
+        .items;
+      const name = fileName(first!);
+      const respelled = name.includes(" ")
+        ? name.replaceAll(" ", "")
+        : `${name.slice(0, 1)} ${name.slice(1)}`;
+      const found = await search({
+        source: "builtin",
+        query: respelled,
+        limit: 200,
+      });
+
+      expect(found.items.map(fileName)).toContain(name);
+    });
+
     it("source filter only returns items from that source", async ({
       skip,
     }) => {

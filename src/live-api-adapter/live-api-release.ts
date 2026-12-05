@@ -29,8 +29,8 @@
  * something else entirely, and reads and writes land on the wrong Live object
  * with no error anywhere.
  *
- * Build objects where you use them. Nothing in the codebase holds one across
- * requests today; keep it that way.
+ * Build objects where you use them. The one exception is the Producer Pal
+ * device's own object, held below because no other way of getting it is safe.
  *
  * Mode 1 (follow the object) is not the way around this — it is the worst case
  * measured. The same 7,190 held objects at mode 1 took that track add and
@@ -131,6 +131,28 @@ const freeObjects: LiveAPI[] = [];
  * live-api-build.ts.
  */
 const memoizedObjects = new Map<string, LiveAPI>();
+
+/**
+ * The Producer Pal device's own object: built once, kept for the life of the
+ * device, never tracked and never pooled. live-api-build.ts says why.
+ */
+let hostDevice: LiveAPI | null = null;
+
+/**
+ * The held object for the Producer Pal device.
+ * @returns The object, or null when none is held
+ */
+export function heldHostDevice(): LiveAPI | null {
+  return hostDevice;
+}
+
+/**
+ * Keep an object for the Producer Pal device across requests, or let go of it.
+ * @param api - The object built from this_device, or null to hold none
+ */
+export function holdHostDevice(api: LiveAPI | null): void {
+  hostDevice = api;
+}
 
 /**
  * Look up the object this request already resolved a target to.
@@ -287,6 +309,7 @@ export function endLiveApiScope(): void {
 export function resetLiveApiTracking(): void {
   trackedObjects.length = 0;
   freeObjects.length = 0;
+  hostDevice = null;
   clearLiveApiMemo();
   openScopes = 0;
 }

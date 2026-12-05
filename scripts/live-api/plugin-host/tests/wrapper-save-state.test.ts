@@ -89,3 +89,146 @@ describe("wrapper saveState clears the pending edit", () => {
     expect(rig.writes).toStrictEqual(['{"snapshot":{"a":4}}']);
   });
 });
+
+describe("wrapper change wait", () => {
+  let rig: Rig;
+
+  // Start a write's wait and hand back its "done yet?" check.
+  const startWait = (): (() => unknown) => {
+    rig.run(
+      "var waitDone; finishWhen = (ms, id, result, done) => { waitDone = done; };",
+    );
+    rig.run("changeThenFinish(1, {}, readState());");
+
+    return () => rig.run("waitDone()");
+  };
+
+  beforeEach(() => {
+    rig = loadWrapper();
+  });
+
+  it("keeps waiting while the state is unchanged", () => {
+    expect(startWait()()).toBe(false);
+  });
+
+  it("ends when the state changes", () => {
+    const done = startWait();
+
+    rig.mirror.state = '{"snapshot":{"a":2}}';
+
+    expect(done()).toBe(true);
+  });
+
+  it("keeps waiting when the state can't be read", () => {
+    const done = startWait();
+
+    rig.run('stateOf = () => { throw new Error("busy"); };');
+
+    expect(done()).toBe(false);
+  });
+
+  describe("when the read before the write fails", () => {
+    const replies = (): unknown =>
+      JSON.parse(String(rig.run("JSON.stringify(replies)")));
+
+    const send = (op: string): void => {
+      rig.run(`
+        ownDeviceId = () => "1";
+        handle = () => ({ params: [{ ok: true }], sent: [1] });
+        globalThis.replies = [];
+        reply = (id, payload) => replies.push(payload);
+        var waitDone, waitSave;
+        finishWhen = (ms, id, result, done, save) => { waitDone = done; waitSave = save; };
+        stateOf = () => { throw new Error("busy"); };
+      `);
+      rig.run(`request(1, JSON.stringify({ deviceId: "1", op: "${op}" }))`);
+    };
+
+    it("waits out the cap, then saves the write", () => {
+      rig.run("lastSaved = readState();");
+      send("set");
+
+      expect(replies()).toStrictEqual([]);
+
+      rig.run(`stateOf = () => '{"snapshot":{"a":2}}';`);
+
+      expect(rig.run("waitDone()")).toBe(false);
+
+      rig.run("const realNow = Date.now; Date.now = () => realNow() + 300;");
+
+      expect(rig.run("waitDone()")).toBe(true);
+
+      rig.run("waitSave()");
+
+      expect(rig.writes).toStrictEqual(['{"snapshot":{"a":2}}']);
+      expect(replies()).toStrictEqual([
+        { success: true, params: [{ ok: true }], sent: [1] },
+      ]);
+    });
+
+    it("doesn't count a raw as a change", () => {
+      const sent = "sentChange({ op: 'raw' }, { sent: [1] }, null, Date.now())";
+
+      expect(rig.run(sent)).toBe(false);
+    });
+
+    it("doesn't wait when no plug-in is loaded", () => {
+      rig.plug.current = null;
+      send("set");
+
+      expect(rig.run("typeof waitDone")).toBe("undefined");
+      expect(replies()).toHaveLength(1);
+      expect(rig.writes).toStrictEqual([]);
+    });
+  });
+});
+
+describe("wrapper reads the stored state once", () => {
+  let rig: Rig;
+
+  beforeEach(() => {
+    rig = loadWrapper();
+    rig.stored.state = rig.mirror.state;
+    rig.run("makeRestorer(); lastSaved = storedState();");
+  });
+
+  // A big plug-in's stored state is megabytes to rebuild on every read.
+  const countReads = (): (() => number) => {
+    let reads = 0;
+    let kept = rig.stored.state;
+
+    Object.defineProperty(rig.stored, "state", {
+      get: () => {
+        reads++;
+
+        return kept;
+      },
+      set: (value: string | null) => {
+        kept = value;
+      },
+    });
+
+    return () => reads;
+  };
+
+  it("for a request's save", () => {
+    rig.mirror.state = '{"snapshot":{"a":2}}';
+
+    const reads = countReads();
+
+    expect(rig.run('saveState("request", true)')).toBeNull();
+    expect(rig.writes).toStrictEqual(['{"snapshot":{"a":2}}']);
+    expect(reads()).toBe(1);
+  });
+
+  it("when Live puts another state in vststate", () => {
+    rig.stored.state = '{"snapshot":{"a":3}}';
+
+    const reads = countReads();
+
+    rig.run("onStoredChange()");
+
+    expect(rig.restored).toStrictEqual(['{"snapshot":{"a":3}}']);
+    expect(reads()).toBe(1);
+  });
+});
