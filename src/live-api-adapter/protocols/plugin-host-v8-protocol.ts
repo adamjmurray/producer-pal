@@ -88,6 +88,18 @@ export function requestPluginHost(
 }
 
 /**
+ * Why a wrapper didn't save the plug-in's state after a change it made. The
+ * change is in the plug-in but not in the Live Set, and a restore can undo it.
+ * @param reply - The wrapper's reply to a `load`, `set` or `write`
+ * @returns The wrapper's reason, or undefined when the state was saved
+ */
+export function unsavedPluginState(
+  reply: PluginHostResponse,
+): string | undefined {
+  return typeof reply.stateError === "string" ? reply.stateError : undefined;
+}
+
+/**
  * Ask a device whether it is a plug-in host wrapper, and if so for one op, in
  * one go. A wrapper answers inside the same call, so a device that isn't one
  * costs nothing: no waiting out a timeout.

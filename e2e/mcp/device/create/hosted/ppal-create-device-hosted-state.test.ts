@@ -17,6 +17,7 @@
  * Run with: npm run e2e:mcp -- e2e/mcp/device/create/hosted/ppal-create-device-hosted-state.test.ts
  */
 import { beforeEach, describe, expect, it } from "vitest";
+import { hasVst3 } from "#evals/scenarios/run-env/has-vst3.ts";
 import {
   setConfig,
   setupMcpTestContext,
@@ -24,7 +25,6 @@ import {
 } from "../../../mcp-test-helpers";
 import {
   type HostedDevice,
-  hasVst3,
   hostedPluginHelpers,
   UNDO_SETTLE_MS,
 } from "../../helpers/hosted-plugin-test-helpers";

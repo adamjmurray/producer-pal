@@ -36,6 +36,11 @@ track's automation lane over exactly the span of the clip. A few things follow:
 - **The automation stays on the track.** If you move the clip, the automation
   stays where it was. Automate the arrangement last, once the clips stop moving.
 - **The clip gets a new ID.** The clip itself (notes, audio, settings) is kept.
+- **Turn off Lock Envelopes first.** With **Options > Lock Envelopes** on, Live
+  keeps automation where it is and Producer Pal's writes don't reach the track.
+  Producer Pal says so when it can tell, but it can't always: if nothing seems
+  to happen, check this setting. The same goes for copying an automated session
+  clip into the Arrangement.
 
 Copying an automated session clip into the Arrangement also writes its
 automation onto the track, over the copy's span. For each parameter the clip

@@ -30,6 +30,9 @@ const DEFAULT_WRAPPER_NAMES: ReadonlySet<string> = new Set(
 export const PLUGIN_NOT_LOADED =
   "plug-in not loaded (not installed on this computer?); its saved state is kept for when it is";
 
+/** Why, while the wrapper is still bringing its saved plug-in back. */
+export const PLUGIN_LOADING = "plug-in still loading; try again in a moment";
+
 /** Said of a wrapper that never had a plug-in. */
 export const NO_PLUGIN_LOADED = "no plug-in loaded";
 
@@ -39,6 +42,8 @@ export interface HostedPlugin {
   label: string | null;
   /** With no plug-in loaded: the name of the one it was saved with, if any. */
   missing: string | null;
+  /** The saved plug-in isn't loaded yet, after a Set load or a duplicate. */
+  loading?: true;
 }
 
 /** One param of a hosted plug-in, as a read lists it. */
@@ -92,7 +97,13 @@ export function hostedPluginFromInfo(deviceId: string): HostedPlugin | null {
 
   const label = pluginLabel(reply);
 
-  return { label, missing: label == null ? missingName(reply) : null };
+  const missing = label == null ? missingName(reply) : null;
+
+  return {
+    label,
+    missing,
+    ...(missing != null && reply.loading === true && { loading: true }),
+  };
 }
 
 /**
@@ -105,7 +116,11 @@ export function noPluginDetail(hosted: HostedPlugin): string | null {
     return null;
   }
 
-  return hosted.missing == null ? NO_PLUGIN_LOADED : PLUGIN_NOT_LOADED;
+  if (hosted.missing == null) {
+    return NO_PLUGIN_LOADED;
+  }
+
+  return hosted.loading ? PLUGIN_LOADING : PLUGIN_NOT_LOADED;
 }
 
 /**

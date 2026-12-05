@@ -113,6 +113,21 @@ describe("readOneDevice on a plug-in host wrapper", () => {
     );
   });
 
+  it("says a saved plug-in is still loading while the wrapper brings it back", () => {
+    registerMaxDevice("Enstriate");
+    installWrapper({ info: () => infoReply(null, "Enstriate", true) });
+
+    expect(readOneDevice({ path: "t0/d0", include: ["params"] })).toStrictEqual(
+      {
+        id: "device-123",
+        path: "t0/d0",
+        type: "audio-effect: Enstriate",
+        hosted: true,
+        detail: "plug-in still loading; try again in a moment",
+      },
+    );
+  });
+
   it("reads a Max device nobody answers for as a plain device", () => {
     registerMaxDevice("Some Max Device");
     installWrapper({});

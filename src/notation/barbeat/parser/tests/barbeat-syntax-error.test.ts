@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { expectWithinBudget } from "#src/notation/tests/expect-within-budget.ts";
 import { parseNotation } from "#src/notation/barbeat/interpreter/barbeat-interpreter.ts";
 import { errorFor } from "./barbeat-parser-test-helpers.ts";
 
@@ -295,6 +296,6 @@ describe("bar|beat syntax errors", () => {
 
     errorFor(notes);
 
-    expect(performance.now() - start).toBeLessThan(1000);
+    expectWithinBudget(start, 1000);
   });
 });

@@ -24,7 +24,7 @@ describe("mapThinkingToOllamaEffort", () => {
 });
 
 describe("getGeminiOffThinkingConfig", () => {
-  it.each(["gemini-3.8-flash", "gemini-4-argon", "gemini-3.5-flash-lite"])(
+  it.each(["gemini-3.8-flash", "gemini-4-neon", "gemini-3.5-flash-lite"])(
     "uses the low thinking level for Gemini 3+ (%s)",
     (model) => {
       expect(getGeminiOffThinkingConfig(model)).toStrictEqual({

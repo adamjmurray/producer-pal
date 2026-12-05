@@ -409,6 +409,40 @@ describe("updateDevice - written param values", () => {
     });
   });
 
+  it("reports a Windows sample reloaded with backslashes as a value", () => {
+    const { sample } = registerSimplerWithSample();
+
+    sample.properties.file_path = "C:/Samples/kick.aif";
+
+    expect(
+      updateDevice({
+        id: "simpler-1",
+        params: [{ name: "sample", value: "C:\\Samples\\kick.aif" }],
+      }),
+    ).toStrictEqual({
+      id: "simpler-1",
+      path: "t0/d0",
+      params: [{ name: "sample", value: "C:/Samples/kick.aif" }],
+    });
+  });
+
+  it("still refuses a missing Windows path while another sample stays", () => {
+    const { sample } = registerSimplerWithSample();
+
+    sample.properties.file_path = "C:/Samples/kick.aif";
+
+    expect(
+      noParamLanded(() =>
+        updateDevice({
+          id: "simpler-1",
+          params: [{ name: "sample", value: "C:\\Samples\\missing.aif" }],
+        }),
+      ),
+    ).toBe(
+      'no param landed — "sample": not loaded — check the path; "C:/Samples/kick.aif" is still there',
+    );
+  });
+
   it("reports a read-only pseudo-param with the reason in place of a value", () => {
     registerSimplerDevice();
 

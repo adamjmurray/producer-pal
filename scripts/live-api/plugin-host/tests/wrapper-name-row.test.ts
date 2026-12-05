@@ -73,13 +73,36 @@ describe("wrapper name row", () => {
     expect(rig.nameRow.text).toBe("Plug");
   });
 
+  it("shows the plug-in when it loads after the row was set", () => {
+    const rig = loadWrapper(null);
+
+    rig.storedName.dict = { name: "Plug", file: "Plug" };
+    rig.run("showName(pluginName())");
+    expect(rig.nameRow.text).toBe("No plug-in loaded");
+
+    rig.plug.current = "C74_VST3:/Plug";
+    rig.run("onPlugChange()");
+
+    expect(rig.nameRow).toStrictEqual({ text: "Plug", hidden: 1 });
+  });
+
+  it("leaves the row alone when the plug-in unloads", () => {
+    const rig = loadWrapper();
+
+    rig.run('showName("Plug")');
+    rig.plug.current = null;
+    rig.run("onPlugChange()");
+
+    expect(rig.nameRow).toStrictEqual({ text: "Plug", hidden: 1 });
+  });
+
   it("observes the device's name once the device has loaded", () => {
     const rig = loadWrapper();
 
-    // Nothing observed before the delayed task runs: LiveAPI isn't ready yet.
+    // Nothing observed before the device has loaded: LiveAPI isn't ready yet.
     expect(rig.observers).toHaveLength(0);
 
-    rig.run("nameWatchTask.fn()");
+    rig.run("watchDeviceName()");
 
     const watcher = rig.observers.find((o) => o.path === "this_device");
 

@@ -12,7 +12,7 @@
 //   npm run mutation -- clip         # one tool domain
 //   npm run mutation -- tools        # all tool domains (group)
 //   npm run mutation -- notation clip
-//   npm run mutation -- all          # notation + every tool domain
+//   npm run mutation -- all          # every scope
 //   npm run mutation -- --list all   # print the resolved scopes as JSON, run nothing
 //
 // Plain ESM (not scripts/*.ts) so it needs no build step and can import the
@@ -44,11 +44,15 @@ function resolveScopes(args) {
   return [...new Set(expanded)];
 }
 
+// Windows' npm and npx are .cmd files, which Node only runs through a shell.
+const USE_SHELL = process.platform === "win32";
+
 // Regenerate the peggy parsers first (tests import them transitively). Fail
 // fast if that step errors.
 function buildParsers() {
   const result = spawnSync("npm", ["run", "parser:build"], {
     stdio: "inherit",
+    shell: USE_SHELL,
     env: process.env,
   });
 
@@ -78,6 +82,7 @@ for (const scope of scopes) {
     ["stryker", "run", "config/stryker.config.mjs"],
     {
       stdio: "inherit",
+      shell: USE_SHELL,
       env: { ...process.env, MUTATION_SCOPE: scope },
     },
   );

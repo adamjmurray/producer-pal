@@ -49,6 +49,7 @@ import {
   CHILD_TRACK,
   EMPTY_MIDI_TRACK,
   RACKS_TRACK,
+  SAMPLE_FILE_REPORTED,
 } from "../../e2e-test-set.ts";
 
 /** No track index this high exists, so a move aimed there is refused on arrival. */
@@ -181,33 +182,33 @@ describe("arrangement clip moved to another lane", () => {
     ).toBe(neighbor.id);
   });
 
-  // A non-empty file_path only means Live once saw a sample there — not that
-  // the file is still on disk. Delete it after the clip is created and
-  // canRecreateClip has nothing to rebuild from, so the move is refused
-  // before recreateClip is ever called (confirmed against real Live: a
-  // negative-time pickup note, tried as a trigger for a throw *after* the
-  // clip exists, turned out not to be one — add_new_notes accepts it fine).
-  it("refuses to move an audio clip whose sample has gone missing", async () => {
-    const offlineSample = copyToTempSample();
-    const source = await createAudioClipAt(
-      `t${AUDIO_TRACK}[61|1]`,
-      "Ghost Sample",
-      offlineSample,
-    );
+  // Deleting the sample after the clip exists leaves canRecreateClip nothing
+  // to rebuild from, so the move is refused before recreateClip runs. Windows
+  // won't delete a file Live has open, and nothing else makes Live lose one.
+  it.skipIf(process.platform === "win32")(
+    "refuses to move an audio clip whose sample has gone missing",
+    async () => {
+      const offlineSample = copyToTempSample();
+      const source = await createAudioClipAt(
+        `t${AUDIO_TRACK}[61|1]`,
+        "Ghost Sample",
+        offlineSample,
+      );
 
-    rmSync(offlineSample);
+      rmSync(offlineSample);
 
-    await expectRefusedUpdate(
-      ctx.client!,
-      source.id,
-      { toPath: `t${AUDIO_TRACK}/l0` },
-      "not moved: it's an audio clip with no sample file; drag it in Live's UI",
-    );
+      await expectRefusedUpdate(
+        ctx.client!,
+        source.id,
+        { toPath: `t${AUDIO_TRACK}/l0` },
+        "not moved: it's an audio clip with no sample file; drag it in Live's UI",
+      );
 
-    expect(
-      (await arrangementClipAt(ctx.client!, AUDIO_TRACK, "61|1"))?.id,
-    ).toBe(source.id);
-  });
+      expect(
+        (await arrangementClipAt(ctx.client!, AUDIO_TRACK, "61|1"))?.id,
+      ).toBe(source.id);
+    },
+  );
 
   // Both of these were refused, so neither wrote anything — and neither entry
   // may claim to have run over the other.
@@ -497,7 +498,7 @@ describe("arrangement clip moved to another lane", () => {
     const placed = await readClipFully(ctx.client!, { id: moved.id });
 
     expect(placed.path).toBe(`t${AUDIO_TRACK}[9|1]`);
-    expect(placed.sampleFile).toBe(SAMPLE_FILE);
+    expect(placed.sampleFile).toBe(SAMPLE_FILE_REPORTED);
 
     const leftover = await readClipFully(ctx.client!, { id: source.id });
 
@@ -559,10 +560,11 @@ describe("arrangement clip moved and shortened in one call", () => {
     });
 
     expect(moved.path).toBe(`t${AUDIO_TRACK}[111|1]`);
-    expect(
+    // `1bar` and `n/1` both mean one bar; float noise picks which one.
+    expect(["1bar", "n/1"]).toContain(
       (await arrangementClipAt(ctx.client!, AUDIO_TRACK, "111|1"))
         ?.arrangementLength,
-    ).toBe("1bar");
+    );
     expect(
       (await arrangementClipAt(ctx.client!, AUDIO_TRACK, "112|1"))?.id,
     ).toBe(neighbor.id);

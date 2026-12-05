@@ -1,5 +1,5 @@
 // Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) 2026 Adam Murray, joyshmitz
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
@@ -82,6 +82,107 @@ describe("wrapper slot routing", () => {
     rig.run('saveState("edit")');
 
     expect(rig.writes).toHaveLength(0);
+  });
+
+  it("saves a stopped preset change that moves one slot's param and not another's", () => {
+    const rig = loadWrapper();
+
+    rig.dials.slotdial4 = 0.3;
+    rig.run("lastSaved = '{}'; savedAt = 1");
+    rig.run('routeSlots({ "3": { index: 206 }, "4": { index: 300 } })');
+    // One preset change reports every param: slot 3's moved, slot 4's matches
+    // its dial, and the rest of the patch changed too.
+    rig.run('pval(206, 0.5, "718")');
+    rig.run('pval(300, 0.3, "30")');
+    rig.run('pval(207, 0.5, "1")');
+    rig.run('saveState("edit")');
+
+    expect(rig.writes).toHaveLength(1);
+  });
+
+  it("saves a stopped preset change that moves only slot params", () => {
+    const rig = loadWrapper();
+
+    rig.dials.slotdial4 = 0.3;
+    rig.run("lastSaved = '{}'; savedAt = 1");
+    rig.run('routeSlots({ "3": { index: 206 }, "4": { index: 300 } })');
+    rig.run('pval(206, 0.5, "718")');
+    rig.run('pval(300, 0.3, "30")');
+    rig.run('saveState("edit")');
+
+    expect(rig.writes).toHaveLength(1);
+  });
+
+  it("adopts a playback start whose plug-in also moves a param no slot drives", () => {
+    const rig = loadWrapper();
+
+    rig.run("lastSaved = '{}'; savedAt = 1");
+    rig.run('routeSlots({ "3": { index: 206 } })');
+    // Live's first slot value lands before it reports playing.
+    rig.run('pval(206, 0.5, "718")');
+    rig.run('onTransport(["is_playing", 1])');
+    rig.run('pval(206, 0.6, "800")');
+    rig.run('pval(207, 0.5, "1")');
+    rig.run('saveState("edit")');
+
+    expect(rig.writes).toHaveLength(0);
+  });
+
+  it("saves a window edit during playback after an older stopped slot change", () => {
+    const rig = loadWrapper();
+
+    // A stopped slot change long before, which left nothing to save.
+    rig.run("lastSaved = '{}'; savedAt = 1; slotEditAt = 2");
+    rig.run('routeSlots({ "3": { index: 206 } })');
+    rig.run('onTransport(["is_playing", 1])');
+    rig.run('pval(206, 0.6, "800")');
+    rig.run('pval(207, 0.5, "1")');
+    rig.run('saveState("edit")');
+
+    expect(rig.writes).toHaveLength(1);
+  });
+
+  it("saves a later window edit in a playback whose start saved nothing", () => {
+    const rig = loadWrapper();
+
+    rig.run("lastSaved = stateOf(); savedAt = 1");
+    rig.run('routeSlots({ "3": { index: 206 } })');
+    rig.run('pval(206, 0.5, "718")');
+    rig.run('onTransport(["is_playing", 1])');
+    rig.run('pval(206, 0.6, "800")');
+    // The start's flush finds nothing changed.
+    rig.run('saveState("edit")');
+    rig.mirror.state = '{"snapshot":{"a":2}}';
+    rig.run('pval(207, 0.5, "1")');
+    rig.run('saveState("edit")');
+
+    expect(rig.writes).toHaveLength(1);
+  });
+
+  it("saves a stopped preset change after slot writes that left the state as saved", () => {
+    const rig = loadWrapper();
+
+    rig.run("lastSaved = stateOf(); savedAt = 1");
+    rig.run('routeSlots({ "3": { index: 206 } })');
+    rig.run("playing = true");
+    rig.run('pval(206, 0.6, "800")');
+    rig.run('onTransport(["is_playing", 0])');
+    // The automation ended where it started: nothing to save.
+    rig.run('saveState("poll")');
+    // A preset change that reports no param.
+    rig.mirror.state = '{"snapshot":{"a":2}}';
+    rig.run('saveState("poll")');
+
+    expect(rig.writes).toHaveLength(1);
+  });
+
+  it("spends a stopped slot change when its save fails", () => {
+    const rig = loadWrapper();
+
+    rig.run('slotEditAt = 5; stateOf = () => { throw new Error("x"); }');
+    rig.run('saveState("edit")');
+
+    expect(rig.run("slotEditAt")).toBe(0);
   });
 
   it("saves a stopped slot change that no slot write follows", () => {

@@ -17,12 +17,12 @@ describe("liveAppMajorVersion", () => {
   it("returns the leading number of the bundle version", () => {
     vi.mocked(execFileSync).mockReturnValue("13.0b25 (2026-11-03_abc123)\n");
 
-    expect(liveAppMajorVersion("Some Live")).toBe(13);
+    expect(liveAppMajorVersion("Some Live", "darwin")).toBe(13);
   });
 
   it("reads the Info.plist of an app name under /Applications", () => {
     vi.mocked(execFileSync).mockReturnValue("12.3\n");
-    liveAppMajorVersion("Some Live");
+    liveAppMajorVersion("Some Live", "darwin");
 
     expect(vi.mocked(execFileSync).mock.calls[0]?.[1]).toContain(
       "/Applications/Some Live.app/Contents/Info.plist",
@@ -31,7 +31,7 @@ describe("liveAppMajorVersion", () => {
 
   it("reads the Info.plist of an absolute bundle path as given", () => {
     vi.mocked(execFileSync).mockReturnValue("12.3\n");
-    liveAppMajorVersion("/elsewhere/Some Live.app");
+    liveAppMajorVersion("/elsewhere/Some Live.app", "darwin");
 
     expect(vi.mocked(execFileSync).mock.calls[0]?.[1]).toContain(
       "/elsewhere/Some Live.app/Contents/Info.plist",
@@ -41,7 +41,14 @@ describe("liveAppMajorVersion", () => {
   it("returns null when the version doesn't start with a number", () => {
     vi.mocked(execFileSync).mockReturnValue("beta\n");
 
-    expect(liveAppMajorVersion("Some Live")).toBeNull();
+    expect(liveAppMajorVersion("Some Live", "darwin")).toBeNull();
+  });
+
+  it("reads the exe on Windows", () => {
+    vi.mocked(execFileSync).mockReturnValue("12.4.16\r\n");
+
+    expect(liveAppMajorVersion("Some Live", "win32")).toBe(12);
+    expect(vi.mocked(execFileSync).mock.calls[0]?.[0]).toBe("powershell.exe");
   });
 
   it("returns null when the bundle can't be read", () => {
@@ -49,6 +56,6 @@ describe("liveAppMajorVersion", () => {
       throw new Error("no such file");
     });
 
-    expect(liveAppMajorVersion("Some Live")).toBeNull();
+    expect(liveAppMajorVersion("Some Live", "darwin")).toBeNull();
   });
 });

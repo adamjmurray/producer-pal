@@ -11,6 +11,7 @@ import {
 import {
   NO_ANSWER,
   requestPluginHost,
+  unsavedPluginState,
 } from "#src/live-api-adapter/protocols/plugin-host-v8-protocol.ts";
 import {
   LIVE_API_DEVICE_TYPE_AUDIO_EFFECT,
@@ -43,6 +44,12 @@ export interface PluginLoadRequest {
    * one of these and picks this plug-in by subname.
    */
   siblings?: string[];
+  /**
+   * The ids Max may know this plug-in by, for a VST3 bundle that holds
+   * several. A load by path ignores `sub`, so the wrapper sends one of these
+   * with the path instead.
+   */
+  ids?: number[];
   /**
    * The plug-in's name, as Live's browser shows it. Also what a newer Max scan
    * knows it by, so the wrapper tries it when `file` finds nothing.
@@ -79,6 +86,7 @@ export async function resolvePluginPlan(name: string): Promise<PluginPlan> {
       }),
       ...(plugin.format === "VST3" && plugin.shared && { sub: plugin.name }),
       ...(plugin.siblings != null && { siblings: plugin.siblings }),
+      ...(plugin.ids != null && { ids: plugin.ids }),
       name: plugin.name,
       synth: plugin.category === "instrument",
     },
@@ -114,13 +122,14 @@ export async function planPluginLoad(
  * @param deviceId - Live id of the wrapper device
  * @param plan - What to load
  * @param maxWaitMs - Wait at most this long, when that is less than a load's usual wait
- * @returns Null when the plug-in loaded, else why it didn't
+ * @returns `failure` when the plug-in didn't load; `unsaved` when it loaded
+ *   but the wrapper didn't save its state
  */
 export async function loadPluginInto(
   deviceId: string,
   plan: PluginPlan,
   maxWaitMs?: number,
-): Promise<string | null> {
+): Promise<{ failure?: string; unsaved?: string }> {
   const name = plan.plugin.name;
   const reply = await requestPluginHost(
     deviceId,
@@ -130,18 +139,24 @@ export async function loadPluginInto(
   );
 
   if (reply.success) {
-    return null;
+    const unsaved = unsavedPluginState(reply);
+
+    return unsaved == null ? {} : { unsaved };
   }
 
   if (reply.error?.startsWith(NO_ANSWER)) {
-    return `could not load "${name}": it didn't finish loading in time`;
+    return {
+      failure: `could not load "${name}": it didn't finish loading in time`,
+    };
   }
 
   const error = reply.error ?? "no answer";
 
-  return error.startsWith("could not load")
-    ? error
-    : `could not load "${name}": ${error}`;
+  return {
+    failure: error.startsWith("could not load")
+      ? error
+      : `could not load "${name}": ${error}`,
+  };
 }
 
 /**

@@ -31,7 +31,7 @@ import {
   REMOTE_SCRIPT_E2E,
   requireRemoteScript,
 } from "../../device/helpers/remote-script-test-helpers.ts";
-import { hasVst3 } from "../../device/helpers/hosted-plugin-test-helpers.ts";
+import { hasVst3 } from "#evals/scenarios/run-env/has-vst3.ts";
 import { postEnvelopeRoute } from "../helpers/envelope-route-test-helpers.ts";
 import { envelopeClipTools } from "../read/live-13/envelope-clip-tools.ts";
 

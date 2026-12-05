@@ -59,6 +59,22 @@ export function registerTrackWithArrangementDup(
 }
 
 /**
+ * A 4-beat MIDI session clip with envelopes in t0/s0, as "clip1".
+ * @returns The registered clip mock
+ */
+export function registerSessionClipWithEnvelopes(): RegisteredMockObject {
+  return registerMockObject("clip1", {
+    path: livePath.track(0).clipSlot(0).clip(),
+    properties: {
+      is_midi_clip: 1,
+      is_arrangement_clip: 0,
+      has_envelopes: 1,
+      length: 4,
+    },
+  });
+}
+
+/**
  * The standard session-to-arrangement fixture: a session clip on track 0, a
  * track 0 that answers `duplicate_clip_to_arrangement`, and one arrangement
  * clip already sitting on it.

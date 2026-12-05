@@ -16,7 +16,7 @@ head:
 
 `npx producer-pal` is the bridge MCP clients use to reach Ableton Live. Your
 client spawns it, it speaks MCP over stdio, and it forwards everything to the
-Producer Pal device over HTTP (`http://localhost:3350/mcp` by default).
+Producer Pal device over HTTP (`http://127.0.0.1:3350/mcp` by default).
 
 It is not the MCP server. That runs inside the
 [Max for Live device](/guide/device). The bridge exists because most MCP clients
@@ -123,7 +123,7 @@ config is easier to write with `env` than with `args`.
 
 | Variable            | Values                          | Effect                                                |
 | ------------------- | ------------------------------- | ----------------------------------------------------- |
-| `MCP_SERVER_ORIGIN` | URL                             | Where the device is (default `http://localhost:3350`) |
+| `MCP_SERVER_ORIGIN` | URL                             | Where the device is (default `http://127.0.0.1:3350`) |
 | `TOOLS`             | tool/group names                | `--tools`                                             |
 | `DISABLE_TOOLS`     | tool/group names                | `--disable-tools`                                     |
 | `NOTATION`          | `barbeat`, `midi-json`, `stark` | `--notation`                                          |

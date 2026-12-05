@@ -3,8 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
@@ -38,11 +37,8 @@ import { type RunningDevice } from "./update/running-device.ts";
 import { answerInstallWhenDeviceOlder } from "./update/answer-install-when-device-older.ts";
 import { answerUpdateCall, isUpdateCall } from "./update/update-call.ts";
 import { hintDeadline, withUpdateHint } from "./update/update-connect-hint.ts";
-import {
-  type BridgeOptions,
-  callerSmallModelMode,
-  requestHeaderTransportOptions,
-} from "./portal-settings.ts";
+import { createDeviceClient } from "./device/device-client.ts";
+import { type BridgeOptions, callerSmallModelMode } from "./portal-settings.ts";
 
 // Widened to number on purpose: the code read off a thrown error is an
 // unknown narrowed to number, which shares no enum type with ErrorCode, and
@@ -107,6 +103,7 @@ export class StdioHttpBridge {
         connect: (timeoutMs) => this._ensureHttpConnection(timeoutMs),
         deadline,
         remoteHost: remoteHost(this.httpUrl),
+        mcpUrl: this.httpUrl,
       },
       this.offlineDeps,
     );
@@ -253,23 +250,16 @@ export class StdioHttpBridge {
     const url = new URL(this.httpUrl); // throws for a bad URL; tool calls refuse one earlier
 
     try {
-      // Every setting rides on every request as a header, so they narrow (or
-      // widen) this client's tools/list, its tool schemas, and the skills
-      // fragments its ppal-connect blob carries, without touching the device's
-      // global config.
-      const httpTransport = new StreamableHTTPClientTransport(
+      const { client, transport: httpTransport } = createDeviceClient(
         url,
-        requestHeaderTransportOptions(this.options),
+        this.options,
+        this.offlineDeps.replyAltered,
       );
 
-      this.httpClient = new Client({
-        name: "producer-pal-portal",
-        version: VERSION,
-      });
+      this.httpClient = client;
 
       // The timeout bounds initialize; closing aborts the rest of the handshake,
       // whose initialized notification has no timeout of its own.
-      const client = this.httpClient;
       const timer =
         timeoutMs == null
           ? undefined

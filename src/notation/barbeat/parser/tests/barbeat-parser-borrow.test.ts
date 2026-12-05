@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { expectWithinBudget } from "#src/notation/tests/expect-within-budget.ts";
 import * as parser from "../barbeat-parser.ts";
 import { loopBorrow, sweepBorrows } from "./barbeat-parser-test-helpers.ts";
 
@@ -54,7 +55,7 @@ describe("BarBeatScript Parser - borrowing across bar lines", () => {
     const result = parser.parse("1|1-n1000000000/1 C3 1|2-n999999999/1 D3");
 
     // The bar-at-a-time loop took over a minute here.
-    expect(performance.now() - started).toBeLessThan(2000);
+    expectWithinBudget(started, 2000);
     expect(result).toStrictEqual([
       { bar: 1 - 1_000_000_000, beat: 1 },
       { pitch: 60 },

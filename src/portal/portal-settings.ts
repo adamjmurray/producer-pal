@@ -13,11 +13,9 @@ import {
   VERSION,
 } from "#src/shared/config.ts";
 import { NOTATION_HEADER, type Notation } from "#src/shared/notation.ts";
+import { initializeRequest } from "./device/initialize-request.ts";
 
 const CONFIG_TIMEOUT_MS = 2000;
-// The first streamable-HTTP revision. A device that doesn't speak it answers
-// with the one it does, and the setting is in either reply.
-const INITIALIZE_PROTOCOL_VERSION = "2025-03-26";
 
 /**
  * The portal's per-client settings. Every one of them travels as a request
@@ -143,24 +141,7 @@ async function postInitialize(
   mcpUrl: string,
   timeoutMs: number,
 ): Promise<boolean | undefined> {
-  const response = await fetch(mcpUrl, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json, text/event-stream",
-    },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "initialize",
-      params: {
-        protocolVersion: INITIALIZE_PROTOCOL_VERSION,
-        capabilities: {},
-        clientInfo: { name: "producer-pal-portal", version: VERSION },
-      },
-    }),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  const response = await initializeRequest(mcpUrl, timeoutMs);
   const text = await response.text();
   // The reply is a JSON body or a one-event SSE stream.
   const json = text.startsWith("{")
