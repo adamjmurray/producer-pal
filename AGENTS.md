@@ -114,7 +114,9 @@ UI.
   at a different Live object. Build them where you use them. See
   `src/live-api-adapter/live-api-release.ts`. A meta test
   (`live-api-not-held.test.ts`) catches the module-scope and class-field case
-  only. The one exception is the held `this_device` object in the next rule.
+  only; debug builds warn in the Max console when a stale object is used
+  (`live-api-stale-check.ts`). The one exception is the held `this_device`
+  object in the next rule.
 
 - **Get the Producer Pal device with `LiveAPI.from("this_device")` only** —
   never `goto("this_device")`. `this_device` means the device an object was
@@ -171,11 +173,16 @@ UI.
   overrides, global context, custom system prompt) are MCP/REST concerns that
   never touch the Live API. See `dev/architecture/runtime-boundary.md`.
 
-- **Generated parsers**: `generated-*-parser.js` files are gitignored and built
-  from the `.peggy` grammars. Never commit them; regenerate
-  (`npm run parser:build`) after editing a grammar. The plug-in host `.amxd`
-  devices are the same: built by `npm run plugin-host:build` from the `.maxpat`
-  templates and `wrapper.js` beside them.
+- **Generated files are never committed**: `generated-*-parser.js` files are
+  gitignored and built from the `.peggy` grammars; regenerate
+  (`npm run parser:build`) after editing a grammar. The companion `.amxd`
+  devices are gitignored too: `npm run plugin-host:build` builds the plug-in
+  hosts from the `.maxpat` templates and `wrapper.js` beside them, and the MPE
+  adapter from `adapter.js`. A new device built from code works the same way:
+  commit its source, plus a `.maxpat` template if part of the patch is made by
+  hand, and add it to that build. `Producer_Pal.amxd` is the one committed
+  device, since it is edited in Max. A meta test (`committed-devices.test.ts`)
+  enforces it.
 
 - **Note-value grammar is duplicated on purpose** across both `.peggy` grammars
   and the regexes in `src/notation/barbeat/time/barbeat-time.ts` — don't extract

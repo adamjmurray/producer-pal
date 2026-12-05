@@ -30,8 +30,9 @@ max-for-live-device/*.html
 max-for-live-device/chat-ui.inputs.json
 max-for-live-device/LICENSE
 max-for-live-device/Ableton Folder Info/
-# Built from the .maxpat templates and wrapper.js by `npm run plugin-host:build`
+# The companion devices, built by `npm run plugin-host:build`
 max-for-live-device/plugin-host/*.amxd
+max-for-live-device/mpe-adapter/*.amxd
 *.afdesign~lock~
 release
 scratchpad

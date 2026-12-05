@@ -1,6 +1,6 @@
 {
   "name": "producer-pal",
-  "version": "2.6.2-rc1",
+  "version": "2.7.0-rc1",
   "description": "Producer Pal — Ableton MCP server bringing AI to Ableton Live via a Max for Live device",
   "homepage": "https://producer-pal.org",
   "repository": {
@@ -33,10 +33,10 @@
   "scripts": {
     "build": "npm run build:bundles && npm run dxt:build",
     "build:bundles": "node scripts/build-and-release/helpers/check-build-flags.ts && npm run parser:build && npm run plugin-host:build --silent && npm run ui:build && rolldown -c config/rolldown.config.mjs",
-    "build:debug": "node scripts/npm/run-with-env.ts ALLOW_DEV_BUILD_FLAGS=true ENABLE_LIVE_API=true build",
+    "build:debug": "node scripts/npm/run-with-env.ts ALLOW_DEV_BUILD_FLAGS=true ENABLE_LIVE_API=true ENABLE_STALE_LIVE_API_CHECK=true build",
     "build:watch": "npm run build && rolldown -c config/rolldown.config.mjs -w",
     "dev": "npm run parser:build && npm run plugin-host:build --silent && rolldown -c config/rolldown.config.mjs -w",
-    "dev:debug": "node scripts/npm/run-with-env.ts ENABLE_LIVE_API=true dev",
+    "dev:debug": "node scripts/npm/run-with-env.ts ENABLE_LIVE_API=true ENABLE_STALE_LIVE_API_CHECK=true dev",
     "test": "npm run test:setup && vitest run --reporter=./config/vitest-minimal-reporter.mjs --silent=true",
     "test:watch": "npm run test:setup && vitest --reporter=dot --silent=true",
     "test:coverage": "npm run test:setup && vitest run --coverage --reporter=./config/vitest-minimal-reporter.mjs --reporter=json --outputFile.json=test-reports/vitest.json --silent=true",
@@ -50,7 +50,8 @@
     "fix": "npm run lint:fix && npm run format",
     "parser:build": "peggy --format es --output src/notation/barbeat/parser/generated-barbeat-parser.js src/notation/barbeat/parser/barbeat-grammar.peggy && peggy --format es --output src/notation/transform/parser/generated-transform-parser.js src/notation/transform/parser/transform-grammar.peggy && peggy --format es --output src/notation/stark/parser/generated-stark-parser.js src/notation/stark/parser/stark-grammar.peggy",
     "parser:watch": "chokidar 'src/**/*.peggy' -c 'npm run parser:build'",
-    "plugin-host:build": "node scripts/live-api/plugin-host/build-plugin-host.ts",
+    "plugin-host:build": "npm run mpe-adapter:build --silent && node scripts/live-api/plugin-host/build-plugin-host.ts",
+    "mpe-adapter:build": "node scripts/live-api/mpe-adapter/build-mpe-adapter.ts",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "lint": "echo 'Linting...' && oxlint --type-aware && echo 'No lint violations.\n'",

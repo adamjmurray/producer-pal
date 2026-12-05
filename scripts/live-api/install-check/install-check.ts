@@ -8,7 +8,7 @@
  * will load came from this checkout. A mismatch fails tests that look like
  * real bugs, or passes them against code that doesn't ship.
  *
- * Checks the User Library's remote script and plug-in wrappers match this
+ * Checks the User Library's remote script and companion devices match this
  * checkout, as does the remote script a running Live loaded. The device is only
  * checked to be a debug build, not a current one. The test Sets load the repo's
  * own device, so the User Library's device copy doesn't matter.
@@ -39,10 +39,7 @@ import {
   remoteScriptPath,
 } from "#src/mcp-server/rpc/remote-script/install/remote-script-install.ts";
 import { pluginHostStatus } from "#src/portal/setup/plugin-host/plugin-host-install.ts";
-import {
-  pluginHostSourceDir,
-  readPluginHostSource,
-} from "#src/portal/setup/plugin-host/plugin-host-source.ts";
+import { readPluginHostSource } from "#src/portal/setup/plugin-host/plugin-host-source.ts";
 import { isLoopbackHost } from "#src/shared/config.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { addReloadRoute } from "../hot-reload/add-reload-route.ts";
@@ -245,10 +242,10 @@ function expectedRemoteScriptBuild(options: {
 /**
  * @param userLibrary - The User Library Live uses
  * @param repoRoot - The checkout
- * @returns One problem naming the wrappers that differ, or none
+ * @returns One problem naming the companion devices that differ, or none
  */
 function wrapperProblems(userLibrary: string, repoRoot: string): string[] {
-  const source = readPluginHostSource(pluginHostSourceDir(repoRoot));
+  const source = readPluginHostSource(repoRoot);
   const off = pluginHostStatus(userLibrary, source).filter(
     ({ state }) => state !== "current",
   );
@@ -260,7 +257,7 @@ function wrapperProblems(userLibrary: string, repoRoot: string): string[] {
   const names = off.map(({ name, state }) => `${name} (${state})`).join(", ");
 
   return [
-    `Plug-in wrappers don't match this checkout: ${names}. Run \`npm run install:plugin-host\`.`,
+    `Companion devices don't match this checkout: ${names}. Run \`npm run install:plugin-host\`.`,
   ];
 }
 

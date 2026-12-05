@@ -27,7 +27,7 @@ describe("manageInstallResult plug-in host wrappers", () => {
     name: "PPal Plug-in Instrument",
     ok: false as const,
     path: "/i",
-    detail: "Couldn't install the wrapper (EBUSY).",
+    detail: "Couldn't install it (EBUSY).",
   };
 
   it("reports each wrapper and adds nothing to the next steps when they installed", () => {
@@ -58,7 +58,7 @@ describe("manageInstallResult plug-in host wrappers", () => {
 
     expect(result.pluginHost).toHaveLength(2);
     expect(result.nextSteps).toContain(
-      "Full plug-in control needs PPal Plug-in Instrument (see pluginHost): tell the user why, and call install-producer-pal again to retry.",
+      "PPal Plug-in Instrument didn't install (see pluginHost): tell the user why, and call install-producer-pal again to retry.",
     );
     expect(result.nextSteps).toContain("restart Live, then");
   });
@@ -112,7 +112,7 @@ describe("manageInstallResult plug-in host wrappers", () => {
         device: BAD,
         pluginHost,
         nextSteps:
-          "Only the plug-in wrapper devices were installed; neither the remote script nor the device was (see remoteScript and device). Tell the user why, and call install-producer-pal again to retry.",
+          "Only the companion devices were installed; neither the remote script nor the device was (see remoteScript and device). Tell the user why, and call install-producer-pal again to retry.",
       });
     },
   );
@@ -128,9 +128,9 @@ describe("manageInstallResult plug-in host wrappers", () => {
       { running: true },
     );
 
-    expect(result.nextSteps).toContain("Only the plug-in wrapper devices");
+    expect(result.nextSteps).toContain("Only the companion devices");
     expect(result.nextSteps).toContain(
-      "Full plug-in control needs PPal Plug-in Instrument (see pluginHost)",
+      "PPal Plug-in Instrument didn't install (see pluginHost)",
     );
   });
 });

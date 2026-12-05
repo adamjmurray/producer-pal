@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { loadWrapper } from "./wrapper-test-helpers.ts";
+import { loadWrapper, type Rig } from "./wrapper-test-helpers.ts";
 
 describe("wrapper unmapSlot", () => {
   it("refuses with no plug-in loaded, keeping the stored mappings", () => {
@@ -85,15 +85,10 @@ describe("wrapper slot routing", () => {
   });
 
   it("saves a stopped preset change that moves one slot's param and not another's", () => {
-    const rig = loadWrapper();
-
-    rig.dials.slotdial4 = 0.3;
-    rig.run("lastSaved = '{}'; savedAt = 1");
-    rig.run('routeSlots({ "3": { index: 206 }, "4": { index: 300 } })');
     // One preset change reports every param: slot 3's moved, slot 4's matches
     // its dial, and the rest of the patch changed too.
-    rig.run('pval(206, 0.5, "718")');
-    rig.run('pval(300, 0.3, "30")');
+    const rig = stoppedPresetChange();
+
     rig.run('pval(207, 0.5, "1")');
     rig.run('saveState("edit")');
 
@@ -101,13 +96,8 @@ describe("wrapper slot routing", () => {
   });
 
   it("saves a stopped preset change that moves only slot params", () => {
-    const rig = loadWrapper();
+    const rig = stoppedPresetChange();
 
-    rig.dials.slotdial4 = 0.3;
-    rig.run("lastSaved = '{}'; savedAt = 1");
-    rig.run('routeSlots({ "3": { index: 206 }, "4": { index: 300 } })');
-    rig.run('pval(206, 0.5, "718")');
-    rig.run('pval(300, 0.3, "30")');
     rig.run('saveState("edit")');
 
     expect(rig.writes).toHaveLength(1);
@@ -207,3 +197,20 @@ describe("wrapper slot routing", () => {
     expect(rig.run("edited")).toBe(false);
   });
 });
+
+/**
+ * A stopped wrapper whose plug-in reported a preset change: slot 3's param
+ * moved and slot 4's matches its dial.
+ * @returns The rig
+ */
+function stoppedPresetChange(): Rig {
+  const rig = loadWrapper();
+
+  rig.dials.slotdial4 = 0.3;
+  rig.run("lastSaved = '{}'; savedAt = 1");
+  rig.run('routeSlots({ "3": { index: 206 }, "4": { index: 300 } })');
+  rig.run('pval(206, 0.5, "718")');
+  rig.run('pval(300, 0.3, "30")');
+
+  return rig;
+}
