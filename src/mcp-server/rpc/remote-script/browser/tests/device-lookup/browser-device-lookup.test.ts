@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   lookUpBrowserDevice,
   normalizedName,
-} from "../browser-device-lookup.ts";
-import { RemoteScriptTimeout } from "../../remote-script-errors.ts";
+} from "../../browser-device-lookup.ts";
+import { RemoteScriptTimeout } from "../../../remote-script-errors.ts";
 import {
   type FakeAnswer,
   type FakeRemoteScript,
@@ -17,7 +17,7 @@ import {
   queriesAsked,
   startFakeRemoteScript,
   unknownRouteAnswer,
-} from "../../tests/remote-script-test-helpers.ts";
+} from "../../../tests/remote-script-test-helpers.ts";
 
 /** Item paths under each remote script `type`. */
 type Browser = Partial<Record<string, string[]>>;
@@ -406,7 +406,7 @@ describe("lookUpBrowserDevice", () => {
     });
   });
 
-  it("gives every section's search the one deadline", async () => {
+  it("gives every listing the one deadline, the second pass included", async () => {
     const remote = await startFakeRemoteScript(() => ({ body: { items: [] } }));
 
     fake = remote;
@@ -419,7 +419,7 @@ describe("lookUpBrowserDevice", () => {
       Number(query.expires_in_ms),
     );
 
-    expect(expiries).toHaveLength(5);
+    expect(expiries).toHaveLength(10);
 
     for (const expiry of expiries) {
       expect(expiry).toBeGreaterThan(19_000);

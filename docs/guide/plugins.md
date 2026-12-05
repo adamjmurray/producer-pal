@@ -81,7 +81,9 @@ parameter's name. See [Automation](#automation) below.
 - **Sharing a Set:** the other person needs Max for Live, the plug-in, and the
   wrapper device. Live's **Collect All and Save** copies the wrappers the Set
   uses into its project folder, as long as its User Library option is on (Live's
-  default).
+  default). Those copies stop new plug-ins being added with full control in that
+  Set: see
+  [Known Issues](/support/known-issues#full-control-fails-after-collect-all-and-save).
 
 ## Automation
 

@@ -177,6 +177,10 @@ export interface ScenarioRequirements {
   /** Minimum Live major version, for Sets older Lives can't open. Skipped when
    *  `ABLETON_APP` is older, or its version can't be read. */
   liveVersion?: number;
+
+  /** VST3 plug-in file the scenario loads, e.g. "ValhallaSupermassive.vst3".
+   *  Skipped when it isn't installed. */
+  vst3?: string;
 }
 
 /**

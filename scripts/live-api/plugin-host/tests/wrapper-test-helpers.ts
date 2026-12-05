@@ -28,6 +28,8 @@ export interface Rig {
   dials: Record<string, number>;
   /** Messages sent to the slot dials and the panel's knobs, as [box, ...args] */
   sent: unknown[][];
+  /** A panel box's place in the panel, by box name, when a test moves it */
+  rects: Record<string, number[]>;
   /** The Live device's name, as `this_device` reports it (null: unreadable) */
   device: { name: string | null };
   /** The panel's name row: its text and hidden flag */
@@ -63,11 +65,9 @@ export function loadWrapper(
   const prepends: unknown[][] = [];
   const dials: Record<string, number> = {};
   const sent: unknown[][] = [];
+  const rects: Record<string, number[]> = {};
   const device: { name: string | null } = { name: "Plug" };
   const nameRow: Rig["nameRow"] = { text: null, hidden: null };
-  const recorder = (name: string) => ({
-    message: (...args: unknown[]) => sent.push([name, ...args]),
-  });
   const observers: Rig["observers"] = [];
   const restores = { take: true };
   const posts: string[] = [];
@@ -129,14 +129,7 @@ export function loadWrapper(
     outlet,
     patcher: {
       getnamed: (name: string) =>
-        objects[name] ??
-        (name.startsWith("slotprep")
-          ? { message: (...args: unknown[]) => prepends.push([name, ...args]) }
-          : name.startsWith("slotdial")
-            ? { ...recorder(name), getvalueof: () => dials[name] ?? 0 }
-            : name.startsWith("knob")
-              ? recorder(name)
-              : undefined),
+        objects[name] ?? generatedBox(name, { prepends, dials, sent, rects }),
       newdefault: () => ({
         message: (name: string) => {
           if (name !== "dictionary") {
@@ -156,7 +149,7 @@ export function loadWrapper(
 
   vm.runInContext(wrapperCode, context);
   // As after the Set has loaded; a test of the load itself sets it back.
-  vm.runInContext("adopted = true;", context);
+  vm.runInContext("adopted = true; liveReady = true;", context);
 
   return {
     run: (code) => vm.runInContext(code, context),
@@ -168,6 +161,7 @@ export function loadWrapper(
     prepends,
     dials,
     sent,
+    rects,
     device,
     nameRow,
     observers,
@@ -233,6 +227,39 @@ export function blobStoredForm(blob: string): string {
 export const SAVED = blobState("SAVED");
 export const DEFAULTS = blobState("DEFAULTS");
 export const EDITED = blobState("EDITED");
+
+// Where a panel box answers that it is, unless a test moves it.
+const PANEL_RECT = [4, 67, 56, 24];
+
+/**
+ * A box the build script generates per slot or per knob.
+ * @param name - The box's scripting name
+ * @param rig - Where the box records what it is sent, and reads its state
+ * @returns The box, or undefined when the name isn't a generated one
+ */
+function generatedBox(
+  name: string,
+  rig: Pick<Rig, "prepends" | "dials" | "sent" | "rects">,
+): object | undefined {
+  const message = (...args: unknown[]): number =>
+    rig.sent.push([name, ...args]);
+
+  if (name.startsWith("slotprep")) {
+    return {
+      message: (...args: unknown[]) => rig.prepends.push([name, ...args]),
+    };
+  }
+
+  if (name.startsWith("slotdial")) {
+    return { message, getvalueof: () => rig.dials[name] ?? 0 };
+  }
+
+  if (name.startsWith("knob")) {
+    return { message, getattr: () => rig.rects[name] ?? PANEL_RECT };
+  }
+
+  return undefined;
+}
 
 /**
  * A Task that never runs on its own: a test calls `fn`.

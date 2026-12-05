@@ -8,6 +8,7 @@ import {
   macroPositions,
   macroProblem,
   optionValues,
+  paramDisplayNumber,
   paramNumber,
   paramProblem,
   paramText,
@@ -56,6 +57,32 @@ describe("paramNumber", () => {
     expect(paramNumber(result, "Gain")).toBeUndefined();
     expect(paramNumber(result, "Mode")).toBeUndefined();
     expect(paramNumber({}, "Gain")).toBeUndefined();
+  });
+});
+
+describe("paramDisplayNumber", () => {
+  it("reads the display text over a 0 to 1 value", () => {
+    const native = {
+      parameters: [{ name: "Mix", value: 0.3, display: "30.0 %" }],
+    };
+
+    expect(paramDisplayNumber(native, "Mix")).toBe(30);
+  });
+
+  it("reads the value when there is no display text", () => {
+    const hosted = { parameters: [{ name: "Mix", value: "30.0 %" }] };
+
+    expect(paramDisplayNumber(hosted, "Mix")).toBe(30);
+  });
+
+  it("is undefined for a missing param or one that shows no number", () => {
+    const result = {
+      parameters: [{ name: "Mode", value: 1, display: "Hall" }],
+    };
+
+    expect(paramDisplayNumber(result, "Mix")).toBeUndefined();
+    expect(paramDisplayNumber(result, "Mode")).toBeUndefined();
+    expect(paramDisplayNumber({}, "Mix")).toBeUndefined();
   });
 });
 

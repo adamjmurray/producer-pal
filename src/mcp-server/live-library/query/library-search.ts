@@ -44,6 +44,7 @@ import {
   type SearchRow,
 } from "./candidate-query.ts";
 import { presetFolderNote } from "./notes/preset-folder-note.ts";
+import { spacelessName } from "./plugins/same-plugin-name.ts";
 import { rackKindNote } from "./notes/rack-kind-note.ts";
 
 /**
@@ -184,9 +185,10 @@ async function pathExistsOnDisk(path: string): Promise<boolean> {
 }
 
 /**
- * Read one page of matches. It asks for a row past the page: finding one means
- * more matches follow, and only then are they counted (the count is a few
- * milliseconds, so a search that fits its page never pays for it).
+ * Read one page of matches. A query nothing matches as typed is matched again
+ * ignoring spaces, so "Valhalla Supermassive" finds "ValhallaSupermassive".
+ * That is decided on the whole search, not the page, so every page of one
+ * search matches the same way.
  *
  * @param db - Open database handle
  * @param args - Filter parameters, including limit, offset and exclusions
@@ -198,7 +200,42 @@ function searchPage(
   args: LibrarySearchArgs,
   parentId?: number,
 ): { rows: SearchRow[]; more?: number } {
-  const { where, params } = buildCandidateWhere(args, parentId);
+  const typed = readPage(db, args, parentId, false);
+
+  // A query of only spaces and wildcards would match every name without them.
+  if (
+    typed.rows.length > 0 ||
+    spacelessName(args.query ?? "").replaceAll("*", "") === "" ||
+    (clampLibraryOffset(args.offset) > 0 &&
+      readPage(db, { ...args, limit: 1, offset: 0 }, parentId, false).rows
+        .length > 0)
+  ) {
+    return typed;
+  }
+
+  return readPage(db, args, parentId, true);
+}
+
+/**
+ * Read one page of matches. It asks for a row past the page: finding one means
+ * more matches follow, and only then are they counted (the count is a few
+ * milliseconds, so a search that fits its page never pays for it).
+ *
+ * @param db - Open database handle
+ * @param args - Filter parameters, including limit, offset and exclusions
+ * @param parentId - Resolved file_id for the inFolder constraint, when present
+ * @param ignoreQuerySpaces - Compare the query and names without their spaces
+ * @returns The page's rows, and how many matches lie beyond it (omitted if none)
+ */
+function readPage(
+  db: DatabaseSync,
+  args: LibrarySearchArgs,
+  parentId: number | undefined,
+  ignoreQuerySpaces: boolean,
+): { rows: SearchRow[]; more?: number } {
+  const { where, params } = buildCandidateWhere(args, parentId, {
+    ignoreQuerySpaces,
+  });
 
   const limit = clampLibraryLimit(
     args.limit,

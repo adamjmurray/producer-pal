@@ -85,9 +85,10 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
   a name that differs from the device's (the user renamed it), and hides itself
   (the box's `hidden`) otherwise. "No plug-in loaded" always shows. It is set
   after a load, a failed load, and once the Set's restore has run, from the same
-  sources as `info`'s `plugin`, and again when `this_device`'s `name` changes:
-  the wrapper observes it with a `LiveAPI` callback, created after load like the
-  transport observer.
+  sources as `info`'s `plugin`, again when `vst~` reports a plug-in loaded (it
+  can load after the row was set), and again when `this_device`'s `name`
+  changes: the wrapper observes it with a `LiveAPI` callback, created like the
+  transport observer once `live.thisdevice` says the device has loaded.
 - **Tabs**: `knobpage`, one tab per page of 16 slots, each named for its first
   slot ("1", "17", … "113").
 - **Info View**: every control carries a title and text for Live's Info View:
@@ -111,6 +112,12 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
     than a line wherever the line fills. The wrapper works out the wrapping from
     a table of the font's character widths and cuts a longer name, ending it in
     "…".
+  - **Gotcha:** a name set before the panel is first drawn (a Set opened with
+    the wrapper's track not selected) makes `live.comment` widen itself to the
+    name on one line, some time after the `set`, and it never wraps again:
+    setting the same text does nothing. Restoring `presentation_rect` right
+    after the `set`, or once 100 ms later, doesn't hold. So the wrapper
+    remembers each name box's rect and checks the widths every second.
   - Knobs and tabs are Live parameters set to Hidden (`parameter_invisible` 2):
     Live neither stores nor automates them, they add no undo steps, and Live's
     parameter list stays Device On plus the slots. Without parameter mode,
@@ -120,8 +127,8 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
     start at the patch's defaults: "—" under greyed knobs, "No plug-in loaded".
     The wrapper fills the name row and the knobs once the Set's restore has run:
     as soon as the plug-in is seen holding its stored state, or 1.5 s after the
-    wrapper starts when there is nothing to wait for. After that the knobs are
-    redrawn when the page or the mapping changes: on a tab press, a `map` or
+    device has loaded when there is nothing to wait for. After that the knobs
+    are redrawn when the page or the mapping changes: on a tab press, a `map` or
     `unmap`, and the 2 s poll. A replaced `.amxd` is only reloaded when Live
     next becomes the front app; the old wrapper keeps running until then.
   - A knob shows `vst~`'s echo for its slot's param, so it follows automation,
@@ -405,16 +412,33 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   every param refused, a window "edit" whose last change came in the settle
   window (it can be the plug-in's echo of the restore), and the first slot
   values as playback starts, even if playback stops again within the debounce.
+- **Nothing touches the Live API until it is up.** `live.thisdevice` says when:
+  its bang reaches the code as `liveready`, which starts the observers and the
+  adoption timer. A `LiveAPI` call made too early doesn't throw: `id` and `path`
+  read `undefined`, `get` returns `0`, Max prints "Live API is not initialized",
+  and an observer made then never fires. A timer can't wait it out. In a normal
+  load a 1 s timer fired about 0.1 s after the API came up; when a slow load
+  holds the thread just after the script starts, every timer set at load fires
+  in one burst, before it. The observers were then dead and the panel said "No
+  plug-in loaded" over a loaded plug-in (macOS, forced with a 3 s spin in the
+  first timer tick).
+  - A request can beat the bang: a new wrapper's `load` arrives about 0.2 s
+    before it. A request whose `deviceId` matches the wrapper's own id shows the
+    API is up, so it starts the wrapper too.
+  - If the bang never comes (the script reloaded alone after an edit in Max), a
+    check 5 s after load, then every second, starts the wrapper once the API
+    answers. Without adoption nothing is saved.
 - Nothing writes before the Set's first restore has had its chance
   (`adoptStored`): Live can restore `vststate` before the listener is up.
   `adoptStored` runs a tick after the plug-in is seen holding the stored state,
   with a 1.5 s timer as the fallback for a wrapper with nothing stored or no
-  plug-in. Only a load or a request on a wrapper with nothing stored writes
-  then, and the stored state isn't restored over it. A write request (`set`,
-  `write`, `raw`) then, or an edit request to a loaded plug-in that a restore
-  hasn't reached yet (it waits a tick for a restorer), answers `stateError`, as
-  does one whose save to `vststate` fails. create-device and update-device pass
-  it on: `set, but <stateError>` on each param that was set,
+  plug-in. The timer starts when the device has loaded, not when the script
+  does. Only a load or a request on a wrapper with nothing stored writes then,
+  and the stored state isn't restored over it. A write request (`set`, `write`,
+  `raw`) then, or an edit request to a loaded plug-in that a restore hasn't
+  reached yet (it waits a tick for a restorer), answers `stateError`, as does
+  one whose save to `vststate` fails. create-device and update-device pass it
+  on: `set, but <stateError>` on each param that was set,
   `loaded, but <stateError>` on a created device.
   - Not "the blob moved off its defaults": the plug-in's echo of the restore or
     a settle-window edit moves it too, so an ignored restore would pass.
