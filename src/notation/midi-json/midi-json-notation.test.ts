@@ -219,6 +219,7 @@ describe("v:0 deletes", () => {
     expect(
       interpretMidiJson("[{p:60,t:0,d:1,v:100},{p:60,t:0,d:-1,v:0}]"),
     ).toStrictEqual([]);
+    expect(emitWarning).not.toHaveBeenCalled();
   });
 
   it("still drops a zero-duration NOTE", () => {
@@ -375,6 +376,24 @@ describe("dropped-note warnings", () => {
     expect(emitWarning).toHaveBeenCalledExactlyOnceWith(
       "clamped 4 out-of-range MIDI JSON values: v outside 1 to 127 (2), vd outside -127 to 127, c outside 0 to 1",
     );
+  });
+
+  it("warns when it raises a tiny duration or zeroes a NaN deviation", () => {
+    const events = interpretMidiJson(
+      "[{p:60,t:0,d:0.0001,v:100},{p:62,t:1,d:1,v:100,vd:0/0}]",
+    );
+
+    expect(events[0]?.duration).toBe(0.001);
+    expect(events[1]?.velocity_deviation).toBe(0);
+    expect(emitWarning).toHaveBeenCalledExactlyOnceWith(
+      "clamped 2 out-of-range MIDI JSON values: d below 0.001, non-numeric vd set to 0",
+    );
+  });
+
+  it("does not warn when vd and d are simply omitted", () => {
+    interpretMidiJson("[{p:60,t:0,v:100}]");
+
+    expect(emitWarning).not.toHaveBeenCalled();
   });
 
   it("does not warn for a fractional value that rounds into range", () => {

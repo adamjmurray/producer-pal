@@ -80,6 +80,9 @@ export function codeNoteToNoteEvent(
   };
 }
 
+// Shorter durations (musical beats) are raised to this.
+const MIN_DURATION = 0.001;
+
 type NoteKeys = Record<keyof CodeNote, string>;
 
 const SHORT_KEYS: NoteKeys = {
@@ -194,18 +197,25 @@ export function validateAndSanitizeNote(
     };
   }
 
-  // Default duration, velocity, and probability if not provided
-  const duration = typeof n.duration === "number" ? n.duration : 1;
-  const velocity =
-    typeof n.velocity === "number" ? n.velocity : DEFAULT_VELOCITY;
+  const clamped: string[] = [];
+  // Duration changes: dropped for a delete marker, which writes no note
+  const durationChanges: string[] = [];
+
+  const duration = orDefault(key.duration, n.duration, 1, durationChanges);
+  const velocity = orDefault(
+    key.velocity,
+    n.velocity,
+    DEFAULT_VELOCITY,
+    clamped,
+  );
   const probability = n.probability == null ? 1 : Number(n.probability);
 
   // Validate ranges (start can be negative for notes before clip start). A
   // div-by-zero ratio in any num/den field (d:5/0 → Infinity, v:0/0 → NaN,
   // c:0/0 → NaN) is typeof "number" but slips past the range checks below —
   // `<= 0` misses Infinity/NaN and Math.max/min pass NaN through — so reject any
-  // non-finite value before it reaches add_new_notes. (velocityDeviation is
-  // already coerced with `|| 0` below.)
+  // non-finite value before it reaches add_new_notes. (velocityDeviation NaN
+  // becomes 0 below.)
   if (
     !Number.isFinite(duration) ||
     !Number.isFinite(velocity) ||
@@ -238,8 +248,6 @@ export function validateAndSanitizeNote(
   }
 
   // Sanitize by clamping values, noting each one that moved
-  const clamped: string[] = [];
-
   const clamp = (
     name: string,
     value: number,
@@ -255,16 +263,35 @@ export function validateAndSanitizeNote(
     return Math.max(min, Math.min(max, value));
   };
 
+  let velocityDeviation = 0;
+
+  if (n.velocityDeviation != null) {
+    velocityDeviation = Number(n.velocityDeviation);
+
+    if (Number.isNaN(velocityDeviation)) {
+      clamped.push(`non-numeric ${key.velocityDeviation} set to 0`);
+      velocityDeviation = 0;
+    }
+  }
+
+  if (duration < MIN_DURATION) {
+    durationChanges.push(`${key.duration} below ${MIN_DURATION}`);
+  }
+
+  if (!isDeleteMarker) {
+    clamped.push(...durationChanges);
+  }
+
   const sanitized: CodeNote = {
     pitch: Math.round(n.pitch),
     start: n.start,
-    duration: Math.max(0.001, duration),
+    duration: Math.max(MIN_DURATION, duration),
     velocity: isDeleteMarker
       ? 0
       : clamp(key.velocity, Math.round(velocity), 1, 127),
     velocityDeviation: clamp(
       key.velocityDeviation,
-      Math.round(Number(n.velocityDeviation) || 0),
+      Math.round(velocityDeviation),
       -127,
       127,
     ),
@@ -288,4 +315,31 @@ function hasPitchAndStart(
   n: Record<string, unknown>,
 ): n is Record<string, unknown> & { pitch: number; start: number } {
   return Number.isFinite(n.pitch) && Number.isFinite(n.start);
+}
+
+/**
+ * A number as given, else the default. A given non-number is recorded; an
+ * absent one is no change.
+ *
+ * @param name - Key the caller wrote, for the record
+ * @param value - Raw value
+ * @param fallback - Default to use
+ * @param record - Where to note a replaced value
+ * @returns The number, or the default
+ */
+function orDefault(
+  name: string,
+  value: unknown,
+  fallback: number,
+  record: string[],
+): number {
+  if (typeof value === "number") {
+    return value;
+  }
+
+  if (value != null) {
+    record.push(`non-numeric ${name} set to ${fallback}`);
+  }
+
+  return fallback;
 }
