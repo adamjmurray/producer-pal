@@ -16,7 +16,7 @@ import {
 } from "#src/test/mocks/mock-registry.ts";
 import { DEVICE_CONVERSION_ROUTES } from "#src/tools/shared/remote-script/device-conversions/device-conversions-contract.ts";
 import { remoteScriptSetup } from "#src/tools/shared/remote-script/remote-script-setup.ts";
-import { updateTrack } from "../update-track.ts";
+import { updateTrack } from "../../update-track.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 
 vi.mock(

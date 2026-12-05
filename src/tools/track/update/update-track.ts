@@ -3,12 +3,18 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { refreshPath } from "#src/tools/shared/validation/object-path-for-api.ts";
+import { trackIdAtPath } from "#src/tools/shared/validation/path-target-lookup.ts";
+import { objectIsGone } from "#src/tools/shared/write-pipeline/object-is-gone.ts";
+import { whereObjectIs } from "#src/tools/shared/write-pipeline/where-object-is.ts";
 import { blankTargetIgnores } from "#src/tools/shared/validation/lists/target-lists.ts";
 import { runWrite } from "#src/tools/shared/write-pipeline/write-pipeline.ts";
 import {
+  type AnyEntry,
   type Call,
   type Done,
   type MaybePromise,
+  type Outcome,
   type PipelineResult,
   type WriteSpec,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
@@ -26,7 +32,11 @@ import {
   type TrackPayload,
   trackTargets,
 } from "./helpers/call/resolve-track-targets.ts";
-import { type TrackEntry, writeTrack } from "./helpers/call/write-track.ts";
+import {
+  type TrackEntry,
+  type UpdateTrackResult,
+  writeTrack,
+} from "./helpers/call/write-track.ts";
 
 /** What update-track answers: the lone entry, or one entry per target. */
 export type UpdateTrackAnswer = PipelineResult<TrackEntry>;
@@ -111,12 +121,18 @@ const TRACK_WRITE: WriteSpec<
   check: (call, targets, { ctx }) => checkTrackCall(call, targets, ctx),
   write: writeTrack,
   settle: settleTrackUpdate,
+  // A conversion adds a track, which shifts the paths after it.
+  locate: {
+    idAt: (path) => trackIdAtPath(path).id,
+    whereIs: (id) => whereObjectIs(id),
+  },
 };
 
 // --- Helpers below main export ---
 
 /**
- * Once every target has had its turn: say what the call dropped.
+ * Once every target has had its turn: name each track by where it sits now, and
+ * say what the call dropped.
  * @param done - What the call did
  * @param call - The call's shared state
  */
@@ -124,10 +140,59 @@ function settleTrackUpdate(
   done: Done<TrackPayload, TrackChecked, TrackEntry>,
   call: Call,
 ): void {
-  const { sent, named } = done.checked;
+  const { sent, named, args } = done.checked;
+
+  // A conversion adds a track after its source, so every path written before it
+  // can be stale by now. Ids don't shift: read the paths again.
+  if (args.convert != null) {
+    refreshPaths(done.entries, done.outcomes);
+  }
 
   // Said once the writes are done: it claims what the call did.
   for (const { param, why } of blankTargetIgnores(sent, "tracks", named)) {
     call.ignored(param, why);
   }
+}
+
+/**
+ * Read again the path of each entry written, and of the track it converted to.
+ * An entry whose object is gone drops its path: the old one names another
+ * track now.
+ * @param entries - One entry per target
+ * @param outcomes - What happened to each target
+ */
+function refreshPaths(
+  entries: Array<AnyEntry<TrackEntry>>,
+  outcomes: Outcome[],
+): void {
+  for (const [index, entry] of entries.entries()) {
+    const written = entry as Partial<UpdateTrackResult>;
+
+    if (outcomes[index] !== "written" || written.id == null) {
+      continue;
+    }
+
+    const { converted } = written;
+
+    if (converted?.sourceRemoved === true || isGone(written.id)) {
+      delete written.path;
+    } else {
+      refreshPath(written, written.id);
+    }
+
+    if (converted != null) {
+      refreshPath(converted.track, converted.track.id);
+    }
+  }
+}
+
+/**
+ * Whether an id names nothing now. A fresh look-up of a dead id reads id 0.
+ * @param id - The object's id
+ * @returns True when it is gone
+ */
+function isGone(id: string): boolean {
+  const object = LiveAPI.from(id);
+
+  return !object.exists() || objectIsGone(object);
 }

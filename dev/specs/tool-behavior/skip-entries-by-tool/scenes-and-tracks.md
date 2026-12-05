@@ -25,6 +25,15 @@ Part of [Skip entries, tool by tool](README.md).
   only child (Live crashes on it), or no remote script. With nothing else asked
   of the track it is a skip. With no answer the entry says it _may have
   converted_.
+- **update-track names every track where it sits when the call ends.** Each
+  conversion shifts the tracks after it, so once every target is done each
+  written entry's `path` (a take lane's too) and each `converted.track.path` is
+  read again from its id, except a removed source, which drops its `path`. So
+  does any entry whose object is gone by then (a lost answer after Live removed
+  the source, a take lane of a removed track). A skipped track target keeps the
+  caller's `path` and adds `; that track is now <path> (id N)` or
+  `; nothing was there when the call began` when it has moved on; a take lane
+  skip adds nothing.
 - **update-track answers per target named.** Its targets, tracks and take lanes,
   resolve up front. A path that can't be parsed refuses the call (a lane on a
   return or main track included); one that parses but names no track holds its

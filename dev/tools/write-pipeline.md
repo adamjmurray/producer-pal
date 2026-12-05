@@ -51,11 +51,12 @@ that throws leaves its entry as it was: the writes are done, so it can't cost
 entries or warn. All sync, so it adds no suspension point.
 
 Checked for every write tool: update-device (pad moves re-number chains),
-delete, update-clip (a conversion's new track, moves, splits) and duplicate (a
-source path; copies insert beside it) can shift paths, so they have `locate`.
-The create tools name places for new objects, in the caller's coordinates, so a
-skip names no existing object. update-track, update-scene, update-live-set,
-playback and select write in place and never insert, move or delete.
+delete, update-clip (a conversion's new track, moves, splits), update-track (a
+conversion's new track) and duplicate (a source path; copies insert beside it)
+can shift paths, so they have `locate`. The create tools name places for new
+objects, in the caller's coordinates, so a skip names no existing object.
+update-scene, update-live-set, playback and select write in place and never
+insert, move or delete.
 
 ## Targets
 

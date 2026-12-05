@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import {
   createMidiTrack,
   createTestDevice,
+  createTestDeviceAt,
   getToolErrorMessage,
   parseToolResult,
   setupMcpTestContext,
@@ -34,6 +35,11 @@ interface Entry {
     track: { id: string; path: string; name: string };
     sourceRemoved?: boolean;
   };
+}
+
+interface PathRead {
+  id: string;
+  path: string;
 }
 
 interface DeviceRead {
@@ -196,5 +202,67 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("update-track convert", () => {
     await sleep(150);
 
     expect(await deviceType(`t${index}/d0`)).toContain("drum-rack");
+  });
+
+  it("names every track and new track where it sits when several are converted", async () => {
+    // Three new tracks x < y < z. Converting in descending order: z has no
+    // clips so Live replaces it in place; y and x are kept, and each adds a
+    // track that shifts the ones after it.
+    const [x, y, z] = [
+      await createMidiTrack(ctx.client!),
+      await createMidiTrack(ctx.client!),
+      await createMidiTrack(ctx.client!),
+    ] as [number, number, number];
+
+    for (const index of [x, y, z]) {
+      await createTestDeviceAt(ctx.client!, "Operator", `t${index}`);
+    }
+
+    for (const index of [x, y]) {
+      await ctx.client!.callTool({
+        name: "ppal-create-clip",
+        arguments: { path: `t${index}/s0`, notes: "C3 1|1" },
+      });
+    }
+
+    const entries = parseToolResult<Entry[]>(
+      await update({
+        path: `t${z},t${y},t${x}`,
+        convert: "drum-rack",
+      }),
+    );
+
+    await sleep(150);
+
+    // Where Live put everything: x, its kit, y, its kit, z's replacement.
+    expect(entries.map((entry) => entry.path)).toStrictEqual([
+      undefined,
+      `t${y + 1}`,
+      `t${x}`,
+    ]);
+    expect(entries.map((entry) => entry.converted?.track.path)).toStrictEqual([
+      `t${z + 2}`,
+      `t${y + 2}`,
+      `t${x + 1}`,
+    ]);
+
+    // Every reported path names the same object when read back by id.
+    for (const entry of entries) {
+      for (const [id, path] of [
+        [entry.id, entry.path],
+        [entry.converted?.track.id, entry.converted?.track.path],
+      ] as const) {
+        if (path != null && id != null) {
+          const read = parseToolResult<PathRead>(
+            await ctx.client!.callTool({
+              name: "ppal-read-track",
+              arguments: { id },
+            }),
+          );
+
+          expect(read.path).toBe(path);
+        }
+      }
+    }
   });
 });
