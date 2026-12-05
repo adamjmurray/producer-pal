@@ -126,7 +126,12 @@ pad with `toPath: "t+"`, through the remote script's
   pad. The pad keeps its chain. No clips or notes are copied, even when the
   rack's track has clips that play the pad.
 - **The new track lands right after the selected track**, and Live selects and
-  arms it. The route selects the last track first, so `t+` appends.
+  arms it.
+  - A grouped track selected: the new track lands inside that group.
+  - A group track selected (folded or not): it lands after the whole group.
+  - The master or a return track selected: it is appended outside every group.
+- The route selects the master track. `song.tracks` is flat, so selecting its
+  last track would pull the new track into a group that ends the Set.
 - An empty pad does nothing and raises nothing.
 - A Drum Rack nested in another has no `drum_pads` of its own, so only the outer
   rack's pads can be converted. An outer pad holding a Drum Rack gave a track

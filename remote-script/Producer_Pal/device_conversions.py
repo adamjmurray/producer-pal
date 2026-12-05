@@ -8,7 +8,7 @@ of a new Drum Rack, and a drum pad's chain onto a new MIDI track. Live does both
 before the call returns. See dev/live-api/conversions.md.
 
 Live puts the new track right after the selected one, so each route selects a
-track first: the source for a track's devices, the last track for a pad. Live
+track first: the source for a track's devices, the master track for a pad. Live
 then selects and arms the new track.
 
 Main thread only."""
@@ -86,7 +86,9 @@ def drum_pad_to_track(bridge, params):
 
     convert = _conversion("create_midi_track_from_drum_pad")
     before = _keys(song)
-    _select(song, song.tracks[-1])
+    # The master track appends the new track outside every group. tracks[-1] is
+    # flat, so it may be inside one and pull the new track in.
+    _select(song, song.master_track)
     try:
         convert(song, pad)
     except RuntimeError as err:

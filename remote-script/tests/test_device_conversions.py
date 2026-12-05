@@ -80,11 +80,13 @@ class FakeView:
 class FakeSong:
     def __init__(self, tracks):
         self.tracks = tracks
+        self.master_track = FakeTrack(devices=[])
         self.view = FakeView()
 
 
 class FakeConversions:
-    """Adds the new track after the selected one, as Live does."""
+    """Adds the new track after the selected one, as Live does: after the whole
+    group for a group track, at the end for the master track."""
 
     def __init__(self, song, refuses=None, adds=True):
         self.song = song
@@ -97,8 +99,15 @@ class FakeConversions:
             raise RuntimeError(self.refuses)
         self.calls.append((self.song.view.selected_track,) + call)
         if self.adds:
-            at = self.song.tracks.index(self.song.view.selected_track) + 1
-            self.song.tracks.insert(at, FakeTrack())
+            tracks = self.song.tracks
+            selected = self.song.view.selected_track
+            if selected is self.song.master_track:
+                at = len(tracks)
+            else:
+                at = tracks.index(selected) + 1
+                while selected.is_foldable and at < len(tracks) and tracks[at].group_track is selected:
+                    at += 1
+            tracks.insert(at, FakeTrack(group=getattr(selected, "group_track", None)))
 
     def move_devices_on_track_to_new_drum_rack_pad(self, song, index):
         source = song.tracks[index]
@@ -321,13 +330,21 @@ class DrumPadToTrackTest(ConversionTest):
         self.assertEqual(self.convert(), {"track_index": 2})
         self.assertEqual(self.conversions.calls[0][1], self.rack.drum_pads[36])
 
-    def test_selects_the_last_track_first(self):
+    def test_selects_the_master_track_first(self):
         self.start_with_rack()
-        last = self.song.tracks[-1]
 
         self.convert()
 
-        self.assertIs(self.conversions.calls[0][0], last)
+        self.assertIs(self.conversions.calls[0][0], self.song.master_track)
+
+    def test_appends_after_a_group_at_the_end_of_the_set(self):
+        # Selecting tracks[-1] would put the track inside the group.
+        group = FakeTrack(foldable=True)
+        rack = FakeRack([FakePad(1)] * 128)
+        self.start([FakeTrack(devices=[rack]), group, FakeTrack(group=group)])
+
+        self.assertEqual(self.convert(), {"track_index": 3})
+        self.assertFalse(self.song.tracks[3].is_grouped)
 
     def test_reads_the_note_from_a_string(self):
         self.start_with_rack()
