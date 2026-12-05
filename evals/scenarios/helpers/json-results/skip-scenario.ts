@@ -8,8 +8,8 @@
  * and build the synthetic `skipped` result for runs that are.
  *
  * A scenario declares `requires` (transforms DSL, bracket notation, memory,
- * specific tools, a small-model-excluded param, a large model, a Live
- * version). When the run environment can't satisfy a requirement — e.g.
+ * specific tools, a small-model-excluded param, a large model, a Live version,
+ * a plug-in). When the run environment can't satisfy a requirement — e.g.
  * small-model mode doesn't teach the transforms DSL or hides a needed tool, the
  * `--tools` subset omits it, or `ABLETON_APP` is an older Live — the scenario
  * is reported as `skipped` instead of being run and failed, so scores stay
@@ -20,6 +20,7 @@ import {
   SMALL_MODEL_EXCLUDED_PARAMS,
   SMALL_MODEL_HIDDEN_TOOLS,
 } from "#src/mcp-server/create-mcp-server.ts";
+import { hasVst3 } from "#evals/scenarios/run-env/has-vst3.ts";
 import { toFullToolName } from "../../run-env/run-env.ts";
 import { type EvalScenario } from "../../types.ts";
 import { type JsonEvalResult } from "./types.ts";
@@ -99,7 +100,22 @@ export function shouldSkipScenario(
     }
   }
 
-  return liveVersionSkipReason(req.liveVersion, env.liveMajorVersion);
+  return (
+    vst3SkipReason(req.vst3) ??
+    liveVersionSkipReason(req.liveVersion, env.liveMajorVersion)
+  );
+}
+
+/**
+ * Skip reason for a required plug-in that isn't installed.
+ *
+ * @param file - VST3 file the scenario needs, if any
+ * @returns A skip reason, or null if it is installed or none is needed
+ */
+function vst3SkipReason(file: string | undefined): string | null {
+  return file == null || hasVst3(file)
+    ? null
+    : `requires a plug-in that isn't installed: ${file}`;
 }
 
 /**

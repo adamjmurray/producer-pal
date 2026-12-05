@@ -44,6 +44,9 @@ function request(id, json) {
 
   // Every host hears every request; only the addressed device answers.
   if (String(req.deviceId) !== ownDeviceId()) return;
+  // A request can beat live.thisdevice's bang (a load, right after the device
+  // is created). An id that matches says Live's API is up.
+  liveready();
 
   busy++;
 
@@ -737,7 +740,8 @@ pollTask.repeat();
 // state is the same.)
 // A fallback: a restore the plug-in is seen to hold adopts at once (see
 // confirmRestore). This is for a wrapper with nothing stored or no plug-in.
-initTask.schedule(1500);
+// Scheduled by liveready(), ADOPT_MS after the device has loaded.
+const ADOPT_MS = 1500;
 
 function adoptStored() {
   adopting = true;
@@ -885,6 +889,8 @@ const lateRestoreTask = new Task(() => {
 // otherwise repeat, several times a second.
 function onPlugChange() {
   if (loadedPlugin() == null) return;
+  // The name row can have been set before the plug-in loaded.
+  showName(pluginName());
   if (lateRestore === "due" && restoreFailed && !storedReplaced) {
     lateRestore = "done";
     // A tick later, as below.
@@ -1531,30 +1537,65 @@ function onTransport(args) {
   if (wasPlaying && !playing && edited) saveState("stop");
 }
 
-// Live's transport. Observed after load: LiveAPI isn't usable before then.
-const watchTask = new Task(function () {
+// --- Live's API ---
+// LiveAPI isn't usable when the script loads, and a call made too early
+// doesn't throw: ids read as nothing, and an observer made then never fires.
+// A timer can't wait it out. When a slow load holds the thread, every timer
+// set at load fires at once, before the API is up. So live.thisdevice says
+// when: its bang arrives here through a prepend.
+let liveReady = false;
+
+function liveready() {
+  if (liveReady) return;
+
+  liveReady = true;
+  liveReadyCheck.cancel();
+  watchTransport();
+  watchDeviceName();
+  if (!adopted && !adopting) initTask.schedule(ADOPT_MS);
+}
+
+// In case the bang never comes (the script reloaded alone, after an edit
+// inside Max): without adoption nothing is saved for the rest of the session.
+const LIVE_READY_CHECK_MS = 5000;
+const LIVE_READY_RETRY_MS = 1000;
+const liveReadyCheck = new Task(function () {
+  if (liveReady) return;
+
+  if (liveApiUp()) liveready();
+  else liveReadyCheck.schedule(LIVE_READY_RETRY_MS);
+});
+
+liveReadyCheck.schedule(LIVE_READY_CHECK_MS);
+
+function liveApiUp() {
+  try {
+    return Number(new LiveAPI("this_device").id) > 0;
+  } catch {
+    return false;
+  }
+}
+
+// Live's transport.
+function watchTransport() {
   try {
     transport = new LiveAPI(onTransport, "live_set");
     transport.property = "is_playing";
   } catch (error) {
     post(`ppal-plugin-host: could not watch playback: ${error}\n`);
   }
-});
-
-watchTask.schedule(1000);
+}
 
 // The Live device's name. The user can rename it at any time, which shows or
-// hides the panel's name row. Like the transport, observed after load.
-const nameWatchTask = new Task(function () {
+// hides the panel's name row.
+function watchDeviceName() {
   try {
     nameWatcher = new LiveAPI(onDeviceName, "this_device");
     nameWatcher.property = "name";
   } catch (error) {
     post(`ppal-plugin-host: could not watch the device name: ${error}\n`);
   }
-});
-
-nameWatchTask.schedule(1000);
+}
 
 // --- Automation slots ---
 // SLOT_COUNT live.dials are the parameters Live can automate. Each can drive
@@ -1824,7 +1865,10 @@ function showKnobs(map) {
     const knobBox = this.patcher.getnamed(`knob${i}`);
 
     this.patcher.getnamed(`knoblabel${i}`)?.message("set", dialName(n));
-    this.patcher.getnamed(`knobname${i}`)?.message("set", knobName(entry));
+    const nameBox = this.patcher.getnamed(`knobname${i}`);
+
+    nameRects[i] ??= nameBox?.getattr("presentation_rect");
+    nameBox?.message("set", knobName(entry));
     // Set the value first: making a knob active sends what it holds.
     const value = entry ? shownValue(n, entry.index) : 0;
 
@@ -1842,6 +1886,33 @@ function showKnobs(map) {
 
     knobBox?.message("annotation", help);
     this.patcher.getnamed(`knobhelp${i}`)?.message("annotation", help);
+  }
+
+}
+
+// A name set before the panel is first drawn (a Set opened with the device off
+// screen) makes live.comment resize itself to the text on one line, some time
+// after the set, and it stays that way: the name runs over its neighbours.
+// Putting the width back right after the set doesn't hold, so it is checked
+// for as long as the device lives.
+const NAME_FIT_MS = 1000;
+const nameRects = {}; // each name box's place in the panel, as built
+const nameFitTask = new Task(fitNames);
+
+nameFitTask.interval = NAME_FIT_MS;
+nameFitTask.repeat();
+
+function fitNames() {
+  for (let i = 1; i <= KNOB_COUNT; i++) {
+    const box = this.patcher.getnamed(`knobname${i}`);
+    const rect = nameRects[i];
+
+    if (box == null || rect == null) continue;
+
+    // The width only: Max picks the height once the text wraps.
+    if (box.getattr("presentation_rect")?.[2] !== rect[2]) {
+      box.message("presentation_rect", ...rect);
+    }
   }
 }
 
@@ -2425,6 +2496,8 @@ function onDeviceName(args) {
 }
 
 function deviceName() {
+  if (!liveReady) return null;
+
   try {
     return String(new LiveAPI("this_device").get("name")[0]);
   } catch {

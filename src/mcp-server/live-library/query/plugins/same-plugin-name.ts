@@ -16,6 +16,26 @@ export function samePluginName(a: string, b: string): boolean {
 }
 
 /**
+ * A name with its spaces removed, for matching a name typed with a space Live's
+ * name doesn't have ("Valhalla Supermassive" for "ValhallaSupermassive"), or
+ * without one it does. Only a fallback: a name that matches as spelled wins.
+ * @param name - A name, already folded for comparing
+ * @returns It without whitespace
+ */
+export function spacelessName(name: string): string {
+  return name.replaceAll(/\s+/g, "");
+}
+
+/**
+ * @param name - A plug-in name
+ * @returns It as names are compared when spaces are ignored: folded as
+ *   `samePluginName` folds it, without whitespace
+ */
+export function spacelessPluginName(name: string): string {
+  return spacelessName(fold(name));
+}
+
+/**
  * @param name - A plug-in name
  * @returns The name in the form names are compared in
  */

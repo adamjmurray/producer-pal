@@ -27,6 +27,10 @@ const SLOT_ROUTE = "slotroute";
 // change, which glitches the audio while automation moves. The slot list was
 // the panel before the knobs.
 const REMOVED_BOXES = new Set(["vstmirror", "slotlist"]);
+// live.thisdevice bangs once the device has loaded and Live's API is up. The
+// wrapper starts its observers and its adoption timer on that, as `liveready`.
+const READY = "liveready";
+const READY_PREP = "livereadyprep";
 
 export type DeviceType = "effect" | "instrument";
 
@@ -204,6 +208,8 @@ function isOurs(id: unknown): boolean {
     typeof id === "string" &&
     (id === "vstslots" ||
       id === SLOT_ROUTE ||
+      id === READY ||
+      id === READY_PREP ||
       isPanelBox(id) ||
       SLOT_BOX.test(id))
   );
@@ -232,6 +238,7 @@ function ownedBoxes(): Json[] {
     ...slots.map(prepend),
     slotRoute(),
     vstslots(),
+    ...readyBoxes(),
     ...panelBoxes(SLOTS, NAME_WIDTH),
   ];
 }
@@ -243,7 +250,13 @@ function ownedLines(): Patchline[] {
     patchCord(`slotprep${i + 1}`, SLOT_ROUTE),
   ]).flat();
 
-  return [...slotCords, patchCord(SLOT_ROUTE, "vst", 1), ...panelLines()];
+  return [
+    ...slotCords,
+    patchCord(SLOT_ROUTE, "vst", 1),
+    patchCord(READY, READY_PREP),
+    patchCord(READY_PREP, "code"),
+    ...panelLines(),
+  ];
 }
 
 // Names are zero-padded so Live sorts them.
@@ -313,6 +326,29 @@ function slotRoute(): Json {
     outlettype: ["", ""],
     patching_rect: [450, 150, 90, 22],
   };
+}
+
+function readyBoxes(): Json[] {
+  return [
+    {
+      id: READY,
+      maxclass: "newobj",
+      text: "live.thisdevice",
+      numinlets: 1,
+      numoutlets: 3,
+      outlettype: ["bang", "int", "int"],
+      patching_rect: [270, 300, 100, 22],
+    },
+    {
+      id: READY_PREP,
+      maxclass: "newobj",
+      text: `prepend ${READY}`,
+      numinlets: 1,
+      numoutlets: 1,
+      outlettype: [""],
+      patching_rect: [270, 326, 110, 22],
+    },
+  ];
 }
 
 // Hidden blob parameter that saves the slot mapping with the Set

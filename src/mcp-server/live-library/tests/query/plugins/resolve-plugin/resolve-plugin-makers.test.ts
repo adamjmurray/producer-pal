@@ -9,28 +9,28 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { type BrowserPlugin } from "../../../../rpc/remote-script/browser/browser-plugins.ts";
-import { resolvePlugin } from "../../../query/plugins/resolve-plugin.ts";
+import { type BrowserPlugin } from "../../../../../rpc/remote-script/browser/browser-plugins.ts";
+import { resolvePlugin } from "../../../../query/plugins/resolve-plugin.ts";
 import {
   buildPluginDb,
   type PluginSeed,
   useMockedPluginSources,
   useTempDir,
-} from "./plugin-db-fixture.ts";
+} from "../plugin-db-fixture.ts";
 
 vi.mock(
-  import("../../../../rpc/remote-script/browser/browser-plugins.ts"),
+  import("../../../../../rpc/remote-script/browser/browser-plugins.ts"),
   () => ({ listBrowserPlugins: vi.fn() }),
 );
 
-vi.mock(import("../../../live-db-path.ts"), () => ({
+vi.mock(import("../../../../live-db-path.ts"), () => ({
   findLiveFilesDbPath: vi.fn(),
   findLivePluginsDbPath: vi.fn(),
   liveDatabaseDir: vi.fn(),
 }));
 
 const browserMod =
-  await import("../../../../rpc/remote-script/browser/browser-plugins.ts");
+  await import("../../../../../rpc/remote-script/browser/browser-plugins.ts");
 
 const DIR = "/Library/Audio/Plug-Ins";
 

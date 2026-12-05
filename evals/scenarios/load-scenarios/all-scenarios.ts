@@ -105,6 +105,9 @@ import {
   pathToPathPairing,
   pathTrackSceneAddress,
   pathUncommonRoots,
+  pluginAutomateParam,
+  pluginLoadNative,
+  pluginSetParam,
   rackInPadAddLayer,
   rackInPadLayerGain,
   rackInPadReadLayers,
@@ -180,6 +183,9 @@ export const allScenarios: EvalScenario[] = [
   deviceCopyInPlace,
   deviceMappedMacros,
   deviceOptionParams,
+  pluginLoadNative,
+  pluginSetParam,
+  pluginAutomateParam,
   projectContextWorkflow,
   // ppal-context behavior. Kept CONTIGUOUS and on one Live Set: each sets
   // `reuseLiveSet`, which only skips the (slow) reopen when the PRECEDING

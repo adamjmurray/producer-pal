@@ -13,6 +13,7 @@
 interface ReadParam {
   name?: string;
   value?: unknown;
+  display?: unknown;
   min?: unknown;
   max?: unknown;
   options?: unknown;
@@ -52,6 +53,28 @@ export function paramNumber(result: unknown, name: string): number | undefined {
   const value = toNumber(param?.value);
 
   return Number.isNaN(value) ? undefined : value;
+}
+
+/**
+ * The number a named param shows the user. A natively loaded plug-in's param
+ * reads as 0 to 1 with Live's text beside it ("30.0 %"), so the text is read
+ * when there is one.
+ *
+ * @param result - Parsed ppal-read-device result
+ * @param name - Exact param name
+ * @returns The number, or undefined when there is no such param or it shows
+ *   no number
+ */
+export function paramDisplayNumber(
+  result: unknown,
+  name: string,
+): number | undefined {
+  const param = ((result as ParamRead).parameters ?? []).find(
+    (candidate) => candidate.name === name,
+  );
+  const shown = toNumber(param?.display ?? param?.value);
+
+  return Number.isNaN(shown) ? undefined : shown;
 }
 
 /**

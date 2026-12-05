@@ -95,7 +95,8 @@ describe("remoteScript.resolve", () => {
       expiresInMs: 8000,
     });
 
-    expect(remote.requests).toHaveLength(5);
+    // Five sections, searched by name and then, finding nothing, listed whole.
+    expect(remote.requests).toHaveLength(10);
 
     for (const { query } of remote.requests) {
       expect(Number(query.expires_in_ms)).toBeGreaterThan(7000);
