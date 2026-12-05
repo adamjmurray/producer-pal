@@ -124,6 +124,20 @@ Library** to **No**. The project folder then won't hold the wrappers, so whoever
 you share the Set with needs Producer Pal installed. In a Set that already has
 the copies, don't delete them: the plug-ins already in the Set use them.
 
+## A Plug-in From a Custom Folder Can Reopen at Its Defaults
+
+A plug-in added with [full control](/guide/plugins) can come back at its default
+settings when you reopen the Set. This happens when the plug-in's VST3 is in
+Live's custom plug-in folder and a VST2 of the same plug-in, with the same name,
+is also installed. On reopen, the VST2 gets loaded in place of the VST3, and it
+can't read the VST3's settings. A plug-in you just installed or moved can do the
+same until Live picks it up, which can take a restart or two.
+
+Your settings are still saved in the Set until you change that plug-in, and
+changing it saves over them.
+
+**Workaround:** keep the plug-in's VST3 in the standard system plug-in folder.
+
 ## Live's Memory Grows Over Very Long Sessions
 
 Each request uses a tiny bit of Live's memory, which Live gives back only when
