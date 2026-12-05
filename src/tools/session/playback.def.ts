@@ -19,12 +19,15 @@ export const toolDefPlayback = defineTool("ppal-playback", {
     destructiveHint: true,
   },
 
-  // Firing and stopping session clips never touches the Set. The timeline
-  // actions write the arrangement start or loop, and a scene can carry its own
-  // tempo or time signature, so those may change it.
+  // Firing and stopping session clips leave the Set alone, except a synced
+  // launch: it may write launch quantizations, which Live logs as an undo step.
+  // It says at run time whether it did. The timeline actions write the
+  // arrangement start or loop, and a scene can carry its own tempo or time
+  // signature, so those may change it.
   changesSet: ({ action }) =>
     typeof action !== "string" ||
     action === "play-scene" ||
+    action === "play-session-clips-synced" ||
     actionReadsTimeline(action),
 
   inputSchema: {
@@ -44,7 +47,7 @@ export const toolDefPlayback = defineTool("ppal-playback", {
 update-arrangement: set startTime and/or loop, without playing
 play-scene: all clips in scene
 play-session-clips: by id(s) or path(s); a group track's slot fires the tracks inside it
-play-session-clips-synced: same, but they come in at the next loop start of the clips already playing, restarting nothing; may wait for it
+play-session-clips-synced: same, but they come in at the next loop start of the clips already playing, restarting nothing playing; may wait for it
 stop-session-clips: by id(s) or path(s); stops each slot's whole track (a group track: all inside it)
 (all three answer with clip: {id, path} per target, in order; {id|path, ok:false, detail} for one not reached)
 stop-all-session-clips: all

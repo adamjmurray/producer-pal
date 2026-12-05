@@ -45,3 +45,6 @@ why the obvious way doesn't work. Code:
   length has to divide the longest's, and their starts have to line up.
   Otherwise there is no one loop start to sync to, and the call is refused.
 - A clip whose playhead is past `loop_end` isn't looping, so it isn't counted.
+- Undo (probed on Live 12.4.16): a plain fire, including the two-clip restart of
+  a stopped transport, logs no undo step; the temporary `launch_quantization`
+  write logs one even though it is put back.

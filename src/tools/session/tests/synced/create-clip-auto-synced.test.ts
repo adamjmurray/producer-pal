@@ -4,7 +4,11 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
+import {
+  beginWarningCapture,
+  capturedWarnings,
+  endWarningCapture,
+} from "#src/shared/max/v8-warning-capture.ts";
 import {
   DRIFTING_LOOP,
   LATE_LOOP,
@@ -240,6 +244,23 @@ describe("createClip auto: play-clip-synced", () => {
     expect(capturedWarnings()).toStrictEqual([
       "auto: the loop start was missed; fired without sync",
     ]);
+  });
+
+  it.each([
+    ["in sync", {}],
+    ["plainly, with nothing to sync to", { loops: [] }],
+  ])("counts as a change when the clip fires %s", async (_how, options) => {
+    world(options);
+
+    const capture = beginWarningCapture();
+
+    await createSynced();
+
+    const { writes } = capture;
+
+    endWarningCapture(capture);
+    // A write run reported that the Set may have changed, and none said otherwise
+    expect(writes).toBe("maybe");
   });
 
   it("ignores auto, and still makes the clip, when the fire throws", async () => {

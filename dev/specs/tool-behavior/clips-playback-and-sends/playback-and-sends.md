@@ -55,8 +55,9 @@ restarting nothing. How: `dev/live-api/launch-quantization.md`.
   clip whose playhead is past its loop end isn't looping. The sync point is the
   next loop start of the longest.
 - **Nothing to sync to fires plainly.** A stopped transport or no playing loop
-  fires like `play-session-clips`, including its transport restart for two or
-  more clips, and playback says `sync: "no loop playing to sync to"`.
+  fires like `play-session-clips` (a stopped transport is restarted for two or
+  more clips; see below), and playback says
+  `sync: "no loop playing to sync to"`.
 - **Loops that don't all restart together at the longest loop's start are
   refused up front**
   (`... loop out of step ...; use play-session-clips to fire without sync`),
@@ -94,6 +95,16 @@ restarting nothing. How: `dev/live-api/launch-quantization.md`.
   restarts a transport that was playing.
 - **The clip's `launch_quantization` is back as it was** when the call ends,
   even when the fire threw.
+- **A synced launch that fired a clip in sync is a write call that changed the
+  Set: one undo step for the call, however many clips.** Live logs the
+  `launch_quantization` writes even though they are put back, and an undo right
+  after the call would otherwise seem to do nothing. It goes through the write
+  queue, so the wait for the loop start holds the queue: reads and writes that
+  arrive meanwhile wait behind it, and answer "Not run" if their own budget ends
+  first. A call that fired every clip plainly (nothing to sync to, a stopped
+  transport, a missed start, only group or return slots) wrote nothing: it makes
+  no step. So does a refused call. A fire that threw after the write still
+  counts.
 
 ## Sends
 

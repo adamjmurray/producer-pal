@@ -206,11 +206,15 @@ guard that `ppal-manage` keeps (see
   is why `write` must say `step.landed`, and `before` and `settle` must say
   `call.landed`, for every change they make: a change not noted looks like none,
   and so does a skip that left something behind without `markSetChanged()`. A
-  tool that writes outside `runWrite()` calls `recordWriteRun(false)`.
+  tool that writes outside `runWrite()` calls `recordWriteRun(false)`. A tool
+  whose written targets can leave the Set alone (a fired clip) sets
+  `landingsChangeSet` to say no, and calls `markSetChanged()` where it does
+  change it (a synced launch writing `launch_quantization`).
 - **The def says so.** A tool outside the pipeline, or one whose actions never
   touch the Set, declares `changesSet(args)` in its def (`ppal-context`: reads,
-  and global or memory writes; `ppal-playback`: session clip actions;
-  `ppal-live-api`: a call of only reading operations). When unsure, say true.
+  and global or memory writes; `ppal-playback`: session clip actions, except a
+  synced launch; `ppal-live-api`: a call of only reading operations). When
+  unsure, say true.
 
 Don't open undo steps inside a tool or route: a begin closes the step holding
 the call's other changes.

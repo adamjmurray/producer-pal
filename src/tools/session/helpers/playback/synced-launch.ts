@@ -5,6 +5,7 @@
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { waitUntil } from "#src/shared/max/v8-wait-until.ts";
+import { markSetChanged } from "#src/tools/shared/write-pipeline/set-changed.ts";
 import { type MaybePromise } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 
 /** Beats two positions may differ by and still count as the same one */
@@ -201,7 +202,8 @@ export function awaitLaunchWindow(
  * the loop start and its grid for the call: later slots aim at the same start
  * while it is still safely ahead, and fire without sync once it isn't. The
  * clip's own launch quantization is set for the fire and put back straight
- * after: Live has already scheduled the launch by then.
+ * after: Live has already scheduled the launch by then. Only a fire in sync
+ * writes it, and so counts as changing the Set.
  * @param liveSet - The live_set object
  * @param slot - The clip slot
  * @param launch - Where the clip is to start; the first fire records its aim here
@@ -234,6 +236,8 @@ export function fireSynced(
 
   const own = clip.getProperty("launch_quantization") as number;
 
+  // Live logs the property writes as an undo step, even though they are put back.
+  markSetChanged();
   clip.set("launch_quantization", aim.grid.value);
 
   try {

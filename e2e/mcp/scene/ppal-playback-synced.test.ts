@@ -12,6 +12,10 @@
  * The loops are 2 bars (8 beats, 4.4 s). Positions of the reference and the
  * fired clip are read in one ppal-live-api call once the fired clip plays.
  *
+ * A synced launch that fired in sync is one undo step (Live logs the
+ * launch_quantization writes); one that fired plainly is none. Those cases need
+ * the remote script.
+ *
  * Run with: npm run e2e:mcp -- scene/ppal-playback-synced
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -24,6 +28,11 @@ import {
   sleep,
 } from "../mcp-test-helpers";
 import { type PlaybackResult } from "../control/helpers/playback-test-helpers.ts";
+import {
+  END_LANDS_MS,
+  REMOTE_SCRIPT_E2E,
+  requireRemoteScript,
+} from "../device/helpers/remote-script-test-helpers.ts";
 import {
   loopDistance,
   NO_QUANTIZATION,
@@ -44,6 +53,10 @@ const IN_SYNC = 0.05;
 const NOT_RESTARTED = 0.15;
 
 const calls = syncedLaunchCalls(ctx);
+
+const RENAMED = "Synced undo probe";
+/** A track no other case touches */
+const RENAMED_PATH = "t1";
 
 type SyncedResult = PlaybackResult & { sync?: string };
 
@@ -83,6 +96,42 @@ async function expectInSync(
   expect(await calls.clipValue(FIRED, "launch_quantization")).toBe(
     quantization,
   );
+}
+
+/**
+ * @returns The renamed track's name
+ */
+async function readTrackName(): Promise<string> {
+  return parseToolResult<{ name: string }>(
+    await ctx.client!.callTool({
+      name: "ppal-read-track",
+      arguments: { path: RENAMED_PATH },
+    }),
+  ).name;
+}
+
+/**
+ * Rename the track, then wait for that write's undo step to close.
+ * @returns The name it had
+ */
+async function renameTrack(): Promise<string> {
+  const original = await readTrackName();
+
+  await ctx.client!.callTool({
+    name: "ppal-update-track",
+    arguments: { path: RENAMED_PATH, name: RENAMED },
+  });
+  await sleep(END_LANDS_MS);
+
+  return original;
+}
+
+/** One undo step, through ppal-manage */
+async function undoOnce(): Promise<void> {
+  await ctx.client!.callTool({
+    name: "ppal-manage",
+    arguments: { action: "undo" },
+  });
 }
 
 describe("ppal-playback play-session-clips-synced", () => {
@@ -171,5 +220,47 @@ describe("ppal-playback play-session-clips-synced", () => {
     expect(getToolErrorMessage(refused)).toContain("loop out of step");
     expect(await calls.isClipPlaying(FIRED)).toBe(false);
     expect(await calls.clipValue(FIRED, "is_triggered")).toBe(0);
+  });
+
+  describe.skipIf(!REMOTE_SCRIPT_E2E)("undo", () => {
+    requireRemoteScript();
+
+    it("is one undo step when the clip fired in sync", async () => {
+      await calls.setGlobalQuantization(ONE_BAR);
+      await calls.startLoop(REFERENCE);
+      await sleep(500);
+
+      const original = await renameTrack();
+      const { result } = await fireSynced();
+
+      expect(result.sync).toMatch(/^starts in /);
+      await sleep(END_LANDS_MS);
+
+      // The launch's own step goes first; the rename is still there
+      await undoOnce();
+      expect(await readTrackName()).toBe(RENAMED);
+
+      await undoOnce();
+      expect(await readTrackName()).toBe(original);
+    });
+
+    it.each([
+      ["one clip", [FIRED]],
+      ["two clips, restarting the stopped transport", [FIRED, THIRD]],
+    ])("makes no undo step when %s fired plainly", async (_what, slots) => {
+      await calls.stopAll();
+      await sleep(500);
+
+      const original = await renameTrack();
+      const result = parseToolResult<SyncedResult>(
+        await calls.playbackSynced(...slots),
+      );
+
+      expect(result.sync).toBe("no loop playing to sync to");
+      await sleep(END_LANDS_MS);
+
+      await undoOnce();
+      expect(await readTrackName()).toBe(original);
+    });
   });
 });

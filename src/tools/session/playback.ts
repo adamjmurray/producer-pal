@@ -241,6 +241,9 @@ const PLAYBACK_WRITE: WriteSpec<
   check: checkPlayback,
   before: beforeTargets,
   write: writeSessionClip,
+  // A synced launch's clip fires leave the Set alone; the fire says when it
+  // wrote a launch quantization, which Live logs as an undo step.
+  landingsChangeSet: ({ action }) => action !== PLAY_SYNCED,
   settle: settlePlayback,
 };
 

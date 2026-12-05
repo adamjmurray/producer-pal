@@ -62,7 +62,7 @@ export function syncedLaunchCalls(ctx: McpTestContext): {
   liveApi: (operations: unknown[]) => Promise<unknown[]>;
   makeLoop: (slot: Slot, length: string) => Promise<void>;
   startLoop: (slot: Slot) => Promise<void>;
-  playbackSynced: (slot: Slot) => Promise<unknown>;
+  playbackSynced: (...slots: Slot[]) => Promise<unknown>;
   snapshot: (slots: Slot[]) => Promise<Snapshot>;
   clipValue: (slot: Slot, property: string) => Promise<number>;
   readGlobalQuantization: () => Promise<number>;
@@ -120,10 +120,13 @@ export function syncedLaunchCalls(ctx: McpTestContext): {
     }
   };
 
-  const playbackSynced = async (slot: Slot): Promise<unknown> =>
+  const playbackSynced = async (...slots: Slot[]): Promise<unknown> =>
     await ctx.client!.callTool({
       name: PLAYBACK,
-      arguments: { action: "play-session-clips-synced", path: slotPath(slot) },
+      arguments: {
+        action: "play-session-clips-synced",
+        path: slots.map(slotPath).join(","),
+      },
     });
 
   const snapshot = async (slots: Slot[]): Promise<Snapshot> => {

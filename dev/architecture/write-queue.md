@@ -22,9 +22,10 @@ half done: two of the three envelopes it was writing.
 
 - **What counts as a write:** a call to a tool that isn't `readOnlyHint`, unless
   its def's `changesSet` says these args leave the Set alone (a read action, a
-  read-only `ppal-live-api` batch, firing clips). `ppal-manage` counts: undo and
-  redo change the Set. Ending the undo step (`endUndoStep`, the queue's
-  `afterWrite`) uses the same check, minus `ppal-manage`.
+  read-only `ppal-live-api` batch, firing clips except a synced launch).
+  `ppal-manage` counts: undo and redo change the Set. Ending the undo step
+  (`endUndoStep`, the queue's `afterWrite`) uses the same check, minus
+  `ppal-manage`.
 - **The timeout counts from arrival.** A call that waited is sent with what is
   left of its timeout, so its V8 deadline shrinks too, and the caller always
   hears back within its timeout, under the MCP client's own. A call that gets
