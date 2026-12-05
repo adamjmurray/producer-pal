@@ -236,7 +236,8 @@ function pval(index, value, ...display) {
   }
 
   state.values[index] = { value, display: display.join(" ") };
-  showKnobValue(Number(index), value);
+  showKnobValue(Number(index), value, state.values[index].display);
+  if (BAKED) noteFollow(Number(index), Number(value));
 
   // Our own writes echo back synchronously while busy is up.
   if (busy > 0) return;
@@ -269,6 +270,212 @@ function pval(index, value, ...display) {
 // saveState when more slot writes follow.
 const STOP_GRACE_MS = 1000;
 
+// Experimental: a generated device's dial follows its param when something other
+// than the dial moved it (the plug-in window, a Producer Pal write).
+// The plug-in's state is still saved too: a change (a preset load) can carry
+// data no param shows.
+//
+// Never act on an echo as it arrives: a dial reaches vst~ through its speedlim,
+// so an echo can be of a value the dial has already left, and setting the dial
+// back starts a ping-pong. Note the param, and once echoes have been quiet for
+// FOLLOW_SETTLE_MS compare the dial with the param as it is then.
+const FOLLOW_SETTLE_MS = 50; // longer than SLOT_INTERVAL_MS (speedlim)
+// param index -> its last echoed value since the last check. Once echoes are
+// quiet, the last one is the param's value: no need to ask the plug-in again
+// (about 0.7 ms a param, with its display text).
+const pendingFollow = new Map();
+const followTask = new Task(followSettled);
+const followLog = []; // experimental: what the last checks did, for the debug op
+let followChecks = 0;
+
+function logFollow(why) {
+  followLog.push(`${Date.now() % 100000} ${why}`);
+  if (followLog.length > 60) followLog.shift();
+}
+
+function debugInfo() {
+  return {
+    playing,
+    restoredAgoMs: Date.now() - restoredAt,
+    slotsReady,
+    slotOfIndexSize: slotOfIndex.size,
+    paramIndexesSize: paramIndexes?.size ?? null,
+    pending: pendingFollow.size,
+    followChecks,
+    busy,
+    followLog,
+  };
+}
+
+let checking = false; // the check's own reads echo too
+
+function noteFollow(index, value) {
+  if (checking || !slotOfIndex.has(index)) return;
+  if (pendingFollow.size === 0) logFollow("echoes start");
+
+  pendingFollow.set(index, value);
+  followTask.cancel();
+  followTask.schedule(FOLLOW_SETTLE_MS);
+}
+
+function followSettled() {
+  const echoes = new Map(pendingFollow);
+  const indexes = [...echoes.keys()];
+
+  pendingFollow.clear();
+  followChecks++;
+  try {
+    checking = true;
+    let changes;
+
+    const compareStart = Date.now();
+
+    try {
+      changes = followChanges(echoes);
+    } finally {
+      checking = false;
+    }
+
+    if (changes.length === 0) return logFollow(`none of ${indexes.length}`);
+
+    // The state is saved first, so a preset load is two undo steps: this
+    // state write (Live keeps a Max write as its own step) and the dials.
+    // Undoing the dials' step brings their values back; the state's step
+    // brings the whole sound.
+    saveState("follow");
+    setDials(changes);
+    logFollow(`setting ${changes.length} of ${indexes.length} (compare ${Date.now() - compareStart} ms)`);
+  } catch (error) {
+    logFollow(`error ${error?.message ?? error}`);
+  }
+}
+
+// Experimental: the remote script sets the dials in one undo step, about 2000 times
+// faster than the Live API here (5-6 ms a param on Live's main thread, so a
+// big preset load froze Live for seconds). Falls back to the Live API when the
+// remote script doesn't answer.
+// The ports the remote script may be on: it takes the first free one.
+const REMOTE_SCRIPT_PORTS = [3349, 3351, 3352, 3353, 3354, 3355, 3356, 3357, 3358];
+// After a scan finds no script, use the Live API this long before scanning again.
+const REMOTE_SCRIPT_RETRY_MS = 30000;
+// How long one request may go unanswered. A round trip takes under 100 ms.
+const REMOTE_SCRIPT_TIMEOUT_MS = 1000;
+let remotePort = null; // the port that last set this device's dials
+let remoteMissingAt = 0;
+
+function setDials(changes) {
+  if (remotePort == null && Date.now() - remoteMissingAt < REMOTE_SCRIPT_RETRY_MS) {
+    setDialsByApi(changes);
+    return logFollow(`set ${changes.length} via Live API (no remote script)`);
+  }
+
+  const others = REMOTE_SCRIPT_PORTS.filter((port) => port !== remotePort);
+
+  postDials(changes, remotePort == null ? others : [remotePort, ...others], Date.now());
+}
+
+// Tries each port until one sets the dials. Another Live's script may hold a
+// port and have a device at our path, so the request carries what some of our
+// params hold now, and a script whose device doesn't match refuses.
+function postDials(changes, ports, started) {
+  const [port, ...rest] = ports;
+
+  if (port == null) {
+    remotePort = null;
+    remoteMissingAt = Date.now();
+    setDialsByApi(changes);
+    return logFollow(`set ${changes.length} via Live API (no remote script answered)`);
+  }
+
+  const xhr = new XMLHttpRequest();
+  let done = false;
+  // No answer at all: XMLHttpRequest itself is stuck (seen in a Live that had
+  // been open a long time, until it was restarted), so skip the other ports.
+  const giveUp = new Task(() => {
+    if (done) return;
+
+    done = true;
+    logFollow(`:${port} no answer in ${REMOTE_SCRIPT_TIMEOUT_MS} ms`);
+    postDials(changes, [], started);
+  });
+
+  xhr.open("POST", `http://127.0.0.1:${port}/generated-device/set-params`);
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState !== 4 || done) return;
+
+    done = true;
+    giveUp.cancel();
+    if (xhr.status !== 200) {
+      logFollow(`:${port} answered ${xhr.status} ${String(xhr.responseText).slice(0, 80)}`);
+
+      return postDials(changes, rest, started);
+    }
+
+    const { set, skipped } = JSON.parse(xhr.responseText);
+
+    remotePort = port;
+    logFollow(`set ${set} via remote script :${port} in ${Date.now() - started} ms, ${skipped} automated`);
+  };
+  xhr.send(
+    JSON.stringify({
+      device_path: new LiveAPI("this_device").unquotedpath,
+      values: changes.map(({ param, value }) => [param, value]),
+      expect: changes.slice(0, 8).map(({ param, was }) => [param, was]),
+      // Setting an automated dial overrides its automation.
+      skip_automated: true,
+    }),
+  );
+  giveUp.schedule(REMOTE_SCRIPT_TIMEOUT_MS);
+}
+
+// Through the Live API, not messages to the dials: Live gives each dial
+// message its own undo step, but merges API changes into the open step.
+function setDialsByApi(changes) {
+  new LiveAPI("live_set").call("begin_undo_step");
+  try {
+    for (const { param, value } of changes) {
+      const api = new LiveAPI(`this_device parameters ${param}`);
+
+      if (Number(api.get("automation_state")) === 0) api.set("value", value);
+    }
+  } finally {
+    new LiveAPI("live_set").call("end_undo_step");
+  }
+}
+
+// The dials that differ from their param now.
+function followChanges(echoes) {
+  // Playing: automation moves the dials. Just stopped: a speedlim may still
+  // send a held value. Restoring (load, duplicate, undo): the stored state can
+  // be older than the dials, and Live restores the dials itself.
+  if (playing || Date.now() - stoppedAt < STOP_GRACE_MS) return skip("playing");
+  if (Date.now() - restoredAt < RESTORE_SETTLE_MS) return skip("restoring");
+  // A retry may still replace what the plug-in holds, and nothing is saved
+  // meanwhile. The dials are pushed once the check ends (pushBakedDials).
+  if (restoreCheck != null) return skip("restore unconfirmed");
+
+  const changes = [];
+
+  for (const [index, value] of echoes) {
+    const n = slotOfIndex.get(index);
+    const dial = Number(this.patcher.getnamed(`slotdial${n}`)?.getvalueof());
+
+    if (!isFinite(value) || Math.abs(dial - value) < 1e-4) continue;
+
+    const param = paramIndexOf(dialName(n));
+
+    if (param != null) changes.push({ param, value, was: dial });
+  }
+
+  return changes;
+}
+
+function skip(why) {
+  logFollow(`skipped: ${why}`);
+
+  return [];
+}
+
 function isSlotWrite(index, value) {
   if (playing || Date.now() - stoppedAt < STOP_GRACE_MS) return true;
 
@@ -296,7 +503,8 @@ function handle(req) {
     case "unmap":
       return unmapSlot(req);
     case "slots":
-      return listSlots();
+      // Experimental: `slots` carries the debug info, so the tool needs no change.
+      return BAKED ? { debug: debugInfo() } : listSlots();
     default:
       throw new Error(`unknown op: ${req.op}`);
   }
@@ -716,7 +924,67 @@ function adoptStored() {
   // mapped, so its saved value can be older than the restored state.
   showName(pluginName());
   // Fill the knobs now: until then the panel shows the patch's blank defaults.
-  readSlots();
+  if (BAKED) adoptBaked();
+  else readSlots();
+}
+
+// Experimental: a fresh generated device loads its plug-in and sets every dial to its
+// param; one restored from a Set pushes the dials it already has.
+function adoptBaked() {
+  const fresh = loadedPlugin() == null && storedNameDict() == null;
+
+  if (!fresh) return pushBakedDials();
+
+  load(BAKED.load);
+
+  const map = readSlots();
+
+  busy++;
+  try {
+    for (const n of Object.keys(map)) {
+      const dial = Number(this.patcher.getnamed(`slotdial${n}`)?.getvalueof());
+      const param = readParam(map[n].index).value;
+
+      // Each set is an undo step, so the device bakes in the plug-in's
+      // defaults and a fresh one should need none.
+      if (Math.abs(dial - param) >= 1e-4) setDial(n, param);
+    }
+  } finally {
+    busy--;
+  }
+}
+
+// Experimental: a restored generated device pushes its dials into the plug-in: Live
+// saved them, and the plug-in's stored state can be older (see noteFollow).
+// Only once the plug-in has loaded and no restore is still being checked: a
+// retry would undo the push, and the push would read as an ignored restore.
+// Runs at adoption and each time a restore check ends.
+const bakedPushTask = new Task(pushBakedDials);
+
+function pushBakedDials() {
+  if (!BAKED || !adopted || restoreCheck != null || loadedPlugin() == null) {
+    return;
+  }
+
+  const map = readSlots();
+  let pushed = 0;
+
+  busy++;
+  try {
+    for (const n of Object.keys(map)) {
+      const dial = Number(this.patcher.getnamed(`slotdial${n}`)?.getvalueof());
+      const param = Number(readParam(map[n].index).value);
+
+      if (!isFinite(dial) || Math.abs(dial - param) < 1e-4) continue;
+      outlet(0, Number(map[n].index), dial);
+      pushed++;
+    }
+  } finally {
+    busy--;
+  }
+  // Slots wrote: the next poll takes the change as saved, not as an edit.
+  if (pushed > 0) slotWriteAt = Date.now();
+  logFollow(`pushed ${pushed} dials`);
 }
 
 function stateOf() {
@@ -921,6 +1189,7 @@ function restoreStored(stored = storedState()) {
   // Up, so the plug-in's echoes of the restore don't count as edits: saving
   // them would add an undo step and drop the redo.
   busy++;
+  if (BAKED) logFollow("state restored");
   try {
     restoreInto(dict.name);
     // Not into an empty vst~: replugCheck loads the plug-in and restores again.
@@ -1065,6 +1334,7 @@ function checkRestore() {
 
   restoreCheck = null;
   restoreFailed = true;
+  if (BAKED) bakedPushTask.schedule(0);
   if (!check.ran) lateRestore ??= "due";
   // What the plug-in holds, so a late restore shows as a change. Not with an
   // edit in its debounce: the flush would find nothing changed and drop it.
@@ -1103,6 +1373,8 @@ function confirmRestore(held) {
   restoreCheckTask.cancel();
   restoreSoon.cancel();
   if (adopted) lastSaved = held;
+  // A tick later too: the plug-in is still taking the restore.
+  if (BAKED) bakedPushTask.schedule(0);
   // The Set's restore has landed, so there is nothing left to wait for. A
   // tick later: this can run inside the restore.
   else if (!adopting) initTask.schedule(0);
@@ -1368,6 +1640,9 @@ function saveState(why, changed = false) {
     ) {
       lastSaved = current;
       savedAt = Date.now();
+      if (BAKED) {
+        logFollow(`state adopted (${why}${playbackStart ? " playbackStart" : ""}${settling ? " settling" : ""})`);
+      }
 
       return settled();
     }
@@ -1382,6 +1657,7 @@ function saveState(why, changed = false) {
     if (restoreFailed) {
       // Taken as seen, so the poll doesn't compare it again every 2 s.
       lastSaved = current;
+      if (BAKED) logFollow(`state matches stored (${why})`);
 
       return settled();
     }
@@ -1395,6 +1671,7 @@ function saveState(why, changed = false) {
     restoreTried = true;
     this.patcher.getnamed("vststate").message("dictionary", dict.name);
     savedAt = Date.now();
+    if (BAKED) logFollow(`state saved (${why})`);
 
     return settled();
   } catch (error) {
@@ -1558,6 +1835,10 @@ function watchDeviceName() {
 // the names are fixed and the mapping is ours. The names are zero-padded so
 // Live lists them in order. Entries for another plug-in file are ignored.
 const SLOT_COUNT = 128; // npm run plugin-host:build sets this
+// Experimental: a device generated for one plug-in sets this to
+// {load: <load request>, slots: {"<n>": {index, name, label}}, pages}. Its
+// dials are named for the plug-in's params and the mapping is fixed.
+const BAKED = null;
 const NAME_WIDTH = Math.max(2, String(SLOT_COUNT).length);
 const SLOTS_REFRESH_MS = 500;
 let slotsReady = false; // the stored mapping is readable, or a plug-in was loaded
@@ -1597,6 +1878,8 @@ function setDial(n, value) {
 }
 
 function dialName(n) {
+  if (BAKED) return BAKED.slots[n]?.name ?? "";
+
   return `Slot ${String(n).padStart(NAME_WIDTH, "0")}`;
 }
 
@@ -1616,6 +1899,23 @@ function dialHasAutomation(n) {
   return false;
 }
 
+// Generated devices only: the param list is fixed once the device has loaded,
+// so look it up once.
+let paramIndexes = null;
+
+function paramIndexOf(name) {
+  if (paramIndexes == null) {
+    const count = new LiveAPI("this_device").getcount("parameters");
+
+    paramIndexes = new Map();
+    for (let i = 0; i < count; i++) {
+      paramIndexes.set(String(new LiveAPI(`this_device parameters ${i}`).get("name")), i);
+    }
+  }
+
+  return paramIndexes.get(name);
+}
+
 function slotNumber(slot) {
   const n = Number(slot);
 
@@ -1629,6 +1929,7 @@ function slotNumber(slot) {
 // The slot's dial is set to the param's value, unless the slot already drives
 // this param or the dial has arrangement automation.
 function mapSlot({ slot: slotArg, name, index }) {
+  if (BAKED) throw new Error("this device's slots are fixed");
   if (!slotsReady) throw new Error("the device is still loading");
 
   const n = slotNumber(slotArg);
@@ -1659,6 +1960,7 @@ function mapSlot({ slot: slotArg, name, index }) {
 }
 
 function unmapSlot({ slot: slotArg }) {
+  if (BAKED) throw new Error("this device's slots are fixed");
   if (!slotsReady) throw new Error("the device is still loading");
 
   const n = slotNumber(slotArg);
@@ -1709,6 +2011,8 @@ function readSlots() {
 }
 
 function storedSlots() {
+  if (BAKED) return BAKED.slots;
+
   try {
     const stored = this.patcher.getnamed("vstslots")?.getvalueof();
 
@@ -1753,10 +2057,13 @@ const KNOB_COUNT = 16;
 // Echoes trail a drag by up to one speedlim interval; showing them would pull
 // the knob back under the mouse.
 const DRAG_HOLD_MS = 150;
-// A name gets two lines under its knob. Max doesn't clip a third: it draws it
-// over the row below. So a longer name is cut, which takes knowing how Max
-// wraps it: from these widths (Ableton Sans Medium, ASCII 32-126, in
-// hundredths of an em) at the label's font size.
+// The page menu's pages: {name, first, count}, `count` slots from slot `first`.
+const PAGES = BAKED?.pages ?? slotPages();
+// A name gets two lines under its knob (one in a generated device). Max
+// doesn't clip another: it draws it over the row below. So a longer name is
+// cut, which takes knowing how Max wraps it: from these widths (Ableton Sans
+// Medium, ASCII 32-126, in hundredths of an em) at the label's font size.
+const NAME_LINES = BAKED ? 1 : 2;
 const CHAR_EM = [
   23, 31, 46, 59, 59, 84, 72, 25, 40, 40, 45, 59, 31, 41, 30, 47, 59, 59, 59,
   59, 59, 59, 59, 59, 59, 59, 30, 32, 60, 59, 59, 48, 92, 65, 61, 68, 68, 57,
@@ -1766,8 +2073,9 @@ const CHAR_EM = [
 ];
 const NAME_FONT_PT = 9;
 // A knob cell's width (CELL_WIDTH in plugin-host-panel.ts) less the label's
-// 8 pt of padding, and 1 pt more because the widths leave out kerning.
-const NAME_LINE_PT = 47;
+// 8 pt of padding, and 1 pt more because the widths leave out kerning. A
+// generated device's cells are wider (MENU_LAYOUT in plugin-host-panel.ts).
+const NAME_LINE_PT = BAKED ? 55 : 47;
 // A knob's Info View text. Unmapped, it is KNOB_HELP in plugin-host-panel.ts.
 // Mapped, it gives the param's whole name, since the one under the knob may be
 // cut.
@@ -1784,6 +2092,16 @@ function knobpage(page) {
   showKnobs(readSlots());
 }
 
+// Keep in step with slotPages in plugin-host-device.ts
+function slotPages() {
+  return Array.from({ length: Math.ceil(SLOT_COUNT / KNOB_COUNT) }, (_, p) => {
+    const first = p * KNOB_COUNT + 1;
+    const last = Math.min(SLOT_COUNT, first + KNOB_COUNT - 1);
+
+    return { name: `Slots ${first}–${last}`, first, count: last - first + 1 };
+  });
+}
+
 // The dial's value reaches vst~ through the slot's own path. Live keeps the
 // dial, but the wrapper never pushes dials into the plug-in on load, so the
 // turn is saved into the plug-in's state too, like an edit in its window.
@@ -1793,7 +2111,7 @@ function knobpage(page) {
 function knob(i, value) {
   const n = knobSlot(i);
 
-  if (!isFinite(value) || readSlots()[n] == null) return;
+  if (n == null || !isFinite(value) || readSlots()[n] == null) return;
   if (Math.abs(Number(value) - (knobValue[i] ?? NaN)) < 1e-6) return;
 
   knobValue[i] = Number(value);
@@ -1802,8 +2120,11 @@ function knob(i, value) {
   markEdited();
 }
 
+// The slot knob i shows, or null when the page has fewer knobs.
 function knobSlot(i) {
-  return knobPage * KNOB_COUNT + Number(i);
+  const page = PAGES[knobPage];
+
+  return page && i <= page.count ? page.first + Number(i) - 1 : null;
 }
 
 function showKnobs(map) {
@@ -1815,16 +2136,24 @@ function showKnobs(map) {
 
   for (let i = 1; i <= KNOB_COUNT; i++) {
     const n = knobSlot(i);
-    const entry = map[n];
+    const entry = n == null ? null : map[n];
     const knobBox = this.patcher.getnamed(`knob${i}`);
+    // Set the value first: making a knob active sends what it holds.
+    const value = entry ? shownValue(n, entry.index) : 0;
 
-    this.patcher.getnamed(`knoblabel${i}`)?.message("set", dialName(n));
+    // A generated device's knob shows the plug-in's short name above and its
+    // value text below; a slot's shows the slot above and its param below.
+    const label = BAKED ? BAKED.slots[n]?.label : dialName(n);
+    const below = BAKED
+      ? state.values[entry?.index]?.display
+      : (entry?.name ?? "—");
+
+    if (BAKED && knobBox) knobBox.hidden = n == null;
+    this.patcher.getnamed(`knoblabel${i}`)?.message("set", short(label));
     const nameBox = this.patcher.getnamed(`knobname${i}`);
 
     nameRects[i] ??= nameBox?.getattr("presentation_rect");
-    nameBox?.message("set", knobName(entry));
-    // Set the value first: making a knob active sends what it holds.
-    const value = entry ? shownValue(n, entry.index) : 0;
+    nameBox?.message("set", short(below));
 
     knobIndex[i] = entry ? Number(entry.index) : undefined;
     setKnob(i, value);
@@ -1841,7 +2170,6 @@ function showKnobs(map) {
     knobBox?.message("annotation", help);
     this.patcher.getnamed(`knobhelp${i}`)?.message("annotation", help);
   }
-
 }
 
 // A name set before the panel is first drawn (a Set opened with the device off
@@ -1870,15 +2198,15 @@ function fitNames() {
   }
 }
 
-function knobName(entry) {
-  const name = entry?.name ?? "—";
+function short(text) {
+  const name = String(text ?? "");
 
-  if (nameLines(name) <= 2) return name;
+  if (nameLines(name) <= NAME_LINES) return name;
 
   for (let end = name.length - 1; end > 0; end--) {
     const cut = `${name.slice(0, end).trimEnd()}…`;
 
-    if (nameLines(cut) <= 2) return cut;
+    if (nameLines(cut) <= NAME_LINES) return cut;
   }
 
   return "…";
@@ -1944,11 +2272,12 @@ function shownValue(n, index) {
 }
 
 // Two slots can drive one param, so every knob showing it follows.
-function showKnobValue(index, value) {
+function showKnobValue(index, value, display) {
   if (!isFinite(value)) return;
 
   for (let i = 1; i <= KNOB_COUNT; i++) {
     if (knobIndex[i] !== index) continue;
+    if (BAKED) this.patcher.getnamed(`knobname${i}`)?.message("set", short(display));
     if (Date.now() - (turnedAt[i] ?? 0) < DRAG_HOLD_MS) continue;
 
     setKnob(i, value);

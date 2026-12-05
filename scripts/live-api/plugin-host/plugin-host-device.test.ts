@@ -373,3 +373,83 @@ describe("extractWrapperCode", () => {
     ).toThrow("no v8.codebox");
   });
 });
+
+describe("a device generated for one plug-in", () => {
+  const code = "const SLOT_COUNT = 4;\nconst BAKED = null;\n";
+  const baked = {
+    load: { file: "Plug" },
+    slots: [
+      { name: "Cutoff", index: 7, value: 0.25, label: "Cut" },
+      { name: "Resonance", index: 9 },
+    ],
+    pages: [{ name: "Filter", first: 1, count: 2 }],
+  };
+
+  function built() {
+    const { patcher } = parse(buildPluginHostDevice(stale, code, baked));
+
+    return (id: string) => patcher.boxes.find((b) => b.box.id === id)?.box;
+  }
+
+  const valueof = (box: Record<string, unknown> | undefined) =>
+    (
+      box as {
+        saved_attribute_attributes: { valueof: Record<string, unknown> };
+      }
+    ).saved_attribute_attributes.valueof;
+
+  it("names a dial for each param and starts it at the param's value", () => {
+    const box = built();
+
+    expect(valueof(box("slotdial1"))).toStrictEqual(
+      expect.objectContaining({
+        parameter_longname: "Cutoff",
+        parameter_initial: [0.25],
+      }),
+    );
+    expect(valueof(box("slotdial2"))).not.toHaveProperty("parameter_initial");
+    expect(box("slotdial3")).toBeUndefined();
+  });
+
+  it("bakes the plug-in into the code", () => {
+    const text = String(built()("code")?.code);
+
+    expect(text).toContain("const SLOT_COUNT = 2;");
+    expect(text).toContain(
+      `const BAKED = ${JSON.stringify({
+        load: baked.load,
+        slots: {
+          "1": { index: 7, name: "Cutoff", label: "Cut" },
+          "2": { index: 9, name: "Resonance" },
+        },
+        pages: baked.pages,
+      })};`,
+    );
+  });
+
+  it("pages its knobs with a menu, in wider cells", () => {
+    const box = built();
+
+    expect(box("knobpage")?.maxclass).toBe("live.menu");
+    expect(valueof(box("knobpage")).parameter_enum).toStrictEqual(["Filter"]);
+    expect(box("knobpage")?.presentation_rect).toStrictEqual([396, 4, 120, 16]);
+    expect(box("knobhelp16")?.presentation_rect).toStrictEqual([
+      452, 98, 64, 56,
+    ]);
+  });
+
+  it("names the default pages for their slots", () => {
+    const { patcher } = parse(
+      buildPluginHostDevice(stale, code, { ...baked, pages: undefined }),
+    );
+    const menu = patcher.boxes.find((b) => b.box.id === "knobpage")?.box;
+
+    expect(valueof(menu).parameter_enum).toStrictEqual(["Slots 1–2"]);
+  });
+
+  it("needs the code's BAKED line", () => {
+    expect(() => buildPluginHostDevice(stale, CODE, baked)).toThrow(
+      "wrapper.js needs one 'const BAKED = null;' line",
+    );
+  });
+});

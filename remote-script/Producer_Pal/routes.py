@@ -21,6 +21,8 @@ from .producer_pal_device import (
     is_producer_pal,
     top_level_producer_pals,
 )
+from .generated_device import POST_ONLY as _GENERATED_DEVICE_POST_ONLY
+from .generated_device import ROUTES as _GENERATED_DEVICE_ROUTES
 from .rack_macros import ROUTES as _RACK_MACRO_ROUTES
 from .simpler_settings import ROUTES as _SIMPLER_ROUTES
 from .undo import ROUTES as _UNDO_ROUTES
@@ -483,6 +485,7 @@ ROUTES = {
     **_SIMPLER_ROUTES,
     **_UNDO_ROUTES,
     **_GEN_UI_ROUTES,
+    **_GENERATED_DEVICE_ROUTES,
 }
 
 # Routes that change the Set. A browser can send a GET with no Origin (an
@@ -500,4 +503,5 @@ POST_ONLY = (
     "/undo/undo",
     "/undo/redo",
     *_GEN_UI_POST_ONLY,
+    *_GENERATED_DEVICE_POST_ONLY,
 )
