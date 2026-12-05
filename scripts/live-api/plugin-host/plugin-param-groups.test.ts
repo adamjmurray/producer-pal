@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { loadWrapper } from "./tests/wrapper-test-helpers.ts";
 import { groupParams, knobPages, uniqueNames } from "./plugin-param-groups.ts";
 
 const au = [
@@ -60,6 +61,54 @@ describe("uniqueNames", () => {
       "Mod Wheel",
       "Mod Wheel (2)",
     ]);
+  });
+});
+
+describe("uniqueNames against names the plug-in already has", () => {
+  const names = (list: { name: string; group?: string }[]) =>
+    uniqueNames(list.map((p, i) => ({ index: i + 1, ...p }))).map(
+      (p) => p.name,
+    );
+
+  it("never numbers a repeat into another param's name", () => {
+    expect(
+      names([{ name: "A" }, { name: "A" }, { name: "A (2)" }]),
+    ).toStrictEqual(["A", "A (3)", "A (2)"]);
+  });
+
+  it("never prefixes or numbers a name into another param's name", () => {
+    expect(
+      names([
+        { name: "Attack", group: "ENV1" },
+        { name: "ENV1 Attack" },
+        { name: "Attack", group: "ENV2" },
+      ]),
+    ).toStrictEqual(["ENV1 Attack (2)", "ENV1 Attack", "ENV2 Attack"]);
+  });
+
+  it("numbers repeats that still match after the prefix", () => {
+    expect(
+      names([
+        { name: "Attack", group: "ENV1" },
+        { name: "Attack", group: "ENV1" },
+        { name: "ENV1 Attack (2)" },
+      ]),
+    ).toStrictEqual(["ENV1 Attack", "ENV1 Attack (3)", "ENV1 Attack (2)"]);
+  });
+
+  it.each([
+    ["A", "A", "A (2)"],
+    ["A", "A", "A (2)", "B", "A", "B"],
+    ["A (2)", "A", "A"],
+    ["A", "A (2)", "A (2)", "A"],
+    ["X", "Y"],
+  ])("agrees with the wrapper's names for %s", (...list) => {
+    const rig = loadWrapper();
+    const wrapperNames = JSON.parse(
+      rig.run(`JSON.stringify(uniqueNames(${JSON.stringify(list)}))`) as string,
+    ) as string[];
+
+    expect(names(list.map((name) => ({ name })))).toStrictEqual(wrapperNames);
   });
 });
 

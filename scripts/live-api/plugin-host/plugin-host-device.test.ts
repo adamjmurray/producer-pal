@@ -427,6 +427,25 @@ describe("a device generated for one plug-in", () => {
     );
   });
 
+  it("bakes names with replacement patterns (`$$`, `$&`) as they are", () => {
+    const names = ["Price $$ and $&", "Back $` tick $' quote"];
+    const { patcher } = parse(
+      buildPluginHostDevice(stale, code, {
+        ...baked,
+        slots: names.map((name, i) => ({ name, index: i })),
+      }),
+    );
+    const text = String(
+      patcher.boxes.find((b) => b.box.id === "code")?.box.code,
+    );
+    const line = text.split("\n").find((l) => l.startsWith("const BAKED = "));
+    const data = JSON.parse(String(line).slice(14, -1)) as {
+      slots: Record<string, { name: string }>;
+    };
+
+    expect(Object.values(data.slots).map((s) => s.name)).toStrictEqual(names);
+  });
+
   it("pages its knobs with a menu, in wider cells", () => {
     const box = built();
 

@@ -251,9 +251,10 @@ function bake(code: string, baked?: BakedPlugin): string {
   );
   const { load, pages } = baked;
 
+  // A replacer function: a string would read `$&` and `$$` in names.
   return code.replace(
     line,
-    `const BAKED = ${JSON.stringify({ load, slots, pages })};`,
+    () => `const BAKED = ${JSON.stringify({ load, slots, pages })};`,
   );
 }
 

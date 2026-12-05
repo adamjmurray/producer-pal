@@ -1418,12 +1418,15 @@ function confirmRestore(held) {
   restoreCheck = null;
   restoreCheckTask.cancel();
   restoreSoon.cancel();
-  if (adopted) lastSaved = held;
+  if (adopted) {
+    lastSaved = held;
+  } else if (!adopting) {
+    // The Set's restore has landed, so there is nothing left to wait for. A
+    // tick later: this can run inside the restore.
+    initTask.schedule(0);
+  }
   // A tick later too: the plug-in is still taking the restore.
   if (BAKED) bakedPushTask.schedule(0);
-  // The Set's restore has landed, so there is nothing left to wait for. A
-  // tick later: this can run inside the restore.
-  else if (!adopting) initTask.schedule(0);
 }
 
 function holdsStoredState(json, stored) {

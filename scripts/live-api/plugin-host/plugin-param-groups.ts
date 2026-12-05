@@ -70,7 +70,8 @@ export function groupParams(params: Param[], au: AuParam[]): Param[] {
 /**
  * Live param names must be unique in a device, and plug-ins repeat them across
  * modules (Diva's two envelopes both have "Attack"). A repeated name gets its
- * group in front ("ENV1 Attack"); anything still repeated gets " (2)", " (3)".
+ * group in front ("ENV1 Attack"); anything still repeated gets " (2)", " (3)",
+ * skipping any name another param has.
  * `label` keeps the plug-in's name, for a knob on its group's page.
  *
  * @param params - Params, with groups when known
@@ -83,22 +84,31 @@ export function uniqueNames(params: Param[]): Param[] {
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
 
+  // Like the wrapper's uniqueNames: a name another param has is never reused.
+  const used = new Set(params.map((p) => p.name));
   const seen = new Map<string, number>();
 
   return params.map((p) => {
-    const grouped =
+    const base =
       (counts.get(p.name) ?? 0) > 1 && p.group
         ? `${p.group} ${p.name}`
         : p.name;
-    const count = (seen.get(grouped) ?? 0) + 1;
+    // A grouped name and a plain one can match; each counts its own repeats.
+    const key = `${base === p.name}|${base}`;
+    let count = seen.get(key) ?? 1;
+    let name = base;
+    let free = !seen.has(key) && (base === p.name || !used.has(base));
 
-    seen.set(grouped, count);
+    while (!free) {
+      count++;
+      name = `${base} (${count})`;
+      free = !used.has(name);
+    }
 
-    return {
-      ...p,
-      name: count === 1 ? grouped : `${grouped} (${count})`,
-      label: p.name,
-    };
+    seen.set(key, count);
+    used.add(name);
+
+    return { ...p, name, label: p.name };
   });
 }
 

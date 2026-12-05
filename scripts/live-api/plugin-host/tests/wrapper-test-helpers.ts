@@ -52,11 +52,13 @@ export interface Rig {
  * Runs wrapper.js against stand-ins for the Max objects it talks to.
  * @param plugin - The loaded plug-in's name, or null for none
  * @param outlet - What the wrapper's `outlet()` calls do
+ * @param baked - Experimental: the wrapper's BAKED value, as a generated device has it
  * @returns A rig to run code in the wrapper's scope and inspect what it did
  */
 export function loadWrapper(
   plugin: string | null = "Plug",
   outlet: (...args: unknown[]) => void = () => {},
+  baked?: unknown,
 ): Rig {
   const writes: string[] = [];
   const mirror = { state: '{"snapshot":{"a":1}}' };
@@ -147,7 +149,7 @@ export function loadWrapper(
     },
   });
 
-  vm.runInContext(wrapperCode, context);
+  vm.runInContext(withBaked(baked), context);
   // As after the Set has loaded; a test of the load itself sets it back.
   vm.runInContext("adopted = true; liveReady = true;", context);
 
@@ -171,6 +173,28 @@ export function loadWrapper(
     storedName,
     restored,
   };
+}
+
+/**
+ * wrapper.js as a generated device has it.
+ * @param baked - The BAKED value (null: a plug-in host device)
+ * @returns The wrapper code
+ */
+function withBaked(baked: unknown): string {
+  if (baked == null) {
+    return wrapperCode;
+  }
+
+  const line = "const BAKED = null;";
+
+  if (wrapperCode.split(line).length !== 2) {
+    throw new Error(`wrapper.js needs one '${line}' line`);
+  }
+
+  return wrapperCode.replace(
+    line,
+    () => `const BAKED = ${JSON.stringify(baked)};`,
+  );
 }
 
 /**
