@@ -3,7 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { updateDevice } from "../update-device-test-helpers.ts";
+import { updateDevice } from "../../update-device-test-helpers.ts";
 
 /**
  * Update a device. A call that goes through the remote script answers as a

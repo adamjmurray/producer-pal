@@ -18,6 +18,7 @@ import { type SettledParams } from "./call/simpler-pitch-bend.ts";
 import { writtenContainer } from "./call/resolve-device-target.ts";
 import { stripReturnChainLetter } from "./strip-return-chain-letter.ts";
 import {
+  type EarlyCopy,
   type UpdateTargetOptions,
   refuseIfNoParamLanded,
   updateDeviceProperties,
@@ -69,6 +70,7 @@ export interface TargetUpdate {
  * @param presetOutcome - What loading its preset did, when the call sent one
  * @param landed - Told what has changed as it does, for a throw to say so
  * @param settled - Params already written by the caller, by entry
+ * @param early - The `copyParamsFrom` copy, when the caller already ran it
  * @returns Result with ID and any params written, and the container spelling
  *   it was named by
  * @throws Error when this kind of object can't be written to
@@ -80,6 +82,7 @@ export function updateDeviceTarget(
   presetOutcome?: PresetOutcome,
   landed?: (phrase: string) => void,
   settled?: SettledParams,
+  early?: EarlyCopy,
 ): TargetUpdate {
   const type = target.type;
 
@@ -88,7 +91,7 @@ export function updateDeviceTarget(
     throw new Error(wrongTargetTypeMessage("update", target));
   }
 
-  const notes = newTargetNotes(landed);
+  const notes = early?.notes ?? newTargetNotes(landed);
 
   notePresetOutcome(notes, presetOutcome);
 
@@ -139,6 +142,7 @@ export function updateDeviceTarget(
     options,
     notes,
     settled,
+    early,
   );
   const result: UpdateTargetResult = {
     id: target.id,

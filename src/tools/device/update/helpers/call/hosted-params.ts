@@ -67,6 +67,9 @@ interface HostedCall {
   deadline: number | null | undefined;
   /** Told that a write may have changed Live, for a later throw to say so */
   landed: (phrase: string) => void;
+  /** Run right before a request goes out, so work that must land before the
+   * write (a copy a named param has to win over) does */
+  beforeSend?: () => void;
 }
 
 /** What the wrapper answers for one param. */
@@ -209,6 +212,15 @@ async function settle(
 
   if (refused != null) {
     return refuseAll(settled, sent, refused);
+  }
+
+  call.beforeSend?.();
+
+  // The copy may have used up the time, and it has landed either way.
+  const late = outOfTime(call.deadline);
+
+  if (late != null) {
+    return refuseAll(settled, sent, late);
   }
 
   const reply = await requestPluginHost(

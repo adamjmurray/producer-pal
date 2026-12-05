@@ -31,7 +31,7 @@ import {
   registerSimplerDevice,
   updateDevice,
 } from "../update-device-test-helpers.ts";
-import { updateAsync } from "./update-device-async-test-helpers.ts";
+import { updateAsync } from "./helpers/update-device-async-test-helpers.ts";
 
 /** What the remote script is told to say when it is too old. */
 const OUTDATED =
@@ -97,6 +97,23 @@ describe("updateDevice pitch bend params", () => {
     expect(simplerWritesSent()).toStrictEqual([
       { devicePath: FIRST, pitchBendRange: 12, notePitchBendRange: 24 },
     ]);
+  });
+
+  it("copies from another Simpler as usual, and writes the pitch bend too", async () => {
+    registerSecondSimpler();
+    remoteScriptWrites(bend(12, 48));
+
+    expect(
+      await updateAsync({
+        id: "simpler-1",
+        copyParamsFrom: "t0/d1",
+        params: [PITCH],
+      }),
+    ).toStrictEqual({
+      ...HIT,
+      params: [{ name: "pitchBendRange", value: 12 }],
+      copied: { params: 0 },
+    });
   });
 
   it("sends only the setting named, whatever the case or spacing", async () => {

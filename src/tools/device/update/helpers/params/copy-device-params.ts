@@ -17,6 +17,9 @@ import {
   applySpecializedParamWrite,
   getSpecForDevice,
 } from "#src/tools/shared/device/specialized/specialized-device-registry.ts";
+import { type SlotMap } from "#src/tools/shared/device/helpers/params/hosted-automation-slots.ts";
+import { type ParamEntry } from "#src/tools/device/update/device-params-schema.ts";
+import { namedSlotsToLeave } from "#src/tools/device/update/helpers/call/hosted-named-slots.ts";
 import { objectIsGone } from "#src/tools/shared/write-pipeline/object-is-gone.ts";
 import {
   type TargetNotes,
@@ -58,15 +61,20 @@ interface ParamPair {
  * @param target - The device to copy onto
  * @param sourceId - Id of the device to copy from, read when the call began
  * @param notes - What the target's entry has to say, added to
+ * @param params - The call's `params`: on a hosted plug-in, a slot driving a
+ *   param they name is left as it is, since a slot's change reaches the plug-in
+ *   after the call's own write
  * @returns What changed, or undefined when the copy was refused
  */
 export function copyDeviceParams(
   target: LiveAPI,
   sourceId: string,
   notes: TargetNotes,
+  params?: ParamEntry[],
 ): CopiedParams | undefined {
   const source = LiveAPI.from(sourceId);
-  const refusal = copyRefusal(source, target);
+  const seen: { targetSlots?: SlotMap } = {};
+  const refusal = copyRefusal(source, target, seen);
 
   if (refusal != null) {
     refuseTargetWork(notes, ["copyParamsFrom"], `not copied: ${refusal}`);
@@ -76,7 +84,12 @@ export function copyDeviceParams(
 
   const skipped: string[] = [];
   const settings = copySettings(source, target, skipped);
-  const plain = copyPlainParams(source, target, skipped);
+  // Only a wrapper's slots were read, by the refusal check above.
+  const leave =
+    seen.targetSlots == null
+      ? undefined
+      : namedSlotsToLeave(seen.targetSlots, params);
+  const plain = copyPlainParams(source, target, skipped, leave);
 
   if (plain.changed > 0 || settings.length > 0) {
     noteLanded(notes, "copyParamsFrom");
@@ -102,9 +115,14 @@ export function copyDeviceParams(
  * Why a copy can't go ahead, when it can't.
  * @param source - The device to copy from
  * @param target - The device to copy onto
+ * @param seen - Told the target wrapper's slot map, when the check read it
  * @returns The reason, or null when the copy can run
  */
-function copyRefusal(source: LiveAPI, target: LiveAPI): string | null {
+function copyRefusal(
+  source: LiveAPI,
+  target: LiveAPI,
+  seen: { targetSlots?: SlotMap },
+): string | null {
   if (!source.exists() || objectIsGone(source)) {
     return "the source device is gone";
   }
@@ -113,7 +131,7 @@ function copyRefusal(source: LiveAPI, target: LiveAPI): string | null {
     return "this is the source device";
   }
 
-  return copyTypeRefusal(source, target);
+  return copyTypeRefusal(source, target, seen);
 }
 
 /**
@@ -173,12 +191,15 @@ function copySettings(
  * @param source - The device to copy from
  * @param target - The device to copy onto
  * @param skipped - Params that did not copy, added to with the reason
+ * @param leave - Slot param name -> the plug-in param it drives, which the call
+ *   names; those are left as they are
  * @returns How many params changed, and which of those overrode automation
  */
 function copyPlainParams(
   source: LiveAPI,
   target: LiveAPI,
   skipped: string[],
+  leave: ReadonlyMap<string, string> | undefined,
 ): { changed: number; overridden: string[] } {
   const { pairs, unmatched } = pairParams(
     source.getChildren("parameters"),
@@ -193,18 +214,12 @@ function copyPlainParams(
     if (pair.target.getProperty("state") === MAPPED_TO_MACRO) {
       skipped.push(`${pair.name}: mapped to a macro`);
     } else if (!sameValue(value, pair.target.getProperty("value"))) {
-      try {
-        if (
-          overridesAutomation(pair.target, () =>
-            pair.target.set("value", value),
-          )
-        ) {
-          overridden.push(pair.name);
-        }
+      const left = leftAlone(leave, pair.name);
 
+      if (left != null) {
+        skipped.push(left);
+      } else if (copyValue(pair, value, skipped, overridden)) {
         changed++;
-      } catch (error) {
-        skipped.push(`${pair.name}: ${errorMessage(error)}`);
       }
     }
   }
@@ -214,6 +229,53 @@ function copyPlainParams(
   }
 
   return { changed, overridden };
+}
+
+/**
+ * Set one target param to the source's value.
+ * @param pair - The params
+ * @param value - The source's value
+ * @param skipped - Params that did not copy, added to with the reason
+ * @param overridden - Params that overrode automation, added to
+ * @returns Whether the param changed
+ */
+function copyValue(
+  pair: ParamPair,
+  value: unknown,
+  skipped: string[],
+  overridden: string[],
+): boolean {
+  try {
+    if (
+      overridesAutomation(pair.target, () => pair.target.set("value", value))
+    ) {
+      overridden.push(pair.name);
+    }
+
+    return true;
+  } catch (error) {
+    skipped.push(`${pair.name}: ${errorMessage(error)}`);
+
+    return false;
+  }
+}
+
+/**
+ * Why a param that would change is left as it is, when the call says so.
+ * @param leave - What to leave
+ * @param name - The param's name
+ * @returns The line for the copy's `skipped`, or undefined to copy it
+ */
+function leftAlone(
+  leave: ReadonlyMap<string, string> | undefined,
+  name: string,
+): string | undefined {
+  const slot = name.trim();
+  const drives = leave?.get(slot);
+
+  return drives == null
+    ? undefined
+    : `${slot}: drives ${drives}, which the call names`;
 }
 
 /**

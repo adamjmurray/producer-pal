@@ -34,11 +34,14 @@ const SHARED_CLASSES = new Set([
  * and a plug-in host wrapper must host the same plug-in with the same slots.
  * @param source - The device to copy from
  * @param target - The device to copy onto
+ * @param seen - Told the target wrapper's slot map when the check read it, so
+ *   the copy needn't ask again
  * @returns The reason, or null when the types match
  */
 export function copyTypeRefusal(
   source: LiveAPI,
   target: LiveAPI,
+  seen?: { targetSlots?: SlotMap },
 ): string | null {
   if (anyIsProducerPalDeviceItself(source, target)) {
     return "the Producer Pal device can't be copied from or onto";
@@ -62,7 +65,7 @@ export function copyTypeRefusal(
     return `both are ${deviceType(source)}, but they list different params`;
   }
 
-  return wrapperRefusal(source, target);
+  return wrapperRefusal(source, target, seen);
 }
 
 // --- Helpers below main export ---
@@ -112,9 +115,14 @@ function paramNames(device: LiveAPI): string[] {
  * that hasn't answered can't say what it hosts, and is told by its slot params.
  * @param source - The device to copy from
  * @param target - The device to copy onto
+ * @param seen - Told the target's slot map
  * @returns The reason, or null when neither is a wrapper or both match
  */
-function wrapperRefusal(source: LiveAPI, target: LiveAPI): string | null {
+function wrapperRefusal(
+  source: LiveAPI,
+  target: LiveAPI,
+  seen: { targetSlots?: SlotMap } | undefined,
+): string | null {
   const from = detectHostedPlugin(source);
   const onto = detectHostedPlugin(target);
 
@@ -139,7 +147,7 @@ function wrapperRefusal(source: LiveAPI, target: LiveAPI): string | null {
     return `the source hosts ${fromLabel}, not ${ontoLabel}`;
   }
 
-  return slotRefusal(source, target, String(fromLabel));
+  return slotRefusal(source, target, String(fromLabel), seen);
 }
 
 /**
@@ -200,6 +208,7 @@ function unloadedRefusal(
  * @param source - The wrapper to copy from
  * @param target - The wrapper to copy onto
  * @param plugin - The plug-in both host
+ * @param seen - Told the target's slot map once it is read
  * @returns The reason, or null when every slot drives the same plug-in param
  *   on both
  */
@@ -207,6 +216,7 @@ function slotRefusal(
   source: LiveAPI,
   target: LiveAPI,
   plugin: string,
+  seen: { targetSlots?: SlotMap } | undefined,
 ): string | null {
   const from = readSlotMap(source.id);
   const onto = readSlotMap(target.id);
@@ -217,6 +227,10 @@ function slotRefusal(
 
   if (!onto.ok) {
     return `the target's slots can't be read: ${onto.reason}`;
+  }
+
+  if (seen != null) {
+    seen.targetSlots = onto.slots;
   }
 
   return sameMap(from.slots, onto.slots)
