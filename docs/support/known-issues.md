@@ -96,6 +96,20 @@ and adjusts. Reaching an exact value can take a few tries.
 **Workaround:** add the plug-in with [full control](/guide/plugins), which sets
 its parameters in their own units.
 
+## Some Plug-ins Can Lose the Latest Change
+
+With some plug-ins added with [full control](/guide/plugins), the last change
+Producer Pal made may be missing after you reopen the Set or duplicate the
+device. Seen with SWAM Violin 3, Atoms, Crystalline, Super VHS and Comeback Kid.
+These plug-ins take a moment to update the settings they save, and Producer Pal
+saves them too soon. Changes made in the plug-in's own window may be affected
+too. A fix is planned.
+
+**Workaround:** wait a couple of seconds after the last change, then ask for it
+again with the same value. That saves it, along with any earlier changes to the
+same plug-in. Making a different change instead doesn't help: it saves the
+earlier one but not itself.
+
 ## Live's Memory Grows Over Very Long Sessions
 
 Each request uses a tiny bit of Live's memory, which Live gives back only when
