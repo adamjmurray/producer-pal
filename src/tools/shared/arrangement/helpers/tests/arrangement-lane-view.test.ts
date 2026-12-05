@@ -456,7 +456,7 @@ describe("LaneView", () => {
       // A session clip has no lane to tell.
       view.clipChanged({
         path: "live_set tracks 0 clip_slots 0 clip",
-      } as LiveAPI);
+      } as unknown as LiveAPI);
 
       expect(view.clips(MAIN).map(({ id, end }) => [id, end])).toStrictEqual([
         ["a", 25],
