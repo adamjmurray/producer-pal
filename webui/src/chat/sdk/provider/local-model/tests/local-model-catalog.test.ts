@@ -102,6 +102,35 @@ describe("fetchLocalModels for LM Studio", () => {
     ]);
   });
 
+  it("reads the selected quantization and counts variants past one", async () => {
+    serve({
+      [URL]: {
+        models: [
+          {
+            key: "qwen/qwen4-35b-a3b",
+            quantization: { name: "Q4_K_M", bits_per_weight: 4 },
+            variants: ["qwen/qwen4-35b-a3b@q4_k_m", "qwen/qwen4-35b-a3b@q8_0"],
+          },
+          {
+            key: "solo",
+            quantization: { name: "Q8_0" },
+            variants: ["solo@q8_0"],
+          },
+        ],
+      },
+    });
+
+    expect(await fetchLocalModels("lmstudio", "")).toStrictEqual([
+      {
+        id: "qwen/qwen4-35b-a3b",
+        loaded: false,
+        quantization: "Q4_K_M",
+        variantCount: 2,
+      },
+      { id: "solo", loaded: false, quantization: "Q8_0" },
+    ]);
+  });
+
   it.each([
     ["http://studio.local:9000/v1", "http://studio.local:9000"],
     ["http://studio.local:9000/v1/", "http://studio.local:9000"],

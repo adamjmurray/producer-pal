@@ -27,6 +27,13 @@ export interface LocalModel {
   maxContextLength?: number;
   /** Thinking levels it takes; absent when the server doesn't say */
   thinkingLevels?: ThinkingScaleEffort[];
+  /** The selected variant's quantization (LM Studio), e.g. "Q4_K_M" */
+  quantization?: string;
+  /**
+   * How many variants are downloaded, when more than one (LM Studio). Only
+   * the one selected in LM Studio loads: its API can't pick another.
+   */
+  variantCount?: number;
 }
 
 export type LocalProvider = "lmstudio" | "ollama";
@@ -37,6 +44,8 @@ interface LmStudioModel {
   key: string;
   type?: string;
   max_context_length?: number;
+  quantization?: { name?: string };
+  variants?: string[];
   loaded_instances?: { config?: { context_length?: number } }[];
   capabilities?: { reasoning?: { allowed_options?: string[] } };
 }
@@ -194,6 +203,12 @@ async function fetchLmStudioModels(
             maxContextLength: m.max_context_length,
           }),
           ...(thinkingLevels && { thinkingLevels }),
+          ...(typeof m.quantization?.name === "string" && {
+            quantization: m.quantization.name,
+          }),
+          ...((m.variants?.length ?? 0) > 1 && {
+            variantCount: m.variants?.length,
+          }),
         },
         instance?.config?.context_length,
       );

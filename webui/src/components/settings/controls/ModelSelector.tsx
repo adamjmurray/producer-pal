@@ -211,18 +211,23 @@ function ModelTextInput({
 }
 
 /**
- * A dropdown option for a local model, marking the loaded ones.
+ * A dropdown option for a local model: its quantization and variants (LM
+ * Studio), and whether it's loaded and at what context.
  * @param model - Local model
  * @returns Dropdown option
  */
 function localModelOption(model: LocalModel): { value: string; label: string } {
-  const context =
-    model.contextLength != null
-      ? `, ${compactNumber(model.contextLength)} context`
-      : "";
+  const notes = [
+    model.quantization,
+    model.variantCount == null ? undefined : `${model.variantCount} variants`,
+    model.loaded ? "loaded" : undefined,
+    model.loaded && model.contextLength != null
+      ? `${compactNumber(model.contextLength)} context`
+      : undefined,
+  ].filter((note) => note != null);
 
   return {
     value: model.id,
-    label: model.loaded ? `${model.id} (loaded${context})` : model.id,
+    label: notes.length === 0 ? model.id : `${model.id} (${notes.join(", ")})`,
   };
 }

@@ -366,7 +366,9 @@ keys. Instead, they have a configurable URL.
 - **Model** - Pick from the models the server has downloaded (loaded ones are
   marked), or choose **Other...** to type a name. If the server can't be
   reached, Ollama shows a list of suggested models (with **Other...**) and
-  Bionic shows a box to type the name
+  Bionic shows a box to type the name. Bionic lists each model once, with its
+  quantization, such as Q4_K_M, and how many variants you've downloaded. Only
+  the variant selected in Bionic loads; switch variants there
 - **Context size (tokens)** - How much conversation the model holds. Type a size
   and click **Apply**; leave it empty to use the server's own size. The model's
   maximum, and the size it's loaded at, are shown under the box. A size above

@@ -51,6 +51,29 @@ afterEach(() => {
 });
 
 describe("ModelSelector with a local server's models", () => {
+  it("names LM Studio's selected quantization and how many variants there are", () => {
+    renderWith(
+      [
+        {
+          id: "qwen/qwen4-35b-a3b",
+          loaded: true,
+          contextLength: 8192,
+          quantization: "Q4_K_M",
+          variantCount: 2,
+        },
+        { id: "google/gemma-4-e4b", loaded: false, quantization: "Q8_0" },
+      ],
+      "lmstudio",
+      "google/gemma-4-e4b",
+    );
+
+    expect([...select().options].map((o) => o.text)).toStrictEqual([
+      "qwen/qwen4-35b-a3b (Q4_K_M, 2 variants, loaded, 8.2K context)",
+      "google/gemma-4-e4b (Q8_0)",
+      "Other...",
+    ]);
+  });
+
   it.each(["lmstudio", "ollama"] as const)(
     "lists %s's models, marking the loaded ones, then Other...",
     (provider) => {
