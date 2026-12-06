@@ -6,11 +6,12 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, renderHook } from "@testing-library/preact";
+import { act, cleanup, renderHook } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchLocalModels } from "#webui/chat/sdk/provider/local-model/local-model-catalog";
 import {
   LOCAL_MODELS_DEBOUNCE_MS,
+  notifyLocalModelsChanged,
   useLocalModels,
 } from "#webui/hooks/settings/helpers/use-local-models";
 import { type Provider } from "#webui/types/settings";
@@ -35,6 +36,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.useRealTimers();
   vi.mocked(fetchLocalModels).mockReset();
 });
@@ -156,5 +158,32 @@ describe("useLocalModels", () => {
     expect(fetchLocalModels).toHaveBeenCalledTimes(1);
     expect(first.result.current).toStrictEqual(MODELS);
     expect(second.result.current).toStrictEqual(MODELS);
+  });
+
+  it("reads again when told the server changed", async () => {
+    const { result } = renderHook(() => useLocalModels("ollama", "http://x"));
+
+    await settle();
+    expect(fetchLocalModels).toHaveBeenCalledTimes(1);
+
+    const reloaded = [{ id: "qwen3.8", loaded: true, contextLength: 65536 }];
+
+    vi.mocked(fetchLocalModels).mockResolvedValue(reloaded);
+    await act(() => notifyLocalModelsChanged());
+    await settle();
+
+    expect(fetchLocalModels).toHaveBeenCalledTimes(2);
+    expect(result.current).toStrictEqual(reloaded);
+  });
+
+  it("stops listening when the picker goes away", async () => {
+    const { unmount } = renderHook(() => useLocalModels("ollama", "http://x"));
+
+    await settle();
+    unmount();
+    await act(() => notifyLocalModelsChanged());
+    await settle();
+
+    expect(fetchLocalModels).toHaveBeenCalledTimes(1);
   });
 });

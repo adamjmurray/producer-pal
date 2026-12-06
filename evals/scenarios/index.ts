@@ -13,9 +13,9 @@ import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import "#evals/shared/install-fetch-dispatcher.ts";
 import { collapseStdoutNewlines } from "#evals/chat/shared/collapse-stdout-newlines.ts";
-import { applyContextOrExit } from "#evals/shared/ollama/apply-context-to-models.ts";
+import { applyContextOrExit } from "#evals/shared/local-context/apply-context-to-models.ts";
 import { listModels } from "#evals/shared/list-models.ts";
-import { parseContextTokens } from "#evals/shared/ollama/parse-context-tokens.ts";
+import { parseContextTokens } from "#evals/shared/local-context/parse-context-tokens.ts";
 import {
   LIST_MODELS_HINT,
   type ModelSpec,
@@ -98,7 +98,7 @@ interface CliOptions {
   /** Whether to write JSON result files to disk (--no-save sets false). */
   save?: boolean;
   baseUrl?: string;
-  /** Context size in tokens for `local/...` models (Ollama only). */
+  /** Context size in tokens for `local/...` models (Ollama or LM Studio). */
   context?: number;
 }
 
@@ -239,7 +239,7 @@ program
   )
   .option(
     "--context <tokens>",
-    "Context size for local/... models (Ollama only): runs them as a <model>-ctx<tokens> copy created with that num_ctx",
+    "Context size for local/... models (Ollama or LM Studio): Ollama runs <model>-ctx<tokens> copies with that num_ctx; LM Studio reloads a model at that size if it is loaded at another",
     parseContextTokens,
   )
   .action(async (given: CliOptions) => {

@@ -11,6 +11,7 @@ import {
   useState,
 } from "preact/hooks";
 import { type ModeAppProps } from "#webui/components/mode-context";
+import { chatModelId } from "#webui/chat/sdk/provider/local-model/context-size/chat-model-id";
 import { chatAdapter } from "#webui/hooks/chat/adapter";
 import { useChatModeReporting } from "#webui/hooks/chat/helpers/use-chat-mode-reporting";
 import { useConversationHandlers } from "#webui/hooks/chat/helpers/conversations/use-conversation-handlers";
@@ -177,7 +178,11 @@ export function useChatModeState(params: UseChatModeStateParams) {
   const aiSdkChat = useChat({
     provider: settings.provider,
     apiKey: resolvedApiKey,
-    model: settings.model,
+    model: chatModelId(
+      settings.provider,
+      settings.model,
+      settings.contextLengths,
+    ),
     thinking: settings.thinking,
     enabledTools,
     mcpStatus,

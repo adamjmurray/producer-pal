@@ -68,7 +68,56 @@ so the server can't know them. The server side is
 - Targets are fixed (`LOCAL_AI_DEFAULT_URLS` in `src/shared/config.ts`); the
   request never names one, so it isn't an open relay.
 - Only the paths the chat UI calls pass, GET and POST only. Everything else is a
-  404, which keeps Ollama's delete and pull APIs off the network.
+  404, which keeps Ollama's delete and pull APIs off the network. LM Studio's
+  load and unload and Ollama's create pass too, for setting a context size, and
+  take POST only.
+- Ollama's `/api/create` downloads `from` when it isn't installed, and LM
+  Studio's load starts any model it lists, so the relay buffers those bodies and
+  checks them first (`context-size-relay.ts`), then sends a body rebuilt from
+  the checked fields. Create: only `model`, `from`, `parameters.num_ctx` and
+  `stream: false`; `model` must be `contextModelName(from, num_ctx)`; `from`
+  must be in `/api/tags`; `num_ctx` at most the model's limit (1,048,576 when
+  unknown); a copy already in `/api/tags` is answered as success without
+  forwarding, so create can never overwrite an installed model. Load: only
+  `model` (a listed key or `key@variant`) and `context_length` (at most its
+  `max_context_length`). Unload: only `instance_id`.
+- Callers: Producer Pal's own chat page only. The connection must be loopback
+  with a loopback `Host` and no proxy headers, and any `Origin` must be this
+  server's own origin. The Vite dev server's origin (loopback, port 5173) also
+  passes in a dev build (`ENABLE_LIVE_API=true`, which a release build refuses).
+  Any other page, even on localhost, and a chat UI opened over the LAN or a
+  tunnel, gets a 403 with an explanation. CORS lists `Authorization` in
+  Allow-Headers for that dev origin only; the built chat UI is same-origin and
+  never preflights.
+- Only `content-type`, `accept`, `authorization` and `content-length` go
+  upstream; never cookie, origin, host or referer.
+- The request body streams through (no size limit) and the response streams back
+  unbuffered, so SSE works. The upstream request is dropped when the browser
+  disconnects.
+- Its own errors carry `X-Producer-Pal-Proxy-Error` and an OpenAI-style
+  `{ error: { message } }` body, which the AI SDK and Test connection show.
+
+**Local AI relay:** on a page opened from a phone, a tunnel or another computer,
+`localhost` is that device. So when the Ollama or LM Studio URL is the default
+address on a loopback host (path `""` or `/v1`),
+`chat/sdk/provider/local-model/local-ai-relay.ts` swaps it for
+`/local-ai/ollama` or `/local-ai/lmstudio` on the page's own server. It's
+applied where every local AI URL is resolved: `getBaseUrl`, the model catalog,
+and the provider factories. Custom URLs stay direct: settings live per browser,
+so the server can't know them. The server side is
+`src/mcp-server/helpers/http/browser/local-ai-relay-route.ts`:
+
+- Targets are fixed (`LOCAL_AI_DEFAULT_URLS` in `src/shared/config.ts`); the
+  request never names one, so it isn't an open relay.
+- Only the paths the chat UI calls pass, GET and POST only. Everything else is a
+  404, which keeps Ollama's delete and pull APIs off the network. LM Studio's
+  load and unload and Ollama's create pass too, for setting a context size, and
+  take POST only.
+- Ollama's `/api/create` downloads `from` when it isn't installed, so the relay
+  buffers the body and checks it first (`ollama-create-check.ts`): only `model`,
+  `from`, `parameters.num_ctx` and `stream: false`; `model` must be
+  `contextModelName(from, num_ctx)`; `from` must be in `/api/tags`. It sends
+  Ollama a body rebuilt from those fields.
 - Callers: any whose `Origin`, if sent, is the server's own (LAN and tunnel
   pages included), or the Vite dev origin in a dev build. No loopback check:
   anyone who can reach Producer Pal may use the local AI, as they can use Live.
@@ -76,6 +125,17 @@ so the server can't know them. The server side is
   headers, streaming and disconnect handling, a 504 when the server doesn't
   start answering within 5 minutes, and an SSE error event when a streamed reply
   drops midway.
+
+**Context size (LM Studio and Ollama):** Settings → Connection has a size box
+and **Apply** (`ContextSizeControl`). `planContextSize` reads the server and
+returns either "already done" or an action, with a confirm message when LM
+Studio would reload a loaded model. The server logic is shared with the eval
+scripts' `--context` in `chat/sdk/provider/local-model/context-size/` (those
+files import nothing, so the scripts can run them). The applied size is stored
+per model in the provider's settings (`contextLengths`). Ollama ignores a
+context size on `/v1`, so a model with a size is chatted with as its
+`<model>-ctx<N>` copy (`chatModelId`), and the conversation locks that id. LM
+Studio's size lives on the server, so its model id doesn't change.
 
 **Locked Settings:**
 

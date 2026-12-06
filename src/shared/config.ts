@@ -526,3 +526,25 @@ export const LOCAL_AI_DEFAULT_URLS = {
 
 /** A local AI server the relay reaches. */
 export type LocalAiServer = keyof typeof LOCAL_AI_DEFAULT_URLS;
+
+/**
+ * Name an Ollama context-size copy: `-ctx<N>` goes on the name, before any tag,
+ * so the tag stays last. `lfm2.5` becomes `lfm2.5-ctx65536`;
+ * `muse-glimmer:30b-mlx` becomes `muse-glimmer-ctx65536:30b-mlx`. A `:` before
+ * a `/` is a registry port, not a tag.
+ *
+ * Ollama's `/v1` ignores a context size in the request, so a copy with
+ * `num_ctx` set is the only way to get one through it.
+ *
+ * @param modelId - Base model id
+ * @param numCtx - Context size in tokens
+ * @returns The copy's model id
+ */
+export function contextModelName(modelId: string, numCtx: number): string {
+  const colon = modelId.lastIndexOf(":");
+  const hasTag = colon !== -1 && !modelId.slice(colon).includes("/");
+  const name = hasTag ? modelId.slice(0, colon) : modelId;
+  const tag = hasTag ? modelId.slice(colon) : "";
+
+  return `${name}-ctx${numCtx}${tag}`;
+}

@@ -115,7 +115,7 @@ scripts/eval [options]
 | `-u, --usage`                | Show token usage per turn                                    |
 | `--no-save`                  | Skip writing JSON result files to disk                       |
 | `-b, --base-url <url>`       | Base URL for the `local` provider                            |
-| `--context <tokens>`         | Context size for `local` models (Ollama only)                |
+| `--context <tokens>`         | Context size for `local` models (Ollama or LM Studio)        |
 | `-l, --list`                 | List available scenarios                                     |
 | `--list-tags`                | List scenario tags with their counts                         |
 
@@ -209,13 +209,19 @@ Local models (Ollama, LM Studio, etc.) need special handling:
 2. **Enable small-model mode** (`--small-model`) for the basic skills tier and
    simplified tool descriptions
 3. **Use a 64K+ context window.** Tools plus Skills take ~12–14K tokens per
-   request, so a 32K context overflows mid-scenario. On Ollama, `--context N`
-   does it for you (Ollama ignores a context size sent over its
-   OpenAI-compatible API): it makes a copy named `<model>-ctx<N>` (with a tag:
-   `<model>-ctx<N>:<tag>`) and runs against it. A size above the model's maximum
-   is refused. The copy stays in `ollama list`. Results, report filenames and
-   `--thinking` keys use the copy's name, so runs at different contexts count as
-   different models.
+   request, so a 32K context overflows mid-scenario. `--context N` sets it for
+   you on Ollama and LM Studio (it finds out which one answers at the base URL).
+   A size above the model's maximum is refused.
+   - **Ollama** ignores a context size sent over its OpenAI-compatible API, so
+     it makes a copy named `<model>-ctx<N>` (with a tag: `<model>-ctx<N>:<tag>`)
+     and runs against it. The copy stays in `ollama list`. It never downloads:
+     the model must already be installed.
+   - **LM Studio** loads the model at that size and runs against that instance.
+     If the model is loaded at another size, it is unloaded and reloaded (one
+     line says so). Passing `--context` is the consent.
+
+   Results, report filenames and `--thinking` keys use the copy's or instance's
+   name, so runs at different contexts count as different models.
 
 ```bash
 # Test a local model
@@ -224,7 +230,7 @@ scripts/eval -m local/glm-4.7-flash -t connect-to-ableton --small-model
 # Test a different local model
 scripts/eval -m local/qwen3.8 -t duplicate --small-model
 
-# Ollama: run with a 64K context
+# Ollama or LM Studio: run with a 64K context
 scripts/eval -m local/qwen3.8 -t duplicate --small-model --context 65536
 ```
 

@@ -54,7 +54,8 @@ the Ollama or Bionic URL at its default (`http://localhost:11434` or
 `http://localhost:1234`), and Producer Pal passes the chat through to Live's
 computer. A custom URL is called straight from the phone. While Remote Control
 or a web tunnel is on, anyone who can reach Producer Pal can also use your local
-AI this way.
+AI this way, and load and unload Bionic / LM Studio models (never download or
+delete).
 
 ### API Keys Over Plain HTTP
 

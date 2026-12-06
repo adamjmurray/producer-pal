@@ -15,20 +15,38 @@ import {
   forwardToModelServer,
   refuseProxyRequest,
 } from "./model-server-forwarding.ts";
+import { CHECKED_CALLS } from "./context-size-relay.ts";
 import { isOwnPageOrigin } from "./request-origin.ts";
 
+const CREATE_PATH = "/api/create";
+
 // Only what the chat UI calls. Anything else (Ollama can delete and download
-// models) stays out of reach of the network.
-const RELAYED_PATHS: Record<LocalAiServer, ReadonlySet<string>> = {
-  ollama: new Set([
+// models) stays out of reach of the network. Load, unload and create set a
+// model's context size, and are checked first (context-size-relay.ts).
+const RELAYED_PATHS: Record<LocalAiServer, readonly string[]> = {
+  ollama: [
     "/v1/models",
     "/v1/chat/completions",
     "/api/tags",
     "/api/ps",
     "/api/show",
-  ]),
-  lmstudio: new Set(["/v1/models", "/v1/chat/completions", "/api/v1/models"]),
+    CREATE_PATH,
+  ],
+  lmstudio: [
+    "/v1/models",
+    "/v1/chat/completions",
+    "/api/v1/models",
+    "/api/v1/models/load",
+    "/api/v1/models/unload",
+  ],
 };
+
+// Calls that change the server, so a GET is refused.
+const POST_ONLY_PATHS: ReadonlySet<string> = new Set([
+  CREATE_PATH,
+  "/api/v1/models/load",
+  "/api/v1/models/unload",
+]);
 
 const SERVER_NAMES: Record<LocalAiServer, string> = {
   ollama: "Ollama",
@@ -104,12 +122,28 @@ export function registerLocalAiRelayRoute(
       return;
     }
 
-    const base = new URL(targets[route.server]);
+    if (POST_ONLY_PATHS.has(route.path) && req.method !== "POST") {
+      res.set("Allow", "POST");
+      refuseProxyRequest(res, 405, `${route.path} only takes POST.`);
 
-    forwardToModelServer(req, res, new URL(route.path, base), {
+      return;
+    }
+
+    const base = new URL(targets[route.server]);
+    const forward: ForwardOptions = {
       serverName: `${SERVER_NAMES[route.server]} on the computer running Live (${base.host})`,
       answerTimeoutMs: options.answerTimeoutMs,
-    });
+    };
+
+    const checked = CHECKED_CALLS[route.server]?.[route.path];
+
+    if (checked != null) {
+      void checked(req, res, base, forward);
+
+      return;
+    }
+
+    forwardToModelServer(req, res, new URL(route.path, base), forward);
   });
 }
 
@@ -126,11 +160,15 @@ function parseRelayPath(
   const server = match?.[1];
   const rest = match?.[2];
 
-  if (server == null || rest == null || !Object.hasOwn(RELAYED_PATHS, server)) {
-    return null;
-  }
+  // The allowlist's own strings, not the request's, so the URL built from
+  // them carries nothing the caller wrote.
+  const known = (Object.keys(RELAYED_PATHS) as LocalAiServer[]).find(
+    (name) => name === server,
+  );
+  const allowed =
+    known == null ? undefined : RELAYED_PATHS[known].find((p) => p === rest);
 
-  const known = server as LocalAiServer;
-
-  return RELAYED_PATHS[known].has(rest) ? { server: known, path: rest } : null;
+  return known == null || allowed == null
+    ? null
+    : { server: known, path: allowed };
 }

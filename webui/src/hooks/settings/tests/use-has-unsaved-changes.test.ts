@@ -94,6 +94,14 @@ function renderWithOpenModal(initialSettings: UseSettingsReturn) {
 }
 
 describe("useHasUnsavedChanges", () => {
+  it("detects an applied context size", () => {
+    const { result, update } = renderWithOpenModal(makeSettings());
+
+    update(makeSettings({ contextLengths: { qwen3: 65536 } }));
+
+    expect(result.current).toBe(true);
+  });
+
   it("detects a voice change after opening from a closed modal", () => {
     const { result, update } = renderWithModal(makeSettings(), false);
 

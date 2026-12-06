@@ -8,6 +8,7 @@ import {
   contextLengthLookup,
   fetchLocalModels,
   knownThinkingLevels,
+  localServerRootFor,
 } from "#webui/chat/sdk/provider/local-model/local-model-catalog";
 
 type Routes = Record<string, unknown>;
@@ -37,6 +38,22 @@ afterEach(() => {
 
 describe("fetchLocalModels for LM Studio", () => {
   const URL = "http://localhost:1234/api/v1/models";
+
+  it("reports the model's maximum context length", async () => {
+    serve({
+      [URL]: {
+        models: [
+          { key: "a", type: "llm", max_context_length: 131072 },
+          { key: "b", type: "llm", max_context_length: 0 },
+        ],
+      },
+    });
+
+    expect(await fetchLocalModels("lmstudio", "")).toStrictEqual([
+      { id: "a", loaded: false, maxContextLength: 131072 },
+      { id: "b", loaded: false },
+    ]);
+  });
 
   it("lists chat models with the loaded one's context length", async () => {
     serve({
@@ -273,5 +290,21 @@ describe("knownThinkingLevels", () => {
 
   it("has none for a cloud provider", () => {
     expect(knownThinkingLevels("openai", undefined, "gpt-5.2")).toBeUndefined();
+  });
+});
+
+describe("localServerRootFor", () => {
+  it("drops /v1 and keeps a path prefix", () => {
+    expect(localServerRootFor("ollama", "https://host/ollama/v1")).toBe(
+      "https://host/ollama",
+    );
+  });
+
+  it("falls back to the provider's default address", () => {
+    expect(localServerRootFor("lmstudio", "")).toBe("http://localhost:1234");
+  });
+
+  it("is undefined for an invalid URL", () => {
+    expect(localServerRootFor("ollama", "not a url")).toBeUndefined();
   });
 });

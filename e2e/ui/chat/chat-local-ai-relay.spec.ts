@@ -13,6 +13,7 @@ import {
   installStubs,
   sendChatMessage,
   setupConsoleCapture,
+  streamedChatReply,
 } from "../ui-test-helpers";
 import { recordConfigWrites } from "../settings/settings-test-helpers";
 
@@ -98,7 +99,7 @@ async function routeOllama(page: Page, root: string): Promise<string[]> {
       await route.fulfill({
         status: 200,
         headers: { "content-type": "text/event-stream" },
-        body: chatReply(),
+        body: streamedChatReply("reply from Ollama"),
       });
 
       return;
@@ -111,19 +112,4 @@ async function routeOllama(page: Page, root: string): Promise<string[]> {
   });
 
   return paths;
-}
-
-function chatReply(): string {
-  const chunks = [
-    { delta: { role: "assistant", content: "reply from Ollama" } },
-    { delta: {}, finish_reason: "stop" },
-  ].map((choice) => ({
-    id: "stub",
-    object: "chat.completion.chunk",
-    created: 0,
-    model: "qwen3.8",
-    choices: [{ index: 0, finish_reason: null, ...choice }],
-  }));
-
-  return `${chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("")}data: [DONE]\n\n`;
 }

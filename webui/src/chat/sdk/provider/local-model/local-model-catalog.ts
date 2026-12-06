@@ -13,6 +13,7 @@ import { relayLocalAiUrl } from "#webui/chat/sdk/provider/local-model/local-ai-r
 import { localServerRoot } from "#webui/chat/sdk/provider/local-model/local-server-root";
 import { type Provider } from "#webui/types/settings";
 import { withDefaultUrl } from "#webui/utils/provider-url";
+import { lmStudioModelKey } from "#webui/chat/sdk/provider/local-model/context-size/lm-studio-context";
 
 /** A chat model a local server has downloaded */
 export interface LocalModel {
@@ -22,6 +23,8 @@ export interface LocalModel {
   loaded: boolean;
   /** Context length it was loaded with; absent when not loaded or unknown */
   contextLength?: number;
+  /** The most context it takes; only LM Studio's list says */
+  maxContextLength?: number;
   /** Thinking levels it takes; absent when the server doesn't say */
   thinkingLevels?: ThinkingScaleEffort[];
 }
@@ -33,6 +36,7 @@ const LOOKUP_TIMEOUT_MS = 3000;
 interface LmStudioModel {
   key: string;
   type?: string;
+  max_context_length?: number;
   loaded_instances?: { config?: { context_length?: number } }[];
   capabilities?: { reasoning?: { allowed_options?: string[] } };
 }
@@ -66,7 +70,7 @@ export async function fetchLocalModels(
   provider: LocalProvider,
   baseUrl: string | undefined,
 ): Promise<LocalModel[] | undefined> {
-  const root = serverRoot(provider, baseUrl);
+  const root = localServerRootFor(provider, baseUrl);
 
   if (root == null) {
     return undefined;
@@ -101,7 +105,9 @@ export function knownThinkingLevels(
     return undefined;
   }
 
-  const models = lastRead.get(`${provider} ${serverRoot(provider, baseUrl)}`);
+  const models = lastRead.get(
+    `${provider} ${localServerRootFor(provider, baseUrl)}`,
+  );
 
   return findLocalModel(models, provider, modelId)?.thinkingLevels;
 }
@@ -154,7 +160,7 @@ function modelKey(provider: LocalProvider, id: string): string {
   const key = id.trim().toLowerCase();
 
   return provider === "lmstudio"
-    ? (key.split("@")[0] as string)
+    ? lmStudioModelKey(key)
     : key.replace(/:latest$/, "");
 }
 
@@ -184,6 +190,9 @@ async function fetchLmStudioModels(
         {
           id: m.key,
           loaded: instance != null,
+          ...(isLength(m.max_context_length) && {
+            maxContextLength: m.max_context_length,
+          }),
           ...(thinkingLevels && { thinkingLevels }),
         },
         instance?.config?.context_length,
@@ -240,12 +249,21 @@ function withContextLength(
   model: LocalModel,
   contextLength: number | undefined,
 ): LocalModel {
-  return typeof contextLength === "number" && contextLength > 0
-    ? { ...model, contextLength }
-    : model;
+  return isLength(contextLength) ? { ...model, contextLength } : model;
 }
 
-function serverRoot(
+function isLength(value: unknown): value is number {
+  return typeof value === "number" && value > 0;
+}
+
+/**
+ * The root of a local server's own API (`/api/...`), reached through the
+ * relay on a page opened from another device.
+ * @param provider - Local provider
+ * @param baseUrl - The provider's URL setting, with or without `/v1`
+ * @returns The root, or undefined when the URL is invalid
+ */
+export function localServerRootFor(
   provider: LocalProvider,
   baseUrl: string | undefined,
 ): string | undefined {

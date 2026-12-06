@@ -367,6 +367,23 @@ keys. Instead, they have a configurable URL.
   marked), or choose **Other...** to type a name. If the server can't be
   reached, Ollama shows a list of suggested models (with **Other...**) and
   Bionic shows a box to type the name
+- **Context size (tokens)** - How much conversation the model holds. Type a size
+  and click **Apply**; leave it empty to use the server's own size. The model's
+  maximum, and the size it's loaded at, are shown under the box. A size above
+  the maximum is refused. Applying works like this:
+  - **Bionic / LM Studio**: loads the model at that size. If the model is loaded
+    at a different size, you're asked first: it reloads, and anything else using
+    the model is affected. Progress shows while it loads, and if it fails (not
+    enough memory, say) LM Studio's error is shown.
+  - **Ollama**: makes a copy of the model at that size (named like
+    `qwen3-ctx32768:30b`, sharing the model's files; nothing is downloaded).
+    Once you **Save**, new conversations chat with the copy. Ollama ignores a
+    size sent with the chat, so a copy is the only way.
+
+  The size is saved per model with your other settings (**Save**). An open
+  conversation keeps the Ollama copy it started with; a new size applies to new
+  conversations. LM Studio's size is on the server, so a reload affects open
+  conversations too.
 
 The default is almost always right. Change it if:
 
@@ -380,6 +397,11 @@ The default is almost always right. Change it if:
 Keep the default to chat from a phone or another computer with the local AI on
 Live's computer: Producer Pal passes the chat through (see
 [Remote Access](/installation/remote-access#chat-from-a-phone-or-another-computer)).
+It passes only what the chat needs: chatting, listing models, and setting a
+context size (for Ollama, only a copy of a model you've already downloaded).
+Downloading and deleting models are never passed through. While Remote Control
+or a web tunnel is on, anyone who can reach Producer Pal can also load and
+unload Bionic / LM Studio models (never download or delete).
 
 #### Voice
 

@@ -66,6 +66,12 @@ function useProviderSetters(
       setModel: createSetter("model"),
       setBaseUrl: hasBaseUrl ? createSetter("baseUrl") : undefined,
       setThinking: createSetter("thinking"),
+      setContextLength: (model: string, tokens: number | undefined) => {
+        providerStateSetters[provider]((prev) => ({
+          ...prev,
+          contextLengths: withContextLength(prev.contextLengths, model, tokens),
+        }));
+      },
     };
   }, [provider, providerStateSetters]);
 }
@@ -311,10 +317,8 @@ export function useSettings(): UseSettingsReturn {
     },
     [subagentPresetId, savedSubagentPresetId],
   );
-  const { setApiKey, setModel, setBaseUrl, setThinking } = useProviderSetters(
-    provider,
-    providerStateSetters,
-  );
+  const { setApiKey, setModel, setBaseUrl, setThinking, setContextLength } =
+    useProviderSetters(provider, providerStateSetters);
   // Reconcile presence with the *decrypted* in-memory key. decryptApiKey fails
   // safe to "" for an orphaned/undecryptable envelope (e.g. the IndexedDB crypto
   // key was reset while the localStorage envelope persisted), so reading the raw
@@ -348,6 +352,8 @@ export function useSettings(): UseSettingsReturn {
     getProviderConnection,
     baseUrl: hasBaseUrl ? currentSettings.baseUrl : undefined,
     setBaseUrl: hasBaseUrl ? setBaseUrl : undefined,
+    contextLengths: currentSettings.contextLengths,
+    setContextLength,
     model: currentSettings.model,
     setModel,
     savedModel,
@@ -393,6 +399,24 @@ export function useSettings(): UseSettingsReturn {
     setVoiceLanguage: voiceModeSettings.setVoiceLanguage,
     savedVoiceLanguage: voiceModeSettings.savedVoiceLanguage,
   };
+}
+
+/**
+ * A context-size map with one model's entry set or, for undefined, removed.
+ * @param {Record<string, number> | undefined} sizes - The current map
+ * @param {string} model - Model to change
+ * @param {number | undefined} tokens - New size, or undefined to clear it
+ * @returns {Record<string, number> | undefined} The new map; undefined when empty
+ */
+function withContextLength(
+  sizes: Record<string, number> | undefined,
+  model: string,
+  tokens: number | undefined,
+): Record<string, number> | undefined {
+  const { [model]: _dropped, ...rest } = sizes ?? {};
+  const next = tokens == null ? rest : { ...rest, [model]: tokens };
+
+  return Object.keys(next).length > 0 ? next : undefined;
 }
 
 /**

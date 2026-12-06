@@ -17,9 +17,22 @@ export const LOCAL_MODELS_DEBOUNCE_MS = 400;
 // one. Dropped when they settle: the next ask fetches again.
 const inFlight = new Map<string, Promise<LocalModel[] | undefined>>();
 
+// Pickers on screen at once, told to read again after the server changed.
+const refreshers = new Set<() => void>();
+
+/**
+ * Make every model list on screen read its server again, after something
+ * changed what it holds (a model loaded, a copy made).
+ */
+export function notifyLocalModelsChanged(): void {
+  for (const refresh of refreshers) {
+    refresh();
+  }
+}
+
 /**
  * The models a local provider's server has downloaded, fetched when the
- * provider or its URL changes.
+ * provider or its URL changes, or after {@link notifyLocalModelsChanged}.
  * @param provider - Current provider
  * @param baseUrl - The provider's URL setting
  * @returns The models, or undefined for a non-local provider, while loading,
@@ -33,6 +46,17 @@ export function useLocalModels(
   // Tagged with what it was fetched for, so the render right after a provider
   // or URL change never shows the previous server's list.
   const [fetched, setFetched] = useState<FetchedModels | undefined>();
+  const [refreshes, setRefreshes] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setRefreshes((count) => count + 1);
+
+    refreshers.add(refresh);
+
+    return () => {
+      refreshers.delete(refresh);
+    };
+  }, []);
 
   useEffect(() => {
     if (provider !== "lmstudio" && provider !== "ollama") {
@@ -52,7 +76,7 @@ export function useLocalModels(
       current = false;
       clearTimeout(timer);
     };
-  }, [provider, url]);
+  }, [provider, url, refreshes]);
 
   return fetched?.provider === provider && fetched.url === url
     ? fetched.models

@@ -212,11 +212,435 @@ describe("/local-ai relay", () => {
     });
   });
 
+  describe("setting a context size", () => {
+    const create = (body: unknown): Promise<Sent> =>
+      send("/local-ai/ollama/api/create", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      });
+
+    const goodCreate = {
+      model: "qwen3-ctx65536:30b",
+      from: "qwen3:30b",
+      parameters: { num_ctx: 65536 },
+      stream: false,
+    };
+
+    // Ollama with the given models installed, and the context limit /api/show
+    // reports; any other call is recorded.
+    const installed = (names: unknown, max?: number): void =>
+      fake.answerWith((req, res) => {
+        res.setHeader("Content-Type", "application/json");
+
+        if (req.url === "/api/tags") {
+          res.end(JSON.stringify(names));
+
+          return;
+        }
+
+        if (req.url === "/api/show") {
+          req.on("end", () =>
+            res.end(
+              JSON.stringify({
+                model_info: max == null ? {} : { "qwen3.context_length": max },
+              }),
+            ),
+          );
+          req.resume();
+
+          return;
+        }
+
+        req.on("end", () => res.end('{"status":"success"}'));
+        req.resume();
+      });
+
+    const tags = (...names: string[]): unknown => ({
+      models: names.map((name) => ({ name })),
+    });
+
+    const created = (): string[] =>
+      fake
+        .hits()
+        .filter((hit) => hit.url === "/api/create")
+        .map((hit) => hit.body);
+
+    // LM Studio listing one model, "qwen" with variant "q4", limit 131072.
+    const lmStudio = (): void =>
+      fake.answerWith((req, res) => {
+        res.setHeader("Content-Type", "application/json");
+
+        if (req.url === "/api/v1/models") {
+          res.end(
+            JSON.stringify({
+              models: [
+                { key: "qwen", variants: ["q4"], max_context_length: 131072 },
+                { key: "nolimit" },
+                { key: 5 },
+              ],
+            }),
+          );
+
+          return;
+        }
+
+        req.on("end", () => res.end("{}"));
+        req.resume();
+      });
+
+    const lmCall = (call: string, body: unknown): Promise<Sent> =>
+      send(`/local-ai/lmstudio/api/v1/models/${call}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      });
+
+    const lmCalls = (call: string): string[] =>
+      fake
+        .hits()
+        .filter((hit) => hit.url === `/api/v1/models/${call}`)
+        .map((hit) => hit.body);
+
+    it.each(["qwen", "qwen@q4", "nolimit"])(
+      "forwards LM Studio's load of %s, rebuilt from the checked fields",
+      async (model) => {
+        lmStudio();
+
+        const sent = await lmCall(
+          "load",
+          `{ "context_length" : 65536,\n "model": "${model}" }`,
+        );
+
+        expect(sent.status).toBe(200);
+        expect(lmCalls("load")).toStrictEqual([
+          JSON.stringify({ model, context_length: 65536 }),
+        ]);
+      },
+    );
+
+    it("forwards LM Studio's unload, rebuilt", async () => {
+      lmStudio();
+
+      const sent = await lmCall("unload", ' { "instance_id" : "qwen:2" } ');
+
+      expect(sent.status).toBe(200);
+      expect(lmCalls("unload")).toStrictEqual(['{"instance_id":"qwen:2"}']);
+    });
+
+    it.each([
+      ["a model it doesn't list", { model: "other", context_length: 4096 }],
+      ["an unlisted variant", { model: "qwen@q8", context_length: 4096 }],
+      [
+        "a size above the model's limit",
+        { model: "qwen", context_length: 131073 },
+      ],
+      [
+        "a size above the fallback limit",
+        { model: "nolimit", context_length: 1048577 },
+      ],
+      ["an extra field", { model: "qwen", context_length: 4096, gpu: "max" }],
+      ["no size", { model: "qwen" }],
+      ["no model", { context_length: 4096 }],
+      ["a fractional size", { model: "qwen", context_length: 1.5 }],
+      ["a zero size", { model: "qwen", context_length: 0 }],
+      ["a text size", { model: "qwen", context_length: "4096" }],
+      ["a body that isn't JSON", "load qwen"],
+    ])("refuses a load with %s", async (_label, body) => {
+      lmStudio();
+
+      const sent = await lmCall("load", body);
+
+      expect(sent.status).toBe(400);
+      expect(sent.headers["x-producer-pal-proxy-error"]).toBe("true");
+      expect(lmCalls("load")).toStrictEqual([]);
+    });
+
+    it("names the limit when it refuses a size", async () => {
+      lmStudio();
+
+      const sent = await lmCall("load", {
+        model: "qwen",
+        context_length: 999999,
+      });
+
+      expect(message(sent)).toBe(
+        "999999 tokens is more than qwen supports (131072).",
+      );
+    });
+
+    it.each([
+      ["an extra field", { instance_id: "a", model: "qwen" }],
+      ["no instance", {}],
+      ["a non-text instance", { instance_id: 5 }],
+      ["a body that isn't JSON", "unload"],
+    ])("refuses an unload with %s", async (_label, body) => {
+      lmStudio();
+
+      const sent = await lmCall("unload", body);
+
+      expect(sent.status).toBe(400);
+      expect(lmCalls("unload")).toStrictEqual([]);
+    });
+
+    it("says so when LM Studio's models can't be read for a load", async () => {
+      fake.answerWith((_req, res) => res.end("not json"));
+
+      const sent = await lmCall("load", { model: "qwen", context_length: 1 });
+
+      expect(sent.status).toBe(502);
+    });
+
+    it("treats a reply with no model list as nothing listed", async () => {
+      fake.answerWith((_req, res) => res.end("{}"));
+
+      const sent = await lmCall("load", { model: "qwen", context_length: 1 });
+
+      expect(sent.status).toBe(400);
+    });
+
+    it("says so when LM Studio's model list answers with an error", async () => {
+      fake.answerWith((_req, res) => {
+        res.writeHead(500);
+        res.end("{}");
+      });
+
+      const sent = await lmCall("load", { model: "qwen", context_length: 1 });
+
+      expect(sent.status).toBe(502);
+    });
+
+    it("refuses a body that is too big for a load", async () => {
+      lmStudio();
+
+      const sent = await lmCall("load", {
+        model: "qwen",
+        context_length: 4096,
+        padding: "x".repeat(5000),
+      });
+
+      expect(sent.status).toBe(413);
+    });
+
+    it.each([
+      "/local-ai/lmstudio/api/v1/models/load",
+      "/local-ai/lmstudio/api/v1/models/unload",
+      "/local-ai/ollama/api/create",
+    ])("refuses a GET of %s", async (path) => {
+      const sent = await send(path);
+
+      expect(sent.status).toBe(405);
+      expect(sent.headers.allow).toBe("POST");
+      expect(fake.hits()).toHaveLength(0);
+    });
+
+    it("keeps LM Studio's download out of reach", async () => {
+      const sent = await send("/local-ai/lmstudio/api/v1/models/download", {
+        method: "POST",
+      });
+
+      expect(sent.status).toBe(404);
+      expect(fake.hits()).toHaveLength(0);
+    });
+
+    it("creates a copy of an installed model, sending only the checked fields", async () => {
+      installed(tags("qwen3:30b"));
+
+      // Spacing and key order differ from what is sent on.
+      const sent = await create(
+        `{ "stream" : false, "from": "qwen3:30b",\n "parameters": {"num_ctx": 65536}, "model": "qwen3-ctx65536:30b" }`,
+      );
+
+      expect(sent.status).toBe(200);
+      expect(fake.hits().map((hit) => hit.url)).toStrictEqual([
+        "/api/tags",
+        "/api/show",
+        "/api/create",
+      ]);
+      expect(created()).toStrictEqual([JSON.stringify(goodCreate)]);
+      expect(fake.hits()[2]?.headers["content-length"]).toBe(
+        String(JSON.stringify(goodCreate).length),
+      );
+    });
+
+    it("accepts a bare name when its :latest is installed", async () => {
+      installed(tags("lfm2.5:latest"));
+
+      const sent = await create({
+        model: "lfm2.5-ctx8192",
+        from: "lfm2.5",
+        parameters: { num_ctx: 8192 },
+        stream: false,
+      });
+
+      expect(sent.status).toBe(200);
+      expect(created()).toHaveLength(1);
+    });
+
+    it("refuses a model that isn't installed, because create would download it", async () => {
+      installed(tags("other:latest"));
+
+      const sent = await create(goodCreate);
+
+      expect(sent.status).toBe(400);
+      expect(sent.headers["x-producer-pal-proxy-error"]).toBe("true");
+      expect(message(sent)).toBe(
+        "qwen3:30b isn't installed, and the relay doesn't download models.",
+      );
+      expect(created()).toHaveLength(0);
+    });
+
+    it("treats a tag list with no models as nothing installed", async () => {
+      installed({});
+
+      const sent = await create(goodCreate);
+
+      expect(sent.status).toBe(400);
+      expect(created()).toHaveLength(0);
+    });
+
+    it("ignores tag entries without a name", async () => {
+      installed({ models: [{}, { name: 5 }, { name: "qwen3:30b" }] });
+
+      const sent = await create(goodCreate);
+
+      expect(sent.status).toBe(200);
+    });
+
+    it("says so when it can't read the installed models", async () => {
+      fake.answerWith((_req, res) => res.end("not json"));
+
+      const sent = await create(goodCreate);
+
+      expect(sent.status).toBe(502);
+      expect(message(sent)).toBe(
+        `Couldn't check ${ollamaName()}'s models. Is it running?`,
+      );
+    });
+
+    it.each([
+      ["a different copy name", { ...goodCreate, model: "qwen3:30b" }],
+      ["a name for another size", { ...goodCreate, model: "qwen3-ctx1:30b" }],
+      ["an extra field", { ...goodCreate, template: "{{ .Prompt }}" }],
+      [
+        "a system prompt in the parameters",
+        {
+          ...goodCreate,
+          parameters: { num_ctx: 65536, stop: ["x"] },
+        },
+      ],
+      ["no num_ctx", { ...goodCreate, parameters: {} }],
+      ["a text num_ctx", { ...goodCreate, parameters: { num_ctx: "65536" } }],
+      ["a fractional num_ctx", { ...goodCreate, parameters: { num_ctx: 1.5 } }],
+      ["a zero num_ctx", { ...goodCreate, parameters: { num_ctx: 0 } }],
+      ["no parameters", { ...goodCreate, parameters: undefined }],
+      ["a null parameters", { ...goodCreate, parameters: null }],
+      ["streaming", { ...goodCreate, stream: true }],
+      ["no stream flag", { ...goodCreate, stream: undefined }],
+      ["no from", { ...goodCreate, from: undefined }],
+      ["an empty from", { ...goodCreate, from: "" }],
+      ["an overlong from", { ...goodCreate, from: "x".repeat(201) }],
+      ["a body that isn't an object", "[1]"],
+      ["a body that isn't JSON", "pull qwen3"],
+    ])("refuses a create with %s", async (_label, body) => {
+      installed(tags("qwen3:30b", "qwen3"));
+
+      const sent = await create(body);
+
+      expect(sent.status).toBe(400);
+      expect(sent.headers["x-producer-pal-proxy-error"]).toBe("true");
+      expect(message(sent)).toMatch(/^The local AI relay only creates/);
+      expect(fake.hits()).toHaveLength(0);
+    });
+
+    it("refuses a size above the model's own limit, naming it", async () => {
+      installed(tags("qwen3:30b"), 8192);
+
+      const sent = await create(goodCreate);
+
+      expect(sent.status).toBe(400);
+      expect(message(sent)).toBe(
+        "65536 tokens is more than qwen3:30b supports (8192).",
+      );
+      expect(created()).toHaveLength(0);
+    });
+
+    it("allows a size equal to the model's limit", async () => {
+      installed(tags("qwen3:30b"), 65536);
+
+      const sent = await create(goodCreate);
+
+      expect(sent.status).toBe(200);
+    });
+
+    it("treats a show reply with no model info as an unknown limit", async () => {
+      fake.answerWith((req, res) => {
+        res.setHeader("Content-Type", "application/json");
+        req.on("end", () =>
+          res.end(
+            req.url === "/api/tags" ? JSON.stringify(tags("qwen3:30b")) : "{}",
+          ),
+        );
+        req.resume();
+      });
+
+      const sent = await create(goodCreate);
+
+      expect(sent.status).toBe(200);
+    });
+
+    it("limits a size to 1,048,576 when the model's limit is unknown", async () => {
+      installed(tags("qwen3:30b"));
+
+      const big = 1048577;
+      const sent = await create({
+        ...goodCreate,
+        model: `qwen3-ctx${big}:30b`,
+        parameters: { num_ctx: big },
+      });
+
+      expect(sent.status).toBe(400);
+      expect(message(sent)).toBe(
+        `${big} tokens is more than qwen3:30b supports (1048576).`,
+      );
+
+      const allowed = await create(goodCreate);
+
+      expect(allowed.status).toBe(200);
+    });
+
+    it("answers success without creating when the copy already exists", async () => {
+      installed(tags("qwen3:30b", "qwen3-ctx65536:30b"), 1);
+
+      const sent = await create(goodCreate);
+
+      expect(sent.status).toBe(200);
+      expect(JSON.parse(sent.text)).toStrictEqual({ status: "success" });
+      expect(created()).toHaveLength(0);
+      expect(fake.hits().map((hit) => hit.url)).toStrictEqual(["/api/tags"]);
+    });
+
+    it("refuses a create body that is too big", async () => {
+      installed(tags("qwen3:30b"));
+
+      const sent = await create(
+        JSON.stringify({ ...goodCreate, padding: "x".repeat(5000) }),
+      );
+
+      expect(sent.status).toBe(413);
+      expect(fake.hits()).toHaveLength(0);
+    });
+  });
+
   describe("refusals", () => {
     it.each([
       ["an unknown server", "/local-ai/other/v1/models"],
       ["an Ollama path the chat doesn't use", "/local-ai/ollama/api/delete"],
       ["Ollama's model download", "/local-ai/ollama/api/pull"],
+      [
+        "Ollama's version, which the chat doesn't need",
+        "/local-ai/ollama/api/version",
+      ],
       ["a path that climbs out", "/local-ai/ollama/v1/../api/delete"],
       ["an Ollama-only path on Bionic", "/local-ai/lmstudio/api/tags"],
       ["the bare prefix", "/local-ai"],

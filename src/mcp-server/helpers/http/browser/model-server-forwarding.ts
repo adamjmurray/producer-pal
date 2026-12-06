@@ -37,6 +37,8 @@ export interface ForwardOptions {
   serverName: string;
   /** How long the server may take to start answering. */
   answerTimeoutMs?: number;
+  /** Send this instead of the request's own body, which isn't read. */
+  body?: string;
 }
 
 /**
@@ -46,7 +48,8 @@ export interface ForwardOptions {
  * generating. Failures come back as OpenAI-style errors the chat can show: a
  * 502 or 504 before the answer starts, an SSE error event after.
  *
- * @param req - Express request; its body is piped through for POST
+ * @param req - Express request; its body is piped through for POST, unless
+ *   `options.body` replaces it
  * @param res - Express response
  * @param target - The model server URL to call
  * @param options - Error wording and timeout
@@ -57,12 +60,18 @@ export function forwardToModelServer(
   target: URL,
   options: ForwardOptions,
 ): void {
-  const { serverName, answerTimeoutMs = ANSWER_TIMEOUT_MS } = options;
+  const { serverName, answerTimeoutMs = ANSWER_TIMEOUT_MS, body } = options;
   const send = target.protocol === "https:" ? httpsRequest : httpRequest;
   // `redirect` has no option here: node:http never follows one.
   const upstream = send(target, {
     method: req.method,
-    headers: forwardedHeaders(req.headers),
+    headers: {
+      ...forwardedHeaders(req.headers),
+      ...(body != null && {
+        "content-type": "application/json",
+        "content-length": Buffer.byteLength(body),
+      }),
+    },
     agent: false,
   });
 
@@ -111,7 +120,9 @@ export function forwardToModelServer(
     }
   });
 
-  if (req.method === "POST") {
+  if (body != null) {
+    upstream.end(body);
+  } else if (req.method === "POST") {
     req.pipe(upstream);
   } else {
     upstream.end();

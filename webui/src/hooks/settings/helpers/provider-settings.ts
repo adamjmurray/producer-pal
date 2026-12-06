@@ -17,6 +17,9 @@ export interface ProviderSettings {
   baseUrl?: string;
   port?: number;
   thinking: string;
+  /** LM Studio and Ollama: the context size applied to each model, in tokens.
+   * A model with no entry runs at the server's default. */
+  contextLengths?: Record<string, number>;
 }
 
 /**

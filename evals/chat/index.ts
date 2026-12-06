@@ -11,10 +11,10 @@ import {
   runAgentCliChat,
 } from "#evals/chat/agent-cli/agent-cli-chat.ts";
 import { getAgentCliTransport } from "#evals/chat/agent-cli/agent-cli-registry.ts";
-import { applyContextOrExit } from "#evals/shared/ollama/apply-context-to-models.ts";
+import { applyContextOrExit } from "#evals/shared/local-context/apply-context-to-models.ts";
 import { listModels } from "#evals/shared/list-models.ts";
 import { LOCAL_DEFAULT_BASE_URL } from "#evals/shared/provider-configs.ts";
-import { parseContextTokens } from "#evals/shared/ollama/parse-context-tokens.ts";
+import { parseContextTokens } from "#evals/shared/local-context/parse-context-tokens.ts";
 import {
   LIST_MODELS_HINT,
   type ModelSpec,
@@ -80,7 +80,7 @@ program
   )
   .option(
     "--context <tokens>",
-    "Context size for a local/... model (Ollama only): runs it as a <model>-ctx<tokens> copy created with that num_ctx",
+    "Context size for a local/... model (Ollama or LM Studio): Ollama runs a <model>-ctx<tokens> copy with that num_ctx; LM Studio reloads the model at that size if it is loaded at another",
     parseContextTokens,
   )
   .argument("[text...]", "Initial text to start conversation")
