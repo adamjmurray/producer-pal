@@ -162,6 +162,10 @@ Every other device in that Set added 1 MB or less per load. So a Max device
 costs about 0.4 MB per load, and Producer Pal about 0.9 MB more: the heap growth
 above. Analog was swapped out of the e2e test Set for this.
 
+Even so, a full e2e run (about 3 hours) still crashed Live once, about 2.5 hours
+in, partway through a Set load with Live at 4.5 GB and no crash dump. The
+harness relaunched Live and every test passed.
+
 To measure it: copy a Set twice, open the copies in turn (`launchLiveWindows`,
 waiting for the window title with `windowsWindowTitles`), and read
 `PrivateMemorySize64` of Live's process a few seconds after each load. An `.als`

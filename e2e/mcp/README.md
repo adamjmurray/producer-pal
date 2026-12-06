@@ -51,8 +51,8 @@ part-way through. See
 
 On Windows an Analog in the test Set made Live grow about 10 MB per load, and a
 full run crashed Live even from a fresh start. It was swapped for a Drift, which
-leaves about 3 MB per load. If Live still crashes, the harness relaunches it and
-carries on, with a retry on the test it hit. See
+leaves about 3 MB per load. A full run still crashes Live about once; the
+harness relaunches it and carries on, with a retry on the test it hit. See
 [performance.md](../../dev/live-api/performance.md#lives-own-memory-per-set-load-windows).
 
 Quit every other Live too. A second Live (another version, say) holds the MCP
