@@ -12,6 +12,9 @@ Built and in testing for the next release:
   playing, and nothing is restarted to sync them
 - **Per-note (MPE) expression:** bend, press or slide single notes, for MPE
   instruments
+- **Audio analysis:** a companion Max for Live device that listens to a track
+  and measures levels, stereo image and spectrum to help with mixing decisions.
+  It works in real time, so the song or section has to play through
 - **Better automation:** the AI can name parameters and use the units Live shows
   (dB, Hz), so it gets things right on the first try more often. Repeated and
   random points too. This also works on plug-ins
@@ -24,9 +27,9 @@ Built and in testing for the next release:
 
 ## Under consideration
 
-- **Audio analysis:** a companion Max for Live device that listens to a track
-  and measures levels, stereo image and spectrum to help with mixing decisions.
-  It works in real time, so the song or section has to play through
+- **Your idea here:** say it on [Discord](https://discord.gg/rmU3DSzgwH), open a
+  [GitHub Discussion](https://github.com/adamjmurray/producer-pal/discussions),
+  or send the [feedback form](https://forms.gle/YTrnUJQTBrrdwNiu5)
 - **Knowing what you changed in Live:** if you ask for an EQ adjustment and then
   tweak it by hand, the AI should know what you did
 - **Generative UI:** describe an idea in chat and the AI builds a custom
