@@ -254,10 +254,14 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
   that folder, so a name that loaded when the Set was saved can fail on the next
   start. So a state restored into a loaded plug-in is given the names `vst~` has
   for that plug-in now, when both carry the same `pluginsaveduniqueid` (the
-  `plug_id`). A shared file whose `vstname` has no `id` is reloaded by path with
-  that id, then by its bare path. The wrapper reloads once per stored state: if
-  the restore unloads the plug-in again, loading it again only repeats that,
-  several times a second.
+  `plug_id`). Two different plug-ins that both report id 0 (Nexus 5, VPS
+  Avenger, Q4ntum) still count as the same one. That is left alone: treating 0
+  as unknown would stop refreshing the stored name for the same plug-in on a Set
+  reopen, the common case, and no id-0 plug-in was at hand to test a safer rule.
+  A shared file whose `vstname` has no `id` is reloaded by path with that id,
+  then by its bare path. The wrapper reloads once per stored state: if the
+  restore unloads the plug-in again, loading it again only repeats that, several
+  times a second.
 - **Verify every load.** Loading by name goes wrong silently:
   `plug_vst3 "Serum 2 FX"` loads the AU, `plug_au Serum2` loads the VST3, a
   failed load keeps the old plug-in or loads nothing, and a wrong `subname`
@@ -426,7 +430,10 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   if it ignores that too, the stored state is kept as above. Once per stored
   state: a plug-in that ignored its restore while loaded (Nexus 5, VPS Avenger)
   isn't restored again when it reloads, and a restore that makes `vst~` swap
-  plug-ins can't loop.
+  plug-ins can't loop. A new restore check (the wrapper's own reload, say)
+  cancels a late restore not yet run.
+  - A debug `raw` that loads or swaps a plug-in (`plug`, `plug_vst3`, ...) ends
+    a pending restore, so it isn't restored over.
 - **An edit is always saved**, even while a restore is unconfirmed or failed: a
   `load`, a `set`, a `write` with at least one param taken (read from the
   result: a plug-in can apply a write after the request's wait, and slots can

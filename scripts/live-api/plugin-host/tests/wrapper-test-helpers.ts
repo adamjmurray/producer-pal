@@ -48,6 +48,8 @@ export interface Rig {
   tasks: TaskStub[];
   /** The panel boxes whose `hidden` the wrapper set, by box name */
   hidden: Record<string, unknown>;
+  /** Calls the listener the wrapper put on vst~'s currentplug attribute */
+  firePlugChange: () => void;
 }
 
 /** A Max Task that never runs on its own: a test calls `fn` */
@@ -89,6 +91,7 @@ export function loadWrapper(
   const restored: string[] = [];
   const tasks: TaskStub[] = [];
   const hidden: Rig["hidden"] = {};
+  const listeners: Listener[] = [];
   let cancels = 0;
   let lastParsed = "";
 
@@ -105,14 +108,7 @@ export function loadWrapper(
     }
   }
   const objects: Record<string, unknown> = {
-    pluginname: {
-      message: (_set: string, text: string) => {
-        nameRow.text = text;
-      },
-      set hidden(value: number) {
-        nameRow.hidden = value;
-      },
-    },
+    pluginname: nameRowBox(nameRow),
     vststate: {
       // One read of stored.state per call, so a test can count the calls.
       getvalueof: () => {
@@ -138,7 +134,7 @@ export function loadWrapper(
   const context = vm.createContext({
     Task,
     Dict,
-    MaxobjListener: class {},
+    MaxobjListener: listenerStub(listeners),
     LiveAPI: liveApiStub(device, observers),
     post: (text: string) => posts.push(text),
     outlet,
@@ -190,6 +186,58 @@ export function loadWrapper(
     restored,
     tasks,
     hidden,
+    firePlugChange: () => firePlugListeners(listeners),
+  };
+}
+
+interface Listener {
+  attr: unknown;
+  fire: () => void;
+}
+
+/**
+ * Calls the listeners on vst~'s currentplug attribute.
+ * @param listeners - The listeners the wrapper made
+ */
+function firePlugListeners(listeners: Listener[]): void {
+  for (const listener of listeners) {
+    if (listener.attr === "currentplug") {
+      listener.fire();
+    }
+  }
+}
+
+/**
+ * A MaxobjListener that records its callback, for a test to call.
+ * @param listeners - Where each listener made goes
+ * @returns The MaxobjListener class
+ */
+function listenerStub(
+  listeners: Listener[],
+): new (...args: unknown[]) => object {
+  // (object, callback) or (object, attribute, callback)
+  return class {
+    constructor(_object: unknown, ...rest: unknown[]) {
+      const fire = rest.at(-1) as () => void;
+
+      listeners.push({ attr: rest.length > 1 ? rest[0] : null, fire });
+    }
+  };
+}
+
+/**
+ * The panel's name row, recording what the wrapper shows in it.
+ * @param nameRow - Where the row's text and hidden state go
+ * @returns The box
+ */
+function nameRowBox(nameRow: Rig["nameRow"]): object {
+  return {
+    message: (_set: string, text: string) => {
+      nameRow.text = text;
+    },
+    set hidden(value: number) {
+      nameRow.hidden = value;
+    },
   };
 }
 

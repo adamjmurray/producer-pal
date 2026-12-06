@@ -557,16 +557,7 @@ function load({ format, file, path, sub, name, siblings, ids, synth }) {
 
   state.plugin = null;
   state.names = [];
-  // A load replaces the stored state on purpose, even one that failed: a
-  // pending restore check would restore the old plug-in over it.
-  restoreCheck = null;
-  restoreFailed = false;
-  restoreCheckTask.cancel();
-  restoreSoon.cancel();
-  // Nor may the Set's first restore, if it hasn't run yet, and adoptStored
-  // mustn't take the new plug-in's state as saved before the load saves it.
-  restoreTried = true;
-  storedReplaced = true;
+  replaceStored();
 
   let result = null;
   let problem = null;
@@ -742,6 +733,8 @@ function info() {
 function raw(message) {
   const atoms = message.map((a) => (a !== "" && !isNaN(a) ? Number(a) : a));
 
+  // A plug-in load or swap replaces the stored state, as load() does.
+  if (/^plug/.test(String(atoms[0]))) replaceStored();
   outlet(0, ...atoms);
 
   return { sent: atoms };
@@ -1065,6 +1058,20 @@ let storedReplaced = false; // a load replaced the Set's stored state
 let replugged = false;
 let replugRead = null; // what currentplug read after a load by path and id
 const restoreSoon = new Task(() => restoreStored());
+
+// A plug-in load replaces the stored state on purpose, even one that failed: a
+// pending restore check would restore the old plug-in over it.
+function replaceStored() {
+  restoreCheck = null;
+  restoreFailed = false;
+  restoreCheckTask.cancel();
+  restoreSoon.cancel();
+  // Nor may the Set's first restore, if it hasn't run yet, and adoptStored
+  // mustn't take the new plug-in's state as saved before the load saves it.
+  restoreTried = true;
+  storedReplaced = true;
+}
+
 const replugCheck = new Task(() => {
   if (!restoreTried || replugged || !replugStored()) return;
 
@@ -1311,6 +1318,10 @@ function expectRestore(stored) {
   }
 
   restoreFailed = false;
+  // A late restore still due was for that failure, so it goes too. This is the
+  // only way back to a failed restore, so no other site that clears the
+  // failure needs to.
+  if (lateRestore === "due") lateRestore = null;
   sampleRestore(restoreCheck);
 }
 
