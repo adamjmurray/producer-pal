@@ -18,11 +18,8 @@ hero:
     alt: Producer Pal
   actions:
     - theme: brand
-      text: Get Started
-      link: /installation
-    - theme: alt
-      text: Download for Ableton Live
-      link: https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd
+      text: Install
+      link: "#install"
     - theme: alt
       text: User Guide
       link: /guide
@@ -53,95 +50,70 @@ features:
     linkText: View on GitHub
 ---
 
-<div class="download-band">
-  <h2 class="download-title">Get Producer Pal</h2>
-  <p class="download-subtitle">The Max for Live device is all you need to start. Drop it onto a track in Ableton Live and it links you to the docs and the chat UI.</p>
-  <div class="download-actions">
-    <a class="download-btn download-btn-primary" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">
-      <span class="download-btn-label">Download Max for Live Device</span>
-      <span class="download-btn-sub">Producer_Pal.amxd · v{{ $frontmatter.version }}</span>
-    </a>
-    <a class="download-btn" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb">
-      <span class="download-btn-label">Claude Desktop Extension</span>
-      <span class="download-btn-sub">Producer_Pal.mcpb</span>
-    </a>
-    <a class="download-btn" href="https://www.npmjs.com/package/producer-pal" target="_blank" rel="noreferrer">
-      <span class="download-btn-label">npx producer-pal</span>
-      <span class="download-btn-sub">npm · for any MCP client</span>
-    </a>
-  </div>
-  <p class="download-next">Then choose how you want to use it below, or follow the <a href="/installation">full Installation Guide</a>.</p>
-</div>
+<div class="quick-install">
+<h2 class="quick-install-title" id="install">Install in one step</h2>
+<p class="quick-install-subtitle">Add Producer Pal to your AI app, open Ableton Live, and say <strong>"connect to ableton"</strong>. The AI sets up the rest.</p>
+<div class="quick-install-grid">
+<div class="quick-install-card">
+<h3 class="quick-install-name">Claude Code</h3>
 
-<div class="get-started-wrapper">
-  <section class="get-started-container">
-    <h2 class="get-started-title">Get Started Now</h2>
-    <p class="get-started-subtitle">Choose your AI:</p>
-    <div class="get-started-arrows">
-      <svg viewBox="0 0 600 80" preserveAspectRatio="xMidYMid meet">
-        <path class="arrow-path" d="M300,10 Q180,45 80,70" />
-        <path class="arrow-path" d="M300,10 L300,70" />
-        <path class="arrow-path" d="M300,10 Q420,45 520,70" />
-      </svg>
-    </div>
-    <div class="get-started-cards">
-      <div class="get-started-card card-primary">
-        <div class="card-header">
-          <div class="card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-              <line x1="8" y1="21" x2="16" y2="21" />
-              <line x1="12" y1="17" x2="12" y2="21" />
-            </svg>
-          </div>
-          <h3 class="card-title"><a href="/installation#option-1-use-your-subscription">Your AI Subscription</a></h3>
-        </div>
-        <p class="card-description">No extra cost</p>
-        <ul class="card-links">
-          <li><a href="/installation/claude-desktop">Claude Desktop</a></li>
-          <li><a href="/installation/chatgpt-app">ChatGPT App (OpenAI)</a></li>
-          <li><a href="/installation/antigravity">Google Antigravity</a></li>
-          <li><a href="/installation/mistral-vibe">Mistral Vibe</a></li>
-          <li><a href="/installation/cli">CLI coding agents</a></li>
-        </ul>
-      </div>
-      <div class="get-started-card card-secondary">
-        <div class="card-header">
-          <div class="card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-          </div>
-          <h3 class="card-title"><a href="/installation#option-2-use-api-keys">API Keys</a></h3>
-        </div>
-        <p class="card-description">Pay as you go, try any AI</p>
-        <ul class="card-links">
-          <li><a href="/installation/ai-routers#openrouter">OpenRouter</a></li>
-          <li><a href="/installation/ai-routers#vercel-ai-gateway">Vercel AI Gateway</a></li>
-          <li><a href="/installation/api-keys">Provider API keys</a></li>
-        </ul>
-      </div>
-      <div class="get-started-card card-tertiary">
-        <div class="card-header">
-          <div class="card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="4" y="4" width="16" height="16" rx="2" ry="2" />
-              <rect x="9" y="9" width="6" height="6" />
-              <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3" />
-            </svg>
-          </div>
-          <h3 class="card-title"><a href="/installation#option-3-use-a-local-model">Local Model</a></h3>
-        </div>
-        <p class="card-description">Free and offline, on a powerful computer</p>
-        <ul class="card-links">
-          <li><a href="/installation/local-ai">Built-in Chat UI</a></li>
-          <li><a href="/installation/bionic">Bionic / LM Studio</a></li>
-          <li><a href="/installation/choose-local">Is my computer powerful enough?</a></li>
-        </ul>
-      </div>
-    </div>
-    <p class="get-started-footnote">Writing code? See <a href="/extending">Agents &amp; Code</a> for the Agent Skill and REST API.</p>
-  </section>
+```bash
+claude mcp add producer-pal npx producer-pal@latest
+```
+
+<a class="quick-install-more" href="/installation/claude-code">Claude Code
+guide</a>
+</div>
+<div class="quick-install-card">
+<h3 class="quick-install-name">Codex CLI</h3>
+
+```bash
+codex mcp add producer-pal -- npx -y producer-pal@latest
+```
+
+<a class="quick-install-more" href="/installation/codex-cli">Codex CLI guide</a>
+</div>
+<div class="quick-install-card">
+<h3 class="quick-install-name">Claude Desktop</h3>
+<a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb">
+<span class="quick-install-download-label">Download the extension</span>
+<span class="quick-install-download-sub">Producer_Pal.mcpb</span>
+</a>
+<a class="quick-install-more" href="/installation/claude-desktop">Claude Desktop guide</a>
+</div>
+<div class="quick-install-card">
+<h3 class="quick-install-name">Any other MCP app</h3>
+
+```bash
+npx -y producer-pal@latest
+```
+
+<a class="quick-install-more" href="/installation/other-mcp">Use it as the MCP
+server command</a>
+</div>
+</div>
+<div class="quick-install-device">
+<div class="quick-install-device-text">
+<h3 class="quick-install-name">No AI app? Use the built-in chat</h3>
+<p>Download the Max for Live device and drop it on a MIDI track. It works with API keys and local models.</p>
+</div>
+<a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">
+<span class="quick-install-download-label">Download the device</span>
+<span class="quick-install-download-sub">Producer_Pal.amxd · v{{ $frontmatter.version }}</span>
+</a>
+</div>
+<div class="quick-install-card quick-install-api">
+<h3 class="quick-install-name">No AI at all? Script Live with the REST API</h3>
+<p class="quick-install-api-text"><a href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">Download the device</a> and drop it on a MIDI track. Then anything that can make an HTTP request can read and edit your Live Set.</p>
+
+```bash
+curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+<a class="quick-install-more" href="/guide/rest-api">REST API guide</a>
+</div>
+<p class="quick-install-footnote">Needs Ableton Live 12.3+ with Max for Live. The commands need Node.js 20+. ChatGPT, Antigravity, Mistral Vibe and every other option are in the <a href="/installation">Installation Guide</a>.</p>
 </div>
 
 ## Demos
