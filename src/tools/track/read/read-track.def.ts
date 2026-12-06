@@ -10,9 +10,6 @@ import { deprecatedParam } from "#src/tools/shared/tool-framework/hidden-param.t
 import { param } from "#src/tools/shared/tool-framework/modal-config.ts";
 import { trackPathFromIndex } from "#src/tools/shared/validation/helpers/path-from-index.ts";
 
-// The listener is a work-in-progress: debug builds opt in with ENABLE_LISTENER.
-const LISTENER = process.env.ENABLE_LISTENER === "true";
-
 export const toolDefReadTrack = defineTool("ppal-read-track", {
   title: "Read Track",
   description:
@@ -61,13 +58,14 @@ export const toolDefReadTrack = defineTool("ppal-read-track", {
             "available-routings",
             "mixer",
             "color",
-            ...(LISTENER ? (["audio"] as const) : []),
+            "audio",
             "*",
           ]),
         )
         .default([]),
       {
-        default: `session-clips, arrangement-clips = clip lists (arrangement-clips also lists take lanes). notes, timing, sample, warp = clip detail (use with clips). devices, routings, available-routings, mixer = track data. drum-map = the kit's actual pad pitches and names, plus drumRackPath (a pad path is <drumRackPath>/p<note>); read it before writing drums. color = track + clip color.${LISTENER ? " audio = measurements from the track's PPal Listener device (not part of *)." : ""} "*" = all`,
+        default:
+          "session-clips, arrangement-clips = clip lists (arrangement-clips also lists take lanes). notes, timing, sample, warp = clip detail (use with clips). devices, routings, available-routings, mixer = track data. drum-map = the kit's actual pad pitches and names, plus drumRackPath (a pad path is <drumRackPath>/p<note>); read it before writing drums. color = track + clip color. audio = measurements from the track's PPal Listener device (not part of *). \"*\" = all",
         // `routings` joins `available-routings`: small mode hides all four
         // routing write params, so it could see the state, not the choices, and
         // change neither. `warp` is dropped to match read-clip.
@@ -84,29 +82,25 @@ export const toolDefReadTrack = defineTool("ppal-read-track", {
         },
       },
     ),
-    ...(LISTENER
-      ? {
-          audioRange: param(z.coerce.string().optional(), {
-            default:
-              'with include audio: bars to measure, "1-8" or "5" (default: every measured bar)',
-            smallModel: null,
-          }),
-          audioCompare: param(z.coerce.string().optional(), {
-            default:
-              "with include audio: a second bar range; adds its differences from audioRange",
-            smallModel: null,
-          }),
-          audioReference: param(z.coerce.string().optional(), {
-            default:
-              "with include audio: path of a reference track with a listener (e.g. a muted track holding a reference song); compares this track to it and names the tracks behind each band that differs",
-            smallModel: null,
-          }),
-          audioReferenceRange: param(z.coerce.string().optional(), {
-            default:
-              "with audioReference: the reference's bars (default: audioRange)",
-            smallModel: null,
-          }),
-        }
-      : {}),
+    audioRange: param(z.coerce.string().optional(), {
+      default:
+        'with include audio: bars to measure, "1-8" or "5" (default: every measured bar)',
+      smallModel: null,
+    }),
+    audioCompare: param(z.coerce.string().optional(), {
+      default:
+        "with include audio: a second bar range; adds its differences from audioRange",
+      smallModel: null,
+    }),
+    audioReference: param(z.coerce.string().optional(), {
+      default:
+        "with include audio: path of a reference track with a listener (e.g. a muted track holding a reference song); compares this track to it and names the tracks behind each band that differs",
+      smallModel: null,
+    }),
+    audioReferenceRange: param(z.coerce.string().optional(), {
+      default:
+        "with audioReference: the reference's bars (default: audioRange)",
+      smallModel: null,
+    }),
   },
 });

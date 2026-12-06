@@ -173,6 +173,11 @@ describe("device-install routes", () => {
             path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[2]),
             state: "missing",
           },
+          {
+            name: "PPal Listener",
+            path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[3]),
+            state: "missing",
+          },
         ],
       });
     });
@@ -202,6 +207,11 @@ describe("device-install routes", () => {
         {
           name: "PPal MPE Adapter",
           path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[2]),
+          state: "current",
+        },
+        {
+          name: "PPal Listener",
+          path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[3]),
           state: "current",
         },
       ]);
@@ -268,7 +278,7 @@ describe("device-install routes", () => {
       const body = (await res.json()) as { detail: string };
 
       expect(body.detail).toBe(
-        "Installed the device. Companion devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed; PPal MPE Adapter installed.",
+        "Installed the device. Companion devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed; PPal MPE Adapter installed; PPal Listener installed.",
       );
     });
 
@@ -301,6 +311,7 @@ describe("device-install routes", () => {
       expect(body.detail).toContain("PPal Plug-in Effect failed");
       expect(body.pluginHost.map((part) => part.ok)).toStrictEqual([
         false,
+        undefined,
         undefined,
         undefined,
       ]);
@@ -473,7 +484,7 @@ describe("device-install routes", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toStrictEqual({
         detail:
-          "Companion devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed; PPal MPE Adapter installed.",
+          "Companion devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed; PPal MPE Adapter installed; PPal Listener installed.",
         pluginHost: PLUGIN_HOST_WRAPPERS.map(() =>
           expect.objectContaining({ status: "installed" }),
         ),
@@ -494,7 +505,7 @@ describe("device-install routes", () => {
       const body = (await res.json()) as { detail: string };
 
       expect(body.detail).toBe(
-        "Companion devices: PPal Plug-in Effect already installed; PPal Plug-in Instrument already installed; PPal MPE Adapter already installed.",
+        "Companion devices: PPal Plug-in Effect already installed; PPal Plug-in Instrument already installed; PPal MPE Adapter already installed; PPal Listener already installed.",
       );
     });
 
@@ -514,6 +525,7 @@ describe("device-install routes", () => {
       expect(res.status).toBe(200);
       expect(body.pluginHost.map((part) => part.ok)).toStrictEqual([
         false,
+        undefined,
         undefined,
         undefined,
       ]);

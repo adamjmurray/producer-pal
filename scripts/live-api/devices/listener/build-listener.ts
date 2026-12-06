@@ -6,9 +6,8 @@
 
 /**
  * Build the listener device in max-for-live-device/listener/ from
- * listener.genexpr and listener.js beside it. The built .amxd is gitignored.
- * Nothing installs it yet: it is a work-in-progress (ENABLE_LISTENER), so copy
- * it into the User Library by hand.
+ * listener.genexpr and listener.js beside it. The built .amxd is gitignored;
+ * installs copy it into the User Library with the other companion devices.
  *
  * Usage: npm run listener:build
  */

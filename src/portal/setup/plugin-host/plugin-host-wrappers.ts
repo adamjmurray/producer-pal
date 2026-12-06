@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 /**
  * The companion devices every install copies into the User Library: the plug-in
- * host wrappers and the MPE adapter. `name` is what Live's browser calls each
+ * host wrappers, the MPE adapter and the listener. `name` is what Live's browser calls each
  * one (`WRAPPER_NAMES` in the tools for the wrappers), `folder` is where Live
  * files it, and `repoDir` is its folder under `max-for-live-device/`.
  */
@@ -29,6 +29,12 @@ export const PLUGIN_HOST_WRAPPERS = [
     fileName: "PPal MPE Adapter.amxd",
     folder: ["Presets", "MIDI Effects", "Max MIDI Effect"],
     repoDir: "mpe-adapter",
+  },
+  {
+    name: "PPal Listener",
+    fileName: "PPal Listener.amxd",
+    folder: ["Presets", "Audio Effects", "Max Audio Effect"],
+    repoDir: "listener",
   },
 ] as const;
 

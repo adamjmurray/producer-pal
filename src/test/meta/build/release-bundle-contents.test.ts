@@ -24,6 +24,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GEN_UI_REMOTE_SCRIPT_FILES } from "#src/mcp-server/rpc/remote-script/bundle/gen-ui-remote-script-files.ts";
 import { readPluginHostSource } from "#src/portal/setup/plugin-host/plugin-host-source.ts";
+import { PLUGIN_HOST_WRAPPERS } from "#src/portal/setup/plugin-host/plugin-host-wrappers.ts";
 import { projectRoot, repoPath } from "#src/test/helpers/meta-test-helpers.ts";
 import {
   DEV_BUILD_MARKER,
@@ -192,12 +193,6 @@ describe.each(BUNDLES)("release bundle: $name", ({ name, stubs }) => {
     expect(chunkCode[name]).not.toContain("action 'raw' needs");
   });
 
-  // Work in progress: ENABLE_LISTENER builds only.
-  it("does not carry the listener", () => {
-    expect(chunkCode[name]).not.toContain("listener_read");
-    expect(chunkCode[name]).not.toContain("audioReference");
-  });
-
   it("does not import node:vm", () => {
     expect(moduleIds[name]).not.toContain("node:vm");
   });
@@ -326,7 +321,7 @@ describe("gen-UI remote script files", () => {
 });
 
 // Hosting ships in every build: the `hosted` param, the companion devices'
-// bytes (wrappers and MPE adapter) and the code that installs them.
+// bytes (wrappers, MPE adapter, listener) and the code that installs them.
 describe("hosted plug-ins", () => {
   const NODE_BUNDLES = ["mcp-server", "portal"] as const;
   // The start of each file, which differs by device type.
@@ -335,7 +330,7 @@ describe("hosted plug-ins", () => {
   );
 
   it("finds the device files to look for", () => {
-    expect(new Set(wrapperBytes).size).toBe(3);
+    expect(new Set(wrapperBytes).size).toBe(PLUGIN_HOST_WRAPPERS.length);
     expect(wrapperBytes.every((bytes) => bytes.length === 200)).toBe(true);
   });
 
@@ -345,6 +340,11 @@ describe("hosted plug-ins", () => {
 
   it("live-api-adapter: reads hosted plug-ins", () => {
     expect(chunkCode["live-api-adapter"]).toContain("detectHostedPlugin");
+  });
+
+  it("reads the listener", () => {
+    expect(chunkCode["live-api-adapter"]).toContain("listener_read");
+    expect(chunkCode["mcp-server"]).toContain("audioReference");
   });
 
   it.each(NODE_BUNDLES)("%s: embeds every companion device", (name) => {

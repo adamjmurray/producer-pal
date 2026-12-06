@@ -207,6 +207,10 @@ describe("manage.installProducerPal", () => {
         name: "PPal MPE Adapter",
         status: "installed",
       }),
+      expect.objectContaining({
+        name: "PPal Listener",
+        status: "installed",
+      }),
     ]);
   });
 

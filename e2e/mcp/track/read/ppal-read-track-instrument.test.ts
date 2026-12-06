@@ -24,8 +24,8 @@ import {
   parseToolResult,
   setupMcpTestContext,
   sleep,
-} from "../mcp-test-helpers.ts";
-import { RACKS_TEST_PATH } from "../e2e-test-set.ts";
+} from "../../mcp-test-helpers.ts";
+import { RACKS_TEST_PATH } from "../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext({ once: true, liveSetPath: RACKS_TEST_PATH });
 

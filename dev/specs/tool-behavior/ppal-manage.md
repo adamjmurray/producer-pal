@@ -50,11 +50,11 @@ script.
   `add-producer-pal` later looks. Both files go to the same library.
 - **The script** is replaced whole, whatever is there.
 - **The companion devices** (the plug-in host wrappers `PPal Plug-in Effect` and
-  `PPal Plug-in Instrument`, and `PPal MPE Adapter`) go in beside them, in the
-  folders Live files Max audio effects, instruments and MIDI effects under. They
-  are embedded in the bundle like the script. Bytes decide: one that differs is
-  replaced, one that matches is left (`current`). They are not version-aware and
-  never `kept`. Below, "wrapper" means any of them.
+  `PPal Plug-in Instrument`, plus `PPal MPE Adapter` and `PPal Listener`) go in
+  beside them, in the folders Live files Max audio effects, instruments and MIDI
+  effects under. They are embedded in the bundle like the script. Bytes decide:
+  one that differs is replaced, one that matches is left (`current`). They are
+  not version-aware and never `kept`. Below, "wrapper" means any of them.
 - **The device** is version-aware, as the Chat UI's install without `force`: an
   older one is replaced; the same one is left (`current`); a newer one, or one
   that can't be ordered against it, is left (`kept`, with a `detail`). The file

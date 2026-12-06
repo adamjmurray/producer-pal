@@ -4,19 +4,15 @@ The Live API can't hear audio. The listener is a Max for Live audio effect that
 measures what passes through it, bar by bar, so a model can give mixing advice
 from numbers: levels, stereo width, phase, and energy per frequency band.
 
-**Work in progress.** It's behind the `ENABLE_LISTENER` build flag and in no
-release build. Nothing installs it and no Skill mentions it yet.
+It installs into the User Library with the other companion devices
+(`PLUGIN_HOST_WRAPPERS`). Producer Pal never adds one on its own: each listener
+costs CPU, so the user picks the tracks, and the listeners come off afterwards
+with `ppal-delete`.
 
 ## Trying it
 
-```bash
-ENABLE_LISTENER=true npm run build:debug
-cp "max-for-live-device/listener/PPal Listener.amxd" \
-  ~/Music/Ableton/User\ Library/Presets/Audio\ Effects/Max\ Audio\ Effect/
-```
-
 Put a `PPal Listener` on each track to measure, play the bars, then
-`ppal-read-track` with `include: ["audio"]`. Rebuild plain afterwards.
+`ppal-read-track` with `include: ["audio"]`.
 
 ## How it measures
 

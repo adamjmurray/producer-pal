@@ -51,6 +51,7 @@ describe("installPluginHostParts", () => {
       ["PPal Plug-in Effect", undefined, "installed"],
       ["PPal Plug-in Instrument", undefined, "installed"],
       ["PPal MPE Adapter", undefined, "installed"],
+      ["PPal Listener", undefined, "installed"],
     ]);
 
     for (const wrapper of PLUGIN_HOST_WRAPPERS) {
@@ -61,7 +62,7 @@ describe("installPluginHostParts", () => {
 
     expect(
       installPluginHostParts(library).map((p) => "status" in p && p.status),
-    ).toStrictEqual(["current", "current", "current"]);
+    ).toStrictEqual(["current", "current", "current", "current"]);
   });
 
   it("reports a wrapper that fails and still installs the other", () => {
@@ -180,11 +181,13 @@ describe("pluginHostStates", () => {
       "differs",
       "missing",
       "current",
+      "current",
     ]);
 
     installPluginHostParts(library);
 
     expect(pluginHostStates(library)?.map((w) => w.state)).toStrictEqual([
+      "current",
       "current",
       "current",
       "current",

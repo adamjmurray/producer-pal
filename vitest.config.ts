@@ -37,7 +37,6 @@ export default defineConfig({
     environment: "node",
     env: {
       ENABLE_WARP_MARKERS: "true",
-      ENABLE_LISTENER: "true",
     },
     include: [
       "src/**/*.test.ts",

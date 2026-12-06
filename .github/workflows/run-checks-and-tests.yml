@@ -54,7 +54,6 @@ jobs:
              [ "${ENABLE_GEN_UI:-}" = "true" ] || \
              [ "${ENABLE_REMOTE_CORS:-}" = "true" ] || \
              [ "${ENABLE_WARP_MARKERS:-}" = "true" ] || \
-             [ "${ENABLE_LISTENER:-}" = "true" ] || \
              [ "${ENABLE_BUILD_STATS:-}" = "true" ] || \
              [ "${ENABLE_OBJECT_PROBE:-}" = "true" ] || \
              [ "${ENABLE_STALE_LIVE_API_CHECK:-}" = "true" ]; then
@@ -64,7 +63,6 @@ jobs:
             echo "  ENABLE_GEN_UI=${ENABLE_GEN_UI:-}"
             echo "  ENABLE_REMOTE_CORS=${ENABLE_REMOTE_CORS:-}"
             echo "  ENABLE_WARP_MARKERS=${ENABLE_WARP_MARKERS:-}"
-            echo "  ENABLE_LISTENER=${ENABLE_LISTENER:-}"
             echo "  ENABLE_BUILD_STATS=${ENABLE_BUILD_STATS:-}"
             echo "  ENABLE_OBJECT_PROBE=${ENABLE_OBJECT_PROBE:-}"
             echo "  ENABLE_STALE_LIVE_API_CHECK=${ENABLE_STALE_LIVE_API_CHECK:-}"

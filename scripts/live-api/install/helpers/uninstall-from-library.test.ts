@@ -136,10 +136,11 @@ describe("uninstallFromLibrary", () => {
     const result = uninstallFromLibrary(library, options({ pluginHost: true }));
 
     expect(result.removed).toHaveLength(1);
-    expect(result.absent).toStrictEqual([
-      pluginHostPath(library, PLUGIN_HOST_WRAPPERS[1]),
-      pluginHostPath(library, PLUGIN_HOST_WRAPPERS[2]),
-    ]);
+    expect(result.absent).toStrictEqual(
+      PLUGIN_HOST_WRAPPERS.slice(1).map((wrapper) =>
+        pluginHostPath(library, wrapper),
+      ),
+    );
   });
 
   it("removes leftovers even when the script itself isn't installed", () => {

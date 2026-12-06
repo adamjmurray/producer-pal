@@ -57,8 +57,7 @@ ignores them.
 - `routings`, `available-routings` — routing info
 - `notes`, `sample`, `timing`, `warp`, `color` — propagated to nested clip reads
 - `audio` — measurements from the track's listener device; `"*"` leaves it out.
-  Work in progress, in `ENABLE_LISTENER` builds only. See
-  [listener.md](../../live-api/listener.md).
+  See [listener.md](../../live-api/listener.md).
 
 ## Include: `"mixer"`
 

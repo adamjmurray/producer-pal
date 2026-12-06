@@ -20,6 +20,7 @@ import { type RemoteScriptPing } from "#src/mcp-server/rpc/remote-script/remote-
 import { installRemoteScript } from "#src/mcp-server/rpc/remote-script/install/remote-script-install.ts";
 import { installPluginHostWrappers } from "#src/portal/setup/plugin-host/plugin-host-install.ts";
 import { readPluginHostSource } from "#src/portal/setup/plugin-host/plugin-host-source.ts";
+import { PLUGIN_HOST_WRAPPERS } from "#src/portal/setup/plugin-host/plugin-host-wrappers.ts";
 import { addReloadRoute } from "../hot-reload/add-reload-route.ts";
 import { addProbeRoute } from "../python-probe/add-probe-route.ts";
 import setup, { type InstallCheckDeps, installCheck } from "./install-check.ts";
@@ -48,21 +49,15 @@ beforeEach(() => {
   repo = join(root, "repo");
   library = join(root, "library");
 
-  for (const dir of ["plugin-host", "mpe-adapter"]) {
-    mkdirSync(join(repo, "max-for-live-device", dir), { recursive: true });
+  for (const { repoDir, name, fileName } of PLUGIN_HOST_WRAPPERS) {
+    const dir = join(repo, "max-for-live-device", repoDir);
+
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, fileName), `${name} bytes`);
   }
 
   mkdirSync(library);
   writeBundle('defineTool("ppal-plugin-host", {})');
-
-  for (const name of ["PPal Plug-in Effect", "PPal Plug-in Instrument"]) {
-    writeFileSync(join(wrapperDir(), `${name}.amxd`), `${name} bytes`);
-  }
-
-  writeFileSync(
-    join(repo, "max-for-live-device", "mpe-adapter", "PPal MPE Adapter.amxd"),
-    "adapter bytes",
-  );
   installPluginHostWrappers(library, readPluginHostSource(repo));
 });
 

@@ -33,12 +33,7 @@ export function readTrackAudio(
   track: LiveAPI,
   args: ReadTrackArgs,
 ): { audio?: string } {
-  // Debug builds only: the listener is a work-in-progress (ENABLE_LISTENER).
-  if (
-    process.env.ENABLE_LISTENER !== "true" ||
-    args.include?.includes("audio") !== true ||
-    !track.exists()
-  ) {
+  if (args.include?.includes("audio") !== true || !track.exists()) {
     return {};
   }
 

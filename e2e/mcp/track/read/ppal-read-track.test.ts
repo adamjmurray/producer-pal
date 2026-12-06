@@ -19,8 +19,8 @@ import {
   parseToolResult,
   type SkippedTargetResult,
   setupMcpTestContext,
-} from "../mcp-test-helpers";
-import { LIVE_13_OR_NEWER } from "../e2e-test-set.ts";
+} from "../../mcp-test-helpers";
+import { LIVE_13_OR_NEWER } from "../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext({ once: true });
 

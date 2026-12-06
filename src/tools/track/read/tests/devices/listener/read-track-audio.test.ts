@@ -3,7 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { readOneTrack } from "../../../read-track.ts";
 import {
@@ -23,10 +23,6 @@ function audioOf(args: Record<string, unknown> = {}): unknown {
 }
 
 describe("readOneTrack include audio", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it("reads every measured bar by default, in one request", () => {
     const heard = setupListenerTracks([
       { path: T0, id: "t0", listener: listenerOf() },
@@ -262,17 +258,6 @@ describe("readOneTrack include audio", () => {
     ]);
 
     expect(readOneTrack({ trackIndex: 0 })).not.toHaveProperty("audio");
-    expect(heard).toStrictEqual([]);
-  });
-
-  it("reads nothing in a build without the listener", () => {
-    vi.stubEnv("ENABLE_LISTENER", undefined);
-
-    const heard = setupListenerTracks([
-      { path: T0, id: "t0", listener: listenerOf() },
-    ]);
-
-    expect(audioOf()).toBeUndefined();
     expect(heard).toStrictEqual([]);
   });
 });
