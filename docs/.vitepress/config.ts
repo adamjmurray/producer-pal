@@ -132,7 +132,7 @@ export default defineConfig({
       { text: "Installation", link: "/installation" },
       { text: "Guide", link: "/guide" },
       { text: "Features", link: "/features" },
-      { text: "How It Works", link: "/how-it-works" },
+      { text: "Roadmap", link: "/roadmap" },
       { text: "Vision", link: "/vision" },
       { text: "Support", link: "/support" },
       {
