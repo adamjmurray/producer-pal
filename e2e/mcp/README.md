@@ -49,9 +49,11 @@ Live that has already been through a run, that ends in a V8 out-of-memory crash
 part-way through. See
 [performance.md](../../dev/live-api/performance.md#v8-heap-grows-per-set-load).
 
-On Windows Live's memory grows much faster (about 0.1 GB a minute), and a full
-run crashes Live in V8 even from a fresh start. The harness relaunches it and
-carries on, so expect one crash, and a retry on the test it hit.
+On Windows an Analog in the test Set made Live grow about 10 MB per load, and a
+full run crashed Live even from a fresh start. It was swapped for a Drift, which
+leaves about 3 MB per load. If Live still crashes, the harness relaunches it and
+carries on, with a retry on the test it hit. See
+[performance.md](../../dev/live-api/performance.md#lives-own-memory-per-set-load-windows).
 
 Quit every other Live too. A second Live (another version, say) holds the MCP
 port, so the tests talk to the wrong one and every test times out.

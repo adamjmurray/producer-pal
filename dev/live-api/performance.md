@@ -140,6 +140,33 @@ This is what kills Live with a V8 `FatalProcessOutOfMemory`, seen in
 eval runs, and 12.4.16 after about 2,500 Set loads across e2e runs. So restart
 Live before a full e2e run (`e2e/mcp/README.md`).
 
+### Live's own memory per Set load (Windows)
+
+Most of Live's growth per Set load on Windows is Live's, not Max's or ours, and
+almost all of it was one **Analog**. Measured on Live 12.4.16, Windows 11, as
+Live's private bytes over 15–40 loads that alternated two copies of a Set,
+starting each run from a fresh Live:
+
+| Set                                          | MB per load |
+| -------------------------------------------- | ----------: |
+| Live's default empty Set                     |        0.55 |
+| e2e test Set, no Max device                  |        10.0 |
+| … with a stock Max MIDI Effect               |         9.7 |
+| … with a Max device running V8 (MPE Adapter) |        10.4 |
+| … with Producer Pal (as shipped then)        |        11.3 |
+| … devices removed, clips kept                |        0.59 |
+| … only Analog kept                           |         9.5 |
+| … Analog swapped for Drift, Producer Pal     |         2.8 |
+
+Every other device in that Set added 1 MB or less per load. So a Max device
+costs about 0.4 MB per load, and Producer Pal about 0.9 MB more: the heap growth
+above. Analog was swapped out of the e2e test Set for this.
+
+To measure it: copy a Set twice, open the copies in turn (`launchLiveWindows`,
+waiting for the window title with `windowsWindowTitles`), and read
+`PrivateMemorySize64` of Live's process a few seconds after each load. An `.als`
+is gzipped XML, so a variant without some device is a text edit.
+
 ### Where the 3.2 KB goes, and why we keep paying it
 
 Split by a probe build that memoized every target across requests and never
