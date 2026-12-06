@@ -4,24 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import {
-  getGeminiOffThinkingConfig,
-  mapThinkingToOllamaEffort,
-} from "#webui/chat/sdk/provider/thinking-effort";
-
-describe("mapThinkingToOllamaEffort", () => {
-  it("should return undefined for auto", () => {
-    expect(mapThinkingToOllamaEffort("auto")).toBeUndefined();
-  });
-
-  it("should map off to none", () => {
-    expect(mapThinkingToOllamaEffort("off")).toBe("none");
-  });
-
-  it("should map max to high", () => {
-    expect(mapThinkingToOllamaEffort("max")).toBe("high");
-  });
-});
+import { getGeminiOffThinkingConfig } from "#webui/chat/sdk/provider/thinking-effort";
 
 describe("getGeminiOffThinkingConfig", () => {
   it.each(["gemini-3.8-flash", "gemini-4-neon", "gemini-3.5-flash-lite"])(

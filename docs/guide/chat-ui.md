@@ -147,21 +147,24 @@ so branching often won't clutter your history.
 
 ## Message Input
 
-### Thinking Toggle
+### Thinking Level {#thinking-toggle}
 
-The thinking toggle next to the text area controls how much reasoning effort the
-AI uses for the next message. Click it to cycle through three levels:
+The 🧠 button next to the text area sets how much the AI thinks before it
+answers. Click it to pick a level:
 
-- <img src="/img/thinking-off.png" alt="Off" width="40" class="no-zoom" style="display:inline;vertical-align:middle;margin:0"/>
-  **Off** - The least thinking the model allows
-- <img src="/img/thinking-default.png" alt="Default" width="40" class="no-zoom" style="display:inline;vertical-align:middle;margin:0"/>
-  **Default** - Let the AI decide
-- <img src="/img/thinking-max.png" alt="Max" width="40" class="no-zoom" style="display:inline;vertical-align:middle;margin:0"/>
-  **Max** - Maximum thinking effort
+- **Default** - Let the AI decide
+- **Off** - The least thinking the model allows
+- **Minimal**, **Low**, **Medium**, **High**, **Extra high**, **Max** - More
+  thinking, which is slower and uses more tokens
+
+The menu lists only the levels the current model takes. Bars after the brain
+show the level; none means Default, and a grey brain means Off. If a saved level
+isn't one the model takes, the nearest one it does take is used. The button is
+hidden for models with no thinking setting.
 
 The default thinking level for new conversations is set in
-[Connection settings](#connection). The toggle in the message input area
-overrides it for individual messages.
+[Connection settings](#connection). The menu in the message input area overrides
+it for individual messages.
 
 ### Text Area & Send
 
@@ -280,8 +283,7 @@ but for speech:
 - **Voice label** - Shows the active voice. It turns amber when you change the
   voice in settings mid-session, as a reminder that the change applies on the
   next Stop → Talk.
-- **Thinking toggle** - The same per-session reasoning-effort control as in
-  chat.
+- **Thinking level** - The same per-session thinking menu as in chat.
 
 ### Transcript
 
@@ -341,9 +343,9 @@ The Connection tab is where you choose and configure your AI provider and model:
 - **API Key** - Your API key (for cloud providers)
 - **Test Connection** - Verify your provider settings work before saving
 - **Model** - Select a model or enter a custom model name
-- **Thinking** - Default thinking level for new conversations (Off, Default, or
-  Max). Can also be overridden per-message using the thinking toggle in the
-  message input area
+- **Thinking** - Default thinking level for new conversations. Lists the levels
+  the selected model takes. Can also be overridden per-message using the
+  thinking menu in the message input area
 - **Small model mode** - Reduces tool descriptions to save context for local
   models. Recommended when using Ollama or Bionic. On a phone or another
   computer, it applies to that browser only

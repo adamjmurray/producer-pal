@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import {
   SYSTEM_INSTRUCTION,
   getModelName,
-  getThinkingBudget,
   resolveSystemInstruction,
 } from "#webui/lib/config";
 
@@ -69,25 +68,6 @@ describe("config", () => {
     it("returns the modelId unchanged for unknown models", () => {
       expect(getModelName("unknown-model")).toBe("unknown-model");
       expect(getModelName("gemini-1.5-pro")).toBe("gemini-1.5-pro");
-    });
-  });
-
-  describe("getThinkingBudget", () => {
-    it("returns 0 for Off level", () => {
-      expect(getThinkingBudget("Off")).toBe(0);
-    });
-
-    it("returns 16384 for Max level", () => {
-      expect(getThinkingBudget("Max")).toBe(16384);
-    });
-
-    it("returns -1 for Default level", () => {
-      expect(getThinkingBudget("Default")).toBe(-1);
-    });
-
-    it("returns -1 for unknown levels", () => {
-      expect(getThinkingBudget("Unknown")).toBe(-1);
-      expect(getThinkingBudget("High")).toBe(-1);
     });
   });
 });

@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { LOCAL_AI_DEFAULT_URLS } from "#src/shared/config";
-import { THINKING_LEVELS } from "#webui/components/settings/controls/helpers/thinking-levels";
+import { THINKING_LEVELS } from "#webui/chat/sdk/provider/thinking-levels";
 import { decryptApiKey, encryptApiKey } from "#webui/lib/api-key-crypto";
 import { DEFAULT_MODELS } from "#webui/lib/constants/models";
 import { type Provider } from "#webui/types/settings";

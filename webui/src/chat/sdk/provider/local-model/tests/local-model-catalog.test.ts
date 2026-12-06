@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   contextLengthLookup,
   fetchLocalModels,
+  knownThinkingLevels,
 } from "#webui/chat/sdk/provider/local-model/local-model-catalog";
 
 type Routes = Record<string, unknown>;
@@ -55,6 +56,32 @@ describe("fetchLocalModels for LM Studio", () => {
     expect(await fetchLocalModels("lmstudio", "")).toStrictEqual([
       { id: "qwen/qwen3.8-27b", loaded: true, contextLength: 24064 },
       { id: "google/gemma-4-e4b", loaded: false },
+    ]);
+  });
+
+  it("reads a model's thinking levels from its reasoning options", async () => {
+    serve({
+      [URL]: {
+        models: [
+          {
+            key: "inkling-2-mini",
+            capabilities: {
+              reasoning: { allowed_options: ["off", "on", "low", "high"] },
+            },
+          },
+          { key: "plain", capabilities: {} },
+        ],
+      },
+    });
+
+    expect(await fetchLocalModels("lmstudio", "")).toStrictEqual([
+      // "on" isn't a level; a model with capabilities but no reasoning has none.
+      {
+        id: "inkling-2-mini",
+        loaded: false,
+        thinkingLevels: ["off", "low", "high"],
+      },
+      { id: "plain", loaded: false, thinkingLevels: [] },
     ]);
   });
 
@@ -119,6 +146,7 @@ describe("fetchLocalModels for Ollama", () => {
         models: [
           { name: "qwen3.8:latest", capabilities: ["completion", "tools"] },
           { name: "gemma4:12b" },
+          { name: "nemotron:latest", capabilities: ["completion", "thinking"] },
           { name: "nomic-embed-text:latest", capabilities: ["embedding"] },
         ],
       },
@@ -126,8 +154,14 @@ describe("fetchLocalModels for Ollama", () => {
     });
 
     expect(await fetchLocalModels("ollama", "")).toStrictEqual([
-      { id: "qwen3.8", loaded: true, contextLength: 8192 },
+      // A model listed without capabilities has unknown levels.
+      { id: "qwen3.8", loaded: true, contextLength: 8192, thinkingLevels: [] },
       { id: "gemma4:12b", loaded: false },
+      {
+        id: "nemotron",
+        loaded: false,
+        thinkingLevels: ["off", "low", "medium", "high"],
+      },
     ]);
   });
 
@@ -214,5 +248,30 @@ describe("contextLengthLookup", () => {
     expect(
       await contextLengthLookup("ollama", "", "qwen3.8")?.(),
     ).toBeUndefined();
+  });
+});
+
+describe("knownThinkingLevels", () => {
+  // A server no other test reads, so nothing is cached for it yet.
+  const URL = "http://fresh:11434";
+
+  it("gives the levels from the server's last list", async () => {
+    serve({
+      "http://fresh:11434/api/tags": {
+        models: [{ name: "nemotron:latest", capabilities: ["thinking"] }],
+      },
+    });
+
+    expect(knownThinkingLevels("ollama", URL, "nemotron")).toBeUndefined();
+    await fetchLocalModels("ollama", URL);
+
+    expect(
+      knownThinkingLevels("ollama", `${URL}/v1`, "nemotron"),
+    ).toStrictEqual(["off", "low", "medium", "high"]);
+    expect(knownThinkingLevels("ollama", URL, "other")).toBeUndefined();
+  });
+
+  it("has none for a cloud provider", () => {
+    expect(knownThinkingLevels("openai", undefined, "gpt-5.2")).toBeUndefined();
   });
 });

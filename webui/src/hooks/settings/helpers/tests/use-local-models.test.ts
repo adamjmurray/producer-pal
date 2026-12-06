@@ -134,4 +134,27 @@ describe("useLocalModels", () => {
 
     expect(stale).toStrictEqual([]);
   });
+
+  it("shares one request between pickers asking at once", async () => {
+    let answer: (models: typeof MODELS) => void = () => {};
+
+    // Still pending when the second picker asks.
+    vi.mocked(fetchLocalModels).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const first = renderHook(() => useLocalModels("ollama", "http://x"));
+    const second = renderHook(() => useLocalModels("ollama", "http://x"));
+
+    await settle();
+    await act(async () => {
+      answer(MODELS);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(fetchLocalModels).toHaveBeenCalledTimes(1);
+    expect(first.result.current).toStrictEqual(MODELS);
+    expect(second.result.current).toStrictEqual(MODELS);
+  });
 });

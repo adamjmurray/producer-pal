@@ -17,10 +17,19 @@ import { getModelCapabilities } from "@ai-sdk/anthropic/internal";
  * A thinking setting both clients can express. "auto" is the UI default: no
  * effort is sent, so the provider's own reasoning default applies.
  */
-export type ThinkingEffort = "off" | "auto" | "low" | "medium" | "high" | "max";
+export type ThinkingEffort =
+  | "off"
+  | "auto"
+  | "minimal"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh"
+  | "max";
 
 export type ReasoningEffort =
   | "none"
+  | "minimal"
   | "low"
   | "medium"
   | "high"
@@ -149,27 +158,6 @@ export function mapThinkingToOpenRouterEffort(
       return undefined;
     default:
       return level;
-  }
-}
-
-/**
- * Maps a thinking setting to Ollama's `reasoning_effort`. Ollama's OpenAI
- * endpoint ignores `think`; `none` turns reasoning off. A model that can't
- * think refuses Max's "high" with a 400, so the request rewrite
- * (ollama-thinking) takes it back off for those.
- * @param level - Thinking setting
- * @returns effort, or undefined to let the model decide
- */
-export function mapThinkingToOllamaEffort(
-  level: ThinkingEffort,
-): ReasoningEffort | undefined {
-  switch (level) {
-    case "off":
-      return "none";
-    case "max":
-      return "high";
-    default:
-      return undefined;
   }
 }
 

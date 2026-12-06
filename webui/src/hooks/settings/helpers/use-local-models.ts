@@ -13,6 +13,10 @@ import { type Provider } from "#webui/types/settings";
 /** Wait this long after the URL stops changing before asking the server. */
 export const LOCAL_MODELS_DEBOUNCE_MS = 400;
 
+// Requests in flight, so the model and thinking pickers asking at once share
+// one. Dropped when they settle: the next ask fetches again.
+const inFlight = new Map<string, Promise<LocalModel[] | undefined>>();
+
 /**
  * The models a local provider's server has downloaded, fetched when the
  * provider or its URL changes.
@@ -37,7 +41,7 @@ export function useLocalModels(
 
     let current = true;
     const timer = setTimeout(() => {
-      void fetchLocalModels(provider, url).then((models) => {
+      void fetchShared(provider, url).then((models) => {
         if (current) {
           setFetched({ provider, url, models });
         }
@@ -53,6 +57,23 @@ export function useLocalModels(
   return fetched?.provider === provider && fetched.url === url
     ? fetched.models
     : undefined;
+}
+
+function fetchShared(
+  provider: "lmstudio" | "ollama",
+  url: string | undefined,
+): Promise<LocalModel[] | undefined> {
+  const key = `${provider} ${url ?? ""}`;
+  let request = inFlight.get(key);
+
+  if (request == null) {
+    request = fetchLocalModels(provider, url).finally(() => {
+      inFlight.delete(key);
+    });
+    inFlight.set(key, request);
+  }
+
+  return request;
 }
 
 interface FetchedModels {

@@ -146,7 +146,13 @@ export function ConnectionTab({
       <VoiceSettings provider={provider} model={model} {...voice} />
 
       <div className="flex items-center justify-between">
-        <ThinkingSelector thinking={thinking} setThinking={setThinking} />
+        <ThinkingSelector
+          thinking={thinking}
+          setThinking={setThinking}
+          provider={provider}
+          model={model}
+          baseUrl={baseUrl}
+        />
         <SmallModelToggle
           smallModelMode={smallModelMode}
           setSmallModelMode={setSmallModelMode}

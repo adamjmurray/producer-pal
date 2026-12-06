@@ -4,6 +4,11 @@
 // SPDX-License-Identifier: MIT
 
 import { DEFAULT_LOCAL_URLS } from "#webui/lib/constants/provider-urls";
+import {
+  OLLAMA_THINKING,
+  onScale,
+} from "#webui/chat/sdk/provider/model-thinking-levels";
+import { type ThinkingScaleEffort } from "#webui/chat/sdk/provider/thinking-levels";
 import { relayLocalAiUrl } from "#webui/chat/sdk/provider/local-model/local-ai-relay";
 import { localServerRoot } from "#webui/chat/sdk/provider/local-model/local-server-root";
 import { type Provider } from "#webui/types/settings";
@@ -17,6 +22,8 @@ export interface LocalModel {
   loaded: boolean;
   /** Context length it was loaded with; absent when not loaded or unknown */
   contextLength?: number;
+  /** Thinking levels it takes; absent when the server doesn't say */
+  thinkingLevels?: ThinkingScaleEffort[];
 }
 
 export type LocalProvider = "lmstudio" | "ollama";
@@ -27,7 +34,11 @@ interface LmStudioModel {
   key: string;
   type?: string;
   loaded_instances?: { config?: { context_length?: number } }[];
+  capabilities?: { reasoning?: { allowed_options?: string[] } };
 }
+
+// Each server's last model list, keyed by provider and server root.
+const lastRead = new Map<string, LocalModel[]>();
 
 interface OllamaTag {
   name: string;
@@ -61,9 +72,38 @@ export async function fetchLocalModels(
     return undefined;
   }
 
-  return provider === "lmstudio"
-    ? await fetchLmStudioModels(root)
-    : await fetchOllamaModels(root);
+  const models =
+    provider === "lmstudio"
+      ? await fetchLmStudioModels(root)
+      : await fetchOllamaModels(root);
+
+  if (models != null) {
+    lastRead.set(`${provider} ${root}`, models);
+  }
+
+  return models;
+}
+
+/**
+ * The thinking levels a local server last said a model takes, so a request
+ * fits the level the same way the thinking menu shows it.
+ * @param provider - Chat provider
+ * @param baseUrl - The provider's URL setting
+ * @param modelId - Model the chat uses
+ * @returns The levels, or undefined when not local or not read yet
+ */
+export function knownThinkingLevels(
+  provider: Provider,
+  baseUrl: string | undefined,
+  modelId: string,
+): ThinkingScaleEffort[] | undefined {
+  if (provider !== "lmstudio" && provider !== "ollama") {
+    return undefined;
+  }
+
+  const models = lastRead.get(`${provider} ${serverRoot(provider, baseUrl)}`);
+
+  return findLocalModel(models, provider, modelId)?.thinkingLevels;
 }
 
 /**
@@ -83,13 +123,29 @@ export function contextLengthLookup(
     return undefined;
   }
 
-  const key = modelKey(provider, modelId);
-
   return async () => {
     const models = await fetchLocalModels(provider, baseUrl);
 
-    return models?.find((m) => modelKey(provider, m.id) === key)?.contextLength;
+    return findLocalModel(models, provider, modelId)?.contextLength;
   };
+}
+
+/**
+ * Find a model in a local server's list, matching ids the way the server
+ * does (LM Studio's `@variant` and Ollama's `:latest` don't count).
+ * @param models - The server's models, if read
+ * @param provider - Local provider
+ * @param modelId - Model the chat uses
+ * @returns The model, or undefined when it isn't listed
+ */
+export function findLocalModel(
+  models: LocalModel[] | undefined,
+  provider: LocalProvider,
+  modelId: string,
+): LocalModel | undefined {
+  const key = modelKey(provider, modelId);
+
+  return models?.find((m) => modelKey(provider, m.id) === key);
 }
 
 // The id the server lists a model under: LM Studio drops `@variant`, Ollama
@@ -117,9 +173,19 @@ async function fetchLmStudioModels(
     .filter((m) => m.type == null || m.type === "llm")
     .map((m) => {
       const instance = m.loaded_instances?.[0];
+      // A model that can't reason has no `reasoning`. "on" isn't a level: it's
+      // what Default runs.
+      const thinkingLevels =
+        m.capabilities == null
+          ? undefined
+          : onScale(m.capabilities.reasoning?.allowed_options ?? []);
 
       return withContextLength(
-        { id: m.key, loaded: instance != null },
+        {
+          id: m.key,
+          loaded: instance != null,
+          ...(thinkingLevels && { thinkingLevels }),
+        },
         instance?.config?.context_length,
       );
     });
@@ -147,9 +213,19 @@ async function fetchOllamaModels(
     .filter((m) => m.capabilities?.includes("embedding") !== true)
     .map((m) => {
       const running = loaded.get(m.name);
+      const thinkingLevels =
+        m.capabilities == null
+          ? undefined
+          : m.capabilities.includes("thinking")
+            ? [...OLLAMA_THINKING]
+            : [];
 
       return withContextLength(
-        { id: shortOllamaName(m.name), loaded: running != null },
+        {
+          id: shortOllamaName(m.name),
+          loaded: running != null,
+          ...(thinkingLevels && { thinkingLevels }),
+        },
         running?.context_length,
       );
     });

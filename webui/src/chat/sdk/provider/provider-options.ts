@@ -4,162 +4,206 @@
 // SPDX-License-Identifier: MIT
 
 import { type ProviderOptions } from "@ai-sdk/provider-utils";
+import { getGoogleLanguageModelEntry } from "@ai-sdk/google/internal";
+import { modelThinkingLevels } from "#webui/chat/sdk/provider/model-thinking-levels";
 import {
   buildAnthropicProviderOptions,
   getGeminiOffThinkingConfig,
   isOpenAIReasoningModel,
-  mapThinkingToOllamaEffort,
-  mapThinkingToOpenRouterEffort,
-  mapThinkingToReasoningEffort,
+  type ReasoningEffort,
+  type ThinkingEffort,
 } from "#webui/chat/sdk/provider/thinking-effort";
-import { getThinkingBudget, toThinkingEffort } from "#webui/lib/config";
+import {
+  fitThinkingEffort,
+  type ThinkingScaleEffort,
+  toThinkingEffort,
+} from "#webui/chat/sdk/provider/thinking-levels";
 import { type Provider } from "#webui/types/settings";
 
+/** Gemini token budgets, for models without a level table (2.5, unknown ids). */
+const GEMINI_BUDGETS: Partial<Record<ThinkingEffort, number>> = {
+  low: 2048,
+  medium: 4096,
+  high: 8192,
+  max: 16384,
+};
+
 /**
- * Build provider-specific options for reasoning/thinking.
- * Maps the Producer Pal thinking levels to AI SDK providerOptions format.
+ * Build provider-specific options for reasoning/thinking. The level is first
+ * fitted to what the model accepts (see modelThinkingLevels), so a level a
+ * model doesn't list can't become a 400.
  * @param provider - Provider identifier
- * @param thinking - Thinking level from UI settings
+ * @param thinking - Thinking setting from the UI ("Default", "High", ...)
  * @param model - Model identifier
+ * @param localLevels - A local server's levels for the model, when it said
  * @returns Provider options object for streamText
  */
 export function buildProviderOptions(
   provider: Provider,
   thinking: string,
   model: string,
+  localLevels?: readonly ThinkingScaleEffort[],
 ): ProviderOptions | undefined {
-  if (provider === "anthropic") {
-    return buildAnthropicOptions(thinking, model);
+  const asked = toThinkingEffort(thinking);
+  const effort = fitThinkingEffort(
+    asked,
+    modelThinkingLevels(provider, model, localLevels),
+  );
+
+  switch (provider) {
+    case "anthropic":
+      // The direct route leaves Off and `display` to its request rewrite
+      // (provider-factories).
+      return buildAnthropicProviderOptions(
+        anthropicEffort(asked, effort),
+        model,
+        {
+          explicitOff: false,
+          summarized: false,
+        },
+      );
+    case "openai":
+      return buildOpenAIOptions(asked, effort, model, true);
+    case "gemini":
+      return buildGeminiOptions(asked, effort, model);
+    case "vercel":
+      return buildGatewayOptions(asked, effort, model);
+    case "openrouter":
+      // Default names no effort. `enabled` still turns reasoning on, which
+      // models like Claude need to think (and to keep their replayed reasoning).
+      return {
+        openrouter: {
+          reasoning:
+            effort === "auto"
+              ? { enabled: true }
+              : { effort: toReasoningEffort(effort) },
+        },
+      };
+    case "mistral":
+    case "lmstudio":
+    case "ollama":
+    case "custom":
+      // LM Studio takes any level: a model that can't reason, or can't stop,
+      // ignores it. Ollama refuses one from a model that can't think, which
+      // its request rewrite (ollama-thinking) takes back off.
+      return effort === "auto"
+        ? undefined
+        : { [provider]: { reasoningEffort: toReasoningEffort(effort) } };
+    default:
+      return undefined;
   }
-
-  if (provider === "ollama") {
-    const reasoningEffort = mapThinkingToOllamaEffort(
-      toThinkingEffort(thinking),
-    );
-
-    return reasoningEffort ? { ollama: { reasoningEffort } } : undefined;
-  }
-
-  if (provider === "lmstudio") {
-    // LM Studio takes an effort for any model: one that can't reason, or
-    // can't stop, ignores it. Same names as OpenRouter: "none" and "xhigh".
-    const reasoningEffort = mapThinkingToOpenRouterEffort(
-      toThinkingEffort(thinking),
-    );
-
-    return reasoningEffort ? { lmstudio: { reasoningEffort } } : undefined;
-  }
-
-  if (provider === "openrouter") {
-    const effort = mapThinkingToOpenRouterEffort(toThinkingEffort(thinking));
-
-    // Default names no effort. `enabled` still turns reasoning on, which
-    // models like Claude need to think (and to keep their replayed reasoning).
-    return {
-      openrouter: {
-        reasoning: effort ? { effort } : { enabled: true },
-      },
-    };
-  }
-
-  if (provider === "openai") {
-    return buildOpenAIOptions(thinking, model, true);
-  }
-
-  if (provider === "vercel") {
-    return buildGatewayOptions(thinking, model);
-  }
-
-  if (provider === "gemini") {
-    return buildGeminiOptions(thinking, model);
-  }
-
-  return undefined;
 }
 
 /**
- * Build Anthropic-specific provider options for extended thinking. The direct
- * route leaves Off and `display` to its request rewrite (provider-factories).
- * @param thinking - Thinking level from UI settings
- * @param model - Model identifier
- * @returns Anthropic provider options or undefined
+ * Off on a Claude model that can't turn thinking off still goes in as Off:
+ * buildAnthropicProviderOptions asks those for the least effort, with no
+ * `thinking` field.
+ * @param asked - The level the user picked
+ * @param effort - The level fitted to the model
+ * @returns The level to build Anthropic options from
  */
-function buildAnthropicOptions(
-  thinking: string,
-  model: string,
-): ProviderOptions | undefined {
-  return buildAnthropicProviderOptions(toThinkingEffort(thinking), model, {
-    explicitOff: false,
-    summarized: false,
-  });
+function anthropicEffort(
+  asked: ThinkingEffort,
+  effort: ThinkingEffort,
+): ThinkingEffort {
+  return asked === "off" ? "off" : effort;
+}
+
+/**
+ * @param effort - A fitted level, not "auto"
+ * @returns How OpenAI-style APIs spell it: Off is "none"
+ */
+function toReasoningEffort(effort: ThinkingEffort): ReasoningEffort {
+  return effort === "off" || effort === "auto" ? "none" : effort;
 }
 
 /**
  * Build OpenAI-specific provider options for reasoning.
- * @param thinking - Thinking level from UI settings
+ * @param asked - The level the user picked, before fitting
+ * @param effort - The level fitted to the model
  * @param model - Model identifier
  * @param direct - True on the direct OpenAI route (not via the gateway)
  * @returns OpenAI provider options or undefined
  */
 function buildOpenAIOptions(
-  thinking: string,
+  asked: ThinkingEffort,
+  effort: ThinkingEffort,
   model: string,
   direct = false,
 ): ProviderOptions | undefined {
-  const effort = mapThinkingToReasoningEffort(
-    toThinkingEffort(thinking),
-    model,
-  );
-  // Off asks for no reasoning summaries, even on models that still reason.
-  const reasoningSummary =
-    thinking !== "Off" && isOpenAIReasoningModel(model) ? "auto" : undefined;
+  if (!isOpenAIReasoningModel(model)) {
+    return undefined;
+  }
 
-  // The SDK adds `summary: "detailed"` whenever an effort is set; null stops
-  // it. Not sent via the gateway, which forwards the options untested.
-  const noSummary =
-    direct && thinking === "Off" && effort && isOpenAIReasoningModel(model);
-
-  if (effort || reasoningSummary) {
+  if (asked !== "off") {
     return {
       openai: {
-        ...(effort ? { reasoningEffort: effort } : {}),
-        ...(reasoningSummary ? { reasoningSummary } : {}),
-        ...(noSummary ? { reasoningSummary: null } : {}),
+        ...(effort === "auto"
+          ? {}
+          : { reasoningEffort: toReasoningEffort(effort) }),
+        reasoningSummary: "auto",
       },
     };
   }
 
-  return undefined;
+  if (effort === "auto") {
+    return undefined;
+  }
+
+  // Off asks for no reasoning summaries, even on a model that can't stop
+  // reasoning. The SDK adds `summary: "detailed"` whenever an effort is set;
+  // null stops it. Not sent via the gateway, which forwards options untested.
+  return {
+    openai: {
+      reasoningEffort: toReasoningEffort(effort),
+      ...(direct ? { reasoningSummary: null } : {}),
+    },
+  };
 }
 
 /**
- * Build Gemini-specific provider options for thinking.
- * @param thinking - Thinking level from UI settings
+ * Build Gemini-specific provider options for thinking. Models with a level
+ * table take `thinkingLevel`; the rest take a token budget. Off asks for no
+ * thought summaries, even on a model that can't stop thinking.
+ * @param asked - The level the user picked, before fitting
+ * @param effort - The level fitted to the model
  * @param model - Gemini model id, without any gateway prefix
  * @returns Google provider options or undefined
  */
 function buildGeminiOptions(
-  thinking: string,
+  asked: ThinkingEffort,
+  effort: ThinkingEffort,
   model: string,
 ): ProviderOptions | undefined {
-  const thinkingBudget = getThinkingBudget(thinking);
-
-  if (thinkingBudget === 0) {
+  if (effort === "off") {
     const thinkingConfig = getGeminiOffThinkingConfig(model);
 
     return thinkingConfig ? { google: { thinkingConfig } } : undefined;
   }
 
-  // Default sends no budget (-1), so Gemini picks its own; only the thought
-  // summaries are requested.
-  return {
-    google: {
-      thinkingConfig: {
-        ...(thinkingBudget >= 0 ? { thinkingBudget } : {}),
-        includeThoughts: true,
-      },
-    },
-  };
+  const hasLevels =
+    getGoogleLanguageModelEntry(model).capabilities.language.reasoning
+      .efforts != null;
+  const budget = GEMINI_BUDGETS[effort];
+  // Default sends no level or budget, so Gemini picks its own; only the
+  // thought summaries are requested.
+  const level =
+    effort === "auto"
+      ? {}
+      : hasLevels
+        ? { thinkingLevel: effort }
+        : budget == null
+          ? {}
+          : { thinkingBudget: budget };
+
+  // A budget model that can't stop thinking keeps its own default for Off.
+  if (asked === "off") {
+    return effort === "auto" || !hasLevels
+      ? undefined
+      : { google: { thinkingConfig: level } };
+  }
+
+  return { google: { thinkingConfig: { ...level, includeThoughts: true } } };
 }
 
 /**
@@ -167,11 +211,16 @@ function buildGeminiOptions(
  * provider's own options, so the upstream comes from the model id
  * (`anthropic/claude-sonnet-5.5`). Always turns on the gateway's prompt caching,
  * which places Anthropic cache breakpoints for us.
- * @param thinking - Thinking level from UI settings
+ * @param asked - The level the user picked, before fitting
+ * @param effort - The level fitted to the model
  * @param model - Gateway model id (`provider/model`)
  * @returns Gateway plus upstream provider options
  */
-function buildGatewayOptions(thinking: string, model: string): ProviderOptions {
+function buildGatewayOptions(
+  asked: ThinkingEffort,
+  effort: ThinkingEffort,
+  model: string,
+): ProviderOptions {
   const slash = model.indexOf("/");
 
   // A custom id with no `provider/` prefix has no upstream to pick options for.
@@ -184,48 +233,42 @@ function buildGatewayOptions(thinking: string, model: string): ProviderOptions {
 
   return {
     gateway: { caching: "auto" },
-    ...buildGatewayUpstreamOptions(upstream, thinking, upstreamModel),
+    ...buildGatewayUpstreamOptions(upstream, asked, effort, upstreamModel),
   };
 }
 
 /**
  * Thinking options for the gateway's upstream provider.
  * @param upstream - Upstream provider slug (`anthropic`, `openai`, `google`)
- * @param thinking - Thinking level from UI settings
+ * @param asked - The level the user picked, before fitting
+ * @param effort - The level fitted to the model
  * @param model - Model id without the upstream prefix
  * @returns Upstream provider options, or undefined when it has none
  */
 function buildGatewayUpstreamOptions(
   upstream: string,
-  thinking: string,
+  asked: ThinkingEffort,
+  effort: ThinkingEffort,
   model: string,
 ): ProviderOptions | undefined {
   switch (upstream) {
+    // The direct provider gets summarized thinking and an explicit Off type
+    // from its request rewrite, which can't reach the gateway's wire format,
+    // so ask for both here.
     case "anthropic":
-      return buildGatewayAnthropicOptions(thinking, model);
+      return buildAnthropicProviderOptions(
+        anthropicEffort(asked, effort),
+        model,
+        {
+          explicitOff: true,
+          summarized: true,
+        },
+      );
     case "openai":
-      return buildOpenAIOptions(thinking, model);
+      return buildOpenAIOptions(asked, effort, model);
     case "google":
-      return buildGeminiOptions(thinking, model);
+      return buildGeminiOptions(asked, effort, model);
     default:
       return undefined;
   }
-}
-
-/**
- * Anthropic options through the gateway. The direct provider gets summarized
- * thinking and an explicit "Off" type from its request rewrite, which can't
- * reach the gateway's wire format, so ask for both here.
- * @param thinking - Thinking level from UI settings
- * @param model - Anthropic model id
- * @returns Anthropic provider options or undefined
- */
-function buildGatewayAnthropicOptions(
-  thinking: string,
-  model: string,
-): ProviderOptions | undefined {
-  return buildAnthropicProviderOptions(toThinkingEffort(thinking), model, {
-    explicitOff: true,
-    summarized: true,
-  });
 }

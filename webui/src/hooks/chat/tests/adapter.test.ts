@@ -19,6 +19,7 @@ vi.mock(import("#webui/chat/sdk/provider/provider-factories"), () => ({
   createProviderModel: vi.fn(() => mockModel),
 }));
 
+import { fetchLocalModels } from "#webui/chat/sdk/provider/local-model/local-model-catalog";
 import { createProviderModel } from "#webui/chat/sdk/provider/provider-factories";
 import { chatAdapter } from "#webui/hooks/chat/adapter";
 
@@ -307,10 +308,12 @@ describe("chatAdapter", () => {
       });
     });
 
-    it("returns undefined providerOptions for an openai reasoning model with Off thinking", () => {
+    it("asks for the lowest effort and no summary when Off on a model that can't stop reasoning", () => {
       const config = buildForProvider("openai", "Off", "o3-mini");
 
-      expect(config.providerOptions).toBeUndefined();
+      expect(config.providerOptions).toStrictEqual({
+        openai: { reasoningEffort: "low", reasoningSummary: null },
+      });
     });
 
     it("sets reasoning for openrouter provider with Max thinking", () => {
@@ -459,10 +462,16 @@ describe("chatAdapter", () => {
       expect(config.notation).toBeUndefined();
     });
 
-    it("returns undefined provider options for mistral provider", () => {
-      const config = buildForProvider("mistral", "Max", "mistral-large");
+    it("sends Mistral the strongest effort its model takes for Max", () => {
+      const config = buildForProvider(
+        "mistral",
+        "Max",
+        "mistral-medium-latest",
+      );
 
-      expect(config.providerOptions).toBeUndefined();
+      expect(config.providerOptions).toStrictEqual({
+        mistral: { reasoningEffort: "high" },
+      });
     });
 
     it("buildProviderOptions callback rebuilds options with overridden thinking", () => {
@@ -477,6 +486,44 @@ describe("chatAdapter", () => {
       const overridden = config.buildProviderOptions!("Off");
 
       expect(overridden).toBeUndefined();
+    });
+
+    it("fits a local model's level to the levels its server listed", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() =>
+          Promise.resolve(
+            new Response(
+              JSON.stringify({
+                models: [
+                  {
+                    key: "gpt-oss",
+                    capabilities: {
+                      reasoning: { allowed_options: ["low", "medium", "high"] },
+                    },
+                  },
+                ],
+              }),
+            ),
+          ),
+        ),
+      );
+      await fetchLocalModels("lmstudio", "http://studio:1234/v1");
+      vi.unstubAllGlobals();
+
+      const config = chatAdapter.buildConfig("gpt-oss", "Max", {}, undefined, {
+        ...extraParams,
+        provider: "lmstudio",
+        baseUrl: "http://studio:1234",
+      });
+
+      // The menu shows High for Max here, so High is sent, not xhigh.
+      expect(config.providerOptions).toStrictEqual({
+        lmstudio: { reasoningEffort: "high" },
+      });
+      expect(config.buildProviderOptions!("Off")).toStrictEqual({
+        lmstudio: { reasoningEffort: "low" },
+      });
     });
 
     describe("lookupContextLength", () => {
@@ -533,11 +580,13 @@ describe("chatAdapter", () => {
         expect(config.subagentConfig?.providerOptions).toStrictEqual({
           openai: { reasoningEffort: "xhigh", reasoningSummary: "auto" },
         });
-        // The worker's buildProviderOptions rebuilds against the preset's model
-        // (gpt-5.2 reasoning model) — Off yields no options.
+        // The worker's buildProviderOptions rebuilds against the preset's model:
+        // gpt-5.2 takes "none", so Off turns its reasoning off.
         expect(
           config.subagentConfig?.buildProviderOptions?.("Off"),
-        ).toBeUndefined();
+        ).toStrictEqual({
+          openai: { reasoningEffort: "none", reasoningSummary: null },
+        });
       });
 
       it("carries the preset's toolset onto the override", () => {
