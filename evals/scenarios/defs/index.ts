@@ -92,7 +92,7 @@ export { locatorDeleteByName } from "./locators/locator-delete-by-name.ts";
 export { locatorLifecycle } from "./locators/locator-lifecycle.ts";
 export { locatorNavigation } from "./locators/locator-navigation/locator-navigation.ts";
 export { liveApiEscapeHatch } from "./workflow/live-api-escape-hatch.ts";
-export { mixerLanguage } from "./workflow/mixer-language.ts";
+export { mixerLanguage } from "./workflow/mixing/mixer-language.ts";
 export { deviceAppendPaths } from "./device/device-append-paths.ts";
 export { deviceDrumKit } from "./device/device-drum-kit.ts";
 export { deviceMovePairing } from "./device/device-move-pairing.ts";
@@ -110,6 +110,7 @@ export { devicePresetSwapByName } from "./device/presets/device-preset-swap-by-n
 export { deviceLibraryPadSamples } from "./device/device-library-pad-samples.ts";
 export { drumPadForceGuard } from "./device/pads/drum-pad-force-guard.ts";
 export { deviceSoundDesign } from "./device/device-sound-design.ts";
+export { listenerThinLowEnd } from "./workflow/mixing/listener-thin-low-end.ts";
 export { createAndEditClip } from "./clip/create-and-edit-clip.ts";
 export { duplicate, duplicateLoop } from "./clip/duplicate.ts";
 export { mutedNotesHidden } from "./clip/muted-notes-hidden.ts";

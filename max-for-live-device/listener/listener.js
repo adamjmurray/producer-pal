@@ -186,9 +186,9 @@ function metrics(t) {
   const db = (p) => (p > 0 ? 10 * Math.log10(p) : -200);
   const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
   const corr = (xy, xx, yy) => (xx * yy > 0 ? xy / Math.sqrt(xx * yy) : 1);
-  // Side vs mid in dB; null when there is no side (mono) or no mid.
-  const width = (mid, side) =>
-    mid > 0 && side > 0 ? round(db(side) - db(mid)) : null;
+  // Side vs mid in dB; null when there is no side (mono). With no mid (L and R
+  // cancel) it is the side level over the -200 floor, far above any real mix.
+  const width = (mid, side) => (side > 0 ? round(db(side) - db(mid)) : null);
   const peak = db(t[PEAK] * t[PEAK]);
   const rms = db((t[1] + t[2]) / (2 * n));
   const bandPow = t.slice(8, 15);

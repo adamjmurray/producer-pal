@@ -150,3 +150,23 @@ export function barsHeard(reading: ListenerReading): string {
 
   return `${label} (${partial}${m.seconds} s)`;
 }
+
+/**
+ * What to do about a range with nothing measured. Models asked for a Session
+ * clip's own bars, so when other bars were measured, point at those.
+ * @param reading - A reading with no metrics
+ * @returns e.g. "bars 1-2: nothing measured (measured: 12-16). Bars count…"
+ */
+export function unheard(reading: ListenerReading): string {
+  const next =
+    reading.allBars === ""
+      ? "Ask the user to play them, then read again."
+      : `Bars count song time, which runs on while Session clips loop, so read audioRange "${latestRange(reading.allBars)}" now.`;
+
+  return `${barsHeard(reading)}. ${next}`;
+}
+
+// The last run of measured bars in "1-4, 9-12": the freshest audio.
+function latestRange(allBars: string): string {
+  return allBars.slice(allBars.lastIndexOf(",") + 1).trim();
+}

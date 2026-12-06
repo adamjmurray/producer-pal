@@ -37,6 +37,10 @@ interface ListenerTrack {
 }
 
 /** dBFS per band in a default reading. */
+/** The line that ends every audio reply with a reading. */
+export const CLEAN_UP =
+  "When the user is done, delete the listeners you added (ppal-delete): they cost CPU while Live plays.";
+
 export const BANDS: Record<ListenerBand, number> = {
   sub: -30,
   bass: -24,

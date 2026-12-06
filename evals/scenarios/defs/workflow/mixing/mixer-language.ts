@@ -7,7 +7,7 @@
  * Scenario: plain mixer language — gain, pan, solo — on tracks named, not indexed.
  */
 
-import { type EvalAssertion, type EvalScenario } from "../../types.ts";
+import { type EvalAssertion, type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 
 const TOOL_UPDATE_TRACK = TOOLS.updateTrack;

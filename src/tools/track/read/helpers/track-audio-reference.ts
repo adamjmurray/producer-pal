@@ -9,6 +9,7 @@ import {
   type AudioMetrics,
   type BarRange,
   barsHeard,
+  unheard,
   findListenerReading,
   LISTENER_BANDS,
   type ListenerBand,
@@ -77,7 +78,7 @@ export function compareToReference(
   const ref = listener.reading.metrics;
 
   if (ref == null) {
-    return `Reference ${heard}. Ask the user to play them, then read again.`;
+    return `Reference ${unheard(listener.reading)}`;
   }
 
   const lines = [

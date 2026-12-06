@@ -8,6 +8,7 @@ import {
   type AudioMetrics,
   type BarRange,
   barsHeard,
+  unheard,
   findListenerReading,
   LISTENER_BANDS,
   type ListenerReading,
@@ -16,8 +17,13 @@ import {
 import { type ReadTrackArgs } from "./read-track-targets.ts";
 import { compareToReference } from "./track-audio-reference.ts";
 
+// Models left listeners on in evals even with the Skill saying to remove them.
+const CLEAN_UP =
+  "When the user is done, delete the listeners you added (ppal-delete): they cost CPU while Live plays.";
+
+// It measures what reaches it, so it goes last in the chain.
 const ADD_LISTENER =
-  'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one with ppal-create-device deviceName="PPal Listener". Then ask them to play the bars to measure.';
+  'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+". Then ask them to play the bars to measure.';
 
 const NOTHING_MEASURED =
   "Listener has measured nothing yet. Ask the user to play the bars to measure (it records whenever the transport runs), then read again.";
@@ -56,6 +62,14 @@ function audioReport(track: LiveAPI, args: ReadTrackArgs): string {
     return ADD_LISTENER;
   }
 
+  return `${measuredReport(track, listener, args)}\n${CLEAN_UP}`;
+}
+
+function measuredReport(
+  track: LiveAPI,
+  listener: { id: string; reading: ListenerReading },
+  args: ReadTrackArgs,
+): string {
   const mine = listener.reading;
 
   if (mine.allBars === "") {
@@ -63,7 +77,7 @@ function audioReport(track: LiveAPI, args: ReadTrackArgs): string {
   }
 
   if (mine.metrics == null) {
-    return `${barsHeard(mine)}. Ask the user to play them, then read again.`;
+    return unheard(mine);
   }
 
   const lines = [describe(mine, mine.metrics)];
@@ -73,9 +87,7 @@ function audioReport(track: LiveAPI, args: ReadTrackArgs): string {
     const other = askListener(listener.id, range) ?? unmeasured(range);
 
     if (other.metrics == null) {
-      lines.push(
-        `${barsHeard(other)}. Ask the user to play them, then read again.`,
-      );
+      lines.push(unheard(other));
     } else {
       lines.push(
         describe(other, other.metrics),
@@ -126,7 +138,7 @@ function span({ range: [from, to] }: ListenerReading): string {
 
 function describe(reading: ListenerReading, m: AudioMetrics): string {
   const sideMid = Object.entries(m.width)
-    .map(([band, db]) => `${band} ${db ?? "mono"}`)
+    .map(([band, db]) => `${band} ${sideMidLabel(db)}`)
     .join(" ");
   const dbfs = LISTENER_BANDS.map(
     (band) => `${band} ${Math.round(m.absBands[band])}`,
@@ -141,6 +153,15 @@ function describe(reading: ListenerReading, m: AudioMetrics): string {
     `tilt ${m.tilt}`,
     `flags ${flags}`,
   ].join(" | ");
+}
+
+// No side reads as mono; no mid (L and R cancel) reads 100+ dB over the floor.
+function sideMidLabel(db: number | null): string | number {
+  if (db == null) {
+    return "mono";
+  }
+
+  return db > 100 ? "all-side" : db;
 }
 
 function flagsOf(m: AudioMetrics): string[] {

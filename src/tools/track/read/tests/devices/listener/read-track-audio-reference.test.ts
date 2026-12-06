@@ -22,7 +22,8 @@ function compare(args: Record<string, unknown> = {}): string[] {
     ...args,
   }).audio;
 
-  return String(audio).split("\n").slice(1);
+  // Between the reading and the clean-up line.
+  return String(audio).split("\n").slice(1, -1);
 }
 
 function louderBy(

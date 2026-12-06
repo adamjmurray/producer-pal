@@ -147,6 +147,21 @@ const read = (
   >;
 
 describe("listener.js", () => {
+  it("reads a band whose L and R cancel far above any real side/mid", () => {
+    const rig = loadListener();
+    const sums = oneSecond(0.01, 0.5);
+
+    // Low band: no mid, all side.
+    sums.splice(15, 2, 0, 0.01 * 48000);
+    rig.playing(true);
+    rig.setSums(sums);
+    rig.at(4);
+
+    const width = read(rig).width as Record<string, number | null>;
+
+    expect(width.lo).toBeGreaterThan(100);
+  });
+
   it("answers only its own device, only for listener_read", () => {
     const rig = loadListener();
 

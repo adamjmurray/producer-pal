@@ -44,10 +44,14 @@ down picks up leakage from its neighbours (7-17 dB high in tests).
 
 One line per range: which of its bars were measured and how many seconds they
 hold, then peak, RMS, crest, correlation (all and low end), side vs mid per band
-(`mono` when there's no side), dBFS per band, spectral tilt, and flags
-(`silent`, `clipping`, `low_end_out_of_phase`, `low_end_wide`,
-`overcompressed`). A range with nothing measured names the bars that were. A
-range param that doesn't parse is refused, and nothing is read.
+(`mono` when there's no side, `all-side` when left and right cancel), dBFS per
+band, spectral tilt, and flags (`silent`, `clipping`, `low_end_out_of_phase`,
+`low_end_wide`, `overcompressed`). A range with nothing measured names the bars
+that were, and the latest run of them to read: bars count song time, which runs
+on while Session clips loop, so models asked for a clip's own bars. Every reply
+from a track with a listener ends by asking for the listeners to be deleted when
+the user is done. A range param that doesn't parse is refused, and nothing is
+read.
 
 - `audioCompare` adds a second range and the changes worth naming. A before and
   after pair told models which track changed every time in evals; a single
