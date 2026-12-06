@@ -33,7 +33,8 @@ command to fix anything that's off:
   build is current
 - the User Library's remote script matches, and so does the one a running Live
   loaded (`npm run install:remote-script -- --probe --reload`)
-- the plug-in wrappers match (`npm run install:plugin-host`)
+- the companion devices (plug-in wrappers, MPE adapter) match
+  (`npm run install:plugin-host`)
 
 A version number can't catch this: two branches can share one. To test a
 different build on purpose, set `E2E_INSTALL_CHECK=false`. It's skipped when

@@ -95,8 +95,8 @@ async function wireBody(
     onError: () => {},
   });
 
-  for await (const part of result.stream) {
-    void part;
+  for await (const _ of result.stream) {
+    /* consume */
   }
 
   return body;
@@ -347,7 +347,8 @@ describe("provider wire conformance", () => {
   describe.each([
     ["gemini-3.8-flash", { thinkingLevel: "low" }],
     ["gemini-4-neon", { thinkingLevel: "low" }],
-    ["gemini-3.5-flash-lite", { thinkingLevel: "low" }],
+    // Off is a model's lowest level when it can't stop thinking.
+    ["gemini-3.5-flash-lite", { thinkingLevel: "minimal" }],
     ["gemini-2.5-flash", { thinkingBudget: 0 }],
     ["gemini-2.5-flash-lite", { thinkingBudget: 0 }],
     ["gemini-2.5-pro", undefined],

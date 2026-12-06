@@ -20,7 +20,7 @@ const getModelId = (model: unknown): string =>
 // "lmstudio.chat"). Either way the value MUST end in ".chat": local servers
 // only implement Chat Completions and reject the Responses API's `input` field
 // with "Invalid type for 'input'". LM Studio, Ollama and custom endpoints route
-// through @ai-sdk/openai-compatible so their thinking shows.
+// through @ai-sdk/openai-compatible so their reasoning shows as thinking.
 const getApiProvider = (model: unknown): string =>
   (model as Record<string, unknown>).provider as string;
 
@@ -407,12 +407,6 @@ describe("transformAnthropicRequest", () => {
       const parsed = await transform({ model: "claude-haiku-5-5" });
 
       expect(parsed.thinking).toStrictEqual({ type: "disabled" });
-    });
-
-    it("leaves omitted thinking alone for legacy (Haiku 4.5) models", async () => {
-      const parsed = await transform({ model: "claude-haiku-4-5" });
-
-      expect(parsed.thinking).toBeUndefined();
     });
 
     it("leaves omitted thinking alone for Opus 5.5, which rejects a disable", async () => {

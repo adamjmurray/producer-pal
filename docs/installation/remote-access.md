@@ -44,9 +44,18 @@ Producer Pal Max for Live device.
 5. Set up the AI in the chat's settings. Each browser keeps its own settings, so
    paste your API key again.
 
-Some things only work on Live's computer: voice mode, and device settings like
-small model mode. From a phone, use an [AI router](./ai-routers) or an
-[API key](./api-keys). Local AI isn't set up for this.
+Some things only work on Live's computer: voice mode, and changing the device's
+own settings. In the chat UI's settings on another device, **small model mode**
+and **notation** apply to that browser only, and **Live API** shows the device's
+setting but can only be changed on Live's computer.
+
+[Local AI](./local-ai) running on Live's computer works from a phone too: leave
+the Ollama or Bionic URL at its default (`http://localhost:11434` or
+`http://localhost:1234`), and Producer Pal passes the chat through to Live's
+computer. A custom URL is called straight from the phone. While Remote Control
+or a web tunnel is on, anyone who can reach Producer Pal can also use your local
+AI this way, and load and unload Bionic / LM Studio models (never download or
+delete).
 
 ### API Keys Over Plain HTTP
 

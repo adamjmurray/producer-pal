@@ -113,9 +113,19 @@ ordinary one and the model took it for a note that plays. Muted notes (Live's
   rewrites write them back as they were. A transform-only update on a clip of
   only muted notes is ignored, and says so.
 - **A note whose pitch is outside 0-127 is skipped with a warning** in every
-  notation (bar|beat, MIDI JSON, Stark notes and chord symbols). It is never
-  clamped: a clamped pitch is a note nobody wrote. A transform is not a
-  notation: its `pitch` result is clamped to 0-127, like its other values.
+  notation (bar|beat, MIDI JSON, Stark notes and chord symbols) and in the notes
+  `code` returns. It is never clamped: a clamped pitch is a note nobody wrote. A
+  transform is not a notation: its `pitch` result is clamped to 0-127, like its
+  other values.
+- **An out-of-range velocity, velocity deviation or probability is clamped with
+  a warning** in bar|beat, MIDI JSON and `code` notes. MIDI JSON and `code` warn
+  once per clip, counting each key (`v outside 1 to 127 (2)`), and report
+  malformed notes they dropped the same way. Two other changes are reported in
+  the same warning: a duration under 0.001 raised to it (`d below 0.001`; not on
+  a delete marker), and a `d`, `v` or `vd` replaced by its default because it
+  isn't a number (`non-numeric vd set to 0`). `vd` is coerced first, so a
+  numeric string like `"5"` is used and stays quiet; `d` and `v` take only real
+  numbers. An omitted value is no change and says nothing.
 - **A note written at a muted note's pitch and start replaces it**: the model
   asked for a note there. A delete marker aimed at one is a no-op, since the
   note doesn't exist to it. A transform that moves a note there replaces it too,

@@ -6,7 +6,7 @@
 // this_device is never resolved through a pooled object: one built on behalf of
 // another device lands there instead. See live-api-build.ts.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   prepareHostDevice,
   surrenderHostDevice,
@@ -35,7 +35,7 @@ function poolObjectOwnedByWrapper(target: string): LiveAPI {
     const goto = api.goto.bind(api);
 
     api.goto = (path: string) =>
-      goto(path === "this_device" ? WRAPPER_PATH : path);
+      goto(path.replace(/^this_device(?=\s|$)/, WRAPPER_PATH));
     owned = api;
   });
 
@@ -56,6 +56,99 @@ describe("the Producer Pal device's object", () => {
       });
     },
   );
+
+  it.each(["id 157", "live_set tracks 3 clip_slots 5 clip"])(
+    "resolves a this_device path from the host's own path, not through a pooled object built from %s",
+    (target) => {
+      registerMockObject("this_device", {
+        path: "live_set tracks 2 devices 0",
+      });
+      const owned = poolObjectOwnedByWrapper(target);
+
+      inRequestScope(() => {
+        prepareHostDevice();
+
+        const track = LiveAPI.from("this_device canonical_parent");
+        const param = LiveAPI.from("this_device   parameters 0");
+
+        expect(track).toBe(owned);
+        expect(track.path).toBe("live_set tracks 2 devices 0 canonical_parent");
+        expect(param.path).toBe("live_set tracks 2 devices 0 parameters 0");
+        expect(heldHostDevice()?.path).toBe("live_set tracks 2 devices 0");
+      });
+    },
+  );
+
+  it.each([" this_device", "this_device ", "\tthis_device\n"])(
+    "treats %j as this_device itself",
+    (target) => {
+      inRequestScope(() => {
+        prepareHostDevice();
+
+        expect(LiveAPI.from(target)).toBe(heldHostDevice());
+      });
+    },
+  );
+
+  it("keeps a line break inside the rest of the path", () => {
+    registerMockObject("this_device", { path: "live_set tracks 2 devices 0" });
+
+    inRequestScope(() => {
+      prepareHostDevice();
+
+      expect(LiveAPI.from("this_device canonical_parent\nview").path).toBe(
+        "live_set tracks 2 devices 0 canonical_parent\nview",
+      );
+    });
+  });
+
+  it("falls back to the path as sent when the host's own path is empty", () => {
+    // An object that can't resolve this_device reads an empty path.
+    const read = Object.getOwnPropertyDescriptor(LiveAPI.prototype, "path")
+      ?.get as (this: LiveAPI) => string;
+
+    vi.spyOn(LiveAPI.prototype, "path", "get").mockImplementation(function (
+      this: LiveAPI,
+    ) {
+      return (this as unknown as { _path?: string })._path === "this_device"
+        ? ""
+        : read.call(this);
+    });
+
+    const owned = poolObjectOwnedByWrapper("id 157");
+    const goto = vi.fn();
+
+    owned.goto = goto;
+
+    inRequestScope(() => {
+      LiveAPI.from("this_device canonical_parent");
+    });
+
+    expect(goto).toHaveBeenCalledExactlyOnceWith(
+      "this_device canonical_parent",
+    );
+  });
+
+  it("builds children under the host's own path, held or rewritten", () => {
+    registerMockObject("this_device", { path: "live_set tracks 2 devices 0" });
+
+    inRequestScope(() => {
+      prepareHostDevice();
+
+      expect(LiveAPI.from("this_device").child("canonical_parent").path).toBe(
+        "live_set tracks 2 devices 0 canonical_parent",
+      );
+      expect(
+        LiveAPI.from("this_device parameters 0").child("value_items").path,
+      ).toBe("live_set tracks 2 devices 0 parameters 0 value_items");
+    });
+  });
+
+  it("leaves paths that only start with the letters alone", () => {
+    inRequestScope(() => {
+      expect(LiveAPI.from("this_devices 0").path).toBe("this_devices 0");
+    });
+  });
 
   it("does the same in a tool call, with the object held", () => {
     const owned = poolObjectOwnedByWrapper("id 157");

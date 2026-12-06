@@ -158,6 +158,12 @@ export interface UseSettingsReturn extends VoiceModeSettingsFields {
   };
   baseUrl?: string; // For custom, lmstudio, and ollama providers
   setBaseUrl?: (url: string) => void;
+  /** LM Studio and Ollama: the context size applied to each model, in tokens
+   * (a model with no entry runs at the server's default). Set only after the
+   * size was applied on the server. */
+  contextLengths?: Record<string, number>;
+  /** Record or clear (undefined) the context size applied to a model. */
+  setContextLength?: (model: string, tokens: number | undefined) => void;
   model: string;
   setModel: (model: string) => void;
   /** The persisted model (last save), independent of in-modal edits. App.tsx

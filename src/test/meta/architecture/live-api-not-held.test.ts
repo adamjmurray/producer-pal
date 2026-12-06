@@ -36,6 +36,10 @@ const ALLOWED: Record<string, string> = {
     "Cleared in the same step that releases tracked objects.",
   "src/live-api-adapter/live-api-release.ts:hostDevice":
     "The Producer Pal device's own object. A pooled object can resolve this_device to another device, and Live keeps a held one on its device.",
+  "src/live-api-adapter/live-api-stale-check.ts:generations":
+    "Debug-only WeakMap of release counts; never used to reach an object.",
+  "src/live-api-adapter/live-api-stale-check.ts:unwrapped":
+    "Debug-only WeakMap from wrapper to object, only to unwrap one in hand.",
   "src/tools/shared/device/helpers/path/with-device-path-cache.ts:cache":
     "Set and restored in a try/finally around one synchronous callback.",
   "src/tools/shared/clip/recreate-clip.ts:partialClip":

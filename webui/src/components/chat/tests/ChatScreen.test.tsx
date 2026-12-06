@@ -59,6 +59,7 @@ describe("ChatScreen", () => {
     headerInfo: defaultHeaderInfo,
     activeThinking: null,
     defaultThinking: "Default",
+    thinkingLevels: ["off", "low", "high"] as const,
     mcpStatus: "connected" as const,
     mcpError: null,
     checkMcpConnection: mockCheckMcpConnection,
@@ -203,18 +204,16 @@ describe("ChatScreen", () => {
       ).toBeDefined();
     });
 
-    it("changes thinking level when button is clicked", () => {
+    it("changes thinking level from the menu", () => {
       render(<ChatScreen {...defaultProps} />);
 
-      const btn = screen.getByRole("button", {
-        name: /Thinking level: Default/,
-      });
+      fireEvent.click(
+        screen.getByRole("button", { name: /Thinking level: Default/ }),
+      );
+      fireEvent.click(screen.getByRole("menuitemradio", { name: /High/ }));
 
-      fireEvent.click(btn);
-
-      // Default → Max
       expect(
-        screen.getByRole("button", { name: /Thinking level: Max/ }),
+        screen.getByRole("button", { name: /Thinking level: High/ }),
       ).toBeDefined();
     });
   });

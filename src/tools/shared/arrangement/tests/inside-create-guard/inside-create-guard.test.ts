@@ -57,7 +57,7 @@ function create(
   overrides: Partial<InsideCreate> = {},
 ): InsideCreate {
   return {
-    laneApi: {} as LiveAPI,
+    laneApi: {} as unknown as LiveAPI,
     lane: MAIN,
     start: 20,
     end: 24,

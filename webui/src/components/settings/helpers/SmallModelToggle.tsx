@@ -3,6 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { BrowserOnlyNote } from "#webui/components/settings/helpers/BrowserOnlyNote";
 import { Tooltip } from "#webui/components/settings/controls/Tooltip";
 
 interface SmallModelToggleProps {
@@ -22,20 +23,23 @@ export function SmallModelToggle({
   setSmallModelMode,
 }: SmallModelToggleProps) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-sm">
-      <span className={smallModelMode ? "" : "text-xl"}>
-        {smallModelMode ? "🐢" : "🐘"}
-      </span>{" "}
-      <input
-        type="checkbox"
-        id="smallModelMode"
-        checked={smallModelMode}
-        onChange={(e) =>
-          setSmallModelMode((e.target as HTMLInputElement).checked)
-        }
-      />
-      Small model mode
-      <Tooltip text="Simplifies skills and tool parameters for less capable models. Recommended for local models (Ollama and Bionic)." />
-    </label>
+    <div>
+      <label className="flex cursor-pointer items-center gap-2 text-sm">
+        <span className={smallModelMode ? "" : "text-xl"}>
+          {smallModelMode ? "🐢" : "🐘"}
+        </span>{" "}
+        <input
+          type="checkbox"
+          id="smallModelMode"
+          checked={smallModelMode}
+          onChange={(e) =>
+            setSmallModelMode((e.target as HTMLInputElement).checked)
+          }
+        />
+        Small model mode
+        <Tooltip text="Simplifies skills and tool parameters for less capable models. Recommended for local models (Ollama and Bionic)." />
+      </label>
+      <BrowserOnlyNote />
+    </div>
   );
 }

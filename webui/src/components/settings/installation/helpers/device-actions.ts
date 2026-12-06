@@ -28,7 +28,7 @@ export interface DeviceActionsContext {
 export interface InstallAction {
   label: string;
   disabled: boolean;
-  /** Whether it installs only the plug-in wrapper devices, not the device. */
+  /** Whether it installs only the companion devices, not the device. */
   wrappersOnly: boolean;
 }
 
@@ -81,9 +81,9 @@ export function installReplaces(
  * @param status - The server's device-install status
  * @param ctx - The shared path field and in-flight work
  * @returns The install button; for a development build it installs only the
- *   plug-in wrapper devices, and is off when they are in. Null when the copy is
- *   already this device (and the wrapper devices are in) or the device can't be
- *   read
+ *   companion devices, and is off when they are in. Null when the copy is
+ *   already this device (and the companion devices are in) or the device can't
+ *   be read
  */
 function installAction(
   status: DeviceInstallStatus,
@@ -100,7 +100,7 @@ function installAction(
   // a plain copy that never replaces a newer one.
   const state = ctx.isDetected ? status.state : null;
 
-  // With the device current, only plug-in wrapper devices left to install is
+  // With the device current, only companion devices left to install is
   // worth a button.
   const label =
     state === "same" ? wrapperInstallLabel(status) : copyLabel(state);
@@ -117,11 +117,11 @@ function installAction(
 }
 
 /**
- * A development device can't be copied, but the wrapper devices don't depend on
+ * A development device can't be copied, but the companion devices don't depend on
  * it.
  * @param status - The server's device-install status
  * @param ctx - The shared path field and in-flight work
- * @returns The wrapper devices' install button, or a disabled Copy when they are
+ * @returns The companion devices' install button, or a disabled Copy when they are
  *   in
  */
 function developmentAction(

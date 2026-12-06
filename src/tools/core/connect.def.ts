@@ -9,7 +9,7 @@ import { defineTool } from "#src/tools/shared/tool-framework/define-tool.ts";
 export const toolDefConnect = defineTool("ppal-connect", {
   title: "Connect",
   description:
-    "Connect to Ableton Live and initialize Producer Pal. Call before other ppal-* tools when the user says use/connect to ableton.",
+    "Connect to Ableton Live and load the Producer Pal Skills (notation and how to use the other tools). Call first in every chat, before any other ppal-* tool.",
   annotations: {
     readOnlyHint: true,
     destructiveHint: false,

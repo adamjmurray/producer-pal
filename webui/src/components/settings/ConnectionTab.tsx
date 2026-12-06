@@ -10,6 +10,7 @@ import {
 import { type Provider } from "#webui/types/settings";
 import { ModelSelector } from "./controls/ModelSelector";
 import { ProviderSelector } from "./controls/ProviderSelector";
+import { ContextSizeControl } from "./helpers/ContextSizeControl";
 import { InsecurePageNote } from "./helpers/InsecurePageNote";
 import { ModelDocsLink } from "./helpers/ModelDocsLink";
 import { SmallModelToggle } from "./helpers/SmallModelToggle";
@@ -27,6 +28,8 @@ interface ConnectionTabProps extends VoiceSettingsProps {
   setApiKey: (apiKey: string) => void;
   baseUrl: string | null | undefined;
   setBaseUrl?: (baseUrl: string) => void;
+  contextLengths?: Record<string, number>;
+  setContextLength?: (model: string, tokens: number | undefined) => void;
   setModel: (model: string) => void;
   providerLabel: string;
   thinking: string;
@@ -44,6 +47,8 @@ interface ConnectionTabProps extends VoiceSettingsProps {
  * @param {(apiKey: string) => void} props.setApiKey - API key setter callback
  * @param {string | null | undefined} props.baseUrl - Base URL for custom and local providers
  * @param {(baseUrl: string) => void} [props.setBaseUrl] - Base URL setter callback
+ * @param {Record<string, number>} [props.contextLengths] - Applied context sizes by model (local providers)
+ * @param {Function} [props.setContextLength] - Records an applied context size
  * @param {string} props.model - Current model
  * @param {(model: string) => void} props.setModel - Model setter callback
  * @param {string} props.providerLabel - Display name for provider
@@ -60,6 +65,8 @@ export function ConnectionTab({
   setApiKey,
   baseUrl,
   setBaseUrl,
+  contextLengths,
+  setContextLength,
   model,
   setModel,
   providerLabel,
@@ -135,13 +142,31 @@ export function ConnectionTab({
         baseUrl={baseUrl}
       />
 
-      <ModelSelector provider={provider} model={model} setModel={setModel} />
+      <ModelSelector
+        provider={provider}
+        model={model}
+        setModel={setModel}
+        baseUrl={baseUrl}
+      />
+      <ContextSizeControl
+        provider={provider}
+        model={model}
+        baseUrl={baseUrl}
+        contextLengths={contextLengths}
+        setContextLength={setContextLength}
+      />
       <ModelDocsLink provider={provider} providerLabel={providerLabel} />
 
       <VoiceSettings provider={provider} model={model} {...voice} />
 
       <div className="flex items-center justify-between">
-        <ThinkingSelector thinking={thinking} setThinking={setThinking} />
+        <ThinkingSelector
+          thinking={thinking}
+          setThinking={setThinking}
+          provider={provider}
+          model={model}
+          baseUrl={baseUrl}
+        />
         <SmallModelToggle
           smallModelMode={smallModelMode}
           setSmallModelMode={setSmallModelMode}

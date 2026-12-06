@@ -153,7 +153,7 @@ test.describe("Settings — installation: device (stubbed backend)", () => {
     await openInstallationTab(page);
 
     await expect(page.getByTestId("device-install")).toHaveText(
-      "Install the plug-in wrapper devices",
+      "Install the companion devices",
     );
     await expect(page.getByTestId("device-plugin-host")).toContainText(
       "PPal Plug-in Effect is not installed",
@@ -209,7 +209,7 @@ test.describe("Settings — installation: device (stubbed backend)", () => {
     await expect(page.getByTestId("device-swap")).toBeHidden();
   });
 
-  test("installs only the plug-in wrapper devices on a development device", async ({
+  test("installs only the companion devices on a development device", async ({
     page,
   }) => {
     await installStubs(page);
@@ -246,7 +246,7 @@ test.describe("Settings — installation: device (stubbed backend)", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          detail: "Plug-in wrapper devices: both installed.",
+          detail: "Companion devices: both installed.",
           pluginHost: [{ name: "PPal Plug-in Effect", status: "installed" }],
         }),
       });
@@ -258,16 +258,16 @@ test.describe("Settings — installation: device (stubbed backend)", () => {
       "Development build: freeze it to copy.",
     );
     await expect(page.getByTestId("device-install")).toHaveText(
-      "Install the plug-in wrapper devices",
+      "Install the companion devices",
     );
 
     await page.getByTestId("device-install").click();
 
     await expect(page.getByTestId("device-installed-path")).toHaveText(
-      "Plug-in wrapper devices: both installed.",
+      "Companion devices: both installed.",
     );
     await expect(page.getByTestId("device-plugin-host")).toHaveText(
-      "Plug-in wrapper devices: installed",
+      "Companion devices: installed",
     );
     await expect(page.getByTestId("device-install")).toHaveText("Copy");
     await expect(page.getByTestId("device-install")).toBeDisabled();

@@ -44,6 +44,9 @@ const FORMAT_ORDER: PluginFormat[] = ["VST3", "AU", "VST"];
 /** The format folders as Live spells them, which need no listing to reach. */
 const LIVE_FORMAT_FOLDERS = new Set(["VST3", "VST", "AUv2"]);
 
+/** How many similar names a refusal suggests. */
+const MAX_SUGGESTED = 5;
+
 /** Browser names that are really filenames. */
 const FILE_SUFFIX = /\.(?:amxd|adg|adv)$/;
 
@@ -53,8 +56,9 @@ export const PRESET_FILE = /\.(?:adv|adg)$/i;
 /**
  * Find the one browser item a device name refers to. `<section>/<path>`, e.g.
  * `Plug-Ins/VST3/FabFilter/Pro-Q 4`, names one directly. Anything else is
- * searched for in every section: exact names first, else substrings, else
- * names that are the same once spaces are ignored.
+ * searched for in every section: exact names, else names that are the same
+ * once spaces are ignored. A name that only appears inside another ("Diva" in
+ * "PPal Diva") is refused, naming those as suggestions.
  * @param deviceName - The name the call used
  * @param endsAt - When the whole lookup must be done, in epoch ms
  * @returns The item, an error worded for the model, or `available: false`
@@ -346,20 +350,6 @@ function sharedDevicePath(deviceName: string, items: ListedItem[]): string {
 }
 
 /**
- * The matches for a name: exact names, else names containing it.
- * @param candidates - Everything a search listed
- * @param key - The name, normalized
- * @returns The matches
- */
-function nameMatches(candidates: Candidate[], key: string): Candidate[] {
-  const exact = candidates.filter((item) => normalizedName(item.name) === key);
-
-  return exact.length > 0
-    ? exact
-    : candidates.filter((item) => normalizedName(item.name).includes(key));
-}
-
-/**
  * A name compared the way the remote script compares it: trimmed, any case,
  * accents composed, in path form, and without a filename suffix.
  * @param name - A browser name or the name the call used
@@ -421,9 +411,19 @@ async function searchSections(
     return candidates;
   }
 
-  const spelled = nameMatches(candidates, key);
+  const spelled = candidates.filter(
+    (item) => normalizedName(item.name) === key,
+  );
+  // The whole listing finds names that match without spaces and feeds the
+  // suggestions; a spelled name needs neither.
+  const listed = spelled.length > 0 ? [] : await listedWhole(key, endsAt);
+  const spaceless = spacelessName(key);
   const matches =
-    spelled.length > 0 ? spelled : await spacelessMatches(key, endsAt);
+    spelled.length > 0
+      ? spelled
+      : listed.filter(
+          (item) => spacelessName(normalizedName(item.name)) === spaceless,
+        );
   const chosen = matches.length === 1 ? matches[0] : preferredFormat(matches);
 
   if (chosen != null) {
@@ -431,7 +431,11 @@ async function searchSections(
   }
 
   return matches.length === 0
-    ? nothingNamed(deviceName)
+    ? nothingNamed(
+        deviceName,
+        // A failed listing leaves the first search's items to suggest.
+        similarNames(listed.length > 0 ? listed : candidates, spaceless),
+      )
     : {
         available: true,
         error: ambiguity(
@@ -445,23 +449,20 @@ async function searchSections(
 }
 
 /**
- * The devices whose name is the wanted one once spaces are ignored
- * ("Valhalla Supermassive" for "ValhallaSupermassive"). The remote script's
- * search can't find these, so every section is listed whole.
- * @param key - The name, normalized, which nothing matched as spelled
+ * Every device in every section. It finds the names that match once spaces are
+ * ignored ("Valhalla Supermassive" for "ValhallaSupermassive"), which the
+ * remote script's search can't, and feeds the suggestions when nothing matches.
+ * @param key - The name, normalized, for an error that is dropped on failure
  * @param endsAt - When the lookup must be done, in epoch ms
- * @returns The matches, or none when a listing fails
+ * @returns The devices, or none when a listing fails
  * @throws RemoteScriptTimeout when `endsAt` passes first, as the search does
  */
-async function spacelessMatches(
-  key: string,
-  endsAt: number,
-): Promise<Candidate[]> {
-  const wanted = spacelessName(key);
+async function listedWhole(key: string, endsAt: number): Promise<Candidate[]> {
   let candidates: Candidate[] | BrowserItemResolution;
 
-  // Only a second chance: a listing that fails leaves the not-found. Running
-  // out of time doesn't, or a device that is there would read as missing.
+  // Only a second chance: a listing that fails leaves the first search's
+  // matches and suggestions. Running out of time doesn't, or a device that is
+  // there would read as missing.
   try {
     candidates = pooledCandidates(
       key,
@@ -487,11 +488,7 @@ async function spacelessMatches(
     return [];
   }
 
-  return Array.isArray(candidates)
-    ? candidates.filter(
-        (item) => spacelessName(normalizedName(item.name)) === wanted,
-      )
-    : [];
+  return Array.isArray(candidates) ? candidates : [];
 }
 
 /**
@@ -537,14 +534,53 @@ function formatRank(path: string): number | null {
 }
 
 /**
+ * The items whose name contains the wanted one, spaces ignored, shortest first.
+ * They are suggestions: none is loaded for the name.
+ * @param candidates - Every device listed
+ * @param wanted - The name, normalized and without spaces
+ * @returns At most MAX_SUGGESTED of them
+ */
+function similarNames(candidates: Candidate[], wanted: string): Candidate[] {
+  const closest = candidates
+    .filter((item) => spacelessName(normalizedName(item.name)).includes(wanted))
+    .toSorted(
+      (a, b) =>
+        a.name.length - b.name.length ||
+        (formatRank(a.path) ?? FORMAT_ORDER.length) -
+          (formatRank(b.path) ?? FORMAT_ORDER.length),
+    );
+  const named = new Map<string, Candidate>();
+
+  // The same plug-in in several formats takes one place, in its best format.
+  for (const item of closest) {
+    const id = `${item.section.type}/${normalizedName(item.name)}`;
+
+    if (!named.has(id)) {
+      named.set(id, item);
+    }
+  }
+
+  return [...named.values()].slice(0, MAX_SUGGESTED);
+}
+
+/**
  * The resolution for a name nothing has.
  * @param deviceName - The name the call used
+ * @param similar - Items whose names contain it, to suggest
  * @returns The error
  */
-function nothingNamed(deviceName: string): BrowserItemResolution {
+function nothingNamed(
+  deviceName: string,
+  similar: Candidate[] = [],
+): BrowserItemResolution {
+  const suggestion =
+    similar.length > 0
+      ? `. Similar names, none loaded; pass one as deviceName: ${candidateList(similar)}`
+      : "";
+
   return {
     available: true,
-    error: `invalid device "${deviceName}": no native device, plug-in, or Max for Live device has that name`,
+    error: `invalid device "${deviceName}": no native device, plug-in, or Max for Live device has that name${suggestion}`,
     notFound: true,
   };
 }

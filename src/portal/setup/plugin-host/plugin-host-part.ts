@@ -12,13 +12,13 @@ import {
   pluginHostStatus,
 } from "./plugin-host-install.ts";
 
-/** How a failed wrapper's message tells the reader to try again. */
+/** How a failed device's message tells the reader to try again. */
 const TOOL_RETRY = "run install-producer-pal again";
 
 /** The chat UI has no tool to run: it has an Install button. */
 export const UI_RETRY = "click Install";
 
-/** How one installed wrapper compares with the one this build carries. */
+/** How one installed companion device compares with the one this build carries. */
 export interface PluginHostWrapperState {
   name: string;
   path: string;
@@ -26,13 +26,13 @@ export interface PluginHostWrapperState {
 }
 
 /**
- * Install the plug-in host wrappers that ship with this build, as the install
- * tools report them. A wrapper that fails is reported and never throws, so it
- * can't fail the install it rides on.
+ * Install the companion devices (plug-in host wrappers, MPE adapter) that ship
+ * with this build, as the install tools report them. A device that fails is
+ * reported and never throws, so it can't fail the install it rides on.
  *
  * @param library - Absolute path to the User Library
  * @param retry - How a failure says to try again; the install tools' wording by default
- * @returns One part per wrapper
+ * @returns One part per device
  */
 export function installPluginHostParts(
   library: string,
@@ -45,11 +45,11 @@ export function installPluginHostParts(
 }
 
 /**
- * How each installed wrapper compares with the one this build carries. Changes
- * nothing.
+ * How each installed companion device compares with the one this build
+ * carries. Changes nothing.
  *
  * @param library - Absolute path to the User Library, or null when there is none
- * @returns One entry per wrapper, or null when there is no User Library
+ * @returns One entry per device, or null when there is no User Library
  */
 export function pluginHostStates(
   library: string | null,
@@ -62,7 +62,7 @@ export function pluginHostStates(
 }
 
 /**
- * @param results - What the wrapper install did
+ * @param results - What the companion device install did
  * @param retry - How a failure says to try again; the install tools' wording by default
  * @returns The same, as the install tools report it
  */
@@ -80,7 +80,7 @@ export function pluginHostPartsOf(
           status: "updated",
           path,
           detail:
-            "Replaced the installed wrapper. A Set that's already open keeps the old one until it's reopened.",
+            "Replaced the installed file. A Set that's already open keeps the old one until it's reopened.",
         };
       case "failed":
         return { name, ok: false, path, detail: failureDetail(result, retry) };
@@ -91,10 +91,10 @@ export function pluginHostPartsOf(
 }
 
 /**
- * Say what happened to the wrappers in one line, for a place that has no
- * structured field for them.
+ * Say what happened to the companion devices in one line, for a place that has
+ * no structured field for them.
  *
- * @param parts - The wrappers' parts
+ * @param parts - The devices' parts
  * @returns A sentence, or an empty string when there are none
  */
 export function describePluginHostParts(parts: PluginHostPart[]): string {
@@ -108,16 +108,16 @@ export function describePluginHostParts(parts: PluginHostPart[]): string {
       : `${part.name} ${part.status === "current" ? "already installed" : part.status}`,
   );
 
-  return `Plug-in wrapper devices: ${each.join("; ")}.`;
+  return `Companion devices: ${each.join("; ")}.`;
 }
 
 /**
- * Add what the wrapper install did to a failure message, so a failure after the
- * wrappers were written doesn't hide that User Library files changed.
+ * Add what the companion device install did to a failure message, so a failure
+ * after the devices were written doesn't hide that User Library files changed.
  *
  * @param message - Why the call failed
- * @param parts - The wrappers' parts, empty when none were tried
- * @returns The message, with the wrappers' line after it when there are any
+ * @param parts - The devices' parts, empty when none were tried
+ * @returns The message, with the devices' line after it when there are any
  */
 export function withPluginHostNote(
   message: string,
@@ -133,7 +133,7 @@ function failureDetail(
   retry: string,
 ): string {
   const parts = [
-    `Couldn't install the wrapper (${result.error}). The wrapper file was not changed.`,
+    `Couldn't install it (${result.error}). The file was not changed.`,
   ];
 
   if (result.inUse) {

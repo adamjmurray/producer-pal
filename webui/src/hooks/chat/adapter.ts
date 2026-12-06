@@ -10,6 +10,10 @@ import {
 } from "#webui/chat/sdk/build-model-messages";
 import { ChatSdkClient } from "#webui/chat/sdk/client";
 import { formatChatMessages } from "#webui/chat/sdk/formatter";
+import {
+  contextLengthLookup,
+  knownThinkingLevels,
+} from "#webui/chat/sdk/provider/local-model/local-model-catalog";
 import { createProviderModel } from "#webui/chat/sdk/provider/provider-factories";
 import {
   type ChatClientConfig,
@@ -22,6 +26,7 @@ import {
   resolveLockedSmallModelMode,
   resolveMaxToolSteps,
 } from "#webui/hooks/chat/helpers/streaming/locked-settings";
+import { type ProviderOptions } from "@ai-sdk/provider-utils";
 import { buildProviderOptions } from "#webui/chat/sdk/provider/provider-options";
 import {
   type ResolvedSubagentPreset,
@@ -58,13 +63,24 @@ function buildSubagentConfig(
         preset.baseUrl,
       ),
       smallModelMode: preset.smallModelMode,
-      providerOptions: buildProviderOptions(
+      providerOptions: buildLocalAwareOptions(
         preset.provider,
         preset.thinking,
         preset.model,
+        preset.baseUrl,
       ),
       buildProviderOptions: (overrideThinking: string) =>
-        buildProviderOptions(preset.provider, overrideThinking, preset.model),
+        buildLocalAwareOptions(
+          preset.provider,
+          overrideThinking,
+          preset.model,
+          preset.baseUrl,
+        ),
+      lookupContextLength: contextLengthLookup(
+        preset.provider,
+        preset.baseUrl,
+        preset.model,
+      ),
       // Carry the preset's toolset through; buildWorkerConfig replaces the
       // worker's tools with it (and always re-strips spawn_subagent).
       enabledTools: preset.enabledTools,
@@ -141,7 +157,12 @@ export const chatAdapter: ChatAdapter<
     const maxToolSteps = resolveMaxToolSteps(extraParams ?? {});
 
     const languageModel = createProviderModel(provider, model, apiKey, baseUrl);
-    const providerOptions = buildProviderOptions(provider, thinking, model);
+    const providerOptions = buildLocalAwareOptions(
+      provider,
+      thinking,
+      model,
+      baseUrl,
+    );
     // Resolve the "Subagent preset" (if any) to the model/inference a
     // spawned worker runs under; buildWorkerConfig layers it over the clone.
     const subagentConfig = buildSubagentConfig(
@@ -162,7 +183,8 @@ export const chatAdapter: ChatAdapter<
       smallModelMode,
       providerOptions,
       buildProviderOptions: (overrideThinking: string) =>
-        buildProviderOptions(provider, overrideThinking, model),
+        buildLocalAwareOptions(provider, overrideThinking, model, baseUrl),
+      lookupContextLength: contextLengthLookup(provider, baseUrl, model),
       maxRequestImages:
         provider === "mistral" || isMistralModelId(model)
           ? MISTRAL_MAX_REQUEST_IMAGES
@@ -211,3 +233,26 @@ export const chatAdapter: ChatAdapter<
     return { role: "user", content: summary, isCompactionSummary: true };
   },
 };
+
+/**
+ * Provider options, fitted to a local model's own levels once its server has
+ * listed them, as the thinking menu is.
+ * @param provider - Chat provider
+ * @param thinking - Thinking setting
+ * @param model - Model id
+ * @param baseUrl - The provider's URL setting
+ * @returns Provider options for streamText
+ */
+function buildLocalAwareOptions(
+  provider: Provider,
+  thinking: string,
+  model: string,
+  baseUrl: string | undefined,
+): ProviderOptions | undefined {
+  return buildProviderOptions(
+    provider,
+    thinking,
+    model,
+    knownThinkingLevels(provider, baseUrl, model),
+  );
+}

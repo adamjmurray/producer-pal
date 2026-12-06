@@ -20,7 +20,7 @@
  *   node --env-file=.env scripts/probes/provider-requests.ts --real --route openai
  *
  * Flags (comma lists allowed): --route anthropic,openai,gemini,mistral,
- *   openrouter,vercel,ollama,lmstudio  --model <substring>  --exclude <substring>  --level Default,Max,Off
+ *   openrouter,vercel,ollama,lmstudio  --model <substring>  --exclude <substring>  --level Default,Off,Low,Max
  *   --real  --evals (use the evals CLI builders and levels off..ultra)
  *   --tools (add a dummy tool)  --max-tokens N  --dump (full bodies)
  *
@@ -38,7 +38,17 @@ import {
 } from "./chat-ui-loader.ts";
 
 const LOCAL_MODELS: Record<string, string[]> = { lmstudio: ["local-model"] };
-const LEVELS = ["Default", "Max", "Off"];
+// The chat UI's thinking settings (webui thinking-levels THINKING_LEVELS).
+const LEVELS = [
+  "Default",
+  "Off",
+  "Minimal",
+  "Low",
+  "Medium",
+  "High",
+  "Extra high",
+  "Max",
+];
 const EVAL_LEVELS = ["off", "low", "medium", "high", "ultra"];
 const EVAL_ROUTES: Record<string, string> = { gemini: "google" };
 const REAL_MAX_TOKENS = 16;

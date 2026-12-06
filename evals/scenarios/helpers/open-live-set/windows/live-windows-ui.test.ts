@@ -110,6 +110,14 @@ describe("live-windows-ui", () => {
     expect(lastScript()).toContain("Get-Process -Name 'Ableton Live 12 Suite'");
   });
 
+  it("clicks with a posted mouse click, which Live honours at startup", async () => {
+    powerShellReturns("windows 1\n");
+    await windowsDialogScan(APP);
+
+    expect(lastScript()).toContain("PostMessage($h, 0x201");
+    expect(lastScript()).not.toContain("InvokePattern");
+  });
+
   it("keeps PowerShell's error text", async () => {
     powerShellReturns("", "boom");
 

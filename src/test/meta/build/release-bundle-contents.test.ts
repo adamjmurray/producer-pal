@@ -23,10 +23,7 @@ import {
 } from "rolldown";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GEN_UI_REMOTE_SCRIPT_FILES } from "#src/mcp-server/rpc/remote-script/bundle/gen-ui-remote-script-files.ts";
-import {
-  pluginHostSourceDir,
-  readPluginHostSource,
-} from "#src/portal/setup/plugin-host/plugin-host-source.ts";
+import { readPluginHostSource } from "#src/portal/setup/plugin-host/plugin-host-source.ts";
 import { projectRoot, repoPath } from "#src/test/helpers/meta-test-helpers.ts";
 import {
   DEV_BUILD_MARKER,
@@ -322,17 +319,17 @@ describe("gen-UI remote script files", () => {
   });
 });
 
-// Hosting ships in every build: the `hosted` param, the wrappers' bytes and the
-// code that installs them.
+// Hosting ships in every build: the `hosted` param, the companion devices'
+// bytes (wrappers and MPE adapter) and the code that installs them.
 describe("hosted plug-ins", () => {
   const NODE_BUNDLES = ["mcp-server", "portal"] as const;
   // The start of each file, which differs by device type.
-  const wrapperBytes = Object.values(
-    readPluginHostSource(pluginHostSourceDir(projectRoot)),
-  ).map((base64) => base64.slice(0, 200));
+  const wrapperBytes = Object.values(readPluginHostSource(projectRoot)).map(
+    (base64) => base64.slice(0, 200),
+  );
 
-  it("finds the wrapper files to look for", () => {
-    expect(new Set(wrapperBytes).size).toBe(2);
+  it("finds the device files to look for", () => {
+    expect(new Set(wrapperBytes).size).toBe(3);
     expect(wrapperBytes.every((bytes) => bytes.length === 200)).toBe(true);
   });
 
@@ -344,7 +341,7 @@ describe("hosted plug-ins", () => {
     expect(chunkCode["live-api-adapter"]).toContain("detectHostedPlugin");
   });
 
-  it.each(NODE_BUNDLES)("%s: embeds both wrappers", (name) => {
+  it.each(NODE_BUNDLES)("%s: embeds every companion device", (name) => {
     for (const bytes of wrapperBytes) {
       expect(chunkCode[name]).toContain(bytes);
     }
@@ -367,10 +364,7 @@ const readUi = (dir: string): string =>
 // The chat UI carries the plug-in host install UI in every build. The UI is
 // minified, so a name left in it is real code.
 describe("plug-in host chat UI", () => {
-  const text = [
-    "Install the plug-in wrapper devices",
-    "Plug-in wrapper devices:",
-  ];
+  const text = ["Install the companion devices", "Companion devices:"];
 
   it.each([...text, "pluginHost"])("a release chat-ui.html has %s", (str) => {
     expect(readUi(releaseUiDir)).toContain(str);

@@ -16,15 +16,34 @@ type Rect = [x: number, y: number, width: number, height: number];
 const KNOBS = 16;
 const COLUMNS = 8;
 
-// Keep NAME_LINE_PT in wrapper.js in step with the cell width
+interface Layout {
+  cellWidth: number;
+  cellHeight: number;
+  gridTop: number;
+  nameHeight: number;
+}
+
+// Keep NAME_LINE_PT in wrapper.js in step with the cell widths
 export const CELL_WIDTH = 56;
-const CELL_HEIGHT = 74;
-const GRID_TOP = 24;
+const SLOT_LAYOUT: Layout = {
+  cellWidth: CELL_WIDTH,
+  cellHeight: 74,
+  gridTop: 24,
+  nameHeight: 24, // two lines
+};
+// A generated device: wider cells, with one line under each knob for the
+// plug-in's value text.
+const MENU_LAYOUT: Layout = {
+  cellWidth: 64,
+  cellHeight: 68,
+  gridTop: 30,
+  nameHeight: 13,
+};
 const LABEL_HEIGHT = 13;
 const KNOB_TOP = LABEL_HEIGHT + 2;
 const KNOB_SIZE = 28;
-const NAME_HEIGHT = 24; // two lines
 const TAB_WIDTH = 26;
+const MENU_WIDTH = 120;
 const OPEN_WIDTH = 72;
 const TOP_HEIGHT = 16;
 const MARGIN = 4;
@@ -40,6 +59,9 @@ const OPEN_HELP = "Opens the plug-in's own window.";
 const TABS_TITLE = "Automation Slots";
 const TABS_HELP =
   "Picks which 16 automation slots the knobs show. Each tab is named for its first slot.";
+
+const MENU_TITLE = "Knob Page";
+const MENU_HELP = "Picks which parameters the knobs show.";
 
 const KNOB_TITLE = "Automation Slot";
 
@@ -63,32 +85,44 @@ export function isPanelBox(id: string): boolean {
 /**
  * The device panel: an Open button, the plug-in's name (shown by the wrapper
  * only when it differs from the device's), tabs, and a page of knobs that
- * mirror the automation slots.
+ * mirror the automation slots. A generated device has too many pages for tabs,
+ * so it gets a menu and its own layout.
  *
  * @param slots - Number of automation slots
  * @param nameWidth - Digits in a slot number
+ * @param menuPages - A generated device's page names
  * @returns The panel's boxes
  */
-export function panelBoxes(slots: number, nameWidth: number): Json[] {
+export function panelBoxes(
+  slots: number,
+  nameWidth: number,
+  menuPages?: string[],
+): Json[] {
   const knobs = Array.from({ length: KNOBS }, (_, i) => i + 1);
   const label = (n: number): string =>
     `Slot ${String(n).padStart(nameWidth, "0")}`;
+  const layout = menuPages ? MENU_LAYOUT : SLOT_LAYOUT;
+  const pagesLeft = menuPages ? menuLeft() : tabsLeft(slots);
 
   return [
-    pluginName(slots),
+    pluginName(pagesLeft),
     openButton(),
     openPrepend(),
-    pageTabs(slots),
+    menuPages ? pageMenu(menuPages) : pageTabs(slots),
     prependBox("knobpageprep", "prepend knobpage", [PATCH_X + 400, PREPEND_Y]),
     ...knobs.flatMap((i) => [
-      knob(i),
+      knob(i, layout),
       prependBox(`knobprep${i}`, `prepend knob ${i}`, [
         PATCH_X + ((i - 1) % 4) * 100,
         PREPEND_Y + 30 + Math.floor((i - 1) / 4) * 30,
       ]),
-      text(`knoblabel${i}`, label(i), cellRect(i, 0, LABEL_HEIGHT)),
-      text(`knobname${i}`, "—", cellRect(i, KNOB_TOP + KNOB_SIZE, NAME_HEIGHT)),
-      knobHelp(i),
+      text(`knoblabel${i}`, label(i), cellRect(layout, i, 0, LABEL_HEIGHT)),
+      text(
+        `knobname${i}`,
+        "—",
+        cellRect(layout, i, KNOB_TOP + KNOB_SIZE, layout.nameHeight),
+      ),
+      knobHelp(i, layout),
     ]),
   ];
 }
@@ -113,11 +147,11 @@ export function panelLines(): Patchline[] {
   ];
 }
 
-// Between the button and the tabs. The wrapper hides it while the device is
-// named after the plug-in.
-function pluginName(slots: number): Json {
+// Between the button and the tabs or menu. The wrapper hides it while the
+// device is named after the plug-in.
+function pluginName(pagesLeft: number): Json {
   const left = MARGIN + OPEN_WIDTH + MARGIN;
-  const right = tabsLeft(slots) - MARGIN;
+  const right = pagesLeft - MARGIN;
 
   return {
     ...text("pluginname", "No plug-in loaded", [
@@ -137,6 +171,10 @@ function pluginName(slots: number): Json {
 
 function tabsLeft(slots: number): number {
   return MARGIN + COLUMNS * CELL_WIDTH - pageCount(slots) * TAB_WIDTH;
+}
+
+function menuLeft(): number {
+  return MARGIN + COLUMNS * MENU_LAYOUT.cellWidth - MENU_WIDTH;
 }
 
 function pageCount(slots: number): number {
@@ -207,8 +245,34 @@ function pageTabs(slots: number): Json {
   };
 }
 
-function knob(i: number): Json {
-  const { x, y } = cell(i);
+// Hidden, like the tabs.
+function pageMenu(pages: string[]): Json {
+  return {
+    id: "knobpage",
+    maxclass: "live.menu",
+    varname: "knobpage",
+    numinlets: 1,
+    numoutlets: 3,
+    outlettype: ["", "", "float"],
+    parameter_enable: 1,
+    ...placed([menuLeft(), MARGIN, MENU_WIDTH, TOP_HEIGHT]),
+    ...help(MENU_TITLE, MENU_HELP),
+    saved_attribute_attributes: {
+      valueof: {
+        ...parameterHelp(MENU_TITLE, MENU_HELP),
+        parameter_longname: "knobpage",
+        parameter_shortname: "knobpage",
+        parameter_enum: pages,
+        parameter_mmax: pages.length - 1,
+        parameter_type: 2,
+        parameter_invisible: HIDDEN,
+      },
+    },
+  };
+}
+
+function knob(i: number, layout: Layout): Json {
+  const { x, y } = cell(layout, i);
 
   return {
     id: `knob${i}`,
@@ -222,7 +286,7 @@ function knob(i: number): Json {
     showname: 0,
     shownumber: 0,
     ...placed([
-      x + (CELL_WIDTH - KNOB_SIZE) / 2,
+      x + (layout.cellWidth - KNOB_SIZE) / 2,
       y + KNOB_TOP,
       KNOB_SIZE,
       KNOB_SIZE,
@@ -243,7 +307,7 @@ function knob(i: number): Json {
 // An invisible box behind a knob's whole cell, with the knob's Info View text.
 // It gets the hover over the labels, and over an unmapped knob, which ignores
 // the mouse. A ubutton, because a transparent panel shows no Info View text.
-function knobHelp(i: number): Json {
+function knobHelp(i: number, layout: Layout): Json {
   return {
     id: `knobhelp${i}`,
     maxclass: "ubutton",
@@ -252,7 +316,7 @@ function knobHelp(i: number): Json {
     numoutlets: 4,
     outlettype: ["bang", "bang", "", "int"],
     hltcolor: [0, 0, 0, 0],
-    ...placed(cellRect(i, 0, KNOB_TOP + KNOB_SIZE + NAME_HEIGHT)),
+    ...placed(cellRect(layout, i, 0, KNOB_TOP + KNOB_SIZE + layout.nameHeight)),
     ...help(KNOB_TITLE, KNOB_HELP),
   };
 }
@@ -296,15 +360,23 @@ function placed(rect: Rect): Json {
   };
 }
 
-function cell(i: number): { x: number; y: number } {
+function cell(layout: Layout, i: number): { x: number; y: number } {
   const col = (i - 1) % COLUMNS;
   const row = Math.floor((i - 1) / COLUMNS);
 
-  return { x: MARGIN + col * CELL_WIDTH, y: GRID_TOP + row * CELL_HEIGHT };
+  return {
+    x: MARGIN + col * layout.cellWidth,
+    y: layout.gridTop + row * layout.cellHeight,
+  };
 }
 
-function cellRect(i: number, top: number, height: number): Rect {
-  const { x, y } = cell(i);
+function cellRect(
+  layout: Layout,
+  i: number,
+  top: number,
+  height: number,
+): Rect {
+  const { x, y } = cell(layout, i);
 
-  return [x, y + top, CELL_WIDTH, height];
+  return [x, y + top, layout.cellWidth, height];
 }

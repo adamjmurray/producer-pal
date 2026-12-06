@@ -7,13 +7,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
 
-const wrapperCode = readFileSync(
-  join(
-    import.meta.dirname,
-    "../../../../max-for-live-device/plugin-host/wrapper.js",
-  ),
-  "utf8",
+const wrapperPath = join(
+  import.meta.dirname,
+  "../../../../max-for-live-device/plugin-host/wrapper.js",
 );
+const wrapperCode = readFileSync(wrapperPath, "utf8");
 
 export interface Rig {
   run: (code: string) => unknown;
@@ -46,17 +44,34 @@ export interface Rig {
   storedName: { dict: Record<string, unknown> | null };
   /** Each state sent to vst~ to restore, taken or not */
   restored: string[];
+  /** Each Task the wrapper made, in order */
+  tasks: TaskStub[];
+  /** The panel boxes whose `hidden` the wrapper set, by box name */
+  hidden: Record<string, unknown>;
+  /** Calls the listener the wrapper put on vst~'s currentplug attribute */
+  firePlugChange: () => void;
+}
+
+/** A Max Task that never runs on its own: a test calls `fn` */
+export interface TaskStub {
+  fn?: () => void;
+  /** The delay of the last schedule() (null: not scheduled, or cancelled) */
+  scheduledWith: number | null;
 }
 
 /**
  * Runs wrapper.js against stand-ins for the Max objects it talks to.
  * @param plugin - The loaded plug-in's name, or null for none
  * @param outlet - What the wrapper's `outlet()` calls do
+ * @param baked - Experimental: the wrapper's BAKED value, as a generated device has it
+ * @param globals - More globals for the wrapper's scope, replacing the rig's own
  * @returns A rig to run code in the wrapper's scope and inspect what it did
  */
 export function loadWrapper(
   plugin: string | null = "Plug",
   outlet: (...args: unknown[]) => void = () => {},
+  baked?: unknown,
+  globals: Record<string, unknown> = {},
 ): Rig {
   const writes: string[] = [];
   const mirror = { state: '{"snapshot":{"a":1}}' };
@@ -74,10 +89,13 @@ export function loadWrapper(
   const plug: Rig["plug"] = { current: plugin };
   const storedName: Rig["storedName"] = { dict: null };
   const restored: string[] = [];
+  const tasks: TaskStub[] = [];
+  const hidden: Rig["hidden"] = {};
+  const listeners: Listener[] = [];
   let cancels = 0;
   let lastParsed = "";
 
-  const Task = taskStub(() => cancels++);
+  const Task = taskStub(() => cancels++, tasks);
 
   class Dict {
     name = "dict";
@@ -90,14 +108,7 @@ export function loadWrapper(
     }
   }
   const objects: Record<string, unknown> = {
-    pluginname: {
-      message: (_set: string, text: string) => {
-        nameRow.text = text;
-      },
-      set hidden(value: number) {
-        nameRow.hidden = value;
-      },
-    },
+    pluginname: nameRowBox(nameRow),
     vststate: {
       // One read of stored.state per call, so a test can count the calls.
       getvalueof: () => {
@@ -123,13 +134,14 @@ export function loadWrapper(
   const context = vm.createContext({
     Task,
     Dict,
-    MaxobjListener: class {},
+    MaxobjListener: listenerStub(listeners),
     LiveAPI: liveApiStub(device, observers),
     post: (text: string) => posts.push(text),
     outlet,
     patcher: {
       getnamed: (name: string) =>
-        objects[name] ?? generatedBox(name, { prepends, dials, sent, rects }),
+        objects[name] ??
+        generatedBox(name, { prepends, dials, sent, rects, hidden }),
       newdefault: () => ({
         message: (name: string) => {
           if (name !== "dictionary") {
@@ -145,9 +157,11 @@ export function loadWrapper(
       }),
       remove: () => {},
     },
+    ...globals,
   });
 
-  vm.runInContext(wrapperCode, context);
+  // Named, so coverage can attribute it to wrapper.js.
+  vm.runInContext(withBaked(baked), context, { filename: wrapperPath });
   // As after the Set has loaded; a test of the load itself sets it back.
   vm.runInContext("adopted = true; liveReady = true;", context);
 
@@ -170,7 +184,83 @@ export function loadWrapper(
     plug,
     storedName,
     restored,
+    tasks,
+    hidden,
+    firePlugChange: () => firePlugListeners(listeners),
   };
+}
+
+interface Listener {
+  attr: unknown;
+  fire: () => void;
+}
+
+/**
+ * Calls the listeners on vst~'s currentplug attribute.
+ * @param listeners - The listeners the wrapper made
+ */
+function firePlugListeners(listeners: Listener[]): void {
+  for (const listener of listeners) {
+    if (listener.attr === "currentplug") {
+      listener.fire();
+    }
+  }
+}
+
+/**
+ * A MaxobjListener that records its callback, for a test to call.
+ * @param listeners - Where each listener made goes
+ * @returns The MaxobjListener class
+ */
+function listenerStub(
+  listeners: Listener[],
+): new (...args: unknown[]) => object {
+  // (object, callback) or (object, attribute, callback)
+  return class {
+    constructor(_object: unknown, ...rest: unknown[]) {
+      const fire = rest.at(-1) as () => void;
+
+      listeners.push({ attr: rest.length > 1 ? rest[0] : null, fire });
+    }
+  };
+}
+
+/**
+ * The panel's name row, recording what the wrapper shows in it.
+ * @param nameRow - Where the row's text and hidden state go
+ * @returns The box
+ */
+function nameRowBox(nameRow: Rig["nameRow"]): object {
+  return {
+    message: (_set: string, text: string) => {
+      nameRow.text = text;
+    },
+    set hidden(value: number) {
+      nameRow.hidden = value;
+    },
+  };
+}
+
+/**
+ * wrapper.js as a generated device has it.
+ * @param baked - The BAKED value (null: a plug-in host device)
+ * @returns The wrapper code
+ */
+function withBaked(baked: unknown): string {
+  if (baked == null) {
+    return wrapperCode;
+  }
+
+  const line = "const BAKED = null;";
+
+  if (wrapperCode.split(line).length !== 2) {
+    throw new Error(`wrapper.js needs one '${line}' line`);
+  }
+
+  return wrapperCode.replace(
+    line,
+    () => `const BAKED = ${JSON.stringify(baked)};`,
+  );
 }
 
 /**
@@ -239,7 +329,7 @@ const PANEL_RECT = [4, 67, 56, 24];
  */
 function generatedBox(
   name: string,
-  rig: Pick<Rig, "prepends" | "dials" | "sent" | "rects">,
+  rig: Pick<Rig, "prepends" | "dials" | "sent" | "rects" | "hidden">,
 ): object | undefined {
   const message = (...args: unknown[]): number =>
     rig.sent.push([name, ...args]);
@@ -255,7 +345,13 @@ function generatedBox(
   }
 
   if (name.startsWith("knob")) {
-    return { message, getattr: () => rig.rects[name] ?? PANEL_RECT };
+    return {
+      message,
+      getattr: () => rig.rects[name] ?? PANEL_RECT,
+      set hidden(value: unknown) {
+        rig.hidden[name] = value;
+      },
+    };
   }
 
   return undefined;
@@ -264,16 +360,27 @@ function generatedBox(
 /**
  * A Task that never runs on its own: a test calls `fn`.
  * @param onCancel - Called for each cancel()
+ * @param made - Where each Task made goes
  * @returns The Task class
  */
-function taskStub(onCancel: () => void): new (fn?: () => void) => object {
-  return class {
+function taskStub(
+  onCancel: () => void,
+  made: TaskStub[],
+): new (fn?: () => void) => object {
+  return class implements TaskStub {
     interval = 0;
-    constructor(readonly fn?: () => void) {}
+    scheduledWith: number | null = null;
+    constructor(readonly fn?: () => void) {
+      made.push(this);
+    }
 
-    schedule(): void {}
+    schedule(delay?: number): void {
+      this.scheduledWith = delay ?? 0;
+    }
+
     repeat(): void {}
     cancel(): void {
+      this.scheduledWith = null;
       onCancel();
     }
   };

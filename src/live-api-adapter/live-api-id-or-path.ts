@@ -43,3 +43,31 @@ export function parseIdOrPath(
 
   return idOrPath;
 }
+
+/** The path root that names the device an object was built for. */
+export const HOST_DEVICE = "this_device";
+
+/**
+ * Split a path rooted at this_device into what follows it. Surrounding
+ * whitespace is ignored, so " this_device" and "this_device " are this_device.
+ *
+ * @param target - A path or "id N" string
+ * @returns "" for this_device itself, the rest for `this_device <rest>`, and
+ *   null for any other target
+ */
+export function parseHostDevicePath(target: string): string | null {
+  const trimmed = target.trim();
+
+  if (trimmed === HOST_DEVICE) {
+    return "";
+  }
+
+  if (
+    !trimmed.startsWith(HOST_DEVICE) ||
+    !/\s/.test(trimmed[HOST_DEVICE.length] as string)
+  ) {
+    return null;
+  }
+
+  return trimmed.slice(HOST_DEVICE.length).trimStart();
+}

@@ -119,7 +119,9 @@ function mtimeOf(file) {
  * @returns {Promise<void>} Resolves when the build is done
  */
 export async function buildChatUI(env) {
-  await promisify(execFile)("npm", ["run", "ui:build"], {
+  // Vite refuses a second build of the same config while one runs. Callers
+  // build variants in parallel into separate out folders, so skip that lock.
+  await promisify(execFile)("npm", ["run", "ui:build", "--", "--bypass-lock"], {
     cwd: rootDir,
     // Windows' npm is npm.cmd, which Node only runs through a shell
     shell: process.platform === "win32",

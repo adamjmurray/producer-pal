@@ -3,16 +3,17 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-// The Installation tab's plug-in wrapper devices: their install label,
-// status line and failure check. Keep wrapper text and logic in this file.
+// The Installation tab's companion devices (plug-in host wrappers, MPE
+// adapter): their install label, status line and failure check. Keep their
+// text and logic in this file.
 
-/** The install button's label when a wrapper needs installing. */
-export const WRAPPER_INSTALL_LABEL = "Install the plug-in wrapper devices";
+/** The install button's label when a companion device needs installing. */
+export const WRAPPER_INSTALL_LABEL = "Install the companion devices";
 
-/** How an installed wrapper compares with the one the server carries. */
+/** How an installed companion device compares with the one the server carries. */
 export type PluginHostWrapperStatus = "missing" | "current" | "differs";
 
-/** One wrapper as `GET /device-install` reports it. */
+/** One companion device as `GET /device-install` reports it. */
 export interface PluginHostWrapperState {
   name: string;
   path: string;
@@ -31,7 +32,7 @@ export function wrapperInstallLabel(status: {
 }
 
 /**
- * The line saying whether the plug-in host devices are in the User Library.
+ * The line saying whether the companion devices are in the User Library.
  * @param status - The server's device-install status
  * @param status.pluginHost - Each wrapper's state
  * @param status.problem - Why the device can't be installed, if it can't
@@ -50,7 +51,7 @@ export function wrapperStatusLine(status: {
   }
 
   if (!needsInstall(pluginHost)) {
-    return { text: "Plug-in wrapper devices: installed", tone: "good" };
+    return { text: "Companion devices: installed", tone: "good" };
   }
 
   const each = pluginHost.map(
@@ -59,7 +60,7 @@ export function wrapperStatusLine(status: {
   );
 
   return {
-    text: `Plug-in wrapper devices: ${each.join("; ")}`,
+    text: `Companion devices: ${each.join("; ")}`,
     tone: "warn",
   };
 }

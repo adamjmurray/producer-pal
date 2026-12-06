@@ -8,7 +8,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   buildPluginHostDevice,
+  type DeviceType,
+  extractTemplate,
   extractWrapperCode,
+  templateDevice,
 } from "./plugin-host-device.ts";
 
 const dir = join(
@@ -75,17 +78,61 @@ function builtStale() {
   };
 }
 
-describe("buildPluginHostDevice", () => {
-  it.each(["PPal Plug-in Effect.amxd", "PPal Plug-in Instrument.amxd"])(
-    "%s is already built from wrapper.js (run npm run plugin-host:build)",
-    (device) => {
-      const file = readFileSync(join(dir, device));
+describe("the committed templates", () => {
+  it.each<[string, DeviceType]>([
+    ["PPal Plug-in Effect.maxpat", "effect"],
+    ["PPal Plug-in Instrument.maxpat", "instrument"],
+  ])(
+    "%s holds nothing the build makes (run npm run plugin-host:build -- --extract)",
+    (file, type) => {
+      const template = readFileSync(join(dir, file), "utf8");
       const code = readFileSync(join(dir, "wrapper.js"), "utf8");
+      const built = buildPluginHostDevice(templateDevice(template, type), code);
 
-      expect(buildPluginHostDevice(file, code).equals(file)).toBe(true);
+      expect(extractTemplate(built)).toBe(template);
     },
   );
+});
 
+describe("extractTemplate", () => {
+  it("drops the code and the generated boxes and cords, keeping the rest", () => {
+    const template = extractTemplate(buildPluginHostDevice(stale, CODE));
+    const { patcher } = JSON.parse(template) as ReturnType<typeof parse>;
+
+    expect(patcher.boxes.map((b) => b.box.id)).toStrictEqual([
+      "code",
+      "vst",
+      "vststate",
+      "other",
+    ]);
+    expect(patcher.boxes[0]?.box.code).toBe("");
+    expect(patcher.lines).toHaveLength(1);
+    expect(patcher.project).toStrictEqual({ searchpath: {} });
+    expect(template).toContain("20.0");
+    expect(template.endsWith("}\n")).toBe(true);
+  });
+});
+
+describe("templateDevice", () => {
+  it.each<[DeviceType, string]>([
+    ["effect", "aaaa"],
+    ["instrument", "iiii"],
+  ])("wraps a template as an %s device", (type, code) => {
+    const template = extractTemplate(stale);
+    const device = templateDevice(template, type);
+
+    expect(device.toString("latin1", 0, 4)).toBe("ampf");
+    expect(device.toString("latin1", 8, 16)).toBe(`${code}meta`);
+    expect(extractTemplate(device)).toBe(template);
+    expect(
+      buildPluginHostDevice(device, CODE)
+        .subarray(32)
+        .equals(buildPluginHostDevice(stale, CODE).subarray(32)),
+    ).toBe(true);
+  });
+});
+
+describe("buildPluginHostDevice", () => {
   it("replaces the code and stale slot boxes, keeping everything else", () => {
     const built = buildPluginHostDevice(stale, CODE);
     const { patcher } = parse(built);
@@ -324,5 +371,104 @@ describe("extractWrapperCode", () => {
     expect(() =>
       extractWrapperCode(amxd(`{ "boxes": [], "lines": [] }`)),
     ).toThrow("no v8.codebox");
+  });
+});
+
+describe("a device generated for one plug-in", () => {
+  const code = "const SLOT_COUNT = 4;\nconst BAKED = null;\n";
+  const baked = {
+    load: { file: "Plug" },
+    slots: [
+      { name: "Cutoff", index: 7, value: 0.25, label: "Cut" },
+      { name: "Resonance", index: 9 },
+    ],
+    pages: [{ name: "Filter", first: 1, count: 2 }],
+  };
+
+  function built() {
+    const { patcher } = parse(buildPluginHostDevice(stale, code, baked));
+
+    return (id: string) => patcher.boxes.find((b) => b.box.id === id)?.box;
+  }
+
+  const valueof = (box: Record<string, unknown> | undefined) =>
+    (
+      box as {
+        saved_attribute_attributes: { valueof: Record<string, unknown> };
+      }
+    ).saved_attribute_attributes.valueof;
+
+  it("names a dial for each param and starts it at the param's value", () => {
+    const box = built();
+
+    expect(valueof(box("slotdial1"))).toStrictEqual(
+      expect.objectContaining({
+        parameter_longname: "Cutoff",
+        parameter_initial: [0.25],
+      }),
+    );
+    expect(valueof(box("slotdial2"))).not.toHaveProperty("parameter_initial");
+    expect(box("slotdial3")).toBeUndefined();
+  });
+
+  it("bakes the plug-in into the code", () => {
+    const text = String(built()("code")?.code);
+
+    expect(text).toContain("const SLOT_COUNT = 2;");
+    expect(text).toContain(
+      `const BAKED = ${JSON.stringify({
+        load: baked.load,
+        slots: {
+          "1": { index: 7, name: "Cutoff", label: "Cut" },
+          "2": { index: 9, name: "Resonance" },
+        },
+        pages: baked.pages,
+      })};`,
+    );
+  });
+
+  it("bakes names with replacement patterns (`$$`, `$&`) as they are", () => {
+    const names = ["Price $$ and $&", "Back $` tick $' quote"];
+    const { patcher } = parse(
+      buildPluginHostDevice(stale, code, {
+        ...baked,
+        slots: names.map((name, i) => ({ name, index: i })),
+      }),
+    );
+    const text = String(
+      patcher.boxes.find((b) => b.box.id === "code")?.box.code,
+    );
+    const line = text.split("\n").find((l) => l.startsWith("const BAKED = "));
+    const data = JSON.parse(String(line).slice(14, -1)) as {
+      slots: Record<string, { name: string }>;
+    };
+
+    expect(Object.values(data.slots).map((s) => s.name)).toStrictEqual(names);
+  });
+
+  it("pages its knobs with a menu, in wider cells", () => {
+    const box = built();
+
+    expect(box("knobpage")?.maxclass).toBe("live.menu");
+    expect(valueof(box("knobpage")).parameter_enum).toStrictEqual(["Filter"]);
+    expect(box("knobpage")?.presentation_rect).toStrictEqual([396, 4, 120, 16]);
+    expect(box("knobhelp16")?.presentation_rect).toStrictEqual([
+      452, 98, 64, 56,
+    ]);
+  });
+
+  it("names the default pages for their slots", () => {
+    const { patcher } = parse(
+      buildPluginHostDevice(stale, code, { ...baked, pages: undefined }),
+    );
+    const menu = patcher.boxes.find((b) => b.box.id === "knobpage")?.box;
+
+    expect(valueof(menu).parameter_enum).toStrictEqual(["Slots 1–2"]);
+  });
+
+  it("needs the code's BAKED line", () => {
+    expect(() => buildPluginHostDevice(stale, CODE, baked)).toThrow(
+      "wrapper.js needs one 'const BAKED = null;' line",
+    );
   });
 });

@@ -27,6 +27,34 @@ export function isBareThousands(text: string): boolean {
   return BARE_THOUSANDS.test(text);
 }
 
+const NEGATIVE_INFINITY = /^[-−]\s*(?:inf(?:inity)?|∞)\s*(db)?$/i;
+
+/** What an entry says when "-inf" landed on the param's lowest value. */
+export const NO_NEGATIVE_INFINITY =
+  "no -inf on this param; set to its lowest value";
+
+/**
+ * Whether text asks for negative infinity ("-inf", "-∞ dB"), and in which
+ * spelling parseLabel knows. A param has no such value, so a write reads it as
+ * the param's lowest one, and the unit check needs the spelling it can read.
+ * @param text - The value as written
+ * @returns "-inf dB" or "-inf"; null for any other text
+ */
+export function negativeInfinityText(text: string): "-inf dB" | "-inf" | null {
+  const match = NEGATIVE_INFINITY.exec(text.trim());
+
+  return match == null ? null : match[1] == null ? "-inf" : "-inf dB";
+}
+
+/**
+ * Whether text asks for negative infinity ("-inf", "-inf dB").
+ * @param text - The value as written
+ * @returns True for "-inf" with or without dB
+ */
+export function isNegativeInfinity(text: string): boolean {
+  return negativeInfinityText(text) != null;
+}
+
 /**
  * Label parsing patterns for extracting values and units from display labels.
  * Order matters - more specific patterns should come before general ones.

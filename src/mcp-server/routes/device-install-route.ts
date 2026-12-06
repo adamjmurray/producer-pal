@@ -28,20 +28,21 @@ import {
 const ROUTE = "/device-install";
 
 /**
- * Register GET /device-install (status, plus each plug-in wrapper device's
- * state), POST /device-install/install, POST /device-install/plugin-host, and
+ * Register GET /device-install (status, plus each companion device's state),
+ * POST /device-install/install, POST /device-install/plugin-host, and
  * POST /device-install/swap.
  *
  * The install is a same-origin write, like the remote script's. A refused
  * install (a development device, or a newer copy without `force`) is a 409; a
  * failed one is a 500 with what it changed; a User Library path that isn't an
- * existing absolute folder is a 400. Once the device is in, the plug-in host
- * wrappers go in beside it. They never fail the install: what happened to them
- * is in `pluginHost`, and the `detail` says so.
+ * existing absolute folder is a 400. Once the device is in, the companion
+ * devices (plug-in host wrappers, MPE adapter) go in beside it. They never fail
+ * the install: what happened to them is in `pluginHost`, and the `detail` says
+ * so.
  *
- * `/plugin-host` installs only the wrappers, which don't need a frozen device.
- * It answers 200 with `{ detail, pluginHost }` even when a wrapper failed (that
- * part has `ok: false`).
+ * `/plugin-host` installs only the companion devices, which don't need a frozen
+ * device. It answers 200 with `{ detail, pluginHost }` even when one failed
+ * (that part has `ok: false`).
  *
  * A swap replaces the running device, so this server usually dies before it can
  * answer: the chat UI treats a dropped connection as the swap happening and
@@ -129,7 +130,7 @@ export function registerDeviceInstallRoutes(app: Express): void {
         res.json({
           detail:
             describePluginHostParts(pluginHost) ||
-            "This build has no plug-in wrapper devices to install.",
+            "This build has no companion devices to install.",
           pluginHost,
         });
       } catch (error) {
