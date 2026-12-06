@@ -17,10 +17,10 @@ import { type ReadTrackArgs } from "./read-track-targets.ts";
 import { compareToReference } from "./track-audio-reference.ts";
 
 const ADD_LISTENER =
-  'No listener on this track. Add one with ppal-create-device deviceName="PPal Listener", then play the bars to measure.';
+  'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one with ppal-create-device deviceName="PPal Listener". Then ask them to play the bars to measure.';
 
 const NOTHING_MEASURED =
-  "Listener has measured nothing yet. Play the bars to measure (it records whenever the transport runs), then read again.";
+  "Listener has measured nothing yet. Ask the user to play the bars to measure (it records whenever the transport runs), then read again.";
 
 /**
  * The `audio` field of a track read: measurements from the PPal Listener on
@@ -63,7 +63,7 @@ function audioReport(track: LiveAPI, args: ReadTrackArgs): string {
   }
 
   if (mine.metrics == null) {
-    return `${barsHeard(mine)}. Play them, then read again.`;
+    return `${barsHeard(mine)}. Ask the user to play them, then read again.`;
   }
 
   const lines = [describe(mine, mine.metrics)];
@@ -73,7 +73,9 @@ function audioReport(track: LiveAPI, args: ReadTrackArgs): string {
     const other = askListener(listener.id, range) ?? unmeasured(range);
 
     if (other.metrics == null) {
-      lines.push(`${barsHeard(other)}. Play them, then read again.`);
+      lines.push(
+        `${barsHeard(other)}. Ask the user to play them, then read again.`,
+      );
     } else {
       lines.push(
         describe(other, other.metrics),

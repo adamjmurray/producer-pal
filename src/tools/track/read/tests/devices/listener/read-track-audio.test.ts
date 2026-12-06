@@ -65,7 +65,7 @@ describe("readOneTrack include audio", () => {
     setupListenerTracks([{ path: T0, id: "t0", otherMaxEffect: true }]);
 
     expect(audioOf()).toBe(
-      'No listener on this track. Add one with ppal-create-device deviceName="PPal Listener", then play the bars to measure.',
+      'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one with ppal-create-device deviceName="PPal Listener". Then ask them to play the bars to measure.',
     );
   });
 
@@ -84,7 +84,9 @@ describe("readOneTrack include audio", () => {
       },
     ]);
 
-    expect(audioOf()).toMatch(/^Listener has measured nothing yet\. Play/);
+    expect(audioOf()).toMatch(
+      /^Listener has measured nothing yet\. Ask the user to play/,
+    );
   });
 
   it("names the bars it has numbers for when they don't cover the range", () => {
@@ -113,7 +115,7 @@ describe("readOneTrack include audio", () => {
     ]);
 
     expect(audioOf({ audioRange: "5-6" })).toBe(
-      "bars 5-6: nothing measured (measured: 1-2). Play them, then read again.",
+      "bars 5-6: nothing measured (measured: 1-2). Ask the user to play them, then read again.",
     );
   });
 
@@ -196,7 +198,7 @@ describe("readOneTrack include audio", () => {
 
     expect(String(audioOf({ audioCompare: "9" })).split("\n")).toStrictEqual([
       LINE,
-      "bar 9: nothing measured (measured: 1). Play them, then read again.",
+      "bar 9: nothing measured (measured: 1). Ask the user to play them, then read again.",
     ]);
   });
 
@@ -227,7 +229,7 @@ describe("readOneTrack include audio", () => {
 
     expect(String(audioOf({ audioCompare: "9" })).split("\n")).toStrictEqual([
       LINE,
-      "bar 9: nothing measured. Play them, then read again.",
+      "bar 9: nothing measured. Ask the user to play them, then read again.",
     ]);
   });
 
@@ -247,7 +249,7 @@ describe("readOneTrack include audio", () => {
     ]);
 
     expect(audioOf({ audioRange: "5", audioCompare: "1" })).toBe(
-      "bar 5: nothing measured (measured: 1). Play them, then read again.",
+      "bar 5: nothing measured (measured: 1). Ask the user to play them, then read again.",
     );
     expect(heard).toHaveLength(1);
   });

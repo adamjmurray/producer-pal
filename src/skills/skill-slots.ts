@@ -27,6 +27,7 @@ import {
 } from "#src/skills/fragments/getting-help.ts";
 import { history } from "#src/skills/fragments/history.ts";
 import { library } from "#src/skills/fragments/library.ts";
+import { mixListening } from "#src/skills/fragments/devices/mix-listening.ts";
 import { pluginsAndMaxDevices } from "#src/skills/fragments/devices/plugins-and-max-devices.ts";
 import {
   objectPaths,
@@ -114,6 +115,7 @@ export const SKILL_SLOT_NAMES = [
   "plugins-and-max-devices",
   "devices-write",
   "specialized-devices",
+  "mix-listening",
   ARRANGEMENT,
   "arrangement-write",
   "arrangement-basic",
@@ -310,6 +312,13 @@ export const SKILL_SLOTS: Record<SkillSlotName, SkillSlotDef> = {
     description:
       "The extra controls specific native devices expose (Drift, Wavetable, Simpler, Compressor, EQ Eight, Hybrid Reverb…). Only needed when working with those devices, and needs the devices guide it sits under.",
     builtIn: specializedDevices,
+  },
+
+  "mix-listening": {
+    title: "Mixing by ear",
+    description:
+      "Measuring tracks with the PPal Listener for mixing advice: asking before adding listeners, having the user play the bars, comparing ranges or a reference, reading the numbers, and removing the listeners afterwards. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode.",
+    builtIn: mixListening,
   },
 
   arrangement: {

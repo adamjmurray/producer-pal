@@ -249,7 +249,7 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
 
     expect(compare()).toStrictEqual([
-      "No listener on reference t3. Add one there, then play the reference.",
+      "No listener on reference t3. Ask the user before adding one there, then ask them to play the reference.",
     ]);
   });
 
@@ -269,7 +269,7 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
 
     expect(compare()).toStrictEqual([
-      "Reference bars 1-4: nothing measured. Play them, then read again.",
+      "Reference bars 1-4: nothing measured. Ask the user to play them, then read again.",
     ]);
   });
 

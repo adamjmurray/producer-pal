@@ -70,14 +70,14 @@ export function compareToReference(
   ]);
 
   if (listener == null) {
-    return `No listener on reference ${reference}. Add one there, then play the reference.`;
+    return `No listener on reference ${reference}. Ask the user before adding one there, then ask them to play the reference.`;
   }
 
   const heard = barsHeard(listener.reading);
   const ref = listener.reading.metrics;
 
   if (ref == null) {
-    return `Reference ${heard}. Play them, then read again.`;
+    return `Reference ${heard}. Ask the user to play them, then read again.`;
   }
 
   const lines = [

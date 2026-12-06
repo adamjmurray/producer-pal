@@ -83,13 +83,15 @@ clip's span. That comes with limits:
 - The clip is re-created to do it, so it comes back with a new ID.
 - Moving an arrangement clip leaves its automation where it was.
 
-## Audio Content Can't Be Analyzed or Generated
+## Audio Content Can't Be Recognized or Generated
 
 Producer Pal can manage audio clips (set gain, pitch, and warp settings, change
 clip length, arrange clips in the Arrangement, and load and manage samples on
-Simpler instruments, Drum Rack pads included), but it cannot listen to or
-analyze the audio itself. No detecting key or tempo from a waveform, no
-synthesizing audio from scratch. The one audio-to-MIDI route is Live's own
+Simpler instruments, Drum Rack pads included). With a PPal Listener on a track
+it can measure level, stereo width, phase and frequency balance while Live
+plays, for mixing advice. It can't recognize what the audio is: no detecting key
+or tempo from a waveform, no synthesizing audio from scratch. The one
+audio-to-MIDI route is Live's own
 [conversion of an audio clip to a new MIDI track](https://www.ableton.com/en/manual/converting-audio-to-midi/)
 (drums, melody or harmony), which needs the
 [remote script](/guide/remote-script).

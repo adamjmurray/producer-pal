@@ -7,7 +7,8 @@ from numbers: levels, stereo width, phase, and energy per frequency band.
 It installs into the User Library with the other companion devices
 (`PLUGIN_HOST_WRAPPERS`). Producer Pal never adds one on its own: each listener
 costs CPU, so the user picks the tracks, and the listeners come off afterwards
-with `ppal-delete`.
+with `ppal-delete`. The `mix-listening` Skill and the read's own replies teach
+models that.
 
 ## Trying it
 
