@@ -10,7 +10,7 @@ import { errorFor } from "./barbeat-parser-test-helpers.ts";
 describe("bar|beat: an accidental glued after the octave", () => {
   it("names the fix in the whole message", () => {
     expect(errorFor("A3b 1|1")).toBe(
-      'bar|beat syntax error at position 0 (line 1, column 1) near "A3b 1|1": "A3b": the accidental goes right after the letter — write Ab3.',
+      'bar|beat syntax error at position 0 (line 1, column 1) near "A3b 1|1": "A3b": the accidental goes right after the letter — write Ab3. Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 
@@ -73,7 +73,7 @@ describe("bar|beat: an accidental glued after the octave", () => {
 
   it("gives no rewrite when the letter already has an accidental", () => {
     expect(errorFor("Ab3b 1|1")).toMatch(
-      /: "Ab3b": one accidental, right after the letter\.$/,
+      /: "Ab3b": one accidental, right after the letter\. Full syntax: /,
     );
   });
 

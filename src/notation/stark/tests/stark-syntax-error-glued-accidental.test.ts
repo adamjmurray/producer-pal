@@ -24,7 +24,7 @@ function errorFor(stark: string): string {
 describe("Stark: an accidental glued after the octave", () => {
   it("names the fix in the whole message", () => {
     expect(errorFor("melody: G3 A3b Bb3")).toBe(
-      'Stark notation parse error at position 13 (line 1, column 14) near "b Bb3": "A3b": the accidental goes right after the letter — write Ab3.',
+      'Stark notation parse error at position 13 (line 1, column 14) near "b Bb3": "A3b": the accidental goes right after the letter — write Ab3. Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 

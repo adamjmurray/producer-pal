@@ -7,6 +7,13 @@ import { type PeggySyntaxError } from "./peggy-parser-types.ts";
 
 const NEAR_MAX_LENGTH = 24;
 
+// Ends every syntax error. A model that skipped ppal-connect has only the
+// one-line param hint and guesses at the syntax. The server keeps no per-chat
+// state, so it can't tell who connected: this states a fact, not an order, so a
+// connected model doesn't call again.
+export const SKILLS_POINTER =
+  "Full syntax: the Producer Pal Skills, returned by ppal-connect.";
+
 // A pitch name with its accidental after the octave (`A3b`, `A3#`) or, in
 // Stark, after an octave mark (`E'b`, `E/8'b`). The grammars refuse it; the
 // error names the fix. Linear-time: no nested quantifiers, and it runs on the
@@ -69,7 +76,7 @@ export function formatSyntaxError(
     offset,
   });
 
-  return `${label} at position ${offset} (line ${line}, column ${column}) ${near(lineText.slice(lineColumn), offset >= source.length)}: ${detail}`;
+  return `${label} at position ${offset} (line ${line}, column ${column}) ${near(lineText.slice(lineColumn), offset >= source.length)}: ${detail} ${SKILLS_POINTER}`;
 }
 
 /**
