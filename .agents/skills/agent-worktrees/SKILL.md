@@ -26,7 +26,7 @@ Start every implementation brief with the contents of
 ## Run e2e against a worktree
 
 ```bash
-.agents/skills/agent-worktrees/wt-e2e.sh <name> <marker> [--remote-script] <e2e filters...>
+.agents/skills/agent-worktrees/wt-e2e.sh <name> <marker> <e2e filters...>
 ```
 
 Live loads the device from the main checkout, so this builds the worktree and
