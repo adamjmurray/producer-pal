@@ -44,8 +44,10 @@ Producer Pal Max for Live device.
 5. Set up the AI in the chat's settings. Each browser keeps its own settings, so
    paste your API key again.
 
-Some things only work on Live's computer: voice mode, and device settings like
-small model mode.
+Some things only work on Live's computer: voice mode, and changing the device's
+own settings. In the chat UI's settings on another device, **small model mode**
+and **notation** apply to that browser only, and **Live API** shows the device's
+setting but can only be changed on Live's computer.
 
 [Local AI](./local-ai) running on Live's computer works from a phone too: leave
 the Ollama or Bionic URL at its default (`http://localhost:11434` or

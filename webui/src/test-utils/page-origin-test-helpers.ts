@@ -17,3 +17,16 @@ export function servePageAt(origin: string): void {
     location: { origin, hostname, port, protocol },
   });
 }
+
+/**
+ * Open the page at `url` while keeping the real `window` (for hooks and
+ * components). Only `window.location` is replaced; undo with
+ * `vi.restoreAllMocks()`.
+ * @param url - The page's URL
+ */
+export function openPageAt(url: string): void {
+  // Only `origin` is read, which a URL has too.
+  vi.spyOn(window, "location", "get").mockReturnValue(
+    new URL(url) as unknown as Location,
+  );
+}

@@ -345,7 +345,9 @@ The Connection tab is where you choose and configure your AI provider and model:
   Max). Can also be overridden per-message using the thinking toggle in the
   message input area
 - **Small model mode** - Reduces tool descriptions to save context for local
-  models. Recommended when using Ollama or Bionic
+  models. Recommended when using Ollama or Bionic. On a phone or another
+  computer, it applies to that browser only
+  ([remote access](/installation/remote-access))
 
 #### Local AI settings (Ollama, Bionic)
 
@@ -479,7 +481,8 @@ settings.
 
 Unlike the rest of a preset, notation also lives on the device. Loading a preset
 that carries one and Saving changes the default notation for MCP clients and the
-device Setup pane too, the same as setting it directly on the Tools tab.
+device Setup pane too, the same as setting it directly on the Tools tab (except
+on a phone or another computer, where it applies to that browser only).
 Conversations already open are unaffected, each keeping the notation it started
 with, and a preset used as the **Subagent preset** applies its notation only to
 its own worker, never to the device.
@@ -537,7 +540,8 @@ also turns the tool on at the device level (MCP clients and the
 [REST API](/guide/rest-api) will see it too). It is off by default; see
 [Direct Live API](/features/tools#ppal-live-api) for why. It is still pinned to
 the conversation like the rest of the toolset, so flipping the device flag
-doesn't add or remove the tool mid-chat.
+doesn't add or remove the tool mid-chat. On a phone or another computer it is
+read-only: change it on Live's computer.
 
 The **Notation** dropdown, at the bottom of the **Clip** group, chooses how the
 AI reads and writes clip notes: **[bar|beat](/features/midi-notation#bar-beat)**
@@ -546,7 +550,9 @@ AI reads and writes clip notes: **[bar|beat](/features/midi-notation#bar-beat)**
 with chord symbols, friendly to small/local models). See
 [MIDI Notation](/features/midi-notation) for the tradeoffs. Like the Live API
 toggle, this mirrors the device's Setup pane, so changing it here also changes
-the default for MCP clients and the [REST API](/guide/rest-api).
+the default for MCP clients and the [REST API](/guide/rest-api). On a phone or
+another computer, it starts from the device's notation, but a change applies to
+that browser only.
 
 Each chat conversation locks the notation it started with, so the switch takes
 effect in a **new conversation**. An open chat keeps reading and writing the

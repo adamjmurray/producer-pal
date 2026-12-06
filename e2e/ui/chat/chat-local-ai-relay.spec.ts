@@ -14,6 +14,7 @@ import {
   sendChatMessage,
   setupConsoleCapture,
 } from "../ui-test-helpers";
+import { recordConfigWrites } from "../settings/settings-test-helpers";
 
 const captured = setupConsoleCapture();
 
@@ -74,26 +75,6 @@ async function openOllamaChat(page: Page, url: string): Promise<void> {
     );
   }, OLLAMA);
   await page.goto(url);
-}
-
-/**
- * Note each write to /config. Registered after installStubs, so it wins; reads
- * still get the stub's all-off config.
- * @param page - Playwright page
- * @returns The written bodies, filled in as requests arrive
- */
-async function recordConfigWrites(page: Page): Promise<string[]> {
-  const writes: string[] = [];
-
-  await page.route("**/config", async (route) => {
-    if (route.request().method() === "POST") {
-      writes.push(route.request().postData() ?? "");
-    }
-
-    await route.fallback();
-  });
-
-  return writes;
 }
 
 /**

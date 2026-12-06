@@ -9,6 +9,8 @@
 import { renderHook } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSyncSmallModelMode } from "#webui/hooks/connection/use-sync-small-model-mode";
+import { saveSmallModelMode } from "#webui/hooks/settings/helpers/chat-settings-storage";
+import { openPageAt } from "#webui/test-utils/page-origin-test-helpers";
 
 /** The two values the hook syncs between. */
 type SyncProps = { serverValue: boolean; activeValue: boolean | null };
@@ -101,15 +103,11 @@ describe("useSyncSmallModelMode", () => {
   });
 
   describe("on a page opened from another device", () => {
-    // Only `origin` is read, which a URL has too.
-    const pageAt = (url: string): void => {
-      vi.spyOn(window, "location", "get").mockReturnValue(
-        new URL(url) as unknown as Location,
-      );
-    };
+    const pageAt = openPageAt;
 
     afterEach(() => {
       vi.restoreAllMocks();
+      localStorage.clear();
     });
 
     it.each([
@@ -133,6 +131,20 @@ describe("useSyncSmallModelMode", () => {
       const { setLocal } = renderSync({ serverValue: true, activeValue: null });
 
       expect(setLocal).toHaveBeenCalledWith(true);
+    });
+
+    it("keeps this browser's own value once Settings were saved here", () => {
+      pageAt("http://192.168.1.20:3350/chat");
+      saveSmallModelMode(false);
+
+      const { setLocal, rerender } = renderSync({
+        serverValue: true,
+        activeValue: null,
+      });
+
+      rerender({ serverValue: false, activeValue: null });
+
+      expect(setLocal).not.toHaveBeenCalled();
     });
   });
 });

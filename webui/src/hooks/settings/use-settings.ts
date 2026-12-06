@@ -11,7 +11,6 @@ import {
   useState,
 } from "preact/hooks";
 import { errorMessage } from "#src/shared/error-message";
-import { DEFAULT_NOTATION, type Notation } from "#src/shared/notation";
 import { type Provider, type UseSettingsReturn } from "#webui/types/settings";
 import { isProviderReady } from "#webui/utils/provider-url";
 import { useApplyPreset } from "./presets/preset-apply";
@@ -35,6 +34,7 @@ import {
   type ProviderSettingsApplier,
   type ProviderStateSetters,
 } from "./helpers/provider-settings";
+import { useNotationSetting } from "./helpers/use-notation-setting";
 import { useProviderSlices } from "./use-provider-connections";
 import { useVoiceModeSettings } from "./use-voice-mode-settings";
 
@@ -136,21 +136,11 @@ export function useSettings(): UseSettingsReturn {
   const [liveApiEnabled, setLiveApiEnabledState] = useState<boolean>(false);
   const [liveApiEnabledDirty, setLiveApiEnabledDirty] =
     useState<boolean>(false);
-  // Modal-local mirror of server config.notation. Synced from useRemoteConfig
-  // in App.tsx; not persisted to localStorage because the device Setup pane
-  // can change it out from under us. Same dirty-flag convention as
-  // liveApiEnabled: user edits use setNotation; sync-from-server uses
-  // seedNotation and leaves dirty false.
-  const [notation, setNotationState] = useState<Notation>(DEFAULT_NOTATION);
-  const [notationDirty, setNotationDirty] = useState<boolean>(false);
-  // Whether `notation` is a real answer (server-seeded or user-chosen) rather
-  // than the provisional mount-time default. A new conversation locks the
-  // notation at its first send, so the chat has to be able to tell the two
-  // apart — DEFAULT_NOTATION is itself a valid choice, so the value can't say.
-  // Set in the same update as the value so any render that sees this true also
-  // sees the notation it refers to; a flag derived further upstream would lag a
-  // render behind and defeat the point.
-  const [notationKnown, setNotationKnown] = useState<boolean>(false);
+  const {
+    commit: commitNotation,
+    revert: revertNotation,
+    ...notationState
+  } = useNotationSetting();
   // Surfaced after a failed persist so the modal can stay open with a visible
   // error instead of closing with silent data loss (previously persistAllSettings
   // swallowed errors and the saved* snapshots were committed before the
@@ -172,17 +162,6 @@ export function useSettings(): UseSettingsReturn {
     setLiveApiEnabledDirty(false);
   }, []);
 
-  const setNotation = useCallback((value: Notation) => {
-    setNotationState(value);
-    setNotationDirty(true);
-    setNotationKnown(true);
-  }, []);
-
-  const seedNotation = useCallback((value: Notation) => {
-    setNotationState(value);
-    setNotationDirty(false);
-    setNotationKnown(true);
-  }, []);
   const {
     providerSettings,
     getProviderConnection,
@@ -198,7 +177,7 @@ export function useSettings(): UseSettingsReturn {
     setProviderState,
     setSmallModelModeState,
     setEnabledToolsState,
-    setNotation,
+    notationState.setNotation,
   );
 
   const applyLoadedSettings = useCallback(
@@ -259,6 +238,7 @@ export function useSettings(): UseSettingsReturn {
       return false;
     }
 
+    commitNotation();
     voiceModeSettings.commit();
     setSavedSubagentPresetId(subagentPresetId);
     setSavedModel(providerSettings[provider].model);
@@ -270,7 +250,6 @@ export function useSettings(): UseSettingsReturn {
     }
 
     setLiveApiEnabledDirty(false);
-    setNotationDirty(false);
 
     return true;
   }, [
@@ -280,6 +259,7 @@ export function useSettings(): UseSettingsReturn {
     smallModelMode,
     subagentPresetId,
     maxToolSteps,
+    commitNotation,
     voiceModeSettings,
     providerSettings,
   ]);
@@ -305,9 +285,9 @@ export function useSettings(): UseSettingsReturn {
     // Clear dirty so the next sync from server re-seeds local state
     // (the user-toggle-then-cancel case otherwise leaves a stale value).
     setLiveApiEnabledDirty(false);
-    setNotationDirty(false);
+    revertNotation();
     setSaveError(null);
-  }, [applyLoadedSettings, voiceModeSettings]);
+  }, [applyLoadedSettings, voiceModeSettings, revertNotation]);
 
   // Drop a just-deleted preset from the Subagent-preset pointer, in both places
   // it lives. The saved copy is written through immediately rather than left to
@@ -397,11 +377,7 @@ export function useSettings(): UseSettingsReturn {
     liveApiEnabledDirty,
     setLiveApiEnabled,
     seedLiveApiEnabled,
-    notation,
-    notationDirty,
-    notationKnown,
-    setNotation,
-    seedNotation,
+    ...notationState,
     realtimeVoice: voiceModeSettings.realtimeVoice,
     setRealtimeVoice: voiceModeSettings.setRealtimeVoice,
     savedRealtimeVoice: voiceModeSettings.savedRealtimeVoice,
