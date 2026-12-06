@@ -182,9 +182,9 @@ function applyAnthropicRewrites(body: AnthropicRequestBody): boolean {
 
 /**
  * The `thinking` type to inject for a request that omits it (the app's "Off"),
- * or undefined to leave it omitted: legacy enabled-thinking models (Haiku 4.5),
- * always-on models (Opus 5.5 / Fable / Mythos) and pre-3.7 models (via the
- * free-text "Other..." input) all 400 on an injected field.
+ * or undefined to leave it omitted: always-on models (Opus 5.5 / Fable / Mythos)
+ * and pre-3.7 models (via the free-text "Other..." input) both 400 on an
+ * injected field.
  * @param body - Parsed Anthropic request body
  * @returns The thinking type to inject, or undefined
  */
