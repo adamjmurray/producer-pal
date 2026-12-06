@@ -3,7 +3,10 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { unitForLabels } from "#src/tools/shared/device/helpers/params/param-label-parsing.ts";
+import {
+  NO_NEGATIVE_INFINITY,
+  unitForLabels,
+} from "#src/tools/shared/device/helpers/params/param-label-parsing.ts";
 import { type ParamNumericRange } from "#src/tools/shared/device/helpers/params/param-numeric-range.ts";
 import { type ParamStep } from "#src/tools/shared/device/helpers/param-writing.ts";
 import { recordedUnitFor } from "#src/tools/shared/device/known-param-units.ts";
@@ -73,3 +76,35 @@ export function numericRawValue(write: NumericWrite): RawParamValue {
     report: { changed: target.detail, requested: write.requested },
   };
 }
+
+/**
+ * The raw value for "-inf": the param's lowest displayed number, whether its
+ * lowest end reads "-inf dB" (parseLabel's -70) or a number. `inputValue` is
+ * ignored. When that end isn't shown as -inf the entry says so, as a hosted
+ * plug-in's does.
+ * @param write - The param and its labels, with `writtenText` as "-inf" or
+ *   "-inf dB" so the unit is checked as for any value
+ * @returns The raw value and what a write should report, or why there is none
+ */
+export function lowestRawValue(
+  write: NumericWrite & { range: ParamNumericRange },
+): RawParamValue {
+  const { range } = write;
+  const found = numericRawValue({
+    ...write,
+    inputValue: Math.min(range.minValue, range.maxValue),
+  });
+
+  if (!("raw" in found) || found.report?.changed != null) {
+    return found;
+  }
+
+  const lowestLabel =
+    range.minValue <= range.maxValue ? range.minLabel : range.maxLabel;
+
+  return NEGATIVE_INFINITY_LABEL.test(lowestLabel)
+    ? found
+    : { ...found, report: { ...found.report, changed: NO_NEGATIVE_INFINITY } };
+}
+
+const NEGATIVE_INFINITY_LABEL = /^\s*[-−]\s*(?:inf|∞)/i;

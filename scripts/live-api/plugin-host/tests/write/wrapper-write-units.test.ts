@@ -10,16 +10,19 @@ interface Landed {
   ok: boolean;
   display?: string;
   scale?: number;
+  floor?: boolean;
   value?: number;
   error?: string;
+  kind?: string;
 }
 
 // One param, "P", whose display is a function of its 0-1 value. `start` is
-// where it sits before the write.
+// where it sits before the write; `rest` gets where it sits after.
 function writeTo(
   display: (value: number) => string,
   start: number,
   entry: object,
+  rest: { at?: number } = {},
 ): Landed {
   let current = start;
   const rig = loadWrapper("Plug", (...args) => {
@@ -32,9 +35,14 @@ function writeTo(
 
   rig.run('pname("P")');
 
-  const [result] = rig.run(
-    `writeParams(${JSON.stringify([{ name: "P", ...entry }])})`,
+  // Through JSON, as a reply goes: the result is from another realm.
+  const [result] = JSON.parse(
+    rig.run(
+      `JSON.stringify(writeParams(${JSON.stringify([{ name: "P", ...entry }])}))`,
+    ) as string,
   ) as Landed[];
+
+  rest.at = current;
 
   return result as Landed;
 }
@@ -236,6 +244,176 @@ describe("wrapper write of a number with a unit", () => {
 
     expect(landed.ok).toBe(true);
     expect(landed.display).toBe("10.00 x");
+  });
+});
+
+// 0-1 shown as a bare number, like Valhalla Supermassive's Mix in its AU build.
+const mix = (v: number): string => v.toFixed(2);
+
+describe("wrapper write of a number past a param that shows plain numbers", () => {
+  const through = (entry: object): { landed: Landed; at: () => number } => {
+    const rest: { at?: number } = {};
+    const landed = writeTo(mix, 0.5, entry, rest);
+
+    return { landed, at: () => rest.at as number };
+  };
+
+  it("refuses 30% instead of setting the maximum, naming what it shows", () => {
+    const { landed, at } = through({ text: "30%", number: 30 });
+
+    expect(landed).toStrictEqual({
+      ok: false,
+      kind: "nomatch",
+      error:
+        '"30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit',
+    });
+    expect(at()).toBe(0.5);
+  });
+
+  it("refuses a bare number past the range the same way", () => {
+    const { landed, at } = through({ text: "5", number: 5, bare: true });
+
+    expect(landed.ok).toBe(false);
+    expect(landed.error).toContain('"5" is out of range');
+    expect(at()).toBe(0.5);
+  });
+
+  it("refuses a number below the range", () => {
+    const { landed } = through({ text: "-3", number: -3, bare: true });
+
+    expect(landed.error).toContain("from 0.00 to 1.00");
+  });
+
+  it("still takes a number inside the range", () => {
+    const { landed } = through({ text: "0.3", number: 0.3, bare: true });
+
+    expect(landed.display).toBe("0.30");
+  });
+
+  it("takes a number past the end by less than half the last digit", () => {
+    const { landed } = through({ text: "1.004", number: 1.004, bare: true });
+
+    expect(landed.ok).toBe(true);
+    expect(landed.display).toBe("1.00");
+  });
+
+  it("judges how far past an end by that end's own last digit", () => {
+    // 0.000 at the bottom, a whole number at the top.
+    const wide = (v: number): string => (v === 1 ? "10" : (v * 10).toFixed(3));
+    const landed = writeTo(wide, 0.5, {
+      text: "10.2",
+      number: 10.2,
+      bare: true,
+    });
+
+    expect(landed.ok).toBe(true);
+    expect(landed.display).toBe("10");
+    expect(writeTo(wide, 0.5, { text: "11", number: 11, bare: true }).ok).toBe(
+      false,
+    );
+  });
+
+  it("still takes the nearest end on a param that shows a unit", () => {
+    const landed = writeTo((v) => `${(v * 100).toFixed(1)} %`, 0.5, {
+      text: "150 %",
+      number: 150,
+    });
+
+    expect(landed.ok).toBe(true);
+    expect(landed.display).toBe("100.0 %");
+  });
+});
+
+describe("wrapper write of -inf", () => {
+  // -144 dB at 0 up to 6 dB at 1: nothing shows -inf.
+  const floorDb = (v: number): string => `${(v * 150 - 144).toFixed(1)} dB`;
+
+  it("takes the sample showing -inf dB", () => {
+    const landed = writeTo((v) => (v === 0 ? "-inf dB" : decibels(v)), 0.5, {
+      text: "-inf dB",
+      number: -70,
+    });
+
+    expect(landed.display).toBe("-inf dB");
+    expect(landed.floor).toBeUndefined();
+  });
+
+  it("lands on the lowest number when no value shows -inf", () => {
+    const landed = writeTo(floorDb, 0.5, { text: "-inf dB", number: -70 });
+
+    expect(landed.ok).toBe(true);
+    expect(landed.display).toBe("-144.0 dB");
+    expect(landed.floor).toBe(true);
+  });
+
+  it("takes bare -inf the same way", () => {
+    const landed = writeTo(floorDb, 0.5, { text: "-inf" });
+
+    expect(landed.display).toBe("-144.0 dB");
+    expect(landed.floor).toBe(true);
+  });
+
+  it("finds the lowest of a param whose display falls as the value rises", () => {
+    const landed = writeTo((v) => `${(6 - v * 150).toFixed(1)} dB`, 0.5, {
+      text: "-inf dB",
+      number: -70,
+    });
+
+    expect(landed.display).toBe("-144.0 dB");
+  });
+
+  it("refuses a unit the param doesn't show", () => {
+    const landed = writeTo(hzOrKhz, 0.5, { text: "-inf dB", number: -70 });
+
+    expect(landed.ok).toBe(false);
+    expect(landed.error).toBe("wrong unit: the param shows Hz/kHz, not dB");
+  });
+
+  it("says what the param shows when it shows no numbers", () => {
+    const landed = writeTo((v) => (v < 0.5 ? "Off" : "On"), 0.5, {
+      text: "-inf dB",
+      number: -70,
+    });
+
+    expect(landed.ok).toBe(false);
+    expect(landed.error).toContain("nothing displays");
+  });
+
+  it("doesn't look for a lowest end on a display that rises and falls", () => {
+    // 50L down to C, then up to 50R.
+    const pan = (v: number): string =>
+      v === 0.5
+        ? "C"
+        : `${Math.round(Math.abs(v - 0.5) * 100)}${v < 0.5 ? "L" : "R"}`;
+    const landed = writeTo(pan, 0.25, { text: "-inf" });
+
+    expect(landed.ok).toBe(false);
+    expect(landed.kind).toBe("nomatch");
+    expect(landed.floor).toBeUndefined();
+  });
+
+  it("takes a sample showing -inf with a Unicode minus", () => {
+    const landed = writeTo((v) => (v === 0 ? "−inf dB" : decibels(v)), 0.5, {
+      text: "-inf dB",
+      number: -70,
+    });
+
+    expect(landed.display).toBe("−inf dB");
+    expect(landed.floor).toBeUndefined();
+  });
+
+  it("reads a Unicode minus in what was asked", () => {
+    const landed = writeTo(floorDb, 0.5, { text: "−inf dB" });
+
+    expect(landed.display).toBe("-144.0 dB");
+    expect(landed.floor).toBe(true);
+  });
+
+  it("leaves +inf alone", () => {
+    const landed = writeTo(floorDb, 0.5, { text: "+inf dB" });
+
+    expect(landed.ok).toBe(false);
+    expect(landed.floor).toBeUndefined();
   });
 });
 

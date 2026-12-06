@@ -175,6 +175,44 @@ describe("updateClip - display values on a hosted plug-in's param", () => {
     );
   });
 
+  it("says what a plain-number param shows when a value is past it", async () => {
+    finds(wrapper, [
+      {
+        error:
+          '"30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit',
+      },
+    ]);
+
+    await expectRefused(
+      wrapper,
+      "1|1 (30%)",
+      'not written: "30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit',
+    );
+  });
+
+  it("writes the lowest value for -inf when none shows it, and says so", async () => {
+    finds(wrapper, [{ value: 0, display: "-144 dB", outside: true }]);
+
+    const result = await updateClip({
+      id: "123",
+      envelopes: "t0/d0/h56: 1|1 (-inf dB)",
+    });
+
+    expect(heardOp(wrapper, "find")).toStrictEqual([
+      expect.objectContaining({
+        values: [{ text: "-inf dB", number: -70 }],
+      }),
+    ]);
+    expect(result).toStrictEqual(
+      expect.objectContaining({
+        envelopes: 1,
+        detail: expect.stringMatching(
+          /; past the range, wrote \(-inf dB\) as -144 dB$/,
+        ),
+      }),
+    );
+  });
+
   it.each([
     ["rand()", -1],
     ["rand(0, 1.5)", 1.5],

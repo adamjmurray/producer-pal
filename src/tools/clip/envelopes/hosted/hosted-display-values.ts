@@ -30,7 +30,8 @@ type FoundValue =
 /**
  * Give every point its raw value, converting the ones written as a display
  * value. A ramp between two converted points is still straight in raw values.
- * A display value past the range takes the nearest end.
+ * A display value past the range takes the nearest end, unless the param shows
+ * plain numbers with no unit: the wrapper refuses that one.
  * @param points - The parsed notation
  * @param hosted - The hosted param the line writes
  * @returns The points, all with raw values, and any clamp note

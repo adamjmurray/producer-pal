@@ -5,6 +5,7 @@
 
 import { isValidNoteName, noteNameToMidi } from "#src/shared/pitch.ts";
 import {
+  negativeInfinityText,
   resolveEnumIndex,
   strForValue,
 } from "#src/tools/shared/device/helpers/params/param-label-parsing.ts";
@@ -25,7 +26,7 @@ import {
   PARAM_DISABLED_REASON,
   isParamEnabled,
 } from "#src/tools/shared/device/helpers/param-writing.ts";
-import { numericRawValue } from "./param-numeric-write.ts";
+import { lowestRawValue, numericRawValue } from "./param-numeric-write.ts";
 import {
   type ParamWriteOutcome,
   type RawParamValue,
@@ -147,6 +148,26 @@ export function rawValueForParam(
   // range at all (a note-name or word-list display) has nothing to convert, so
   // the input goes to Live as a raw value the way it always has.
   const range = readNumericRange(param, rawMin, rawMax, minLabel, maxLabel);
+
+  // "-inf" is no number on the display: it means the lowest one, whether the
+  // param shows "-inf dB" there (read as -70) or a number like -100. Its unit
+  // is checked in the spelling parseLabel knows ("-∞ dB" is "-inf dB").
+  const infinity = range == null ? null : negativeInfinityText(writtenText);
+
+  if (range != null && infinity != null) {
+    return lowestRawValue({
+      param,
+      inputValue: 0,
+      requested,
+      range,
+      currentLabel,
+      minLabel,
+      maxLabel,
+      writtenText: infinity,
+      deviceName,
+      paramName: trimmedParamName(param),
+    });
+  }
 
   if (typeof inputValue === "number") {
     return numericRawValue({

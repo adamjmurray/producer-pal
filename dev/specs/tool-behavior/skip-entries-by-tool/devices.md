@@ -101,6 +101,14 @@ Part of [Skip entries, tool by tool](README.md).
   to re-run. Where the sync param write is all there is (create-device, a rack's
   `pC1/d0/` shortcut) the entry says to use update-device on the Simpler's own
   path.
+- **update-device's `params` take `-inf` as the param's lowest value.** `-inf`
+  and `-inf dB` (also `-∞`, `-infinity`, a Unicode minus) on a param that shows
+  a number line go to the lowest number it shows, whether that end reads
+  `-inf dB` or a number like `-144 dB`. A unit other than dB is refused as for
+  any value, in every spelling. The entry reports the value that landed; when
+  the lowest end doesn't read `-inf`, it also says
+  `detail: "no -inf on this param; set to its lowest value"`, as a hosted
+  plug-in's entry does. On a hosted plug-in, see below.
 - **update-device's `params` on a hosted plug-in go to the plug-in.** A wrapper
   (a Max device that answers as a Producer Pal plug-in host) takes the plug-in's
   own params by name or `h<number>` id, in the units the plug-in displays; the
@@ -124,8 +132,18 @@ Part of [Skip entries, tool by tool](README.md).
   case is ignored lists the ids and asks for an `id`; no value displays as asked
   (`not set:` plus what it does show), or a number has a unit the param doesn't
   show (`800 ms` on a Hz param:
-  `not set: wrong unit: the param shows Hz/kHz, not ms`), and the param is left
-  as it was. A param the plug-in gives no value for isn't searched or moved
+  `not set: wrong unit: the param shows Hz/kHz, not ms`), or the param shows
+  plain numbers with no unit and the value is past them (`30%` on a `0.00` to
+  `1.00` param:
+  `not set: "30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit`;
+  within half the display's last digit still lands on the end), and the param is
+  left as it was. A value past the range of a param that shows a unit still
+  lands on the nearest end, with a `detail` when the unit's number differs.
+  `-inf` / `-inf dB` is the sample that shows it, else the lowest number the
+  param shows, if its numbers only rise or only fall (`value` is that number,
+  `detail` is `no -inf on this param; set to its lowest value`); a unit it
+  doesn't show is refused as above. A param the plug-in gives no value for isn't
+  searched or moved
   (`not set: the plug-in gave no value for this param, so it wasn't moved`). A
   plug-in error on one param fails only that entry, and the others still land:
   `not set: <error>` with the param put back, or

@@ -24,6 +24,7 @@ import {
   supersededParam,
 } from "#src/tools/shared/device/helpers/param-reading.ts";
 import {
+  NO_NEGATIVE_INFINITY,
   type ParsedLabel,
   parseLabel,
 } from "#src/tools/shared/device/helpers/params/param-label-parsing.ts";
@@ -82,6 +83,8 @@ type WrapperResult =
       display?: string;
       /** What a bare number was multiplied by to reach Hz or ms (kHz, s) */
       scale?: number;
+      /** "-inf" landed on the lowest number the param shows, not on "-inf" */
+      floor?: boolean;
     }
   | {
       ok: false;
@@ -411,13 +414,20 @@ function failureReason(
  * @param result.name - The param's name
  * @param result.display - What the plug-in shows for the value
  * @param result.scale - What the wrapper multiplied a bare number by (kHz, s)
+ * @param result.floor - Whether "-inf" landed on the lowest number shown
  * @param notes - What else to say of it: that the plug-in's state wasn't
  *   saved, that slot automation may take the value back
  * @returns The outcome
  */
 function landed(
   entry: ParamEntry,
-  result: { index: number; name: string; display?: string; scale?: number },
+  result: {
+    index: number;
+    name: string;
+    display?: string;
+    scale?: number;
+    floor?: boolean;
+  },
   notes: Array<string | undefined>,
 ): ParamOutcome {
   const { index } = result;
@@ -426,11 +436,15 @@ function landed(
   const shown = (result.display ?? "").trim();
   const asked = entry.value.trim();
   const bare = asked !== "" && Number.isFinite(Number(asked));
-  const moved = bare
-    ? bareMoved(Number(asked) * (result.scale ?? 1), shown)
-    : unitMoved(asked, shown);
+  const floor = result.floor === true;
+  const moved =
+    !floor &&
+    (bare
+      ? bareMoved(Number(asked) * (result.scale ?? 1), shown)
+      : unitMoved(asked, shown));
   const detail = joinDetails([
     moved ? readBackDetail(["value"]) : undefined,
+    floor ? NO_NEGATIVE_INFINITY : undefined,
     ...notes,
   ]);
   const reported: LandedParam | ParamValueResult =

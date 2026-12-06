@@ -140,6 +140,47 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     });
   });
 
+  it.each(["-inf dB", "-inf"])(
+    "says %s landed on the lowest value when the param has no -inf",
+    async (value) => {
+      wrapperAnswers({ ...ok, display: "-144.0 dB", floor: true });
+
+      expect(await setFreq(value)).toStrictEqual({
+        ...HIT,
+        params: [
+          {
+            id: "h3",
+            name: "Freq",
+            value: "-144.0 dB",
+            detail: "no -inf on this param; set to its lowest value",
+          },
+        ],
+      });
+    },
+  );
+
+  it("reports -inf with no detail when the param shows it", async () => {
+    wrapperAnswers({ ...ok, display: "-inf dB" });
+
+    expect(await setFreq("-inf dB")).toStrictEqual({
+      ...HIT,
+      params: [{ id: "h3", name: "Freq", value: "-inf dB" }],
+    });
+  });
+
+  it("refuses a number the wrapper found past a plain-number param", async () => {
+    wrapperAnswers({
+      ok: false,
+      kind: "nomatch",
+      error:
+        '"30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit',
+    });
+
+    await expect(setFreq("30%")).rejects.toThrow(
+      'no param landed — "Freq": not set: "30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit',
+    );
+  });
+
   it.each([
     ["99999 Hz", "30000 Hz"],
     ["3 kHz", "2.50 kHz"],

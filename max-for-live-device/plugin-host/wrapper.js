@@ -2377,8 +2377,10 @@ function setParams(changes) {
 // Entry: {index | name, text?, number?, bare?}. `number` is in the units
 // Producer Pal compares in (Hz, ms). `bare` says the text had no unit, so the
 // number is in the unit the param shows now: 3 on "2.50 kHz" means 3 kHz.
-// Result per entry: {ok, index, name, value, display, scale?}, where `scale`
-// is what a bare number was multiplied by to reach the compare units.
+// Result per entry: {ok, index, name, value, display, scale?, floor?}, where
+// `scale` is what a bare number was multiplied by to reach the compare units,
+// and `floor` says "-inf" landed on the lowest number the param shows because
+// no value shows "-inf".
 // | {ok: false, kind: "missing" | "ambiguous" | "nomatch" | "unreadable" |
 //   "failed" | "changed", error, matches?}
 // | {superseded: <position of the entry that replaces it>, index, name}.
@@ -2507,6 +2509,7 @@ function writeOne(target, entry) {
         value: landed.value,
         display: landed.display,
         ...(found.scale ? { scale: found.scale } : {}),
+        ...(found.floor ? { floor: true } : {}),
       };
     });
   } catch (error) {
@@ -2551,7 +2554,7 @@ function searching(index, original, run) {
 // Result: {index, name, low, high, values}, where low and high are what the
 // param shows at 0 and 1, and each value is {value, display, outside?} or
 // {error}. `outside` says the number is past every value the param shows, so
-// `value` is the nearest end.
+// `value` is the nearest end (for "-inf" with no such value: the lowest).
 function findValues({ index, name, values = [] }) {
   if (loadedFile() == null) throw new Error("no plug-in loaded");
   if (state.names.length === 0) loadNames();
@@ -2612,6 +2615,10 @@ function searchValue(index, { text, number, bare }, before, samples = samplePara
     infiniteEnd(samples, text);
 
   if (hit) return { value: hit.value };
+
+  const floor = lowestEnd(samples, text);
+
+  if (floor) return floor;
   if (number == null) return { error: noMatch(samples, text) };
 
   const unitError = bare ? null : wrongUnit(samples, text);
@@ -2620,9 +2627,18 @@ function searchValue(index, { text, number, bare }, before, samples = samplePara
 
   // The unit the param showed before the search, not at the sample it lands on.
   const scale = bare ? bareScale(String(before ?? "")) : 1;
-  const found = bisect(index, samples, Number(number) * scale);
+  const target = Number(number) * scale;
+  const found = bisect(index, samples, target);
 
-  if (found) return scale === 1 ? found : { ...found, scale };
+  if (found) {
+    const range = found.outside ? bareRange(samples) : null;
+
+    if (range && pastBareRange(range, target)) {
+      return { error: outOfBareRange(range, text ?? String(number)) };
+    }
+
+    return scale === 1 ? found : { ...found, scale };
+  }
 
   return { error: noMatch(samples, text ?? String(number)) };
 }
@@ -2632,20 +2648,50 @@ function looseText(text) {
 }
 
 // "-inf" lands on the sample that shows "-inf dB" (or "-Inf", "-∞").
-const INFINITE = /^\s*([-+]?)\s*(inf|∞)/i;
+const INFINITE = /^\s*([-+−]?)\s*(inf|∞)/i;
 
 function infiniteEnd(samples, text) {
   const asked = INFINITE.exec(String(text ?? ""));
 
   if (!asked) return null;
 
-  const negative = asked[1] === "-";
+  const negative = isMinus(asked[1]);
 
   return samples.find((s) => {
     const shown = INFINITE.exec(s.display);
 
-    return shown != null && (shown[1] === "-") === negative;
+    return shown != null && isMinus(shown[1]) === negative;
   });
+}
+
+// A hyphen or the Unicode minus.
+function isMinus(sign) {
+  return sign === "-" || sign === "−";
+}
+
+// "-inf" with no sample showing it means the lowest number the param shows,
+// when the numbers only rise or only fall (a pan "50L" to "50R" has no lowest
+// end). A unit written after it (dB) must be one the param shows. Null for any
+// other text, or a param that doesn't fit.
+function lowestEnd(samples, text) {
+  const asked = INFINITE.exec(String(text ?? ""));
+
+  if (!asked || !isMinus(asked[1]) || !isMonotonic(samples)) return null;
+
+  const unit = /(?:inf\w*|∞)\s*(\S*)\s*$/i.exec(String(text))?.[1] ?? "";
+  const unitError = unit ? wrongUnit(samples, `0 ${unit}`) : null;
+
+  if (unitError) return { error: unitError };
+
+  let lowest = null;
+
+  for (const s of samples) {
+    const n = displayNumber(s.display);
+
+    if (n != null && (lowest == null || n < lowest.n)) lowest = { n, value: s.value };
+  }
+
+  return lowest && { value: lowest.value, outside: true, floor: true };
 }
 
 // The whole text, or a part of it that stands alone ("[-17.9dB]").
@@ -2792,6 +2838,64 @@ function bracketOf(shown, target) {
   }
 
   return null;
+}
+
+// Whether the numbers a param shows only rise, or only fall, across 0-1.
+function isMonotonic(samples) {
+  const shown = samples.map((s) => displayNumber(s.display)).filter((n) => n != null);
+
+  return (
+    shown.length > 0 &&
+    (shown.every((n, i) => i === 0 || n >= shown[i - 1]) ||
+      shown.every((n, i) => i === 0 || n <= shown[i - 1]))
+  );
+}
+
+// What a param that shows plain numbers (no unit) goes from and to, as
+// {low, high, lowText, highText}; null if any number it shows has a unit.
+function bareRange(samples) {
+  let range = null;
+
+  for (const { display } of samples) {
+    const parts = splitDisplay(display);
+
+    if (parts == null) continue;
+    if (parts.unit !== "") return null;
+
+    const end = { number: parts.number, text: display.trim() };
+
+    range = range ?? { low: end, high: end };
+    if (end.number < range.low.number) range.low = end;
+    if (end.number > range.high.number) range.high = end;
+  }
+
+  return range && {
+    low: range.low.number,
+    high: range.high.number,
+    lowText: range.low.text,
+    highText: range.high.text,
+  };
+}
+
+// The display's last digit: 0.01 for "1.00", 1 for "10".
+function lastDigit(text) {
+  return 10 ** -(/\.(\d+)/.exec(text)?.[1].length ?? 0);
+}
+
+// Whether a target is past the plain numbers a param shows by more than half
+// the last digit of the end's own text, so 1.004 on a param ending at "1.00"
+// is still 1, and 10.2 on one ending at "10" is still 10.
+function pastBareRange({ low, high, lowText, highText }, target) {
+  return (
+    target < low - lastDigit(lowText) / 2 ||
+    target > high + lastDigit(highText) / 2
+  );
+}
+
+// Said instead of setting an end: a number past a unitless range most likely
+// means another scale (30 for 30%), not "as far as it goes".
+function outOfBareRange({ lowText, highText }, wanted) {
+  return `"${wanted}" is out of range; the param shows plain numbers from ${lowText} to ${highText}, with no unit`;
 }
 
 function closest(samples, shown, target) {

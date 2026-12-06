@@ -116,6 +116,32 @@ describe("wrapper find", () => {
     expect(current()).toBe(START);
   });
 
+  it("refuses a number past a param that shows plain numbers", () => {
+    const { found, current } = find(
+      [
+        { text: "30%", number: 30 },
+        { text: "0.3", number: 0.3, bare: true },
+      ],
+      "Plug",
+      (v) => v.toFixed(2),
+    );
+
+    expect(found.values[0]?.error).toBe(
+      '"30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit',
+    );
+    expect(found.values[1]?.display).toBe("0.30");
+    expect(current()).toBe(START);
+  });
+
+  it("finds the lowest number for -inf when none shows it, flagged as outside", () => {
+    const { found, current } = find([{ text: "-inf dB", number: -70 }]);
+
+    expect(found.values).toStrictEqual([
+      { value: 0, display: "-60.00 dB", outside: true },
+    ]);
+    expect(current()).toBe(START);
+  });
+
   it("doesn't flag a number that falls in a gap between the numbers shown", () => {
     // "Off" around the middle, 0 to 10 dB either side.
     const { found, current } = find(

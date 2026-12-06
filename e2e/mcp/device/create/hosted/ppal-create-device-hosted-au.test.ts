@@ -80,4 +80,33 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
 
     expect(await read(`${copy}/${path.split("/").at(-1)}`)).toBe("25");
   });
+
+  // The param shows a bare 0-100, so 150 can't be a value it takes. It used to
+  // be set to 100 without a word.
+  it("refuses a number past a param that shows plain numbers", async () => {
+    const { path } = await hostOnNewTrack("AUDelay");
+    const name = "Dry/Wet Mix";
+    const read = async () =>
+      (await readDevice(path, name)).parameters?.find(
+        (param) => param.name === name,
+      )?.value;
+    const before = await read();
+    const result = await ctx.client!.callTool({
+      name: "ppal-update-device",
+      arguments: { path, params: [{ name, value: "150" }] },
+    });
+
+    expect(JSON.stringify(result)).toMatch(
+      /not set: \\"150\\" is out of range; the param shows plain numbers from \S+ to \S+, with no unit/,
+    );
+    expect(await read()).toBe(before);
+
+    // In range, so a percent sign still sets it.
+    await call("ppal-update-device", {
+      path,
+      params: [{ name, value: "30%" }],
+    });
+
+    expect(await read()).toBe("30");
+  });
 });

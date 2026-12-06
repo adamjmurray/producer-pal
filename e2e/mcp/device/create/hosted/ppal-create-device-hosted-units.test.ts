@@ -167,5 +167,51 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
         (await readDevice(path, "Env 1 Decay")).parameters?.[0]?.value,
       ).toBe(before);
     });
+
+    // A param with no -inf to show used to get -70 dB, whatever its floor.
+    it("sets -inf dB to the lowest dB value the param shows", async ({
+      skip,
+    }) => {
+      const { path } = await hostOnNewTrack("Serum 2");
+      let name: string | undefined;
+
+      for (const search of ["Vol", "Level", "Gain", "Master"]) {
+        const found = (await readDevice(path, search)).parameters?.find(
+          (param) => String(param.value).endsWith(" dB"),
+        );
+
+        name = found?.name;
+
+        if (name != null) {
+          break;
+        }
+      }
+
+      skip(name == null, "no Serum 2 param shows dB");
+
+      // Past the bottom, so it lands on the lowest dB value.
+      const lowest = (
+        await call<{ params: { value: string }[] }>("ppal-update-device", {
+          path,
+          params: [{ name, value: "-999 dB" }],
+        })
+      ).params[0]?.value;
+      const entry = (
+        await call<{ params: { value: string; detail?: string }[] }>(
+          "ppal-update-device",
+          { path, params: [{ name, value: "-inf dB" }] },
+        )
+      ).params[0];
+
+      // Serum 2 shows its floor as "-∞ dB".
+      if (/^[-−](inf|∞)/i.test(String(entry?.value))) {
+        expect(entry?.detail).toBeUndefined();
+      } else {
+        expect(entry?.value).toBe(lowest);
+        expect(entry?.detail).toBe(
+          "no -inf on this param; set to its lowest value",
+        );
+      }
+    });
   },
 );
