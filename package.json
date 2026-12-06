@@ -41,6 +41,7 @@
     "test:watch": "npm run test:setup && vitest --reporter=dot --silent=true",
     "test:coverage": "npm run test:setup && vitest run --coverage --reporter=./config/vitest-minimal-reporter.mjs --reporter=json --outputFile.json=test-reports/vitest.json --silent=true",
     "test:verbose": "npm run test:setup && vitest run --reporter=default --silent=true",
+    "test:wrapper-coverage": "vitest run scripts/live-api/plugin-host/tests --coverage --coverage.include=max-for-live-device/plugin-host/wrapper.js --coverage.reporter=text --coverage.reporter=html --coverage.reportsDirectory=coverage/wrapper --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --reporter=dot --silent=true",
     "test:coverage:verbose": "npm run test:setup && vitest run --coverage --reporter=default --reporter=json --outputFile.json=test-reports/vitest.json --silent=true",
     "test:setup": "npm run parser:build && npm run plugin-host:build --silent",
     "coverage": "npm run test:coverage",

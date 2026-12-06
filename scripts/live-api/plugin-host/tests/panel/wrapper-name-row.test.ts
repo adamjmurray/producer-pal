@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { loadWrapper } from "./wrapper-test-helpers.ts";
+import { loadWrapper } from "../wrapper-test-helpers.ts";
 
 describe("wrapper name row", () => {
   it("hides the name while it matches the device's name", () => {
