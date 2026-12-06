@@ -1,24 +1,52 @@
 # Roadmap
 
-## Next
+## Upcoming
 
-- Slicing a sample to a drum rack
-- Richer automation notation: generated values and repeat patterns
+Built and in testing for the next release:
 
-In consideration:
+- **Simpler slicing:** slice a sample and turn the slices into a Drum Rack
+- **Device conversions:** move a track's devices onto a Drum Rack pad, or give a
+  drum pad its own track
+- **Copy device settings** from one device to others of the same type
+- **Synced clip launch:** new Session clips start in time with what's already
+  playing, and nothing is restarted to sync them
+- **Per-note (MPE) expression:** bend, press or slide single notes, for MPE
+  instruments
+- **Better automation:** the AI can name parameters and use the units Live shows
+  (dB, Hz), so it gets things right on the first try more often. Repeated and
+  random points too. This also works on plug-ins
+- **Local models in the built-in chat:** LM Studio and Ollama models are listed
+  for you, with a context size setting, and work from a phone or another
+  computer
+- **Thinking levels in the built-in chat:** pick any level a model offers
+- **Reliability:** one undo step per request, and a clear answer when a request
+  times out or Live quits partway through
 
-- A Claude plugin to replace the desktop extension, and plugins for other apps
-  like the ChatGPT desktop app
-- Fetch available local models instead of configuring manually in the built-in
-  chat
-- Automation in the units of the parameter (dB, Hz, ms)
-- Moving tracks, scenes and rack chains
+## Under consideration
+
+- **Audio analysis:** a companion Max for Live device that listens to a track
+  and measures levels, stereo image and spectrum to help with mixing decisions.
+  It works in real time, so the song or section has to play through
+- **Knowing what you changed in Live:** if you ask for an EQ adjustment and then
+  tweak it by hand, the AI should know what you did
+- **Generative UI:** describe an idea in chat and the AI builds a custom
+  interface for Live, such as a step sequencer, that you keep changing by
+  talking. Being explored
+- Generated per-plug-in devices: a Max for Live device built for one plug-in,
+  with a real Live parameter for each of the plug-in's parameters
+- Max for Live instruments and effects generated on demand
 - Session clip launch settings (launch mode, quantization, legato)
+- Reading arrangement automation
+- Moving tracks, scenes and rack chains
 
 ## Changelog
 
 See [the list of releases](https://github.com/adamjmurray/producer-pal/releases)
 for more detailed information.
+
+### 2.6.1 - Plug-in fixes (December 2026)
+
+More plug-ins load, and their settings are saved and restored reliably.
 
 ### 2.6 - Plug-in Control, Live 13, Safer by Default (November 2026)
 
@@ -228,14 +256,27 @@ Also added support for:
 
 ### 1.1 - Built-in chat UI (November 2025)
 
-Direct API integrations for Google Gemini, OpenAI, Mistral, OpenRouter, LM
-Studio, Ollama, and more.
+A chat window built into the Producer Pal device, so no separate AI app is
+needed. It started with Google Gemini, then added OpenAI, Mistral, OpenRouter,
+Ollama, LM Studio and any OpenAI-compatible provider.
 
-### 1.0 - Support for more LLMs (October 2025)
+### 1.0 - First stable release (October 2025)
 
-Expanded features and support for multiple AI platforms.
+The end of the beta:
 
-### 0.9 - Public Beta with Claude Desktop (July 2025)
+- The installation guide
+- Better recovery when the AI makes a mistake
+- Note repeats, triplets and other fractional timing in MIDI clips
 
-Initial public release with Claude Desktop support and a focus on MIDI clip
-manipulation and basic Live Set management.
+### 0.9 - Public beta (July - October 2025)
+
+The first open source release. It started with Claude Desktop only, creating and
+editing MIDI clips and managing tracks and scenes. During the beta:
+
+- Reading devices, racks and drum racks
+- Track routing, return tracks and the master track
+- Per-project notes saved with the Live Set
+- Controlling Live on another computer
+- More AI apps: Claude Code, claude.ai, Gemini, ChatGPT, Codex CLI, and locally
+  running models, with a small model mode for them
+- Large Live Sets work, and tools use far less of the AI's context window
