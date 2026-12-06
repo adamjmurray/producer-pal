@@ -15,13 +15,13 @@ import { installWrapper } from "#src/tools/device/tests/helpers/plugin-host-wrap
 import {
   registerCopyDevice,
   valuesOf,
-} from "../../helpers/params/tests/copy-params-test-helpers.ts";
+} from "../../../helpers/params/tests/copy-params-test-helpers.ts";
 import {
   children,
   livePath,
   mockWorkingDeviceMoves,
   registerMockObject,
-} from "../update-device-test-helpers.ts";
+} from "../../update-device-test-helpers.ts";
 import {
   COPIED_BUT_MIX,
   COPIED_BUT_MIX_ENTRY,
@@ -31,7 +31,7 @@ import {
   registerTarget,
   serum,
   update,
-} from "./helpers/update-device-hosted-copy-test-helpers.ts";
+} from "./update-device-hosted-copy-test-helpers.ts";
 
 /** What a call that names `params` and copies from 101 onto 102 says of the copy. */
 async function copiedBy(

@@ -16,7 +16,7 @@ import {
 import {
   registerCopyDevice,
   valuesOf,
-} from "../../helpers/params/tests/copy-params-test-helpers.ts";
+} from "../../../helpers/params/tests/copy-params-test-helpers.ts";
 import {
   COPIED,
   COPIED_BUT_MIX,
@@ -27,7 +27,7 @@ import {
   registerTarget,
   serum,
   update,
-} from "./helpers/update-device-hosted-copy-test-helpers.ts";
+} from "./update-device-hosted-copy-test-helpers.ts";
 
 describe("updateDevice hosted plug-in, copyParamsFrom with params", () => {
   beforeEach(() => {

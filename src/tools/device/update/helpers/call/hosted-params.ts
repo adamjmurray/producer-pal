@@ -35,6 +35,7 @@ import {
   parseHostedParamId,
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
 import { type SettledParams } from "./simpler-pitch-bend.ts";
+import { slotAutomationDetails } from "./hosted-slot-automation.ts";
 import { isDeviceClass } from "#src/tools/shared/device/is-device-class.ts";
 import {
   joinDetails,
@@ -290,8 +291,19 @@ function readReply(
 
   const state = unsavedPluginState(reply);
   const unsaved = state == null ? undefined : `set, but ${state}`;
+  // After the write, so a slot's automation is seen as it stands then.
+  const automation = slotAutomationDetails(
+    target,
+    results.flatMap((result) =>
+      "ok" in result && result.ok ? [result.index] : [],
+    ),
+  );
   const outcomes = sent.map((item, i) =>
-    outcomeFor(target, item, results[i] as WrapperResult, { sent, unsaved }),
+    outcomeFor(target, item, results[i] as WrapperResult, {
+      sent,
+      unsaved,
+      automation,
+    }),
   );
 
   for (const [i, item] of sent.entries()) {
@@ -329,14 +341,22 @@ function spelled(item: SentEntry | undefined): string {
  * @param write.sent - Every entry sent, to name the one that replaces this one
  * @param write.unsaved - What a param that was set says when the wrapper
  *   didn't save the plug-in's state
+ * @param write.automation - What a param that was set says of the slot
+ *   automation that may take its value back, by the plug-in's number
  * @returns The entry's outcome
  */
 function outcomeFor(
   target: LiveAPI,
   { entry, key, byId }: SentEntry,
   result: WrapperResult,
-  { sent, unsaved }: { sent: SentEntry[]; unsaved: string | undefined },
+  write: {
+    sent: SentEntry[];
+    unsaved: string | undefined;
+    automation: Map<number, string>;
+  },
 ): ParamOutcome {
+  const { sent, unsaved, automation } = write;
+
   if ("superseded" in result) {
     return supersededParam(
       key,
@@ -346,7 +366,7 @@ function outcomeFor(
   }
 
   if (result.ok) {
-    return landed(entry, result, unsaved);
+    return landed(entry, result, [unsaved, automation.get(result.index)]);
   }
 
   const reason = failureReason(target, result);
@@ -391,13 +411,14 @@ function failureReason(
  * @param result.name - The param's name
  * @param result.display - What the plug-in shows for the value
  * @param result.scale - What the wrapper multiplied a bare number by (kHz, s)
- * @param unsaved - What to say when the plug-in's state wasn't saved
+ * @param notes - What else to say of it: that the plug-in's state wasn't
+ *   saved, that slot automation may take the value back
  * @returns The outcome
  */
 function landed(
   entry: ParamEntry,
   result: { index: number; name: string; display?: string; scale?: number },
-  unsaved: string | undefined,
+  notes: Array<string | undefined>,
 ): ParamOutcome {
   const { index } = result;
   const name = result.name.trim();
@@ -410,7 +431,7 @@ function landed(
     : unitMoved(asked, shown);
   const detail = joinDetails([
     moved ? readBackDetail(["value"]) : undefined,
-    unsaved,
+    ...notes,
   ]);
   const reported: LandedParam | ParamValueResult =
     bare && detail == null

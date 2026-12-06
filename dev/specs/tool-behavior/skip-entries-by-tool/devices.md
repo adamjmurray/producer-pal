@@ -150,7 +150,19 @@ Part of [Skip entries, tool by tool](README.md).
   params. A wrapper from before this write existed says to create the hosted
   plug-in again. A wrapper with no plug-in loaded takes nothing: every entry is
   `ok: false` with the device's read `detail` as the reason (see read-device
-  below). A Max device that isn't a wrapper takes `params` as any device does.
+  below). A Max device that isn't a wrapper takes `params` as any device does. A
+  write goes to the plug-in, not the dial of an automation slot that drives the
+  param, so moving automation on the slot takes the value back. A landed entry
+  says so (and carries `value`) when a mapped slot drives that param, the first
+  one that qualifies:
+  `Slot 001 has arrangement automation, which takes the value back when it moves`
+  when the track follows the arrangement and the slot's parameter has automation
+  that isn't overridden, or, while the track plays from Session, where that
+  can't be read,
+  `Slot 001 drives this param: a playing clip's envelope on it takes the value back when it moves`.
+  A slot with no automation, an unmapped param, or slots that can't be read say
+  nothing. The slots are read once, after the write, and only when a param
+  landed.
 - **read-device on a hosted plug-in marks the params a slot drives.** Params
   that one of the wrapper's automation slots drives read with
   `slot: "Slot 002"`, and, with values, `automation` (`active` or `overridden`)

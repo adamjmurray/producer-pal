@@ -11,7 +11,11 @@ import {
   infoReply,
   type installWrapper,
 } from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
-import { type RegisteredMockObject } from "#src/test/mocks/mock-registry.ts";
+import {
+  type RegisteredMockObject,
+  registerMockObject,
+} from "#src/test/mocks/mock-registry.ts";
+import { livePath } from "#src/shared/live-api-path-builders.ts";
 import {
   type RegisteredDevice,
   registerCopyDevice,
@@ -66,6 +70,13 @@ export function registerTarget(
   slot = 1,
   values = [0, 0, 0],
 ): RegisteredDevice {
+  // Follows the arrangement, so the slots' automation can be read.
+  registerMockObject("track0", {
+    path: String(livePath.track(0)),
+    type: "Track",
+    properties: { playing_slot_index: -1 },
+  });
+
   return registerCopyDevice(id, {
     ...WRAPPER,
     slot,

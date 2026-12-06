@@ -733,6 +733,14 @@ together.
   track is duplicated) skips the line with a "try again" detail. Clearing a
   hosted target clears its slot's envelope, and does nothing when no slot drives
   the param. Slots are asked about once per call per wrapper.
+- **Writes**: `ppal-update-device` writes a hosted param to the plug-in, not
+  through the slot's dial, so a slot whose automation moves takes the value
+  back. Native params override their automation instead. After a write lands,
+  update-device reads the slots once and says so in the param's entry when a
+  mapped slot has arrangement automation that isn't overridden, or, while the
+  track plays from Session (where `automation_state` can't be read), when a slot
+  drives it at all. Writing through the dial would override the automation, as
+  `map` avoids doing.
 - **Reads**: `ppal-read-clip` names an envelope on a mapped slot by the
   plug-in's param, with `id` `t3/d0/h206` and `slot` "Slot 002"; an unmapped
   slot reads as any parameter. `ppal-read-device` adds `slot`, and with values
