@@ -176,7 +176,8 @@ If the AI then writes that name somewhere else, the changed version is what gets
 saved. Leave backslashes out of names you want Producer Pal to work with.
 
 File paths aren't affected in practice. A Windows sample path reads back with
-forward slashes (`C:/Users/...`), which Live accepts.
+forward slashes (`C:/Users/...`), and one on a network share as
+`\\server\share\...`. Live accepts both.
 
 ---
 
