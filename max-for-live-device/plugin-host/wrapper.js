@@ -81,6 +81,8 @@ function request(id, json) {
     reply(id, { success: false, error: String(error?.message ?? error) });
   } finally {
     if (!deferred) busy--;
+    // Even when it threw: the search puts the param back either way.
+    if (req.op === "find") echoesQuietUntil = Date.now() + CHANGE_MAX_MS;
   }
 }
 
@@ -145,6 +147,11 @@ function isRead(req, result) {
 const WRITE_OPS = new Set(["set", "write", "raw"]);
 const CHANGE_INTERVAL_MS = 5;
 const CHANGE_MAX_MS = 250;
+
+// find replies at once, but the plug-in can echo its sweep after that. For
+// CHANGE_MAX_MS, pval takes those echoes as the request's own: as an edit, one
+// would save the plug-in's defaults over a stored state it hasn't taken.
+let echoesQuietUntil = 0;
 
 function changeThenFinish(id, result, before, req) {
   const started = Date.now();
@@ -240,7 +247,7 @@ function pval(index, value, ...display) {
   if (BAKED) noteFollow(Number(index), Number(value));
 
   // Our own writes echo back synchronously while busy is up.
-  if (busy > 0) return;
+  if (busy > 0 || Date.now() < echoesQuietUntil) return;
   // MIDI from Live (All Notes Off on start and stop) lands on the stand-ins.
   if (isStandIn(index)) return;
   if (slotOfIndex.has(Number(index))) {

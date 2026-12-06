@@ -347,7 +347,9 @@ The param is sampled once however many values are asked. A number past every
 value the param shows comes back flagged `outside`, with what the param shows at
 0 and 1 (`low`, `high`). The search is short (well under half a second for a
 param) and leaves a playing slot's automation alone, but the plug-in does sweep
-the param while it runs.
+the param while it runs. A plug-in can echo the sweep after the reply, so for
+250 ms after a find, echoes aren't counted as window edits or slot writes: as an
+edit, one would save the plug-in's defaults over a stored state it hasn't taken.
 
 ### Naming the plug-in
 
