@@ -212,19 +212,24 @@ Part of [Skip entries, tool by tool](README.md).
   AU, else VST2, whoever made the others. Native and hosted loads answer the
   same. Two plug-ins of the name in that best format are refused as ambiguous,
   listing each path to pass instead. A bare name that nothing matches as spelled
-  (exactly, or natively as part of a name) is matched again ignoring spaces, so
-  `Valhalla Supermassive` loads `ValhallaSupermassive` and `DrumRack` loads
-  `Drum Rack`. That second pass takes whole names only, covers every kind of
-  device on a native load (plug-ins but not their presets), and never outranks a
-  name that matched as spelled, nor a hosted VST that Live lists under the typed
-  spelling but hasn't scanned yet. It runs wherever a hosted plug-in is named,
-  so loading one into an existing wrapper answers the same. Running out of time
-  in it is the usual out-of-time error, never a not-found. Names that differ
-  only by spaces are each loaded by their own spelling; a spelling that is
-  neither is refused, listing them (natively as an ambiguous `deviceName` with
-  each path; hosted as `No plug-in named "<name>". Similar plug-ins: <names>`).
-  A path spelling is never matched this way; a hosted one's refusal still offers
-  the name as similar. A path's vendor folder names one maker when it matches
+  is matched again ignoring spaces, so `Valhalla Supermassive` loads
+  `ValhallaSupermassive` and `DrumRack` loads `Drum Rack`. That second pass
+  takes whole names only, covers every kind of device on a native load (plug-ins
+  but not their presets), and never outranks a name that matched as spelled, nor
+  a hosted VST that Live lists under the typed spelling but hasn't scanned yet.
+  It runs wherever a hosted plug-in is named, so loading one into an existing
+  wrapper answers the same. Running out of time in it is the usual out-of-time
+  error, never a not-found. Names that differ only by spaces are each loaded by
+  their own spelling; a spelling that is neither is refused, listing them
+  (natively as an ambiguous `deviceName` with each path; hosted as
+  `No plug-in named "<name>". Similar plug-ins: <names>`). A native name that is
+  only part of another device's name (`Diva` in `PPal Diva`) loads nothing: the
+  refusal is the usual not-found, then
+  `. Similar names, none loaded; pass one as deviceName:` and up to five such
+  devices as paths, shortest first, each plug-in once in its best format. The
+  match ignores case, spaces and a `.amxd`, `.adg` or `.adv` suffix. A path
+  spelling is never matched this way; a hosted one's refusal still offers the
+  name as similar. A path's vendor folder names one maker when it matches
   loosely: case aside, one is the other followed by a non-alphanumeric boundary
   (`Acme` and `Acme Audio`, `u-he` and `u-he.com`; not `Acme` and `Acmetone`). A
   name spelled `Plug-Ins/<format>/<vendor>/<name>` (VST2 has no vendor folder:

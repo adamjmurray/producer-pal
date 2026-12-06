@@ -197,7 +197,7 @@ export function presetScopeForDevice(
   item: BrowserItem | null,
 ): PresetScope {
   // The checks know devices by their own names, not by how the call spelled
-  // one ("Instruments/Operator", "Operat").
+  // one ("Instruments/Operator").
   if (item != null) {
     return {
       type: item.type,
