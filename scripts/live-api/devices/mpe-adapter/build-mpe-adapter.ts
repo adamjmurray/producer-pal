@@ -22,7 +22,7 @@ import {
 
 const dir = join(
   import.meta.dirname,
-  "../../../max-for-live-device/mpe-adapter",
+  "../../../../max-for-live-device/mpe-adapter",
 );
 const built = buildMpeAdapterDevice(
   readFileSync(join(dir, "adapter.js"), "utf8"),

@@ -1,0 +1,148 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+// Listener DSP. Passes audio through and adds each sample into running sums.
+// When `snap` changes it copies the sums into the `stats` buffer and starts
+// over in the same sample, so no sample is lost or counted twice.
+//
+// stats layout: 0 n, 1 LL, 2 RR, 3 LR, 4 peak, 5-7 low (<150 Hz) LL RR LR,
+// 8-14 mid-channel power in sub bass lmid mid pres bril air,
+// 15-20 mid/side power: lo M S, mid M S, hi M S, 21 clipped samples,
+// 22 sample rate.
+
+// Filter state lives in Data, one row per biquad: a History inside a gen
+// function is shared by every call to it, so it can't hold per-filter state.
+// Each 4th-order Butterworth filter is two rows.
+bq(x, i, co, st) {
+	x1 = peek(st, i, 0);
+	x2 = peek(st, i, 1);
+	y1 = peek(st, i, 2);
+	y2 = peek(st, i, 3);
+	y = peek(co, i, 0) * x + peek(co, i, 1) * x1 + peek(co, i, 2) * x2
+		- peek(co, i, 3) * y1 - peek(co, i, 4) * y2;
+	poke(st, x1, i, 1);
+	poke(st, x, i, 0);
+	poke(st, y1, i, 3);
+	poke(st, y, i, 2);
+	return y;
+}
+
+f4(x, i, co, st) {
+	return bq(bq(x, i, co, st), i + 1, co, st);
+}
+
+// hp: 0 = low-pass, 1 = high-pass.
+setbq(i, hp, fc, q, co) {
+	w = twopi * fc / samplerate;
+	cw = cos(w);
+	alpha = sin(w) / (2 * q);
+	a0 = 1 + alpha;
+	b0 = hp ? (1 + cw) / 2 / a0 : (1 - cw) / 2 / a0;
+	b1 = hp ? -(1 + cw) / a0 : (1 - cw) / a0;
+	poke(co, b0, i, 0);
+	poke(co, b1, i, 1);
+	poke(co, b0, i, 2);
+	poke(co, -2 * cw / a0, i, 3);
+	poke(co, (1 - alpha) / a0, i, 4);
+	return 0;
+}
+
+set4(i, hp, fc, co) {
+	a = setbq(i, hp, fc, 0.5412, co);
+	b = setbq(i + 1, hp, fc, 1.3066, co);
+	return a + b;
+}
+
+Data co(48, 5);
+Data st(48, 4);
+History inited(0);
+
+Param snap(0);
+Buffer stats("ppal-listener-unbound");
+History lastsnap(0);
+History n(0), ll(0), rr(0), lr(0), pk(0), lll(0), lrr(0), llr(0);
+History e1(0), e2(0), e3(0), e4(0), e5(0), e6(0), e7(0);
+History mlo(0), slo(0), mmid(0), smid(0), mhi(0), shi(0), clip(0);
+
+// gen~ drops a statement whose result goes unused, pokes and all: `z` keeps
+// the coefficient setup alive by feeding `inited`.
+if (inited != samplerate) {
+	z = set4(0, 0, 150, co) + set4(2, 0, 150, co);
+	z = z + set4(4, 1, 20, co) + set4(6, 0, 60, co);
+	z = z + set4(8, 1, 60, co) + set4(10, 0, 250, co);
+	z = z + set4(12, 1, 250, co) + set4(14, 0, 500, co);
+	z = z + set4(16, 1, 500, co) + set4(18, 0, 2000, co);
+	z = z + set4(20, 1, 2000, co) + set4(22, 0, 4000, co);
+	z = z + set4(24, 1, 4000, co) + set4(26, 0, 6000, co);
+	z = z + set4(28, 1, 6000, co) + set4(30, 0, 20000, co);
+	z = z + set4(32, 0, 150, co) + set4(34, 0, 150, co);
+	z = z + set4(36, 1, 150, co) + set4(38, 0, 5000, co);
+	z = z + set4(40, 1, 150, co) + set4(42, 0, 5000, co);
+	z = z + set4(44, 1, 5000, co) + set4(46, 1, 5000, co);
+	inited = samplerate + z * 0;
+}
+
+l = in1;
+r = in2;
+out1 = l;
+out2 = r;
+
+if (snap != lastsnap) {
+	poke(stats, n, 0); poke(stats, ll, 1); poke(stats, rr, 2); poke(stats, lr, 3);
+	poke(stats, pk, 4); poke(stats, lll, 5); poke(stats, lrr, 6); poke(stats, llr, 7);
+	poke(stats, e1, 8); poke(stats, e2, 9); poke(stats, e3, 10); poke(stats, e4, 11);
+	poke(stats, e5, 12); poke(stats, e6, 13); poke(stats, e7, 14);
+	poke(stats, mlo, 15); poke(stats, slo, 16); poke(stats, mmid, 17);
+	poke(stats, smid, 18); poke(stats, mhi, 19); poke(stats, shi, 20);
+	poke(stats, clip, 21);
+	poke(stats, samplerate, 22);
+	n = 0; ll = 0; rr = 0; lr = 0; pk = 0; lll = 0; lrr = 0; llr = 0;
+	e1 = 0; e2 = 0; e3 = 0; e4 = 0; e5 = 0; e6 = 0; e7 = 0;
+	mlo = 0; slo = 0; mmid = 0; smid = 0; mhi = 0; shi = 0; clip = 0;
+	lastsnap = snap;
+}
+
+m = (l + r) * 0.5;
+s = (l - r) * 0.5;
+lowl = f4(l, 0, co, st);
+lowr = f4(r, 2, co, st);
+
+n = n + 1;
+ll = ll + l * l;
+rr = rr + r * r;
+lr = lr + l * r;
+pk = max(pk, max(abs(l), abs(r)));
+clip = clip + (abs(l) >= 0.999) + (abs(r) >= 0.999);
+lll = lll + lowl * lowl;
+lrr = lrr + lowr * lowr;
+llr = llr + lowl * lowr;
+
+v1 = f4(f4(m, 4, co, st), 6, co, st);
+v2 = f4(f4(m, 8, co, st), 10, co, st);
+v3 = f4(f4(m, 12, co, st), 14, co, st);
+v4 = f4(f4(m, 16, co, st), 18, co, st);
+v5 = f4(f4(m, 20, co, st), 22, co, st);
+v6 = f4(f4(m, 24, co, st), 26, co, st);
+v7 = f4(f4(m, 28, co, st), 30, co, st);
+e1 = e1 + v1 * v1;
+e2 = e2 + v2 * v2;
+e3 = e3 + v3 * v3;
+e4 = e4 + v4 * v4;
+e5 = e5 + v5 * v5;
+e6 = e6 + v6 * v6;
+e7 = e7 + v7 * v7;
+
+ml = f4(m, 32, co, st);
+sl = f4(s, 34, co, st);
+mm = f4(f4(m, 36, co, st), 38, co, st);
+sm = f4(f4(s, 40, co, st), 42, co, st);
+mh = f4(m, 44, co, st);
+sh = f4(s, 46, co, st);
+mlo = mlo + ml * ml;
+slo = slo + sl * sl;
+mmid = mmid + mm * mm;
+smid = smid + sm * sm;
+mhi = mhi + mh * mh;
+shi = shi + sh * sh;

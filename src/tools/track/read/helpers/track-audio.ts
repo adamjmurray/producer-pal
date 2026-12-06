@@ -1,0 +1,209 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+import {
+  askListener,
+  type AudioMetrics,
+  type BarRange,
+  barsHeard,
+  findListenerReading,
+  LISTENER_BANDS,
+  type ListenerReading,
+  parseBarRange,
+} from "./listener-reading.ts";
+import { type ReadTrackArgs } from "./read-track-targets.ts";
+import { compareToReference } from "./track-audio-reference.ts";
+
+const ADD_LISTENER =
+  'No listener on this track. Add one with ppal-create-device deviceName="PPal Listener", then play the bars to measure.';
+
+const NOTHING_MEASURED =
+  "Listener has measured nothing yet. Play the bars to measure (it records whenever the transport runs), then read again.";
+
+/**
+ * The `audio` field of a track read: measurements from the PPal Listener on
+ * the track, when the call asks for them.
+ * @param track - The track read
+ * @param args - The read's params
+ * @returns `{ audio }`, or nothing when the call didn't ask
+ */
+export function readTrackAudio(
+  track: LiveAPI,
+  args: ReadTrackArgs,
+): { audio?: string } {
+  // Debug builds only: the listener is a work-in-progress (ENABLE_LISTENER).
+  if (
+    process.env.ENABLE_LISTENER !== "true" ||
+    args.include?.includes("audio") !== true ||
+    !track.exists()
+  ) {
+    return {};
+  }
+
+  return { audio: audioReport(track, args) };
+}
+
+function audioReport(track: LiveAPI, args: ReadTrackArgs): string {
+  const bad = badRange(args);
+
+  if (bad != null) {
+    return bad;
+  }
+
+  const listener = findListenerReading(
+    track.getChildren("devices"),
+    parseBarRange(args.audioRange),
+  );
+
+  if (listener == null) {
+    return ADD_LISTENER;
+  }
+
+  const mine = listener.reading;
+
+  if (mine.allBars === "") {
+    return NOTHING_MEASURED;
+  }
+
+  if (mine.metrics == null) {
+    return `${barsHeard(mine)}. Play them, then read again.`;
+  }
+
+  const lines = [describe(mine, mine.metrics)];
+
+  if (args.audioCompare != null) {
+    const range = parseBarRange(args.audioCompare) as BarRange;
+    const other = askListener(listener.id, range) ?? unmeasured(range);
+
+    if (other.metrics == null) {
+      lines.push(`${barsHeard(other)}. Play them, then read again.`);
+    } else {
+      lines.push(
+        describe(other, other.metrics),
+        `${span(mine)} → ${span(other)} (each change shown as first value → second value): ${diff(mine.metrics, other.metrics)}`,
+      );
+    }
+  }
+
+  if (args.audioReference != null) {
+    lines.push(
+      compareToReference(
+        track.id,
+        mine.metrics,
+        mine.range,
+        args.audioReference,
+        args.audioReferenceRange,
+      ),
+    );
+  }
+
+  return lines.join("\n");
+}
+
+// Every range param that is set must parse, or nothing is read.
+function badRange(args: ReadTrackArgs): string | undefined {
+  const ranges = {
+    audioRange: args.audioRange,
+    audioCompare: args.audioCompare,
+    audioReferenceRange: args.audioReferenceRange,
+  };
+
+  for (const [name, text] of Object.entries(ranges)) {
+    if (text != null && parseBarRange(text) == null) {
+      return `${name} "${text}" is not a bar range. Use "5" or "1-8" (bars start at 1).`;
+    }
+  }
+
+  return undefined;
+}
+
+function unmeasured(range: BarRange): ListenerReading {
+  return { range, measuredBars: "", allBars: "" };
+}
+
+function span({ range: [from, to] }: ListenerReading): string {
+  return from === to ? `bar ${from}` : `bars ${from}-${to}`;
+}
+
+function describe(reading: ListenerReading, m: AudioMetrics): string {
+  const sideMid = Object.entries(m.width)
+    .map(([band, db]) => `${band} ${db ?? "mono"}`)
+    .join(" ");
+  const dbfs = LISTENER_BANDS.map(
+    (band) => `${band} ${Math.round(m.absBands[band])}`,
+  ).join(" ");
+  const flags = flagsOf(m).join(",") || "none";
+
+  return [
+    `${barsHeard(reading)}: pk ${m.peak} rms ${m.rms} cr ${m.crest}`,
+    `corr ${m.corr} low ${m.lowCorr}`,
+    `S/M ${sideMid}`,
+    `dBFS ${dbfs}`,
+    `tilt ${m.tilt}`,
+    `flags ${flags}`,
+  ].join(" | ");
+}
+
+function flagsOf(m: AudioMetrics): string[] {
+  if (m.rms < -70) {
+    return ["silent"];
+  }
+
+  const flags: string[] = [];
+
+  if (m.clipped > 0 || m.peak >= -0.1) {
+    flags.push("clipping");
+  }
+
+  if (m.lowCorr < 0) {
+    flags.push("low_end_out_of_phase");
+  } else if (m.lowCorr < 0.5) {
+    flags.push("low_end_wide");
+  }
+
+  if (m.crest < 6) {
+    flags.push("overcompressed");
+  }
+
+  return flags;
+}
+
+function diff(a: AudioMetrics, b: AudioMetrics): string {
+  const out: string[] = [];
+
+  const add = (
+    label: string,
+    x: number | null,
+    y: number | null,
+    limit = 1.5,
+  ): void => {
+    if (x != null && y != null && Math.abs(y - x) >= limit) {
+      out.push(`${label} ${x}→${y}`);
+    }
+  };
+
+  add("peak", a.peak, b.peak, 1);
+  add("rms", a.rms, b.rms, 1);
+  add("crest", a.crest, b.crest);
+  add("corr", a.corr, b.corr, 0.1);
+  add("low corr", a.lowCorr, b.lowCorr, 0.1);
+
+  for (const band of ["lo", "mid", "hi"] as const) {
+    add(`S/M ${band}`, a.width[band], b.width[band]);
+  }
+
+  for (const band of LISTENER_BANDS) {
+    add(
+      `${band} dBFS`,
+      Math.round(a.absBands[band]),
+      Math.round(b.absBands[band]),
+    );
+    add(`${band} rel`, Math.round(a.bands[band]), Math.round(b.bands[band]));
+  }
+
+  add("tilt", a.tilt, b.tilt, 0.5);
+
+  return out.join(", ") || "no change above thresholds";
+}

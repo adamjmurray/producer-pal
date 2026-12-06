@@ -44,6 +44,7 @@ const envVarReplacements = {
   "process.env.ENABLE_WARP_MARKERS": JSON.stringify(
     process.env.ENABLE_WARP_MARKERS,
   ),
+  "process.env.ENABLE_LISTENER": JSON.stringify(process.env.ENABLE_LISTENER),
   "process.env.ENABLE_REMOTE_CORS": JSON.stringify(
     process.env.ENABLE_REMOTE_CORS,
   ),

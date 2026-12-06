@@ -1,0 +1,282 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+import { describe, expect, it } from "vitest";
+import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
+import { readOneTrack } from "../../../read-track.ts";
+import { type ListenerBand } from "../../../helpers/listener-reading.ts";
+import { BANDS, listenerOf, setupListenerTracks } from "./listener-fixtures.ts";
+
+const MAIN = String(livePath.masterTrack());
+const REF = String(livePath.track(3));
+
+// The mix is the main track; the reference is t3.
+function compare(args: Record<string, unknown> = {}): string[] {
+  const audio = readOneTrack({
+    path: "mt",
+    include: ["audio"],
+    audioReference: "t3",
+    ...args,
+  }).audio;
+
+  return String(audio).split("\n").slice(1);
+}
+
+function louderBy(
+  db: number,
+  band?: ListenerBand,
+): Record<ListenerBand, number> {
+  return Object.fromEntries(
+    Object.entries(BANDS).map(([name, value]) => [
+      name,
+      value + db + (name === band ? 3 : 0),
+    ]),
+  ) as Record<ListenerBand, number>;
+}
+
+describe("readOneTrack include audio with audioReference", () => {
+  it("says no band differs when the mix matches the reference, level aside", () => {
+    setupListenerTracks([
+      { path: MAIN, id: "main", listener: listenerOf() },
+      {
+        path: REF,
+        id: "ref",
+        listener: listenerOf({ rms: -12, absBands: louderBy(6) }),
+      },
+    ]);
+
+    expect(compare()).toStrictEqual([
+      "vs reference t3 bars 1-4 (7.3 s): rms -18 vs -12, peak -3 vs -3, crest 15 vs 15.",
+      "Bands vs reference (level-matched): no band differs by 1.5 dB or more.",
+    ]);
+  });
+
+  it("names the band that differs and the tracks behind it, after their faders", () => {
+    setupListenerTracks([
+      {
+        path: MAIN,
+        id: "main",
+        listener: listenerOf({ absBands: louderBy(0, "lmid") }),
+      },
+      {
+        path: String(livePath.track(0)),
+        id: "keys",
+        name: "Keys",
+        listener: listenerOf(),
+      },
+      {
+        path: String(livePath.track(1)),
+        id: "drums",
+        name: "Drums",
+        volume: 4.8,
+        listener: listenerOf(),
+      },
+      {
+        path: String(livePath.track(2)),
+        id: "muted",
+        mute: true,
+        listener: listenerOf({ absBands: louderBy(20) }),
+      },
+      {
+        path: REF,
+        id: "ref",
+        listener: listenerOf({ absBands: louderBy(-6) }),
+      },
+      {
+        path: String(livePath.returnTrack(0)),
+        id: "verb",
+        name: "Verb",
+        volume: "-inf",
+        listener: listenerOf(),
+      },
+    ]);
+
+    expect(compare()[1]).toBe(
+      "250-500 Hz: +3 dB vs reference (level-matched). Biggest contributors in the mix: Drums 75%, Keys 25%, Verb 0%.",
+    );
+  });
+
+  it("signs a band that is quieter than the reference", () => {
+    setupListenerTracks([
+      { path: MAIN, id: "main", listener: listenerOf() },
+      {
+        path: REF,
+        id: "ref",
+        listener: listenerOf({ absBands: louderBy(0, "pres") }),
+      },
+    ]);
+
+    expect(compare()[1]).toMatch(/^2-4 kHz: -3 dB vs reference/);
+  });
+
+  it("skips a track with no listener, or none of the bars measured", () => {
+    setupListenerTracks([
+      {
+        path: MAIN,
+        id: "main",
+        listener: listenerOf({ absBands: louderBy(0, "mid") }),
+      },
+      { path: String(livePath.track(0)), id: "bare", name: "Bare" },
+      {
+        path: String(livePath.track(1)),
+        id: "late",
+        name: "Late",
+        listener: (request) => ({
+          success: true,
+          listener: true,
+          range: [request.from, request.to],
+          measuredBars: "",
+          allBars: "9",
+        }),
+      },
+      {
+        path: String(livePath.track(2)),
+        id: "pad",
+        name: "Pad",
+        listener: listenerOf(),
+      },
+      { path: REF, id: "ref", listener: listenerOf() },
+    ]);
+
+    expect(compare()[1]).toBe(
+      "500 Hz-2 kHz: +3 dB vs reference (level-matched). Biggest contributors in the mix: Pad 100%.",
+    );
+  });
+
+  it("names at most three contributors", () => {
+    const tracks = [0, 1, 2, 4].map((index) => ({
+      path: String(livePath.track(index)),
+      id: `t${index}`,
+      name: `T${index}`,
+      listener: listenerOf(),
+    }));
+
+    setupListenerTracks([
+      {
+        path: MAIN,
+        id: "main",
+        listener: listenerOf({ absBands: louderBy(0, "air") }),
+      },
+      { path: REF, id: "ref", listener: listenerOf() },
+      ...tracks,
+    ]);
+
+    expect(compare()[1]).toBe(
+      "6-20 kHz: +3 dB vs reference (level-matched). Biggest contributors in the mix: T0 25%, T1 25%, T2 25%.",
+    );
+  });
+
+  it("leaves the mix itself out of the contributors", () => {
+    setupListenerTracks([
+      {
+        path: String(livePath.track(0)),
+        id: "bus",
+        name: "Bus",
+        listener: listenerOf({ absBands: louderBy(0, "bass") }),
+      },
+      {
+        path: String(livePath.track(1)),
+        id: "bass",
+        name: "Bass",
+        listener: listenerOf(),
+      },
+      { path: REF, id: "ref", listener: listenerOf() },
+    ]);
+
+    const audio = readOneTrack({
+      path: "t0",
+      include: ["audio"],
+      audioReference: "t3",
+    }).audio;
+
+    expect(String(audio).split("\n")[2]).toBe(
+      "60-250 Hz: +3 dB vs reference (level-matched). Biggest contributors in the mix: Bass 100%.",
+    );
+  });
+
+  it("says so when no other track has a listener", () => {
+    setupListenerTracks([
+      {
+        path: MAIN,
+        id: "main",
+        listener: listenerOf({ absBands: louderBy(0, "sub") }),
+      },
+      { path: REF, id: "ref", listener: listenerOf() },
+    ]);
+
+    expect(compare()[1]).toBe(
+      "20-60 Hz: +3 dB vs reference (level-matched). No other track has a listener to say which tracks.",
+    );
+  });
+
+  it("reads the reference's own bars when audioReferenceRange names them", () => {
+    const heard = setupListenerTracks([
+      { path: MAIN, id: "main", listener: listenerOf() },
+      { path: REF, id: "ref", listener: listenerOf() },
+    ]);
+
+    expect(
+      compare({ audioRange: "1-4", audioReferenceRange: "9-12" })[0],
+    ).toMatch(/^vs reference t3 bars 9-12 \(7\.3 s\): /);
+    expect(heard.at(-1)).toStrictEqual(
+      expect.objectContaining({ deviceId: "ref-listener", from: 9, to: 12 }),
+    );
+  });
+
+  it("adds the reference after a second range when the call names both", () => {
+    setupListenerTracks([
+      { path: MAIN, id: "main", listener: listenerOf() },
+      { path: REF, id: "ref", listener: listenerOf() },
+    ]);
+
+    const lines = compare({ audioRange: "1-2", audioCompare: "3-4" });
+
+    expect(lines.map((line) => line.split(" ")[0])).toStrictEqual([
+      "bars",
+      "bars",
+      "vs",
+      "Bands",
+    ]);
+  });
+
+  it("says when the reference has no listener", () => {
+    setupListenerTracks([
+      { path: MAIN, id: "main", listener: listenerOf() },
+      { path: REF, id: "ref" },
+    ]);
+
+    expect(compare()).toStrictEqual([
+      "No listener on reference t3. Add one there, then play the reference.",
+    ]);
+  });
+
+  it("says when the reference measured nothing in its bars", () => {
+    setupListenerTracks([
+      { path: MAIN, id: "main", listener: listenerOf() },
+      {
+        path: REF,
+        id: "ref",
+        listener: () => ({
+          success: true,
+          listener: true,
+          range: [1, 4],
+          allBars: "",
+        }),
+      },
+    ]);
+
+    expect(compare()).toStrictEqual([
+      "Reference bars 1-4: nothing measured. Play them, then read again.",
+    ]);
+  });
+
+  it("explains a reference path that names no track", () => {
+    setupListenerTracks([{ path: MAIN, id: "main", listener: listenerOf() }]);
+    registerMockObject("0", { path: livePath.track(9) });
+
+    expect(compare({ audioReference: "t9" })[0]).toMatch(/audioReference/);
+  });
+});

@@ -1,0 +1,278 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { readOneTrack } from "../../../read-track.ts";
+import {
+  BANDS,
+  listenerOf,
+  reading,
+  setupListenerTracks,
+} from "./listener-fixtures.ts";
+
+const T0 = String(livePath.track(0));
+
+const LINE =
+  "bars 1-4 (7.3 s): pk -3 rms -18 cr 15 | corr 0.8 low 1 | S/M lo -20 mid -10 hi -8 | dBFS sub -30 bass -24 lmid -26 mid -27 pres -30 bril -33 air -36 | tilt -3 | flags none";
+
+function audioOf(args: Record<string, unknown> = {}): unknown {
+  return readOneTrack({ trackIndex: 0, include: ["audio"], ...args }).audio;
+}
+
+describe("readOneTrack include audio", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("reads every measured bar by default, in one request", () => {
+    const heard = setupListenerTracks([
+      { path: T0, id: "t0", listener: listenerOf() },
+    ]);
+
+    expect(audioOf()).toBe(LINE);
+    expect(heard).toStrictEqual([
+      { deviceId: "t0-listener", op: "listener_read" },
+    ]);
+  });
+
+  it("reads the bars audioRange names", () => {
+    const heard = setupListenerTracks([
+      { path: T0, id: "t0", listener: listenerOf() },
+    ]);
+
+    expect(audioOf({ audioRange: "3" })).toMatch(/^bar 3 \(7\.3 s\): pk -3 /);
+    expect(heard[0]).toStrictEqual(expect.objectContaining({ from: 3, to: 3 }));
+  });
+
+  it("asks a Max effect that isn't a listener, and moves on when it stays silent", () => {
+    const heard = setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: listenerOf(),
+        otherMaxEffect: true,
+        nativeDevice: true,
+      },
+    ]);
+
+    expect(audioOf()).toBe(LINE);
+    expect(heard.map((request) => request.deviceId)).toStrictEqual([
+      "t0-other",
+      "t0-listener",
+    ]);
+  });
+
+  it("says how to add a listener when the track has none", () => {
+    setupListenerTracks([{ path: T0, id: "t0", otherMaxEffect: true }]);
+
+    expect(audioOf()).toBe(
+      'No listener on this track. Add one with ppal-create-device deviceName="PPal Listener", then play the bars to measure.',
+    );
+  });
+
+  it("says to play the track when the listener has measured nothing", () => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: () => ({
+          success: true,
+          listener: true,
+          range: [1, 1],
+          measuredBars: "",
+          allBars: "",
+        }),
+      },
+    ]);
+
+    expect(audioOf()).toMatch(/^Listener has measured nothing yet\. Play/);
+  });
+
+  it("names the bars it has numbers for when they don't cover the range", () => {
+    setupListenerTracks([
+      { path: T0, id: "t0", listener: listenerOf({ measuredBars: "1-2" }) },
+    ]);
+
+    expect(audioOf({ audioRange: "1-8" })).toMatch(
+      /^bars 1-8 \(measured 1-2, 7\.3 s\): /,
+    );
+  });
+
+  it("says nothing was measured in a range with no measured bars", () => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: (request) => ({
+          success: true,
+          listener: true,
+          range: [request.from, request.to],
+          measuredBars: "",
+          allBars: "1-2",
+        }),
+      },
+    ]);
+
+    expect(audioOf({ audioRange: "5-6" })).toBe(
+      "bars 5-6: nothing measured (measured: 1-2). Play them, then read again.",
+    );
+  });
+
+  it("calls a band with no side signal mono", () => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: listenerOf({ width: { lo: null, mid: -10, hi: null } }),
+      },
+    ]);
+
+    expect(audioOf()).toContain("| S/M lo mono mid -10 hi mono |");
+  });
+
+  it.each([
+    ["silent", { rms: -80 }, "silent"],
+    ["clipping on clipped samples", { clipped: 3 }, "clipping"],
+    ["clipping at full scale", { peak: 0 }, "clipping"],
+    ["out-of-phase low end", { lowCorr: -0.2 }, "low_end_out_of_phase"],
+    ["wide low end", { lowCorr: 0.3 }, "low_end_wide"],
+    ["overcompression", { crest: 5 }, "overcompressed"],
+  ])("flags %s", (_label, overrides, flag) => {
+    setupListenerTracks([
+      { path: T0, id: "t0", listener: listenerOf(overrides) },
+    ]);
+
+    expect(audioOf()).toMatch(new RegExp(`flags ${flag}$`));
+  });
+
+  it("adds a second range and what changed from the first", () => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: (request) =>
+          reading(
+            [Number(request.from), Number(request.to)],
+            request.from === 5
+              ? {
+                  rms: -14,
+                  crest: 12,
+                  width: { lo: -20, mid: -6, hi: -8 },
+                  absBands: { ...BANDS, lmid: -22.4 },
+                  tilt: -2,
+                }
+              : {},
+          ),
+      },
+    ]);
+
+    expect(
+      String(audioOf({ audioRange: "1-4", audioCompare: "5-8" })).split("\n"),
+    ).toStrictEqual([
+      LINE,
+      expect.stringMatching(/^bars 5-8 \(7\.3 s\): pk -3 rms -14 cr 12 /),
+      "bars 1-4 → bars 5-8 (each change shown as first value → second value): rms -18→-14, crest 15→12, S/M mid -10→-6, lmid dBFS -26→-22, tilt -3→-2",
+    ]);
+  });
+
+  it("says when a second range changed nothing worth naming", () => {
+    setupListenerTracks([{ path: T0, id: "t0", listener: listenerOf() }]);
+
+    expect(String(audioOf({ audioCompare: "1-4" })).split("\n")[2]).toBe(
+      "bars 1-4 → bars 1-4 (each change shown as first value → second value): no change above thresholds",
+    );
+  });
+
+  it("leaves the change line out when the second range has nothing", () => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: (request) =>
+          request.from === 9
+            ? { success: true, listener: true, range: [9, 9], allBars: "1" }
+            : listenerOf()(request),
+      },
+    ]);
+
+    expect(String(audioOf({ audioCompare: "9" })).split("\n")).toStrictEqual([
+      LINE,
+      "bar 9: nothing measured (measured: 1). Play them, then read again.",
+    ]);
+  });
+
+  it.each([
+    ["audioRange", "soon"],
+    ["audioCompare", "8-3"],
+    ["audioReferenceRange", "0"],
+  ])("refuses %s %s, which is not a bar range", (name, text) => {
+    const heard = setupListenerTracks([
+      { path: T0, id: "t0", listener: listenerOf() },
+    ]);
+
+    expect(audioOf({ [name]: text })).toBe(
+      `${name} "${text}" is not a bar range. Use "5" or "1-8" (bars start at 1).`,
+    );
+    expect(heard).toStrictEqual([]);
+  });
+
+  it("says nothing was measured when the listener stops answering", () => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: (request) =>
+          request.from === 9 ? null : listenerOf()(request),
+      },
+    ]);
+
+    expect(String(audioOf({ audioCompare: "9" })).split("\n")).toStrictEqual([
+      LINE,
+      "bar 9: nothing measured. Play them, then read again.",
+    ]);
+  });
+
+  it("compares with nothing when its own bars have nothing measured", () => {
+    const heard = setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: (request) => ({
+          success: true,
+          listener: true,
+          range: [request.from, request.to],
+          measuredBars: "",
+          allBars: "1",
+        }),
+      },
+    ]);
+
+    expect(audioOf({ audioRange: "5", audioCompare: "1" })).toBe(
+      "bar 5: nothing measured (measured: 1). Play them, then read again.",
+    );
+    expect(heard).toHaveLength(1);
+  });
+
+  it("reads nothing unless the call asks for audio", () => {
+    const heard = setupListenerTracks([
+      { path: T0, id: "t0", listener: listenerOf() },
+    ]);
+
+    expect(readOneTrack({ trackIndex: 0 })).not.toHaveProperty("audio");
+    expect(heard).toStrictEqual([]);
+  });
+
+  it("reads nothing in a build without the listener", () => {
+    vi.stubEnv("ENABLE_LISTENER", undefined);
+
+    const heard = setupListenerTracks([
+      { path: T0, id: "t0", listener: listenerOf() },
+    ]);
+
+    expect(audioOf()).toBeUndefined();
+    expect(heard).toStrictEqual([]);
+  });
+});

@@ -38,6 +38,7 @@ ships:
 ```bash
 ENABLE_CODE_EXEC=true npm run build:debug      # the `code` param
 ENABLE_WARP_MARKERS=true npm run build:debug   # warp markers (work in progress)
+ENABLE_LISTENER=true npm run build:debug       # listener device reads (work in progress)
 ENABLE_GEN_UI=true npm run build:debug         # experimental generative UI
 ```
 
@@ -48,11 +49,12 @@ widget panel at `/chat?view=gen` (hidden; no menu links to it).
 `ENABLE_WARP_MARKERS=true` exposes the work-in-progress warp-marker surface —
 `warpMarkers` in `ppal-read-clip`'s `warp` include, and the `warpOp` /
 `warpBeatTime` / `warpSampleTime` / `warpDistance` params on `ppal-update-clip`.
-Release builds omit both entirely. Chat UI development (`npm run ui:dev`) works
-against any build: the MCP server reflects CORS for localhost origins by
-default, so a browser page on another local port can reach it. For a
-non-localhost browser origin (a remote inspector, or over the LAN with **Remote
-Control** on), build with
+`ENABLE_LISTENER=true` adds `ppal-read-track`'s `audio` include and its `audio*`
+params (see `dev/live-api/listener.md`). Release builds omit all of these. Chat
+UI development (`npm run ui:dev`) works against any build: the MCP server
+reflects CORS for localhost origins by default, so a browser page on another
+local port can reach it. For a non-localhost browser origin (a remote inspector,
+or over the LAN with **Remote Control** on), build with
 `ALLOW_DEV_BUILD_FLAGS=true ENABLE_REMOTE_CORS=true npm run build`. A plain
 `npm run build` refuses to run with any of the debug flags set, so an ambient
 one can't be baked into something that ships — `build:debug` and that override

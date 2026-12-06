@@ -192,6 +192,12 @@ describe.each(BUNDLES)("release bundle: $name", ({ name, stubs }) => {
     expect(chunkCode[name]).not.toContain("action 'raw' needs");
   });
 
+  // Work in progress: ENABLE_LISTENER builds only.
+  it("does not carry the listener", () => {
+    expect(chunkCode[name]).not.toContain("listener_read");
+    expect(chunkCode[name]).not.toContain("audioReference");
+  });
+
   it("does not import node:vm", () => {
     expect(moduleIds[name]).not.toContain("node:vm");
   });

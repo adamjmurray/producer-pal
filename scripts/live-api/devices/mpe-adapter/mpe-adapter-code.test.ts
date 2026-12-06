@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 const code = readFileSync(
   join(
     import.meta.dirname,
-    "../../../max-for-live-device/mpe-adapter/adapter.js",
+    "../../../../max-for-live-device/mpe-adapter/adapter.js",
   ),
   "utf8",
 );

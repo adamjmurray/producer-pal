@@ -33,6 +33,7 @@ max-for-live-device/Ableton Folder Info/
 # The companion devices, built by `npm run plugin-host:build`
 max-for-live-device/plugin-host/*.amxd
 max-for-live-device/mpe-adapter/*.amxd
+max-for-live-device/listener/*.amxd
 *.afdesign~lock~
 release
 scratchpad

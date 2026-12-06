@@ -54,6 +54,8 @@ export const ALL_INCLUDE_OPTIONS: Record<string, string[]> = {
  */
 export const OPT_IN_ONLY_INCLUDE_OPTIONS: Record<string, string[]> = {
   clip: [ENVELOPES],
+  // The listener is a work-in-progress: debug builds opt in with ENABLE_LISTENER.
+  ...(process.env.ENABLE_LISTENER === "true" ? { track: ["audio"] } : {}),
 };
 
 export interface IncludeFlags {
