@@ -11,19 +11,53 @@ own tools can read and edit a Live Set with plain HTTP.
 
 <a href="https://producer-pal.org"><img src="./assets/image/screenshot.png" alt="Producer Pal Screenshot" width="1000"></a>
 
-## Quick Start
+## Install in One Step
+
+Add Producer Pal to your AI app, open Ableton Live, and say **"connect to
+ableton"**. The AI sets up the rest.
+
+### Claude Code
+
+```bash
+claude mcp add producer-pal npx producer-pal@latest
+```
+
+### Codex CLI
+
+```bash
+codex mcp add producer-pal -- npx -y producer-pal@latest
+```
+
+### Claude Desktop
+
+Download
+[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
+
+### Any other MCP app
+
+Use this as the MCP server command:
+
+```bash
+npx -y producer-pal@latest
+```
+
+### No AI app?
+
+Download
+[Producer_Pal.amxd](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd)
+and drop it on a MIDI track. It has a built-in chat that works with API keys and
+local models, and a [REST API](https://producer-pal.org/guide/rest-api) for your
+own scripts.
+
+### Requirements
 
 Needs [Ableton Live 12.3+](https://www.ableton.com/live/) with
 [Max for Live](https://www.ableton.com/live/max-for-live/). Live 12.4 or later
-is recommended: a few features don't work on 12.3.
+is recommended: a few features don't work on 12.3. The commands need
+[Node.js 20+](https://nodejs.org/en/download).
 
-1. **Install**: Download
-   [Producer_Pal.amxd](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd)
-2. **Setup**: Follow the
-   [installation guide](https://producer-pal.org/installation) for your AI
-3. **Create**: Say "connect to ableton" and start making music
-
-**→ [Full Documentation](https://producer-pal.org)**
+**→ [Installation guide](https://producer-pal.org/installation)** for ChatGPT,
+Antigravity, Mistral Vibe and every other option
 
 ## Demos
 
@@ -32,12 +66,9 @@ is recommended: a few features don't work on 12.3.
 
 ## Vision
 
-Producer Pal exists to help people make music — not to make music instead of
-them. It's a creative assistant for exploring ideas and getting past technical
-barriers. The musician remains the author.
-
-That shapes what gets built: accessibility (including voice control), freedom of
-choice (any AI provider, cloud or local — or no AI at all), and open source.
+Producer Pal exists to help people make music instead of using AI to make music
+for them. It works with any AI provider, cloud or local, or with no AI at all,
+and it's open source.
 
 **→ [Read the full Vision](https://producer-pal.org/vision)**
 
