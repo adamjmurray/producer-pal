@@ -140,6 +140,16 @@ pooled one retargeted, which is only right outside the code after a wrapper
 await. So the held object is replaced the moment it is given up, never on a
 later lookup. See `prepareHostDevice` in `live-api-adapter/live-api-build.ts`.
 
+A path that starts `this_device ` is no safer: sent to a pooled object it
+resolves from the wrapper too (measured on 12.4.16 after hosted writes:
+`this_device canonical_parent` and `this_device parameters 0` landed on the
+wrapper's track and device in some rounds). So `buildOrReuse` rewrites it to
+start at the held object's own path (`live_set tracks 11 devices 0 ...`, or the
+path as sent when that is empty), which a pooled object resolves normally.
+`goto`, `set-path` and `call-method` `goto` in `ppal-live-api` can't be
+rewritten this way, so a `this_device` target there is refused up front; use the
+call's `path` instead.
+
 ### What the mock models
 
 `src/test/mocks/mock-registry.ts` models all three rows. A held mock object

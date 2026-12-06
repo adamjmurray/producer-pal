@@ -216,7 +216,11 @@ The tables sit next to each tool's code and feed one helper,
   `move`, `warpBeatTime` to any.
 - **`ppal-live-api`** (`live-api-operation-validation.ts`): per operation,
   `property`, `method`, `args` and `value` are for the types that read them; the
-  message names `operations[N]`.
+  message names `operations[N]`. `goto`, `set-path` and `call-method` `goto` to
+  `this_device` (or `this_device ...`, surrounding whitespace ignored) are
+  refused too: a pooled object can take `this_device` for a hosted plug-in's
+  wrapper, and retargeting can't fix that. The call's `path` can start with
+  `this_device`.
 - **`ppal-library`** also refuses top-level search filters beside `searches`,
   and a search (or any `searches` entry) with no query and no filter. See
   [ppal-library.md](ppal-library.md#search).

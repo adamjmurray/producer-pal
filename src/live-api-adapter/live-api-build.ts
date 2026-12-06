@@ -50,8 +50,8 @@
  * does a new object built there. Other targets resolve normally on it.
  *
  * So one object is built from this_device at the start of a tool call, where
- * the caller is always Producer Pal's own patch, and held: Live keeps it on its
- * device through every index shift. See dev/live-api/object-reuse.md.
+ * the caller is always Producer Pal's own patch, and held. `this_device <more>`
+ * is rewritten to start at its path. See dev/live-api/object-reuse.md.
  *
  * Repeats of anything else are fixed where they happen, by resolving once and
  * passing the object down.
@@ -65,7 +65,11 @@ import {
   recordLiveApiConstruct,
   recordLiveApiResolve,
 } from "./live-api-build-stats.ts";
-import { NONEXISTENT_ID } from "./live-api-id-or-path.ts";
+import {
+  HOST_DEVICE,
+  NONEXISTENT_ID,
+  parseHostDevicePath,
+} from "./live-api-id-or-path.ts";
 import { guardStale } from "./live-api-stale-check.ts";
 import {
   acquirePooledObject,
@@ -89,8 +93,6 @@ const STABLE_TARGETS = new Set([
   "live_set master_track",
   "live_set view",
 ]);
-
-const HOST_DEVICE = "this_device";
 
 /**
  * Point a pooled object at an "id N" target.
@@ -177,8 +179,22 @@ function constructObject(target: string): LiveAPI {
 export function buildOrReuse(target: string): LiveAPI {
   recordLiveApiResolve(target);
 
-  if (target === HOST_DEVICE) {
+  const hostPath = parseHostDevicePath(target);
+
+  if (hostPath === "") {
     return hostDeviceObject();
+  }
+
+  if (hostPath != null) {
+    // A pooled object takes this_device for another device just the same, so
+    // address the path under the host's own object instead.
+    const hostObjectPath = hostDeviceObject().path;
+
+    return guardStale(
+      acquireObject(
+        hostObjectPath === "" ? target : `${hostObjectPath} ${hostPath}`,
+      ),
+    );
   }
 
   if (!STABLE_TARGETS.has(target)) {
