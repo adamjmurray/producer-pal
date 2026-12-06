@@ -155,15 +155,23 @@ describe("buildGeminiConfig", () => {
 });
 
 describe("createGenAIClient", () => {
-  it("builds a client for a raw key (default API version)", () => {
+  // The SDK keeps the version private; read it the way it builds its URLs.
+  const apiVersionOf = (client: GoogleGenAI): string =>
+    (
+      client as unknown as { apiClient: { getApiVersion: () => string } }
+    ).apiClient.getApiVersion();
+
+  it("pins v1beta for a raw key (the SDK default, v1, has no Live API)", () => {
     const client = createGenAIClient({ value: "raw-key", ephemeral: false });
 
     expect(client).toBeInstanceOf(GoogleGenAI);
+    expect(apiVersionOf(client)).toBe("v1beta");
   });
 
-  it("builds a client for an ephemeral token (v1alpha)", () => {
+  it("pins v1alpha for an ephemeral token", () => {
     const client = createGenAIClient({ value: "ephemeral", ephemeral: true });
 
     expect(client).toBeInstanceOf(GoogleGenAI);
+    expect(apiVersionOf(client)).toBe("v1alpha");
   });
 });
