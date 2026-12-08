@@ -347,6 +347,24 @@ describe("createClip - a step fails after the clip is made", () => {
       });
     });
 
+    it("names no audio properties when none were sent", async () => {
+      const { clip } = setupSessionAudioClipMocks();
+
+      failOnSet(clip, "warping");
+
+      const result = await createClip({
+        path: "t0/s0",
+        sampleFile: "/samples/a.wav",
+        warping: true,
+      });
+
+      expect(result).toStrictEqual({
+        id: "audio_clip_0_0",
+        path: "t0/s0",
+        detail: `${LIVE_FAILURE}; already changed: clip created`,
+      });
+    });
+
     it("keeps the clip when its warp state is refused", async () => {
       const { clip } = setupSessionAudioClipMocks();
 

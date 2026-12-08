@@ -103,6 +103,39 @@ describe("updateClip - Live throws after something of a clip landed", () => {
       });
     });
 
+    it.each([
+      ["loop_end", 1, { start: "2|1", length: "1bar" }, "loop_start"],
+      ["loop_start", 1, { start: "2|1", length: "1bar" }, "start_marker"],
+      [
+        "start_marker",
+        1,
+        { looping: false, start: "2|1", length: "1bar" },
+        "looping",
+      ],
+      ["end_marker", 0, { length: "1bar" }, "start_marker"],
+    ])(
+      "calls a landed %s part of the region",
+      async (_landed, looping, region, refused) => {
+        setupMidiClipMock(mocks.clip123, {
+          looping,
+          loop_start: 0,
+          loop_end: 8,
+          start_marker: 0,
+          end_marker: 8,
+          length: 8,
+        });
+        failOnSet(mocks.clip123, refused);
+
+        const result = await updateClip({ id: "123", ...region });
+
+        expect(result).toStrictEqual({
+          id: "123",
+          path: "t0/s0",
+          detail: `${LIVE_FAILURE}; already changed: region`,
+        });
+      },
+    );
+
     it("names a landed meter as the time signature, once", async () => {
       setupMidiClipMock(mocks.clip123, { length: 4 });
       failOnSet(mocks.clip123, "end_marker");

@@ -98,6 +98,19 @@ describe("createClip - audio clips", () => {
       });
     });
 
+    it("reports a length measured from where the region starts", async () => {
+      const { clip } = setupSessionAudioClipMocks({ clipLength: 16 });
+
+      clip.properties.start_marker = 4;
+
+      const result = await createClip({
+        slot: "0/0",
+        sampleFile: "/path/to/kick.wav",
+      });
+
+      expect(result).toStrictEqual(expect.objectContaining({ length: "3bar" }));
+    });
+
     it("should create audio clip with name and color", async () => {
       const { clip } = setupSessionAudioClipMocks();
 

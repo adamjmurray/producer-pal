@@ -80,22 +80,22 @@ an absent property. Use `not.toHaveProperty("name")`.
 
 Code added since July (the write pipeline, lane covers, envelopes, convert, move
 order) dropped the scope to **89.92%** (8166 mutants, 823 uncaught), under the
-floor of 96. Test-only changes brought it to **94.13%** (7675 killed, 12
-timeout, 476 survived, 3 no coverage). The floor is not met yet; this is a
+floor of 96. Test-only changes brought it to **94.42%** (7698 killed, 12
+timeout, 455 survived, 1 no coverage). The floor is not met yet; this is a
 partial pass.
 
-Killed (344): the envelope target, line and rand parsers and the envelope read
+Killed (367): the envelope target, line and rand parsers and the envelope read
 helpers (about 100, mostly called directly); `parse-clip-call.ts`,
 `clip-value-lists.ts` and `update-clip-refusals.ts` (58: every refusal message
 and list label); `clip-reasons.ts`, `same-pitch-overlap.ts`,
 `muted-note-effects.ts`, `notes-outside-region.ts` and `warped-file-end.ts`
 (called directly); `find-converted-track.ts` (the waits and the lookup);
 `move-destinations.ts`, `clip-resolution.ts`, `note-edit-refusal.ts`,
-`audio-clip-timing.ts`, `audio-clip-properties.ts`, the length changes in
-`arrangement-length-changes.ts`, convert's wait for the new track, the
-destination wording in `create-clip-destinations.ts`, and the covers of two
-envelope clips sent to one return slot, a move turned down, and an audio clip on
-an audio track.
+`plan-clip-moves.ts`, `audio-clip-timing.ts`, `audio-clip-properties.ts`, the
+length changes in `arrangement-length-changes.ts`, convert's wait for the new
+track, the destination wording in `create-clip-destinations.ts`, and the covers
+of two envelope clips sent to one return slot, a move turned down, and an audio
+clip on an audio track.
 
 Still uncaught, by file (largest first):
 
@@ -109,8 +109,8 @@ Still uncaught, by file (largest first):
 | `create/helpers/create-clip-destinations.ts`  | 13   | equivalents below                                      |
 | `create/helpers/call/settle-created-clips.ts` | 12   | focus and `auto` launch; not examined                  |
 | `read/read-clip.ts`                           | 12   | equivalents below                                      |
-| `call/plan-clip-moves.ts`                     | 12   | not examined                                           |
 | `batch/check-region-up-front.ts`              | 11   | equivalents below                                      |
+| `arrangement/arrangement-operations.ts`       | 9    | the reach handed to the lane ledger; not examined      |
 
 The rest are one to nine per file; the ones not listed in the equivalents below
 were not examined.

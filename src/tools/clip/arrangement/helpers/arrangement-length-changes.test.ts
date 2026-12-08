@@ -172,33 +172,6 @@ describe("handleArrangementLengthening", () => {
 });
 
 describe("handleArrangementShortening", () => {
-  it("throws the refusal as it came when the span changed and no one is told", () => {
-    const { clip, set } = fakeArrangementClip({
-      looping: false,
-      span: 16,
-      unloopedEnd: 16,
-      endMarker: 16,
-    });
-    const live = set.getMockImplementation() as (p: string, v: number) => void;
-
-    set.mockImplementation((property: string, value: number) => {
-      if (property === "end_marker") {
-        throw new Error("refused");
-      }
-
-      live(property, value);
-    });
-
-    expect(() =>
-      handleArrangementShortening({
-        clip,
-        isAudioClip: false,
-        arrangementLengthBeats: 2,
-        context: {},
-      }),
-    ).toThrow("refused");
-  });
-
   it("cuts a clip with no one to tell", () => {
     const { clip, state } = fakeArrangementClip({
       span: 16,
@@ -243,9 +216,10 @@ describe("handleArrangementShortening", () => {
   });
 
   it.each([
-    ["says it was cut when the span had changed", "end_marker", 1],
-    ["says nothing when the span never changed", "loop_end", 0],
-  ])("%s before a throw", (_, refused, cuts) => {
+    ["says it was cut when the span had changed", "end_marker", 1, true],
+    ["says nothing when the span never changed", "loop_end", 0, true],
+    ["lets the refusal through when no one is told", "end_marker", 0, false],
+  ])("%s before a throw", (_, refused, cuts, tells) => {
     const { clip, set } = fakeArrangementClip({
       looping: false,
       span: 16,
@@ -269,7 +243,7 @@ describe("handleArrangementShortening", () => {
         isAudioClip: false,
         arrangementLengthBeats: 2,
         context: {},
-        onCut,
+        ...(tells && { onCut }),
       }),
     ).toThrow("refused");
     expect(onCut).toHaveBeenCalledTimes(cuts);
