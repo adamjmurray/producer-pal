@@ -25,6 +25,7 @@ interface Lengthened {
   state: FakeClipState;
   reasons: ClipReasons;
   clear: ReturnType<typeof vi.spyOn>;
+  journal: ReturnType<typeof vi.fn>;
 }
 
 /**
@@ -39,6 +40,10 @@ function lengthen(
 ): Lengthened {
   const { clip, state } = fakeArrangementClip({ startTime: 8, ...overrides });
   const reasons = newClipReasons();
+  const journal = vi.fn();
+
+  reasons.journal = journal;
+
   const clear = vi
     .spyOn(clearAhead, "clearAheadOfClip")
     .mockImplementation(() => undefined);
@@ -53,7 +58,7 @@ function lengthen(
     reasons,
   });
 
-  return { result, state, reasons, clear };
+  return { result, state, reasons, clear, journal };
 }
 
 describe("handleArrangementLengthening", () => {
@@ -68,7 +73,7 @@ describe("handleArrangementLengthening", () => {
   });
 
   it("clears the span, then grows a looped clip in place", () => {
-    const { result, state, reasons, clear } = lengthen(16);
+    const { result, state, reasons, clear, journal } = lengthen(16);
 
     expect(clear).toHaveBeenCalledWith(
       expect.objectContaining({ from: 12, to: 24 }),
@@ -78,6 +83,7 @@ describe("handleArrangementLengthening", () => {
       expect.objectContaining({ span: 16, looping: true, loopEnd: 4 }),
     );
     expect(joinedClipReason(reasons, "1")).toBe("");
+    expect(journal).toHaveBeenCalledWith("lengthened", { id: "1" });
   });
 
   it("says where a looped clip landed when Live stopped it short", () => {
@@ -101,12 +107,13 @@ describe("handleArrangementLengthening", () => {
   });
 
   it("clears and grows an unlooped clip through loop_end", () => {
-    const { state, clear } = lengthen(16, { looping: false });
+    const { state, clear, journal } = lengthen(16, { looping: false });
 
     expect(clear).toHaveBeenCalledWith(
       expect.objectContaining({ from: 12, to: 24 }),
     );
     expect(state.span).toBe(16);
+    expect(journal).toHaveBeenCalledWith("lengthened", { id: "1" });
   });
 
   it("says the clip lengthened when a throw follows its growth", () => {
@@ -165,6 +172,50 @@ describe("handleArrangementLengthening", () => {
 });
 
 describe("handleArrangementShortening", () => {
+  it("throws the refusal as it came when the span changed and no one is told", () => {
+    const { clip, set } = fakeArrangementClip({
+      looping: false,
+      span: 16,
+      unloopedEnd: 16,
+      endMarker: 16,
+    });
+    const live = set.getMockImplementation() as (p: string, v: number) => void;
+
+    set.mockImplementation((property: string, value: number) => {
+      if (property === "end_marker") {
+        throw new Error("refused");
+      }
+
+      live(property, value);
+    });
+
+    expect(() =>
+      handleArrangementShortening({
+        clip,
+        isAudioClip: false,
+        arrangementLengthBeats: 2,
+        context: {},
+      }),
+    ).toThrow("refused");
+  });
+
+  it("cuts a clip with no one to tell", () => {
+    const { clip, state } = fakeArrangementClip({
+      span: 16,
+      unloopedEnd: 16,
+      endMarker: 16,
+    });
+
+    handleArrangementShortening({
+      clip,
+      isAudioClip: false,
+      arrangementLengthBeats: 2,
+      context: {},
+    });
+
+    expect(state.span).toBe(2);
+  });
+
   it.each([
     ["a looped clip", true],
     ["an unlooped clip", false],

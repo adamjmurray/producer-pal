@@ -160,3 +160,42 @@ describe("createClip - params with nowhere to land", () => {
     ]);
   });
 });
+
+describe("createClip - a firstStart beside a clip with no length sent", () => {
+  beforeEach(() => {
+    twoSessionSlots();
+  });
+
+  it("takes one inside the notes' own length", async () => {
+    expect(
+      await createClip({
+        path: "t0/s0",
+        notes: "C3 1|1",
+        looping: true,
+        firstStart: "1|2",
+      }),
+    ).toStrictEqual({
+      id: "clip-0-0",
+      path: "t0/s0",
+      noteCount: 1,
+      length: "1bar",
+    });
+  });
+
+  it("says one past it is ignored", async () => {
+    expect(
+      await createClip({
+        path: "t0/s0",
+        notes: "C3 1|1",
+        looping: true,
+        firstStart: "9|1",
+      }),
+    ).toStrictEqual({
+      id: "clip-0-0",
+      path: "t0/s0",
+      noteCount: 1,
+      length: "1bar",
+      detail: "firstStart ignored: past the clip's content end",
+    });
+  });
+});

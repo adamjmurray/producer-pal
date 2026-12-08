@@ -382,6 +382,9 @@ describe("updateClip - convert", () => {
         ),
       }),
     );
+    expect((result as ClipResult).detail).toContain(
+      "the Producer Pal remote script did not answer in time",
+    );
   });
 
   it("reports the track found even when the route timed out after Live took the job", async () => {

@@ -95,6 +95,21 @@ describe("updateClip - arrangementLength on a take-lane clip", () => {
     expect(next.properties.start_time).toBe(8);
   });
 
+  it("measures the room to the next clip from where the clip starts", async () => {
+    const [clip] = laneClips([
+      { start: 4, end: 8 },
+      { start: 16, end: 20 },
+    ]) as [RegisteredMockObject];
+
+    expect(await resize(clip, "5bar")).toStrictEqual({
+      id: clip.id,
+      path: "t0/l0[2|1]",
+      detail:
+        "arrangementLength landed at 3bar: the next clip on the lane starts there",
+    });
+    expect(clip.properties.end_time).toBe(16);
+  });
+
   it("says only Live's reason when Live stops it before the next clip", async () => {
     const [clip] = laneClips(
       [
