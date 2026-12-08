@@ -115,3 +115,39 @@ Equivalents:
 - `buildTrackInclude`'s `[]`: an unknown include string is ignored downstream.
 - `checked.operation != null` before `readMeter`: the meter is only used by a
   locator operation.
+
+## 2026-12-08 re-triage: `scene`
+
+Create-scene moved onto the write pipeline after July (the `helpers/call/` and
+`helpers/create/` files): 736 mutants, 86.96%, 96 survivors. Test-only fixes
+(plus deleting a redundant `toSorted` in `leftScenesAt`, whose input is already
+in order) bring it to **95.36%**, 34 survivors. That is under the 96 floor, and
+what is left cannot be killed from outside:
+
+- **A target's spelled path in a capture** (`capturePlace`, 9 mutants): a
+  capture always has one target, so a skip throws and the path never reaches an
+  entry.
+- **Capture short-cuts** (`check-create-scene-call.ts` capture branch,
+  `createSceneLists`'s capture early return, the no-properties early return in
+  `writeCapturedScene`, 9 mutants): the code they skip does the same work for a
+  capture, or nothing.
+- **Nouns passed to `pairLabels` / `PairLabels`** (`"scene"`, 4 mutants): the
+  noun only shows in a warning a length check refuses first.
+- **Settle** (`settle-created-scenes.ts`, 3): an entry that was not written
+  never has an id, and the `delete scene.created` branch needs a plan that
+  changes between the write and the settle.
+- **Write-time fallbacks** (`insertScene`'s `padCount > 0` re-read, the
+  `ids.length === 0` and `cause` branches, 4): the pipeline derives the "changed
+  nothing" verdict and rebuilds the error itself.
+- **`sceneToUpdateAtPath`** (1) and the read path's `slotValidated` and return
+  track `notation` (3): objects are cached per request, so the extra validation
+  is invisible, and the return-track mock does not hand back notes.
+- Singles: `Math.max(-1, ...)` in `validateSceneIndexCap`, the
+  `"time signature"` phrase for a disabled signature (nothing can throw after
+  it), a `parseInt("")` vs `parseInt("Stryker...")` (both `NaN`), the `"scene"`
+  noun in `parseSceneCall`.
+
+New tests: exact messages for the list and target refusals, what already landed
+before a later property threw (scene and capture), the padding and fallback
+entries when the last step can't read the Set, focus when no scene was made,
+direct tests of the scene path resolvers and `padScenes`.

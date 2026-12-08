@@ -3,12 +3,15 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MAX_AUTO_CREATED_SCENES } from "#src/tools/constants.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { captureScene } from "../../capture-scene.ts";
-import { setupCaptureMocks } from "./capture-scene-mocks.ts";
+import {
+  setupCaptureMocks,
+  setupCapturePastTheEnd,
+} from "./capture-scene-mocks.ts";
 
 describe("captureScene", () => {
   it("should capture the currently playing clips", () => {
@@ -168,6 +171,73 @@ describe("captureScene", () => {
     );
 
     expect(result.sceneIndex).toBe(4);
+  });
+
+  it("names the empty scenes it added, in the result and as soon as the scene exists", () => {
+    setupCapturePastTheEnd();
+
+    const landed = vi.fn();
+    const result = captureScene({ sceneIndex: 4 }, landed);
+
+    expect(result.created).toBe("s2-s3");
+    expect(landed).toHaveBeenCalledExactlyOnceWith("scene captured", {
+      id: "live_set/scenes/4",
+      path: "s4",
+      created: "s2-s3",
+    });
+  });
+
+  it("leaves out `created` when it added no scenes", () => {
+    setupCaptureMocks();
+
+    const landed = vi.fn();
+    const result = captureScene({}, landed);
+
+    expect(result).not.toHaveProperty("created");
+    expect(landed.mock.calls[0]?.[1]).not.toHaveProperty("created");
+  });
+
+  describe("when Live refuses the capture", () => {
+    const REFUSED = new Error("Live says no");
+
+    it("throws Live's own error when no scene was added first", () => {
+      const { liveSet } = setupCaptureMocks();
+
+      liveSet.methods.capture_and_insert_scene = () => {
+        throw REFUSED;
+      };
+
+      let thrown: unknown;
+
+      try {
+        captureScene();
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toBe(REFUSED);
+    });
+
+    it("says which scenes it added, and keeps Live's error as the cause", () => {
+      const liveSet = setupCapturePastTheEnd();
+
+      liveSet.methods.capture_and_insert_scene = () => {
+        throw REFUSED;
+      };
+
+      let thrown: unknown;
+
+      try {
+        captureScene({ sceneIndex: 4 });
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toStrictEqual(
+        new Error("Live says no; created s2-s3 to reach it"),
+      );
+      expect((thrown as Error).cause).toBe(REFUSED);
+    });
   });
 
   it("refuses a sceneIndex that would exceed the maximum allowed scenes", () => {
