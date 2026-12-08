@@ -211,8 +211,10 @@ const MCP_SERVER_BREAK = 87;
 // LiveAPI at test-SETUP time, so most of its mutants are static — Stryker runs
 // the whole suite for each, and a mutant that breaks the patch breaks setup for
 // every test file, blowing the time budget and landing as Timeout (counted as
-// killed) rather than Killed. Which mutants tip over varies per run: two
-// observed runs scored 98.22% and 97.97%, so the floor is set from the lower.
+// killed) rather than Killed. Which mutants tip over varies per run: three
+// observed runs scored 98.22%, 97.97% and 98.30%, so the floor is set from the
+// lower. The 98.30% run had 107 Timeouts (65 on the palette strings; 89.2%
+// without them), so the margin depends on them: see the baseline doc.
 // Remaining survivors are all equivalent / log-string / thin-orchestration
 // mutants (see dev/quality/mutation-testing/baselines/v8-adapter.md).
 const V8_ADAPTER_BREAK = 97;

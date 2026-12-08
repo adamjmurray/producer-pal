@@ -47,6 +47,10 @@ shifts with machine load. Three runs of identical code:
 | 1   | 98.22% | 21       | 19m        |
 | 2   | 97.97% | 10       | 14m        |
 | 3   | 97.97% | 1        | 1m35s      |
+| 4   | 98.30% | 107      | 36m        |
+
+Run 4 is the 2026-12-08 re-triage run below, on a loaded machine with 17
+workers.
 
 The gate is set from the low end. The runtime swing has the same cause (each
 timeout burns a full budget): an unloaded machine finishes in ~90 seconds, a
@@ -121,9 +125,10 @@ parse error, timeout, cancel, late/duplicate reply).
 Test-only. Killed 59 mutants:
 
 - **Warning text the model relays** (`project-context-sync.ts`, the protocol
-  timeout and too-large errors, the stale-object message) is now asserted whole.
-  Each message is built from several string pieces, and a test that checked only
-  the opening words let every later piece go empty.
+  timeout and too-large errors) is now asserted whole, and so is the
+  stale-object message, which only reaches the Max console. Each message is
+  built from several string pieces, and a test that checked only the opening
+  words let every later piece go empty.
 - **Memo and start-up state of `project-context-sync.ts`**: forgetting the path
   when a set goes unsaved, whitespace-only counted as empty, and a fresh device
   load (re-imported module) starting with its restore unspent and its wipe
@@ -168,3 +173,42 @@ Beyond the earlier six:
   there, and `undefined` is as falsy).
 - **`code-exec-v8-protocol.ts` `executeNoteCode` (NoCoverage)**: unchanged, see
   above.
+
+### How much of 98.30% is Timeout
+
+The 98.30% run had 1051 Killed, 107 Timeout, 19 Survived and 1 NoCoverage out
+of 1178. Without the timeouts it is 89.2%. If the timeouts that are not shown to
+be real kills had survived, it would be about 94.7%, under the floor of 97. So
+the margin over the floor depends on them.
+
+The 107 cluster in static mutants (module-level constants and the install-time
+patch), which Stryker runs against the whole suite:
+
+| File                      | Timeouts |
+| ------------------------- | -------- |
+| `live-palette.ts`         | 65       |
+| `live-api-extensions.ts`  | 18       |
+| `live-api-build.ts`       | 8        |
+| `live-api-id-or-path.ts`  | 6        |
+| `live-api-release.ts`     | 4        |
+| `live-api-stale-check.ts` | 4        |
+| `live-api-build-stats.ts` | 2        |
+
+**The palette ones are real kills, bar one.** A bad palette string doesn't send
+anything spinning: `snapToPalette` is one pass over 70 entries, with no loop to
+stall. They time out only because a static mutant runs the whole ~28,000-test
+suite, which takes minutes on a loaded machine, past Stryker's budget (the first
+mutant, `"#FF94A6"` to `""`, took 225 seconds). Applied by hand, 64 of the 65
+fail `snap-to-palette.test.ts` at once. The 65th, the first entry `"#FF94A6"`
+emptied, passes the whole suite: no test asks for a colour that snaps to it, and
+the "every palette entry" test reads the mutated list. It counts as killed only
+because it timed out, so it is a real gap. A pink (`#FFC0CB`-ish) case would
+close it.
+
+The other 42 timeouts are not shown to be kills. Run against
+`src/live-api-adapter` tests alone, 29 fail and 12 pass (`live-api-build.ts`
+`"live_app"` / `"live_app view"` / `"live_set view"`; two
+`live-api-extensions.ts` CC Control `value === undefined` guards; two share-path
+regexes; `live-api-id-or-path.ts` `typeof idOrPath === "number"`; three in
+`live-api-release.ts`). I did not run those 12 against the whole suite, so they
+may be killed elsewhere.

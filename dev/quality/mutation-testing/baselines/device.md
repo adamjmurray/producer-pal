@@ -83,7 +83,7 @@ Still uncaught, by file (largest first):
 
 | File                                       | Left | Why                                                                     |
 | ------------------------------------------ | ---- | ----------------------------------------------------------------------- |
-| `call/check-device-update.ts`              | 37   | label strings on a pairing the list-length check seems to refuse first  |
+| `call/check-device-update.ts`              | 37   | not shown equivalent (label strings on pairing mismatches)              |
 | `update-device.ts`                         | 24   | not examined                                                            |
 | `create/helpers/index-in-new-chain.ts`     | 23   | guard clauses a drum-pad path rarely reaches; not shown equivalent      |
 | `call/hosted-params.ts`                    | 19   | `linkReplacer`, deadline edge, slot-dial wording                        |

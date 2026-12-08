@@ -39,8 +39,6 @@ describe("updateDevice - macroVariation", () => {
     });
   });
 
-  // An out-of-range index aborts the whole action — not just the index-set —
-  // and the variation was all the call asked, so the lone target throws.
   // `expect.anything()` doesn't match undefined, so count the writes instead.
   function indexWrites(): unknown[][] {
     return rackDevice.set.mock.calls.filter(
@@ -48,6 +46,8 @@ describe("updateDevice - macroVariation", () => {
     );
   }
 
+  // An out-of-range index aborts the whole action — not just the index-set —
+  // and the variation was all the call asked, so the lone target throws.
   function expectVariationIndexRejected(index: number): void {
     expect(() =>
       updateDevice({
