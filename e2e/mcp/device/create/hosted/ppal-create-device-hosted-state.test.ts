@@ -8,6 +8,14 @@
  * Serum 2 and FabFilter Pro-Q 4, and skips each test on a machine without its
  * plug-in.
  *
+ * "Keeps a write in a copy made right after the call" runs on Serum 2, which
+ * shows its state on time. To run it against a plug-in whose state shows a
+ * write late (SWAM Violin 3, Atoms, Crystalline, Super VHS, Comeback Kid), name
+ * one in the environment:
+ *   E2E_LATE_PLUGIN  the plug-in's name in Live's browser
+ *   E2E_LATE_PARAM   a param of it that takes values like "25%"
+ *   E2E_LATE_VALUES  two such values, comma-separated (default "25%,75%")
+ *
  * Needs the wrappers installed (`npm run install:plugin-host`), the remote
  * script, and a debug build (`npm run build:debug`) for ppal-live-api and
  * ppal-plugin-host.
@@ -33,12 +41,19 @@ import {
   requireRemoteScript,
 } from "../../helpers/remote-script-test-helpers";
 
+const LATE_PLUGIN = process.env.E2E_LATE_PLUGIN;
+const WRITTEN_PLUGIN = LATE_PLUGIN ?? "Serum 2";
+const WRITTEN_PARAM = process.env.E2E_LATE_PARAM ?? "Main Vol";
+const [FIRST_VALUE, SECOND_VALUE] = (process.env.E2E_LATE_VALUES ?? "25%,75%")
+  .split(",")
+  .map((value) => value.trim());
+
 describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
   requireRemoteScript();
 
   const ctx = setupMcpTestContext();
 
-  const { call, hostOnNewTrack, readDevice, duplicateTrack } =
+  const { call, hostOnNewTrack, readDevice, duplicateTrack, readDeviceOnCopy } =
     hostedPluginHelpers(ctx);
 
   beforeEach(async () => {
@@ -181,6 +196,32 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
       }
     },
     90_000,
+  );
+
+  // The first write to a plug-in finds out whether its state shows a write
+  // late; the second goes by what it learned. A copy made right after each
+  // must hold the value.
+  it.skipIf(LATE_PLUGIN == null && !hasVst3("Serum2.vst3"))(
+    "keeps a write in a copy made right after the call",
+    async () => {
+      const { track, path } = await hostOnNewTrack(WRITTEN_PLUGIN);
+
+      for (const value of [FIRST_VALUE, SECOND_VALUE]) {
+        await call("ppal-update-device", {
+          path,
+          params: [{ name: WRITTEN_PARAM, value }],
+        });
+
+        // The original shows it, so a copy that doesn't is the save's fault.
+        const [written] =
+          (await readDevice(path, WRITTEN_PARAM)).parameters ?? [];
+        const [copied] =
+          (await readDeviceOnCopy(track, path, WRITTEN_PARAM)).parameters ?? [];
+
+        expect(copied?.value).toBe(written?.value);
+      }
+    },
+    120_000,
   );
 
   // Right after a load, vst~ can report the file without its numeric id, so

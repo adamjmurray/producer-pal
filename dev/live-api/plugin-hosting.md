@@ -456,8 +456,9 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   inside the debounce, only one with nothing but slots' params is. An edit ends
   the check, even when the state doesn't show the edit yet, and posts "saving an
   edit over an unconfirmed restore". The check can't be trusted to block edits:
-  Massive X reports its state one change late, so after a restore it reports the
-  state from before it, exactly like a plug-in that ignored the restore, and
+  Massive X reports its state one change late (likely the same cause as the late
+  plug-ins in "Saving state"; not re-measured), so after a restore it reports
+  the state from before it, exactly like a plug-in that ignored the restore, and
   blocking lost every edit until the Set was reopened. The cost: an edit to a
   plug-in that really ignored its restore saves its defaults plus the edit,
   which the user hears. Not an edit, so the stored state stays: a `write` with
@@ -534,9 +535,140 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   Filterverse, Spaced Out, Transit 2, Gatekeeper, Smooth Operator Pro (and, on
   an older wrapper, Supermodal, Twangstrom, Pro-R 2, Saturn 2, Timeless 3,
   Pro-MB, ColourCopy, Satin, Presswerk, Parallel Aggressor, HyperWarp, Comet).
-  Atoms, Comeback Kid, Super VHS and Crystalline lose it, even 2 s later: their
-  state doesn't change with the param, so the write saves nothing (undo takes
-  back nothing either).
+  SWAM Violin 3, Comeback Kid, Super VHS and Crystalline lost it before the
+  late-plug-in rule below: their state shows a write late, not never.
+- **Late plug-ins** (SWAM Violin 3, Comeback Kid, Super VHS, Crystalline; Live
+  12.4.16, macOS): the state `getvalueof()` returns shows a write well after the
+  param does. Measured:
+  - The first read after the write is old, and every later read stays old until
+    the plug-in announces another param change. Reading early is what sticks it,
+    so the 2 s poll never fixes it.
+  - SWAM, by the delay before the first read: 20 ms was old 4 of 4 times, 60 ms
+    3 of 4, 120 ms 2 of 4, 200 ms 1 of 4, 300 ms or more 0 of 16. SWAM's state
+    also holds a timestamp, so the old read reads as changed at once.
+  - Super VHS, Crystalline, Comeback Kid: 5 ms reads never showed the change;
+    one read 1.5 s after it did.
+  - SWAM also sometimes showed the change inside the 250 ms early window (once
+    in four learning tries); the others never did. The fast path's wait ends on
+    the first differing read, which for SWAM can be only the timestamp, so a
+    write learned "normal" then was lost.
+  - Sending the same value again, a couple of seconds later, refreshed SWAM and
+    Super VHS (right after the write it didn't refresh SWAM).
+  - With the first redesign the first write was kept by Super VHS, Crystalline,
+    Comeback Kid, SWAM and Serum 2. Serum 2 learned normal 3 of 3 (the early
+    read arrived 4-5 ms after the nudge); Super VHS, Crystalline and Comeback
+    Kid learned late (no early read in time).
+  - SWAM, 8 fresh instances, one learning write each, with a 25 ms rule: 5 late,
+    2 unknown (a quick early read that matched neither state: its timestamp
+    only), 1 normal with a quick early read. So SWAM sometimes shows a fresh
+    state within 25 ms, and no threshold separates it from Serum 2. (In a test
+    rig, not measured: a plug-in late by 15 ms with scheduler jitter was learned
+    normal for good.)
+  - With the two-verdict rule, in Live, write then duplicate at once and compare
+    the copy: 46 writes, none lost (SWAM Violin 3 on 5 instances x 6 writes,
+    Super VHS, Crystalline and Comeback Kid x 4 each, Serum 2 on 2 instances x
+    5).
+  - With the round-5 build, 79 write-then-duplicate checks (single and two-param
+    writes; SWAM Violin 3, Super VHS, Crystalline, Comeback Kid, Serum 2): none
+    lost. But Serum 2 never became normal: four learning writes (about 3.1 s
+    each), then 1.6 s for good. Trace: the first verdict was normal with state
+    length 4605 and an empty noise zone (S and F identical), the next normal
+    with length 4607, and "another length starts over" reset the count. Serum
+    2's state changes length with the values in it.
+  - Whether `vst~` or the plug-in holds the old state is unknown.
+
+  The rule (`slowWait`, `fastWait` in `wrapper.js`): each loaded plug-in is not
+  known yet, late, or normal. Correctness never depends on learning:
+  - Not known and late are the same: after `set`, `write` or `raw` there is no
+    read for 1.5 s (`LATE_READ_MS`) after the write, then one read, then the
+    save. About 1.5 s plus the write's own time per call. A call replies only
+    after the save, so a duplicate made right after it keeps the value, and it
+    is one save, so one undo step.
+  - A `write` that moved a param but finds the state still the old one at 1.5 s
+    sends its values again and waits once more (once, not a loop). It sends the
+    old value, then the new one, not the new one twice: the same value again
+    doesn't refresh every plug-in's stuck state (in a rig model of one, 62 of
+    2250 fuzz runs lost the write), a real change does. Only for a param with
+    more than 2 distinct displays; a toggle, a trigger or a param of unknown
+    steps gets the plain resend, so a trigger can't fire again. "Still the old
+    one" ignores the plug-in's noise zone (below) once one is known, so a
+    timestamp doesn't hide it. `set` doesn't retry (it times out after 3 s). The
+    nudge's last read (F) gets the same retry.
+  - A call that sent nothing (every entry refused, a `set` with no params, a
+    `raw` that sends nothing) waits as before, not 1.5 s.
+  - A `write` can learn. When the state shows the write, a param really moved,
+    it isn't driven by a slot, has more than 2 distinct displays (not a toggle
+    or trigger), and Live isn't playing with a slot mapped: it nudges the last
+    param the request sent, if that one qualifies (else no learning in this
+    call: nudging an earlier one would send it again after a later one it may
+    reset, leaving that one out of place). A call that retried learns nothing.
+    The nudge sends its old value, reads early (E), sends the new value again,
+    waits 1.5 s and reads (F), which is what is saved. Where the fresh state (S)
+    and F differ is noise (a timestamp or counter), widened to whole numbers and
+    4 places either side. E equal to S outside the noise: late. E equal to the
+    state from before the write outside it: normal, but only if E arrived within
+    25 ms of the nudge (`NORMAL_WITHIN_MS`); a fresh E that came later is late.
+    Anything else, or a state that changes length or in more than 64 places: a
+    doubt. A late verdict settles late. A normal verdict leaves the plug-in
+    unknown with a count; two in a row, from two writes, make it normal; a doubt
+    (or a state of another length) starts the count again. Four tries per loaded
+    plug-in (`LEARN_TRIES`), then it stays slow. A learning write takes about
+    3.3 s and briefly sets one param back to its old value; a normal plug-in
+    needs two of them.
+  - A plug-in whose verdicts show no noise (S and F identical, as Serum 2) is
+    "clean": length doesn't matter for it, and neither does a change of length
+    between verdicts or on the fast path. Its fast wait ends when the state
+    differs from `before` at all (any length) and reads the same on two polls in
+    a row, and the retry compares states exactly. The first verdict that shows
+    noise switches it to the positional rules below and starts its count over.
+  - For a plug-in with noise, the noise zone and state length of the verdicts
+    are kept. A normal plug-in's write waits as before (5 ms polls, at most 250
+    ms) but is over only when the state differs from `before` outside the zone
+    on two polls in a row, to the same state: a timestamp alone doesn't end it,
+    and neither does one poll that caught noise the zone missed. If that hasn't
+    happened by the cap and the write moved a param (not slot driven), or the
+    state is no longer the learned length, the plug-in goes back to unknown
+    (keeping the tries it used, count cleared) and the same call carries on with
+    the slow path (no read until 1.5 s after the write, then the read and
+    retry), so the write is still saved right and replied once. Unknown, not
+    late for good: a plug-in that ignores or quantizes away one write isn't slow
+    forever, and a really late one is safe as unknown and learned late by the
+    next nudge. A write that moved nothing (no-op, all clamped) saves at the cap
+    and isn't demoted; for this, "moved" is by what the param shows before and
+    after when the write knows both (a stepped param rewritten to its own step
+    shows the same), else by its raw value. With no state from before, it saves
+    at the cap. A demoted call keeps its own request's number, so it never
+    counts another request's param as its own. A swap or restore during the wait
+    ends it without demoting or sending anything.
+  - Costs: unknown or late about 1.5 s plus the write; a learning write about
+    3.3 s (up to about 5 s if its last read is still the old state); a demoted
+    or retried write up to about 3 s. A plug-in that needs more than 25 ms stays
+    slow. A plug-in that shows a write after more than about 1.5 s after a real
+    change can still lose it: the retry only waits that long again. Each hosted
+    target in a multi-target call pays its own wait, so a call over many
+    unlearned devices can run out of time and report the rest as not set.
+  - Nothing is sent to another plug-in, over a restore (`replaceCount`), or to a
+    param another request wrote since (`lastWriter`). A restore or undo landing
+    mid-wait is answered as it is for any request: it saves what the plug-in
+    holds. A second request arriving mid-wait runs at once, as always.
+  - The mark belongs to the loaded plug-in and the device's script: another
+    plug-in loaded starts over, and a duplicate or reopened Set learns again.
+  - The wrapper stays `busy` all that time: window edits meanwhile are ignored
+    (the poll saves what shows), the poll and restore retries wait, and slot
+    writes aren't noted. Nothing else may read the state either, or the read
+    sticks (`holding`): the window-edit flush, the restore check's samples, the
+    generated devices' follow check, and a stop-of-playback save wait.
+  - A window edit on a plug-in learned late is saved 1.5 s after the last
+    change, not 300 ms. Plug-ins not known and normal ones keep 300 ms, and the
+    2 s poll reads whenever it runs, so an edit in the window of a plug-in not
+    learned late can still be lost.
+
+- **Atoms is not a late-state plug-in.** Hosted in the wrapper, a copy never
+  carries a written value (Space Mix, Release), even when another real write
+  follows 10+ s later, and the copy differs from the original in params nobody
+  wrote (motion types). So its saved state doesn't restore under the wrapper at
+  all. The cause is not traced; it is not a timing problem. Its state always
+  differs between reads, so no read of it was shown to "show the change".
 - Writing `vststate` is one undo step, whatever the size. The wrapper writes it
   only when the state changed, by comparing state strings:
   - at the end of each request that can change the plug-in, before it replies,

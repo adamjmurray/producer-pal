@@ -61,6 +61,9 @@ function request(id, json) {
     // The plug-in held its stored state before this change: the restore took
     // (maybe late), so this request saves as usual.
     if (before != null) noteStoredHeld(before);
+    sentParams.clear();
+    if (WRITE_OPS.has(req.op)) writeSeq++;
+
     const result = handle(req);
 
     if (req.op === "load") {
@@ -155,23 +158,437 @@ let echoesQuietUntil = 0;
 
 function changeThenFinish(id, result, before, req) {
   const started = Date.now();
+  const save = () => finish(id, result, sentChange(req, result, before, started));
+  const entries = [...sentParams.values()];
+  // Nothing was sent (every entry refused, no params, an empty raw): nothing
+  // to wait for beyond the usual.
+  const sent = req.op === "raw" ? result.sent?.length > 0 : entries.length > 0;
 
-  finishWhen(
-    CHANGE_INTERVAL_MS,
-    id,
-    result,
-    () => {
-      const now = readState();
+  if (!sent) {
+    const seen = changeWatcher(before);
 
-      // A failed read (null) is not a change: keep waiting. With no state
-      // from before (null), no change can be seen: wait it out.
-      return (
-        (before != null && now != null && now !== before) ||
-        Date.now() - started >= CHANGE_MAX_MS
+    finishWhen(CHANGE_INTERVAL_MS, id, result, () => seen() != null, save);
+
+    return;
+  }
+
+  const done =
+    lateState() === false
+      ? fastWait(before, req, entries, started)
+      : slowWait(before, req, entries, started + LATE_READ_MS);
+
+  finishWhen(CHANGE_INTERVAL_MS, id, result, done, save, true);
+}
+
+// A check to call every CHANGE_INTERVAL_MS: null while waiting, then what the
+// state came to, and whether it differs from `before`. A failed read (null) is
+// not a change: keep waiting. With no state from before (null), no change can
+// be seen: wait it out.
+function changeWatcher(before) {
+  const started = Date.now();
+
+  return () => {
+    const elapsed = Date.now() - started;
+    const now = readState();
+    const changed = before != null && now != null && now !== before;
+
+    return changed || elapsed >= CHANGE_MAX_MS ? { now, changed } : null;
+  };
+}
+
+// Some plug-ins (SWAM Violin 3, Crystalline, Super VHS, Comeback Kid) show a write in their state late, and a read made too soon sticks the old
+// state. So a write makes no read for LATE_READ_MS, unless the plug-in is known
+// to be on time ("normal"). Not known yet is treated as late: slow, but saved
+// right. One `write` can learn it (see slowWait).
+const LATE_READ_MS = 1500;
+// A timestamp is a few places; more differing places than this is not one.
+const MAX_NOISE = 64;
+// Places either side of a differing one that a timestamp can shift.
+const NOISE_MARGIN = 4;
+// Two normal verdicts in a row make a plug-in normal, so leave room for doubts.
+const LEARN_TRIES = 4;
+const NORMAL_VERDICTS = 2;
+// E must arrive this soon after the nudge to count as on time. SWAM is fresh
+// only after tens of ms, and its timestamp then beats the fast path's wait.
+const NORMAL_WITHIN_MS = 25;
+// What is known of the loaded plug-in. late: true, false or null (not known).
+// tries: nudges made. normals: normal verdicts in a row. zone, length: where
+// its state changes by itself (a timestamp), and how long it was, as learned.
+// clean: every verdict so far saw no such noise. Then zone is empty and length
+// is not kept (a state can change length with its values): states are compared
+// exactly. Once a verdict shows noise, zone and length are positional.
+function freshLag(plugin) {
+  return {
+    plugin,
+    late: null,
+    tries: 0,
+    normals: 0,
+    zone: null,
+    length: null,
+    clean: true,
+  };
+}
+
+let lag = freshLag(null);
+// Waits during which nothing else may read the state, or the read sticks.
+let holding = 0;
+// Counts write requests, and which one wrote each param last, so a wait only
+// sends a param back if no other request has written it since.
+let writeSeq = 0;
+const lastWriter = new Map();
+// Counts restores and replaced states, so a wait can tell one landed under it.
+let replaceCount = 0;
+// What the request's write kept, by param index: {index, old, value, steps}.
+// old: the raw value before it. steps: how many different displays the param
+// has (null: not known).
+const sentParams = new Map();
+
+function lateState() {
+  const plugin = loadedPlugin();
+
+  if (lag.plugin !== plugin) lag = freshLag(plugin);
+
+  return lag.late;
+}
+
+// The old state, a timestamp aside once the plug-in's noise zone is known.
+function sameState(a, b) {
+  return lag.zone == null ? a === b : !differsOutside(a, b, lag.zone);
+}
+
+// Moved as far as the demotion goes: by what the param shows when the write
+// knows it (a stepped param rewritten to its own step shows the same), else by
+// its raw value.
+function movedShown(entry) {
+  return entry.shown ?? moved(entry);
+}
+
+function moved({ old, value }) {
+  return !Number.isFinite(old) || Math.abs(old - value) >= 1e-4;
+}
+
+// The wait of a write to a plug-in not known to be on time: no read for
+// LATE_READ_MS, then one read (S). If a `write` moved a param and S is still the
+// old state, send the values again and wait once more. If S shows the write and
+// the plug-in is unknown, learn by nudging one param (see nudgeVerdict). F, read
+// last, is what gets saved. Never sends to another plug-in, over a restore or
+// over a param another request wrote. Never throws.
+function slowWait(before, req, entries, readAt, origin = null) {
+  const mine = origin?.mine ?? writeSeq;
+  const plugin = origin?.plugin ?? loadedPlugin();
+  const epoch = origin?.epoch ?? replaceCount;
+  const stable = () => loadedPlugin() === plugin && replaceCount === epoch;
+  const owned = () => ownedEntries(entries, mine);
+  const send = (list, key) => {
+    for (const e of list) outlet(0, e.index, e[key]);
+  };
+  // A same-value resend doesn't always refresh a stuck state; a real change
+  // does. So go through the old value to the new, but only for a param that
+  // isn't a toggle or trigger (or of unknown steps), which would fire again.
+  const sendAgain = (list) => {
+    for (const e of list) {
+      if (Number.isFinite(e.old) && moved(e) && e.steps > 2) {
+        outlet(0, e.index, e.old);
+      }
+
+      outlet(0, e.index, e.value);
+    }
+  };
+  let step = "read";
+  let dueAt = readAt;
+  let retried = false;
+  let retriedBack = false;
+  let nudge = null;
+  let nudgedAt = 0;
+  let quick = false;
+  let watch = null;
+  let s = null;
+  let e = null;
+
+  // The nudge puts the param back unless something else has taken over.
+  const putBack = (again = false) => {
+    if (stable() && lastWriter.get(nudge.index) === mine) {
+      if (again) sendAgain([nudge]);
+      else send([nudge], "value");
+    }
+  };
+
+  const readFresh = () => {
+    if (req.op !== "write" || before == null) return true;
+
+    s = readState();
+
+    if (s == null || !stable()) return true;
+
+    if (sameState(s, before)) {
+      const again = retried ? [] : owned().filter(moved);
+
+      if (again.length === 0) return true;
+
+      retried = true;
+      sendAgain(again);
+      dueAt = Date.now() + LATE_READ_MS;
+
+      return false;
+    }
+
+    // A call that retried saves what it reads and learns nothing.
+    nudge =
+      !retried && writeSeq === mine && canLearn()
+        ? pickNudge(entries, mine)
+        : null;
+
+    if (nudge == null) return true;
+
+    lag.tries++;
+    send([nudge], "old");
+    watch = changeWatcher(s);
+    nudgedAt = Date.now();
+    step = "early";
+
+    return false;
+  };
+
+  const readEarly = () => {
+    const seen = watch();
+
+    if (seen == null) return false;
+
+    e = seen.now;
+    quick = Date.now() - nudgedAt <= NORMAL_WITHIN_MS;
+    putBack();
+    step = "back";
+    dueAt = Date.now() + LATE_READ_MS;
+
+    return false;
+  };
+
+  const readBack = () => {
+    const f = readState();
+
+    // Still the old state: the plug-in is slower than LATE_READ_MS. Send again
+    // and wait once more, or the old state would be saved.
+    if (!retriedBack && f != null && sameState(f, before) && stable()) {
+      retriedBack = true;
+      putBack(true);
+      dueAt = Date.now() + LATE_READ_MS;
+
+      return false;
+    }
+
+    if (stable() && writeSeq === mine) {
+      const noise = s != null && f != null ? differAt(s, f) : null;
+
+      learn(
+        nudgeVerdict(before, s, e, f, quick),
+        noise == null ? null : noiseZone(s, noise),
+        s?.length,
       );
-    },
-    () => finish(id, result, sentChange(req, result, before, started)),
+    }
+
+    return true;
+  };
+
+  return () => {
+    try {
+      if (step === "early") return readEarly();
+      if (Date.now() < dueAt) return false;
+
+      return step === "read" ? readFresh() : readBack();
+    } catch {
+      // Not learned. Put the nudged param back if it is still out.
+      try {
+        if (step === "early") putBack();
+      } catch {
+        // The plug-in is gone: nothing to put back.
+      }
+
+      return true;
+    }
+  };
+}
+
+// Learn only when the plug-in is still unknown, and not while automation could
+// move the state.
+function canLearn() {
+  return (
+    lateState() == null &&
+    lag.tries < LEARN_TRIES &&
+    !(playing && slotOfIndex.size > 0)
   );
+}
+
+// The last param this request sent, if it is still ours, really moved and is
+// continuous or has more than 2 steps (a toggle or trigger must not be set back
+// and forth). Only the last: nudging an earlier one would send it again after
+// a later one it may reset, and leave that one out of place.
+function pickNudge(entries, mine) {
+  const last = entries[entries.length - 1];
+  const fit =
+    last != null &&
+    ownedEntries([last], mine).length === 1 &&
+    moved(last) &&
+    last.steps > 2 &&
+    Number.isFinite(last.old);
+
+  return fit ? last : null;
+}
+
+// The params this request wrote that nothing has changed since and no slot drives.
+function ownedEntries(entries, mine) {
+  return entries.filter(
+    (e) => !slotOfIndex.has(e.index) && lastWriter.get(e.index) === mine,
+  );
+}
+
+// Keep a verdict. Late is final. Normal counts, and NORMAL_VERDICTS in a row
+// make it final; a doubt starts the count again. The noise zone is kept too (a
+// state of another length starts over), for the fast path and the retry.
+function learn(late, zone, length) {
+  if (zone != null) {
+    if (zone.size === 0 && lag.clean) {
+      lag.zone = zone;
+    } else if (lag.clean || lag.length !== length || lag.zone == null) {
+      // Noise shows for the first time, or the state has another length.
+      lag.clean = false;
+      lag.normals = 0;
+      lag.zone = zone;
+      lag.length = length;
+    } else {
+      for (const place of zone) lag.zone.add(place);
+    }
+  }
+
+  if (late === true) {
+    lag.late = true;
+  } else if (late === false) {
+    if (++lag.normals >= NORMAL_VERDICTS) lag.late = false;
+  } else {
+    lag.normals = 0;
+  }
+}
+
+// The wait of a write to a plug-in learned normal: until the state differs from
+// `before` outside its noise zone on two polls in a row (to the same state),
+// at most CHANGE_MAX_MS, polling as before. A timestamp alone doesn't count. If
+// that doesn't happen (and the write moved a param), or the state's length is
+// not the learned one, the plug-in is not known after all: mark it unknown and
+// carry on with this call on the slow path, so the write is still saved right.
+// Not for another plug-in, or over a restore: then the wait just ends.
+function fastWait(before, req, entries, started) {
+  const mine = writeSeq;
+  const origin = { plugin: loadedPlugin(), epoch: replaceCount, mine };
+  const stable = () =>
+    loadedPlugin() === origin.plugin && replaceCount === origin.epoch;
+  let slow = null;
+  let seen = null; // the state of the last poll that showed a change
+
+  const demote = () => {
+    if (!stable()) return true;
+
+    lag.late = null;
+    lag.normals = 0;
+    slow = slowWait(before, req, entries, started + LATE_READ_MS, origin);
+
+    return false;
+  };
+
+  return () => {
+    if (slow != null) return slow();
+    if (!stable()) return true;
+
+    const now = readState();
+    const zone = lag.zone ?? new Set();
+
+    if (now != null && lag.length != null && now.length !== lag.length) {
+      return demote();
+    }
+
+    if (now != null && before != null && differsOutside(now, before, zone)) {
+      if (seen != null && !differsOutside(now, seen, zone)) return true;
+
+      seen = now;
+    } else {
+      seen = null;
+    }
+
+    if (Date.now() - started < CHANGE_MAX_MS) return false;
+
+    // No way to tell with no state from before: as always, save at the cap.
+    if (before != null && ownedEntries(entries, mine).some(movedShown)) {
+      return demote();
+    }
+
+    return true;
+  };
+}
+
+// The nudge: send the param's old value, read early (E), send the new one,
+// wait, read (F). S and F are both fresh for the new value, so where they
+// differ is noise (a timestamp or counter). Late: E is S outside the noise.
+// Normal: E is `before` outside it and came within NORMAL_WITHIN_MS (`quick`);
+// a fresh E that came later is late. Any other doubt is unknown: a wrong
+// "normal" loses a write.
+function nudgeVerdict(before, s, e, f, quick) {
+  if (before == null || s == null || e == null || f == null) return null;
+
+  const noise = differAt(s, f);
+
+  if (noise == null) return null;
+
+  const zone = noiseZone(s, noise);
+
+  if (!differsOutside(e, s, zone)) return true;
+
+  if (differsOutside(e, before, zone)) return null;
+
+  return !quick;
+}
+
+// Where two states differ, or null when they differ in length or too many places.
+function differAt(a, b) {
+  if (a === b) return [];
+  if (a.length !== b.length) return null;
+
+  const at = [];
+
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i] && at.push(i) > MAX_NOISE) return null;
+  }
+
+  return at;
+}
+
+// The places `at`, widened to the whole number around each digit among them
+// and by NOISE_MARGIN either side.
+function noiseZone(state, at) {
+  const zone = new Set();
+  const digit = (i) => state[i] >= "0" && state[i] <= "9";
+
+  for (const place of at) {
+    for (let i = place - NOISE_MARGIN; i <= place + NOISE_MARGIN; i++) {
+      zone.add(i);
+    }
+
+    if (!digit(place)) continue;
+
+    for (let i = place - 1; digit(i); i--) zone.add(i);
+    for (let i = place + 1; digit(i); i++) zone.add(i);
+  }
+
+  return zone;
+}
+
+// Whether two states differ anywhere outside the zone (or in length).
+function differsOutside(a, b, zone) {
+  if (a === b) return false;
+  if (a.length !== b.length) return true;
+
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i] && !zone.has(i)) return true;
+  }
+
+  return false;
 }
 
 // Whether a write request sent the plug-in a change, which makes it an edit.
@@ -197,16 +614,28 @@ function sentChange(req, result, before, sentAt) {
 }
 
 // Every intervalMs, ask done(); once it says yes, save and reply. busy stays
-// up until then.
+// up until then. holds: nothing else reads the state meanwhile (see "late").
 function finishWhen(
   intervalMs,
   id,
   result,
   done,
   save = () => finish(id, result),
+  holds = false,
 ) {
+  if (holds) holding++;
+
   const task = new Task(function () {
-    if (!done()) return;
+    let ready;
+
+    try {
+      ready = done();
+    } catch {
+      // The check failed: end the wait and save, so busy comes down.
+      ready = true;
+    }
+
+    if (!ready) return;
 
     task.cancel();
 
@@ -216,6 +645,7 @@ function finishWhen(
       reply(id, { success: false, error: String(error?.message ?? error) });
     } finally {
       busy--;
+      if (holds) holding--;
     }
   });
 
@@ -326,6 +756,13 @@ function noteFollow(index, value) {
 }
 
 function followSettled() {
+  // A write is waiting to read the state: a read now would stick an old one.
+  if (holding > 0) {
+    followTask.schedule(FOLLOW_SETTLE_MS);
+
+    return;
+  }
+
   const echoes = new Map(pendingFollow);
   const indexes = [...echoes.keys()];
 
@@ -1069,6 +1506,7 @@ const restoreSoon = new Task(() => restoreStored());
 // A plug-in load replaces the stored state on purpose, even one that failed: a
 // pending restore check would restore the old plug-in over it.
 function replaceStored() {
+  replaceCount++;
   restoreCheck = null;
   restoreFailed = false;
   restoreCheckTask.cancel();
@@ -1203,6 +1641,8 @@ function onStoredChange() {
   ownWrite = null;
   if (own != null && stored === own) return;
 
+  replaceCount++;
+
   // lastSaved names the state Live just replaced: compare the next save with
   // the stored one instead, or a request that brings that state back isn't
   // saved. Not when vststate is now empty (an undo of the first save): with
@@ -1250,6 +1690,7 @@ function restoreStored(stored = storedState()) {
   // them would add an undo step and drop the redo.
   busy++;
   if (BAKED) logFollow("state restored");
+  replaceCount++;
   try {
     restoreInto(dict.name);
     // Not into an empty vst~: replugCheck loads the plug-in and restores again.
@@ -1344,6 +1785,13 @@ function checkRestore() {
   const check = restoreCheck;
 
   if (check == null) return;
+
+  // A read now would stick a late plug-in's old state.
+  if (holding > 0) {
+    restoreCheckTask.schedule(RESTORE_SAMPLE_MS);
+
+    return;
+  }
 
   const now = readState();
 
@@ -1805,10 +2253,19 @@ function markEdited(slot = false) {
   if (!slot) editAt = Date.now();
   edited = true;
   editTask.cancel();
-  editTask.schedule(EDIT_DEBOUNCE_MS);
+  // A late plug-in's state shows the edit only after that long (see lateState).
+  editTask.schedule(lateState() === true ? LATE_READ_MS : EDIT_DEBOUNCE_MS);
 }
 
 function flushEdit() {
+  if (holding > 0) {
+    // A read now would stick a late plug-in's old state; the request's own
+    // save takes the pending edit.
+    editTask.schedule(EDIT_DEBOUNCE_MS);
+
+    return;
+  }
+
   if (edited) saveState("edit");
 }
 
@@ -1832,7 +2289,7 @@ function onTransport(args) {
   playing = Number(args[1]) === 1;
   if (!wasPlaying && playing) startedAt = Date.now();
   if (wasPlaying && !playing) stoppedAt = Date.now();
-  if (wasPlaying && !playing && edited) saveState("stop");
+  if (wasPlaying && !playing && edited && holding === 0) saveState("stop");
 }
 
 // --- Live's API ---
@@ -2356,6 +2813,15 @@ function setKnob(i, value) {
   this.patcher.getnamed(`knob${i}`)?.message("set", Number(value));
 }
 
+// Whether a kept param shows something else than it did, when both are known.
+function noteShown(index, before, after) {
+  const entry = sentParams.get(index);
+
+  if (entry != null && before != null && after != null) {
+    entry.shown = String(before) !== String(after);
+  }
+}
+
 function setParams(changes) {
   if (state.names.length === 0) loadNames();
 
@@ -2369,9 +2835,24 @@ function setParams(changes) {
       throw new Error(`no param ${change.name ?? change.index}`);
     }
 
-    outlet(0, index, Number(change.value));
+    const held = readParam(index);
+    const old = Number(held.value);
 
-    return readParam(index);
+    outlet(0, index, Number(change.value));
+    sentParams.delete(index);
+    sentParams.set(index, {
+      index,
+      old,
+      value: Number(change.value),
+      steps: null,
+    });
+    lastWriter.set(index, writeSeq);
+
+    const landed = readParam(index);
+
+    noteShown(index, held.display, landed.display);
+
+    return landed;
   });
 
   return results;
@@ -2500,15 +2981,26 @@ function writeOne(target, entry) {
     }
 
     return searching(index, original, (keep) => {
-      const found = searchValue(index, entry, original.display);
+      const samples = sampleParam(index);
+      const found = searchValue(index, entry, original.display, samples);
 
       if (found.error) return { ok: false, kind: "nomatch", error: found.error };
 
       outlet(0, index, found.value);
+      sentParams.delete(index);
+      sentParams.set(index, {
+        index,
+        old: original.back,
+        value: found.value,
+        steps: new Set(samples.map((sample) => sample.display)).size,
+      });
+      lastWriter.set(index, writeSeq);
       keep();
       kept = true;
 
       const landed = readParam(index);
+
+      noteShown(index, original.display, landed.display);
 
       return {
         ok: true,

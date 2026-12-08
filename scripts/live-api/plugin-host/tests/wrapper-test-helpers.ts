@@ -294,6 +294,17 @@ function liveApiStub(
 }
 
 /**
+ * Mark the loaded plug-in as learned normal, as the wrapper leaves one: no
+ * noise zone, and the length of the state it reads now.
+ * @param rig - The wrapper rig
+ */
+export function makeNormal(rig: Rig): void {
+  rig.run(
+    "lag = { plugin: loadedPlugin(), late: false, tries: 2, normals: 2, zone: new Set(), length: readState().length, clean: false };",
+  );
+}
+
+/**
  * A plug-in state as vst~ reports it, for plug-in id 7.
  * @param blob - The plug-in's own state
  * @returns The state's JSON

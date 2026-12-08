@@ -52,7 +52,7 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
   };
 
   // A request through request(). The plug-in's state turns `during` once the
-  // handler has run; the wait for the change then runs at once, 250 ms later
+  // handler has run; the wait then runs at once, 1500 ms later
   // (the stub Task never fires on its own), slots writing meanwhile if asked.
   // `handled` stands in for what the op's handler returns.
   const request = (
@@ -68,7 +68,7 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
       globalThis.RealTask = Task;
       globalThis.realHandle = handle;
       Task = class extends RealTask {
-        repeat() { clock += 250; ${slots ? "slotWriteAt = clock;" : ""} this.fn(); }
+        repeat() { clock += 1500; ${slots ? "slotWriteAt = clock;" : ""} this.fn(); }
       };
       handle = (r) => {
         const result = ${handled ?? "realHandle(r)"};

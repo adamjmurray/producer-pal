@@ -83,6 +83,22 @@ describe("wrapper dials following the plug-in", () => {
       expect(b.log().some((l) => l.includes("setting 1 of 2"))).toBe(true);
     });
 
+    it("waits while a write holds the state, and keeps the echoes", () => {
+      echo();
+      b.rig.run("holding = 1");
+      settle();
+
+      expect(b.rig.writes).toHaveLength(0);
+      expect(b.requests).toHaveLength(0);
+      expect(b.rig.run("pendingFollow.size")).toBe(1);
+      expect(b.rig.run("followTask.scheduledWith")).toBe(50);
+
+      b.rig.run("holding = 0");
+      settle();
+
+      expect(b.rig.writes).toHaveLength(1);
+    });
+
     it("sets nothing when every dial already holds its param", () => {
       echo(10, 0.2);
       settle();
