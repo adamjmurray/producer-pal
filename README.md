@@ -19,7 +19,7 @@ ableton"**. The AI sets up the rest.
 ### Claude Code
 
 ```bash
-claude mcp add producer-pal npx producer-pal@latest
+claude mcp add producer-pal -- npx -y producer-pal@latest
 ```
 
 ### Codex CLI

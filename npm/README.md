@@ -58,7 +58,7 @@ or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
 <summary>Claude Code</summary>
 
 ```bash
-claude mcp add producer-pal npx producer-pal@latest
+claude mcp add producer-pal -- npx -y producer-pal@latest
 ```
 
 </details>

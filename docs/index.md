@@ -58,7 +58,7 @@ features:
 <h3 class="quick-install-name">Claude Code</h3>
 
 ```bash
-claude mcp add producer-pal npx producer-pal@latest
+claude mcp add producer-pal -- npx -y producer-pal@latest
 ```
 
 <a class="quick-install-more" href="/installation/claude-code">Claude Code
