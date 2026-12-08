@@ -66,8 +66,12 @@ function slotEnvelope(slot: number, device = "d0"): ListedEnvelope {
 /**
  * Answer the envelope routes: one list, and one point for every read.
  * @param listed - What the list route reports
+ * @param displayStr - What Live shows for each point's value
  */
-function answerEnvelopeRoutes(listed: ListedEnvelope[]): void {
+function answerEnvelopeRoutes(
+  listed: ListedEnvelope[],
+  displayStr = "0.20",
+): void {
   vi.mocked(requestNode).mockImplementation(async (route) =>
     route === ENVELOPE_ROUTES.list
       ? {
@@ -82,7 +86,7 @@ function answerEnvelopeRoutes(listed: ListedEnvelope[]): void {
               exists: true,
               event_count: 1,
               events: [
-                { time: 0, value: 0.2, display: 0.2, display_str: "0.20" },
+                { time: 0, value: 0.2, display: 0.2, display_str: displayStr },
               ],
             },
           },
@@ -167,6 +171,107 @@ describe("readClip - envelopes on a hosted plug-in's slots", () => {
         eventCount: 1,
         events: "1|1 0.2",
       },
+    ]);
+  });
+
+  it("reads a slot name padded with spaces as a slot's", async () => {
+    setup();
+
+    const envelope = slotEnvelope(2);
+
+    answerEnvelopeRoutes([
+      { ...envelope, parameter: { ...envelope.parameter, name: " Slot 002 " } },
+    ]);
+    answerSlots([{ slot: 2, index: 206, name: "Main Vol" }]);
+
+    expect(await readEnvelopes()).toStrictEqual([
+      expect.objectContaining({ parameter: "Main Vol", id: "t0/d0/h206" }),
+    ]);
+  });
+
+  it("leaves out the display of a hosted param's events, which is the slot's own number", async () => {
+    setup();
+    answerEnvelopeRoutes([slotEnvelope(2)], "20%");
+    answerSlots([{ slot: 2, index: 206, name: "Main Vol" }]);
+
+    expect(await readEnvelopes()).toStrictEqual([
+      expect.objectContaining({ events: "1|1 0.2" }),
+    ]);
+  });
+
+  it("adds no unwarped note to a MIDI clip, which has no warping to turn on", async () => {
+    setup();
+    setupMidiClipMock({
+      trackIndex: 0,
+      sceneIndex: 1,
+      clipId: "clip0",
+      clipProps: { warping: 0, length: 4, signature_numerator: 4 },
+    });
+    answerEnvelopeRoutes([slotEnvelope(2)]);
+    installWrapper({});
+
+    const envelopes = await readEnvelopes();
+
+    expect(envelopes?.[0]).not.toHaveProperty("detail");
+  });
+
+  it("shows the display of any other param's events", async () => {
+    setup();
+    answerEnvelopeRoutes([slotEnvelope(2)], "20%");
+    installWrapper({});
+
+    expect(await readEnvelopes()).toStrictEqual([
+      expect.objectContaining({ events: "1|1 0.2 (20%)" }),
+    ]);
+  });
+
+  it("doesn't ask a device for slots when the param isn't named like one", async () => {
+    setup();
+
+    const envelope = slotEnvelope(2);
+
+    answerEnvelopeRoutes([
+      { ...envelope, parameter: { ...envelope.parameter, name: "Cutoff" } },
+    ]);
+
+    const heard = answerSlots([{ slot: 2, index: 206, name: "Main Vol" }]);
+
+    expect(await readEnvelopes()).toStrictEqual([
+      expect.objectContaining({ parameter: "Cutoff" }),
+    ]);
+    expect(heard.filter((request) => request.op === "slots")).toHaveLength(0);
+  });
+
+  it("doesn't ask for slots when a slot-named param has no device", async () => {
+    setup();
+    answerEnvelopeRoutes([{ ...slotEnvelope(2), device: undefined }]);
+
+    const heard = answerSlots([{ slot: 2, index: 206, name: "Main Vol" }]);
+
+    expect(await readEnvelopes()).toStrictEqual([
+      expect.objectContaining({ parameter: "Slot 002" }),
+    ]);
+    expect(heard.filter((request) => request.op === "slots")).toHaveLength(0);
+  });
+
+  it("doesn't ask a device that isn't a wrapper for slots", async () => {
+    setup();
+    answerEnvelopeRoutes([slotEnvelope(2)]);
+
+    const heard = installWrapper({});
+
+    await readEnvelopes();
+
+    expect(heard.filter((request) => request.op === "slots")).toHaveLength(0);
+  });
+
+  it("reads a device path it can't walk as any device", async () => {
+    setup();
+    answerEnvelopeRoutes([slotEnvelope(2, "x9")]);
+    answerSlots([{ slot: 2, index: 206, name: "Main Vol" }]);
+
+    expect(await readEnvelopes()).toStrictEqual([
+      expect.objectContaining({ parameter: "Slot 002", device: "t0/x9" }),
     ]);
   });
 

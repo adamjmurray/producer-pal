@@ -483,6 +483,32 @@ describe("buildClipPropertiesToSet", () => {
     );
   });
 
+  it("moves a looping clip's end_marker when start_marker lands on it", () => {
+    const result = build({
+      isLooping: true,
+      startMarkerBeats: 5,
+      startBeats: 5,
+      endBeats: 9,
+      currentLoopEnd: 5,
+      currentEndMarker: 5,
+    });
+
+    expect(result.end_marker).toBe(9);
+  });
+
+  it("leaves a looping clip's end_marker when start_marker stays before it", () => {
+    const result = build({
+      isLooping: true,
+      startMarkerBeats: 4,
+      startBeats: 4,
+      endBeats: 9,
+      currentLoopEnd: 5,
+      currentEndMarker: 5,
+    });
+
+    expect(result).not.toHaveProperty("end_marker");
+  });
+
   it("writes the markers before switching looping off", () => {
     // Live ignores a start_marker while looping is off, so the region has to
     // land while the clip is still looping. end_marker goes first on top of

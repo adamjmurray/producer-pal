@@ -16,7 +16,10 @@ import {
   newClipReasons,
 } from "#src/tools/clip/update/helpers/entries/clip-reasons.ts";
 import { LaneLedger } from "#src/tools/shared/arrangement/helpers/arrangement-lane-ledger.ts";
-import { handleArrangementLengthOperation } from "./arrangement-operations.ts";
+import {
+  handleArrangementLengthOperation,
+  shortensArrangementClip,
+} from "./arrangement-operations.ts";
 import * as helpers from "./helpers/arrangement-length-changes.ts";
 import * as takeLane from "./helpers/take-lane-lengthening.ts";
 
@@ -152,6 +155,53 @@ describe("handleArrangementLengthOperation", () => {
     expect(reasons.said.get("789")).toStrictEqual([
       "overwrote the clip at t0[3|1]",
     ]);
+    expect(reasons.landed.has("789")).toBe(true);
+  });
+
+  it("keeps what a lengthening cleared when it throws after clearing", () => {
+    const trackProps = registerClipAndNeighbour();
+
+    vi.spyOn(helpers, "handleArrangementLengthening").mockImplementation(() => {
+      trackProps.arrangement_clips = children("789");
+      throw new Error("boom");
+    });
+
+    const reasons = newClipReasons();
+
+    reasons.journal = vi.fn();
+
+    expect(() => lengthen789(reasons)).toThrow("boom");
+    expect(reasons.said.get("789")).toStrictEqual([
+      "overwrote the clip at t0[3|1]",
+    ]);
+    expect(reasons.journal).toHaveBeenCalledExactlyOnceWith(
+      "overwrote the clip at t0[3|1]",
+      { id: "789" },
+    );
+  });
+
+  it("counts a clip cut in place as updated, and journals it", () => {
+    vi.spyOn(helpers, "handleArrangementShortening").mockImplementation(
+      ({ onCut }) => {
+        onCut?.();
+      },
+    );
+
+    const reasons = newClipReasons();
+
+    reasons.journal = vi.fn();
+    handleArrangementLengthOperation({
+      clip: createMockClip({ props: { start_time: 0, end_time: 8 } }),
+      isAudioClip: false,
+      arrangementLengthBeats: 4,
+      context: {},
+      reasons,
+    });
+
+    expect(reasons.landed.has("789")).toBe(true);
+    expect(reasons.journal).toHaveBeenCalledExactlyOnceWith("shortened", {
+      id: "789",
+    });
   });
 
   it("adds nothing to the entry when a lengthening throws before clearing", () => {
@@ -207,6 +257,21 @@ describe("handleArrangementLengthOperation", () => {
       expect(lengtheningSpy).not.toHaveBeenCalled();
       expect(shorteningSpy).not.toHaveBeenCalled();
       expect(result).toStrictEqual([]);
+    },
+  );
+});
+
+describe("shortensArrangementClip", () => {
+  it.each([
+    [0, 8, 4, true],
+    [8, 16, 4, true],
+    [8, 16, 8, false],
+    [8, 16, 12, false],
+    [8, 16, 7.9996, false],
+  ])(
+    "for a clip from %s to %s asked for %s is %s",
+    (start, end, length, expected) => {
+      expect(shortensArrangementClip(start, end, length)).toBe(expected);
     },
   );
 });

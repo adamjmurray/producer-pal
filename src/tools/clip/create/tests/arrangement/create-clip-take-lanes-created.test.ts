@@ -94,6 +94,19 @@ describe("createClip - take lanes made on the way", () => {
     expect(result.ok).toBeUndefined();
   });
 
+  it("names the lanes Live made before it stopped making them", async () => {
+    registerLiveSet();
+    stopMakingTakeLanesAfter(registerTakeLaneTrack({ initialLanes: 0 }), 1);
+
+    const result = (await createClip({
+      path: "t0/l2[1|1]",
+      notes: "C3",
+    })) as { created?: string; detail?: string };
+
+    expect(result.created).toBe("l0");
+    expect(result.detail).toContain("already changed: take lane l0 made");
+  });
+
   // Nothing changed, so a lone target's failure is the call's.
   it("fails the call when Live made no lane before it failed", async () => {
     registerLiveSet();

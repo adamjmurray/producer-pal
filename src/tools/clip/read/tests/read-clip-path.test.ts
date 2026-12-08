@@ -65,6 +65,12 @@ function setupArrangementClipAt5_1(): void {
 }
 
 describe("readOneClip path param", () => {
+  it("tells a call that names no clip how to name one", () => {
+    expect(() => readOneClip({})).toThrow(
+      'id or path is required, e.g. path: "t0/s0"; ppal-read-track (include session-clips or arrangement-clips) lists them',
+    );
+  });
+
   it("reads the clip at a clip slot", () => {
     setupMidiClipMock({
       trackIndex: 1,

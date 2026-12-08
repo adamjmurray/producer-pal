@@ -75,3 +75,68 @@ Lesson: the `undefined`-valued-property gotcha from `device.md` applies here
 too. A `buildClipProperties` `if (clipName)` guard forced to `true` writes
 `name: undefined`, which a `.name` → `toBeUndefined()` assertion can't tell from
 an absent property. Use `not.toHaveProperty("name")`.
+
+## Re-triage 2026-12-08
+
+Code added since July (the write pipeline, lane covers, envelopes, convert, move
+order) dropped the scope to **89.92%** (8166 mutants, 823 uncaught), under the
+floor of 96. Test-only changes brought it to **93.78%** (7646 killed, 12
+timeout, 505 survived, 3 no coverage). The floor is not met yet; this is a
+partial pass.
+
+Killed (315): the envelope target, line and rand parsers and the envelope read
+helpers (about 100, mostly called directly); `parse-clip-call.ts`,
+`clip-value-lists.ts` and `update-clip-refusals.ts` (58: every refusal message
+and list label); `clip-reasons.ts`, `same-pitch-overlap.ts`,
+`muted-note-effects.ts`, `notes-outside-region.ts` and `warped-file-end.ts`
+(called directly); `find-converted-track.ts` (the waits and the lookup);
+`move-destinations.ts`, `clip-resolution.ts`, the destination wording in
+`create-clip-destinations.ts`, and the covers of two envelope clips sent to one
+return slot, a move turned down, and an audio clip on an audio track.
+
+Still uncaught, by file (largest first):
+
+| File                                          | Left | Why                                                    |
+| --------------------------------------------- | ---- | ------------------------------------------------------ |
+| `call/resolve-clip-targets.ts`                | 42   | lane covers and `currentSpan`; partly equivalent       |
+| `arrangement/arrangement-move.ts`             | 21   | not examined: landing and failure bookkeeping          |
+| `call/settle-clip-update.ts`                  | 19   | not examined: a clip cleared in place by a later write |
+| `convert/apply-clip-convert.ts`               | 15   | arrival wait and deadline; not examined                |
+| `arrangement/update-clip-move-order.ts`       | 15   | not examined                                           |
+| `call/write-clip.ts`                          | 15   | split piece journals and numbering; not examined       |
+| `create/helpers/call/settle-created-clips.ts` | 12   | focus and `auto` launch; not examined                  |
+| `read/read-clip.ts`                           | 12   | equivalents below                                      |
+| `call/plan-clip-moves.ts`                     | 12   | not examined                                           |
+| `batch/check-region-up-front.ts`              | 11   | equivalents below                                      |
+
+The rest are one to eleven per file; the ones not listed in the equivalents
+below were not examined.
+
+### Documented equivalents (re-triage)
+
+Each is reasoned from the code, and was uncaught after a test aimed at it.
+
+- **Labels only a warning reads**: the `shortfall` strings in
+  `clip-value-lists.ts` (read by `warnPairingMismatch`, which `clipValuesAt`
+  never calls); the `"clip"` noun in `parse-clip-call.ts`' name pairing (the
+  list-length check refuses first, and one clip never splits a name list).
+- **Redundant guards**: `check-region-up-front.ts` (an audio clip's warp toggle
+  only refuses through `isLooping && loopEndKnown`, so `wasLooping`, the branch
+  a toggle takes, and the early return for a call with only `firstStart` change
+  nothing); `update-clip-refusals.ts` (`targetCount <= 1` and the blank `toSlot`
+  guard give the same answer); `envelope-lines.ts` (an empty notation checks
+  clean, a missing index reads `undefined`); `note-updates.ts` (a preTransform
+  on no notes, or deferring a report, says the same); `resolve-clip-targets.ts`
+  (a clip sent to its own slot covers nothing, and any other clip aimed there is
+  refused first).
+- **Unreachable**: `hosted-envelope-target.ts` and `envelope-name-target.ts`
+  name targets (a name path holds only `dN` and `cN`, never a type segment); the
+  `trackIndex` count wording in `create-clip-destinations.ts` (it needs a name
+  list on one clip, which stays whole).
+- **Never-null optional chains and fallbacks**: `envelope-targets.ts`,
+  `envelope-name-target.ts`, `muted-note-effects.ts`, `clip-resolution.ts` (a
+  `null` id names no object), `read-clip.ts` (skip entries have no id).
+- **Epsilon boundaries**: `same-pitch-overlap.ts`, `find-converted-track.ts`,
+  `arrangement-operations.ts` (`<` against `<=` on 0.001).
+- **`^` on Live paths**: the anchors on the `live_set …` regexes in
+  `envelope-targets.ts` (a Live path always starts there).

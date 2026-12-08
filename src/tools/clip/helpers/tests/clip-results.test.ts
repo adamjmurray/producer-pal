@@ -209,6 +209,35 @@ describe("clip-results", () => {
       expect(scratch.call).toHaveBeenCalledWith("delete_clip");
       expect(dest.call).not.toHaveBeenCalledWith("delete_clip");
     });
+
+    it("throws a refusal as it came when no scene had to be created", () => {
+      registerLiveSet(3);
+      registerSlot(1, 0);
+
+      const refusal = new Error("Live said no");
+      let caught: unknown;
+
+      try {
+        createInSessionSlot(0, 1, LiveAPI.from(livePath.liveSet), () => {
+          throw refusal;
+        });
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught).toBe(refusal);
+    });
+
+    it("names the scenes it made when the create then fails", () => {
+      registerLiveSet(1);
+      registerSlot(1, 0);
+
+      expect(() =>
+        createInSessionSlot(0, 1, LiveAPI.from(livePath.liveSet), () => {
+          throw new Error("Live said no");
+        }),
+      ).toThrow(/Live said no.*s1/);
+    });
   });
 
   describe("requireCreatedArrangementClip", () => {

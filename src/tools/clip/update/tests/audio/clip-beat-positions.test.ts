@@ -73,6 +73,11 @@ describe("clip-beat-positions", () => {
       expect(capturedWarnings()).toHaveLength(0);
       expect(result.startMarkerBeats).toBeNull();
       expect(result.firstStartBeats).toBe(8); // Still calculated, just not applied
+      // It counts as no work, so a call with nothing else skips the clip.
+      expect([...(reasons.ignoredParams.get("123") ?? [])]).toStrictEqual([
+        "firstStart",
+      ]);
+      expect(reasons.refused.has("123")).toBe(true);
     });
 
     it("should set startMarkerBeats when firstStart is within end_marker", () => {

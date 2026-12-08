@@ -115,6 +115,24 @@ describe("update-clip - moving an envelope clip", () => {
     expect(result.detail).toContain("overwrote");
   });
 
+  it("leaves unwritten the clip a later one of the call lands on", async () => {
+    const result = (await updateClip({
+      ids: "no-envs,with-env",
+      toPath: "rt0/s2,rt0/s2",
+    })) as unknown as Entry[];
+
+    expect(result).toStrictEqual([
+      { id: "no-envs", detail: "overwritten later in this call by rt0/s2" },
+      {
+        id: "copy-1",
+        path: "rt0/s2",
+        detail:
+          "dropped the device envelopes, which don't copy to another track: Predelay (rt1/d0)",
+      },
+    ]);
+    expect(slotCalls(world, 0, 0)).toStrictEqual([]);
+  });
+
   it("leaves a clip sent to its own slot where it is", async () => {
     const result = (await updateClip({
       ids: "no-envs",

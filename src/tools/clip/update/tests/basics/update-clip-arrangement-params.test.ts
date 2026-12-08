@@ -10,7 +10,7 @@ import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import {
   beatsForClip,
   parseArrangementParams,
-} from "../helpers/arrangement/update-clip-arrangement-params.ts";
+} from "#src/tools/clip/update/helpers/arrangement/update-clip-arrangement-params.ts";
 
 vi.mock(import("#src/notation/barbeat/time/barbeat-time.ts"), () => ({
   // "1|1" = 0, "2|1" = 4, "3|1" = 8, "5|1" = 16
@@ -102,6 +102,23 @@ describe("parseArrangementParams", () => {
     expect(emitWarning).toHaveBeenCalledTimes(1);
     expect(emitWarning).toHaveBeenCalledWith(
       'arrangementStart "null" names nothing',
+    );
+  });
+
+  it("names arrangementLength when the schema coerced it to a null string", () => {
+    const { lengthBeats } = parseArrangementParams(undefined, "null", 2);
+
+    expect(beatsForClip(lengthBeats, 0)).toBeNull();
+    expect(emitWarning).toHaveBeenCalledExactlyOnceWith(
+      'arrangementLength "null" names nothing',
+    );
+  });
+
+  it("says the clips past a short length list kept the length they had", () => {
+    parseArrangementParams(undefined, "1bar,2bar", 3);
+
+    expect(emitWarning).toHaveBeenCalledWith(
+      "arrangementLength: 2 lengths for 3 clips; the clips past the last length kept the length they had",
     );
   });
 
@@ -213,6 +230,12 @@ describe("beatsForClip", () => {
     const { startBeats } = parseArrangementParams("2|1", undefined, 2);
 
     expect(beatsForClip(startBeats, undefined)).toBe(4);
+  });
+
+  it("gives a clip its own entry from a list", () => {
+    const { startBeats } = parseArrangementParams("1|1,2|1", undefined, 2);
+
+    expect(beatsForClip(startBeats, 1)).toBe(4);
   });
 
   it("gives a clip past the end of the call nothing from a list", () => {

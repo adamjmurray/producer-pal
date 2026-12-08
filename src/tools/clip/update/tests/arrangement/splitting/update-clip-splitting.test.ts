@@ -28,6 +28,7 @@ import {
 import { stubSplitRescan } from "#src/tools/clip/update/helpers/update-clip-test-helpers.ts";
 import * as processModule from "#src/tools/clip/update/helpers/batch/process-single-clip-update.ts";
 import { updateClip } from "#src/tools/clip/update/update-clip.ts";
+import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
 import { setupCuePointMocksRegistry } from "#src/test/helpers/cue-point-test-helpers.ts";
 
 /**
@@ -391,6 +392,20 @@ describe("updateClip - splitting smoke tests", () => {
       },
       { id: "clip_1", path: "t0[1|1]" },
       { id: "dup_2", path: "t0[2|1]" },
+    ]);
+  });
+
+  it("still says nothing was cut when only a session clip beside it was refused", async () => {
+    setupClipSplittingMocks("clip_1");
+    registerSessionClip();
+
+    await updateClip(
+      { ids: "session_clip,clip_1", arrangementSplit: "99|1" },
+      {},
+    );
+
+    expect(capturedWarnings()).toStrictEqual([
+      expect.stringContaining("arrangementSplit"),
     ]);
   });
 
