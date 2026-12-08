@@ -60,6 +60,14 @@ const khz = (v: number): string => `${(0.02 + v * 19.98).toFixed(3)} kHz`;
 const seconds = (v: number): string => `${(v * 4).toFixed(3)} s`;
 const decibels = (v: number): string => `${(v * 72 - 60).toFixed(2)} dB`;
 const plain = (v: number): string => (v * 100).toFixed(2);
+const secs = (v: number): string => `${(v * 4).toFixed(3)} sec`;
+
+// A synced rate: note fractions up to 0.5, then Hz.
+const fractionsThenHz = (v: number): string =>
+  v < 0.25 ? "1/16" : v < 0.5 ? "1/8T" : `${(20 + v * 100).toFixed(1)} Hz`;
+// Plain numbers up to 0.5, then percent.
+const plainThenPercent = (v: number): string =>
+  v < 0.5 ? v.toFixed(2) : `${(v * 100).toFixed(0)} %`;
 
 function shownNumber(landed: Landed): number {
   return Number.parseFloat(landed.display ?? "NaN");
@@ -244,6 +252,134 @@ describe("wrapper write of a number with a unit", () => {
 
     expect(landed.ok).toBe(true);
     expect(landed.display).toBe("10.00 x");
+  });
+});
+
+describe("wrapper write of a unit on a param with samples that name none", () => {
+  const ms = { text: "500 ms", number: 500 };
+  const wrong = (shown: string): object => ({
+    ok: false,
+    kind: "nomatch",
+    error: `wrong unit: the param shows ${shown}, not ms`,
+  });
+
+  it("refuses ms on note fractions and Hz, naming only Hz", () => {
+    const rest: { at?: number } = {};
+
+    expect(writeTo(fractionsThenHz, 0.9, ms, rest)).toStrictEqual(wrong("Hz"));
+    expect(rest.at).toBe(0.9);
+  });
+
+  it("refuses ms on bare numbers and %", () => {
+    const rest: { at?: number } = {};
+
+    expect(writeTo(plainThenPercent, 0.9, ms, rest)).toStrictEqual(wrong("%"));
+    expect(rest.at).toBe(0.9);
+  });
+
+  it("refuses a dotted or triplet fraction the same way", () => {
+    const display = (v: number): string =>
+      v < 0.2 ? "1/8D" : v < 0.4 ? "1/4." : v < 0.6 ? "1/16t" : `${v} Hz`;
+
+    expect(writeTo(display, 0.9, ms)).toStrictEqual(wrong("Hz"));
+  });
+
+  // Shaped like u-he ColourCopy's "Time Base": a word after the fraction, and
+  // seconds with no leading zero.
+  const timeBase = (v: number): string =>
+    v < 0.25 ? "1/8 dot" : v < 0.5 ? "1/2 trip" : v < 0.75 ? ".001s" : ".1s";
+
+  it("refuses Hz on fractions with a trailing word and seconds", () => {
+    const landed = writeTo(timeBase, 0.1, { text: "440 Hz", number: 440 });
+
+    expect(landed.error).toBe("wrong unit: the param shows s, not Hz");
+  });
+
+  it("writes a time on that param", () => {
+    const landed = writeTo(timeBase, 0.1, { text: "0.1 s", number: 100 });
+
+    expect(landed.display).toBe(".1s");
+  });
+
+  it("writes by the number when only bare numbers are shown", () => {
+    const landed = writeTo(plain, 0.2, { text: "50 ms", number: 50 });
+
+    expect(landed.ok).toBe(true);
+    expect(landed.display).toBe("50.00");
+  });
+
+  it("writes by the number when only note fractions are shown", () => {
+    const display = (v: number): string => (v < 0.5 ? "1/16" : "1/8T");
+    const landed = writeTo(display, 0.2, { text: "1 ms", number: 1 });
+
+    expect(landed.ok).toBe(true);
+  });
+
+  it("writes when another unit it doesn't know is shown", () => {
+    const display = (v: number): string =>
+      v < 0.5 ? `${(v * 10).toFixed(2)} x` : `${(20 + v * 100).toFixed(1)} Hz`;
+    const landed = writeTo(display, 0.2, ms);
+
+    expect(landed.error).toBeUndefined();
+  });
+
+  it("writes when a sample shows the asked kind next to fractions", () => {
+    const display = (v: number): string =>
+      v < 0.25 ? "1/16" : `${(v * 1000).toFixed(0)} ms`;
+    const landed = writeTo(display, 0.9, { text: "600 ms", number: 600 });
+
+    expect(landed.display).toBe("600 ms");
+  });
+
+  it("refuses -inf dB the same way", () => {
+    const rest: { at?: number } = {};
+    const landed = writeTo(
+      fractionsThenHz,
+      0.9,
+      { text: "-inf dB", number: -70 },
+      rest,
+    );
+
+    expect(landed.error).toBe("wrong unit: the param shows Hz, not dB");
+    expect(rest.at).toBe(0.9);
+  });
+});
+
+describe("wrapper write on a param that shows sec", () => {
+  it("lands 500 ms on 0.500 sec", () => {
+    const landed = writeTo(secs, 0.9, { text: "500 ms", number: 500 });
+
+    expect(shownNumber(landed)).toBeCloseTo(0.5, 2);
+  });
+
+  it("lands 0.8 sec on 0.800 sec", () => {
+    const landed = writeTo(secs, 0.9, { text: "0.8 sec", number: 800 });
+
+    expect(shownNumber(landed)).toBeCloseTo(0.8, 2);
+  });
+
+  it("reads a bare number in sec", () => {
+    const landed = writeTo(secs, 0.9, { text: "0.8", number: 0.8, bare: true });
+
+    expect(shownNumber(landed)).toBeCloseTo(0.8, 2);
+    expect(landed.scale).toBe(1000);
+  });
+
+  it("refuses a percent", () => {
+    const landed = writeTo(secs, 0.9, { text: "50 %", number: 50 });
+
+    expect(landed.error).toBe("wrong unit: the param shows sec, not %");
+  });
+
+  it("takes secs and seconds as seconds too", () => {
+    for (const unit of ["secs", "second", "seconds"]) {
+      const landed = writeTo((v) => `${(v * 4).toFixed(3)} ${unit}`, 0.9, {
+        text: "500 ms",
+        number: 500,
+      });
+
+      expect(shownNumber(landed)).toBeCloseTo(0.5, 2);
+    }
   });
 });
 

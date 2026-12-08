@@ -132,9 +132,10 @@ Part of [Skip entries, tool by tool](README.md).
   case is ignored lists the ids and asks for an `id`; no value displays as asked
   (`not set:` plus what it does show), or a number has a unit the param doesn't
   show (`800 ms` on a Hz param:
-  `not set: wrong unit: the param shows Hz/kHz, not ms`), or the param shows
-  plain numbers with no unit and the value is past them (`30%` on a `0.00` to
-  `1.00` param:
+  `not set: wrong unit: the param shows Hz/kHz, not ms`; bare numbers and note
+  fractions like `1/16` in the param's display don't count as a unit), or the
+  param shows plain numbers with no unit and the value is past them (`30%` on a
+  `0.00` to `1.00` param:
   `not set: "30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit`;
   within half the display's last digit still lands on the end), and the param is
   left as it was. A value past the range of a param that shows a unit still

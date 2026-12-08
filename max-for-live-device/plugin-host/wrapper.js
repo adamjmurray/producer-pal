@@ -3309,14 +3309,15 @@ function displayNumber(display) {
   return parts.number * unitScale(parts.unit);
 }
 
-// 1000 for a unit shown in thousands of the compare unit (kHz, k, s), else 1.
+// 1000 for a unit shown in thousands of the compare unit (kHz, k, s, sec), else
+// 1.
 function unitScale(unit) {
-  return /^k(hz)?$/i.test(unit) || unit === "s" ? 1000 : 1;
+  return /^(k(hz)?|s|secs?|seconds?)$/i.test(unit) ? 1000 : 1;
 }
 
 // What a number with no unit is multiplied by to reach the compare units: it
 // means the unit the param shows, so 1000 for kHz, k and s, else 1. TS reads a
-// written "3 kHz" or "0.8 s" the same way (param-label-parsing.ts).
+// written "3 kHz", "0.8 s" or "0.8 sec" the same way (param-label-parsing.ts).
 function bareScale(display) {
   return unitScale(splitDisplay(display)?.unit ?? "");
 }
@@ -3324,7 +3325,7 @@ function bareScale(display) {
 // Units that are one kind once scaled; any other unit counts as unknown.
 const UNIT_KINDS = [
   ["Hz", /^k?hz$/i],
-  ["ms", /^m?s$/i],
+  ["ms", /^(m?s|secs?|seconds?)$/i],
   ["dB", /^db$/i],
   ["%", /^(%|percent)$/i],
   ["st", /^(st|semis?|semitones?)$/i],
@@ -3336,9 +3337,14 @@ function unitKind(unit) {
   return UNIT_KINDS.find(([, pattern]) => pattern.test(unit))?.[0] ?? null;
 }
 
+// A note fraction's unit as splitDisplay reads it: "1/16" gives "/16", "1/8T"
+// gives "/8T", "1/4D" gives "/4D".
+const NOTE_FRACTION = /^\/\d+[td.]?$/i;
+
 // A number written in one unit on a param that shows only another, say
 // "500 ms" on "20 Hz" to "20 kHz": say what it shows. Null when the units
-// agree, or either one is unknown.
+// agree, or either one is unknown. A display that is a bare number or a note
+// fraction names no unit, so it is skipped.
 function wrongUnit(samples, text) {
   const asked = splitDisplay(String(text ?? ""))?.unit ?? "";
   const kind = unitKind(asked);
@@ -3347,7 +3353,7 @@ function wrongUnit(samples, text) {
   for (const { display } of samples) {
     const unit = splitDisplay(display)?.unit;
 
-    if (unit == null) continue;
+    if (unit == null || unit === "" || NOTE_FRACTION.test(unit)) continue;
     if (unitKind(unit) == null || unitKind(unit) === kind) return null;
     if (!shown.includes(unit)) shown.push(unit);
   }

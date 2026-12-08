@@ -83,6 +83,7 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     ["3 kHz", { name: "Freq", text: "3 kHz", number: 3000 }],
     ["3000 Hz", { name: "Freq", text: "3000 Hz", number: 3000 }],
     ["0.8 s", { name: "Freq", text: "0.8 s", number: 800 }],
+    ["0.8 sec", { name: "Freq", text: "0.8 sec", number: 800 }],
     ["800 ms", { name: "Freq", text: "800 ms", number: 800 }],
     ["-6 dB", { name: "Freq", text: "-6 dB", number: -6 }],
     ["0.8k", { name: "Freq", text: "0.8k", number: 800 }],

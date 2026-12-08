@@ -102,6 +102,35 @@ describe("wrapper find", () => {
     expect(current()).toBe(START);
   });
 
+  it("refuses ms on note fractions and Hz, and on bare numbers and %", () => {
+    const fractionsThenHz = (v: number): string =>
+      v < 0.5 ? "1/16" : `${(20 + v * 100).toFixed(1)} Hz`;
+    const plainThenPercent = (v: number): string =>
+      v < 0.5 ? v.toFixed(2) : `${(v * 100).toFixed(0)} %`;
+    const ms = [{ text: "500 ms", number: 500 }];
+    const mixed = find(ms, "Plug", fractionsThenHz);
+    const plain = find(ms, "Plug", plainThenPercent);
+
+    expect(mixed.found.values[0]).toStrictEqual({
+      error: "wrong unit: the param shows Hz, not ms",
+    });
+    expect(plain.found.values[0]).toStrictEqual({
+      error: "wrong unit: the param shows %, not ms",
+    });
+    expect(mixed.current()).toBe(START);
+    expect(plain.current()).toBe(START);
+  });
+
+  it("finds 500 ms on a param that shows sec", () => {
+    const { found } = find(
+      [{ text: "500 ms", number: 500 }],
+      "Plug",
+      (v) => `${(v * 4).toFixed(3)} sec`,
+    );
+
+    expect(found.values[0]?.display).toBe("0.500 sec");
+  });
+
   it("finds a number between a -inf end and the first number shown", () => {
     const { found, current } = find(
       [{ text: "-50 dB", number: -50 }, { text: "-inf" }],

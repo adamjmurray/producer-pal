@@ -270,6 +270,13 @@ describe("parseLabel", () => {
       expect(parseLabel("2.5 s")).toStrictEqual({ value: 2500, unit: "ms" });
     });
 
+    it.each(["0.8 sec", "0.8 secs", "0.8 second", "0.8 Seconds", "0.8sec"])(
+      "reads %s as seconds",
+      (label) => {
+        expect(parseLabel(label)).toStrictEqual({ value: 800, unit: "ms" });
+      },
+    );
+
     it("parses ms directly", () => {
       expect(parseLabel("100 ms")).toStrictEqual({ value: 100, unit: "ms" });
       expect(parseLabel("500 ms")).toStrictEqual({ value: 500, unit: "ms" });

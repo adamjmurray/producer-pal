@@ -65,7 +65,11 @@ const LABEL_PATTERNS: LabelPattern[] = [
   { regex: /^([\d.]+)\s*hz$/i, unit: "Hz" },
   { regex: BARE_THOUSANDS, unit: null, multiplier: 1000 },
   { regex: /^([\d.]+)\s*ms$/i, unit: "ms" },
-  { regex: /^([\d.]+)\s*s$/i, unit: "ms", multiplier: 1000 },
+  {
+    regex: /^([\d.]+)\s*(?:s|secs?|seconds?)$/i,
+    unit: "ms",
+    multiplier: 1000,
+  },
   // Signed units take a "+": models write a boost as "+3 dB".
   { regex: /^([+-]?[\d.]+)\s*db$/i, unit: "dB" },
   { regex: /^(-?inf)\s*db$/i, unit: "dB", fixedValue: -70 },

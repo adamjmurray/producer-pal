@@ -7,7 +7,9 @@
  * E2E tests for the unit a number is read in when it sets a hosted plug-in's
  * param. Uses Serum 2, whose envelope times show ms below a second and s above
  * ("Env 1 Decay" starts at "1.00 s", "Env 1 Release" at "15 ms"), so it skips
- * on a machine without it.
+ * on a machine without it. The last suite uses u-he ColourCopy, whose "Time
+ * Base" shows note fractions ("1/8 dot") and seconds (".1s"); it skips without
+ * it too.
  *
  * Needs the wrappers installed (`npm run install:plugin-host`) and the remote
  * script.
@@ -212,6 +214,63 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
           "no -inf on this param; set to its lowest value",
         );
       }
+    });
+  },
+);
+
+describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("ColourCopy.vst3"))(
+  "hosted plug-in param mixing note fractions and seconds",
+  () => {
+    requireRemoteScript();
+
+    const ctx = setupMcpTestContext();
+    const { hostOnNewTrack, readDevice } = hostedPluginHelpers(ctx);
+
+    /**
+     * @param path - The hosted device
+     * @returns What "Time Base" shows
+     */
+    async function timeBase(path: string): Promise<string | undefined> {
+      return (await readDevice(path, "Time Base")).parameters?.[0]?.value;
+    }
+
+    /**
+     * @param path - The hosted device
+     * @param value - The value to send
+     * @returns The tool's raw result
+     */
+    async function write(path: string, value: string) {
+      return ctx.client!.callTool({
+        name: "ppal-update-device",
+        arguments: { path, params: [{ name: "Time Base", value }] },
+      });
+    }
+
+    it("refuses Hz, naming only the seconds it shows, changing nothing", async () => {
+      const { path } = await hostOnNewTrack("ColourCopy");
+      const before = await timeBase(path);
+      const result = await write(path, "440 Hz");
+
+      expect(JSON.stringify(result)).toContain(
+        "not set: wrong unit: the param shows s, not Hz",
+      );
+      expect(await timeBase(path)).toBe(before);
+    });
+
+    it("still sets a note fraction as shown", async () => {
+      const { path } = await hostOnNewTrack("ColourCopy");
+
+      await write(path, "1/8");
+
+      expect(await timeBase(path)).toBe("1/8");
+    });
+
+    it("still sets a time in the unit it shows", async () => {
+      const { path } = await hostOnNewTrack("ColourCopy");
+      const result = await write(path, "0.1 s");
+
+      expect(JSON.stringify(result)).not.toContain("not set:");
+      expect(await timeBase(path)).toMatch(/s$/);
     });
   },
 );
