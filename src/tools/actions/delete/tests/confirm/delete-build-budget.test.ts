@@ -3,12 +3,8 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-// Budget test for a batch clip delete.
-//
-// Each clip cost three objects: one for the rack-chain check, one for the type
-// check, and one to confirm the delete landed. Only the last is unavoidable —
-// it has to be a fresh lookup, because the object the delete ran through still
-// reports its old id. The track was resolved once per clip on top of that.
+// How many objects and reads a delete costs per target. Each count is pinned,
+// so a change that raises one fails here.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resolves } from "#src/live-api-adapter/tests/objects/build-budget-resolves.ts";
@@ -29,6 +25,7 @@ const clipIds = Array.from({ length: CLIPS }, (_, i) => String(101 + i));
 
 /** One track holding CLIPS session clips. */
 function setupClips(): void {
+  simulateMockDeletes();
   registerMockObject("track-0", {
     path: livePath.track(0),
     properties: {
@@ -37,6 +34,10 @@ function setupClips(): void {
   });
 
   for (const [i, clipId] of clipIds.entries()) {
+    registerMockObject(`slot${String(i)}`, {
+      path: livePath.track(0).clipSlot(i),
+      properties: { has_clip: 1, clip: children(clipId) },
+    });
     registerMockObject(clipId, {
       path: livePath.track(0).clipSlot(i).clip(),
       type: "Clip",
@@ -48,15 +49,54 @@ function setupClips(): void {
 describe("delete build budget", () => {
   beforeEach(setupClips);
 
-  it("resolves each clip twice and the track once", () => {
+  it("resolves each clip once, its slot once, and the track once", () => {
     deleteObject({ type: "clip", id: clipIds.join(",") });
 
-    // Two per clip: the checks share one object, and confirming the delete
-    // needs its own fresh lookup.
-    expect(resolves("id *")).toBe(CLIPS * 2);
+    // The checks share one object per clip, and the delete is confirmed from
+    // the slot, never by a second lookup of the clip id.
+    expect(resolves("id *")).toBe(CLIPS);
+    expect(resolves("live_set tracks * clip_slots *")).toBe(CLIPS);
 
     // One track for the batch. CLIPS means it was resolved per clip.
     expect(resolves("live_set tracks *")).toBe(1);
+  });
+});
+
+describe("arrangement clip delete build budget", () => {
+  const ARRANGEMENT_CLIPS = 4;
+  const arrangementIds = Array.from(
+    { length: ARRANGEMENT_CLIPS },
+    (_, i) => `arr${i}`,
+  );
+
+  it("resolves the track once per clip and reads its clip list twice", () => {
+    simulateMockDeletes();
+
+    const track = registerMockObject("track-0", {
+      path: livePath.track(0),
+      properties: { arrangement_clips: children(...arrangementIds) },
+    });
+
+    for (const [i, id] of arrangementIds.entries()) {
+      registerMockObject(id, {
+        path: livePath.track(0).arrangementClip(i),
+        type: "Clip",
+        properties: { is_arrangement_clip: 1, start_time: i * 4 },
+      });
+    }
+
+    deleteObject({ type: "clip", id: arrangementIds.join(",") });
+
+    // The confirming read of each clip's track, plus the one the batch shares
+    // for the delete calls.
+    expect(resolves("live_set tracks *")).toBe(ARRANGEMENT_CLIPS + 1);
+
+    // Each clip's list is read before its delete and again after it.
+    const listReads = track.get.mock.calls.filter(
+      ([property]) => property === "arrangement_clips",
+    );
+
+    expect(listReads).toHaveLength(ARRANGEMENT_CLIPS * 2);
   });
 });
 
@@ -132,7 +172,7 @@ describe("track delete build budget", () => {
     expect(resolves("live_set tracks * clip_slots * clip")).toBe(SLOTS);
     expect(resolves("id arr*")).toBe(ARRANGEMENT);
     // The song meter is read once for all the arrangement clips, plus the
-    // delete's own Live Set.
-    expect(resolves("live_set")).toBe(2);
+    // delete's own Live Set and the one that confirms it from the track list.
+    expect(resolves("live_set")).toBe(3);
   });
 });

@@ -22,8 +22,8 @@
  *   - An id target is out. At mode 0 an id resolves to a path once and follows
  *     that path afterward, so after a mutation it can name a different object
  *     than a fresh lookup of the same id would. Delete depends on the
- *     difference — it re-looks-up the id to find out whether the delete landed,
- *     because the object the delete ran through still reports its old id.
+ *     difference — the object the delete ran through still reports its old id,
+ *     so it asks the list that held the object whether the delete landed.
  *
  *   - An ordinary path is out too. Tools read a path, mutate, then read the
  *     same path again to compare: copyClipToSlot reads the destination slot's

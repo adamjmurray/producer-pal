@@ -82,10 +82,10 @@ for objects it holds.
 
 **A dead target disagrees with itself.** `path` tells the truth and `id` lies,
 so `exists()` — which is derived from the id — reports `true` for a clip that is
-gone. `confirmDeleted` in
-`tools/actions/delete/helpers/delete-object-by-type.ts` depends on a fresh
-lookup of the dead id reading `"0"`, which still holds. Do not substitute
-`exists()` on a held object for it.
+gone. `confirmDeletion` in `tools/actions/delete/helpers/confirm-deleted.ts`
+reads the list that held the object instead of looking up the dead id, which
+prints `set id: invalid id` in the Max Console. Do not substitute `exists()` on
+a held object for it.
 
 **An id-built object is not different.** Built from `id N`, an object resolves
 to a path immediately and then behaves exactly like a path-built one in every

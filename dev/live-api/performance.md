@@ -194,13 +194,12 @@ better trade against a session that degrades while you work.
 
 A cross-request cache also can't stay correct for free. On delete, a held
 object's `path` clears but its `id` stays stale, so `exists()` — read off the id
-— reports `true` for something that is gone, and `confirmDeleted` works today
-only because `LiveAPI.from(id)` re-resolves and reads `"0"`. A cache would have
-to re-assign the id on every hit, which is the retarget, handing back most of
-the 2.0 KB. The `exists()` gate has a second edge: memo hits are checked with
-it, so nonexistent targets (empty clip slots) miss every call and then construct
-against a starved pool. Held-with-the-gate measured 0.48 MB/call, _worse_ than
-shipping.
+— reports `true` for something that is gone, and a delete can't ask it whether
+it landed. A cache would have to re-assign the id on every hit, which is the
+retarget, handing back most of the 2.0 KB. The `exists()` gate has a second
+edge: memo hits are checked with it, so nonexistent targets (empty clip slots)
+miss every call and then construct against a starved pool. Held-with-the-gate
+measured 0.48 MB/call, _worse_ than shipping.
 
 **So the rate per resolution is intrinsic — but the resolution count is ours.**
 Growth is proportional to objects resolved, so every fix in "What still costs"

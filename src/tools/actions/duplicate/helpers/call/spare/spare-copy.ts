@@ -9,6 +9,7 @@ import {
 } from "#src/tools/shared/arrangement/arrangement-duplicate-workaround.ts";
 import { type LaneView } from "#src/tools/shared/arrangement/helpers/arrangement-lane-view.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
+import { watchObject } from "#src/tools/actions/delete/helpers/confirm-deleted.ts";
 
 /**
  * Park a full copy of a clip past everything on its track.
@@ -41,12 +42,17 @@ export function makeSpareCopy(
  * @returns True when the spare is gone
  */
 export function removeSpareCopy(track: LiveAPI, id: string): boolean {
+  // One look-up of the id at most: a spare that is already dead prints once.
+  const spare = LiveAPI.from(toLiveApiId(id));
+  const stillThere = spare.exists() ? watchObject(spare, id) : () => false;
+
   try {
     track.call("delete_clip", toLiveApiId(id));
   } catch {
     // Whether it is gone is what counts, and that is looked up below.
   }
 
-  // A fresh lookup: the track keeps answering for a clip it just deleted.
-  return !LiveAPI.from(toLiveApiId(id)).exists();
+  // Read the track's clip list: the track keeps answering for a clip it just
+  // deleted, and looking up its dead id prints in the Max Console.
+  return !stillThere();
 }

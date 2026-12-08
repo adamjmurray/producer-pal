@@ -19,6 +19,7 @@ import {
 import { isReturnTrackClip } from "#src/tools/shared/clip/slot-contents/return-track-clips.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { targetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
+import { confirmDeletion } from "./confirm-deleted.ts";
 import { deleteDrumChain } from "./delete-drum-chain.ts";
 import { deleteTrackObject } from "./delete-track-object.ts";
 
@@ -45,7 +46,7 @@ export function deleteObjectByType(
   }
 
   if (type === "track") {
-    return deleteTrackObject(id, object, confirmDeleted, landed);
+    return deleteTrackObject(id, object, landed);
   }
 
   if (type === "scene") {
@@ -68,29 +69,6 @@ export function deleteObjectByType(
 }
 
 /**
- * Confirms a delete landed. Live refuses some of them without saying so — the
- * call returns the same thing either way — so whether the object is still there
- * is the only signal.
- *
- * Look the id up again rather than asking the object the delete ran through:
- * measured on 12.4.3, that one still reports its old id and path afterward. A
- * fresh lookup of a dead id lands nowhere and reads id "0".
- *
- * @param type - The tool-level type, for the reason
- * @param id - The object ID
- * @returns null if the object is gone, else why it survived
- */
-function confirmDeleted(type: string, id: string): string | null {
-  const survivor = LiveAPI.from(id);
-
-  if (survivor.exists()) {
-    return `${type} ${targetLabel(survivor)} still exists, so Live did not delete it`;
-  }
-
-  return null;
-}
-
-/**
  * Deletes a scene by its index
  * @param id - The object ID
  * @param object - The object to delete
@@ -109,19 +87,20 @@ function deleteSceneObject(
   }
 
   const liveSet = LiveAPI.from(livePath.liveSet);
+  const confirm = confirmDeletion("scene", id, object);
 
   try {
     liveSet.call("delete_scene", sceneIndex);
   } catch (error) {
     // A throw can still mean Live did it, clips and all.
-    if (!LiveAPI.from(id).exists()) {
+    if (confirm() == null) {
       landed("deleted the scene");
     }
 
     throw error;
   }
 
-  return confirmDeleted("scene", id);
+  return confirm();
 }
 
 /**
@@ -144,9 +123,11 @@ function deleteClipObject(
 
   // A return track's clip has no track call to delete it by id: its slot does.
   if (isReturnTrackClip(object)) {
+    const confirm = confirmDeletion("clip", id, object);
+
     deleteReturnTrackClip(object);
 
-    return confirmDeleted("clip", id);
+    return confirm();
   }
 
   const trackIndex = object.path.match(/live_set tracks (\d+)/)?.[1];
@@ -157,9 +138,11 @@ function deleteClipObject(
 
   const track = trackAt(tracks, Number(trackIndex));
 
+  const confirm = confirmDeletion("clip", id, object);
+
   track.call("delete_clip", toLiveApiId(object.id));
 
-  return confirmDeleted("clip", id);
+  return confirm();
 }
 
 /**
@@ -204,9 +187,11 @@ export function deleteDeviceObject(id: string, object: LiveAPI): string | null {
 
   const parent = LiveAPI.from(parentPath);
 
+  const confirm = confirmDeletion("device", id, object);
+
   parent.call("delete_device", deviceIndex);
 
-  return confirmDeleted("device", id);
+  return confirm();
 }
 
 /**

@@ -113,6 +113,11 @@ export function applyMockRemoval(
 
   if (slotMock != null) {
     slotMock.properties.has_clip = 0;
+
+    // A slot that lists its clip, as Live's does, lists none now.
+    if (slotMock.properties.clip !== undefined) {
+      slotMock.properties.clip = ["id", 0];
+    }
   }
 
   const [, parent = "", name = "", digits = ""] =
