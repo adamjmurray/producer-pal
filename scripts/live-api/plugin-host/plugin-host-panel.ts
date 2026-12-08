@@ -45,6 +45,7 @@ const KNOB_SIZE = 28;
 const TAB_WIDTH = 26;
 const MENU_WIDTH = 120;
 const OPEN_WIDTH = 72;
+const MAP_WIDTH = 32;
 const TOP_HEIGHT = 16;
 const MARGIN = 4;
 // Knobs and tabs are Live parameters set to Hidden: Live neither stores nor
@@ -56,6 +57,10 @@ const PATCH_X = 1300;
 const PATCH_Y = 20;
 const PREPEND_Y = PATCH_Y + 180;
 const OPEN_HELP = "Opens the plug-in's own window.";
+const MAP_TITLE = "Map Mode";
+const MAP_HELP =
+  "Links slots to plug-in controls by hand. Turn it on, click a knob, then move a control in the plug-in's window.";
+const ARMED_COLOR = [1, 0.6, 0, 1];
 const TABS_TITLE = "Automation Slots";
 const TABS_HELP =
   "Picks which 16 automation slots the knobs show. Each tab is named for its first slot.";
@@ -68,9 +73,9 @@ const KNOB_TITLE = "Automation Slot";
 // Keep the knob help in wrapper.js in step: it rewrites this text as slots are
 // mapped and unmapped.
 export const KNOB_HELP =
-  "Shows and sets the plug-in parameter this slot automates. Inactive until Producer Pal assigns a parameter to the slot.";
+  "Shows and sets the plug-in parameter this slot automates. Inactive until a parameter is assigned to the slot, by Producer Pal or with Map.";
 const PANEL_BOX =
-  /^(pluginname|openeditor|openprep|knobpage|knobpageprep|knob(prep|label|name|help)?\d+)$/;
+  /^(pluginname|openeditor|openprep|mapmode|mapprep|knobpage|knobpageprep|knob(prep|clickprep|label|name|help|arm)?\d+)$/;
 
 /**
  * Whether a box belongs to the device panel this module builds.
@@ -83,10 +88,11 @@ export function isPanelBox(id: string): boolean {
 }
 
 /**
- * The device panel: an Open button, the plug-in's name (shown by the wrapper
- * only when it differs from the device's), tabs, and a page of knobs that
- * mirror the automation slots. A generated device has too many pages for tabs,
- * so it gets a menu and its own layout.
+ * The device panel: an Open button, a Map toggle, the plug-in's name (shown by
+ * the wrapper only when it differs from the device's), tabs, and a page of
+ * knobs that mirror the automation slots. A generated device has too many pages
+ * for tabs, so it gets a menu and its own layout, and no Map toggle: its slots
+ * are fixed.
  *
  * @param slots - Number of automation slots
  * @param nameWidth - Digits in a slot number
@@ -105,9 +111,10 @@ export function panelBoxes(
   const pagesLeft = menuPages ? menuLeft() : tabsLeft(slots);
 
   return [
-    pluginName(pagesLeft),
+    pluginName(pagesLeft, !menuPages),
     openButton(),
     openPrepend(),
+    ...(menuPages ? [] : mapBoxes(knobs, layout)),
     menuPages ? pageMenu(menuPages) : pageTabs(slots),
     prependBox("knobpageprep", "prepend knobpage", [PATCH_X + 400, PREPEND_Y]),
     ...knobs.flatMap((i) => [
@@ -130,10 +137,19 @@ export function panelBoxes(
 /**
  * Cords from the panel's controls to the code box.
  *
+ * @param mapping - Whether the panel has the Map toggle
  * @returns The panel's patchlines
  */
-export function panelLines(): Patchline[] {
+export function panelLines(mapping: boolean): Patchline[] {
   const knobs = Array.from({ length: KNOBS }, (_, i) => i + 1);
+  const mapLines = [
+    patchCord("mapmode", "mapprep"),
+    patchCord("mapprep", "code"),
+    ...knobs.flatMap((i) => [
+      patchCord(`knobhelp${i}`, `knobclickprep${i}`),
+      patchCord(`knobclickprep${i}`, "code"),
+    ]),
+  ];
 
   return [
     patchCord("openeditor", "openprep"),
@@ -144,13 +160,15 @@ export function panelLines(): Patchline[] {
       patchCord(`knob${i}`, `knobprep${i}`),
       patchCord(`knobprep${i}`, "code"),
     ]),
+    ...(mapping ? mapLines : []),
   ];
 }
 
-// Between the button and the tabs or menu. The wrapper hides it while the
+// Between the buttons and the tabs or menu. The wrapper hides it while the
 // device is named after the plug-in.
-function pluginName(pagesLeft: number): Json {
-  const left = MARGIN + OPEN_WIDTH + MARGIN;
+function pluginName(pagesLeft: number, mapping: boolean): Json {
+  const left =
+    MARGIN + OPEN_WIDTH + MARGIN + (mapping ? MAP_WIDTH + MARGIN : 0);
   const right = pagesLeft - MARGIN;
 
   return {
@@ -211,6 +229,67 @@ function openButton(): Json {
 
 function openPrepend(): Json {
   return prependBox("openprep", "prepend openeditor", [PATCH_X, PREPEND_Y]);
+}
+
+// The Map toggle, and a prepend per knob cell for its clicks. The toggle is a
+// Hidden Live parameter, like the tabs: without parameter mode a live.text
+// toggle never lit in Live and couldn't be turned off. A click reaches the cell's ubutton only where the knob ignores the mouse, and
+// the wrapper makes every knob do so in map mode.
+function mapBoxes(knobs: number[], layout: Layout): Json[] {
+  return [
+    {
+      id: "mapmode",
+      maxclass: "live.text",
+      varname: "mapmode",
+      mode: 1, // toggle
+      numinlets: 1,
+      numoutlets: 2,
+      outlettype: ["", ""],
+      parameter_enable: 1,
+      ...placed([MARGIN + OPEN_WIDTH + MARGIN, MARGIN, MAP_WIDTH, TOP_HEIGHT]),
+      ...help(MAP_TITLE, MAP_HELP),
+      text: "Map",
+      texton: "Map",
+      saved_attribute_attributes: {
+        valueof: {
+          ...parameterHelp(MAP_TITLE, MAP_HELP),
+          parameter_longname: "mapmode",
+          parameter_shortname: "mapmode",
+          parameter_enum: ["off", "on"],
+          parameter_mmax: 1,
+          parameter_type: 2,
+          parameter_invisible: HIDDEN,
+        },
+      },
+    },
+    prependBox("mapprep", "prepend mapmode", [PATCH_X + 200, PREPEND_Y]),
+    ...knobs.map((i) =>
+      prependBox(`knobclickprep${i}`, `prepend knobclick ${i}`, [
+        PATCH_X + ((i - 1) % 4) * 100,
+        PREPEND_Y + 160 + Math.floor((i - 1) / 4) * 30,
+      ]),
+    ),
+    ...knobs.map((i) => armedBorder(i, layout)),
+  ];
+}
+
+// A border around a knob's cell, shown by the wrapper while its slot is armed.
+function armedBorder(i: number, layout: Layout): Json {
+  return {
+    id: `knobarm${i}`,
+    maxclass: "panel",
+    varname: `knobarm${i}`,
+    numinlets: 1,
+    numoutlets: 0,
+    mode: 0,
+    bgcolor: [0, 0, 0, 0],
+    border: 1,
+    bordercolor: ARMED_COLOR,
+    rounded: 4,
+    ignoreclick: 1,
+    hidden: 1,
+    ...placed(cellRect(layout, i, 0, KNOB_TOP + KNOB_SIZE + layout.nameHeight)),
+  };
 }
 
 // Hidden, so the page isn't saved and adds no undo step.

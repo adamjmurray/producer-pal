@@ -12,6 +12,8 @@
 //      openeditor bang       the Open button: opens the plug-in's window
 //      knob <n> <value>      a panel knob was turned
 //      knobpage <page>       the panel's tab picked a page of knobs
+//      mapmode <0|1>         the panel's Map toggle
+//      knobclick <n>         a knob's cell was clicked
 // Out: messages to vst~
 //
 // The plug-in's state is read from vst~ and restored through a short-lived
@@ -695,6 +697,7 @@ function pval(index, value, ...display) {
   }
 
   // Anything else is an edit in the plug-in's own window.
+  notePick(Number(index));
   markEdited();
 }
 
@@ -2608,12 +2611,86 @@ const NAME_LINE_PT = BAKED ? 55 : 47;
 // Mapped, it gives the param's whole name, since the one under the knob may be
 // cut.
 const KNOB_HELP = "Shows and sets the plug-in parameter this slot automates.";
-const UNMAPPED_HELP = `${KNOB_HELP} Inactive until Producer Pal assigns a parameter to the slot.`;
+const UNMAPPED_HELP = `${KNOB_HELP} Inactive until a parameter is assigned to the slot, by Producer Pal or with Map.`;
 let knobPage = 0;
 let knobsShown = null; // the page and mapping the knobs last showed
 const turnedAt = {}; // knob -> when the user last turned it
 const knobValue = {}; // knob -> the value it holds: last set here or turned to
 const knobIndex = {}; // knob -> the param index it shows
+
+// --- Map mode ---
+// The Map toggle links a slot to a plug-in control by hand: click a knob's
+// cell to arm its slot, and the next change made in the plug-in's window is
+// mapped to it. vst~ reports changes, not touches, so the control has to move.
+// Only the first change counts. Changes while Live plays (a plug-in's own
+// modulation moves params) and to a param a slot already drives are ignored,
+// and the slot stays armed. Map mode stays on after a pick, with nothing
+// armed. A second click on the armed knob disarms it and unmaps its slot; the
+// dial's automation stays in Live, driving nothing.
+const ARMED_TEXT = "Move a control";
+let mapMode = false;
+let armed = null; // the slot waiting for a plug-in control to move
+let picked = null; // {slot, index} waiting for pickTask
+// vst~ is mid-output when it reports a change, so the mapping, which reads
+// the param back from it, waits a tick.
+const pickTask = new Task(mapPicked);
+
+function mapmode(on) {
+  if (BAKED) return;
+
+  mapMode = Number(on) === 1;
+  armed = null;
+  showKnobs(readSlots());
+}
+
+function knobclick(i) {
+  const n = knobSlot(i);
+
+  if (!mapMode || n == null) return;
+
+  if (armed !== n) {
+    armed = n;
+  } else {
+    armed = null;
+
+    try {
+      unmapSlot({ slot: n });
+    } catch (error) {
+      post(`ppal-plugin-host: could not unmap slot ${n}: ${error}\n`);
+    }
+  }
+
+  showKnobs(readSlots());
+}
+
+function notePick(index) {
+  if (armed == null || playing) return;
+
+  picked = { slot: armed, index };
+  armed = null;
+  pickTask.schedule(0);
+}
+
+function mapPicked() {
+  const pick = picked;
+
+  picked = null;
+  if (pick == null) return;
+
+  // The read's echo isn't an edit.
+  busy++;
+
+  try {
+    mapSlot(pick);
+  } catch (error) {
+    post(`ppal-plugin-host: could not map slot ${pick.slot}: ${error}\n`);
+  } finally {
+    busy--;
+  }
+
+  // Unchanged or failed, the knob still says it is armed.
+  showKnobs(readSlots());
+}
 
 function knobpage(page) {
   knobPage = Number(page) || 0;
@@ -2656,7 +2733,7 @@ function knobSlot(i) {
 }
 
 function showKnobs(map) {
-  const key = `${knobPage} ${JSON.stringify(map)}`;
+  const key = `${knobPage} ${mapMode} ${armed} ${JSON.stringify(map)}`;
 
   if (key === knobsShown) return;
 
@@ -2672,9 +2749,16 @@ function showKnobs(map) {
     // A generated device's knob shows the plug-in's short name above and its
     // value text below; a slot's shows the slot above and its param below.
     const label = BAKED ? BAKED.slots[n]?.label : dialName(n);
-    const below = BAKED
-      ? state.values[entry?.index]?.display
-      : (entry?.name ?? "—");
+    let below = BAKED ? state.values[entry?.index]?.display : entry?.name;
+
+    const isArmed = n != null && n === armed;
+
+    if (!BAKED) {
+      const border = this.patcher.getnamed(`knobarm${i}`);
+
+      below = isArmed ? ARMED_TEXT : (below ?? "—");
+      if (border) border.hidden = !isArmed;
+    }
 
     if (BAKED && knobBox) knobBox.hidden = n == null;
     this.patcher.getnamed(`knoblabel${i}`)?.message("set", short(label));
@@ -2688,8 +2772,9 @@ function showKnobs(map) {
     knobBox?.message("active", entry ? 1 : 0);
     // "active 0" only greys a knob out: it still turns, and sends nothing, so
     // it can't be turned back. With the mouse ignored, the box behind the knob
-    // gets the hover, and shows the same Info View text.
-    knobBox?.message("ignoreclick", entry ? 0 : 1);
+    // gets the hover, and shows the same Info View text. In map mode it gets
+    // every knob's clicks, which arm the slot.
+    knobBox?.message("ignoreclick", entry && !mapMode ? 0 : 1);
 
     const help = entry
       ? `${KNOB_HELP}\n\nMapped to: ${entry.name}`

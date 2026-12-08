@@ -73,15 +73,34 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
 
 `plugin-host-panel.ts` builds it; neither `vst~` nor the slot dials are in it.
 
-- **Layout**: 456 px wide. The top row is the Open button at the left, the name
-  row, and the tabs at the right; below it, 2 rows of 8 knob cells, each 56 px
-  wide.
+- **Layout**: 456 px wide. The top row is the Open button at the left, the Map
+  toggle, the name row, and the tabs at the right; below it, 2 rows of 8 knob
+  cells, each 56 px wide.
 - **Open** (`openeditor`, a `live.text` button reading "Open Plug-in", with
   `parameter_enable` 0, so no automation and no undo step; it must stay in
   button mode, `mode` 0, since the default is a toggle). A press sends `bang`
   through `prepend openeditor` to the code box, which sends `open` to `vst~`
   (`wclose` closes the window).
-- **Name row**: the `pluginname` comment, between the button and the tabs. The
+- **Map** (`mapmode`, a `live.text` toggle, a Hidden Live parameter like the
+  tabs, so map mode isn't saved; without parameter mode the toggle never lit in
+  Live and couldn't be turned off): links a slot to a plug-in control by hand,
+  like Live's Configure. A generated device has none; its slots are fixed.
+  - In map mode every knob gets `ignoreclick 1`, so a click anywhere in a cell
+    reaches the `ubutton` behind it, which sends `knobclick <n>` to the code
+    box. The click arms the knob's slot: a border (`knobarm<n>`, a hidden
+    `panel`) shows around the cell and the name reads "Move a control".
+  - The next change made in the plug-in's window is mapped to the armed slot,
+    through the same `mapSlot` as the `map` op. `vst~` reports changes, not
+    touches, so the control has to move. The mapping runs a tick later, since it
+    reads the param back from `vst~`, which is mid-output.
+  - Ignored, with the slot left armed: changes while Live plays (a plug-in's own
+    modulation), changes to a param a slot already drives, the wrapper's own
+    writes, and MIDI landing on the stand-in params.
+  - After a pick, map mode stays on with nothing armed. A second click on the
+    armed knob disarms it and unmaps its slot. The dial's automation stays in
+    Live and drives nothing until the slot is mapped again.
+  - Turning the toggle off disarms. There is no timeout and no Esc.
+- **Name row**: the `pluginname` comment, between the buttons and the tabs. The
   wrapper names its Live device after the plug-in on load, so the row only shows
   a name that differs from the device's (the user renamed it), and hides itself
   (the box's `hidden`) otherwise. "No plug-in loaded" always shows. It is set
@@ -1042,4 +1061,6 @@ applies to all three; user-facing text calls them "companion devices".
   arrow-key turns were tested. Open: a mouse drag (does the echo pull the knob
   back?), an edit in the plug-in window moving the knob, and knobs during
   automation playback.
+- Map mode with an AU (a VST3 was checked by hand), and whether the Map toggle
+  comes back off after a Set reload and a device duplicate.
 - Opening a shared Set without Max for Live.

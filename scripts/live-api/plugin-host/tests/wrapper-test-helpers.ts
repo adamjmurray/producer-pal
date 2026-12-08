@@ -294,6 +294,16 @@ function liveApiStub(
 }
 
 /**
+ * What the wrapper sent one slot dial or panel box.
+ * @param rig - The wrapper rig
+ * @param box - The box's scripting name
+ * @returns The arguments of each message, in order
+ */
+export function sentTo(rig: Rig, box: string): unknown[][] {
+  return rig.sent.filter(([name]) => name === box).map(([, ...args]) => args);
+}
+
+/**
  * Mark the loaded plug-in as learned normal, as the wrapper leaves one: no
  * noise zone, and the length of the state it reads now.
  * @param rig - The wrapper rig

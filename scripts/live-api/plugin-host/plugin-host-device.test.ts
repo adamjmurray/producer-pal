@@ -144,7 +144,8 @@ describe("buildPluginHostDevice", () => {
     expect(ids).toContain("slotdial128");
     expect(ids.filter((id) => id === "vstslots")).toHaveLength(1);
     // other>code, 3 per slot, slotroute>vst, the ready signal's 2, the panel's
-    expect(patcher.lines).toHaveLength(1 + 128 * 3 + 1 + 2 + 4 + 16 * 2);
+    // (Open, tabs and Map, then each knob's turns and clicks)
+    expect(patcher.lines).toHaveLength(1 + 128 * 3 + 1 + 2 + 6 + 16 * 4);
     expect(patcher.project).toStrictEqual({ searchpath: {} });
     expect(built.readUInt32LE(28)).toBe(built.length - 32);
     expect(built.toString()).toMatch(/\[\s+20\.0,\s+1\.5\s+\]/);
@@ -188,6 +189,48 @@ describe("buildPluginHostDevice", () => {
     expect(cords).toContain("openeditor>openprep");
     expect(box("vst")).not.toHaveProperty("presentation");
     expect(box("vst")).not.toHaveProperty("presentation_rect");
+  });
+
+  it("adds a Map toggle, a click cord per knob cell and hidden borders", () => {
+    const { box, cords, patcher } = builtStale();
+    const ids = patcher.boxes.map((b) => b.box.id);
+
+    expect(box("mapmode")).toStrictEqual(
+      expect.objectContaining({
+        maxclass: "live.text",
+        mode: 1,
+        parameter_enable: 1,
+        text: "Map",
+        annotation_name: "Map Mode",
+        presentation: 1,
+      }),
+    );
+    // A Hidden parameter: without parameter mode the toggle never lit.
+    expect(box("mapmode")?.saved_attribute_attributes).toStrictEqual({
+      valueof: expect.objectContaining({
+        parameter_enum: ["off", "on"],
+        parameter_type: 2,
+        parameter_invisible: 2,
+      }),
+    });
+    expect(box("mapprep")?.text).toBe("prepend mapmode");
+    expect(box("knobclickprep16")?.text).toBe("prepend knobclick 16");
+    expect(cords).toContain("mapmode>mapprep");
+    expect(cords).toContain("mapprep>code");
+    expect(cords).toContain("knobhelp16>knobclickprep16");
+    expect(cords).toContain("knobclickprep16>code");
+    expect(box("knobarm16")).toStrictEqual(
+      expect.objectContaining({
+        maxclass: "panel",
+        hidden: 1,
+        ignoreclick: 1,
+        bgcolor: [0, 0, 0, 0],
+        presentation_rect: box("knobhelp16")?.presentation_rect,
+      }),
+    );
+    // In front of the knob, where it shows; it ignores the mouse.
+    expect(ids.indexOf("knobarm16")).toBeLessThan(ids.indexOf("knob16"));
+    expect(ids.filter((id) => id === "mapmode")).toHaveLength(1);
   });
 
   it("adds a page of knobs, labels and tabs that Live doesn't store or automate", () => {
@@ -245,8 +288,9 @@ describe("buildPluginHostDevice", () => {
     expect(rect("knob1")[0]).toBe(4 + (56 - 28) / 2);
     expect(right("knobname8")).toBe(452);
     expect(right("knobpage")).toBe(452);
-    // The name row fills the gap between the button and the tabs.
-    expect(rect("pluginname")).toStrictEqual([80, 4, 160, 16]);
+    expect(rect("mapmode")).toStrictEqual([80, 4, 32, 16]);
+    // The name row fills the gap between the buttons and the tabs.
+    expect(rect("pluginname")).toStrictEqual([116, 4, 124, 16]);
   });
 
   it("gives every control Info View text, on the box and its parameter", () => {
@@ -281,7 +325,7 @@ describe("buildPluginHostDevice", () => {
       );
     }
 
-    expect(box("knob1")?.annotation).toMatch(/Producer Pal assigns/);
+    expect(box("knob1")?.annotation).toMatch(/by Producer Pal or with Map/);
     expect(box("pluginname")?.annotation_name).toBe("Plug-in");
     // The button isn't a parameter, so it has no parameter block.
     expect(box("openeditor")).not.toHaveProperty("saved_attribute_attributes");
@@ -455,6 +499,10 @@ describe("a device generated for one plug-in", () => {
     expect(box("knobhelp16")?.presentation_rect).toStrictEqual([
       452, 98, 64, 56,
     ]);
+    // Its slots are fixed: no Map toggle.
+    expect(box("mapmode")).toBeUndefined();
+    expect(box("knobarm1")).toBeUndefined();
+    expect(box("knobclickprep1")).toBeUndefined();
   });
 
   it("names the default pages for their slots", () => {

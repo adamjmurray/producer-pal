@@ -120,7 +120,7 @@ export function buildPluginHostDevice(
     ...boxes,
     ...ownedBoxes(names, pages, initial).map((box) => ({ box })),
   ];
-  p.lines = [...handMadeLines(p), ...ownedLines(names.length)];
+  p.lines = [...handMadeLines(p), ...ownedLines(names.length, !baked)];
   p.parameters ??= { parameterbanks: {}, inherited_shortname: 1 };
 
   const body = Buffer.from(`${patcherText(json)}\0`);
@@ -327,7 +327,7 @@ function ownedBoxes(
   ];
 }
 
-function ownedLines(count: number): Patchline[] {
+function ownedLines(count: number, mapping: boolean): Patchline[] {
   const slotCords = Array.from({ length: count }, (_, i) => [
     patchCord(`slotdial${i + 1}`, `slotlim${i + 1}`),
     patchCord(`slotlim${i + 1}`, `slotprep${i + 1}`),
@@ -339,7 +339,7 @@ function ownedLines(count: number): Patchline[] {
     patchCord(SLOT_ROUTE, "vst", 1),
     patchCord(READY, READY_PREP),
     patchCord(READY_PREP, "code"),
-    ...panelLines(),
+    ...panelLines(mapping),
   ];
 }
 

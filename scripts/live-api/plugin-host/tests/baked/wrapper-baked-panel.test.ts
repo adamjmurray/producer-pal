@@ -101,7 +101,12 @@ describe("wrapper generated device panel", () => {
 
       host.rig.run('showKnobs({ "1": { index: 10, name: "Cutoff" } })');
 
-      expect(host.rig.hidden).toStrictEqual({});
+      // Only the armed borders, which show in map mode.
+      expect(
+        Object.keys(host.rig.hidden).filter(
+          (box) => !box.startsWith("knobarm"),
+        ),
+      ).toStrictEqual([]);
     });
   });
 

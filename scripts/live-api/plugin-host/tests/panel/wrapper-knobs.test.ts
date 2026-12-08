@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CELL_WIDTH, KNOB_HELP } from "../../plugin-host-panel.ts";
-import { type Rig, loadWrapper } from "../wrapper-test-helpers.ts";
+import { type Rig, loadWrapper, sentTo } from "../wrapper-test-helpers.ts";
 
 // Slot 3 drives param 206, slot 19 (page 2, knob 3) drives param 300.
 const MAP =
@@ -32,10 +32,6 @@ function answering(values: Record<number, number>): Rig {
   });
 
   return rig;
-}
-
-function sentTo(rig: Rig, box: string): unknown[][] {
-  return rig.sent.filter(([name]) => name === box).map(([, ...args]) => args);
 }
 
 describe("wrapper panel knobs", () => {
