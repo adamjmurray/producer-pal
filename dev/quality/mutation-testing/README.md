@@ -106,7 +106,7 @@ one you're working on.
 | `actions`                                      | 90                | [actions.md](baselines/actions.md)               |
 | `device`                                       | 90                | [device.md](baselines/device.md)                 |
 | `clip`                                         | 96                | [clip.md](baselines/clip.md)                     |
-| `advanced` / `core` / `scene` / `live-set`     | 97 / 99 / 96 / 98 | [read-op-tier.md](baselines/read-op-tier.md)     |
+| `advanced` / `core` / `scene` / `live-set`     | 97 / 97 / 94 / 98 | [read-op-tier.md](baselines/read-op-tier.md)     |
 | `shared` + its two parts (`src/tools/shared/`) | 94 each           | [shared.md](baselines/shared.md)                 |
 | `sharedRuntime` (`src/shared/`)                | 94                | [shared-runtime.md](baselines/shared-runtime.md) |
 | `mcpServer`                                    | 87                | [mcp-server.md](baselines/mcp-server.md)         |

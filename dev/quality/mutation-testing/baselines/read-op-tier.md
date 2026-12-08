@@ -60,9 +60,10 @@ Code added since July (`project-context-operations.ts` clobber guard,
 `manage-*`, `memory-entry-operations.ts`) took the scope to 11 files and 91.4%
 (595 mutants, 51 survivors). Test-only fixes plus two dead-code deletions
 (`lines.length === 0` early return in `clobberRefusal`, the `typeof` check in
-`canonicalManageAction`) brought it to **98.46%**, 9 survivors. That is under
-the 99 floor: all 9 are equivalent, and they alone cost more than the floor
-allows (5 of 585).
+`canonicalManageAction`) brought it to **98.46%**, 9 survivors. All 9 are
+equivalent, and they alone cost more than the old 99 floor allowed (5 of 585),
+so the floor is now 97, a point under the new score. Removing them would mean
+changing source only to please the metric.
 
 New direct tests (`helpers/tests/clobber-refusal.test.ts`) pin the guard's exact
 refusal message, the vouching floor (8 alphanumerics), heading handling, and
@@ -123,8 +124,8 @@ Equivalents:
 Create-scene moved onto the write pipeline after July (the `helpers/call/` and
 `helpers/create/` files): 736 mutants, 86.96%, 96 survivors. Test-only fixes
 (plus deleting a redundant `toSorted` in `leftScenesAt`, whose input is already
-in order) bring it to **95.36%**, 34 survivors. That is under the 96 floor, and
-what is left cannot be killed from outside:
+in order) bring it to **95.36%**, 34 survivors. What is left cannot be killed
+from outside, so the floor is now 94, a point under the new score (it was 96):
 
 - **A target's spelled path in a capture** (`capturePlace`, 9 mutants): a
   capture always has one target, so a skip throws and the path never reaches an
