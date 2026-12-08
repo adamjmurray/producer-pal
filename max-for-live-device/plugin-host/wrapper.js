@@ -2420,20 +2420,12 @@ function dialName(n) {
   return `Slot ${String(n).padStart(NAME_WIDTH, "0")}`;
 }
 
-// Setting a dial would override its automation, so map checks first.
+// Setting a dial would override its automation, so map checks first. A dial
+// that can't be found has none.
 function dialHasAutomation(n) {
-  const name = dialName(n);
-  const count = new LiveAPI("this_device").getcount("parameters");
+  const dial = findDial(n);
 
-  for (let i = 0; i < count; i++) {
-    const param = new LiveAPI(`this_device parameters ${i}`);
-
-    if (String(param.get("name")) === name) {
-      return Number(param.get("automation_state")) !== 0;
-    }
-  }
-
-  return false;
+  return dial != null && Number(dial.get("automation_state")) !== 0;
 }
 
 // The param list is fixed once the device has loaded, so look it up once.
@@ -3093,8 +3085,9 @@ function slotsDriving(index) {
 }
 
 // The Live parameter of a slot's dial, found by name and checked, since the
-// cached list can be stale: a wrong index could hit "Device On".
-function dialApi(n) {
+// cached list can be stale: a wrong index could hit "Device On". Null when the
+// device has no such parameter.
+function findDial(n) {
   const name = dialName(n);
 
   for (const fresh of [false, true]) {
@@ -3109,7 +3102,15 @@ function dialApi(n) {
     if (String(api.id) !== "0" && String(api.get("name")) === name) return api;
   }
 
-  throw new Error(`no parameter ${name}`);
+  return null;
+}
+
+function dialApi(n) {
+  const api = findDial(n);
+
+  if (api == null) throw new Error(`no parameter ${dialName(n)}`);
+
+  return api;
 }
 
 const UNREADABLE = "the plug-in gave no value for this param, so it wasn't moved";

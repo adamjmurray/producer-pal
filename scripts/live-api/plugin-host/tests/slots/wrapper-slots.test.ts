@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { loadWrapper, type Rig } from "./wrapper-test-helpers.ts";
+import { loadWrapper, type Rig } from "../wrapper-test-helpers.ts";
 
 describe("wrapper unmapSlot", () => {
   it("refuses with no plug-in loaded, keeping the stored mappings", () => {

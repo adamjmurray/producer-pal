@@ -859,7 +859,10 @@ together.
   changes nothing and saves nothing) or when the dial has arrangement automation
   (`automation_state` not 0 on its `DeviceParameter`), since setting a dial from
   the wrapper overrides playing automation, as touching an automated knob does.
-  The reply says whether it did (`dialSet`).
+  The reply says whether it did (`dialSet`). The dial is found through a cached
+  name → index list (indexes only, rebuilt once on a name mismatch). On Serum 2,
+  a map of slot 128 went from about 430 ms to 37 ms and slot 1 stayed at 37 ms;
+  the first map after load pays one scan of about 0.4 s.
 - **Undo**: the plug-in's state changes while slots write, but a state written
   to `vststate` is an undo step, and a moving envelope writes its slot hundreds
   of times a second. So a read request, or the poll, that finds the state
