@@ -51,6 +51,19 @@ describe("LiveAPI extensions - CC Control", () => {
     ).toStrictEqual(["Device On", "Mod Wheel"]);
   });
 
+  it("trusts the list when Live gives one, instead of counting", () => {
+    // From Live 12.4.15 a CC Control lists its parameters like any device.
+    const cc = registerCcControl({ paramNames: ["Device On", "Mod Wheel"] });
+
+    cc.get.mockImplementation((name: string) =>
+      name === "parameters" ? ["id", 901] : undefined,
+    );
+
+    expect(LiveAPI.from("id cc-1").getChildIds("parameters")).toStrictEqual([
+      "id 901",
+    ]);
+  });
+
   it("skips a counted parameter that turns out not to exist", () => {
     registerCcControl({ paramNames: ["Device On", "Mod Wheel"] });
     registerMockObject("0", {

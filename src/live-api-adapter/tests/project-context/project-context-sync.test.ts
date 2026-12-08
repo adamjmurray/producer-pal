@@ -4,13 +4,20 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import {
   backupProjectContextOnEdit,
   noteProjectContextLoaded,
   resetProjectContextSyncMemo,
   syncProjectContextBackup,
-} from "../project-context-sync.ts";
+} from "#src/live-api-adapter/project-context-sync.ts";
+
+import {
+  SAVED_PATH,
+  mockRequestNode,
+  mockSyncResult,
+  mockWarn,
+  setFilePath,
+} from "./project-context-sync-test-helpers.ts";
 
 vi.mock(
   import("#src/live-api-adapter/protocols/node-request-v8-protocol.ts"),
@@ -25,41 +32,6 @@ vi.mock(import("#src/shared/max/v8-max-console.ts"), () => ({
   emitWarning: vi.fn(),
   maxError: vi.fn(),
 }));
-
-const { requestNode } =
-  await import("#src/live-api-adapter/protocols/node-request-v8-protocol.ts");
-const mockRequestNode = vi.mocked(requestNode);
-
-const { emitWarning } = await import("#src/shared/max/v8-max-console.ts");
-const mockWarn = vi.mocked(emitWarning);
-
-const SAVED_PATH = "/Users/x/MySong Project/MySong.als";
-
-/**
- * Register the mock live_set with a given file_path (null = unsaved).
- * @param filePath - The file_path the mock live_set should report (null = unsaved)
- */
-function setFilePath(filePath: string | null): void {
-  registerMockObject("live_set", {
-    path: "live_set",
-    properties: { file_path: filePath ?? "" },
-  });
-}
-
-/**
- * Make the next projectContext.sync resolve as a given route action.
- * @param action - The action the mocked route should report
- * @param content - Restored content to include (for the restore action)
- */
-function mockSyncResult(
-  action: "restore" | "backup" | "clear" | "none" | "failed" | "unreadable",
-  content?: string,
-): void {
-  mockRequestNode.mockResolvedValueOnce({
-    success: true,
-    result: content == null ? { action } : { action, content },
-  });
-}
 
 beforeEach(() => {
   vi.clearAllMocks();

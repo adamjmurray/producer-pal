@@ -203,9 +203,10 @@ const SHARED_RUNTIME_BREAK = 94;
 // the perTest guard-attribution quirk (see dev/quality/mutation-testing/baselines/mcp-server.md).
 const MCP_SERVER_BREAK = 87;
 
-// The v8Adapter (src/live-api-adapter) break gate. Triaged 2026-07-16 at 97.97%
-// (the bundle entry point live-api-adapter.ts is excluded); the floor sits ~1
-// point below, matching notation's ratchet. This scope is unusually
+// The v8Adapter (src/live-api-adapter) break gate. Triaged 2026-07-16 at 97.97%,
+// 93.29% on 2026-12-08 before new code was covered, then 98.30% (the bundle
+// entry point live-api-adapter.ts is excluded); the floor sits ~1 point below,
+// matching notation's ratchet. This scope is unusually
 // timeout-classification-noisy: live-api-extensions.ts patches the global
 // LiveAPI at test-SETUP time, so most of its mutants are static — Stryker runs
 // the whole suite for each, and a mutant that breaks the patch breaks setup for

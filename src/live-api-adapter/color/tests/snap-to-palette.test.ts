@@ -17,6 +17,9 @@ describe("snapToPalette", () => {
     ["mid gray", "#808080", "#7B7B7B"],
     ["white", "#FFFFFF", "#FFFFFF"],
     ["black", "#000000", "#3C3C3C"],
+    ["near black, on the dark end of the sRGB curve", "#050505", "#3C3C3C"],
+    ["a very dark navy", "#000A3C", "#1A2F96"],
+    ["a green with no red or blue to speak of", "#00AF0A", "#539F31"],
   ])("maps %s %s to %s", (_name, requested, expected) => {
     expect(snapToPalette(requested)).toBe(expected);
   });

@@ -19,7 +19,8 @@ import {
 } from "#src/live-api-adapter/live-api-stale-check.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 
-const STALE = /Stale LiveAPI object: "path" used after the request/;
+const STALE =
+  /^Stale LiveAPI object: "path" used after the request that got it ended\. Something held it across requests; it may now point at another Live object\. See live-api-release\.ts\.$/;
 
 /**
  * Get a track object in a request that has already ended.

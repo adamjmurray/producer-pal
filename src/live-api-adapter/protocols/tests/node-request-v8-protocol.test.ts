@@ -201,6 +201,7 @@ describe("node-request-v8-protocol", () => {
     expect(response.error).toContain(
       "node_request 'test.huge' too large for a single Max IPC message",
     );
+    expect(response.error).toContain("Send less in one call.");
   });
 
   it("refuses a request under the character limit but over the byte limit", async () => {

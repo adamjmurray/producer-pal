@@ -7,6 +7,7 @@
 // record*() by hand, so they also pin the hooks in live-api-build.ts.
 
 import { describe, expect, it, vi } from "vitest";
+import { prepareHostDevice } from "#src/live-api-adapter/live-api-build.ts";
 import * as disabled from "#src/live-api-adapter/live-api-build-stats-disabled.ts";
 import * as stats from "#src/live-api-adapter/live-api-build-stats.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -40,6 +41,17 @@ describe("live-api build stats", () => {
     });
   });
 
+  it("counts the host device's object as a build, though nothing asked for it", () => {
+    prepareHostDevice();
+
+    expect(stats.liveApiBuildStats()).toStrictEqual({
+      resolved: 0,
+      distinct: 0,
+      constructed: 1,
+      byShape: [],
+    });
+  });
+
   it("groups targets by shape, so one line stands for every clip", () => {
     LiveAPI.from(livePath.track(0).clipSlot(3).clip());
     LiveAPI.from(livePath.track(7).clipSlot(11).clip());
@@ -48,6 +60,22 @@ describe("live-api build stats", () => {
     expect(stats.liveApiBuildStats().byShape).toStrictEqual([
       ["live_set tracks * clip_slots * clip", 2],
       ["id *", 1],
+    ]);
+  });
+
+  it("orders the shapes most-resolved first, then alphabetically", () => {
+    LiveAPI.from(livePath.scene(0));
+    LiveAPI.from(livePath.track(0));
+    LiveAPI.from(livePath.track(1));
+    LiveAPI.from(livePath.liveSet);
+    LiveAPI.from(livePath.scene(1));
+    LiveAPI.from(livePath.scene(2));
+    LiveAPI.from(livePath.scene(3));
+
+    expect(stats.liveApiBuildStats().byShape).toStrictEqual([
+      ["live_set scenes *", 4],
+      ["live_set tracks *", 2],
+      ["live_set", 1],
     ]);
   });
 
@@ -75,6 +103,21 @@ describe("live-api build stats", () => {
       expect(warn).toHaveBeenCalledWith(
         "LiveAPI stats: 2 resolved, 2 distinct, 2 constructed | " +
           "live_set tracks *: 2",
+      );
+    });
+
+    it("lists the busiest shape first, ties alphabetical, joined by semicolons", () => {
+      const warn = vi.spyOn(maxConsole, "emitWarning");
+
+      LiveAPI.from(livePath.track(0).device(0));
+      LiveAPI.from(livePath.track(1));
+      LiveAPI.from(livePath.track(2));
+      LiveAPI.from(livePath.scene(0));
+      stats.reportLiveApiBuildStats();
+
+      expect(warn).toHaveBeenCalledWith(
+        "LiveAPI stats: 4 resolved, 4 distinct, 4 constructed | " +
+          "live_set tracks *: 2; live_set scenes *: 1; live_set tracks * devices *: 1",
       );
     });
 

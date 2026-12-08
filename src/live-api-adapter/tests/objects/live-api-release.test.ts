@@ -291,6 +291,19 @@ describe("live-api release", () => {
     endLiveApiScope();
   });
 
+  it("keeps a retargeted object in circulation for the requests after", () => {
+    const seen: LiveAPI[] = [];
+
+    for (let request = 0; request < 3; request++) {
+      beginLiveApiScope();
+      seen.push(LiveAPI.from(livePath.track(request)));
+      endLiveApiScope();
+    }
+
+    expect(seen[1]).toBe(seen[0]);
+    expect(seen[2]).toBe(seen[0]);
+  });
+
   it("resets a mode the last request left behind", () => {
     beginLiveApiScope();
 

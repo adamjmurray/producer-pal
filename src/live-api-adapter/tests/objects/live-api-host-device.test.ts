@@ -17,6 +17,7 @@ import {
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
+import * as maxConsole from "#src/shared/max/v8-max-console.ts";
 import { inRequestScope } from "./in-request-scope.ts";
 
 const WRAPPER_PATH = "live_set tracks 13 devices 0";
@@ -221,6 +222,18 @@ describe("the Producer Pal device's object", () => {
       expect(heldHostDevice()).not.toBe(first);
       expect(LiveAPI.from("this_device")).not.toBe(first);
     });
+  });
+
+  it("hands nothing to release when it had no object to replace", () => {
+    const maxError = vi.spyOn(maxConsole, "maxError");
+
+    inRequestScope(() => {
+      expect(heldHostDevice()).toBeNull();
+
+      prepareHostDevice();
+    });
+
+    expect(maxError).not.toHaveBeenCalled();
   });
 
   it("gives up the held object to a caller that retargets it", () => {

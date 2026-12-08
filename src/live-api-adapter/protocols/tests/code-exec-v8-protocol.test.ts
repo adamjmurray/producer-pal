@@ -350,6 +350,20 @@ describe("code-exec-v8-protocol executeNoteCodeWithData", () => {
     });
   });
 
+  it("fails when the code returns something other than an array", async () => {
+    const promise = executeNoteCodeWithData("return 5;", [], CONTEXT);
+
+    handleCodeExecResult(
+      latestRequestId(),
+      JSON.stringify({ success: true, result: "not notes" }),
+    );
+
+    await expect(promise).resolves.toStrictEqual({
+      success: false,
+      error: "Code must return an array of notes, got string",
+    });
+  });
+
   it("validates the notes the sandbox returned on success", async () => {
     const promise = executeNoteCodeWithData("return notes;", [], CONTEXT);
 
