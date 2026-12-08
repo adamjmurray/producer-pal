@@ -80,11 +80,11 @@ an absent property. Use `not.toHaveProperty("name")`.
 
 Code added since July (the write pipeline, lane covers, envelopes, convert, move
 order) dropped the scope to **89.92%** (8166 mutants, 823 uncaught), under the
-floor of 96. Test-only changes brought it to **94.42%** (7698 killed, 12
-timeout, 455 survived, 1 no coverage). The floor is not met yet; this is a
+floor of 96. Test-only changes brought it to **94.55%** (7709 killed, 12
+timeout, 444 survived, 1 no coverage). The floor is not met yet; this is a
 partial pass.
 
-Killed (367): the envelope target, line and rand parsers and the envelope read
+Killed (378): the envelope target, line and rand parsers and the envelope read
 helpers (about 100, mostly called directly); `parse-clip-call.ts`,
 `clip-value-lists.ts` and `update-clip-refusals.ts` (58: every refusal message
 and list label); `clip-reasons.ts`, `same-pitch-overlap.ts`,
@@ -101,7 +101,7 @@ Still uncaught, by file (largest first):
 
 | File                                          | Left | Why                                                    |
 | --------------------------------------------- | ---- | ------------------------------------------------------ |
-| `call/resolve-clip-targets.ts`                | 41   | lane covers and `currentSpan`; partly equivalent       |
+| `call/resolve-clip-targets.ts`                | 37   | lane covers and `currentSpan`; partly equivalent       |
 | `arrangement/arrangement-move.ts`             | 21   | not examined: landing and failure bookkeeping          |
 | `call/settle-clip-update.ts`                  | 19   | not examined: a clip cleared in place by a later write |
 | `arrangement/update-clip-move-order.ts`       | 15   | not examined                                           |

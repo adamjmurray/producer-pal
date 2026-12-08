@@ -162,6 +162,13 @@ describe("update-clip - envelope clips", () => {
       expect(written(world)).toStrictEqual([]);
     });
 
+    it("throws for a lone clip whose only ask is a conversion", async () => {
+      await expect(
+        updateClip({ ids: "no-envs", convert: "drums" }),
+      ).rejects.toThrow(`convert ignored: ${IS_ENVELOPE}`);
+      expect(written(world)).toStrictEqual([]);
+    });
+
     it("still refuses transforms that can't be read, whatever the clip", async () => {
       await expect(
         updateClip({ ...base, transforms: "velocity = " }),

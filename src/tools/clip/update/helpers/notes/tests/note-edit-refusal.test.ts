@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { refuseNoteEditsByMeter } from "../note-edit-parsing.ts";
 import { refuseUnreadableNoteEdits } from "../note-edit-refusal.ts";
 
 const MAIN_LANE = "live_set tracks 0 arrangement_clips 0";
@@ -14,9 +15,15 @@ const TAKE_LANE = "live_set tracks 0 take_lanes 1 arrangement_clips 0";
  * @param id - The clip's id
  * @param path - Its Live path
  * @param arrangement - Whether it is an arrangement clip
+ * @param stepSequencer - Whether it is a step sequencer clip
  * @returns The clip
  */
-function clip(id: string, path: string, arrangement: boolean): LiveAPI {
+function clip(
+  id: string,
+  path: string,
+  arrangement: boolean,
+  stepSequencer = false,
+): LiveAPI {
   const props: Record<string, number> = {
     is_arrangement_clip: arrangement ? 1 : 0,
     is_audio_clip: 0,
@@ -26,7 +33,7 @@ function clip(id: string, path: string, arrangement: boolean): LiveAPI {
   return {
     id,
     path,
-    isStepSequencerClip: false,
+    isStepSequencerClip: stepSequencer,
     getProperty: (name: string) => props[name],
   } as unknown as LiveAPI;
 }
@@ -72,5 +79,22 @@ describe("refuseUnreadableNoteEdits", () => {
     ["a take-lane clip", clip("b", TAKE_LANE, true)],
   ])("only skips %s that a split won't cut", (_label, second) => {
     expect([...check(second, true).keys()]).toStrictEqual(["b"]);
+  });
+});
+
+describe("refuseNoteEditsByMeter - a step sequencer clip in the same meter", () => {
+  it("reads only its transforms, so notes that fail beside it don't fail it", () => {
+    const notes = clip("notes", MAIN_LANE, true);
+    const steps = clip("steps", TAKE_LANE, true, true);
+    const fourFour = { timeSigNumerator: 4, timeSigDenominator: 4 };
+
+    const unreadable = refuseNoteEditsByMeter(
+      [notes, steps],
+      { notationString: "C3 1|1 ((", context: {} },
+      () => fourFour,
+      () => false,
+    );
+
+    expect([...unreadable.keys()]).toStrictEqual(["notes"]);
   });
 });

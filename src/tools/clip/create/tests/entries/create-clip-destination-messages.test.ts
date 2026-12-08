@@ -199,3 +199,21 @@ describe("createClip - a firstStart beside a clip with no length sent", () => {
     });
   });
 });
+
+describe("createClip - an empty entry in a per-clip list", () => {
+  beforeEach(() => {
+    twoSessionSlots();
+  });
+
+  it.each([
+    ["sampleFile", ",/samples/b.wav"],
+    ["timeSignature", ",3/4"],
+    ["start", ",2|1"],
+    ["firstStart", ",2|1"],
+    ["length", ",2bar"],
+  ])("names %s", async (param, value) => {
+    await expect(
+      createClip({ path: "t0/s0,t0/s1", [param]: value }),
+    ).rejects.toThrow(`invalid ${param} "${value}" - it has an empty entry`);
+  });
+});

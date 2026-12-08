@@ -11,6 +11,7 @@ import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import { type ClipResult } from "#src/tools/clip/helpers/clip-results.ts";
 import {
+  setupAudioClipMock,
   setupMidiClipMock,
   setupUpdateClipMocks,
 } from "#src/tools/clip/update/helpers/update-clip-test-helpers.ts";
@@ -140,6 +141,48 @@ describe("updateClip - session clips sent where they can't go", () => {
         ok: false,
         detail:
           "not moved: track t5 (id audio-track) is audio; a MIDI clip needs a MIDI track",
+      },
+    ]);
+  });
+
+  it("gives each audio clip its own refusal when both go to a slot on a MIDI track", async () => {
+    const mocks = setupUpdateClipMocks();
+
+    setupAudioClipMock(mocks.clip123);
+    setupAudioClipMock(mocks.clip456);
+    registerMockObject("midi-track", {
+      path: livePath.track(5),
+      type: "Track",
+      properties: { has_midi_input: 1, is_frozen: 0 },
+    });
+
+    const refusal =
+      "not moved: track t5 (id midi-track) is MIDI; an audio clip needs an audio track";
+
+    expect(
+      await updateClip({ id: "123,456", toPath: "t5/s0,t5/s0" }),
+    ).toStrictEqual([
+      { id: "123", ok: false, detail: refusal },
+      { id: "456", ok: false, detail: refusal },
+    ]);
+  });
+});
+
+describe("updateClip - a session clip's ignored arrangement params", () => {
+  it("doesn't let it cover the spot an arrangement clip was moved to", async () => {
+    const mocks = setupUpdateClipMocks();
+
+    setUpTwoClips([16, 16]);
+    setupMidiClipMock(mocks.clip123, { start_time: 0, end_time: 16 });
+
+    expect(
+      await updateClip({ id: `${FIRST},123`, arrangementStart: "17|1" }),
+    ).toStrictEqual([
+      { id: "copy-1", path: "t0[17|1]" },
+      {
+        id: "123",
+        ok: false,
+        detail: "arrangementStart ignored: this is a session clip",
       },
     ]);
   });
