@@ -21,7 +21,7 @@ Use Producer Pal with Anthropic's command line coding assistant.
 <!--@include: ../_partials/mcp-option-npx.md-->
 
 ```bash
-claude mcp add producer-pal npx producer-pal@latest
+claude mcp add producer-pal -- npx -y producer-pal@latest
 ```
 
 ::: tip Scripting or building against Producer Pal?
@@ -29,7 +29,7 @@ claude mcp add producer-pal npx producer-pal@latest
 <!--@include: ../_partials/scripting-tip-intro.md-->
 
 ```bash
-claude mcp add producer-pal -- npx producer-pal@latest --format json --notation midi-json
+claude mcp add producer-pal -- npx -y producer-pal@latest --format json --notation midi-json
 ```
 
 The `--` separates them from `claude mcp add`'s own options.
@@ -43,7 +43,7 @@ The `--` separates them from `claude mcp add`'s own options.
 Narrow the toolset and every conversation gets smaller:
 
 ```bash
-claude mcp add producer-pal -- npx producer-pal@latest --tools core,clip,track
+claude mcp add producer-pal -- npx -y producer-pal@latest --tools core,clip,track
 ```
 
 <!--@include: ../_partials/toolset-tip.md-->
