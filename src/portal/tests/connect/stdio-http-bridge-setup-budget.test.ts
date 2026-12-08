@@ -7,7 +7,7 @@
 // even when the device's port accepts the connection and never answers.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { partialModule } from "./helpers/partial-module-test-helpers.ts";
+import { partialModule } from "../helpers/partial-module-test-helpers.ts";
 import {
   callToolRequest,
   mockClient,
@@ -17,7 +17,7 @@ import {
   mockTransport,
   startAndGetCallHandler,
   type TestBridge,
-} from "./helpers/stdio-http-bridge-test-helpers.ts";
+} from "../helpers/stdio-http-bridge-test-helpers.ts";
 
 // Partial stand-ins for the SDK and the server factory; the objects live in the
 // helper module.
@@ -69,7 +69,7 @@ vi.mock(import("#src/mcp-server/create-mcp-server.ts"), () =>
   }),
 );
 
-vi.mock(import("../file-logger.ts"), () => ({
+vi.mock(import("../../file-logger.ts"), () => ({
   logger: { info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
@@ -79,13 +79,14 @@ import {
   happyDeps,
   LOADED,
   responseText,
-} from "../offline/tests/offline-add-producer-pal-test-helpers.ts";
-import { type OfflineDeps } from "../offline/offline-deps.ts";
+} from "../../offline/tests/offline-add-producer-pal-test-helpers.ts";
+import { type OfflineDeps } from "../../offline/offline-deps.ts";
 import { CLIENT_TOOL_TIMEOUT_MS, VERSION } from "#src/shared/config.ts";
-import { SETUP_BUDGET_MS } from "../setup/setup-deadline.ts";
-import { StdioHttpBridge } from "../stdio-http-bridge.ts";
-import { UPDATE_HINT_MS } from "../update/update-connect-hint.ts";
-import { OLD } from "../update/tests/update-test-helpers.ts";
+import { CONNECT_WAITS } from "../../device/connect-waits.ts";
+import { SETUP_BUDGET_MS } from "../../setup/setup-deadline.ts";
+import { StdioHttpBridge } from "../../stdio-http-bridge.ts";
+import { UPDATE_HINT_MS } from "../../update/update-connect-hint.ts";
+import { OLD } from "../../update/tests/update-test-helpers.ts";
 
 const MANAGE = { name: "ppal-manage", description: "", inputSchema: {} };
 
@@ -259,16 +260,21 @@ describe("StdioHttpBridge setup calls against a port that never answers", () => 
     );
   });
 
-  it("leaves every other tool call on the SDK's default connect timeout", async () => {
+  it("answers every other tool call within the local connect wait, and lets its connect run on", async () => {
     const call = await startCall(callToolRequest("ppal-read-live-set"));
 
-    await vi.advanceTimersByTimeAsync(SETUP_BUDGET_MS + FLOOR_MS);
+    await vi.advanceTimersByTimeAsync(CONNECT_WAITS.localMs + FLOOR_MS);
+    await call.done;
 
-    expect(call.elapsed()).toBeUndefined();
-    expect(mockClient.connect).toHaveBeenCalledWith(mockTransport);
+    expect(call.elapsed()).toBeLessThanOrEqual(
+      CONNECT_WAITS.localMs + FLOOR_MS,
+    );
+    expect(mockClient.connect).toHaveBeenCalledWith(mockTransport, {
+      timeout: CONNECT_WAITS.backgroundMs,
+    });
+    expect(mockClient.close).not.toHaveBeenCalled();
 
     await mockClient.close();
-    await call.done;
   });
 
   it("answers ppal-connect within the hint's 5 s when its look at an older device hangs", async () => {

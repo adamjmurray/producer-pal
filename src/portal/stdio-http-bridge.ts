@@ -26,16 +26,14 @@ import {
 import { type OfflineDeps, realOfflineDeps } from "./offline/offline-deps.ts";
 import { invalidUrlResponse } from "./offline/offline-responses.ts";
 import { forwardedCallFailure } from "./update/in-flight/forwarded-call-failure.ts";
-import {
-  setupDeadline,
-  timeLeft,
-  withinTimeout,
-} from "./setup/setup-deadline.ts";
+import { setupDeadline, timeLeft } from "./setup/setup-deadline.ts";
 import { forwardedSetupTimeout } from "./offline/setup-call-timeout.ts";
 import { type RunningDevice } from "./update/running-device.ts";
 import { answerInstallWhenDeviceOlder } from "./update/answer-install-when-device-older.ts";
 import { answerUpdateCall, isUpdateCall } from "./update/update-call.ts";
 import { hintDeadline, withUpdateHint } from "./update/update-connect-hint.ts";
+import { ConnectGate } from "./device/connect-gate.ts";
+import { CONNECT_WAITS, type ConnectWaits } from "./device/connect-waits.ts";
 import { createDeviceClient } from "./device/device-client.ts";
 import { ReplyProbe } from "./device/reply-probe.ts";
 import { type BridgeOptions, callerSmallModelMode } from "./portal-settings.ts";
@@ -61,7 +59,7 @@ export class StdioHttpBridge {
   // Whether a plain ppal-connect has worked here; ppal-manage's update words
   // its next step by it.
   private fullConnectSeen = false;
-  private connectionPromise: Promise<void> | null = null;
+  private connectGate: ConnectGate;
   private fallbackTools: { tools: FallbackTool[] };
   // Whether the client may be holding a cached offline fallback list. Set when
   // we serve the fallback, cleared once we've told the client to re-list.
@@ -70,15 +68,25 @@ export class StdioHttpBridge {
   private offlineDeps: OfflineDeps;
   // Asked once per offline spell; reset when the device answers.
   private replyProbe: ReplyProbe;
+  private connectWaits: ConnectWaits;
 
   constructor(
     httpUrl: string,
     options: BridgeOptions = {},
     offlineDeps: OfflineDeps = realOfflineDeps,
+    connectWaits: ConnectWaits = CONNECT_WAITS,
   ) {
     this.httpUrl = httpUrl;
     this.options = options;
     this.offlineDeps = offlineDeps;
+    this.connectGate = new ConnectGate({
+      connected: () => this.httpClient != null && this.isConnected,
+      connect: (limitMs) => this._doConnect(limitMs),
+      closeClient: async () => await this.httpClient?.close(),
+      callWaitMs: () => this._callWaitMs(),
+      backgroundMs: connectWaits.backgroundMs,
+    });
+    this.connectWaits = connectWaits;
     this.replyProbe = new ReplyProbe(
       (mcpUrl) => this.offlineDeps.checkReply(mcpUrl),
       httpUrl,
@@ -209,7 +217,20 @@ export class StdioHttpBridge {
     return invalidUrlResponse(this.httpUrl);
   }
 
-  // Unset timeoutMs (tool calls) keeps the SDK's default.
+  // How long a call with no limit of its own waits for the connect. A device
+  // already found silent this outage gets a short look: a device that is back
+  // answers at once.
+  private _callWaitMs(): number {
+    if (this.replyProbe.heldSilent()) {
+      return this.connectWaits.silentMs;
+    }
+
+    return remoteHost(this.httpUrl) == null
+      ? this.connectWaits.localMs
+      : this.connectWaits.remoteMs;
+  }
+
+  // See ConnectGate for who waits how long. A setup call passes its own limit.
   private async _ensureHttpConnection(timeoutMs?: number): Promise<void> {
     // Reuse a live client as-is. The settings ride on every request as headers,
     // so there is no device-side state to re-assert here — a device that
@@ -219,24 +240,12 @@ export class StdioHttpBridge {
       return;
     }
 
-    // If a connection is already in flight, wait for it instead of starting
-    // a second one. Prevents duplicate Client instantiations when concurrent
-    // tools/list and tools/call requests arrive before the first connect resolves.
-    if (this.connectionPromise) {
-      // Only this caller stops waiting; the connect in flight keeps its own limit.
-      return await withinTimeout(this.connectionPromise, timeoutMs);
-    }
-
-    this.connectionPromise = this._doConnect(timeoutMs);
-
-    try {
-      await this.connectionPromise;
-    } finally {
-      this.connectionPromise = null;
-    }
+    // Concurrent tools/list and tools/call requests share one connect, so they
+    // can't create duplicate clients.
+    await this.connectGate.run(timeoutMs);
   }
 
-  private async _doConnect(timeoutMs?: number): Promise<void> {
+  private async _doConnect(timeoutMs: number): Promise<void> {
     // Calls already on the old client finish before it closes.
     if (this.httpClient) {
       const old = this.httpClient;
@@ -260,15 +269,13 @@ export class StdioHttpBridge {
 
       // The timeout bounds initialize; closing aborts the rest of the handshake,
       // whose initialized notification has no timeout of its own.
-      const timer =
-        timeoutMs == null
-          ? undefined
-          : setTimeout(() => void client.close().catch(() => {}), timeoutMs);
+      const timer = setTimeout(
+        () => void client.close().catch(() => {}),
+        timeoutMs,
+      );
 
       try {
-        await (timeoutMs == null
-          ? client.connect(httpTransport)
-          : client.connect(httpTransport, { timeout: timeoutMs }));
+        await client.connect(httpTransport, { timeout: timeoutMs });
       } finally {
         clearTimeout(timer);
       }

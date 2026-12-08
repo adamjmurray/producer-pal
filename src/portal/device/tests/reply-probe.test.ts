@@ -38,6 +38,38 @@ describe("ReplyProbe", () => {
     expect(check).toHaveBeenCalledTimes(2);
   });
 
+  it("holds a silent result until reset, and holds no other", async () => {
+    const silent = new ReplyProbe(checkingAs("silent").check, DEVICE_URL);
+    const other = new ReplyProbe(checkingAs("other").check, DEVICE_URL);
+
+    expect(silent.heldSilent()).toBe(false);
+
+    await silent.altered();
+    await other.altered();
+
+    expect(silent.heldSilent()).toBe(true);
+    expect(other.heldSilent()).toBe(false);
+
+    silent.reset();
+
+    expect(silent.heldSilent()).toBe(false);
+  });
+
+  it("does not hold a silent result that arrives after a reset", async () => {
+    let finish: (result: ReplyCheck) => void = () => {};
+    const probe = new ReplyProbe(
+      () => new Promise<ReplyCheck>((resolve) => (finish = resolve)),
+      DEVICE_URL,
+    );
+    const running = probe.altered();
+
+    probe.reset();
+    finish("silent");
+    await running;
+
+    expect(probe.heldSilent()).toBe(false);
+  });
+
   it.each<[ReplyCheck, boolean]>([
     ["altered", true],
     ["other", false],

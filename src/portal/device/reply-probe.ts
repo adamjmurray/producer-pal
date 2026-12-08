@@ -14,6 +14,7 @@ import { type ReplyCheck } from "./check-reply.ts";
  */
 export class ReplyProbe {
   private pending: Promise<ReplyCheck> | null = null;
+  private silent = false;
   private readonly check: (mcpUrl: string) => Promise<ReplyCheck>;
   private readonly mcpUrl: string;
 
@@ -37,11 +38,22 @@ export class ReplyProbe {
       }
     }
 
+    // A probe that finished after a reset belongs to the last outage.
+    if (result === "silent" && this.pending === probe) {
+      this.silent = true;
+    }
+
     return result === "altered";
+  }
+
+  /** @returns Whether a probe found the device silent and that is still held */
+  heldSilent(): boolean {
+    return this.silent;
   }
 
   /** The device answered: the next offline spell probes afresh. */
   reset(): void {
     this.pending = null;
+    this.silent = false;
   }
 }

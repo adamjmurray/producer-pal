@@ -121,6 +121,7 @@ vi.mock(import("../file-logger.ts"), () => ({
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { logger } from "../file-logger.ts";
+import { CONNECT_WAITS } from "../device/connect-waits.ts";
 import { happyDeps } from "../offline/tests/offline-add-producer-pal-test-helpers.ts";
 import { fakeOfflineDeps } from "../offline/tests/offline-test-helpers.ts";
 import { StdioHttpBridge } from "../stdio-http-bridge.ts";
@@ -290,7 +291,9 @@ describe("StdioHttpBridge", () => {
 
       await bridge._ensureHttpConnection();
 
-      expect(mockClient.connect).toHaveBeenCalledWith(mockTransport);
+      expect(mockClient.connect).toHaveBeenCalledWith(mockTransport, {
+        timeout: CONNECT_WAITS.backgroundMs,
+      });
       expect(bridge.isConnected).toBe(true);
       expect(bridge.httpClient).toBe(mockClient);
     });

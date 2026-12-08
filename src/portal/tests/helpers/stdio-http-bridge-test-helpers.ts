@@ -88,6 +88,40 @@ export interface TestBridge {
 }
 
 /**
+ * The next connect never answers until the client is closed.
+ * @param closeFails - Whether every close rejects as well (the timer's and the
+ *   failed connect's own)
+ */
+export function hangUntilClosed(closeFails = false): void {
+  let release: (error: Error) => void = () => {};
+
+  mockClient.connect.mockImplementationOnce(
+    () => new Promise<void>((_resolve, reject) => (release = reject)),
+  );
+  mockClient.close.mockImplementation(() => {
+    release(new Error("Connection closed"));
+
+    return closeFails
+      ? Promise.reject(new Error("close failed"))
+      : Promise.resolve();
+  });
+}
+
+/**
+ * The next connect stays open until the returned function is called.
+ * @returns Finishes the connect
+ */
+export function holdNextConnect(): () => void {
+  let finish: () => void = () => {};
+
+  mockClient.connect.mockImplementationOnce(
+    () => new Promise<void>((resolve) => (finish = resolve)),
+  );
+
+  return () => finish();
+}
+
+/**
  * Get a registered handler from mockServer.setRequestHandler calls
  * @param schema - Schema name to find (e.g., "CallToolRequestSchema")
  * @param which - Which matching call to return

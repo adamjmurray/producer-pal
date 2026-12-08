@@ -3,16 +3,20 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-// Add and update give their connect a time limit; tool calls keep the default.
+// A setup call's connect ends at the limit it passes. Any other call stops
+// waiting at the connect wait while its connect runs on in the background.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { partialModule } from "./helpers/partial-module-test-helpers.ts";
-import { StdioHttpBridge } from "../stdio-http-bridge.ts";
+import { partialModule } from "../helpers/partial-module-test-helpers.ts";
+import { CONNECT_WAITS } from "../../device/connect-waits.ts";
+import { StdioHttpBridge } from "../../stdio-http-bridge.ts";
 import {
+  hangUntilClosed,
+  holdNextConnect,
   mockClient,
   mockTransport,
   type TestBridge,
-} from "./helpers/stdio-http-bridge-test-helpers.ts";
+} from "../helpers/stdio-http-bridge-test-helpers.ts";
 
 vi.mock(import("@modelcontextprotocol/sdk/client/index.js"), () =>
   partialModule({
@@ -29,40 +33,6 @@ vi.mock(import("@modelcontextprotocol/sdk/client/streamableHttp.js"), () =>
     }),
   }),
 );
-
-/**
- * The next connect never answers until the client is closed.
- * @param closeFails - Whether every close rejects as well (the timer's and the
- *   failed connect's own)
- */
-function hangUntilClosed(closeFails = false): void {
-  let release: (error: Error) => void = () => {};
-
-  mockClient.connect.mockImplementationOnce(
-    () => new Promise<void>((_resolve, reject) => (release = reject)),
-  );
-  mockClient.close.mockImplementation(() => {
-    release(new Error("Connection closed"));
-
-    return closeFails
-      ? Promise.reject(new Error("close failed"))
-      : Promise.resolve();
-  });
-}
-
-/**
- * The next connect stays open until the returned function is called.
- * @returns Finishes the connect
- */
-function holdNextConnect(): () => void {
-  let finish: () => void = () => {};
-
-  mockClient.connect.mockImplementationOnce(
-    () => new Promise<void>((resolve) => (finish = resolve)),
-  );
-
-  return () => finish();
-}
 
 describe("StdioHttpBridge connect time limit", () => {
   let bridge: TestBridge;
@@ -86,10 +56,12 @@ describe("StdioHttpBridge connect time limit", () => {
     vi.useRealTimers();
   });
 
-  it("leaves the SDK's default timeout alone when no limit is given", async () => {
+  it("gives a connect with no limit of its own the background limit", async () => {
     await bridge._ensureHttpConnection();
 
-    expect(mockClient.connect).toHaveBeenCalledWith(mockTransport);
+    expect(mockClient.connect).toHaveBeenCalledWith(mockTransport, {
+      timeout: CONNECT_WAITS.backgroundMs,
+    });
   });
 
   it("passes the limit to the client's initialize request", async () => {
@@ -138,7 +110,7 @@ describe("StdioHttpBridge connect time limit", () => {
   it("stops a caller that joins a longer connect at its own limit, without cutting that connect short", async () => {
     const finish = holdNextConnect();
 
-    const first = bridge._ensureHttpConnection();
+    const first = bridge._ensureHttpConnection(10_000);
     const joiner = bridge._ensureHttpConnection(2000);
     const timedOut = joiner.catch((e: unknown) => e);
 
@@ -158,7 +130,7 @@ describe("StdioHttpBridge connect time limit", () => {
   it("lets a joiner share the connect when it finishes in time", async () => {
     const finish = holdNextConnect();
 
-    const first = bridge._ensureHttpConnection();
+    const first = bridge._ensureHttpConnection(10_000);
     const joiner = bridge._ensureHttpConnection(2000);
 
     finish();

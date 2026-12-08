@@ -147,6 +147,14 @@ the MCP server. Provides graceful fallback when Producer Pal is not running.
   still have run and to check before retrying, not that the device is gone:
   switching Remote Control drops every connection while the device keeps
   running.
+- Bounds how long a call waits for the connect
+  (`src/portal/device/connect-waits.ts`), so a device that accepts the
+  connection and never answers gets its offline guidance in seconds, not the
+  SDK's 60 s: 10 s for a device on this computer, 20 s for a remote one, 2 s
+  once the reply probe found it silent. The timed-out connect keeps going in the
+  background (up to 45 s), so a slow device is connected for the next call.
+  `initialize` is answered by the device's Node process alone and takes
+  milliseconds when healthy, so the waits only guard slow machines and links.
 - Updates the running device in place (`src/portal/update/`): the bridge answers
   `ppal-manage` `update-producer-pal` itself, online or off, since the device it
   replaces dies with the swap, and adds an update hint to `ppal-connect` when
