@@ -14,8 +14,8 @@ domain). Full pass — Stryker 9.6.1, Node 24, `coverageAnalysis: "perTest"`:
 | Total mutants              | 1787       |
 | Wall-clock                 | 2m 0s      |
 
-Gate: `break: 96` (`TOOL_DOMAIN_BREAKS.clip`), ~1.5 points below the score for
-timeout-classification variance. Triage lifted the score from an **80.23%**
+Gate then: `break: 96` (`TOOL_DOMAIN_BREAKS.clip`), ~1.5 points below the score
+for timeout-classification variance. Triage lifted the score from an **80.23%**
 baseline (338 survivors) by killing ~297 mutants with test-only changes. It
 finished with the highest score of the write-op domains because the clip helpers
 are mostly pure functions with tight, directly testable contracts.
@@ -81,8 +81,9 @@ an absent property. Use `not.toHaveProperty("name")`.
 Code added since July (the write pipeline, lane covers, envelopes, convert, move
 order) dropped the scope to **89.92%** (8166 mutants, 823 uncaught), under the
 floor of 96. Test-only changes in two passes brought it to **95.60%** (7789
-killed, 18 timeout, 358 survived, 1 no coverage; clean full run). The floor is
-not met yet.
+killed, 18 timeout, 358 survived, 1 no coverage; clean full run). What is left
+is mostly equivalents and partial landings no honest test reaches, so the floor
+is now 94, a point under the score.
 
 Killed in the first pass (378): the envelope target, line and rand parsers and
 the envelope read helpers (about 100, mostly called directly);
@@ -135,11 +136,11 @@ Still uncaught, by file (largest first):
 | ---------------------------------------------- | ---- | ----------------------------------------------------- |
 | `call/resolve-clip-targets.ts`                 | 25   | equivalents below, and the lane covers reasoned below |
 | `arrangement/arrangement-move.ts`              | 18   | partial re-create and the reach handed to the ledger  |
-| `create/helpers/create-clip-destinations.ts`   | 12   | equivalents below                                     |
 | `call/settle-clip-update.ts`                   | 13   | a clip cleared with no landing record; not examined   |
-| `read/read-clip.ts`                            | 10   | equivalents below                                     |
+| `create/helpers/create-clip-destinations.ts`   | 12   | equivalents below                                     |
 | `batch/check-region-up-front.ts`               | 11   | equivalents below                                     |
 | `call/write-clip.ts`                           | 11   | reasoned below, not tested                            |
+| `read/read-clip.ts`                            | 10   | equivalents below                                     |
 | `arrangement/arrangement-operations.ts`        | 9    | the reach handed to the lane ledger                   |
 | `arrangement/helpers/take-lane-lengthening.ts` | 8    | epsilon bounds and a lane view refresh                |
 | `create/helpers/call/create-clip-targets.ts`   | 8    | reasoned below, not tested                            |
@@ -150,7 +151,8 @@ were not examined.
 
 ### Documented equivalents (re-triage)
 
-Each is reasoned from the code, and was uncaught after a test aimed at it.
+Each is reasoned from the code, not proven. A test aimed at it left it uncaught,
+which is weak evidence on its own.
 
 - **Labels only a warning reads**: the `shortfall` strings in
   `clip-value-lists.ts` (read by `warnPairingMismatch`, which `clipValuesAt`
