@@ -183,7 +183,40 @@ describe("installCheck", () => {
       scriptBuild: installedRemoteScriptBuild(path),
     });
 
-    expect(await installCheck(deps({ ping }))).toStrictEqual([]);
+    const liveRunning = vi.fn(async () => true);
+
+    expect(await installCheck(deps({ ping, liveRunning }))).toStrictEqual([]);
+    expect(liveRunning).not.toHaveBeenCalled();
+  });
+
+  it("flags a Live that is running but doesn't answer", async () => {
+    installRemoteScript(library, "");
+
+    expect(
+      await installCheck(deps({ liveRunning: async () => true })),
+    ).toStrictEqual([
+      expect.stringContaining("Live is running but its remote script didn't"),
+    ]);
+  });
+
+  it("passes when nothing answers and Live isn't running", async () => {
+    installRemoteScript(library, "");
+
+    expect(
+      await installCheck(deps({ liveRunning: async () => false })),
+    ).toStrictEqual([]);
+  });
+
+  it("flags it when it can't tell whether Live is running", async () => {
+    installRemoteScript(library, "");
+
+    const liveRunning = async (): Promise<boolean> => {
+      throw new Error("spawn pgrep ENOENT");
+    };
+
+    expect(await installCheck(deps({ liveRunning }))).toStrictEqual([
+      expect.stringContaining("Couldn't tell whether Live is running"),
+    ]);
   });
 
   it("names each wrapper that differs or is missing", async () => {
@@ -225,6 +258,7 @@ function deps(overrides: Partial<InstallCheckDeps> = {}): InstallCheckDeps {
     repoRoot: repo,
     userLibrary: async () => library,
     ping: async () => NOT_RUNNING,
+    liveRunning: async () => false,
     remoteScript: true,
     ...overrides,
   };

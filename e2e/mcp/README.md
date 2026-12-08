@@ -32,7 +32,9 @@ command to fix anything that's off:
 - the device is a debug build (`npm run build:debug`); it doesn't check the
   build is current
 - the User Library's remote script matches, and so does the one a running Live
-  loaded (`npm run install:remote-script -- --probe --reload`)
+  loaded (`npm run install:remote-script -- --probe --reload`). A Live that is
+  running but doesn't answer fails too: select Producer Pal as a control
+  surface, or quit Live
 - the companion devices (plug-in wrappers, MPE adapter) match
   (`npm run install:plugin-host`)
 
