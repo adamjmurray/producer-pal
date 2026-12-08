@@ -87,3 +87,31 @@ Ways to reach the floor, each a source change to confirm first: pass the scope
 once to a single `refuseClobber()` (drops the two key literals), merge
 `unchanged` and `landed` into one status check, and index `entries[0]` with a
 cast.
+
+## 2026-12-07 re-triage: `live-set`
+
+Locator targets, the pipeline keys and the transport restore were added after
+July: 679 mutants, 93.67%, 43 survivors. Now **98.67%**, 9 survivors; floor 98
+holds. Test-only.
+
+What the survivors were: error messages asserted by substring (the "is required
+for" list wording, the blank-param and length-mismatch labels), the pipeline's
+key spellings (`locator:`, `name:`, `id:`, `time:`) and the lone-target skip,
+`restoreTransport`'s epsilon boundaries, a delete that has to stop playback, the
+`; ` join of two cleanup leftovers, a time read in the meter the same call sets,
+and the main track's missing arrangement-clip count. New files:
+`locator-targets.test.ts`, `locator-pipeline-targets.test.ts`,
+`locator-transport-positions.test.ts` and two under `tests/locators/`.
+
+Equivalents:
+
+- `waitUntil({ pollingInterval: 10, maxRetries: 10 })` ×2: its defaults are the
+  same.
+- `!whole.includes(",")` in `deleteNames`: with no comma, `targetEntries`
+  returns the same single trimmed entry.
+- `clipCounts?.` ×3 and the `||` that builds `clipCounts`: the counts are only
+  read when scenes or tracks are included, and a pass of one reads the same grid
+  once either way.
+- `buildTrackInclude`'s `[]`: an unknown include string is ignored downstream.
+- `checked.operation != null` before `readMeter`: the meter is only used by a
+  locator operation.
