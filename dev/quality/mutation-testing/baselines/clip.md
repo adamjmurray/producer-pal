@@ -80,8 +80,8 @@ an absent property. Use `not.toHaveProperty("name")`.
 
 Code added since July (the write pipeline, lane covers, envelopes, convert, move
 order) dropped the scope to **89.92%** (8166 mutants, 823 uncaught), under the
-floor of 96. Test-only changes in two passes brought it to **95.46%** (7783
-killed, 12 timeout, 370 survived, 1 no coverage; clean full run). The floor is
+floor of 96. Test-only changes in two passes brought it to **95.51%** (7787
+killed, 12 timeout, 366 survived, 1 no coverage; clean full run). The floor is
 not met yet.
 
 Killed in the first pass (378): the envelope target, line and rand parsers and
@@ -98,7 +98,7 @@ destination wording in `create-clip-destinations.ts`, and the covers of two
 envelope clips sent to one return slot, a move turned down, and an audio clip on
 an audio track.
 
-Killed in the second pass (74):
+Killed in the second pass (78):
 
 - **Covers**: two clips sent to one slot, a toPath that names only a lane, clips
   with no track of their own, and a clip named twice that is moved.
@@ -108,6 +108,8 @@ Killed in the second pass (74):
 - **Move order**, called directly: a session clip, a clip with no track, a clip
   sent to a slot, a longer clip from a later start, and a clip on another track
   never make a move wait.
+- **Reads and shortening**: an envelope clip shows no scale, and a shorten waits
+  when its move can't be re-created.
 - **Create**: the clip picked for `focus`, only session clips launched by
   `auto`, `play-clip` not borrowing the synced launch grid, the warp state named
   after a later failure, and the MIDI temp clip that trims a host clip.
@@ -126,19 +128,19 @@ keeping only the checks no report shows).
 
 Still uncaught, by file (largest first):
 
-| File                                           | Left | Why                                                     |
-| ---------------------------------------------- | ---- | ------------------------------------------------------- |
-| `call/resolve-clip-targets.ts`                 | 25   | equivalents below; the rest not killable through a call |
-| `arrangement/arrangement-move.ts`              | 20   | partial re-create and the reach handed to the ledger    |
-| `create/helpers/create-clip-destinations.ts`   | 13   | equivalents below                                       |
-| `call/settle-clip-update.ts`                   | 13   | a clip cleared with no landing record; not examined     |
-| `read/read-clip.ts`                            | 12   | equivalents below                                       |
-| `batch/check-region-up-front.ts`               | 11   | equivalents below                                       |
-| `call/write-clip.ts`                           | 11   | equivalents below                                       |
-| `arrangement/arrangement-operations.ts`        | 9    | the reach handed to the lane ledger                     |
-| `arrangement/helpers/take-lane-lengthening.ts` | 8    | epsilon bounds and a lane view refresh                  |
-| `create/helpers/call/create-clip-targets.ts`   | 8    | equivalents below                                       |
-| `create/helpers/call/settle-created-clips.ts`  | 8    | equivalents below                                       |
+| File                                           | Left | Why                                                   |
+| ---------------------------------------------- | ---- | ----------------------------------------------------- |
+| `call/resolve-clip-targets.ts`                 | 25   | equivalents below, and the lane covers reasoned below |
+| `arrangement/arrangement-move.ts`              | 18   | partial re-create and the reach handed to the ledger  |
+| `create/helpers/create-clip-destinations.ts`   | 13   | equivalents below                                     |
+| `call/settle-clip-update.ts`                   | 13   | a clip cleared with no landing record; not examined   |
+| `read/read-clip.ts`                            | 10   | equivalents below                                     |
+| `batch/check-region-up-front.ts`               | 11   | equivalents below                                     |
+| `call/write-clip.ts`                           | 11   | reasoned below, not tested                            |
+| `arrangement/arrangement-operations.ts`        | 9    | the reach handed to the lane ledger                   |
+| `arrangement/helpers/take-lane-lengthening.ts` | 8    | epsilon bounds and a lane view refresh                |
+| `create/helpers/call/create-clip-targets.ts`   | 8    | reasoned below, not tested                            |
+| `create/helpers/call/settle-created-clips.ts`  | 8    | equivalents below                                     |
 
 The rest are one to seven per file; the ones not listed in the equivalents below
 were not examined.
