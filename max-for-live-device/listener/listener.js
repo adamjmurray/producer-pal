@@ -20,6 +20,8 @@ const PEAK = 4;
 const SAMPLE_RATE = 22;
 // The gen~ copies its sums on the next audio block; read after that.
 const READ_DELAY_MS = 30;
+// A width band quieter than this (mean power, dB) has no width to report.
+const SILENT_BAND_DB = -100;
 const BANDS = [
   ["sub", 20, 60],
   ["bass", 60, 250],
@@ -122,7 +124,10 @@ function store(bar) {
   const old = buckets.get(bar);
 
   if (!(sums[0] >= barSamples * MIN_SHARE)) return;
-  if (old == null || sums[0] > old[0] * MIN_SHARE) buckets.set(bar, sums);
+  // The bar's full length rides along, so a read can tell a partial bar.
+  if (old == null || sums[0] > old[0] * MIN_SHARE) {
+    buckets.set(bar, [...sums, barSamples]);
+  }
 }
 
 function request(id, json) {
@@ -157,12 +162,12 @@ function read({ from, to }) {
       ? Math.max(first, all.at(-1) ?? first)
       : Math.floor(Number(to) || first);
   const measured = all.filter((bar) => bar >= first && bar <= last);
-  const total = new Array(STATS).fill(0);
+  const total = new Array(STATS + 1).fill(0);
 
   for (const bar of measured) {
     const sums = buckets.get(bar - 1);
 
-    for (let i = 0; i < STATS; i++) {
+    for (let i = 0; i <= STATS; i++) {
       total[i] =
         i === PEAK || i === SAMPLE_RATE
           ? Math.max(total[i], sums[i])
@@ -186,9 +191,14 @@ function metrics(t) {
   const db = (p) => (p > 0 ? 10 * Math.log10(p) : -200);
   const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
   const corr = (xy, xx, yy) => (xx * yy > 0 ? xy / Math.sqrt(xx * yy) : 1);
-  // Side vs mid in dB; null when there is no side (mono). With no mid (L and R
-  // cancel) it is the side level over the -200 floor, far above any real mix.
-  const width = (mid, side) => (side > 0 ? round(db(side) - db(mid)) : null);
+  // Side vs mid in dB; null when there is no side (mono), "silent" when the
+  // band holds nothing. With no mid (L and R cancel) it is the side level over
+  // the -200 floor, far above any real mix.
+  const width = (mid, side) => {
+    if (db((mid + side) / n) < SILENT_BAND_DB) return "silent";
+
+    return side > 0 ? round(db(side) - db(mid)) : null;
+  };
   const peak = db(t[PEAK] * t[PEAK]);
   const rms = db((t[1] + t[2]) / (2 * n));
   const bandPow = t.slice(8, 15);
@@ -201,8 +211,11 @@ function metrics(t) {
     rel[name] = round(db(bandPow[i]) - db(totalBand));
   });
 
+  const rate = t[SAMPLE_RATE] || 48000;
+
   return {
-    seconds: round(n / (t[SAMPLE_RATE] || 48000), 1),
+    seconds: round(n / rate, 1),
+    fullSeconds: round(t[STATS] / rate, 1),
     peak: round(peak),
     rms: round(rms),
     crest: round(peak - rms),

@@ -26,6 +26,8 @@ interface ListenerTrack {
   id: string;
   name?: string;
   mute?: boolean;
+  /** Id of the group track it sits in */
+  groupId?: string;
   /** The fader's display value: dB, or "-inf" */
   volume?: number | string;
   /** What its listener answers; leave out for a track with no listener */
@@ -138,6 +140,7 @@ export function setupListenerTracks(tracks: ListenerTrack[]): WrapperMessage[] {
       properties: mockTrackProperties({
         name: track.name ?? track.id,
         mute: track.mute === true ? 1 : 0,
+        group_track: ["id", track.groupId ?? 0],
         devices: children(...devices),
       }),
     });

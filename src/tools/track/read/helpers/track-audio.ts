@@ -11,8 +11,10 @@ import {
   unheard,
   findListenerReading,
   LISTENER_BANDS,
+  type ListenerBand,
   type ListenerReading,
   parseBarRange,
+  type SideMid,
 } from "./listener-reading.ts";
 import { type ReadTrackArgs } from "./read-track-targets.ts";
 import { compareToReference } from "./track-audio-reference.ts";
@@ -141,7 +143,7 @@ function describe(reading: ListenerReading, m: AudioMetrics): string {
     .map(([band, db]) => `${band} ${sideMidLabel(db)}`)
     .join(" ");
   const dbfs = LISTENER_BANDS.map(
-    (band) => `${band} ${Math.round(m.absBands[band])}`,
+    (band) => `${band} ${bandLevel(m, band, m.absBands)}`,
   ).join(" ");
   const flags = flagsOf(m).join(",") || "none";
 
@@ -156,9 +158,13 @@ function describe(reading: ListenerReading, m: AudioMetrics): string {
 }
 
 // No side reads as mono; no mid (L and R cancel) reads 100+ dB over the floor.
-function sideMidLabel(db: number | null): string | number {
+function sideMidLabel(db: SideMid): string | number {
   if (db == null) {
     return "mono";
+  }
+
+  if (db === "silent") {
+    return db;
   }
 
   return db > 100 ? "all-side" : db;
@@ -196,9 +202,10 @@ function diff(a: AudioMetrics, b: AudioMetrics): string {
     x: number | null,
     y: number | null,
     limit = 1.5,
+    [shownX, shownY] = [x, y] as [unknown, unknown],
   ): void => {
     if (x != null && y != null && Math.abs(y - x) >= limit) {
-      out.push(`${label} ${x}→${y}`);
+      out.push(`${label} ${String(shownX)}→${String(shownY)}`);
     }
   };
 
@@ -209,19 +216,46 @@ function diff(a: AudioMetrics, b: AudioMetrics): string {
   add("low corr", a.lowCorr, b.lowCorr, 0.1);
 
   for (const band of ["lo", "mid", "hi"] as const) {
-    add(`S/M ${band}`, a.width[band], b.width[band]);
+    add(`S/M ${band}`, sideMidDb(a.width[band]), sideMidDb(b.width[band]));
   }
 
   for (const band of LISTENER_BANDS) {
-    add(
-      `${band} dBFS`,
-      Math.round(a.absBands[band]),
-      Math.round(b.absBands[band]),
-    );
-    add(`${band} rel`, Math.round(a.bands[band]), Math.round(b.bands[band]));
+    for (const [label, key] of [
+      ["dBFS", "absBands"],
+      ["rel", "bands"],
+    ] as const) {
+      add(
+        `${band} ${label}`,
+        Math.round(a[key][band]),
+        Math.round(b[key][band]),
+        1.5,
+        [bandLevel(a, band, a[key]), bandLevel(b, band, b[key])],
+      );
+    }
   }
 
   add("tilt", a.tilt, b.tilt, 0.5);
 
   return out.join(", ") || "no change above thresholds";
+}
+
+function sideMidDb(db: SideMid): number | null {
+  return db === "silent" ? null : db;
+}
+
+// A band this far below the loudest picks up its neighbours' audio and reads
+// high, so it shows as a ceiling: "≤-52" means -52 dB or quieter.
+const LEAKY_BELOW_DB = 25;
+
+function bandLevel(
+  m: AudioMetrics,
+  band: ListenerBand,
+  levels: Record<ListenerBand, number>,
+): string {
+  const loudest = Math.max(...LISTENER_BANDS.map((b) => m.absBands[b]));
+  const level = Math.round(levels[band]);
+
+  return m.absBands[band] <= loudest - LEAKY_BELOW_DB
+    ? `≤${level}`
+    : `${level}`;
 }

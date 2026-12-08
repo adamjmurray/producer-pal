@@ -28,30 +28,38 @@ committed.
   into a buffer and restarts, in the same sample.
 - **v8** (`listener.js`) watches the song time and snaps at the first update
   after each bar line, so each bar gets its own sums. Bars are counted in the
-  Set's current time signature, so a signature change shifts the numbering.
-  Audio before the transport starts is dropped, and so is a bar heard for under
-  a quarter of its length. Replaying a bar replaces it, unless the replay is
-  that short.
+  Set's current time signature, like every other tool's song bars, so a
+  signature change in the arrangement shifts the numbering. Fixing it here alone
+  would put the listener's bars out of step with the rest. Audio before the
+  transport starts is dropped, and so is a bar heard for under a quarter of its
+  length. Replaying a bar replaces it, unless the replay is that short. Each bar
+  keeps its full length too, so a read can say when bars were heard only in
+  part.
 - **Reads** go over the plug-in host bus (op `listener_read`, see
   [plugin-hosting.md](plugin-hosting.md)): Producer Pal asks every Max audio
   effect on the track, and only a listener answers. It sums the asked bars and
   returns dB figures.
 
-Bands far below the loudest read high: with 4th-order filters, a band 30+ dB
-down picks up leakage from its neighbours (7-17 dB high in tests).
+Bands far below the loudest read high: a band picks up its neighbours' audio
+near its edges, so a band 20-50 dB down on a steep slope reads 5-15 dB high. A
+read shows a band 25+ dB below the loudest as a ceiling (`≤-52`). Steeper
+filters don't fix it (8th order gains 3 dB, since most of the leak sits just
+past the band edge), and undoing the leak at read time made other bands worse.
+An FFT would cut the typical error to 2-4 dB, at the cost of a gen~ rewrite.
 
 ## What a read returns
 
 One line per range: which of its bars were measured and how many seconds they
-hold, then peak, RMS, crest, correlation (all and low end), side vs mid per band
-(`mono` when there's no side, `all-side` when left and right cancel), dBFS per
-band, spectral tilt, and flags (`silent`, `clipping`, `low_end_out_of_phase`,
-`low_end_wide`, `overcompressed`). A range with nothing measured names the bars
-that were, and the latest run of them to read: bars count song time, which runs
-on while Session clips loop, so models asked for a clip's own bars. Every reply
-from a track with a listener ends by asking for the listeners to be deleted when
-the user is done. A range param that doesn't parse is refused, and nothing is
-read.
+hold (`heard in part: 0.9 of 2 s` under 95% of their length), then peak, RMS,
+crest, correlation (all and low end), side vs mid per band (`mono` when there's
+no side, `all-side` when left and right cancel, `silent` under -100 dB), dBFS
+per band (`≤` marks a ceiling), spectral tilt, and flags (`silent`, `clipping`,
+`low_end_out_of_phase`, `low_end_wide`, `overcompressed`). A range with nothing
+measured names the bars that were, and the latest run of them to read: bars
+count song time, which runs on while Session clips loop, so models asked for a
+clip's own bars. Every reply from a track with a listener ends by asking for the
+listeners to be deleted when the user is done. A range param that doesn't parse
+is refused, and nothing is read.
 
 - `audioCompare` adds a second range and the changes worth naming. A before and
   after pair told models which track changed every time in evals; a single
@@ -72,13 +80,16 @@ median leaves the one band that's off standing out.
 
 For a band that differs, each other unmuted track and return with a listener
 gets a share of that band's power. A listener sits before the fader, so the
-fader's gain is added.
+fader's gain is added, plus the faders of the groups the track is in. A track in
+a muted group is left out, and so is a track inside a group that has a listener:
+the group's listener already hears it.
 
 Known gaps:
 
-- **Pan and sends** aren't accounted for.
-- **Groups double count**: a group and its children both have shares when both
-  have listeners.
+- **Pan and sends** aren't counted, by choice: shares are a rough guide. Live's
+  pan acts as a balance on stereo tracks, so counting it would need left and
+  right power per band. A send's audio gets its share at the return's listener,
+  not at the track that feeds it.
 - **CPU**: about 2% of a core per listener while playing, ~0 when stopped.
 
 ## gen~ traps

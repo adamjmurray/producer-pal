@@ -162,6 +162,23 @@ describe("listener.js", () => {
     expect(width.lo).toBeGreaterThan(100);
   });
 
+  it("calls a band with nothing in it silent, not mono", () => {
+    const rig = loadListener();
+    const sums = oneSecond(0.01, 0.5);
+
+    // High band: no mid, no side, and a filter tail far below hearing.
+    sums.splice(19, 2, 1e-12 * 48000, 0);
+    rig.playing(true);
+    rig.setSums(sums);
+    rig.at(4);
+
+    expect(read(rig).width).toStrictEqual({
+      lo: null,
+      mid: null,
+      hi: "silent",
+    });
+  });
+
   it("answers only its own device, only for listener_read", () => {
     const rig = loadListener();
 
@@ -191,6 +208,8 @@ describe("listener.js", () => {
       measuredBars: "1",
       allBars: "1",
       seconds: 1,
+      // A 4/4 bar at 120 BPM lasts 2 s; it heard half.
+      fullSeconds: 2,
       peak: -6,
       rms: -20,
       crest: 14,
@@ -262,6 +281,7 @@ describe("listener.js", () => {
       expect.objectContaining({
         measuredBars: "1-2",
         seconds: 2,
+        fullSeconds: 4,
         peak: -6,
         rms: -20,
       }),

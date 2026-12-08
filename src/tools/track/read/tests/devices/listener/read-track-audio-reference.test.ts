@@ -38,6 +38,19 @@ function louderBy(
   ) as Record<ListenerBand, number>;
 }
 
+// The mix is 3 dB up in lmid against the reference, level-matched.
+function setupLmidMix(parts: Parameters<typeof setupListenerTracks>[0]): void {
+  setupListenerTracks([
+    {
+      path: MAIN,
+      id: "main",
+      listener: listenerOf({ absBands: louderBy(0, "lmid") }),
+    },
+    ...parts,
+    { path: REF, id: "ref", listener: listenerOf({ absBands: louderBy(-6) }) },
+  ]);
+}
+
 describe("readOneTrack include audio with audioReference", () => {
   it("says no band differs when the mix matches the reference, level aside", () => {
     setupListenerTracks([
@@ -56,12 +69,7 @@ describe("readOneTrack include audio with audioReference", () => {
   });
 
   it("names the band that differs and the tracks behind it, after their faders", () => {
-    setupListenerTracks([
-      {
-        path: MAIN,
-        id: "main",
-        listener: listenerOf({ absBands: louderBy(0, "lmid") }),
-      },
+    setupLmidMix([
       {
         path: String(livePath.track(0)),
         id: "keys",
@@ -82,11 +90,6 @@ describe("readOneTrack include audio with audioReference", () => {
         listener: listenerOf({ absBands: louderBy(20) }),
       },
       {
-        path: REF,
-        id: "ref",
-        listener: listenerOf({ absBands: louderBy(-6) }),
-      },
-      {
         path: String(livePath.returnTrack(0)),
         id: "verb",
         name: "Verb",
@@ -97,6 +100,73 @@ describe("readOneTrack include audio with audioReference", () => {
 
     expect(compare()[1]).toBe(
       "250-500 Hz: +3 dB vs reference (level-matched). Biggest contributors in the mix: Drums 75%, Keys 25%, Verb 0%.",
+    );
+  });
+
+  it("counts a measured group once, not again for its tracks", () => {
+    setupLmidMix([
+      {
+        path: String(livePath.track(0)),
+        id: "bus",
+        name: "Bus",
+        listener: listenerOf(),
+      },
+      // Inside the measured bus, at the bus's level: leaving it in would double it.
+      {
+        path: String(livePath.track(1)),
+        id: "kick",
+        name: "Kick",
+        groupId: "bus",
+        listener: listenerOf(),
+      },
+      {
+        path: String(livePath.track(2)),
+        id: "keys",
+        name: "Keys",
+        listener: listenerOf(),
+      },
+    ]);
+
+    expect(compare()[1]).toMatch(
+      /contributors in the mix: Bus 50%, Keys 50%\.$/,
+    );
+  });
+
+  it("adds the faders of the groups a track is in, and skips a muted group's tracks", () => {
+    setupLmidMix([
+      { path: String(livePath.track(0)), id: "outer", volume: 3 },
+      {
+        path: String(livePath.track(1)),
+        id: "inner",
+        groupId: "outer",
+        volume: 1.8,
+      },
+      {
+        path: String(livePath.track(2)),
+        id: "kick",
+        name: "Kick",
+        groupId: "inner",
+        listener: listenerOf(),
+      },
+      {
+        path: String(livePath.track(4)),
+        id: "keys",
+        name: "Keys",
+        listener: listenerOf(),
+      },
+      { path: String(livePath.track(5)), id: "off", mute: true },
+      {
+        path: String(livePath.track(6)),
+        id: "pad",
+        name: "Pad",
+        groupId: "off",
+        listener: listenerOf({ absBands: louderBy(20) }),
+      },
+    ]);
+
+    // Kick is 4.8 dB up through its two groups: three times Keys' power.
+    expect(compare()[1]).toMatch(
+      /contributors in the mix: Kick 75%, Keys 25%\.$/,
     );
   });
 

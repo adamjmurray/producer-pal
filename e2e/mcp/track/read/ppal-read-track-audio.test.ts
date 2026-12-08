@@ -16,7 +16,13 @@
  */
 import { describe, expect, it } from "vitest";
 import { sleep } from "#evals/shared/sleep.ts";
-import { AUDIO_TRACK, DRUM_LOOP_FILE_REPORTED } from "../../e2e-test-set.ts";
+import {
+  AUDIO_TRACK,
+  CHILD_TRACK,
+  DRUM_LOOP_FILE_REPORTED,
+  KICK_FILE,
+  PARENT_TRACK,
+} from "../../e2e-test-set.ts";
 import {
   createTestDeviceAt,
   type CreateTrackResult,
@@ -30,8 +36,10 @@ import {
 
 const LISTENER = "PPal Listener";
 
-// Four bars of 4/4 at the test Set's 108 BPM, plus time for the stop to land.
-const PLAY_MS = Math.ceil((4 * 4 * 60_000) / 108) + 1500;
+// One bar of 4/4 at the test Set's 108 BPM.
+const BAR_MS = (4 * 60_000) / 108;
+// Four bars, plus time for the stop to land.
+const PLAY_MS = Math.ceil(4 * BAR_MS) + 1500;
 
 interface TrackRead {
   audio?: string;
@@ -118,6 +126,11 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     expect(compared).toMatch(/\nbars 3-4 \([\d.]+ s\): .*flags silent/);
     expect(compared).toContain("bars 1-2 → bars 3-4");
 
+    // A bar with nothing in it has no width, rather than reading mono.
+    expect(await readAudio(mix, { audioRange: "4" })).toContain(
+      "S/M lo silent mid silent hi silent",
+    );
+
     // The same loop on the reference: no band differs.
     const referenced = await readAudio(mix, {
       audioRange: "1-2",
@@ -139,5 +152,74 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
       expect.objectContaining({ name: LISTENER }),
     );
     expect(after.audio).toMatch(/^No listener on this track/);
+  });
+
+  it("credits a measured group once, and says when a bar was heard in part", async () => {
+    const loop = `t${AUDIO_TRACK}`;
+    // Inserted before Child, so it joins the Parent group.
+    const inner = (
+      await call<CreateTrackResult>("ppal-create-track", {
+        path: `t${CHILD_TRACK}`,
+        type: "audio",
+        name: "Inner Loop",
+      })
+    ).path!;
+    const reference = (
+      await call<CreateTrackResult>("ppal-create-track", {
+        type: "audio",
+        mute: true,
+      })
+    ).path!;
+
+    await addLoop(loop);
+    await addLoop(inner);
+
+    // A kick alone: its bands differ from the loops', so contributors are named.
+    for (const bar of [1, 2]) {
+      await call("ppal-create-clip", {
+        path: `${reference}[${bar}|1]`,
+        sampleFile: KICK_FILE,
+      });
+    }
+
+    for (const path of ["mt", loop, inner, `t${PARENT_TRACK}`, reference]) {
+      await createTestDeviceAt(ctx.client!, LISTENER, path);
+    }
+
+    await expect
+      .poll(async () => await readAudio(loop), { timeout: 10_000 })
+      .toMatch(/^Listener has measured nothing yet/);
+
+    // Two bars, then about half of bar 3. Playback starts late, so wait until
+    // bar 2 is filed rather than sleeping a fixed time.
+    await call("ppal-playback", {
+      action: "play-arrangement",
+      startTime: "1|1",
+      loop: false,
+    });
+    await expect
+      .poll(async () => await readAudio(loop), {
+        timeout: 15_000,
+        interval: 100,
+      })
+      .toMatch(/^bars 1-2 /);
+    await sleep(BAR_MS / 2);
+    await call("ppal-playback", { action: "stop" });
+
+    const referenced = await readAudio("mt", {
+      audioRange: "1-2",
+      audioReference: reference,
+    });
+
+    // The Parent group's listener already hears Inner Loop.
+    expect(referenced).toMatch(/contributors in the mix: .*Parent/);
+    expect(referenced).not.toContain("Inner Loop");
+
+    // The bar it stopped in is filed a moment after the stop.
+    await expect
+      .poll(async () => await readAudio(loop, { audioRange: "3" }), {
+        timeout: 5_000,
+      })
+      .toMatch(/^bar 3 \(heard in part: [\d.]+ of [\d.]+ s\): pk /);
   });
 });

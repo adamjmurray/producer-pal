@@ -3,7 +3,6 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { trackApiAtPath } from "#src/tools/shared/validation/path-target-lookup.ts";
 import {
   type AudioMetrics,
@@ -15,6 +14,7 @@ import {
   type ListenerBand,
   parseBarRange,
 } from "./listener-reading.ts";
+import { type Contributor, contributors } from "./track-audio-contributors.ts";
 
 const BAND_RANGES: Record<ListenerBand, string> = {
   sub: "20-60 Hz",
@@ -31,12 +31,6 @@ const BAND_LIMIT_DB = 1.5;
 
 /** How many contributors to name per band. */
 const TOP_CONTRIBUTORS = 3;
-
-interface Contributor {
-  name: string;
-  /** dBFS per band, after the track's fader */
-  bands: Record<ListenerBand, number>;
-}
 
 /**
  * Compare a track (the mix) with a reference track's listener: which bands
@@ -139,43 +133,4 @@ function shares(parts: Contributor[], band: ListenerBand): string {
     .map(([name, power]) => `${name} ${Math.round((100 * power) / total)}%`);
 
   return `Biggest contributors in the mix: ${top.join(", ")}.`;
-}
-
-// Every unmuted track and return with a listener, but the mix and reference. A
-// listener sits before the fader, so the fader's gain is added; pan and sends
-// are not.
-function contributors(range: BarRange, skip: string[]): Contributor[] {
-  const set = LiveAPI.from(livePath.liveSet);
-  const tracks = [
-    ...set.getChildren("tracks"),
-    ...set.getChildren("return_tracks"),
-  ];
-  const out: Contributor[] = [];
-
-  for (const track of tracks) {
-    if (skip.includes(track.id) || Number(track.getProperty("mute")) === 1) {
-      continue;
-    }
-
-    const bands = findListenerReading(track.getChildren("devices"), range)
-      ?.reading.metrics?.absBands;
-
-    if (bands == null) {
-      continue;
-    }
-
-    const gain = Number(
-      track.child("mixer_device").child("volume").getProperty("display_value"),
-    );
-    const fader = Number.isFinite(gain) ? gain : -200;
-
-    out.push({
-      name: track.getName(),
-      bands: Object.fromEntries(
-        LISTENER_BANDS.map((band) => [band, bands[band] + fader]),
-      ) as Record<ListenerBand, number>,
-    });
-  }
-
-  return out;
 }

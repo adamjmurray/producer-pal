@@ -103,6 +103,17 @@ describe("readOneTrack include audio", () => {
     );
   });
 
+  // A bar heard from a quarter of the way in counts, so say it was partial.
+  it.each([
+    [{ seconds: 0.9, fullSeconds: 2 }, "bar 5 (heard in part: 0.9 of 2 s)"],
+    [{ seconds: 1.95, fullSeconds: 2 }, "bar 5 (1.95 s)"],
+    [{ seconds: 0.9 }, "bar 5 (0.9 s)"],
+  ])("says when its bars were heard only in part: %o", (times, label) => {
+    setupListenerTracks([{ path: T0, id: "t0", listener: listenerOf(times) }]);
+
+    expect(audioOf({ audioRange: "5" })).toMatch(`${label}: pk`);
+  });
+
   // Song bars keep counting while Session clips loop: point at the latest run.
   it.each([
     ["1-2", "1-2"],
@@ -137,6 +148,18 @@ describe("readOneTrack include audio", () => {
     ]);
 
     expect(audioOf()).toContain("| S/M lo mono mid -10 hi mono |");
+  });
+
+  it("calls a band with nothing in it silent, not mono", () => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: listenerOf({ width: { lo: null, mid: -10, hi: "silent" } }),
+      },
+    ]);
+
+    expect(audioOf()).toContain("| S/M lo mono mid -10 hi silent |");
   });
 
   // L and R cancel: all side, no mid, so side/mid reads off the scale.
@@ -179,7 +202,8 @@ describe("readOneTrack include audio", () => {
               ? {
                   rms: -14,
                   crest: 12,
-                  width: { lo: -20, mid: -6, hi: -8 },
+                  // A silent band has no width to compare.
+                  width: { lo: -20, mid: -6, hi: "silent" },
                   absBands: { ...BANDS, lmid: -22.4 },
                   tilt: -2,
                 }
@@ -196,6 +220,33 @@ describe("readOneTrack include audio", () => {
       "bars 1-4 → bars 5-8 (each change shown as first value → second value): rms -18→-14, crest 15→12, S/M mid -10→-6, lmid dBFS -26→-22, tilt -3→-2",
       CLEAN_UP,
     ]);
+  });
+
+  // A band 25+ dB under the loudest reads high from its neighbours.
+  it("shows quiet bands as ceilings, in a reading and in what changed", () => {
+    const quiet = { absBands: { ...BANDS, air: -55 } };
+
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: (request) =>
+          reading(
+            [Number(request.from), Number(request.to)],
+            request.from === 5 ? { absBands: { ...BANDS, air: -40 } } : quiet,
+          ),
+      },
+    ]);
+
+    const lines = String(
+      audioOf({ audioRange: "1-4", audioCompare: "5-8" }),
+    ).split("\n");
+
+    expect(lines[0]).toContain(
+      "dBFS sub -30 bass -24 lmid -26 mid -27 pres -30 bril -33 air ≤-55 |",
+    );
+    expect(lines[1]).toContain(" air -40 |");
+    expect(lines[2]).toMatch(/: air dBFS ≤-55→-40$/);
   });
 
   it("names single bars in the change line, and says when nothing changed", () => {

@@ -18,17 +18,22 @@ export const LISTENER_BANDS = [
 
 export type ListenerBand = (typeof LISTENER_BANDS)[number];
 
+/** Side vs mid in dB; null when there's no side, "silent" when nothing plays. */
+export type SideMid = number | null | "silent";
+
 /** The numbers for the measured bars of a range (see listener.js). */
 export interface AudioMetrics {
   /** How much audio the bars hold */
   seconds: number;
+  /** How long the bars last; absent from listeners built before it */
+  fullSeconds?: number;
   peak: number;
   rms: number;
   crest: number;
   corr: number;
   lowCorr: number;
   /** Side vs mid in dB per band; null for a mono band */
-  width: Record<"lo" | "mid" | "hi", number | null>;
+  width: Record<"lo" | "mid" | "hi", SideMid>;
   /** dBFS per band */
   absBands: Record<ListenerBand, number>;
   /** dB per band, relative to all bands together */
@@ -128,10 +133,14 @@ export function parseBarRange(text?: string): BarRange | null {
   return from >= 1 && to >= from ? [from, to] : null;
 }
 
+// Bars heard for less than this share of their length are called partial.
+const FULL_SHARE = 0.95;
+
 /**
  * Name a reading's bars, with how much of them it heard.
  * @param reading - A listener's reading
- * @returns e.g. "bars 1-4 (7.3 s)" or "bars 1-8 (measured 1-2, 3.7 s)"
+ * @returns e.g. "bars 1-4 (7.3 s)", "bars 1-8 (measured 1-2, 3.7 s)" or
+ * "bar 5 (heard in part: 0.9 of 1.8 s)"
  */
 export function barsHeard(reading: ListenerReading): string {
   const [from, to] = reading.range;
@@ -145,10 +154,14 @@ export function barsHeard(reading: ListenerReading): string {
       : `${label}: nothing measured (measured: ${reading.allBars})`;
   }
 
-  const partial =
+  const some =
     reading.measuredBars === span ? "" : `measured ${reading.measuredBars}, `;
+  const time =
+    m.fullSeconds != null && m.seconds < m.fullSeconds * FULL_SHARE
+      ? `heard in part: ${m.seconds} of ${m.fullSeconds} s`
+      : `${m.seconds} s`;
 
-  return `${label} (${partial}${m.seconds} s)`;
+  return `${label} (${some}${time})`;
 }
 
 /**
