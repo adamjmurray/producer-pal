@@ -5,17 +5,14 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { VERSION } from "#src/shared/config.ts";
-import {
-  alteredReplyResponse,
-  detectAlteredReply,
-} from "../detect-altered-reply.ts";
+import { alteredReplyResponse, checkReply } from "../check-reply.ts";
 import {
   type FakeDevice,
   fakeDevice,
   unusedUrl,
-} from "./altered-reply-test-helpers.ts";
+} from "./check-reply-test-helpers.ts";
 
-describe("detectAlteredReply", () => {
+describe("checkReply", () => {
   let device: FakeDevice | undefined;
 
   afterEach(async () => {
@@ -23,24 +20,30 @@ describe("detectAlteredReply", () => {
     device = undefined;
   });
 
-  it("is true for a chunked reply that arrives without chunk framing", async () => {
+  it("is altered for a chunked reply that arrives without chunk framing", async () => {
     device = await fakeDevice("altered");
 
-    expect(await detectAlteredReply(device.url)).toBe(true);
+    expect(await checkReply(device.url)).toBe("altered");
   });
 
-  it("is false for a reply that arrives intact", async () => {
+  it("is other for a reply that arrives intact", async () => {
     device = await fakeDevice("intact");
 
-    expect(await detectAlteredReply(device.url)).toBe(false);
+    expect(await checkReply(device.url)).toBe("other");
   });
 
-  it("is false when nothing answers", async () => {
-    expect(await detectAlteredReply(await unusedUrl())).toBe(false);
+  it("is other when nothing answers", async () => {
+    expect(await checkReply(await unusedUrl())).toBe("other");
   });
 
-  it("is false for a URL it can't ask", async () => {
-    expect(await detectAlteredReply("not a url")).toBe(false);
+  it("is silent when the connection is accepted and never answered", async () => {
+    device = await fakeDevice("silent");
+
+    expect(await checkReply(device.url, 50)).toBe("silent");
+  });
+
+  it("is other for a URL it can't ask", async () => {
+    expect(await checkReply("not a url")).toBe("other");
   });
 });
 

@@ -21,12 +21,14 @@ export interface FakeDevice {
 }
 
 /**
- * A raw TCP server that answers every request with one canned HTTP reply.
- * @param kind - "altered" for a reply with broken chunk framing, "intact" for a readable one
+ * A raw TCP server that answers every request with one canned HTTP reply, or
+ * accepts connections and never replies.
+ * @param kind - "altered" for a reply with broken chunk framing, "intact" for a
+ *   readable one, "silent" for none at all
  * @returns The fake's URL and how to stop it
  */
 export async function fakeDevice(
-  kind: "altered" | "intact",
+  kind: "altered" | "intact" | "silent",
 ): Promise<FakeDevice> {
   const sockets = new Set<net.Socket>();
   const server = net.createServer((socket) => {
@@ -34,7 +36,9 @@ export async function fakeDevice(
     socket.on("error", () => {});
     socket.on("close", () => sockets.delete(socket));
     socket.once("data", () => {
-      socket.write(kind === "altered" ? ALTERED_REPLY : INTACT_REPLY);
+      if (kind !== "silent") {
+        socket.write(kind === "altered" ? ALTERED_REPLY : INTACT_REPLY);
+      }
     });
   });
 

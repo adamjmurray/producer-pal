@@ -37,6 +37,7 @@ import { answerInstallWhenDeviceOlder } from "./update/answer-install-when-devic
 import { answerUpdateCall, isUpdateCall } from "./update/update-call.ts";
 import { hintDeadline, withUpdateHint } from "./update/update-connect-hint.ts";
 import { createDeviceClient } from "./device/device-client.ts";
+import { ReplyProbe } from "./device/reply-probe.ts";
 import { type BridgeOptions, callerSmallModelMode } from "./portal-settings.ts";
 
 interface CallToolRequest {
@@ -67,6 +68,8 @@ export class StdioHttpBridge {
   private servedFallbackTools = false;
   private options: BridgeOptions;
   private offlineDeps: OfflineDeps;
+  // Asked once per offline spell; reset when the device answers.
+  private replyProbe: ReplyProbe;
 
   constructor(
     httpUrl: string,
@@ -76,6 +79,10 @@ export class StdioHttpBridge {
     this.httpUrl = httpUrl;
     this.options = options;
     this.offlineDeps = offlineDeps;
+    this.replyProbe = new ReplyProbe(
+      (mcpUrl) => this.offlineDeps.checkReply(mcpUrl),
+      httpUrl,
+    );
     this.fallbackTools = buildFallbackTools(options);
   }
 
@@ -95,6 +102,7 @@ export class StdioHttpBridge {
         deadline,
         remoteHost: remoteHost(this.httpUrl),
         mcpUrl: this.httpUrl,
+        replyAltered: () => this.replyProbe.altered(),
       },
       this.offlineDeps,
     );
@@ -134,6 +142,16 @@ export class StdioHttpBridge {
     return this.fallbackTools.tools.some((tool) => tool.name === MANAGE_TOOL);
   }
 
+  // A kept probe result describes one outage, so it ends when the device was
+  // connected and no longer is. (Not on every call: this runs while offline too.)
+  private _markOffline(): void {
+    if (this.isConnected) {
+      this.replyProbe.reset();
+    }
+
+    this.isConnected = false;
+  }
+
   // A connect with no limit of its own gets the setup call's time left.
   private _runningDevice(deadline?: number): RunningDevice {
     return {
@@ -145,9 +163,7 @@ export class StdioHttpBridge {
         callerSmallModelMode(this.options.smallModelMode, this.httpUrl),
       // The next connect replaces the client and handshakes again; calls still
       // on the old one finish first.
-      reset: () => {
-        this.isConnected = false;
-      },
+      reset: () => this._markOffline(),
       toolsChanged: () => this._notifyToolListChanged(true),
     };
   }
@@ -236,7 +252,7 @@ export class StdioHttpBridge {
       const { client, transport: httpTransport } = createDeviceClient(
         url,
         this.options,
-        this.offlineDeps.replyAltered,
+        () => this.replyProbe.altered(),
       );
 
       this.inFlight.failOnDrop(client);
@@ -258,12 +274,13 @@ export class StdioHttpBridge {
       }
 
       this.isConnected = true;
+      this.replyProbe.reset();
       console.error("[Bridge] Connected to HTTP MCP server");
 
       this._notifyToolListChanged();
     } catch (error) {
       logger.error(`HTTP connection failed: ${errorMessage(error)}`);
-      this.isConnected = false;
+      this._markOffline();
 
       if (this.httpClient) {
         try {
@@ -374,7 +391,7 @@ export class StdioHttpBridge {
         logger.debug(
           `[Bridge] HTTP tools/list failed, using fallback: ${errorMessage(error)}`,
         );
-        this.isConnected = false;
+        this._markOffline();
       }
 
       // Return fallback tools when HTTP is not available
@@ -455,7 +472,7 @@ export class StdioHttpBridge {
             failure.connectionLost &&
             (client == null || client === this.httpClient)
           ) {
-            this.isConnected = false;
+            this._markOffline();
           }
 
           if (failure.response != null) {
@@ -505,7 +522,7 @@ export class StdioHttpBridge {
       this.mcpServer = null;
     }
 
-    this.isConnected = false;
+    this._markOffline();
     logger.info(`stdio-to-HTTP bridge stopped`);
   }
 }

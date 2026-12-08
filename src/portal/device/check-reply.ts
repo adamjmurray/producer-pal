@@ -14,6 +14,9 @@ const PROBE_TIMEOUT_MS = 2000;
 const TROUBLESHOOTING_URL =
   "https://producer-pal.org/support/troubleshooting#connection-issues";
 
+/** What a probe of the device found: damaged replies, no reply in time, or neither */
+export type ReplyCheck = "altered" | "silent" | "other";
+
 /**
  * Whether something between the portal and the device is damaging its replies.
  * Antivirus web protection (Norton Safe Web) does: the reply keeps its
@@ -22,20 +25,28 @@ const TROUBLESHOOTING_URL =
  * a device that isn't there. Never throws.
  * @param mcpUrl - The device's MCP URL
  * @param timeoutMs - How long the check may take
- * @returns True only when a reply arrived and broke HTTP framing
+ * @returns "altered" when a reply arrived and broke HTTP framing; "silent"
+ *   when the connection was accepted but nothing came back in time; else
+ *   "other" (a good reply, or no connection at all)
  */
-export async function detectAlteredReply(
+export async function checkReply(
   mcpUrl: string,
   timeoutMs = PROBE_TIMEOUT_MS,
-): Promise<boolean> {
+): Promise<ReplyCheck> {
   try {
     const response = await initializeRequest(mcpUrl, timeoutMs);
 
     await response.text();
 
-    return false;
+    return "other";
   } catch (error) {
-    return isHttpParserError(error);
+    if (isHttpParserError(error)) {
+      return "altered";
+    }
+
+    return (error as { name?: unknown } | null)?.name === "TimeoutError"
+      ? "silent"
+      : "other";
   }
 }
 
