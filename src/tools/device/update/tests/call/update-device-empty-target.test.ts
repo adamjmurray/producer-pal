@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { updateDevice } from "../update-device.ts";
+import { updateDevice } from "../../update-device.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 
 // A presence check only asks whether a param was sent, so an id or path that

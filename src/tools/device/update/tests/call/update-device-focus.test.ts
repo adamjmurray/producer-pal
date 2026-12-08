@@ -6,8 +6,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setupSelectMock } from "#src/test/focus-test-helpers.ts";
 import { mockNonExistentObjects } from "#src/test/mocks/mock-registry.ts";
-import { updateDevice } from "../update-device.ts";
-import { registerTrackDevices } from "./update-device-test-helpers.ts";
+import { updateDevice } from "../../update-device.ts";
+import { registerTrackDevices } from "../update-device-test-helpers.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 
 vi.mock(import("#src/tools/session/select.ts"), () => ({

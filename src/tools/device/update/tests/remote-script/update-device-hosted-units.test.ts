@@ -187,6 +187,11 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     ["3 kHz", "2.50 kHz"],
     ["0.5 s", "800 ms"],
     ["-inf dB", "-60.0 dB"],
+    // A digit off in the display's own last place
+    ["13 Hz", "12.5 Hz"],
+    ["12.6 Hz", "12.55 Hz"],
+    ["13 Hz", "12 Hz"],
+    ["3000.6 Hz", "3000 Hz"],
   ])("says so when %s landed on %s", async (value, display) => {
     wrapperAnswers({ ...ok, display });
 
@@ -203,7 +208,25 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     });
   });
 
+  it("reports the display without the spaces around it", async () => {
+    wrapperAnswers({ ...ok, display: "  99999 Hz  " });
+
+    expect(await setFreq("30000 Hz")).toStrictEqual({
+      ...HIT,
+      params: [
+        {
+          id: "h3",
+          name: "Freq",
+          value: "99999 Hz",
+          detail: "value read back as shown, not as sent",
+        },
+      ],
+    });
+  });
+
   it.each([
+    ["3000.4 Hz", "3000 Hz"],
+    ["12.54 Hz", "12.5 Hz"],
     ["3000 Hz", "3.00 kHz"],
     ["2999.7 Hz", "3.00 kHz"],
     ["800 ms", "0.80 s"],

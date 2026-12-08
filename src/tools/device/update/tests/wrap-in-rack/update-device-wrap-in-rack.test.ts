@@ -465,6 +465,24 @@ describe("updateDevice - wrapInRack", () => {
     );
   });
 
+  // One rack takes every device named, so a list longer or shorter than the
+  // devices pairs with nothing and is no reason to refuse.
+  it("pairs no per-target list with the devices it wraps", () => {
+    const result = updateDevice({
+      path: "t0/d0,t0/d1",
+      wrapInRack: true,
+      name: "One,Two,Three",
+      toPath: "t0/d2",
+    });
+
+    expect((result as Record<string, unknown>).id).toBe("new-rack");
+    expect(track0.call).toHaveBeenCalledWith(
+      "insert_device",
+      "Audio Effect Rack",
+      2,
+    );
+  });
+
   it("should set rack name when provided", () => {
     const result = updateDevice({
       path: "t0/d0",

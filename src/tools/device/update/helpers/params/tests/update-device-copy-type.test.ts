@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
+import { copyTypeRefusal } from "#src/tools/device/update/helpers/params/copy-type-refusal.ts";
 import {
   type WrapperMessage,
   infoReply,
@@ -74,6 +75,20 @@ function wrapperAnswers(
       })),
     }),
   };
+}
+
+/**
+ * An `info` reply that only some wrappers give; the others never answer.
+ * @param answering - The ids of the wrappers that answer
+ * @returns The reply for the wrapper bus
+ */
+function onlyAnswering(
+  answering: string[],
+): (request: WrapperMessage) => WrapperMessage {
+  return (request) =>
+    answering.includes(String(request.deviceId))
+      ? infoReply("Serum 2")
+      : (undefined as never);
 }
 
 const WRAPPER = {
@@ -165,6 +180,18 @@ describe("updateDevice - copyParamsFrom, plug-in and Max devices", () => {
       "PluginDevice",
       { displayName: "Serum" },
       { displayName: "Serum", params: PARAMS.toReversed() },
+    );
+
+    expect(() => copyOnto("102")).toThrow(
+      "not copied: both are Serum, but they list different params",
+    );
+  });
+
+  it("refuses a device that lists more params than the source", () => {
+    registerOfClass(
+      "PluginDevice",
+      { displayName: "Serum", params: [PARAMS[0] as (typeof PARAMS)[number]] },
+      { displayName: "Serum" },
     );
 
     expect(() => copyOnto("102")).toThrow(
@@ -374,10 +401,7 @@ describe("updateDevice - copyParamsFrom, plug-in and Max devices", () => {
             { "101": "Serum 2", "102": "Serum 2" },
             { "101": SAME_SLOTS, "102": SAME_SLOTS },
           ),
-          info: (request) =>
-            answering.includes(String(request.deviceId))
-              ? infoReply("Serum 2")
-              : (undefined as never),
+          info: onlyAnswering(answering),
         });
 
         expect(() => copyOnto("102")).toThrow(`not copied: ${reason}`);
@@ -395,6 +419,127 @@ describe("updateDevice - copyParamsFrom, plug-in and Max devices", () => {
         "not copied: the source's slots can't be read: this wrapper is out of date; create the hosted plug-in again",
       );
     });
+
+    it("names the source when neither host has a plug-in loaded", () => {
+      registerWrappers();
+      installWrapper(wrapperAnswers({}, { "101": SAME_SLOTS }));
+
+      expect(() => copyOnto("102")).toThrow(
+        "not copied: neither plug-in host has a plug-in loaded",
+      );
+    });
+
+    it("names the source when only its host has no plug-in loaded", () => {
+      registerWrappers();
+      installWrapper(
+        wrapperAnswers({ "102": "Serum 2" }, { "102": SAME_SLOTS }),
+      );
+
+      expect(() => copyOnto("102")).toThrow(
+        "not copied: the source plug-in host has no plug-in loaded",
+      );
+    });
+
+    it("refuses when the target's slots can't be read", () => {
+      registerWrappers();
+      installWrapper({
+        ...wrapperAnswers(
+          { "101": "Serum 2", "102": "Serum 2" },
+          { "101": SAME_SLOTS },
+        ),
+        slots: (request) =>
+          request.deviceId === "102"
+            ? { success: false, error: "boom" }
+            : { success: true, slotCount: 128, slots: [] },
+      });
+
+      expect(() => copyOnto("102")).toThrow(
+        "not copied: the target's slots can't be read: couldn't read the automation slots: boom",
+      );
+    });
+
+    it("refuses wrappers that have different numbers of slots", () => {
+      registerWrappers();
+      installWrapper({
+        ...wrapperAnswers(
+          { "101": "Serum 2", "102": "Serum 2" },
+          { "101": SAME_SLOTS, "102": SAME_SLOTS },
+        ),
+        slots: (request) => ({
+          success: true,
+          slotCount: request.deviceId === "101" ? 128 : 64,
+          slots: SAME_SLOTS.map(([slot, index]) => ({
+            slot,
+            index,
+            name: `P${index}`,
+          })),
+        }),
+      });
+
+      expect(() => copyOnto("102")).toThrow(
+        "the two Serum 2 hosts map their slots to different plug-in params",
+      );
+    });
+
+    it("refuses a wrapper whose slots are only some of the other's", () => {
+      registerWrappers();
+      installWrapper(
+        wrapperAnswers(
+          { "101": "Serum 2", "102": "Serum 2" },
+          { "101": [[1, 10]], "102": SAME_SLOTS },
+        ),
+      );
+
+      expect(() => copyOnto("102")).toThrow(
+        "the two Serum 2 hosts map their slots to different plug-in params",
+      );
+    });
+
+    it("refuses wrappers that map the same number of different slots", () => {
+      registerWrappers();
+      installWrapper(
+        wrapperAnswers(
+          { "101": "Serum 2", "102": "Serum 2" },
+          { "101": [[1, 10]], "102": [[2, 10]] },
+        ),
+      );
+
+      expect(() => copyOnto("102")).toThrow(
+        "the two Serum 2 hosts map their slots to different plug-in params",
+      );
+    });
+
+    it("can be asked without a place to note the target's slots", () => {
+      registerWrappers();
+      installWrapper(
+        wrapperAnswers(
+          { "101": "Serum 2", "102": "Serum 2" },
+          { "101": SAME_SLOTS, "102": SAME_SLOTS },
+        ),
+      );
+      const source = LiveAPI.from("id 101");
+      const target = LiveAPI.from("id 102");
+
+      expect(copyTypeRefusal(source, target)).toBeNull();
+    });
+
+    // Without slot params there is nothing to tell a wrapper from a plain Max
+    // device but its answer, so a wrapper that answers while its twin doesn't is
+    // still one that failed.
+    it.each([
+      [["101"], "the target plug-in host didn't answer"],
+      [["102"], "the source plug-in host didn't answer"],
+    ])(
+      "refuses a wrapper without slot params that hasn't answered (answering: %j)",
+      (answering, reason) => {
+        const bare = { ...WRAPPER, params: WRAPPER.params.slice(0, 1) };
+
+        registerOfClass("MxDeviceAudioEffect", bare, bare);
+        installWrapper({ info: onlyAnswering(answering) });
+
+        expect(() => copyOnto("102")).toThrow(`not copied: ${reason}`);
+      },
+    );
 
     it("copies between wrappers of one plug-in with the same slots", () => {
       const target = registerWrappers();

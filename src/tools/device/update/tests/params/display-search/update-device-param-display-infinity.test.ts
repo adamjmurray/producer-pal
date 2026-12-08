@@ -149,4 +149,16 @@ describe("updateDevice - writing -inf to a native param", () => {
       detail: NO_INFINITY,
     });
   });
+
+  it("finds -inf at the top of a param whose display falls as the value rises", () => {
+    const param = registerGain(-70, true, "dB", true);
+    const { raw, entry } = write(param, "-inf dB");
+
+    expect(raw).toBeGreaterThan(0.95);
+    expect(entry).toStrictEqual({
+      id: "gain-param",
+      name: "Gain",
+      value: -70,
+    });
+  });
 });

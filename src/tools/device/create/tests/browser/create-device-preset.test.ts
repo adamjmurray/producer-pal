@@ -256,6 +256,13 @@ describe("createDevice — from a preset", () => {
     expect(requestNode).not.toHaveBeenCalled();
   });
 
+  it("doesn't look up the device a preset is for just to ask for a path", async () => {
+    await expect(
+      createDevice({ device: "Pro-Q 4", preset: "Abdominal Bass" }),
+    ).rejects.toThrow("path is required when creating a device");
+    expect(requestNode).not.toHaveBeenCalled();
+  });
+
   // A loaded entry's order is judged by what it loads, never by the preset's
   // name: "Hall" is no device in the audio effect list.
   describe("insertion order", () => {

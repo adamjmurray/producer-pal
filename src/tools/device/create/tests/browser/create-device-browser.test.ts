@@ -28,6 +28,7 @@ import {
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
+import { VALID_DEVICES } from "#src/tools/constants.ts";
 import { remoteScriptSetup } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 import { createDevice } from "../../create-device.ts";
 import {
@@ -274,13 +275,12 @@ describe("createDevice — a plug-in or Max for Live device", () => {
   it("answers the native invalid device error when the remote script isn't running", async () => {
     answerRemoteScript({ resolution: { available: false } });
 
-    await expect(
-      createDevice({ device: "Pro-Q 4", path: "t0" }),
-    ).rejects.toThrow(/^invalid device "Pro-Q 4"\. Valid devices - /);
     // And says how to get plug-ins and Max for Live devices.
     await expect(
       createDevice({ device: "Pro-Q 4", path: "t0" }),
-    ).rejects.toThrow(remoteScriptSetup(true));
+    ).rejects.toThrow(
+      `invalid device "Pro-Q 4". Valid devices - Instruments: ${VALID_DEVICES.instruments.join(", ")} | MIDI Effects: ${VALID_DEVICES.midiEffects.join(", ")} | Audio Effects: ${VALID_DEVICES.audioEffects.join(", ")}. A plug-in or Max for Live device loads only with the Producer Pal remote script, which isn't answering; ${remoteScriptSetup(true)}`,
+    );
     // Ahead of the path check, as it always was.
     await expect(createDevice({ device: "Pro-Q 4" })).rejects.toThrow(
       /^invalid device "Pro-Q 4"\. Valid devices - /,
