@@ -57,9 +57,26 @@ per band (`≤` marks a ceiling), spectral tilt, and flags (`silent`, `clipping`
 `low_end_out_of_phase`, `low_end_wide`, `overcompressed`). A range with nothing
 measured names the bars that were, and the latest run of them to read: bars
 count song time, which runs on while Session clips loop, so models asked for a
-clip's own bars. Every reply from a track with a listener ends by asking for the
+clip's own bars. On a track that played Session clips it names the slots to read
+instead. Every reply from a track with a listener ends by asking for the
 listeners to be deleted when the user is done. A range param that doesn't parse
 is refused, and nothing is read.
+
+### Session clips
+
+The listener also tags each bar with the Session clip slot playing on its track
+(`playing_slot_index`), so `audioRange: "s2"` reads that clip: the latest run of
+bars heard while it alone played. A bar where the slot changed mid-bar is left
+out of clip reads; a change within a tenth of a bar of a bar line belongs to the
+bar on its side, since a quantized launch lands on the line and the observer
+fires a moment before or after the playhead does. A slot read names its bars
+(`clip s2 (bars 12-15, 8.9 s)`), so a reference compares over them.
+
+Limits, by choice: a clip whose loop isn't whole bars is averaged over whole
+bars; a clip that doesn't loop stops, and the bars after it have no clip; a
+relaunch of the same clip mid-bar isn't seen; only the latest launch is read;
+and the main and return tracks have no slots, so a Session jam on them reads by
+song bars.
 
 ### Before or after a change
 

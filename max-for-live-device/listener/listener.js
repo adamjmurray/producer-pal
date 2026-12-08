@@ -33,7 +33,19 @@ const BANDS = [
 ];
 
 const host = this.patcher;
-const buckets = new Map(); // bar index (0-based) -> sums
+// bar index (0-based) -> [...sums, bar samples, heard at (ms), slot]
+const buckets = new Map();
+const LENGTH = STATS;
+const HEARD_AT = STATS + 1;
+const SLOT = STATS + 2;
+// A bar's slot: the Session clip slot playing on the track, NO_SLOT for none
+// (the Arrangement, or a track with no slots), MIXED when it changed mid-bar.
+const NO_SLOT = -1;
+const MIXED = -2;
+// A slot change this close to a bar line (share of the bar) belongs to the
+// bar on its side: a quantized launch lands on the line, and the observer
+// fires a moment before or after the playhead does.
+const EDGE = 0.1;
 let bufferName = null;
 let buffer = null;
 let ownId = null;
@@ -43,6 +55,11 @@ let currentBar = null;
 let songApi = null;
 let timeApi = null;
 let playApi = null;
+// Every observing LiveAPI stays referenced here: Max stops calling back once
+// one is garbage collected.
+let slotApi = null;
+let slot = NO_SLOT;
+let barSlot = NO_SLOT;
 
 function bang() {
   if (bufferName != null) return;
@@ -57,6 +74,33 @@ function bang() {
   playApi.property = "is_playing";
   timeApi = new LiveAPI(onTime, "live_set");
   timeApi.property = "current_song_time";
+  watchSlot();
+}
+
+// Only a regular track has clip slots; main and return tracks don't.
+function watchSlot() {
+  const track = new LiveAPI("this_device canonical_parent");
+
+  if (!String(track.unquotedpath).startsWith("live_set tracks ")) return;
+
+  slotApi = new LiveAPI(onSlot, track.unquotedpath);
+
+  slotApi.property = "playing_slot_index";
+}
+
+function onSlot(args) {
+  if (args[0] !== "playing_slot_index") return;
+
+  slot = Number(args[1]) >= 0 ? Number(args[1]) : NO_SLOT;
+
+  if (!playing || currentBar == null || slot === barSlot) return;
+
+  const beats = Number(songApi.get("current_song_time")[0]);
+  const into = beats / beatsPerBar() - currentBar;
+
+  // Near the end, the next bar takes the new slot when it starts.
+  if (into < EDGE) barSlot = slot;
+  else if (into <= 1 - EDGE) barSlot = MIXED;
 }
 
 function beatsPerBar() {
@@ -78,8 +122,9 @@ function onPlaying(args) {
   if (now && !playing) {
     snapshot(null);
     currentBar = barAt(Number(songApi.get("current_song_time")[0]));
+    barSlot = slot;
   } else if (!now && playing) {
-    snapshot(currentBar);
+    snapshot(currentBar, barSlot);
     currentBar = null;
   }
 
@@ -94,19 +139,21 @@ function onTime(args) {
   if (currentBar == null) {
     snapshot(null);
     currentBar = bar;
+    barSlot = slot;
   } else if (bar !== currentBar) {
-    snapshot(currentBar);
+    snapshot(currentBar, barSlot);
     currentBar = bar;
+    barSlot = slot;
   }
 }
 
 // Close the running sums. A null bar discards them (audio from before the
 // transport started, or from no known bar).
-function snapshot(bar) {
+function snapshot(bar, barSlotNow = NO_SLOT) {
   snapCount++;
   host.getnamed("dsp").message("snap", snapCount);
 
-  const task = new Task(() => store(bar));
+  const task = new Task(() => store(bar, barSlotNow));
 
   task.schedule(READ_DELAY_MS);
 }
@@ -115,7 +162,7 @@ function snapshot(bar) {
 // a bar line) isn't filed, and a replay this short doesn't replace one.
 const MIN_SHARE = 0.25;
 
-function store(bar) {
+function store(bar, heardSlot) {
   if (bar == null || buffer == null) return;
 
   const sums = buffer.peek(1, 0, STATS);
@@ -127,7 +174,7 @@ function store(bar) {
   // The bar's full length and when it was heard ride along, so a read can
   // tell a partial bar and one heard before the mix changed.
   if (old == null || sums[0] > old[0] * MIN_SHARE) {
-    buckets.set(bar, [...sums, barSamples, Date.now()]);
+    buckets.set(bar, [...sums, barSamples, Date.now(), heardSlot]);
   }
 }
 
@@ -154,24 +201,40 @@ function reply(id, payload) {
 }
 
 // Bars are 1-based like Live's display, and `to` is inclusive. With no `to`,
-// it reads through the last measured bar.
-function read({ from, to }) {
+// it reads through the last measured bar. A `slot` reads that Session clip:
+// the latest run of bars heard while it alone played.
+function read({ from, to, slot: asked }) {
   const all = [...buckets.keys()].sort((a, b) => a - b).map((b) => b + 1);
-  const first = Math.max(1, Math.floor(Number(from) || 1));
-  const last =
-    to == null
-      ? Math.max(first, all.at(-1) ?? first)
-      : Math.floor(Number(to) || first);
-  const measured = all.filter((bar) => bar >= first && bar <= last);
-  const total = new Array(STATS + 1).fill(0);
+  const slotOf = (bar) => buckets.get(bar - 1)[SLOT];
+  const slots = [...new Set(all.map(slotOf))]
+    .filter((s) => s >= 0)
+    .sort((a, b) => a - b);
+  let first;
+  let last;
+  let measured;
+
+  if (asked != null) {
+    measured = latestRun(all.filter((bar) => slotOf(bar) === Number(asked)));
+    first = measured[0] ?? 1;
+    last = measured.at(-1) ?? first;
+  } else {
+    first = Math.max(1, Math.floor(Number(from) || 1));
+    last =
+      to == null
+        ? Math.max(first, all.at(-1) ?? first)
+        : Math.floor(Number(to) || first);
+    measured = all.filter((bar) => bar >= first && bar <= last);
+  }
+
+  const total = new Array(LENGTH + 1).fill(0);
   const times = [];
 
   for (const bar of measured) {
     const sums = buckets.get(bar - 1);
 
-    times.push(sums[STATS + 1]);
+    times.push(sums[HEARD_AT]);
 
-    for (let i = 0; i <= STATS; i++) {
+    for (let i = 0; i <= LENGTH; i++) {
       total[i] =
         i === PEAK || i === SAMPLE_RATE
           ? Math.max(total[i], sums[i])
@@ -185,6 +248,8 @@ function read({ from, to }) {
     range: [first, last],
     measuredBars: ranges(measured),
     allBars: ranges(all),
+    slots,
+    ...(asked != null && { slot: Number(asked) }),
   };
 
   if (measured.length === 0) return base;
@@ -195,6 +260,15 @@ function read({ from, to }) {
     firstHeardAt: Math.min(...times),
     lastHeardAt: Math.max(...times),
   };
+}
+
+// The last run of consecutive bars: one launch's worth of a clip.
+function latestRun(bars) {
+  let start = bars.length - 1;
+
+  while (start > 0 && bars[start - 1] === bars[start] - 1) start--;
+
+  return bars.slice(Math.max(start, 0));
 }
 
 function metrics(t) {
@@ -226,7 +300,7 @@ function metrics(t) {
 
   return {
     seconds: round(n / rate, 1),
-    fullSeconds: round(t[STATS] / rate, 1),
+    fullSeconds: round(t[LENGTH] / rate, 1),
     peak: round(peak),
     rms: round(rms),
     crest: round(peak - rms),

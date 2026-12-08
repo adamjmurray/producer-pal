@@ -6,7 +6,7 @@
 import {
   askListener,
   type AudioMetrics,
-  type BarRange,
+  type AudioTarget,
   barsHeard,
   unheard,
   findListenerReading,
@@ -15,6 +15,7 @@ import {
   LISTENER_BANDS,
   type ListenerBand,
   type ListenerReading,
+  parseAudioTarget,
   parseBarRange,
   type SideMid,
 } from "./listener-reading.ts";
@@ -62,7 +63,7 @@ function audioReport(track: LiveAPI, args: ReadTrackArgs): string {
 
   const listener = findListenerReading(
     track.getChildren("devices"),
-    parseBarRange(args.audioRange),
+    parseAudioTarget(args.audioRange),
   );
 
   if (listener == null) {
@@ -87,7 +88,7 @@ function measuredReport(
     return unheard(mine);
   }
 
-  const compareRange = parseBarRange(args.audioCompare);
+  const compareRange = parseAudioTarget(args.audioCompare);
   const other =
     compareRange == null
       ? undefined
@@ -127,26 +128,35 @@ function measuredReport(
 
 // Every range param that is set must parse, or nothing is read.
 function badRange(args: ReadTrackArgs): string | undefined {
-  const ranges = {
-    audioRange: args.audioRange,
-    audioCompare: args.audioCompare,
-    audioReferenceRange: args.audioReferenceRange,
-  };
-
-  for (const [name, text] of Object.entries(ranges)) {
-    if (text != null && parseBarRange(text) == null) {
-      return `${name} "${text}" is not a bar range. Use "5" or "1-8" (bars start at 1).`;
+  for (const [name, text] of [
+    ["audioRange", args.audioRange],
+    ["audioCompare", args.audioCompare],
+  ] as const) {
+    if (text != null && parseAudioTarget(text) == null) {
+      return `${name} "${text}" is not a bar range or clip slot. Use "5", "1-8" (bars start at 1) or "s2" (a Session clip slot).`;
     }
+  }
+
+  const text = args.audioReferenceRange;
+
+  if (text != null && parseBarRange(text) == null) {
+    return `audioReferenceRange "${text}" is not a bar range. Use "5" or "1-8" (bars start at 1).`;
   }
 
   return undefined;
 }
 
-function unmeasured(range: BarRange): ListenerReading {
-  return { range, measuredBars: "", allBars: "" };
+function unmeasured(target: AudioTarget): ListenerReading {
+  return "slot" in target
+    ? { range: [1, 1], measuredBars: "", allBars: "", slot: target.slot }
+    : { range: target, measuredBars: "", allBars: "" };
 }
 
-function span({ range: [from, to] }: ListenerReading): string {
+function span({ range: [from, to], slot }: ListenerReading): string {
+  if (slot != null) {
+    return `clip s${slot}`;
+  }
+
   return from === to ? `bar ${from}` : `bars ${from}-${to}`;
 }
 

@@ -230,4 +230,46 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
       })
       .toMatch(/^bar 3 \(heard in part: [\d.]+ of [\d.]+ s\): pk /);
   });
+
+  it("measures two Session clips and compares them", async () => {
+    const track = `t${AUDIO_TRACK}`;
+
+    // Both loop: a one-shot clip stops, and the bars after it have no clip.
+    for (const slot of ["s1", "s2"]) {
+      await call("ppal-create-clip", {
+        path: `${track}/${slot}`,
+        sampleFile: DRUM_LOOP_FILE_REPORTED,
+      });
+    }
+
+    await createTestDeviceAt(ctx.client!, LISTENER, track);
+
+    await expect
+      .poll(async () => await readAudio(track), { timeout: 10_000 })
+      .toMatch(/^Listener has measured nothing yet/);
+
+    // Two bars or more of each clip; a launch waits for the next bar line.
+    for (const slot of ["s1", "s2"]) {
+      await call("ppal-playback", {
+        action: "play-session-clips",
+        path: `${track}/${slot}`,
+      });
+      await expect
+        .poll(async () => await readAudio(track, { audioRange: slot }), {
+          timeout: 20_000,
+          interval: 200,
+        })
+        .toMatch(new RegExp(`^clip ${slot} \\(bars \\d+-\\d+, `));
+    }
+
+    await call("ppal-playback", { action: "stop" });
+
+    const lines = (
+      await readAudio(track, { audioRange: "s1", audioCompare: "s2" })
+    ).split("\n");
+
+    expect(lines[0]).toMatch(/^clip s1 \(bars \d+-\d+, [\d.]+ s\): pk /);
+    expect(lines[1]).toMatch(/^clip s2 \(bars \d+-\d+, [\d.]+ s\): pk /);
+    expect(lines[2]).toMatch(/^clip s1 → clip s2 \(each change shown/);
+  });
 });

@@ -29,11 +29,16 @@ interface Rig {
   at: (beats: number) => void;
   /** Sets the clock Date.now() reads, in ms. */
   clock: (ms: number) => void;
+  /** The track's playing Session clip slot changes; -1 for none. */
+  slot: (index: number) => void;
 }
 
 // Runs listener.js against stand-ins for Max's patcher, buffer~, Task and
 // LiveAPI. A Task runs as soon as it is scheduled.
-function loadListener(song: Record<string, number> = {}): Rig {
+function loadListener(
+  song: Record<string, number> = {},
+  trackPath = "live_set tracks 0",
+): Rig {
   let sums = Array.from({ length: STATS }, () => 0);
   let now = 1000;
   const replies: unknown[] = [];
@@ -48,11 +53,16 @@ function loadListener(song: Record<string, number> = {}): Rig {
 
   class LiveAPI {
     id: string;
+    unquotedpath: string;
     #watch: ((args: unknown[]) => void) | null;
 
     constructor(...args: unknown[]) {
+      const path = String(args.at(-1));
+
       this.#watch = typeof args[0] === "function" ? (args[0] as never) : null;
-      this.id = args.at(-1) === "this_device" ? DEVICE_ID : "1";
+      this.id = path === "this_device" ? DEVICE_ID : "1";
+      this.unquotedpath =
+        path === "this_device canonical_parent" ? trackPath : path;
     }
 
     set property(name: string) {
@@ -120,6 +130,8 @@ function loadListener(song: Record<string, number> = {}): Rig {
     clock: (ms) => {
       now = ms;
     },
+    slot: (index) =>
+      observers.get("playing_slot_index")?.(["playing_slot_index", index]),
   };
 }
 
@@ -198,6 +210,7 @@ describe("listener.js", () => {
       range: [1, 1],
       measuredBars: "",
       allBars: "",
+      slots: [],
     });
   });
 
@@ -214,6 +227,7 @@ describe("listener.js", () => {
       range: [1, 1],
       measuredBars: "1",
       allBars: "1",
+      slots: [],
       seconds: 1,
       // A 4/4 bar at 120 BPM lasts 2 s; it heard half.
       fullSeconds: 2,
@@ -290,6 +304,85 @@ describe("listener.js", () => {
     expect(read(rig, { from: 1, to: 2 })).toStrictEqual(
       expect.objectContaining({ firstHeardAt: 5000, lastHeardAt: 7000 }),
     );
+  });
+
+  describe("Session clips", () => {
+    // Each change lands on a bar line: bar 1 slot 0, bar 2 slot 2, bars 3-4
+    // slot 0 again, bars 5-6 no clip.
+    function threeLaunches(): Rig {
+      const rig = loadListener();
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.slot(0);
+      rig.playing(true);
+
+      for (const [bar, slot] of [0, 2, 0, 0, -1].entries()) {
+        rig.slot(slot);
+        rig.at((bar + 1) * 4);
+      }
+
+      rig.at(24);
+
+      return rig;
+    }
+
+    it("reads a slot's latest run of bars, and lists the slots heard", () => {
+      const rig = threeLaunches();
+
+      expect(read(rig, { slot: 0 })).toStrictEqual(
+        expect.objectContaining({
+          range: [3, 4],
+          measuredBars: "3-4",
+          allBars: "1-6",
+          slots: [0, 2],
+          slot: 0,
+          seconds: 2,
+        }),
+      );
+      expect(read(rig, { slot: 2 })).toStrictEqual(
+        expect.objectContaining({ range: [2, 2], measuredBars: "2" }),
+      );
+    });
+
+    it("names no bars for a slot it never heard", () => {
+      expect(read(threeLaunches(), { slot: 5 })).toStrictEqual(
+        expect.objectContaining({ range: [1, 1], measuredBars: "", slot: 5 }),
+      );
+    });
+
+    it("leaves out a bar whose slot changed mid-bar, not at a bar line", () => {
+      const rig = loadListener();
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.slot(0);
+      rig.playing(true);
+      rig.at(2); // half way through bar 1: bar 1 is mixed
+      rig.slot(1);
+      rig.at(3.8); // just before bar 2's line: the change is bar 2's
+      rig.slot(2);
+      rig.at(4);
+      rig.at(8);
+
+      expect(read(rig, { slot: 2 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "2", slots: [2] }),
+      );
+      expect(read(rig, { slot: 1 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "" }),
+      );
+    });
+
+    it("watches slots only on a regular track", () => {
+      const rig = loadListener({}, "live_set master_track");
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.slot(0);
+      rig.playing(true);
+      rig.at(4);
+
+      expect(read(rig, { slot: 0 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "", slots: [] }),
+      );
+    });
   });
 
   it("adds bars up, taking the loudest peak", () => {

@@ -84,12 +84,12 @@ export const toolDefReadTrack = defineTool("ppal-read-track", {
     ),
     audioRange: param(z.coerce.string().optional(), {
       default:
-        'with include audio: bars to measure, "1-8" or "5" (default: every measured bar)',
+        'with include audio: bars to measure, "1-8" or "5", or a Session clip slot "s2" (its latest run of bars). Default: every measured bar',
       smallModel: null,
     }),
     audioCompare: param(z.coerce.string().optional(), {
       default:
-        "with include audio: a second bar range; adds its differences from audioRange",
+        "with include audio: a second bar range or clip slot; adds its differences from audioRange",
       smallModel: null,
     }),
     audioReference: param(z.coerce.string().optional(), {

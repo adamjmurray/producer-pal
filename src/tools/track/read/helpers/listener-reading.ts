@@ -55,6 +55,10 @@ export interface ListenerReading {
   metrics?: AudioMetrics;
   /** When its oldest and newest bars were heard, in ms; absent from older listeners */
   heardAt?: [first: number, last: number];
+  /** The Session clip slot read, for a slot read */
+  slot?: number;
+  /** Every Session clip slot it heard; absent from older listeners */
+  slots?: number[];
 }
 
 /** What a listener sends: its reading, with the metrics laid flat. */
@@ -68,6 +72,9 @@ export type ListenerReply = Omit<ListenerReading, "metrics" | "heardAt"> &
 
 /** A bar range, 1-based and inclusive. */
 export type BarRange = [from: number, to: number];
+
+/** What to read: song bars, or a Session clip slot's latest run of bars. */
+export type AudioTarget = BarRange | { slot: number };
 
 // A band this far below the loudest picks up its neighbours' audio and reads
 // high, so its level is only a ceiling.
@@ -90,12 +97,12 @@ export function isCeiling(m: AudioMetrics, band: ListenerBand): boolean {
  * can rename a device, so it asks every Max audio effect: the others don't
  * answer, and an unanswered ask returns at once.
  * @param devices - A track's top-level devices
- * @param range - Bars to read; null reads every bar it measured
+ * @param range - Bars or slot to read; null reads every bar it measured
  * @returns The listener's id and reading, or undefined when there is none
  */
 export function findListenerReading(
   devices: LiveAPI[],
-  range: BarRange | null,
+  range: AudioTarget | null,
 ): { id: string; reading: ListenerReading } | undefined {
   for (const device of devices) {
     if (device.getProperty("class_name") !== "MxDeviceAudioEffect") {
@@ -115,15 +122,14 @@ export function findListenerReading(
 /**
  * Ask one device for its reading of a bar range.
  * @param deviceId - The device to ask
- * @param range - Bars to read; null reads every bar it measured
+ * @param range - Bars or slot to read; null reads every bar it measured
  * @returns Its reading, or null when it isn't a listener
  */
 export function askListener(
   deviceId: string,
-  range: BarRange | null,
+  range: AudioTarget | null,
 ): ListenerReading | null {
-  const bars = range == null ? {} : { from: range[0], to: range[1] };
-  const reply = probePluginHost(deviceId, "listener_read", bars);
+  const reply = probePluginHost(deviceId, "listener_read", askFor(range));
 
   if (reply?.success !== true || reply.listener !== true) {
     return null;
@@ -136,12 +142,24 @@ export function askListener(
     range: answer.range,
     measuredBars: answer.measuredBars,
     allBars: answer.allBars,
+    ...(answer.slot != null && { slot: answer.slot }),
+    ...(answer.slots != null && { slots: answer.slots }),
     ...(answer.rms != null && { metrics: answer as AudioMetrics }),
     ...(answer.firstHeardAt != null &&
       answer.lastHeardAt != null && {
         heardAt: [answer.firstHeardAt, answer.lastHeardAt],
       }),
   };
+}
+
+/**
+ * @param text - "1-8", "5", or a Session clip slot "s2"
+ * @returns What to read, or null when the text is none of those
+ */
+export function parseAudioTarget(text?: string): AudioTarget | null {
+  const slot = text?.match(/^\s*s(\d+)\s*$/i);
+
+  return slot == null ? parseBarRange(text) : { slot: Number(slot[1]) };
 }
 
 /**
@@ -201,17 +219,33 @@ export function barsHeard(
 ): string {
   const [from, to] = reading.range;
   const span = from === to ? `${from}` : `${from}-${to}`;
-  const label = from === to ? `bar ${span}` : `bars ${span}`;
+  const bars = from === to ? `bar ${span}` : `bars ${span}`;
   const m = reading.metrics;
+
+  if (reading.slot != null) {
+    return m == null
+      ? `clip s${reading.slot}: nothing measured${slotsHeard(reading, " (heard: ", ")")}`
+      : `clip s${reading.slot} (${bars}, ${heardTime(reading, m, timing)})`;
+  }
 
   if (m == null) {
     return reading.allBars === ""
-      ? `${label}: nothing measured`
-      : `${label}: nothing measured (measured: ${reading.allBars})`;
+      ? `${bars}: nothing measured`
+      : `${bars}: nothing measured (measured: ${reading.allBars})`;
   }
 
   const some =
     reading.measuredBars === span ? "" : `measured ${reading.measuredBars}, `;
+
+  return `${bars} (${some}${heardTime(reading, m, timing)})`;
+}
+
+// How long it heard, and whether before Producer Pal's last change.
+function heardTime(
+  reading: ListenerReading,
+  m: AudioMetrics,
+  timing: "none" | "before" | "all",
+): string {
   const time =
     m.fullSeconds != null && m.seconds < m.fullSeconds * FULL_SHARE
       ? `heard in part: ${m.seconds} of ${m.fullSeconds} s`
@@ -223,7 +257,20 @@ export function barsHeard(
       ? ""
       : `, ${when} your last change`;
 
-  return `${label} (${some}${time}${note})`;
+  return `${time}${note}`;
+}
+
+// "s0, s3" wrapped in the given text, or "" when it heard no slot.
+function slotsHeard(
+  reading: ListenerReading,
+  before: string,
+  after: string,
+): string {
+  const slots = reading.slots ?? [];
+
+  const names = slots.map((slot) => "s" + String(slot)).join(", ");
+
+  return slots.length === 0 ? "" : before + names + after;
 }
 
 /**
@@ -233,15 +280,37 @@ export function barsHeard(
  * @returns e.g. "bars 1-2: nothing measured (measured: 12-16). Bars count…"
  */
 export function unheard(reading: ListenerReading): string {
-  const next =
-    reading.allBars === ""
-      ? "Ask the user to play them, then read again."
-      : `Bars count song time, which runs on while Session clips loop, so read audioRange "${latestRange(reading.allBars)}" now.`;
+  return `${barsHeard(reading)}. ${unheardNext(reading)}`;
+}
 
-  return `${barsHeard(reading)}. ${next}`;
+function unheardNext(reading: ListenerReading): string {
+  const first = reading.slots?.[0];
+
+  if (reading.slot != null) {
+    return "Ask the user to launch it and let it play, then read again.";
+  }
+
+  if (first != null) {
+    return `This track played Session clips${slotsHeard(reading, " (", ")")}: read one with audioRange "s${first}".`;
+  }
+
+  return reading.allBars === ""
+    ? "Ask the user to play them, then read again."
+    : `Bars count song time, which runs on while Session clips loop, so read audioRange "${latestRange(reading.allBars)}" now.`;
 }
 
 // The last run of measured bars in "1-4, 9-12": the freshest audio.
 function latestRange(allBars: string): string {
   return allBars.slice(allBars.lastIndexOf(",") + 1).trim();
+}
+
+// The listener_read params for a target.
+function askFor(range: AudioTarget | null): Record<string, number> {
+  if (range == null) {
+    return {};
+  }
+
+  return "slot" in range
+    ? { slot: range.slot }
+    : { from: range[0], to: range[1] };
 }

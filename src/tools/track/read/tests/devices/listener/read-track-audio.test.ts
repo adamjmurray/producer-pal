@@ -293,18 +293,23 @@ describe("readOneTrack include audio", () => {
     ]);
   });
 
+  const NOT_A_RANGE =
+    'is not a bar range or clip slot. Use "5", "1-8" (bars start at 1) or "s2" (a Session clip slot).';
+
   it.each([
-    ["audioRange", "soon"],
-    ["audioCompare", "8-3"],
-    ["audioReferenceRange", "0"],
-  ])("refuses %s %s, which is not a bar range", (name, text) => {
+    ["audioRange", "soon", NOT_A_RANGE],
+    ["audioCompare", "8-3", NOT_A_RANGE],
+    [
+      "audioReferenceRange",
+      "s2",
+      'is not a bar range. Use "5" or "1-8" (bars start at 1).',
+    ],
+  ])("refuses %s %s, which it can't read", (name, text, why) => {
     const heard = setupListenerTracks([
       { path: T0, id: "t0", listener: listenerOf() },
     ]);
 
-    expect(audioOf({ [name]: text })).toBe(
-      `${name} "${text}" is not a bar range. Use "5" or "1-8" (bars start at 1).`,
-    );
+    expect(audioOf({ [name]: text })).toBe(`${name} "${text}" ${why}`);
     expect(heard).toStrictEqual([]);
   });
 
