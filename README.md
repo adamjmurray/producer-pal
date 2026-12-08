@@ -46,8 +46,20 @@ npx -y producer-pal@latest
 Download
 [Producer_Pal.amxd](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd)
 and drop it on a MIDI track. It has a built-in chat that works with API keys and
-local models, and a [REST API](https://producer-pal.org/guide/rest-api) for your
-own scripts.
+local models.
+
+### No AI at all?
+
+Download
+[Producer_Pal.amxd](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd)
+and drop it on a MIDI track. Then anything that can make an HTTP request can
+read and edit your Live Set with the
+[REST API](https://producer-pal.org/guide/rest-api):
+
+```bash
+curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
+  -H 'Content-Type: application/json' -d '{}'
+```
 
 ### Requirements
 
