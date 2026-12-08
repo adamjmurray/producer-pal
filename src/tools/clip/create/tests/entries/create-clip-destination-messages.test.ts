@@ -44,6 +44,19 @@ describe("createClip - what a destination with no position says", () => {
   });
 });
 
+describe("createClip - legacy destination params that name too little", () => {
+  beforeEach(() => {
+    twoSessionSlots();
+    setupArrangementClipMocks();
+  });
+
+  it("says a sceneIndex beside a slot list still has no track", async () => {
+    await expect(createClip({ slot: "0/0", sceneIndex: 1 })).rejects.toThrow(
+      'sceneIndex 1 has no track; use path "t<track>/s1"',
+    );
+  });
+});
+
 describe("createClip - lists that don't pair up", () => {
   beforeEach(() => {
     twoSessionSlots();

@@ -80,8 +80,8 @@ an absent property. Use `not.toHaveProperty("name")`.
 
 Code added since July (the write pipeline, lane covers, envelopes, convert, move
 order) dropped the scope to **89.92%** (8166 mutants, 823 uncaught), under the
-floor of 96. Test-only changes in two passes brought it to **95.51%** (7787
-killed, 12 timeout, 366 survived, 1 no coverage; clean full run). The floor is
+floor of 96. Test-only changes in two passes brought it to **95.60%** (7789
+killed, 18 timeout, 358 survived, 1 no coverage; clean full run). The floor is
 not met yet.
 
 Killed in the first pass (378): the envelope target, line and rand parsers and
@@ -98,7 +98,7 @@ destination wording in `create-clip-destinations.ts`, and the covers of two
 envelope clips sent to one return slot, a move turned down, and an audio clip on
 an audio track.
 
-Killed in the second pass (78):
+Killed in the second pass (86):
 
 - **Covers**: two clips sent to one slot, a toPath that names only a lane, clips
   with no track of their own, and a clip named twice that is moved.
@@ -108,6 +108,9 @@ Killed in the second pass (78):
 - **Move order**, called directly: a session clip, a clip with no track, a clip
   sent to a slot, a longer clip from a later start, and a clip on another track
   never make a move wait.
+- **Direct calls**: the track a held destination is rebuilt for, the pre-
+  transform check by clip kind, the region read-back asked for nothing, and the
+  envelope read an arrangement clip's slot move skips.
 - **Reads and shortening**: an envelope clip shows no scale, and a shorten waits
   when its move can't be re-created.
 - **Create**: the clip picked for `focus`, only session clips launched by
@@ -132,7 +135,7 @@ Still uncaught, by file (largest first):
 | ---------------------------------------------- | ---- | ----------------------------------------------------- |
 | `call/resolve-clip-targets.ts`                 | 25   | equivalents below, and the lane covers reasoned below |
 | `arrangement/arrangement-move.ts`              | 18   | partial re-create and the reach handed to the ledger  |
-| `create/helpers/create-clip-destinations.ts`   | 13   | equivalents below                                     |
+| `create/helpers/create-clip-destinations.ts`   | 12   | equivalents below                                     |
 | `call/settle-clip-update.ts`                   | 13   | a clip cleared with no landing record; not examined   |
 | `read/read-clip.ts`                            | 10   | equivalents below                                     |
 | `batch/check-region-up-front.ts`               | 11   | equivalents below                                     |

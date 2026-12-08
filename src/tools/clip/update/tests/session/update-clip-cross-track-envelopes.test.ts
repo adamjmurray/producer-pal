@@ -24,9 +24,12 @@ import { ENVELOPE_ROUTES } from "#src/tools/clip/envelopes/remote-script-envelop
 import {
   type ClipReasons,
   newClipReasons,
+  reportClipReasons,
+  sayEnvelopeLoss,
 } from "#src/tools/clip/update/helpers/entries/clip-reasons.ts";
 import { handleArrangementStartOperation } from "#src/tools/clip/update/helpers/arrangement/arrangement-move.ts";
 import { newLandingLog } from "#src/tools/shared/clip/landings/landing-log.ts";
+import { readEnvelopeLoss } from "#src/tools/clip/update/helpers/move/read-envelope-loss.ts";
 import { handleClipSlotMove } from "#src/tools/clip/update/helpers/slot-move/clip-slot-move.ts";
 import {
   setupMidiClipMock,
@@ -307,5 +310,31 @@ describe("update-clip - an arrangement clip moved to another track", () => {
 
     expect(result.detail).toContain("automation envelopes aren't copied");
     expect(result.detail).not.toContain("device envelopes");
+  });
+
+  // Moved to a slot it is re-created, which says what it dropped itself, so the
+  // session clips' read of the envelope list has nothing to add.
+  it("isn't read for a slot move, which says its own", async () => {
+    registerWorld(1);
+
+    const reasons = newClipReasons();
+
+    await readEnvelopeLoss(
+      LiveAPI.from(`id ${MOVABLE_CLIP_ID}`),
+      {
+        destination: { kind: "slot", trackIndex: DEST_TRACK, sceneIndex: 0 },
+        returnSlot: null,
+      },
+      reasons,
+      {},
+    );
+    sayEnvelopeLoss(reasons, MOVABLE_CLIP_ID);
+
+    const entry = { id: MOVABLE_CLIP_ID };
+
+    reportClipReasons(reasons, MOVABLE_CLIP_ID, entry);
+
+    expect(requestNode).not.toHaveBeenCalled();
+    expect(entry).toStrictEqual({ id: MOVABLE_CLIP_ID });
   });
 });
