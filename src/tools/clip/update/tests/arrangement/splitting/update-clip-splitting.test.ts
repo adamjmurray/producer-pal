@@ -28,6 +28,7 @@ import {
 import { stubSplitRescan } from "#src/tools/clip/update/helpers/update-clip-test-helpers.ts";
 import * as processModule from "#src/tools/clip/update/helpers/batch/process-single-clip-update.ts";
 import { updateClip } from "#src/tools/clip/update/update-clip.ts";
+import { failNoteReadOf } from "./splitting-piece-test-helpers.ts";
 import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
 import { setupCuePointMocksRegistry } from "#src/test/helpers/cue-point-test-helpers.ts";
 
@@ -319,18 +320,7 @@ describe("updateClip - splitting smoke tests", () => {
 
     setupClipSplittingMocks(clipId);
 
-    // The first piece keeps the original id, so failing its note read fails
-    // that piece alone.
-    const piece = lookupMockObject(clipId);
-    const origCall = piece?.call.getMockImplementation();
-
-    piece?.call.mockImplementation((method: string, ...args: unknown[]) => {
-      if (method === "get_notes_extended") {
-        throw new Error("Live refused the note read");
-      }
-
-      return origCall?.(method, ...args);
-    });
+    failNoteReadOf(clipId);
 
     const result = await updateClip(
       { id: clipId, arrangementSplit: "2|1", transforms: "velocity *= 2" },

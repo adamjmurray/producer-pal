@@ -182,6 +182,16 @@ describe("createClip inside a main-lane clip", () => {
     expect(callIndex(track, "create_midi_clip", 4, 4)).toBeGreaterThan(cut);
   });
 
+  it("trims the clip with a MIDI temp clip on a MIDI track", async () => {
+    registerLiveVersion("12.3.8");
+    const track = registerCuttableTrack();
+
+    await createInside();
+
+    // From the new start to the end of the clip it cuts.
+    expect(track.call).toHaveBeenCalledWith("create_midi_clip", 4, 12);
+  });
+
   it("refuses on Live 12.3 when the lane still shows the clip whole", async () => {
     registerLiveVersion("12.3.8");
     registerMockObject("live-set", {

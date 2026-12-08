@@ -86,6 +86,21 @@ describe("updateClip - unwarped audio clip region", () => {
     expect(mocks.clip123.set).toHaveBeenCalledWith("end_marker", 2);
   });
 
+  it("reads the region back in seconds too, so a region that landed says nothing", async () => {
+    setTempo(120);
+    // Holds the one beat asked for: 0.5 s at 120 BPM.
+    setupAudioClipMock(mocks.clip123, {
+      warping: 0,
+      looping: 0,
+      start_marker: 0,
+      end_marker: 0.5,
+    });
+
+    expect(
+      await updateClip({ id: "123", start: "1|1", length: "n/4" }),
+    ).toStrictEqual({ id: "123", path: "t0/s0" });
+  });
+
   it("clamps a stale end_marker to the sample, like read-clip does", async () => {
     setTempo(120);
     setupAudioClipMock(mocks.clip123, {

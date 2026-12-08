@@ -74,24 +74,24 @@ describe("resolveEnvelopeLines - a parameter named by id", () => {
       "d10/c11/d12/c13/d14",
       15,
     ],
-    [
-      "a parameter on a return chain",
-      "tracks 12 devices 10 chains 11 devices 12 return_chains 13 devices 14 parameters 15",
-      undefined,
-      undefined,
-    ],
   ])("reaches %s", (_label, tail, device, parameter) => {
     parameterAt("500", `live_set ${tail}`);
 
-    const address = addressOf("500");
+    expect(addressOf("500")).toStrictEqual({ device, parameter });
+  });
 
-    if (device == null) {
-      expect(address).toStrictEqual(
-        expect.objectContaining({ error: expect.any(String) as string }),
-      );
-    } else {
-      expect(address).toStrictEqual({ device, parameter });
-    }
+  it("can't name a parameter on a return chain", () => {
+    parameterAt(
+      "500",
+      "live_set tracks 12 devices 10 chains 11 devices 12 return_chains 13 devices 14 parameters 15",
+    );
+
+    expect(addressOf("500")).toStrictEqual(
+      expect.objectContaining({
+        error:
+          "id 500 is inside a rack return chain, which clip automation can't reach",
+      }),
+    );
   });
 
   it("names a track's volume, pan and sends as the remote script spells them", () => {

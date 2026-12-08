@@ -10,6 +10,7 @@ import {
   type RegisteredMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mockScratchSwap } from "#src/tools/clip/create/tests/create-clip-scratch-mocks.ts";
 import {
   buildClipResultObject,
   createInSessionSlot,
@@ -226,6 +227,69 @@ describe("clip-results", () => {
       }
 
       expect(caught).toBe(refusal);
+    });
+
+    it("reports what an occupied slot held, and no leftover when it all went", () => {
+      registerLiveSet(1);
+      registerSlot(0, 1);
+      mockScratchSwap(0, 1, 0, { id: "new" });
+
+      const made = createInSessionSlot(
+        0,
+        0,
+        LiveAPI.from(livePath.liveSet),
+        create,
+      );
+
+      expect(made.clip.id).toBe("new");
+      expect(made.overwrote).toBe("overwrote the existing clip at t0/s0");
+      expect(made).not.toHaveProperty("leftover");
+    });
+
+    it("keeps Live's own error as the cause when it names the scenes it made", () => {
+      registerLiveSet(1);
+      registerSlot(1, 0);
+
+      const refusal = new Error("Live said no");
+      const attempt = (): unknown =>
+        createInSessionSlot(0, 1, LiveAPI.from(livePath.liveSet), () => {
+          throw refusal;
+        });
+
+      expect(attempt).toThrow(expect.objectContaining({ cause: refusal }));
+    });
+
+    /**
+     * An occupied t0/s1 whose replacement is built in t0/s0, which lands nothing.
+     * @returns A call to replace the clip
+     */
+    function replaceThatBuildsNothing(): () => unknown {
+      registerLiveSet(2);
+      registerSlot(1, 1);
+      registerSlot(0, 0);
+      registerMockObject(livePath.track(0), {
+        path: livePath.track(0),
+        properties: { clip_slots: children("slot0", "slot1") },
+      });
+
+      return () =>
+        createInSessionSlot(0, 1, LiveAPI.from(livePath.liveSet), create);
+    }
+
+    it("keeps the build's own error as the cause when no clip landed on an occupied slot", () => {
+      expect(replaceThatBuildsNothing()).toThrow(
+        expect.objectContaining({
+          cause: new Error("Live created no clip at t0/s1"),
+        }),
+      );
+    });
+
+    it("says nothing about a leftover when the scratch slot was cleared", () => {
+      expect(replaceThatBuildsNothing()).toThrow(
+        new Error(
+          "Live created no clip at t0/s1; the clip at t0/s1 was not touched",
+        ),
+      );
     });
 
     it("names the scenes it made when the create then fails", () => {

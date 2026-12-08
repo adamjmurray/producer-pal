@@ -208,6 +208,27 @@ describe("createClip - a step fails after the clip is made", () => {
       expect(changedNothing(capture)).toBe(false);
     });
 
+    it("says nothing more when the replacement never landed and the scratch clip went", async () => {
+      setUpReplace(true);
+
+      await expect(createClip({ path: "t0/s0" })).rejects.toThrow(
+        new Error(
+          "Live created no clip at t0/s0; the clip at t0/s0 was not touched",
+        ),
+      );
+    });
+
+    it("leaves an empty scratch slot alone when the replacement never landed", async () => {
+      const { scratch } = setUpReplace(true);
+
+      scratch.properties.has_clip = 0;
+
+      await expect(createClip({ path: "t0/s0" })).rejects.toThrow(
+        "was not touched",
+      );
+      expect(scratch.call).not.toHaveBeenCalledWith("delete_clip");
+    });
+
     it("keeps the replacement when the scratch scene can't be removed", async () => {
       const { liveSet } = setUpReplace();
 
@@ -364,6 +385,40 @@ describe("createClip - a step fails after the clip is made", () => {
         detail: `${LIVE_FAILURE}; already changed: clip created`,
       });
     });
+
+    // The read-back is the step after the warp toggle, so a throw there shows
+    // what the call had changed by then.
+    it.each([
+      [{ warping: true }, "clip created, audio properties, warping"],
+      [{}, "clip created, audio properties"],
+    ])(
+      "names the warp state only when it was sent (%j)",
+      async (params, changed) => {
+        const { clip } = setupSessionAudioClipMocks();
+        const get = clip.get.getMockImplementation();
+
+        clip.get.mockImplementation((property: string) => {
+          if (property === "gain") {
+            throw new Error(LIVE_FAILURE);
+          }
+
+          return get?.(property) ?? [0];
+        });
+
+        const result = await createClip({
+          path: "t0/s0",
+          sampleFile: "/samples/a.wav",
+          gainDb: -6,
+          ...params,
+        });
+
+        expect(result).toStrictEqual({
+          id: "audio_clip_0_0",
+          path: "t0/s0",
+          detail: `${LIVE_FAILURE}; already changed: ${changed}`,
+        });
+      },
+    );
 
     it("keeps the clip when its warp state is refused", async () => {
       const { clip } = setupSessionAudioClipMocks();

@@ -509,6 +509,91 @@ describe("orderArrangementMoves", () => {
     );
   });
 
+  // Each of these is a move that clears nothing a clip staying put sits on, so
+  // nothing in the call waits and nothing is refused.
+  describe("a move that clears nothing a staying clip sits on", () => {
+    const expectNothingWaits = (clips: LiveAPI[], clipMoves: ClipMoves) => {
+      const { order, blockedIds } = orderMoves(clips, clipMoves);
+
+      expect(order).toStrictEqual(clips.map((_, index) => index));
+      expect(blockedIds).toStrictEqual(new Set());
+    };
+
+    it("ignores a session clip that reads the span it moves to", () => {
+      registerMockObject("200", {
+        path: livePath.track(0).clipSlot(0).clip(),
+        properties: { is_arrangement_clip: 0, start_time: 16, end_time: 32 },
+      });
+
+      expectNothingWaits(
+        [
+          ...registerRow([{ id: "113", start: 0, end: 16 }]),
+          LiveAPI.from("id 200"),
+        ],
+        moves({ "113": 16 }),
+      );
+    });
+
+    it("ignores clips with no track of their own", () => {
+      for (const [id, start, end] of [
+        ["401", 0, 16],
+        ["402", 16, 32],
+      ] as const) {
+        registerMockObject(id, {
+          properties: {
+            is_arrangement_clip: 1,
+            is_midi_clip: 1,
+            start_time: start,
+            end_time: end,
+          },
+        });
+      }
+
+      expectNothingWaits(
+        ["401", "402"].map((id) => LiveAPI.from(`id ${id}`)),
+        moves({ "401": 16 }),
+      );
+    });
+
+    it("lets a clip sent to a slot leave a clip on that track alone", () => {
+      expectNothingWaits(
+        [
+          ...registerRow([{ id: "113", start: 0, end: 16 }], 0),
+          ...registerRow([{ id: "114", start: 0, end: 16 }], 1),
+        ],
+        moves(
+          {},
+          new Map<string, ClipPath>([
+            ["113", { kind: "slot", trackIndex: 1, sceneIndex: 0 }],
+          ]),
+        ),
+      );
+    });
+
+    it.each([undefined, { "113": 16 }])(
+      "clears only the length the moved clip has, from its new start (%j)",
+      (lengths) => {
+        expectNothingWaits(
+          registerRow([
+            { id: "113", start: 16, end: 32 },
+            { id: "114", start: 120, end: 136 },
+          ]),
+          moves({ "113": 100 }, undefined, lengths),
+        );
+      },
+    );
+
+    it("keeps a move on one track clear of a clip on another", () => {
+      expectNothingWaits(
+        [
+          ...registerRow([{ id: "113", start: 0, end: 16 }], 0),
+          ...registerRow([{ id: "114", start: 16, end: 32 }], 1),
+        ],
+        moves({ "113": 16 }),
+      );
+    });
+  });
+
   it("asks Live nothing when the call moves no clip", () => {
     const clips = registerRow(row);
     const spies = clips.map((clip) => vi.spyOn(clip, "getProperty"));

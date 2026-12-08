@@ -8,12 +8,17 @@
 // then reported deleted.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { lookupMockObject } from "#src/test/mocks/mock-registry.ts";
+import { livePath } from "#src/shared/live-api-path-builders.ts";
+import {
+  lookupMockObject,
+  registerMockObject,
+} from "#src/test/mocks/mock-registry.ts";
 import { type ClipResult } from "#src/tools/clip/helpers/clip-results.ts";
 import { updateClip } from "#src/tools/clip/update/update-clip.ts";
 import {
   callsTo,
   FIRST,
+  registerClip,
   SECOND,
   setUpTwoClips,
   TARGET_BEATS,
@@ -61,6 +66,29 @@ describe("a clip a later clip of the call lands on top of", () => {
     expect(callsTo(track, "duplicate_clip_to_arrangement")).toStrictEqual([
       [`id ${SECOND}`, TARGET_BEATS],
     ]);
+  });
+
+  // A toPath alone keeps each clip's own start, so both land at bar 1 of t1.
+  it("is left unwritten when the later one's toPath alone puts it there", async () => {
+    setUpTwoClips([16, 16]);
+    registerClip(SECOND, 1, 0, 16);
+    registerMockObject("track-1", {
+      path: livePath.track(1),
+      type: "Track",
+      properties: { track_index: 1, has_midi_input: 1, is_frozen: 0 },
+      methods: { duplicate_clip_to_arrangement: () => ["id", "copy-1"] },
+    });
+
+    const result = (await updateClip({
+      id: `${FIRST},${SECOND}`,
+      toPath: "t1,t1",
+    })) as ClipResult[];
+
+    expect(result[0]).toStrictEqual({
+      id: FIRST,
+      detail: "overwritten later in this call by t1[1|1]",
+    });
+    expect(result[1]).not.toHaveProperty("ok");
   });
 
   it("never says it was deleted, or that it failed", async () => {

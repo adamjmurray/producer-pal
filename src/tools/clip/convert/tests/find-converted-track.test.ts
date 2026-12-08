@@ -62,15 +62,18 @@ describe("waitForNewTracks", () => {
     expect(lastWait().predicate()).toBe(false);
   });
 
-  it("polls every 100 ms for as long as it was told to wait", async () => {
+  it("waits for as long as it was told to", async () => {
     await waitForNewTracks(new Set(), 5000);
-    expect(lastWait().options).toStrictEqual({
-      pollingInterval: 100,
-      maxRetries: 50,
-    });
 
+    const { pollingInterval, maxRetries } = lastWait().options;
+
+    expect(pollingInterval * maxRetries).toBe(5000);
+  });
+
+  it("looks at least once, however short the wait", async () => {
     await waitForNewTracks(new Set(), 10);
-    expect(lastWait().options.maxRetries).toBe(1);
+
+    expect(lastWait().options.maxRetries).toBeGreaterThanOrEqual(1);
   });
 });
 

@@ -80,39 +80,67 @@ an absent property. Use `not.toHaveProperty("name")`.
 
 Code added since July (the write pipeline, lane covers, envelopes, convert, move
 order) dropped the scope to **89.92%** (8166 mutants, 823 uncaught), under the
-floor of 96. Test-only changes brought it to **94.55%** (7709 killed, 12
-timeout, 444 survived, 1 no coverage). The floor is not met yet; this is a
-partial pass.
+floor of 96. Test-only changes in two passes brought it to **95.46%** (7783
+killed, 12 timeout, 370 survived, 1 no coverage; clean full run). The floor is
+not met yet.
 
-Killed (378): the envelope target, line and rand parsers and the envelope read
-helpers (about 100, mostly called directly); `parse-clip-call.ts`,
-`clip-value-lists.ts` and `update-clip-refusals.ts` (58: every refusal message
-and list label); `clip-reasons.ts`, `same-pitch-overlap.ts`,
-`muted-note-effects.ts`, `notes-outside-region.ts` and `warped-file-end.ts`
-(called directly); `find-converted-track.ts` (the waits and the lookup);
-`move-destinations.ts`, `clip-resolution.ts`, `note-edit-refusal.ts`,
-`plan-clip-moves.ts`, `audio-clip-timing.ts`, `audio-clip-properties.ts`, the
-length changes in `arrangement-length-changes.ts`, convert's wait for the new
-track, the destination wording in `create-clip-destinations.ts`, and the covers
-of two envelope clips sent to one return slot, a move turned down, and an audio
-clip on an audio track.
+Killed in the first pass (378): the envelope target, line and rand parsers and
+the envelope read helpers (about 100, mostly called directly);
+`parse-clip-call.ts`, `clip-value-lists.ts` and `update-clip-refusals.ts` (58:
+every refusal message and list label); `clip-reasons.ts`,
+`same-pitch-overlap.ts`, `muted-note-effects.ts`, `notes-outside-region.ts` and
+`warped-file-end.ts` (called directly); `find-converted-track.ts` (the waits and
+the lookup); `move-destinations.ts`, `clip-resolution.ts`,
+`note-edit-refusal.ts`, `plan-clip-moves.ts`, `audio-clip-timing.ts`,
+`audio-clip-properties.ts`, the length changes in
+`arrangement-length-changes.ts`, convert's wait for the new track, the
+destination wording in `create-clip-destinations.ts`, and the covers of two
+envelope clips sent to one return slot, a move turned down, and an audio clip on
+an audio track.
+
+Killed in the second pass (74):
+
+- **Covers**: two clips sent to one slot, a toPath that names only a lane, clips
+  with no track of their own, and a clip named twice that is moved.
+- **A clip named by path that then fails** still answers with its id: after
+  properties, the meter, notes (cleared, then the rewrite failed), and audio
+  params landed.
+- **Move order**, called directly: a session clip, a clip with no track, a clip
+  sent to a slot, a longer clip from a later start, and a clip on another track
+  never make a move wait.
+- **Create**: the clip picked for `focus`, only session clips launched by
+  `auto`, `play-clip` not borrowing the synced launch grid, the warp state named
+  after a later failure, and the MIDI temp clip that trims a host clip.
+- **Session slots**: the cause kept on a failed create, and no leftover said
+  when the scratch slot cleared.
+- **Others**: the blank `path` note, the warp params of an operation that can't
+  run, the order a looping region is written in, the unwarped audio region read
+  back in seconds, a split piece's number and failure, convert's progress, the
+  mixer-only copy check, the unit a device's name gives a display value, the
+  neighbor an audio re-create doesn't stop at, and `parking-spot.ts`.
+
+Also tightened four first-pass tests: a loose `not.toThrow(/regex/)`, a test
+that branched, the poll-interval pin on the convert wait, and the collector
+internals in `clip-reasons-bookkeeping.test.ts` (now read through the reporter,
+keeping only the checks no report shows).
 
 Still uncaught, by file (largest first):
 
-| File                                          | Left | Why                                                    |
-| --------------------------------------------- | ---- | ------------------------------------------------------ |
-| `call/resolve-clip-targets.ts`                | 37   | lane covers and `currentSpan`; partly equivalent       |
-| `arrangement/arrangement-move.ts`             | 21   | not examined: landing and failure bookkeeping          |
-| `call/settle-clip-update.ts`                  | 19   | not examined: a clip cleared in place by a later write |
-| `arrangement/update-clip-move-order.ts`       | 15   | not examined                                           |
-| `call/write-clip.ts`                          | 15   | split piece journals and numbering; not examined       |
-| `create/helpers/create-clip-destinations.ts`  | 13   | equivalents below                                      |
-| `create/helpers/call/settle-created-clips.ts` | 12   | focus and `auto` launch; not examined                  |
-| `read/read-clip.ts`                           | 12   | equivalents below                                      |
-| `batch/check-region-up-front.ts`              | 11   | equivalents below                                      |
-| `arrangement/arrangement-operations.ts`       | 9    | the reach handed to the lane ledger; not examined      |
+| File                                           | Left | Why                                                     |
+| ---------------------------------------------- | ---- | ------------------------------------------------------- |
+| `call/resolve-clip-targets.ts`                 | 25   | equivalents below; the rest not killable through a call |
+| `arrangement/arrangement-move.ts`              | 20   | partial re-create and the reach handed to the ledger    |
+| `create/helpers/create-clip-destinations.ts`   | 13   | equivalents below                                       |
+| `call/settle-clip-update.ts`                   | 13   | a clip cleared with no landing record; not examined     |
+| `read/read-clip.ts`                            | 12   | equivalents below                                       |
+| `batch/check-region-up-front.ts`               | 11   | equivalents below                                       |
+| `call/write-clip.ts`                           | 11   | equivalents below                                       |
+| `arrangement/arrangement-operations.ts`        | 9    | the reach handed to the lane ledger                     |
+| `arrangement/helpers/take-lane-lengthening.ts` | 8    | epsilon bounds and a lane view refresh                  |
+| `create/helpers/call/create-clip-targets.ts`   | 8    | equivalents below                                       |
+| `create/helpers/call/settle-created-clips.ts`  | 8    | equivalents below                                       |
 
-The rest are one to nine per file; the ones not listed in the equivalents below
+The rest are one to seven per file; the ones not listed in the equivalents below
 were not examined.
 
 ### Documented equivalents (re-triage)
@@ -131,15 +159,37 @@ Each is reasoned from the code, and was uncaught after a test aimed at it.
   clean, a missing index reads `undefined`); `note-updates.ts` (a preTransform
   on no notes, or deferring a report, says the same); `resolve-clip-targets.ts`
   (a clip sent to its own slot covers nothing, and any other clip aimed there is
-  refused first).
+  refused first; `atStart` for an id target, which the moved-path note never
+  reads); `settle-created-clips.ts` (a skip, a clip named again and a cleared
+  clip each fail another of the three guards on the made entries, and a session
+  entry has no landed span to report); `check-lane-written.ts` (a refused or
+  throwing list lands in the same `catch`, and `trackText` reads the same for a
+  kind it doesn't know).
+- **Written to a place nothing reads**: `display-point-values.ts` (a missing
+  device and a non-number parameter each imply the other);
+  `apply-clip-convert.ts` (the arrangement kind string, which only `"session"`
+  is compared against); `arrangement-move.ts` (the span handed to the ledger
+  after a landing: the lane view re-reads what the copy cleared without it).
 - **Unreachable**: `hosted-envelope-target.ts` and `envelope-name-target.ts`
   name targets (a name path holds only `dN` and `cN`, never a type segment); the
   `trackIndex` count wording in `create-clip-destinations.ts` (it needs a name
-  list on one clip, which stays whole).
+  list on one clip, which stays whole); the slot checks in
+  `position-operations.ts` (a slot destination returns before them).
 - **Never-null optional chains and fallbacks**: `envelope-targets.ts`,
   `envelope-name-target.ts`, `muted-note-effects.ts`, `clip-resolution.ts` (a
   `null` id names no object), `read-clip.ts` (skip entries have no id).
 - **Epsilon boundaries**: `same-pitch-overlap.ts`, `find-converted-track.ts`,
-  `arrangement-operations.ts` (`<` against `<=` on 0.001).
+  `arrangement-operations.ts` (`<` against `<=` on 0.001); the same on the 0.001
+  lengths in `take-lane-lengthening.ts`, `unlooped-lengthening.ts` and
+  `arrangement-length-changes.ts`.
 - **`^` on Live paths**: the anchors on the `live_set …` regexes in
   `envelope-targets.ts` (a Live path always starts there).
+
+Reasoned from the code, with no test aimed at them yet, so not settled: the
+blockers in `resolve-clip-targets.ts`' `laneCovers` that a resize skips (a
+resize covers only its own span, and move order refuses a landing on a clip that
+stays, so two clips seldom reach one lane); `write-clip.ts`'s `coverLanded`
+after a shortening; `settle-clip-update.ts`' span of a clip with no landing
+record; `create-clip-targets.ts` (a destination skipped for another reason keeps
+that reason ahead of the lane cap); the `write-envelope-lines.ts` counts behind
+"about N fit".

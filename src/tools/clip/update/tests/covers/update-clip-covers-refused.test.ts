@@ -187,3 +187,37 @@ describe("updateClip - a session clip's ignored arrangement params", () => {
     ]);
   });
 });
+
+describe("updateClip - clips whose track can't be told", () => {
+  it("gives each its own refusal when both go to one position", async () => {
+    registerMockObject("live-set", {
+      path: livePath.liveSet,
+      type: "Song",
+      properties: { signature_numerator: 4, signature_denominator: 4 },
+    });
+
+    // With no path, a clip has no track to land on, so it covers nothing.
+    for (const id of ["401", "402"]) {
+      registerMockObject(id, {
+        type: "Clip",
+        properties: {
+          is_arrangement_clip: 1,
+          is_midi_clip: 1,
+          start_time: 0,
+          end_time: 8,
+          signature_numerator: 4,
+          signature_denominator: 4,
+        },
+      });
+    }
+
+    const refusal = "not moved: could not determine its track";
+
+    expect(
+      await updateClip({ id: "401,402", arrangementStart: "5|1" }),
+    ).toStrictEqual([
+      { id: "401", ok: false, detail: refusal },
+      { id: "402", ok: false, detail: refusal },
+    ]);
+  });
+});

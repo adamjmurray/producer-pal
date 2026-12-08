@@ -61,9 +61,9 @@ describe("parseClipCall - what it reads from the call", () => {
   });
 
   it("counts a path's entries without splitting inside its brackets", () => {
-    expect(() =>
-      parseClipCall({ id: "1,2,3", toPath: "t0[loc:A,B]" }),
-    ).not.toThrow(/but toPath names/);
+    expect(() => parseClipCall({ id: "1,2,3", toPath: "t0[loc:A,B]" })).toThrow(
+      /^toPath names 1 destination but the call names 3 clips\./,
+    );
   });
 
   it("names arrangementStart when no toPath position was sent", () => {

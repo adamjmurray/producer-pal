@@ -13,6 +13,7 @@ import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { children } from "#src/test/mocks/mock-live-api-property-helpers.ts";
 import {
   type RegisteredMockObject,
+  lookupMockObject,
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
@@ -211,6 +212,36 @@ describe("updateClip - envelope points written as display values", () => {
     });
 
     expect(writtenValues()).toStrictEqual([1, 2]);
+  });
+
+  // Erosion's Filter Width reads a bare number, and only the device's name says
+  // it is in octaves.
+  it("reads a unit that only the device's name records", async () => {
+    const device = lookupMockObject("device") as RegisteredMockObject;
+
+    device.properties.class_display_name = "Erosion";
+    device.properties.parameters = children("width");
+    registerMockObject("width", {
+      type: "DeviceParameter",
+      path: livePath.track(0).device(0).parameter(0),
+      properties: {
+        name: "Filter Width",
+        original_name: "Filter Width",
+        is_quantized: 0,
+        value: 1,
+        min: 0.1,
+        max: 2.5,
+      },
+      methods: { str_for_value: (raw: unknown) => String(raw) },
+    });
+
+    const result = await updateClip({
+      id: "123",
+      envelopes: "t0/d0/Filter Width: 1|1 (1.5 octaves)",
+    });
+
+    expect(result).toStrictEqual(expect.objectContaining({ envelopes: 1 }));
+    expect(writtenValues()).toStrictEqual([1.5]);
   });
 
   it("writes back a read's points whose display holds a colon", async () => {
