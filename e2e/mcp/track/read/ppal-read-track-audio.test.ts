@@ -140,6 +140,14 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     expect(referenced).toContain(`vs reference ${reference} bars 1-2`);
     expect(referenced).toContain("no band differs");
 
+    // A change after the bars were heard: the read says so.
+    await call("ppal-update-track", { path: mix, gainDb: -3 });
+
+    const stale = await readAudio(mix, { audioRange: "1-2" });
+
+    expect(stale).toMatch(/^bars 1-2 \([\d.]+ s, before your last change\): /);
+    expect(stale).toContain("ask the user to play them again");
+
     // ppal-delete takes it off, and the read asks for one again.
     await call("ppal-delete", { path: listener, type: "device" });
 

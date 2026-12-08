@@ -69,7 +69,8 @@ export function compareToReference(
     return `No listener on reference ${reference}. Ask the user before adding one there, then ask them to play the reference.`;
   }
 
-  const heard = barsHeard(listener.reading);
+  // The reference isn't the mix, so when it was heard doesn't matter.
+  const heard = barsHeard(listener.reading, "none");
   const ref = listener.reading.metrics;
 
   if (ref == null) {

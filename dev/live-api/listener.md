@@ -61,6 +61,21 @@ clip's own bars. Every reply from a track with a listener ends by asking for the
 listeners to be deleted when the user is done. A range param that doesn't parse
 is refused, and nothing is read.
 
+### Before or after a change
+
+The listener stamps each bar with when it was heard, and Producer Pal keeps when
+it last changed the Set: any write tool call that may have changed something,
+except `ppal-select`, `ppal-playback` and adding a listener. A range heard
+before that change reads `before your last change` (or `partly before`), and a
+lone read asks for the bars to be played again. A compare names both sides
+(`before` / `after`), since a before/after pair is meant to straddle a change.
+The reference's timing is left out: it isn't the mix.
+
+Limits, by choice: edits made by hand in Live aren't seen; the change time is
+one for the whole Set, so a change on one track marks every reading older;
+removing a listener counts as a change; and the time is lost when the Producer
+Pal device reloads.
+
 - `audioCompare` adds a second range and the changes worth naming. A before and
   after pair told models which track changed every time in evals; a single
   snapshot didn't.

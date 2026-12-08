@@ -225,6 +225,14 @@ export function changedNothing(capture: WarningCapture): boolean {
 }
 
 /**
+ * @param capture - The capture returned by beginWarningCapture
+ * @returns True when a write the request ran may have changed the Set
+ */
+export function mayHaveChanged(capture: WarningCapture): boolean {
+  return capture.writes === "maybe";
+}
+
+/**
  * Await a promise with no capture active, restoring the caller's on resume.
  *
  * Wrap every promise V8 can suspend on. Clearing for the wait is what sends a

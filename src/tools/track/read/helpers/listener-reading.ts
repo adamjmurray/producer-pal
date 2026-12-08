@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { probePluginHost } from "#src/live-api-adapter/protocols/plugin-host-v8-protocol.ts";
+import { lastMixChange } from "./mix-change.ts";
 
 /** The bands a listener measures, low to high. */
 export const LISTENER_BANDS = [
@@ -52,11 +53,18 @@ export interface ListenerReading {
   allBars: string;
   /** Absent when it measured none of the range */
   metrics?: AudioMetrics;
+  /** When its oldest and newest bars were heard, in ms; absent from older listeners */
+  heardAt?: [first: number, last: number];
 }
 
 /** What a listener sends: its reading, with the metrics laid flat. */
-export type ListenerReply = Omit<ListenerReading, "metrics"> &
-  Partial<AudioMetrics> & { success: true; listener: true };
+export type ListenerReply = Omit<ListenerReading, "metrics" | "heardAt"> &
+  Partial<AudioMetrics> & {
+    success: true;
+    listener: true;
+    firstHeardAt?: number;
+    lastHeardAt?: number;
+  };
 
 /** A bar range, 1-based and inclusive. */
 export type BarRange = [from: number, to: number];
@@ -129,6 +137,10 @@ export function askListener(
     measuredBars: answer.measuredBars,
     allBars: answer.allBars,
     ...(answer.rms != null && { metrics: answer as AudioMetrics }),
+    ...(answer.firstHeardAt != null &&
+      answer.lastHeardAt != null && {
+        heardAt: [answer.firstHeardAt, answer.lastHeardAt],
+      }),
   };
 }
 
@@ -153,12 +165,40 @@ export function parseBarRange(text?: string): BarRange | null {
 const FULL_SHARE = 0.95;
 
 /**
+ * Whether a reading's bars were heard before Producer Pal last changed the Set.
+ * @param reading - A listener's reading
+ * @returns "before", "partly before", "after", or undefined with no change or
+ * no times to compare
+ */
+export function heardVsChange(
+  reading: ListenerReading,
+): "before" | "partly before" | "after" | undefined {
+  const change = lastMixChange();
+  const at = reading.heardAt;
+
+  if (change == null || at == null) {
+    return undefined;
+  }
+
+  if (at[1] < change) {
+    return "before";
+  }
+
+  return at[0] < change ? "partly before" : "after";
+}
+
+/**
  * Name a reading's bars, with how much of them it heard.
  * @param reading - A listener's reading
- * @returns e.g. "bars 1-4 (7.3 s)", "bars 1-8 (measured 1-2, 3.7 s)" or
- * "bar 5 (heard in part: 0.9 of 1.8 s)"
+ * @param timing - Which heard-before-or-after notes to add
+ * @returns e.g. "bars 1-4 (7.3 s)", "bars 1-8 (measured 1-2, 3.7 s)",
+ * "bar 5 (heard in part: 0.9 of 1.8 s)" or "bars 1-4 (7.3 s, before your
+ * last change)"
  */
-export function barsHeard(reading: ListenerReading): string {
+export function barsHeard(
+  reading: ListenerReading,
+  timing: "none" | "before" | "all" = "before",
+): string {
   const [from, to] = reading.range;
   const span = from === to ? `${from}` : `${from}-${to}`;
   const label = from === to ? `bar ${span}` : `bars ${span}`;
@@ -177,7 +217,13 @@ export function barsHeard(reading: ListenerReading): string {
       ? `heard in part: ${m.seconds} of ${m.fullSeconds} s`
       : `${m.seconds} s`;
 
-  return `${label} (${some}${time})`;
+  const when = timing === "none" ? undefined : heardVsChange(reading);
+  const note =
+    when == null || (when === "after" && timing !== "all")
+      ? ""
+      : `, ${when} your last change`;
+
+  return `${label} (${some}${time}${note})`;
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   barsHeard,
   unheard,
   findListenerReading,
+  heardVsChange,
   isCeiling,
   LISTENER_BANDS,
   type ListenerBand,
@@ -27,6 +28,9 @@ const CLEAN_UP =
 // It measures what reaches it, so it goes last in the chain.
 const ADD_LISTENER =
   'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+". Then ask them to play the bars to measure.';
+
+const REPLAY =
+  "Bars heard before your last change don't include it: ask the user to play them again, then read.";
 
 const NOTHING_MEASURED =
   "Listener has measured nothing yet. Ask the user to play the bars to measure (it records whenever the transport runs), then read again.";
@@ -83,20 +87,27 @@ function measuredReport(
     return unheard(mine);
   }
 
-  const lines = [describe(mine, mine.metrics)];
+  const compareRange = parseBarRange(args.audioCompare);
+  const other =
+    compareRange == null
+      ? undefined
+      : (askListener(listener.id, compareRange) ?? unmeasured(compareRange));
+  // Before and after a change, name both sides so the pair reads as one.
+  const timing =
+    other?.metrics != null && [mine, other].some(heardBefore)
+      ? "all"
+      : "before";
+  const lines = [describe(mine, mine.metrics, timing)];
 
-  if (args.audioCompare != null) {
-    const range = parseBarRange(args.audioCompare) as BarRange;
-    const other = askListener(listener.id, range) ?? unmeasured(range);
-
-    if (other.metrics == null) {
-      lines.push(unheard(other));
-    } else {
-      lines.push(
-        describe(other, other.metrics),
-        `${span(mine)} → ${span(other)} (each change shown as first value → second value): ${diff(mine.metrics, other.metrics)}`,
-      );
-    }
+  if (other?.metrics != null) {
+    lines.push(
+      describe(other, other.metrics, timing),
+      `${span(mine)} → ${span(other)} (each change shown as first value → second value): ${diff(mine.metrics, other.metrics)}`,
+    );
+  } else if (other != null) {
+    lines.push(unheard(other));
+  } else if (heardBefore(mine)) {
+    lines.push(REPLAY);
   }
 
   if (args.audioReference != null) {
@@ -139,7 +150,11 @@ function span({ range: [from, to] }: ListenerReading): string {
   return from === to ? `bar ${from}` : `bars ${from}-${to}`;
 }
 
-function describe(reading: ListenerReading, m: AudioMetrics): string {
+function describe(
+  reading: ListenerReading,
+  m: AudioMetrics,
+  timing: "before" | "all",
+): string {
   const sideMid = Object.entries(m.width)
     .map(([band, db]) => `${band} ${sideMidLabel(db)}`)
     .join(" ");
@@ -149,7 +164,7 @@ function describe(reading: ListenerReading, m: AudioMetrics): string {
   const flags = flagsOf(m).join(",") || "none";
 
   return [
-    `${barsHeard(reading)}: pk ${m.peak} rms ${m.rms} cr ${m.crest}`,
+    `${barsHeard(reading, timing)}: pk ${m.peak} rms ${m.rms} cr ${m.crest}`,
     `corr ${m.corr} low ${m.lowCorr}`,
     `S/M ${sideMid}`,
     `dBFS ${dbfs}`,
@@ -252,4 +267,10 @@ function bandLevel(
   const level = Math.round(levels[band]);
 
   return isCeiling(m, band) ? `≤${level}` : `${level}`;
+}
+
+function heardBefore(reading: ListenerReading): boolean {
+  const when = heardVsChange(reading);
+
+  return when === "before" || when === "partly before";
 }

@@ -124,9 +124,10 @@ function store(bar) {
   const old = buckets.get(bar);
 
   if (!(sums[0] >= barSamples * MIN_SHARE)) return;
-  // The bar's full length rides along, so a read can tell a partial bar.
+  // The bar's full length and when it was heard ride along, so a read can
+  // tell a partial bar and one heard before the mix changed.
   if (old == null || sums[0] > old[0] * MIN_SHARE) {
-    buckets.set(bar, [...sums, barSamples]);
+    buckets.set(bar, [...sums, barSamples, Date.now()]);
   }
 }
 
@@ -163,9 +164,12 @@ function read({ from, to }) {
       : Math.floor(Number(to) || first);
   const measured = all.filter((bar) => bar >= first && bar <= last);
   const total = new Array(STATS + 1).fill(0);
+  const times = [];
 
   for (const bar of measured) {
     const sums = buckets.get(bar - 1);
+
+    times.push(sums[STATS + 1]);
 
     for (let i = 0; i <= STATS; i++) {
       total[i] =
@@ -183,7 +187,14 @@ function read({ from, to }) {
     allBars: ranges(all),
   };
 
-  return measured.length === 0 ? base : { ...base, ...metrics(total) };
+  if (measured.length === 0) return base;
+
+  return {
+    ...base,
+    ...metrics(total),
+    firstHeardAt: Math.min(...times),
+    lastHeardAt: Math.max(...times),
+  };
 }
 
 function metrics(t) {

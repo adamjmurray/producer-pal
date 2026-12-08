@@ -27,12 +27,15 @@ interface Rig {
   playing: (on: boolean) => void;
   /** Moves the playhead to a song time in beats. */
   at: (beats: number) => void;
+  /** Sets the clock Date.now() reads, in ms. */
+  clock: (ms: number) => void;
 }
 
 // Runs listener.js against stand-ins for Max's patcher, buffer~, Task and
 // LiveAPI. A Task runs as soon as it is scheduled.
 function loadListener(song: Record<string, number> = {}): Rig {
   let sums = Array.from({ length: STATS }, () => 0);
+  let now = 1000;
   const replies: unknown[] = [];
   const observers = new Map<string, (args: unknown[]) => void>();
   const state: Record<string, number> = {
@@ -89,6 +92,7 @@ function loadListener(song: Record<string, number> = {}): Rig {
       replies.push(JSON.parse(json));
     },
     post: () => {},
+    Date: { now: () => now },
   };
   const context = vm.createContext(sandbox) as unknown as {
     bang: () => void;
@@ -112,6 +116,9 @@ function loadListener(song: Record<string, number> = {}): Rig {
     at: (beats) => {
       state.current_song_time = beats;
       observers.get("current_song_time")?.(["current_song_time", beats]);
+    },
+    clock: (ms) => {
+      now = ms;
     },
   };
 }
@@ -210,6 +217,8 @@ describe("listener.js", () => {
       seconds: 1,
       // A 4/4 bar at 120 BPM lasts 2 s; it heard half.
       fullSeconds: 2,
+      firstHeardAt: 1000,
+      lastHeardAt: 1000,
       peak: -6,
       rms: -20,
       crest: 14,
@@ -266,6 +275,21 @@ describe("listener.js", () => {
     rig.playing(false);
 
     expect(read(rig).allBars).toBe("3");
+  });
+
+  it("says when the oldest and newest of the bars read were heard", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.clock(5000);
+    rig.at(4);
+    rig.clock(7000);
+    rig.at(8);
+
+    expect(read(rig, { from: 1, to: 2 })).toStrictEqual(
+      expect.objectContaining({ firstHeardAt: 5000, lastHeardAt: 7000 }),
+    );
   });
 
   it("adds bars up, taking the loudest peak", () => {

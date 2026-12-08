@@ -35,6 +35,7 @@ import {
 import {
   beginWarningCapture,
   changedNothing,
+  mayHaveChanged,
   detachWarningCapture,
   endWarningCapture,
   resumeWarningCapture,
@@ -64,6 +65,7 @@ import { library } from "#src/tools/session/library.ts";
 import { playback } from "#src/tools/session/playback.ts";
 import { select } from "#src/tools/session/select.ts";
 import { createTrack } from "#src/tools/track/create/create-track.ts";
+import { noteMixChange } from "#src/tools/track/read/helpers/mix-change.ts";
 import { readTrack } from "#src/tools/track/read/read-track.ts";
 import { updateTrack } from "#src/tools/track/update/update-track.ts";
 import { handleCodeExecResult } from "./protocols/code-exec-v8-protocol.ts";
@@ -594,9 +596,10 @@ async function handleRequest(
   // including the contextJSON fallback below — reaches this request's response.
   const warnings = beginWarningCapture();
   let result;
+  let args: Record<string, unknown> = {};
 
   try {
-    const args = JSON.parse(argsJSON) as Record<string, unknown>;
+    args = JSON.parse(argsJSON) as Record<string, unknown>;
 
     // Build a fresh per-request context so concurrent in-flight requests
     // (possible whenever a tool awaits, e.g. code_exec) don't share state.
@@ -676,6 +679,10 @@ async function handleRequest(
 
   // Read before the capture ends. Node uses it to leave the undo step open.
   const unchanged = changedNothing(warnings);
+
+  if (mayHaveChanged(warnings)) {
+    noteMixChange(tool, args);
+  }
 
   // Send response back to Node for Max
   sendResponse(requestId, result, endWarningCapture(warnings), unchanged);
