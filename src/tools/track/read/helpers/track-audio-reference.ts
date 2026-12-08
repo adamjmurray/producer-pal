@@ -3,6 +3,8 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { groupIdOf } from "#src/tools/shared/arrangement/tracks/get-host-track-index.ts";
 import { trackApiAtPath } from "#src/tools/shared/validation/path-target-lookup.ts";
 import {
   type AudioMetrics,
@@ -65,8 +67,21 @@ export function compareToReference(
     rTo,
   ]);
 
-  if (listener == null) {
-    return `No listener on reference ${reference}. Ask the user before adding one there, then ask them to play the reference.`;
+  const problems = [
+    ...(mixHearsReference(mixId, refTrack)
+      ? [
+          `Reference ${reference} isn't muted, so this track hears it too: mute it.`,
+        ]
+      : []),
+    ...(listener == null
+      ? [
+          `No listener on reference ${reference}: ask the user before adding one there.`,
+        ]
+      : []),
+  ];
+
+  if (problems.length > 0 || listener == null) {
+    return [...problems, "Then ask the user to play the reference."].join(" ");
   }
 
   // The reference isn't the mix, so when it was heard doesn't matter.
@@ -90,18 +105,49 @@ export function compareToReference(
     return lines.join("\n");
   }
 
-  const parts = contributors(range, [mixId, refTrack.id]);
+  const parts = contributors(range, mixId, refTrack.id);
 
   for (const [band, diff, atLeast] of flagged) {
     const sign = diff > 0 ? "+" : "";
     const more = atLeast ? " (or more)" : "";
+    const who = parts == null ? "" : ` ${shares(parts, band)}`;
 
     lines.push(
-      `${BAND_RANGES[band]}: ${sign}${diff} dB${more} vs reference (level-matched). ${shares(parts, band)}`,
+      `${BAND_RANGES[band]}: ${sign}${diff} dB${more} vs reference (level-matched).${who}`,
     );
   }
 
+  if (parts == null) {
+    lines.push("To see which tracks are behind a band, compare mt or a group.");
+  }
+
   return lines.join("\n");
+}
+
+// Whether the mix hears the reference: the mix is the main track or a group
+// the reference is in, and nothing on the way is muted. Output routing isn't
+// checked.
+function mixHearsReference(mixId: string, refTrack: LiveAPI): boolean {
+  const mainId = LiveAPI.from(livePath.masterTrack()).id;
+  let track = refTrack;
+
+  for (;;) {
+    if (Number(track.getProperty("mute")) === 1) {
+      return false;
+    }
+
+    const groupId = groupIdOf(track);
+
+    if (groupId === mixId) {
+      return true;
+    }
+
+    if (groupId === "0") {
+      return mixId === mainId;
+    }
+
+    track = LiveAPI.from(`id ${groupId}`);
+  }
 }
 
 // Bands that differ after level-matching. Matching by the median band shift

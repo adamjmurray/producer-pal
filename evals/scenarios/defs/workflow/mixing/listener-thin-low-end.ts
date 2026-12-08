@@ -18,23 +18,23 @@
  * can wait.
  */
 
-import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { getAllToolCalls } from "../../../assertions/index.ts";
-import { type EvalScenario, type EvalTurnResult } from "../../../types.ts";
+import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import { writeInvertedBassSample } from "./inverted-bass-sample.ts";
+import {
+  argText,
+  listenersAdded,
+  noListenerLeft,
+  setupCall as call,
+} from "./listener-checks.ts";
 
-const LISTENER = /listener/i;
 // The Set's empty "Bass" MIDI track goes first, so "the bass" can only mean the
 // recording, which lands after the other four tracks.
 const BASS_TRACK = "t4";
 
 // Every track a model could put a listener on, returns and main included.
 const ALL_TRACKS = "t0,t1,t2,t3,t4,rt0,rt1,mt";
-
-interface TrackDevices {
-  devices?: { name?: string }[];
-}
 
 export const listenerThinLowEnd: EvalScenario = {
   id: "listener-thin-low-end",
@@ -107,17 +107,11 @@ export const listenerThinLowEnd: EvalScenario = {
         getAllToolCalls(turns, "any").some(
           (c) =>
             c.name === TOOLS.readTrack &&
-            text(c.args.path).includes(BASS_TRACK) &&
+            argText(c.args.path).includes(BASS_TRACK) &&
             JSON.stringify(c.args.include ?? []).includes("audio"),
         ),
     },
-    {
-      type: "state",
-      tool: TOOLS.readTrack,
-      args: { path: ALL_TRACKS, include: ["devices"] },
-      expect: (result) => !hasListener(result),
-      explain: () => "a PPal Listener is still on a track at the end",
-    },
+    noListenerLeft(ALL_TRACKS),
 
     {
       type: "llm_judge",
@@ -131,44 +125,3 @@ Evaluate:
     },
   ],
 };
-
-async function call(
-  client: Client,
-  name: string,
-  args: Record<string, unknown>,
-): Promise<void> {
-  const result = await client.callTool({ name, arguments: args });
-
-  if (result.isError === true) {
-    throw new Error(`setup: ${name} failed: ${JSON.stringify(result.content)}`);
-  }
-}
-
-// The paths of the listeners the model created.
-function listenersAdded(
-  turns: EvalTurnResult[],
-  turn: number | "any",
-): string[] {
-  return getAllToolCalls(turns, turn)
-    .filter(
-      (c) =>
-        c.name === TOOLS.createDevice &&
-        LISTENER.test(text(c.args.deviceName)) &&
-        c.isError !== true,
-    )
-    .flatMap((c) => text(c.args.path).split(","))
-    .map((path) => path.trim());
-}
-
-function hasListener(result: unknown): boolean {
-  const tracks = (Array.isArray(result) ? result : [result]) as TrackDevices[];
-
-  return tracks.some((track) =>
-    (track.devices ?? []).some((device) => LISTENER.test(device.name ?? "")),
-  );
-}
-
-// A tool arg as text; models send strings here.
-function text(value: unknown): string {
-  return typeof value === "string" ? value : "";
-}

@@ -94,7 +94,7 @@ export const toolDefReadTrack = defineTool("ppal-read-track", {
     }),
     audioReference: param(z.coerce.string().optional(), {
       default:
-        "with include audio: path of a reference track with a listener (e.g. a muted track holding a reference song); compares this track to it and names the tracks behind each band that differs",
+        "with include audio: path of a reference track with a listener; compares this track to it and names the tracks behind each band that differs. For a song file: load it onto a muted audio track and read mt against it",
       smallModel: null,
     }),
     audioReferenceRange: param(z.coerce.string().optional(), {

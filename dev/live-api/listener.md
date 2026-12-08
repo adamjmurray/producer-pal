@@ -103,6 +103,18 @@ Pal device reloads.
   sides is left out, since its gap is mostly leakage. With one ceiling, a gap
   away from it reads "(or more)", and a gap toward it is left out.
 
+A reference song file takes no tool of its own: a muted audio track, the file at
+the section's first bar, listeners there and on the main track. The Skills text
+alone wasn't enough in evals: models said they couldn't read the file, or left
+the reference unmuted and compared each track against it. So the
+`audioReference` description says how, and a read refuses a reference the
+compared track hears (it's the main track or a group the reference is in, and
+nothing on the way is muted), since those numbers are off. Output routing isn't
+checked. A track is a reference only by being passed as `audioReference`, so
+comparing one track with another is never flagged; it just names no
+contributors. A one-call shortcut was turned down: it would cost a param
+description on every request and still need the same steering.
+
 ### Level-matching
 
 A reference is usually louder, so bands are compared after removing the
@@ -112,11 +124,13 @@ median leaves the one band that's off standing out.
 
 ### Contributors
 
-For a band that differs, each other unmuted track and return with a listener
-gets a share of that band's power. A listener sits before the fader, so the
-fader's gain is added, plus the faders of the groups the track is in. A track in
-a muted group is left out, and so is a track inside a group that has a listener:
-the group's listener already hears it.
+For a band that differs, each unmuted track with a listener that feeds the
+compared track gets a share of that band's power: every track and return for the
+main track, the tracks inside it for a group, and none for a plain track, whose
+read says to compare `mt` or a group instead. A listener sits before the fader,
+so the fader's gain is added, plus the faders of the groups between the track
+and the compared one. A track in a muted group is left out, and so is a track
+inside a group that has a listener: the group's listener already hears it.
 
 Known gaps:
 

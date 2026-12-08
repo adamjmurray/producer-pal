@@ -13,7 +13,7 @@ import { BANDS, listenerOf, setupListenerTracks } from "./listener-fixtures.ts";
 const MAIN = String(livePath.masterTrack());
 const REF = String(livePath.track(3));
 
-// The mix is the main track; the reference is t3.
+// The mix is the main track; the reference is t3, muted unless a test says.
 function compare(args: Record<string, unknown> = {}): string[] {
   const audio = readOneTrack({
     path: "mt",
@@ -47,7 +47,12 @@ function setupLmidMix(parts: Parameters<typeof setupListenerTracks>[0]): void {
       listener: listenerOf({ absBands: louderBy(0, "lmid") }),
     },
     ...parts,
-    { path: REF, id: "ref", listener: listenerOf({ absBands: louderBy(-6) }) },
+    {
+      path: REF,
+      id: "ref",
+      mute: true,
+      listener: listenerOf({ absBands: louderBy(-6) }),
+    },
   ]);
 }
 
@@ -58,6 +63,7 @@ describe("readOneTrack include audio with audioReference", () => {
       {
         path: REF,
         id: "ref",
+        mute: true,
         listener: listenerOf({ rms: -12, absBands: louderBy(6) }),
       },
     ]);
@@ -207,6 +213,7 @@ describe("readOneTrack include audio with audioReference", () => {
       {
         path: REF,
         id: "ref",
+        mute: true,
         listener: listenerOf({ absBands: { ...BANDS, ...ref } }),
       },
     ]);
@@ -224,6 +231,7 @@ describe("readOneTrack include audio with audioReference", () => {
       {
         path: REF,
         id: "ref",
+        mute: true,
         listener: listenerOf({ absBands: louderBy(0, "pres") }),
       },
     ]);
@@ -257,7 +265,7 @@ describe("readOneTrack include audio with audioReference", () => {
         name: "Pad",
         listener: listenerOf(),
       },
-      { path: REF, id: "ref", listener: listenerOf() },
+      { path: REF, id: "ref", mute: true, listener: listenerOf() },
     ]);
 
     expect(compare()[1]).toBe(
@@ -279,7 +287,7 @@ describe("readOneTrack include audio with audioReference", () => {
         id: "main",
         listener: listenerOf({ absBands: louderBy(0, "air") }),
       },
-      { path: REF, id: "ref", listener: listenerOf() },
+      { path: REF, id: "ref", mute: true, listener: listenerOf() },
       ...tracks,
     ]);
 
@@ -288,21 +296,33 @@ describe("readOneTrack include audio with audioReference", () => {
     );
   });
 
-  it("leaves the mix itself out of the contributors", () => {
+  // Bus is the mix and holds Bass; Keys is outside it.
+  function compareBus(bassGroup: string, keysGroup?: string): string[] {
     setupListenerTracks([
       {
         path: String(livePath.track(0)),
         id: "bus",
         name: "Bus",
+        groupId: "outer",
         listener: listenerOf({ absBands: louderBy(0, "bass") }),
       },
       {
         path: String(livePath.track(1)),
         id: "bass",
         name: "Bass",
+        groupId: bassGroup,
         listener: listenerOf(),
       },
-      { path: REF, id: "ref", listener: listenerOf() },
+      {
+        path: String(livePath.track(2)),
+        id: "keys",
+        name: "Keys",
+        ...(keysGroup != null && { groupId: keysGroup }),
+        listener: listenerOf(),
+      },
+      // A muted group above the mix doesn't silence what the mix hears.
+      { path: String(livePath.track(4)), id: "outer", mute: true },
+      { path: REF, id: "ref", mute: true, listener: listenerOf() },
     ]);
 
     const audio = readOneTrack({
@@ -311,9 +331,20 @@ describe("readOneTrack include audio with audioReference", () => {
       audioReference: "t3",
     }).audio;
 
-    expect(String(audio).split("\n")[2]).toBe(
+    return String(audio).split("\n").slice(2, -1);
+  }
+
+  it("names only the tracks inside a group mix, not the group itself", () => {
+    expect(compareBus("bus")).toStrictEqual([
       "60-250 Hz: +3 dB vs reference (level-matched). Biggest contributors in the mix: Bass 100%.",
-    );
+    ]);
+  });
+
+  it("names no tracks for a plain track, and says what would", () => {
+    expect(compareBus("0", "0")).toStrictEqual([
+      "60-250 Hz: +3 dB vs reference (level-matched).",
+      "To see which tracks are behind a band, compare mt or a group.",
+    ]);
   });
 
   it("says so when no other track has a listener", () => {
@@ -323,7 +354,7 @@ describe("readOneTrack include audio with audioReference", () => {
         id: "main",
         listener: listenerOf({ absBands: louderBy(0, "sub") }),
       },
-      { path: REF, id: "ref", listener: listenerOf() },
+      { path: REF, id: "ref", mute: true, listener: listenerOf() },
     ]);
 
     expect(compare()[1]).toBe(
@@ -334,7 +365,7 @@ describe("readOneTrack include audio with audioReference", () => {
   it("reads the reference's own bars when audioReferenceRange names them", () => {
     const heard = setupListenerTracks([
       { path: MAIN, id: "main", listener: listenerOf() },
-      { path: REF, id: "ref", listener: listenerOf() },
+      { path: REF, id: "ref", mute: true, listener: listenerOf() },
     ]);
 
     expect(
@@ -348,7 +379,7 @@ describe("readOneTrack include audio with audioReference", () => {
   it("adds the reference after a second range when the call names both", () => {
     setupListenerTracks([
       { path: MAIN, id: "main", listener: listenerOf() },
-      { path: REF, id: "ref", listener: listenerOf() },
+      { path: REF, id: "ref", mute: true, listener: listenerOf() },
     ]);
 
     const lines = compare({ audioRange: "1-2", audioCompare: "3-4" });
@@ -364,11 +395,11 @@ describe("readOneTrack include audio with audioReference", () => {
   it("says when the reference has no listener", () => {
     setupListenerTracks([
       { path: MAIN, id: "main", listener: listenerOf() },
-      { path: REF, id: "ref" },
+      { path: REF, id: "ref", mute: true },
     ]);
 
     expect(compare()).toStrictEqual([
-      "No listener on reference t3. Ask the user before adding one there, then ask them to play the reference.",
+      "No listener on reference t3: ask the user before adding one there. Then ask the user to play the reference.",
     ]);
   });
 
@@ -378,6 +409,7 @@ describe("readOneTrack include audio with audioReference", () => {
       {
         path: REF,
         id: "ref",
+        mute: true,
         listener: () => ({
           success: true,
           listener: true,
@@ -397,5 +429,71 @@ describe("readOneTrack include audio with audioReference", () => {
     registerMockObject("0", { path: livePath.track(9) });
 
     expect(compare({ audioReference: "t9" })[0]).toMatch(/audioReference/);
+  });
+
+  describe("a reference the mix hears", () => {
+    const UNMUTED =
+      "Reference t3 isn't muted, so this track hears it too: mute it.";
+    const REPLAY = "Then ask the user to play the reference.";
+
+    it("asks to mute it when the main track hears it", () => {
+      setupListenerTracks([
+        { path: MAIN, id: "main", listener: listenerOf() },
+        { path: REF, id: "ref", listener: listenerOf() },
+      ]);
+
+      expect(compare()).toStrictEqual([`${UNMUTED} ${REPLAY}`]);
+    });
+
+    it("names a missing listener too", () => {
+      setupListenerTracks([
+        { path: MAIN, id: "main", listener: listenerOf() },
+        { path: REF, id: "ref" },
+      ]);
+
+      expect(compare()).toStrictEqual([
+        `${UNMUTED} No listener on reference t3: ask the user before adding one there. ${REPLAY}`,
+      ]);
+    });
+
+    it("asks to mute it when the mix is a group it sits in", () => {
+      setupListenerTracks([
+        { path: String(livePath.track(0)), id: "bus", listener: listenerOf() },
+        { path: REF, id: "ref", groupId: "bus", listener: listenerOf() },
+      ]);
+
+      const audio = readOneTrack({
+        path: "t0",
+        include: ["audio"],
+        audioReference: "t3",
+      }).audio;
+
+      expect(String(audio)).toContain(`${UNMUTED} ${REPLAY}`);
+    });
+
+    it.each([
+      ["a muted group holds it", "mt", true],
+      ["the mix is another track", "t1", false],
+    ])("compares as usual when %s", (_, path, groupMuted) => {
+      setupListenerTracks([
+        { path: MAIN, id: "main", listener: listenerOf() },
+        {
+          path: String(livePath.track(0)),
+          id: "bus",
+          mute: groupMuted,
+          listener: listenerOf(),
+        },
+        { path: String(livePath.track(1)), id: "bass", listener: listenerOf() },
+        { path: REF, id: "ref", groupId: "bus", listener: listenerOf() },
+      ]);
+
+      const audio = readOneTrack({
+        path,
+        include: ["audio"],
+        audioReference: "t3",
+      }).audio;
+
+      expect(String(audio)).toContain("vs reference t3 bars 1-4");
+    });
   });
 });

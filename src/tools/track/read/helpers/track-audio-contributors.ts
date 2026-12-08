@@ -31,35 +31,42 @@ interface MixTrack {
 }
 
 /**
- * Every unmuted track and return with a listener, but the ones skipped. A
- * listener sits before the fader, so the track's fader is added, and the
- * faders of the groups it's in. A track inside a measured group is left out:
- * the group's listener already hears it. Pan and sends are not counted.
+ * The unmuted tracks with a listener that feed the mix: every track and return
+ * for the main track, the tracks inside it for a group. A listener sits before
+ * the fader, so the track's fader is added, and the faders of the groups
+ * between it and the mix. A track inside a measured group is left out: the
+ * group's listener already hears it. Pan and sends are not counted.
  * @param range - The bars to read
- * @param skip - Ids of tracks to leave out (the mix and the reference)
- * @returns The contributors
+ * @param mixId - The compared track's id
+ * @param refId - The reference's id, left out
+ * @returns The contributors, or null when no track feeds the mix (it's a plain track)
  */
-export function contributors(range: BarRange, skip: string[]): Contributor[] {
+export function contributors(
+  range: BarRange,
+  mixId: string,
+  refId: string,
+): Contributor[] | null {
   const tracks = mixTracks(range);
+  const isMain = mixId === LiveAPI.from(livePath.masterTrack()).id;
   const out: Contributor[] = [];
+  let fed = isMain;
 
   for (const [id, track] of tracks) {
-    if (skip.includes(id) || track.bands == null) {
+    const chain = groupsOf(track, tracks);
+    const mixAt = chain.findIndex((g) => g.id === mixId);
+
+    if (id === refId || (!isMain && mixAt < 0)) {
       continue;
     }
 
-    const groups = groupsOf(track, tracks);
+    fed = true;
 
-    if (track.mute || groups.some((g) => g.mute)) {
-      continue;
-    }
+    // Groups past the mix don't change what its listener hears.
+    const groups = isMain ? chain : chain.slice(0, mixAt);
+    const silent = track.mute || groups.some((g) => g.mute);
+    const heldByGroup = groups.some((g) => g.bands != null);
 
-    // A measured group (but not one skipped, like the mix) already holds it.
-    const heldByGroup = groups.some(
-      (g) => g.bands != null && !skip.includes(g.id),
-    );
-
-    if (heldByGroup) {
+    if (track.bands == null || silent || heldByGroup) {
       continue;
     }
 
@@ -74,7 +81,7 @@ export function contributors(range: BarRange, skip: string[]): Contributor[] {
     });
   }
 
-  return out;
+  return fed ? out : null;
 }
 
 function mixTracks(range: BarRange): Map<string, MixTrack> {

@@ -110,6 +110,7 @@ export { devicePresetSwapByName } from "./device/presets/device-preset-swap-by-n
 export { deviceLibraryPadSamples } from "./device/device-library-pad-samples.ts";
 export { drumPadForceGuard } from "./device/pads/drum-pad-force-guard.ts";
 export { deviceSoundDesign } from "./device/device-sound-design.ts";
+export { listenerReferenceSong } from "./workflow/mixing/listener-reference-song.ts";
 export { listenerThinLowEnd } from "./workflow/mixing/listener-thin-low-end.ts";
 export { createAndEditClip } from "./clip/create-and-edit-clip.ts";
 export { duplicate, duplicateLoop } from "./clip/duplicate.ts";
