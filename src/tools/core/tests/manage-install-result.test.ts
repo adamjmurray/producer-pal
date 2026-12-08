@@ -117,6 +117,40 @@ describe("manageInstallResult plug-in host wrappers", () => {
     },
   );
 
+  it("names only the wrappers that failed, joined by commas", () => {
+    const effect = INSTALLED[0] as PluginHostPart;
+    const result = manageInstallResult(
+      {
+        ran: true,
+        remoteScript: OK,
+        device: OK,
+        pluginHost: [{ ...STUCK, name: "PPal Plug-in Effect" }, effect, STUCK],
+      },
+      { running: true },
+    );
+
+    expect(result.nextSteps).toMatch(
+      / PPal Plug-in Effect, PPal Plug-in Instrument didn't install \(see pluginHost\): tell the user why, and call install-producer-pal again to retry\.$/,
+    );
+  });
+
+  it("does not name a wrapper that installed among the failures", () => {
+    const result = manageInstallResult(
+      {
+        ran: true,
+        remoteScript: OK,
+        device: OK,
+        pluginHost: [INSTALLED[0] as PluginHostPart, STUCK],
+      },
+      { running: true },
+    );
+
+    expect(result.nextSteps).toMatch(
+      / PPal Plug-in Instrument didn't install \(see pluginHost\)/,
+    );
+    expect(result.nextSteps).not.toContain("Effect");
+  });
+
   it("also says to retry a wrapper that failed when another landed", () => {
     const result = manageInstallResult(
       {
@@ -238,6 +272,17 @@ describe("manageInstallResult next steps", () => {
         { running: true },
       ).nextSteps,
     ).not.toContain("drag");
+  });
+
+  it("says only what is left when the device installed and the script failed", () => {
+    const { nextSteps } = manageInstallResult(
+      { ran: true, remoteScript: BAD, device: OK },
+      { running: true },
+    );
+
+    expect(nextSteps).toBe(
+      "Only the device was installed; the remote script was not (see remoteScript). Tell the user why, and call install-producer-pal again to retry it.",
+    );
   });
 
   it("says a reason both parts share once", () => {

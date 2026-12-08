@@ -181,7 +181,7 @@ const TOOL_DOMAIN_BREAKS = {
   device: 90, // triaged 2026-07-15 at 91.18% (see dev/quality/mutation-testing/baselines/device.md)
   clip: 96, // triaged 2026-07-15 at 97.48% (see dev/quality/mutation-testing/baselines/clip.md)
   advanced: 97, // triaged 2026-07-15 at 98.60% (see dev/quality/mutation-testing/baselines/read-op-tier.md)
-  core: 99, // triaged 2026-07-15 at 100.00% (see dev/quality/mutation-testing/baselines/read-op-tier.md)
+  core: 99, // 100.00% on 2026-07-15, 98.46% on 2026-12-07: 9 equivalents (see dev/quality/mutation-testing/baselines/read-op-tier.md)
   scene: 96, // triaged 2026-07-15 at 97.66% (see dev/quality/mutation-testing/baselines/read-op-tier.md)
   "live-set": 98, // triaged 2026-07-15 at 99.07% (see dev/quality/mutation-testing/baselines/read-op-tier.md)
   shared: 94, // triaged 2026-07-16 at 95.25% (see dev/quality/mutation-testing/baselines/shared.md)

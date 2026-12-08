@@ -53,3 +53,37 @@ and the reverse-order delete sort; `updateLiveSet` scale-absent no-warn and
 unknown-operation throw; `extendSong` boundary; multi-word scale join and
 root/scale error lists; the `readLiveSet` mixer-include gate (needs full param
 mocks to be observable).
+
+## 2026-12-07 re-triage: `core`
+
+Code added since July (`project-context-operations.ts` clobber guard,
+`manage-*`, `memory-entry-operations.ts`) took the scope to 11 files and 91.4%
+(595 mutants, 51 survivors). Test-only fixes plus two dead-code deletions
+(`lines.length === 0` early return in `clobberRefusal`, the `typeof` check in
+`canonicalManageAction`) brought it to **98.46%**, 9 survivors. That is under
+the 99 floor: all 9 are equivalent, and they alone cost more than the floor
+allows (5 of 585).
+
+New direct tests (`helpers/tests/clobber-refusal.test.ts`) pin the guard's exact
+refusal message, the vouching floor (8 alphanumerics), heading handling, and
+each normalization step. Tests that asserted a refusal with `toThrow("...")`
+passed on substrings, so the message literals and `, not "<action>"` suffix
+survived until exact matches were added.
+
+Equivalents:
+
+- **Force-guard keys** (`"project"`, `"global"` in `refuseUnlessForced`,
+  `"context"` kind): the key only has to differ per scope, and `""` still does.
+- **`part.ok == null`** in `unchanged` and `landed`: there for type narrowing; a
+  failed part has no `status`, so the status test is false anyway.
+- **`only == null`** in `loneUnwrapped`: type narrowing; the length check
+  already ruled out an empty list.
+- **`normalizeForContainment`**: `toLowerCase`/`toUpperCase` (both sides fold
+  the same way); the marker regex's `\s+` vs `\s` (the whitespace collapse and
+  final trim erase the difference); and the first `.trim()` (only changes how a
+  line with a doubled marker such as `- - x` reads, never ordinary lines).
+
+Ways to reach the floor, each a source change to confirm first: pass the scope
+once to a single `refuseClobber()` (drops the two key literals), merge
+`unchanged` and `landed` into one status check, and index `entries[0]` with a
+cast.
