@@ -674,7 +674,8 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   - at the end of each request that can change the plug-in, before it replies,
     so the tool call's own undo step covers it. Reads (`info`, `params`,
     `slots`) never write: that would add an undo step and mark the Set changed
-    (one `ppal-update-device` call is 1 step)
+    (one `ppal-update-device` call is 1 step, unless it moves a slot's dial: see
+    Automation)
   - (`set`, `write` and `raw` first wait for the state to change, for at most
     250 ms: most plug-ins apply a written value 1–5 ms after the request, but
     Aalto's VST2 takes about 115 ms on Live 13. Saving sooner found nothing new
@@ -847,8 +848,8 @@ together.
   The plug-in's own value is still saved while stopped; the dial shows its old
   value until automation or `map` moves it.
 - **After load**: the restored plug-in state wins. The wrapper doesn't send the
-  dials' values to the plug-in: a dial is only synced by `map`, so a value set
-  later (a write, or the plug-in window) would be overwritten by the dial's
+  dials' values to the plug-in: a dial is only synced by `map` and a `write`, so
+  a value set later in the plug-in window would be overwritten by the dial's
   older one. An automated param catches up when its automation next moves.
 - **`map`** sets the dial to the param's current value, so dial and plug-in
   agree. It leaves the dial alone when the slot already drives that param (it
@@ -880,14 +881,41 @@ together.
   track is duplicated) skips the line with a "try again" detail. Clearing a
   hosted target clears its slot's envelope, and does nothing when no slot drives
   the param. Slots are asked about once per call per wrapper.
-- **Writes**: `ppal-update-device` writes a hosted param to the plug-in, not
-  through the slot's dial, so a slot whose automation moves takes the value
-  back. Native params override their automation instead. After a write lands,
-  update-device reads the slots once and says so in the param's entry when a
-  mapped slot has arrangement automation that isn't overridden, or, while the
-  track plays from Session (where `automation_state` can't be read), when a slot
-  drives it at all. Writing through the dial would override the automation, as
-  `map` avoids doing.
+- **Writes**: `ppal-update-device` writes a hosted param to the plug-in, then
+  moves the dial of every slot that drives it (`moveSlotDials`), so Live
+  overrides the slot's automation as for a native param. A write to the plug-in
+  alone left the dial alone, and the automation took the value back at its next
+  move (a flat envelope sends no moves, so it held).
+  - The plug-in is written first, so the read-back is right at once; the dial
+    then sends the same value through its `speedlim`, which also replaces any
+    automation value the limiter still held.
+  - **A write that moves a dial is two undo steps**: the save, then the dial.
+    Live never merges the blob write with the dial change, whether the dial is
+    set through the API or by a message. So "one `ppal-update-device` call is 1
+    step" (see Saving state) holds only when no dial moves. Undo takes the dial
+    back in the second step. The API is used rather than a message so the move
+    can be checked: the dial's value is read back, and a set that didn't take
+    counts as not moved. The dial is found by name and its name checked before
+    the set.
+  - It happens inside the `write` request, before the wait that ends in the
+    save. So the state saved holds the written value, not one automation put
+    back meanwhile, and the late-state rules are unchanged: a slot's param is
+    still left out of the resend and the nudge.
+  - The entry says `automation overridden` when a dial whose `automation_state`
+    was 1 (a lane or a playing clip's envelope; read before the move, as for
+    native) changed. A dial already holding the value, or with no automation,
+    says nothing. If a dial can't be found or doesn't take the value, the write
+    still stands and the entry says any automation on that slot may take the
+    value back.
+  - A late plug-in can echo the write after the request's wait, while Live is
+    stopped. The echo matches the dial the write just set, which would count as
+    a slot write and be adopted unsaved. So an echo of a value this script put
+    on the dial (`ownDialValue`, kept 10 s) still counts as an edit, and is
+    saved. While Live plays it still counts as a slot write.
+  - A param that shows 2 steps or fewer (a toggle or trigger) is sent twice, by
+    the write and by the dial. A trigger can't be told from a toggle, so its
+    dial still moves.
+  - Only `write` does this; `set` and `raw` (the plug-in host tool) don't.
 - **Reads**: `ppal-read-clip` names an envelope on a mapped slot by the
   plug-in's param, with `id` `t3/d0/h206` and `slot` "Slot 002"; an unmapped
   slot reads as any parameter. `ppal-read-device` adds `slot`, and with values

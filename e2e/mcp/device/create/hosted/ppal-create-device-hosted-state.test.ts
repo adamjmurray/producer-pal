@@ -79,6 +79,32 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
   }
 
   /**
+   * Make a session clip with a note and an envelope.
+   * @param clip - The clip's path
+   * @param length - The clip's length, like "4bar"
+   * @param envelopes - The envelope line to write
+   */
+  async function clipWithEnvelope(
+    clip: string,
+    length: string,
+    envelopes: string,
+  ): Promise<void> {
+    await call("ppal-create-clip", { path: clip, notes: "C3 1|1", length });
+    await call("ppal-update-clip", { path: clip, envelopes });
+  }
+
+  /**
+   * Mark the undo history with a tempo change, then play the clip.
+   * @param clip - The clip's path
+   * @param before - The tempo before the marker
+   */
+  async function markAndPlay(clip: string, before: number): Promise<void> {
+    await tempo(before + 7);
+    await sleep(UNDO_SETTLE_MS);
+    await call("ppal-playback", { action: "play-session-clips", path: clip });
+  }
+
+  /**
    * Wait for Live to close the undo step, undo once, and check that it took
    * back the tempo marker: anything else means the test added an undo step.
    * @param before - The tempo before the marker
@@ -157,27 +183,18 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
       const readFreq = async () =>
         (await hostedParam(deviceId, "Filter 1 Freq")).value;
 
-      await call("ppal-create-clip", {
-        path: clip,
-        notes: "C3 1|1",
-        length: "4bar",
-      });
-      await call("ppal-update-clip", {
-        path: clip,
-        envelopes: `${path}/h${index}: 1|1 0 / 3|1 1 / 5|1 0`,
-      });
+      await clipWithEnvelope(
+        clip,
+        "4bar",
+        `${path}/h${index}: 1|1 0 / 3|1 1 / 5|1 0`,
+      );
 
       const before = await tempo();
 
       await sleep(UNDO_SETTLE_MS);
 
       try {
-        await tempo(before + 7);
-        await sleep(UNDO_SETTLE_MS);
-        await call("ppal-playback", {
-          action: "play-session-clips",
-          path: clip,
-        });
+        await markAndPlay(clip, before);
         await sleep(1000);
 
         const first = await readFreq();
@@ -196,6 +213,78 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
       }
     },
     90_000,
+  );
+
+  // The wrapper moves the slot's dial with the write, so Live overrides the
+  // clip's envelope as it does a native param's, until the clip is relaunched.
+  it.skipIf(!hasVst3("Serum2.vst3"))(
+    "keeps a write over a playing clip's envelope until the clip is relaunched",
+    async () => {
+      const { track, path } = await hostOnNewTrack("Serum 2");
+      const deviceId = (await readDevice(path)).id;
+      const clip = `t${track}/s0`;
+      const { index } = await hostedParam(deviceId, "Env 1 Decay");
+      const readDecay = async () =>
+        (await hostedParam(deviceId, "Env 1 Decay")).value;
+      const undo = () =>
+        call("ppal-live-api", {
+          path: "live_set",
+          operations: [{ type: "call", method: "undo" }],
+        });
+
+      // A ramp over 16 s moves the param about 0.06 a second.
+      await clipWithEnvelope(clip, "8bar", `${path}/h${index}: 1|1 0 / 9|1 1`);
+
+      const before = await tempo();
+
+      await sleep(UNDO_SETTLE_MS);
+
+      try {
+        await markAndPlay(clip, before);
+        await sleep(1500);
+
+        const written = await call<{
+          params?: { id: string; detail?: string }[];
+        }>("ppal-update-device", {
+          path,
+          params: [{ name: "Env 1 Decay", value: "4 s" }],
+        });
+
+        expect(written.params?.[0]?.detail).toContain("automation overridden");
+
+        const held = await readDecay();
+
+        await sleep(1000);
+        expect(Math.abs((await readDecay()) - held)).toBeLessThan(0.001);
+
+        await call("ppal-playback", { action: "stop-all-session-clips" });
+        await call("ppal-playback", {
+          action: "play-session-clips",
+          path: clip,
+        });
+        await sleep(1000);
+
+        const first = await readDecay();
+
+        await sleep(1000);
+        expect(Math.abs((await readDecay()) - first)).toBeGreaterThan(0.01);
+
+        await call("ppal-playback", { action: "stop" });
+        await sleep(UNDO_SETTLE_MS);
+
+        // The write is two steps (the save, then the slot's dial); the third
+        // undo takes back the tempo marker.
+        await undo();
+        await undo();
+        expect(await tempo()).toBe(before + 7);
+        await undo();
+        expect(await tempo()).toBe(before);
+      } finally {
+        await call("ppal-playback", { action: "stop" });
+        await tempo(before);
+      }
+    },
+    120_000,
   );
 
   // The first write to a plug-in finds out whether its state shows a write

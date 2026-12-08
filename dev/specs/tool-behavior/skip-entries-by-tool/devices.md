@@ -59,8 +59,8 @@ Part of [Skip entries, tool by tool](README.md).
   slot's change reaches the plug-in after the call's own write whatever the
   order; a slot that already matches says nothing. Sidechain routing and a
   Simpler's pitch bend ranges are not copied. A copy that overrode arrangement
-  automation adds `copyParamsFrom: arrangement automation overridden` and the
-  params. A target is refused, with nothing written to it, when it is the source
+  automation adds `copyParamsFrom: automation overridden` and the params. A
+  target is refused, with nothing written to it, when it is the source
   (`not copied: this is the source device`), is another type
   (`not copied: the source is Compressor, not EQ Eight`), or the source is gone
   by its turn (`not copied: the source device is gone`). A built-in device's
@@ -169,18 +169,17 @@ Part of [Skip entries, tool by tool](README.md).
   plug-in again. A wrapper with no plug-in loaded takes nothing: every entry is
   `ok: false` with the device's read `detail` as the reason (see read-device
   below). A Max device that isn't a wrapper takes `params` as any device does. A
-  write goes to the plug-in, not the dial of an automation slot that drives the
-  param, so moving automation on the slot takes the value back. A landed entry
-  says so (and carries `value`) when a mapped slot drives that param, the first
-  one that qualifies:
-  `Slot 001 has arrangement automation, which takes the value back when it moves`
-  when the track follows the arrangement and the slot's parameter has automation
-  that isn't overridden, or, while the track plays from Session, where that
-  can't be read,
-  `Slot 001 drives this param: a playing clip's envelope on it takes the value back when it moves`.
-  A slot with no automation, an unmapped param, or slots that can't be read say
-  nothing. The slots are read once, after the write, and only when a param
-  landed.
+  write to a param that automation slots drive also moves each slot's dial, so
+  Live overrides their automation as it does a native param's (until Re-Enable
+  Automation, or a Session clip's relaunch). The entry says
+  `automation overridden — Live ignores it until Re-Enable Automation` (with
+  `value`) when a dial that had automation moved. If a dial didn't move, the
+  write still landed and the entry says
+  `Slot 001 drives this param, but its dial didn't move: any automation on it may take the value back`
+  (`Slots 001, 012 drive this param, but their dials didn't move: …` for
+  several). A param no slot drives, or whose slots have no automation, says
+  nothing. The wrapper does it all in the one `write`, so the call reads no
+  slots.
 - **read-device on a hosted plug-in marks the params a slot drives.** Params
   that one of the wrapper's automation slots drives read with
   `slot: "Slot 002"`, and, with values, `automation` (`active` or `overridden`)

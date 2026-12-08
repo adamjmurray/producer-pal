@@ -923,6 +923,19 @@ function skip(why) {
 function isSlotWrite(index, value) {
   if (playing || Date.now() - stoppedAt < STOP_GRACE_MS) return true;
 
+  // The dial holds what a write just put there, so an echo of it matches. A
+  // plug-in that shows the write late echoes it after the write's wait, and an
+  // edit is saved, which is the only way such a state is saved. Not a slot write.
+  const own = ownDialValue.get(index);
+
+  if (
+    own != null &&
+    Date.now() - own.at < OWN_DIAL_MS &&
+    Math.abs(own.value - Number(value)) < 1e-4
+  ) {
+    return false;
+  }
+
   const dial = this.patcher.getnamed(`slotdial${slotOfIndex.get(index)}`);
 
   return Math.abs(Number(dial?.getvalueof()) - Number(value)) < 1e-4;
@@ -2423,8 +2436,7 @@ function dialHasAutomation(n) {
   return false;
 }
 
-// Generated devices only: the param list is fixed once the device has loaded,
-// so look it up once.
+// The param list is fixed once the device has loaded, so look it up once.
 let paramIndexes = null;
 
 function paramIndexOf(name) {
@@ -2998,6 +3010,8 @@ function writeOne(target, entry) {
       keep();
       kept = true;
 
+      // Before the read, which can throw: a param left moved still overrides.
+      const dials = moveSlotDials(index, found.value);
       const landed = readParam(index);
 
       noteShown(index, original.display, landed.display);
@@ -3007,6 +3021,7 @@ function writeOne(target, entry) {
         ...identity(target),
         value: landed.value,
         display: landed.display,
+        ...dials,
         ...(found.scale ? { scale: found.scale } : {}),
         ...(found.floor ? { floor: true } : {}),
       };
@@ -3018,6 +3033,83 @@ function writeOne(target, entry) {
       error: String(error?.message ?? error),
     };
   }
+}
+
+// A write to a param a slot drives also moves the slot's dial, so Live
+// overrides the slot's automation instead of taking the value back. That is a
+// second undo step after the save. Through the Live API so the move can be read
+// back. A toggle or trigger is sent twice (write, then dial); a trigger can't
+// be told apart, so it still moves. Never throws: {overrode: true} when a dial
+// that had automation moved, {unmoved: [slot, ...]} for dials that didn't.
+function moveSlotDials(index, value) {
+  const unmoved = [];
+  let overrode = false;
+
+  try {
+    for (const n of slotsDriving(index)) {
+      try {
+        const dial = dialApi(n);
+        const lane = Number(dial.get("automation_state")) === 1;
+
+        // Live ignores a write of the value a param holds: nothing to override.
+        if (Math.abs(Number(dial.get("value")) - value) < 1e-6) {
+          ownDialValue.set(index, { value, at: Date.now() });
+          continue;
+        }
+
+        dial.set("value", value);
+        // A set that fails doesn't throw.
+        if (Math.abs(Number(dial.get("value")) - value) >= 1e-4) {
+          unmoved.push(Number(n));
+          continue;
+        }
+
+        // A late plug-in's echo of this value is an edit, not a slot write.
+        ownDialValue.set(index, { value, at: Date.now() });
+        if (lane) overrode = true;
+      } catch {
+        unmoved.push(Number(n));
+      }
+    }
+  } catch {
+    // The slots can't be read: none is known to drive the param.
+  }
+
+  return {
+    ...(overrode ? { overrode } : {}),
+    ...(unmoved.length > 0 ? { unmoved } : {}),
+  };
+}
+
+// param index -> {value, at}: what a write last put on a slot's dial.
+const ownDialValue = new Map();
+// A late plug-in can echo a write this long after it.
+const OWN_DIAL_MS = 10000;
+
+function slotsDriving(index) {
+  const map = readSlots();
+
+  return sortedSlots(map).filter((n) => Number(map[n].index) === index);
+}
+
+// The Live parameter of a slot's dial, found by name and checked, since the
+// cached list can be stale: a wrong index could hit "Device On".
+function dialApi(n) {
+  const name = dialName(n);
+
+  for (const fresh of [false, true]) {
+    if (fresh) paramIndexes = null;
+
+    const at = paramIndexOf(name);
+
+    if (at == null) continue;
+
+    const api = new LiveAPI(`this_device parameters ${at}`);
+
+    if (String(api.id) !== "0" && String(api.get("name")) === name) return api;
+  }
+
+  throw new Error(`no parameter ${name}`);
 }
 
 const UNREADABLE = "the plug-in gave no value for this param, so it wasn't moved";

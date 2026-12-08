@@ -36,7 +36,8 @@ import {
   parseHostedParamId,
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
 import { type SettledParams } from "./simpler-pitch-bend.ts";
-import { slotAutomationDetails } from "./hosted-slot-automation.ts";
+import { AUTOMATION_OVERRIDDEN } from "#src/tools/shared/arrangement/tracks/automation-override.ts";
+import { slotName } from "#src/tools/shared/device/helpers/params/hosted-automation-slots.ts";
 import { isDeviceClass } from "#src/tools/shared/device/is-device-class.ts";
 import {
   joinDetails,
@@ -85,6 +86,10 @@ type WrapperResult =
       scale?: number;
       /** "-inf" landed on the lowest number the param shows, not on "-inf" */
       floor?: boolean;
+      /** A slot's dial with automation moved, so Live ignores the automation */
+      overrode?: true;
+      /** The slots that drive the param whose dial didn't move */
+      unmoved?: number[];
     }
   | {
       ok: false;
@@ -294,19 +299,8 @@ function readReply(
 
   const state = unsavedPluginState(reply);
   const unsaved = state == null ? undefined : `set, but ${state}`;
-  // After the write, so a slot's automation is seen as it stands then.
-  const automation = slotAutomationDetails(
-    target,
-    results.flatMap((result) =>
-      "ok" in result && result.ok ? [result.index] : [],
-    ),
-  );
   const outcomes = sent.map((item, i) =>
-    outcomeFor(target, item, results[i] as WrapperResult, {
-      sent,
-      unsaved,
-      automation,
-    }),
+    outcomeFor(target, item, results[i] as WrapperResult, { sent, unsaved }),
   );
 
   for (const [i, item] of sent.entries()) {
@@ -344,8 +338,6 @@ function spelled(item: SentEntry | undefined): string {
  * @param write.sent - Every entry sent, to name the one that replaces this one
  * @param write.unsaved - What a param that was set says when the wrapper
  *   didn't save the plug-in's state
- * @param write.automation - What a param that was set says of the slot
- *   automation that may take its value back, by the plug-in's number
  * @returns The entry's outcome
  */
 function outcomeFor(
@@ -355,10 +347,9 @@ function outcomeFor(
   write: {
     sent: SentEntry[];
     unsaved: string | undefined;
-    automation: Map<number, string>;
   },
 ): ParamOutcome {
-  const { sent, unsaved, automation } = write;
+  const { sent, unsaved } = write;
 
   if ("superseded" in result) {
     return supersededParam(
@@ -369,12 +360,38 @@ function outcomeFor(
   }
 
   if (result.ok) {
-    return landed(entry, result, [unsaved, automation.get(result.index)]);
+    return landed(entry, result, [unsaved, slotDetail(result)]);
   }
 
   const reason = failureReason(target, result);
 
   return byId ? skippedParamById(key, reason) : skippedParam(key, reason);
+}
+
+/**
+ * What a write to a param a slot drives says of the slot's automation: that the
+ * write overrode it, as a native param's does, or that the slot's dial didn't
+ * move, so its automation may take the value back.
+ * @param result - What the wrapper answered for a param that was set
+ * @param result.overrode - Whether a dial with automation moved
+ * @param result.unmoved - The slots whose dial didn't move
+ * @returns The detail, if there is one
+ */
+function slotDetail(result: {
+  overrode?: true;
+  unmoved?: number[];
+}): string | undefined {
+  const { unmoved = [] } = result;
+  const [first] = unmoved;
+
+  return joinDetails([
+    result.overrode ? AUTOMATION_OVERRIDDEN : undefined,
+    first == null
+      ? undefined
+      : unmoved.length === 1
+        ? `${slotName(first)} drives this param, but its dial didn't move: any automation on it may take the value back`
+        : `Slots ${unmoved.map((n) => slotName(n).slice(5)).join(", ")} drive this param, but their dials didn't move: any automation on them may take the value back`,
+  ]);
 }
 
 /**

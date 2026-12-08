@@ -5,7 +5,7 @@
 
 // What a copy asks the wrapper bus: the target's slots once, from the copy's
 // own check; nothing more when the copy is refused or the target isn't a
-// wrapper. The write that follows reads them once more, for slot automation.
+// wrapper. The write that follows reads none: the wrapper moves the dials.
 
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearMockRegistry } from "#src/test/mocks/mock-registry.ts";
@@ -42,26 +42,26 @@ describe("updateDevice hosted plug-in, what a copy asks the wrapper", () => {
     registerCopyDevice("101", WRAPPER);
   });
 
-  it("reads the target's slots for the copy and for the write, and the source's once", async () => {
+  it("reads the target's slots for the copy only, and the source's once", async () => {
     const heard = installWrapper(serum({ "102": registerTarget() }));
 
     await update({ id: "102", copyParamsFrom: "101", params: MIX_90 });
 
-    expect(count(heard, "slots", "102")).toBe(2);
+    expect(count(heard, "slots", "102")).toBe(1);
     expect(count(heard, "slots", "101")).toBe(1);
   });
 
-  it("reads slots only for the write when the source is the target", async () => {
+  it("reads no slots when the source is the target", async () => {
     const heard = installWrapper(serum({ "102": registerTarget() }));
 
     await update({ id: "102", copyParamsFrom: "102", params: MIX_90 }).catch(
       () => undefined,
     );
 
-    expect(count(heard, "slots")).toBe(1);
+    expect(count(heard, "slots")).toBe(0);
   });
 
-  it("reads slots only for the write when the types differ", async () => {
+  it("reads no slots when the types differ", async () => {
     registerCopyDevice("103", {
       slot: 2,
       className: "Compressor2Device",
@@ -74,7 +74,7 @@ describe("updateDevice hosted plug-in, what a copy asks the wrapper", () => {
       () => undefined,
     );
 
-    expect(count(heard, "slots")).toBe(1);
+    expect(count(heard, "slots")).toBe(0);
   });
 
   it("asks a Max device that isn't a wrapper only what it did before", async () => {

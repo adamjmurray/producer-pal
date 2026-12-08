@@ -5,7 +5,7 @@
 
 /** What an entry says when a write overrode a parameter's arrangement lane. */
 export const OVERRIDDEN =
-  "arrangement automation overridden — Live ignores it until Re-Enable Automation";
+  "automation overridden — Live ignores it until Re-Enable Automation";
 
 /**
  * Writes that override nothing, as `[case, automation_state, whether the write

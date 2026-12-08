@@ -168,7 +168,11 @@ interface Reply {
 }
 
 /** A wrapper over a plug-in that follows its param as the model says */
-export function setup(model: Model, real = false) {
+export function setup(
+  model: Model,
+  real = false,
+  globals: Record<string, unknown> = {},
+) {
   const time = { now: START };
   const clock = (): number => time.now;
   const plugin = new Plugin(clock, model);
@@ -186,7 +190,7 @@ export function setup(model: Model, real = false) {
       }
     },
     undefined,
-    { clockNow: clock },
+    { clockNow: clock, ...globals },
   );
 
   held.rig = rig;
