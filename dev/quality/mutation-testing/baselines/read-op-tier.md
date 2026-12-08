@@ -79,9 +79,11 @@ Equivalents:
 - **`only == null`** in `loneUnwrapped`: type narrowing; the length check
   already ruled out an empty list.
 - **`normalizeForContainment`**: `toLowerCase`/`toUpperCase` (both sides fold
-  the same way); the marker regex's `\s+` vs `\s` (the whitespace collapse and
-  final trim erase the difference); and the first `.trim()` (only changes how a
-  line with a doubled marker such as `- - x` reads, never ordinary lines).
+  the same way for ordinary text; a character like "ß", which upper-cases to
+  "SS", would tell them apart); the marker regex's `\s+` vs `\s` (the whitespace
+  collapse and final trim erase the difference); and the first `.trim()` (only
+  changes how a line with a doubled marker such as `- - x` reads, never ordinary
+  lines).
 
 Ways to reach the floor, each a source change to confirm first: pass the scope
 once to a single `refuseClobber()` (drops the two key literals), merge
@@ -127,25 +129,28 @@ what is left cannot be killed from outside:
 - **A target's spelled path in a capture** (`capturePlace`, 9 mutants): a
   capture always has one target, so a skip throws and the path never reaches an
   entry.
-- **Capture short-cuts** (`check-create-scene-call.ts` capture branch,
-  `createSceneLists`'s capture early return, the no-properties early return in
-  `writeCapturedScene`, 9 mutants): the code they skip does the same work for a
-  capture, or nothing.
-- **Nouns passed to `pairLabels` / `PairLabels`** (`"scene"`, 4 mutants): the
-  noun only shows in a warning a length check refuses first.
+- **Capture short-cuts** (7): the capture branch in `checkCreateSceneCall` (2),
+  `createSceneLists`'s capture early return (3), and the no-properties early
+  return in `writeCapturedScene` (2). The code they skip does the same work for
+  a capture, or nothing.
+- **Nouns passed to `pairLabels`** (`"scene"`, 4 mutants, in `parseSceneCall`,
+  `parseCreateSceneCall` and `checkCreateSceneCall`): the noun only shows in a
+  warning a length check refuses first.
 - **Settle** (`settle-created-scenes.ts`, 3): an entry that was not written
   never has an id, and the `delete scene.created` branch needs a plan that
   changes between the write and the settle.
 - **Write-time fallbacks** (`insertScene`'s `padCount > 0` re-read, the
   `ids.length === 0` and `cause` branches, 4): the pipeline derives the "changed
   nothing" verdict and rebuilds the error itself.
-- **`sceneToUpdateAtPath`** (1) and the read path's `slotValidated` and return
-  track `notation` (3): objects are cached per request, so the extra validation
-  is invisible, and the return-track mock does not hand back notes.
-- Singles: `Math.max(-1, ...)` in `validateSceneIndexCap`, the
+- **`sceneToUpdateAtPath`** (1): a found id ignores the reason it is given.
+- **The read path** (3): the `slotValidated` flag and the return track
+  `notation`; objects are cached per request, so the extra validation is
+  invisible, and the return-track mock does not hand back notes.
+- **Singles** (3): `Math.max(-1, ...)` in `validateSceneIndexCap`, the
   `"time signature"` phrase for a disabled signature (nothing can throw after
-  it), a `parseInt("")` vs `parseInt("Stryker...")` (both `NaN`), the `"scene"`
-  noun in `parseSceneCall`.
+  it), and `parseInt("")` vs `parseInt("Stryker...")` (both `NaN`).
+
+That is 34 in all (9 + 7 + 4 + 3 + 4 + 1 + 3 + 3).
 
 New tests: exact messages for the list and target refusals, what already landed
 before a later property threw (scene and capture), the padding and fallback
