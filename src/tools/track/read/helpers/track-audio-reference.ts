@@ -10,6 +10,7 @@ import {
   barsHeard,
   unheard,
   findListenerReading,
+  isCeiling,
   LISTENER_BANDS,
   type ListenerBand,
   parseBarRange,
@@ -78,7 +79,7 @@ export function compareToReference(
   const lines = [
     `vs reference ${reference} ${heard}: rms ${mine.rms} vs ${ref.rms}, peak ${mine.peak} vs ${ref.peak}, crest ${mine.crest} vs ${ref.crest}.`,
   ];
-  const flagged = differingBands(mine.absBands, ref.absBands);
+  const flagged = differingBands(mine, ref);
 
   if (flagged.length === 0) {
     lines.push(
@@ -90,11 +91,12 @@ export function compareToReference(
 
   const parts = contributors(range, [mixId, refTrack.id]);
 
-  for (const [band, diff] of flagged) {
+  for (const [band, diff, atLeast] of flagged) {
     const sign = diff > 0 ? "+" : "";
+    const more = atLeast ? " (or more)" : "";
 
     lines.push(
-      `${BAND_RANGES[band]}: ${sign}${diff} dB vs reference (level-matched). ${shares(parts, band)}`,
+      `${BAND_RANGES[band]}: ${sign}${diff} dB${more} vs reference (level-matched). ${shares(parts, band)}`,
     );
   }
 
@@ -104,18 +106,36 @@ export function compareToReference(
 // Bands that differ after level-matching. Matching by the median band shift
 // leaves the one band that's off standing out; matching by total level lets a
 // loud band drag every other one with it.
+//
+// A ceiling's true level is that or quieter. A band that is a ceiling on both
+// sides is left out: the gap is mostly leakage. With one ceiling, a gap away
+// from it can only be bigger (`atLeast`); a gap toward it can't be trusted.
 function differingBands(
-  mine: Record<ListenerBand, number>,
-  ref: Record<ListenerBand, number>,
-): [band: ListenerBand, diff: number][] {
-  const shifts = LISTENER_BANDS.map((band) => mine[band] - ref[band]);
+  mine: AudioMetrics,
+  ref: AudioMetrics,
+): [band: ListenerBand, diff: number, atLeast: boolean][] {
+  const shifts = LISTENER_BANDS.map(
+    (band) => mine.absBands[band] - ref.absBands[band],
+  );
   const sorted = shifts.toSorted((x, y) => x - y);
   const median = sorted[Math.floor(sorted.length / 2)] as number;
+  const out: [ListenerBand, number, boolean][] = [];
 
-  return LISTENER_BANDS.map((band, i): [ListenerBand, number] => [
-    band,
-    Math.round(((shifts[i] as number) - median) * 10) / 10,
-  ]).filter(([, diff]) => Math.abs(diff) >= BAND_LIMIT_DB);
+  for (const [i, band] of LISTENER_BANDS.entries()) {
+    const diff = Math.round(((shifts[i] as number) - median) * 10) / 10;
+    const mineCeiling = isCeiling(mine, band);
+    const refCeiling = isCeiling(ref, band);
+    const trusted =
+      !(mineCeiling && refCeiling) &&
+      !(mineCeiling && diff > 0) &&
+      !(refCeiling && diff < 0);
+
+    if (Math.abs(diff) >= BAND_LIMIT_DB && trusted) {
+      out.push([band, diff, mineCeiling || refCeiling]);
+    }
+  }
+
+  return out;
 }
 
 function shares(parts: Contributor[], band: ListenerBand): string {

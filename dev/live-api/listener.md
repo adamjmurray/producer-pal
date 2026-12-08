@@ -67,7 +67,9 @@ is refused, and nothing is read.
 - `audioReference` compares the track (normally the main track) with a reference
   track's listener, such as a muted track holding a reference song. It names
   each band that differs by 1.5 dB or more and the tracks behind most of it.
-  With `audioCompare` too, both are added.
+  With `audioCompare` too, both are added. A band that is a ceiling on both
+  sides is left out, since its gap is mostly leakage. With one ceiling, a gap
+  away from it reads "(or more)", and a gap toward it is left out.
 
 ### Level-matching
 

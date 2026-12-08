@@ -170,6 +170,54 @@ describe("readOneTrack include audio with audioReference", () => {
     );
   });
 
+  // A band 25+ dB under a reading's loudest is a ceiling: that level or quieter.
+  it.each([
+    [
+      "a gap away from a ceiling, as a minimum",
+      { air: -60 },
+      { air: -36 },
+      ["6-20 kHz: -24 dB (or more) vs reference (level-matched). No other"],
+    ],
+    [
+      "a gap away from the reference's ceiling",
+      { air: -36 },
+      { air: -60 },
+      ["6-20 kHz: +24 dB (or more) vs reference (level-matched). No other"],
+    ],
+    [
+      "nothing for a band that is a ceiling on both sides",
+      { air: -60 },
+      { air: -52 },
+      ["Bands vs reference (level-matched): no band differs"],
+    ],
+    // The mix's bass peak makes its air a ceiling, louder than the reference's.
+    [
+      "nothing for a gap toward a ceiling",
+      { bass: 0, air: -36 },
+      { air: -45 },
+      ["60-250 Hz: +24 dB vs reference (level-matched). No other"],
+    ],
+  ])("reports %s", (_, mix, ref, starts) => {
+    setupListenerTracks([
+      {
+        path: MAIN,
+        id: "main",
+        listener: listenerOf({ absBands: { ...BANDS, ...mix } }),
+      },
+      {
+        path: REF,
+        id: "ref",
+        listener: listenerOf({ absBands: { ...BANDS, ...ref } }),
+      },
+    ]);
+
+    const lines = compare().slice(1);
+
+    expect(
+      lines.map((line, i) => line.slice(0, starts[i]?.length)),
+    ).toStrictEqual(starts);
+  });
+
   it("signs a band that is quieter than the reference", () => {
     setupListenerTracks([
       { path: MAIN, id: "main", listener: listenerOf() },

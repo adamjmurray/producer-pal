@@ -61,6 +61,22 @@ export type ListenerReply = Omit<ListenerReading, "metrics"> &
 /** A bar range, 1-based and inclusive. */
 export type BarRange = [from: number, to: number];
 
+// A band this far below the loudest picks up its neighbours' audio and reads
+// high, so its level is only a ceiling.
+const CEILING_BELOW_DB = 25;
+
+/**
+ * Whether a band's level is only a ceiling: its true level is that or quieter.
+ * @param m - A reading's numbers
+ * @param band - The band
+ * @returns True for a band 25+ dB below the loudest
+ */
+export function isCeiling(m: AudioMetrics, band: ListenerBand): boolean {
+  const loudest = Math.max(...LISTENER_BANDS.map((b) => m.absBands[b]));
+
+  return m.absBands[band] <= loudest - CEILING_BELOW_DB;
+}
+
 /**
  * The first listener among the devices, with its reading of the range. Users
  * can rename a device, so it asks every Max audio effect: the others don't

@@ -10,6 +10,7 @@ import {
   barsHeard,
   unheard,
   findListenerReading,
+  isCeiling,
   LISTENER_BANDS,
   type ListenerBand,
   type ListenerReading,
@@ -243,19 +244,12 @@ function sideMidDb(db: SideMid): number | null {
   return db === "silent" ? null : db;
 }
 
-// A band this far below the loudest picks up its neighbours' audio and reads
-// high, so it shows as a ceiling: "≤-52" means -52 dB or quieter.
-const LEAKY_BELOW_DB = 25;
-
 function bandLevel(
   m: AudioMetrics,
   band: ListenerBand,
   levels: Record<ListenerBand, number>,
 ): string {
-  const loudest = Math.max(...LISTENER_BANDS.map((b) => m.absBands[b]));
   const level = Math.round(levels[band]);
 
-  return m.absBands[band] <= loudest - LEAKY_BELOW_DB
-    ? `≤${level}`
-    : `${level}`;
+  return isCeiling(m, band) ? `≤${level}` : `${level}`;
 }
