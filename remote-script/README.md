@@ -287,7 +287,7 @@ request, so the time it sat waiting for a busy Live has already counted.
 - `undo.py`: Live's undo history: closing the pending step, undo and redo
 - `gen_ui_routes.py`, `watches.py`, `ui_widgets.py`: the generative UI (see
   below)
-- `preset_guard.py`: refusing a loaded preset that holds the Producer Pal device
+- `preset_guard.py`: deleting the Producer Pal device from a loaded preset
 - `version.py`: the release the script was built from
 
 ## Hot reload

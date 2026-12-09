@@ -442,16 +442,24 @@ Part of [Skip entries, tool by tool](README.md).
   Rack too. A device with no known class (plug-ins, Max devices), or a file that
   can't be read, isn't checked. update-device takes any file, as it does any
   preset.
-- **A preset that holds the Producer Pal device is refused after Live loads
-  it.** The remote script looks through what `/load` or `/hotswap` loaded
-  (chains, return chains, drum pads) and deletes what holds it, by device name
-  (a renamed Producer Pal isn't caught). `/load`: 409 "nothing was loaded", so
-  create-device's entry is `{path, ok: false, detail}`. `/hotswap`: Live had
-  already replaced the device, so the script deletes the new one and the slot is
-  left empty. The swap and the delete share the call's undo step, so the 409
-  says undoing the call brings the old device back, along with the rest of the
-  call. update-device's entry names the target by `path` (the old id is gone)
-  with `preset not loaded: <why>; already changed: the device was replaced`, and
+- **A preset that holds the Producer Pal device loads without it.** The remote
+  script looks through what `/load` or `/hotswap` loaded (chains, return chains,
+  drum pads) and deletes each Producer Pal inside, by device name (a renamed
+  Producer Pal isn't caught). The rest of the preset stays, and a chain that
+  held nothing else is left empty. The target's entry is a normal one, and its
+  `detail` says
+  `Producer Pal was removed from the preset, since a Set can only have one`.
+  update-device goes on to write the rest of the target. The load and the delete
+  share the call's undo step.
+- **A preset that is the Producer Pal device, or one it can't be deleted from,
+  is refused after Live loads it**, and the script deletes the whole device.
+  `/load`: 409 "nothing was loaded", so create-device's entry is
+  `{path, ok: false, detail}`. `/hotswap`: Live had already replaced the device,
+  so the slot is left empty. The swap and the delete share the call's undo step,
+  so the 409 says undoing the call brings the old device back, along with the
+  rest of the call. update-device's entry names the target by `path` (the old id
+  is gone) with
+  `preset not loaded: <why>; already changed: the device was replaced`, and
   nothing else is written to that target. Later targets still load at their
   current path. If the delete fails, the 409 says where the device is instead
   (no undo hint: that undo would remove a Producer Pal, so it is refused). Only

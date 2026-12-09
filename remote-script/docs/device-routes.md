@@ -12,7 +12,9 @@ button does. Takes `type` and `name` or `path` as `/load` does, plus:
 | `device_path` | required | The device's Live path, e.g. `live_set tracks 0 devices 1 chains 0 devices 0`             |
 | `device_name` | —        | The device's current name; a 409 if it's changed, since devices can shift while it queues |
 
-Returns the device's name afterwards and whether Live `replaced` it.
+Returns the device's name afterwards and whether Live `replaced` it. A preset
+holding Producer Pal loads without it, as
+[`/load` does](list-and-load-routes.md).
 
 - **A preset for the same device keeps it**: same object, parameters and
   automation. Anything else (another device, a rack, a plug-in) puts a new

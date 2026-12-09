@@ -14,8 +14,8 @@ from .envelopes import ROUTES as _ENVELOPE_ROUTES
 from .errors import RouteError
 from .params import parse_index
 from .preset_guard import (
-    refuse_hotswapped_producer_pal,
-    refuse_loaded_producer_pal,
+    remove_hotswapped_producer_pal,
+    remove_loaded_producer_pal,
 )
 from .producer_pal_device import (
     holds_producer_pal,
@@ -136,12 +136,15 @@ def load(bridge, params):
 
     before = list(track.devices)
     try:
-        _load_onto(bridge, item, track, before, created, is_pal_item)
-        return {
+        removed = _load_onto(bridge, item, track, before, created, is_pal_item)
+        reply = {
             "loaded": {"name": item.name, "path": path, "kind": kind},
             "track": {"index": list(song.tracks).index(track), "name": track.name},
             "devices": [device.name for device in track.devices],
         }
+        if removed:
+            reply["removed_producer_pal"] = True
+        return reply
     except RouteError:
         raise
     except Exception as err:
@@ -151,6 +154,7 @@ def load(bridge, params):
 
 
 def _load_onto(bridge, item, track, before, created, is_pal_item):
+    """Load `item` onto `track`. True when Producer Pal was deleted from it."""
     song = bridge.song
     # load_item loads into whatever track is selected, so select it first.
     song.view.selected_track = track
@@ -159,9 +163,10 @@ def _load_onto(bridge, item, track, before, created, is_pal_item):
     # target device instead of adding one.
     live_browser.hotswap_target = None
     live_browser.load_item(item)
-    # Producer Pal itself loads when the Set has none; a preset holding it never.
-    if not is_pal_item:
-        refuse_loaded_producer_pal(song, track, before, created)
+    # Producer Pal itself loads when the Set has none; a preset never keeps it.
+    return not is_pal_item and remove_loaded_producer_pal(
+        song, track, before, created
+    )
 
 
 def _fail_after_creating_track(song, track, before, item_name, err):
@@ -222,7 +227,7 @@ def hotswap_device(bridge, params):
             409, "the device there is now %r, not %r" % (device.name, expected)
         )
 
-    # The check after the load deletes whatever holds Producer Pal.
+    # After the load, any Producer Pal inside the device is deleted.
     if holds_producer_pal(device):
         raise RouteError(
             409,
@@ -241,7 +246,7 @@ def hotswap_device(bridge, params):
     before_name = device.name
     try:
         after = hotswap.hotswap(bridge.app.browser, item, device, device_path, song)
-        refuse_hotswapped_producer_pal(song, device_path)
+        removed = remove_hotswapped_producer_pal(song, device_path)
     except hotswap.DevicePathError as err:
         # Live has already swapped it; only reading the slot back failed.
         raise RouteError(
@@ -269,10 +274,13 @@ def hotswap_device(bridge, params):
             % (item.name, before_name),
         )
 
-    return {
+    reply = {
         "loaded": {"name": item.name, "path": path, "kind": kind},
         "device": {"name": after.name, "replaced": replaced},
     }
+    if removed:
+        reply["removed_producer_pal"] = True
+    return reply
 
 
 def replace_producer_pal(bridge, params):

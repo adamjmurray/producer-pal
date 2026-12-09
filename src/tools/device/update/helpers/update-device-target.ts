@@ -3,6 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { PRODUCER_PAL_REMOVED } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { nestedRackHintForPath } from "#src/tools/shared/device/helpers/path/nested-rack-hint.ts";
 import { type ChainMixerReport } from "./chain/chain-mixer-report.ts";
 import { type CopiedParams } from "./params/copy-device-params.ts";
@@ -184,11 +185,19 @@ function notePresetOutcome(
 
   if ("error" in outcome) {
     refuseTargetWork(notes, ["preset"], `preset not loaded: ${outcome.error}`);
-  } else if (outcome.replaced) {
+
+    return;
+  }
+
+  if (outcome.replaced) {
     noteTarget(
       notes,
       "the preset replaced the device with a new one (new id); any automation on the old device is gone",
     );
+  }
+
+  if (outcome.removedProducerPal === true) {
+    noteTarget(notes, PRODUCER_PAL_REMOVED);
   }
 }
 

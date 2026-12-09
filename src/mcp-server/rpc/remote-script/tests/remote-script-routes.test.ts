@@ -347,6 +347,19 @@ describe("remoteScript.hotswap", () => {
     ).toHaveProperty("result.replaced", true);
   });
 
+  it.each([REMOTE_SCRIPT_ROUTES.load, REMOTE_SCRIPT_ROUTES.hotswap])(
+    "%s says when Producer Pal was removed from the preset",
+    async (route) => {
+      await answerWith({
+        body: { device: { replaced: true }, removed_producer_pal: true },
+      });
+
+      expect(
+        await dispatchNodeRoute(route, { ...LOAD_ARGS, ...HOTSWAP_ARGS }),
+      ).toHaveProperty("result.removedProducerPal", true);
+    },
+  );
+
   it("hands back why a load failed", async () => {
     await answerWith({ status: 409, body: { error: "kinds differ" } });
 

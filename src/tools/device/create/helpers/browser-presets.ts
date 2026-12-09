@@ -65,7 +65,7 @@ const HOTSWAP_UNFINISHED =
  * `unfinished` one where Live may still change it.
  */
 export type PresetHotswap =
-  | { replaced: boolean; device: LiveAPI }
+  | { replaced: boolean; device: LiveAPI; removedProducerPal?: true }
   | { error: string; changed?: true; unfinished?: true };
 
 /**
@@ -303,5 +303,9 @@ export async function hotswapPreset(
     };
   }
 
-  return { replaced: result.replaced, device: LiveAPI.from(devicePath) };
+  return {
+    replaced: result.replaced,
+    device: LiveAPI.from(devicePath),
+    ...(result.removedProducerPal === true && { removedProducerPal: true }),
+  };
 }

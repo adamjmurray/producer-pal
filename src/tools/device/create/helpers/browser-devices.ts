@@ -19,6 +19,7 @@ import {
   type BrowserItem,
   type BrowserItemLoad,
   type BrowserItemResolution,
+  PRODUCER_PAL_REMOVED,
   REMOTE_SCRIPT_EXPIRY_MARGIN_MS,
   REMOTE_SCRIPT_ROUTES,
 } from "#src/tools/device/create/helpers/remote-script-contract.ts";
@@ -251,7 +252,12 @@ async function loadAndMove(
   const created = await withTempTrack(
     deviceName,
     async (track) => {
-      const device = await loadOnto(track, item, deviceName, options);
+      const { device, removedProducerPal } = await loadOnto(
+        track,
+        item,
+        deviceName,
+        options,
+      );
 
       moveIntoPlace(device, target, deviceName, path);
 
@@ -264,6 +270,10 @@ async function loadAndMove(
         },
         written: writtenContainer(target),
       };
+
+      if (removedProducerPal) {
+        appendDetail(placed.entry, PRODUCER_PAL_REMOVED);
+      }
 
       await options.onPlaced?.(placed);
 
@@ -430,7 +440,7 @@ function restoreSelection(selectedTrackId: string): void {
  * @param item - What to load
  * @param deviceName - The device as the call named it
  * @param timing - The request's time limits
- * @returns The loaded device
+ * @returns The loaded device, and whether Producer Pal was deleted from it
  * @throws Error when making the track used up the time; nothing was loaded
  */
 async function loadOnto(
@@ -438,7 +448,7 @@ async function loadOnto(
   item: BrowserItem,
   deviceName: string,
   timing: RequestTiming,
-): Promise<LiveAPI> {
+): Promise<{ device: LiveAPI; removedProducerPal: boolean }> {
   const before = new Set(track.getChildIds("devices"));
   // The remote script finds the track by this name, not the index: tracks can
   // shift before it runs, and a late load must not land on a user's track.
@@ -478,7 +488,12 @@ async function loadOnto(
     throw new Error(`could not load "${deviceName}": it never arrived`);
   }
 
-  return LiveAPI.from(loadedId() as string);
+  return {
+    device: LiveAPI.from(loadedId() as string),
+    removedProducerPal:
+      response.result?.available === true &&
+      response.result.removedProducerPal === true,
+  };
 }
 
 /**

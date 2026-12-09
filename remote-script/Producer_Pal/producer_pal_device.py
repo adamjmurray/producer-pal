@@ -33,6 +33,18 @@ def holds_producer_pal(device):
     return any(holds_producer_pal(inner) for inner in _inner_devices(device))
 
 
+def nested_producer_pals(device):
+    """(chain, device) for each Producer Pal inside `device`, at any depth."""
+    found = []
+    for chain in _inner_chains(device):
+        for inner in chain.devices:
+            if is_producer_pal(inner.name):
+                found.append((chain, inner))
+            else:
+                found += nested_producer_pals(inner)
+    return found
+
+
 def top_level_producer_pals(song):
     """A FoundDevice for each Producer Pal device that sits directly on a track,
     return track or the main track.
@@ -72,10 +84,14 @@ def count_producer_pal(song):
 
 
 def _inner_devices(device):
+    return [inner for chain in _inner_chains(device) for inner in chain.devices]
+
+
+def _inner_chains(device):
     chains = members(device, "chains") + members(device, "return_chains")
     for pad in members(device, "drum_pads"):
         chains += members(pad, "chains")
-    return [inner for chain in chains for inner in chain.devices]
+    return chains
 
 
 def members(obj, name):

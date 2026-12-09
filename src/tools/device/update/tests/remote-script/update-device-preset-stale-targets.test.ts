@@ -297,6 +297,57 @@ describe("updateDevice - targets a later target's preset replaces", () => {
   });
 });
 
+describe("updateDevice - a preset that held Producer Pal", () => {
+  const NOTE =
+    "Producer Pal was removed from the preset, since a Set can only have one";
+
+  /**
+   * Answer the remote script: the preset loads, with Producer Pal deleted
+   * from it.
+   * @param replaced - Whether Live put a new device in the slot
+   */
+  function answerRemoved(replaced: boolean): void {
+    vi.mocked(requestNode).mockImplementation(async (route) =>
+      route === REMOTE_SCRIPT_ROUTES.resolvePreset
+        ? { success: true, result: { available: true, item: PRESET } }
+        : {
+            success: true,
+            result: { available: true, replaced, removedProducerPal: true },
+          },
+    );
+  }
+
+  it("says so on the entry, and writes the rest of the target", async () => {
+    const reverb = registerMockObject("reverb", {
+      path: RACK_PATH,
+      type: "Device",
+      properties: { class_display_name: "Reverb", type: 2, name: "Reverb" },
+    });
+
+    answerRemoved(false);
+
+    expect(
+      await updateDevice({ id: "reverb", preset: "Pad", name: "Hall" }),
+    ).toStrictEqual({ id: "reverb", path: "t3/d0", detail: NOTE });
+    expect(reverb.set).toHaveBeenCalledWith("name", "Hall");
+  });
+
+  it("says so after saying the device was replaced", async () => {
+    registerMockObject("reverb", {
+      path: RACK_PATH,
+      type: "Device",
+      properties: { class_display_name: "Reverb", type: 2, name: "Reverb" },
+    });
+    answerRemoved(true);
+
+    expect(await updateDevice({ id: "reverb", preset: "Pad" })).toStrictEqual({
+      id: "reverb",
+      path: "t3/d0",
+      detail: `the preset replaced the device with a new one (new id); any automation on the old device is gone; ${NOTE}`,
+    });
+  });
+});
+
 describe("updateDevice - after a refused preset removed a device", () => {
   const SLOT = String(livePath.track(3).device(0));
   const NEXT_SLOT = String(livePath.track(3).device(1));
