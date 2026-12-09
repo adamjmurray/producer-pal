@@ -3,7 +3,11 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { isPanelBox, panelBoxes, panelLines } from "./plugin-host-panel.ts";
+import {
+  isPanelBox,
+  panelBoxes,
+  panelLines,
+} from "./panel/plugin-host-panel.ts";
 import {
   FLOAT_RANGE,
   type Json,

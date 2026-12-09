@@ -201,17 +201,54 @@ describe("wrapper map mode", () => {
     expect(rig.run("armed")).toBe(1);
   });
 
-  it("unmaps the armed slot on a second click", () => {
+  it("disarms on a second click, and keeps the mapping", () => {
     const rig = mapping();
 
     rig.run("knobclick(3)");
-    expect(rig.saved).toHaveLength(0);
     rig.run("knobclick(3)");
 
-    expect(rig.saved).toStrictEqual([{}]);
+    expect(rig.saved).toHaveLength(0);
     expect(rig.run("armed")).toBeNull();
     expect(rig.hidden.knobarm3).toBe(true);
-    expect(sentTo(rig, "knobname3").at(-1)).toStrictEqual(["set", "—"]);
+    expect(rig.hidden.knobunmap3).toBe(true);
+  });
+
+  it("shows the unmap button on an armed, mapped knob only", () => {
+    const rig = mapping();
+
+    rig.run("knobclick(1)");
+    expect(rig.hidden.knobunmap1).toBe(true);
+
+    rig.run("knobclick(3)");
+    expect(rig.hidden.knobunmap3).toBe(false);
+    expect(rig.hidden.knobunmapx3).toBe(false);
+  });
+
+  it("unmaps the armed slot from its unmap button, and keeps it armed", () => {
+    const rig = mapping();
+
+    rig.run("knobclick(3)");
+    rig.run("knobunmap(3)");
+
+    expect(rig.saved).toStrictEqual([{}]);
+    expect(rig.run("armed")).toBe(3);
+    expect(rig.hidden.knobunmap3).toBe(true);
+    expect(sentTo(rig, "knobname3").at(-1)).toStrictEqual([
+      "set",
+      "Move a control",
+    ]);
+  });
+
+  it("ignores the unmap button of a knob that isn't armed", () => {
+    const rig = mapping();
+
+    rig.run("knobunmap(3)");
+    rig.run("knobclick(1)");
+    rig.run("knobunmap(3)");
+    rig.run("mapmode(0)");
+    rig.run("knobunmap(3)");
+
+    expect(rig.saved).toHaveLength(0);
   });
 
   it("has no map mode in a generated device, whose slots are fixed", () => {
@@ -248,7 +285,7 @@ describe("wrapper map mode", () => {
     rig.plug.current = "Plug";
     rig.run("knobclick(3)");
     rig.plug.current = null;
-    rig.run("knobclick(3)");
+    rig.run("knobunmap(3)");
     expect(rig.posts.join("")).toContain("could not unmap slot 3");
   });
 });

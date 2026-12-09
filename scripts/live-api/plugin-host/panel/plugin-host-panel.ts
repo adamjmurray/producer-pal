@@ -8,9 +8,18 @@ import {
   type Json,
   type Patchline,
   patchCord,
-} from "./plugin-host-patch.ts";
-
-type Rect = [x: number, y: number, width: number, height: number];
+} from "../plugin-host-patch.ts";
+import { mapModeBoxes, mapModeLines } from "./plugin-host-map-mode.ts";
+import {
+  HIDDEN,
+  PATCH_X,
+  PREPEND_Y,
+  type Rect,
+  help,
+  parameterHelp,
+  placed,
+  prependBox,
+} from "./plugin-host-panel-box.ts";
 
 // Keep KNOBS in step with KNOB_COUNT in wrapper.js
 const KNOBS = 16;
@@ -48,19 +57,7 @@ const OPEN_WIDTH = 72;
 const MAP_WIDTH = 32;
 const TOP_HEIGHT = 16;
 const MARGIN = 4;
-// Knobs and tabs are Live parameters set to Hidden: Live neither stores nor
-// automates them, and they add no undo steps. Without parameter mode, live.tab
-// shows no tabs and live.dial ignores its range.
-const HIDDEN = 2;
-// In the patcher, each control sits at its panel position plus this offset.
-const PATCH_X = 1300;
-const PATCH_Y = 20;
-const PREPEND_Y = PATCH_Y + 180;
 const OPEN_HELP = "Opens the plug-in's own window.";
-const MAP_TITLE = "Map Mode";
-const MAP_HELP =
-  "Links slots to plug-in controls by hand. Turn it on, click a knob, then move a control in the plug-in's window.";
-const ARMED_COLOR = [1, 0.6, 0, 1];
 const TABS_TITLE = "Automation Slots";
 const TABS_HELP =
   "Picks which 16 automation slots the knobs show. Each tab is named for its first slot.";
@@ -75,7 +72,7 @@ const KNOB_TITLE = "Automation Slot";
 export const KNOB_HELP =
   "Shows and sets the plug-in parameter this slot automates. Inactive until a parameter is assigned to the slot, by Producer Pal or with Map.";
 const PANEL_BOX =
-  /^(pluginname|openeditor|openprep|mapmode|mapprep|knobpage|knobpageprep|knob(prep|clickprep|label|name|help|arm)?\d+)$/;
+  /^(pluginname|openeditor|openprep|mapmode|mapprep|knobpage|knobpageprep|knob(prep|clickprep|label|name|help|arm|unmap|unmapx|unmapprep)?\d+)$/;
 
 /**
  * Whether a box belongs to the device panel this module builds.
@@ -114,7 +111,14 @@ export function panelBoxes(
     pluginName(pagesLeft, !menuPages),
     openButton(),
     openPrepend(),
-    ...(menuPages ? [] : mapBoxes(knobs, layout)),
+    ...(menuPages
+      ? []
+      : mapModeBoxes(
+          [MARGIN + OPEN_WIDTH + MARGIN, MARGIN, MAP_WIDTH, TOP_HEIGHT],
+          // Taller than the cell's boxes: Max grows a two-line name past its
+          // box. The bottom row's border ends at the panel's bottom edge.
+          knobs.map((i) => cellRect(layout, i, 0, layout.cellHeight - 3)),
+        )),
     menuPages ? pageMenu(menuPages) : pageTabs(slots),
     prependBox("knobpageprep", "prepend knobpage", [PATCH_X + 400, PREPEND_Y]),
     ...knobs.flatMap((i) => [
@@ -142,14 +146,6 @@ export function panelBoxes(
  */
 export function panelLines(mapping: boolean): Patchline[] {
   const knobs = Array.from({ length: KNOBS }, (_, i) => i + 1);
-  const mapLines = [
-    patchCord("mapmode", "mapprep"),
-    patchCord("mapprep", "code"),
-    ...knobs.flatMap((i) => [
-      patchCord(`knobhelp${i}`, `knobclickprep${i}`),
-      patchCord(`knobclickprep${i}`, "code"),
-    ]),
-  ];
 
   return [
     patchCord("openeditor", "openprep"),
@@ -160,7 +156,7 @@ export function panelLines(mapping: boolean): Patchline[] {
       patchCord(`knob${i}`, `knobprep${i}`),
       patchCord(`knobprep${i}`, "code"),
     ]),
-    ...(mapping ? mapLines : []),
+    ...(mapping ? mapModeLines(KNOBS) : []),
   ];
 }
 
@@ -199,17 +195,6 @@ function pageCount(slots: number): number {
   return Math.ceil(slots / KNOBS);
 }
 
-// What Live's Info View shows for a control. Max keeps it as annotation_name
-// and annotation on the box, and for a parameter-enabled box also in its
-// valueof block as parameter_annotation_name and parameter_info.
-function help(title: string, info: string): Json {
-  return { annotation_name: title, annotation: info };
-}
-
-function parameterHelp(title: string, info: string): Json {
-  return { parameter_annotation_name: title, parameter_info: info };
-}
-
 // A button, not a Live parameter: no automation, no undo step.
 function openButton(): Json {
   return {
@@ -229,67 +214,6 @@ function openButton(): Json {
 
 function openPrepend(): Json {
   return prependBox("openprep", "prepend openeditor", [PATCH_X, PREPEND_Y]);
-}
-
-// The Map toggle, and a prepend per knob cell for its clicks. The toggle is a
-// Hidden Live parameter, like the tabs: without parameter mode a live.text
-// toggle never lit in Live and couldn't be turned off. A click reaches the cell's ubutton only where the knob ignores the mouse, and
-// the wrapper makes every knob do so in map mode.
-function mapBoxes(knobs: number[], layout: Layout): Json[] {
-  return [
-    {
-      id: "mapmode",
-      maxclass: "live.text",
-      varname: "mapmode",
-      mode: 1, // toggle
-      numinlets: 1,
-      numoutlets: 2,
-      outlettype: ["", ""],
-      parameter_enable: 1,
-      ...placed([MARGIN + OPEN_WIDTH + MARGIN, MARGIN, MAP_WIDTH, TOP_HEIGHT]),
-      ...help(MAP_TITLE, MAP_HELP),
-      text: "Map",
-      texton: "Map",
-      saved_attribute_attributes: {
-        valueof: {
-          ...parameterHelp(MAP_TITLE, MAP_HELP),
-          parameter_longname: "mapmode",
-          parameter_shortname: "mapmode",
-          parameter_enum: ["off", "on"],
-          parameter_mmax: 1,
-          parameter_type: 2,
-          parameter_invisible: HIDDEN,
-        },
-      },
-    },
-    prependBox("mapprep", "prepend mapmode", [PATCH_X + 200, PREPEND_Y]),
-    ...knobs.map((i) =>
-      prependBox(`knobclickprep${i}`, `prepend knobclick ${i}`, [
-        PATCH_X + ((i - 1) % 4) * 100,
-        PREPEND_Y + 160 + Math.floor((i - 1) / 4) * 30,
-      ]),
-    ),
-    ...knobs.map((i) => armedBorder(i, layout)),
-  ];
-}
-
-// A border around a knob's cell, shown by the wrapper while its slot is armed.
-function armedBorder(i: number, layout: Layout): Json {
-  return {
-    id: `knobarm${i}`,
-    maxclass: "panel",
-    varname: `knobarm${i}`,
-    numinlets: 1,
-    numoutlets: 0,
-    mode: 0,
-    bgcolor: [0, 0, 0, 0],
-    border: 1,
-    bordercolor: ARMED_COLOR,
-    rounded: 4,
-    ignoreclick: 1,
-    hidden: 1,
-    ...placed(cellRect(layout, i, 0, KNOB_TOP + KNOB_SIZE + layout.nameHeight)),
-  };
 }
 
 // Hidden, so the page isn't saved and adds no undo step.
@@ -395,7 +319,7 @@ function knobHelp(i: number, layout: Layout): Json {
     numoutlets: 4,
     outlettype: ["bang", "bang", "", "int"],
     hltcolor: [0, 0, 0, 0],
-    ...placed(cellRect(layout, i, 0, KNOB_TOP + KNOB_SIZE + layout.nameHeight)),
+    ...placed(wholeCell(layout, i)),
     ...help(KNOB_TITLE, KNOB_HELP),
   };
 }
@@ -411,31 +335,6 @@ function text(id: string, value: string, rect: Rect): Json {
     textjustification: 1,
     ...placed(rect),
     text: value,
-  };
-}
-
-function prependBox(
-  id: string,
-  value: string,
-  at: [x: number, y: number],
-): Json {
-  return {
-    id,
-    maxclass: "newobj",
-    text: value,
-    numinlets: 1,
-    numoutlets: 1,
-    outlettype: [""],
-    patching_rect: [at[0], at[1], 100, 22],
-  };
-}
-
-// Shown in the panel at rect, and at the same spot (offset) in the patcher.
-function placed(rect: Rect): Json {
-  return {
-    patching_rect: [PATCH_X + rect[0], PATCH_Y + rect[1], rect[2], rect[3]],
-    presentation: 1,
-    presentation_rect: rect,
   };
 }
 
@@ -458,4 +357,8 @@ function cellRect(
   const { x, y } = cell(layout, i);
 
   return [x, y + top, layout.cellWidth, height];
+}
+
+function wholeCell(layout: Layout, i: number): Rect {
+  return cellRect(layout, i, 0, KNOB_TOP + KNOB_SIZE + layout.nameHeight);
 }

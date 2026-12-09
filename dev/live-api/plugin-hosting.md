@@ -71,7 +71,8 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
 
 ### Device panel
 
-`plugin-host-panel.ts` builds it; neither `vst~` nor the slot dials are in it.
+`panel/plugin-host-panel.ts` builds it; neither `vst~` nor the slot dials are in
+it.
 
 - **Layout**: 456 px wide. The top row is the Open button at the left, the Map
   toggle, the name row, and the tabs at the right; below it, 2 rows of 8 knob
@@ -102,9 +103,12 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
   - Never picked: changes while Live plays (a plug-in's own modulation), changes
     to a param a slot already drives, the wrapper's own writes, and MIDI landing
     on the stand-in params.
-  - Arming another knob or turning the toggle off disarms. A second click on the
-    armed knob disarms it and unmaps its slot. The dial's automation stays in
-    Live and drives nothing until the slot is mapped again.
+  - A second click on the armed knob, arming another knob, or turning the toggle
+    off disarms.
+  - An armed, mapped knob shows a red X in its corner (`knobunmapx<n>`, a hidden
+    comment under a `ubutton`, `knobunmap<n>`). Clicking it unmaps the slot,
+    which stays armed. The dial's automation stays in Live and drives nothing
+    until the slot is mapped again.
   - An armed knob shows a border, and "Move a control" while it is unmapped.
     There is no timeout and no Esc.
 - **Name row**: the `pluginname` comment, between the buttons and the tabs. The

@@ -145,7 +145,7 @@ describe("buildPluginHostDevice", () => {
     expect(ids.filter((id) => id === "vstslots")).toHaveLength(1);
     // other>code, 3 per slot, slotroute>vst, the ready signal's 2, the panel's
     // (Open, tabs and Map, then each knob's turns and clicks)
-    expect(patcher.lines).toHaveLength(1 + 128 * 3 + 1 + 2 + 6 + 16 * 4);
+    expect(patcher.lines).toHaveLength(1 + 128 * 3 + 1 + 2 + 6 + 16 * 6);
     expect(patcher.project).toStrictEqual({ searchpath: {} });
     expect(built.readUInt32LE(28)).toBe(built.length - 32);
     expect(built.toString()).toMatch(/\[\s+20\.0,\s+1\.5\s+\]/);
@@ -225,12 +225,35 @@ describe("buildPluginHostDevice", () => {
         hidden: 1,
         ignoreclick: 1,
         bgcolor: [0, 0, 0, 0],
-        presentation_rect: box("knobhelp16")?.presentation_rect,
+        // Down to the panel's bottom edge, past a two-line name.
+        presentation_rect: [396, 98, 56, 71],
       }),
     );
     // In front of the knob, where it shows; it ignores the mouse.
     expect(ids.indexOf("knobarm16")).toBeLessThan(ids.indexOf("knob16"));
     expect(ids.filter((id) => id === "mapmode")).toHaveLength(1);
+  });
+
+  it("adds a hidden unmap button per knob cell", () => {
+    const { box, cords, patcher } = builtStale();
+    const ids = patcher.boxes.map((b) => b.box.id);
+
+    expect(box("knobunmap16")).toStrictEqual(
+      expect.objectContaining({ maxclass: "ubutton", hidden: 1 }),
+    );
+    expect(box("knobunmapx16")).toStrictEqual(
+      expect.objectContaining({
+        maxclass: "live.comment",
+        hidden: 1,
+        text: "×",
+        presentation_rect: box("knobunmap16")?.presentation_rect,
+      }),
+    );
+    expect(box("knobunmapprep16")?.text).toBe("prepend knobunmap 16");
+    expect(cords).toContain("knobunmap16>knobunmapprep16");
+    expect(cords).toContain("knobunmapprep16>code");
+    // In front of the cell's click catcher, so it gets its own clicks.
+    expect(ids.indexOf("knobunmap16")).toBeLessThan(ids.indexOf("knobhelp16"));
   });
 
   it("adds a page of knobs, labels and tabs that Live doesn't store or automate", () => {
@@ -503,6 +526,7 @@ describe("a device generated for one plug-in", () => {
     expect(box("mapmode")).toBeUndefined();
     expect(box("knobarm1")).toBeUndefined();
     expect(box("knobclickprep1")).toBeUndefined();
+    expect(box("knobunmap1")).toBeUndefined();
   });
 
   it("names the default pages for their slots", () => {

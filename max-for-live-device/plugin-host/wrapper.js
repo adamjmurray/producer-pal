@@ -14,6 +14,7 @@
 //      knobpage <page>       the panel's tab picked a page of knobs
 //      mapmode <0|1>         the panel's Map toggle
 //      knobclick <n>         a knob's cell was clicked
+//      knobunmap <n>         a knob's unmap button was clicked
 // Out: messages to vst~
 //
 // The plug-in's state is read from vst~ and restored through a short-lived
@@ -2655,16 +2656,20 @@ function knobclick(i) {
 
   if (!mapMode || n == null) return;
 
-  if (armed !== n) {
-    armed = n;
-  } else {
-    armed = null;
+  armed = armed === n ? null : n;
+  showKnobs(readSlots());
+}
 
-    try {
-      unmapSlot({ slot: n });
-    } catch (error) {
-      post(`ppal-plugin-host: could not unmap slot ${n}: ${error}\n`);
-    }
+// The slot stays armed, ready for another control.
+function knobunmap(i) {
+  const n = knobSlot(i);
+
+  if (!mapMode || n == null || n !== armed) return;
+
+  try {
+    unmapSlot({ slot: n });
+  } catch (error) {
+    post(`ppal-plugin-host: could not unmap slot ${n}: ${error}\n`);
   }
 
   showKnobs(readSlots());
@@ -2764,9 +2769,13 @@ function showKnobs(map) {
 
     if (!BAKED) {
       const border = this.patcher.getnamed(`knobarm${i}`);
+      const unmap = this.patcher.getnamed(`knobunmap${i}`);
+      const unmapX = this.patcher.getnamed(`knobunmapx${i}`);
 
       below ??= isArmed ? ARMED_TEXT : "—";
       if (border) border.hidden = !isArmed;
+      if (unmap) unmap.hidden = !(isArmed && entry);
+      if (unmapX) unmapX.hidden = !(isArmed && entry);
     }
 
     if (BAKED && knobBox) knobBox.hidden = n == null;

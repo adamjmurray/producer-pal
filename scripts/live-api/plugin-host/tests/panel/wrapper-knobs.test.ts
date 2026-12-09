@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { CELL_WIDTH, KNOB_HELP } from "../../plugin-host-panel.ts";
+import { CELL_WIDTH, KNOB_HELP } from "../../panel/plugin-host-panel.ts";
 import { type Rig, loadWrapper, sentTo } from "../wrapper-test-helpers.ts";
 
 // Slot 3 drives param 206, slot 19 (page 2, knob 3) drives param 300.
