@@ -19,8 +19,9 @@ const MAP_TITLE = "Map Mode";
 const MAP_HELP =
   "Links slots to plug-in controls by hand. Turn it on, click a knob, then move a control in the plug-in's window.";
 const ARMED_COLOR = [1, 0.6, 0, 1];
-const UNMAP_SIZE = 15;
-const UNMAP_TOP = 13; // under the slot label, beside the knob
+const UNMAP_WIDTH = 16;
+const UNMAP_HEIGHT = 22;
+const UNMAP_TOP = 9; // under the slot label, beside the knob
 const UNMAP_COLOR = [1, 0.25, 0.25, 1];
 const UNMAP_TITLE = "Unmap";
 const UNMAP_HELP = "Unlinks this slot from its plug-in control.";
@@ -115,10 +116,10 @@ function mapToggle(rect: Rect): Json {
 // cell's ubutton, so the X gets its own clicks.
 function unmapButton(i: number, [x, y, width]: Rect): Json[] {
   const at = placed([
-    x + width - UNMAP_SIZE,
+    x + width - UNMAP_WIDTH - 2, // clear of the armed border
     y + UNMAP_TOP,
-    UNMAP_SIZE,
-    UNMAP_SIZE,
+    UNMAP_WIDTH,
+    UNMAP_HEIGHT,
   ]);
 
   return [
@@ -140,7 +141,7 @@ function unmapButton(i: number, [x, y, width]: Rect): Json[] {
       varname: `knobunmapx${i}`,
       numinlets: 1,
       numoutlets: 0,
-      fontsize: 12,
+      fontsize: 18,
       textjustification: 1,
       textcolor: UNMAP_COLOR,
       hidden: 1,
