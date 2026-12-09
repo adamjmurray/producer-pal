@@ -696,12 +696,23 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
     2 s poll reads whenever it runs, so an edit in the window of a plug-in not
     learned late can still be lost.
 
-- **Atoms is not a late-state plug-in.** Hosted in the wrapper, a copy never
-  carries a written value (Space Mix, Release), even when another real write
-  follows 10+ s later, and the copy differs from the original in params nobody
-  wrote (motion types). So its saved state doesn't restore under the wrapper at
-  all. The cause is not traced; it is not a timing problem. Its state always
-  differs between reads, so no read of it was shown to "show the change".
+- **Atoms drops every restore under `vst~`.** Hosted in the wrapper, a copy
+  never carries a written value (Space Mix, Release, Attack). Probed on Live
+  12.4.16, macOS, VST3 (the only format it ships in):
+  - The stored state is right: its `IComponent` XML holds the written values.
+  - Atoms takes the restore, and a read in the same tick shows the stored state.
+    Within 20 ms it is back on its factory preset's values, whatever it held
+    before. So the restore check confirms it and never logs "restore ignored".
+  - Restoring again, or twice in a row, ends the same way. Removing the state's
+    `PRESET_NAME`, a program change (`int N`), and `disable` or `bypass` on
+    `vst~` change nothing.
+  - Loaded natively, Atoms keeps a written value across a track duplicate. So
+    this is Atoms under `vst~`, not Atoms alone. Why is not known: the host
+    calls can't be traced from here.
+  - Its state is stable between reads (the same bytes 1 s apart).
+  - Not tried: save and reopen (the same restore path).
+  - A fix would have to put values back param by param after the restore, from
+    values saved beside the blob. Not built.
 - Writing `vststate` is one undo step, whatever the size. The wrapper writes it
   only when the state changed, by comparing state strings:
   - at the end of each request that can change the plug-in, before it replies,

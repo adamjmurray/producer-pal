@@ -98,12 +98,12 @@ its parameters in their own units.
 
 ## Atoms Doesn't Keep Producer Pal's Changes
 
-With Baby Audio Atoms added with [full control](/guide/plugins), changes
-Producer Pal makes are missing from a duplicate of the device or its track, and
-likely after you reopen the Set. Other plug-ins keep them. The cause isn't known
-yet.
+With Baby Audio Atoms added with [full control](/guide/plugins), a duplicate of
+the device or its track goes back to the preset's settings, and the Set likely
+does too when you reopen it. Other plug-ins keep their changes.
 
-**Workaround:** none yet.
+**Workaround:** add Atoms without full control. It then keeps its settings, but
+Producer Pal can only reach the parameters you configure in Live.
 
 ## A Change Made in Some Plug-ins' Own Window May Not Be Saved
 
