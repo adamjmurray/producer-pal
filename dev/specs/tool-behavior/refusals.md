@@ -122,12 +122,13 @@ tool name.
 
 ## A device that doesn't answer
 
-The server pings the device when it starts. If that went unanswered, each tool
-call pings again for up to 3 seconds before it is sent. A call whose ping also
-goes unanswered isn't sent and answers
-`Not run: Producer Pal's device isn't answering its server. This happens when Live's audio is off: in Live's Settings → Audio, set Driver Type to anything but "No Audio". Nothing changed.`
-Any answered ping ends this: later calls are sent with no ping. A device that
-stops answering after a good start still shows up as a timeout.
+The server pings the device when it starts, and again after any tool call times
+out. If the last ping went unanswered, each tool call pings again for up to 3
+seconds before it is sent. A call whose ping also goes unanswered isn't sent and
+answers
+`Not run: Producer Pal's device isn't answering its server. This happens when Live's audio is off: in Live's Settings → Audio, set Driver Type to anything but "No Audio". If Live is just busy, wait and retry. Nothing changed.`
+Any answered ping ends this: later calls are sent with no ping. The call that
+timed out keeps its timeout answer, since a busy device looks the same then.
 
 ## A call that waits for a write
 

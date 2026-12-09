@@ -16,12 +16,12 @@ export const LINK_DOWN_ADVICE =
   "This happens when Live's audio is off: in Live's Settings → Audio, set " +
   'Driver Type to anything but "No Audio".';
 
-/** How long a tool call waits on a link that was down at startup. */
+/** How long a tool call waits on a link that looked down. */
 export const LINK_RECHECK_MS = 3000;
 
 const waiting = new Set<() => void>();
 
-// Whether the startup check went unanswered and nothing has answered since.
+// Whether a check went unanswered and nothing has answered since.
 let down = false;
 
 /**
@@ -66,8 +66,20 @@ export async function startupLinkCheck(timeoutMs: number): Promise<boolean> {
 }
 
 /**
- * @returns Whether the device failed the startup check and hasn't answered
- *   one since
+ * Check the link after a tool call timed out. The device may only be busy, so
+ * the timed-out call keeps its own answer; this decides what later calls get.
+ */
+export function recheckLinkAfterTimeout(): void {
+  void linkCheck(LINK_RECHECK_MS).then((answered) => {
+    if (!answered) {
+      down = true;
+    }
+  });
+}
+
+/**
+ * @returns Whether the device failed its last check, at startup or after a
+ *   timed-out call, and hasn't answered one since
  */
 export function isLinkDown(): boolean {
   return down;

@@ -25,6 +25,13 @@ const SILENCE_WAV_PATH = ensureSilenceWav();
 // Mock the code-exec-protocol module so we can verify the handler delegates correctly
 // Tested on its own. A real undo-step end here holds the queue between tests
 // while its request fails, so the next test's write waits.
+// These tests have no device to answer a link check; dead-link.test.ts covers it.
+vi.mock(import("../../rpc/link-check/link-check.ts"), async (original) => ({
+  ...(await original()),
+  isLinkDown: () => false,
+  recheckLinkAfterTimeout: vi.fn(),
+}));
+
 vi.mock(
   import("#src/mcp-server/rpc/remote-script/forwarded/end-undo-step.ts"),
   () => ({ endUndoStep: vi.fn(() => undefined) }),

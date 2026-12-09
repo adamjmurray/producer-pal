@@ -24,6 +24,7 @@ import {
   LINK_DOWN_ADVICE,
   LINK_RECHECK_MS,
   linkCheck,
+  recheckLinkAfterTimeout,
 } from "./rpc/link-check/link-check.ts";
 import { handleCodeExecRequest } from "./code-exec-protocol.ts";
 import { type RequestOverrides } from "./helpers/request-overrides/request-overrides.ts";
@@ -130,16 +131,6 @@ function sendToolCall(
   overrides?: RequestOverrides,
   queuedMs = 0,
 ): Promise<McpResponse> {
-  // The device didn't answer at startup. Ask again rather than wait out a
-  // whole timeout on a call it can't hear.
-  if (isLinkDown()) {
-    return linkCheck(LINK_RECHECK_MS).then((answered) =>
-      answered
-        ? sendToolCall(tool, args, overrides, queuedMs)
-        : deadLinkResponse(),
-    );
-  }
-
   const argsJSON = JSON.stringify(args);
   const effectiveTimeoutMs = overrides?.timeoutMs ?? timeoutMs;
   const remainingMs = effectiveTimeoutMs - queuedMs;
@@ -221,6 +212,9 @@ function sendToolCall(
           "timeout",
         );
 
+        // Busy or unreachable: later calls find out without a full timeout.
+        recheckLinkAfterTimeout();
+
         // So the write queue holds the next write until V8 is done.
         markStillRunning(response, waitForLateAnswer(requestId, tool));
         resolve(response);
@@ -234,7 +228,8 @@ function sendToolCall(
  */
 function deadLinkResponse(): McpResponse {
   const response = formatErrorResponse(
-    `Not run: Producer Pal's device isn't answering its server. ${LINK_DOWN_ADVICE} Nothing changed.`,
+    `Not run: Producer Pal's device isn't answering its server. ${LINK_DOWN_ADVICE} ` +
+      "If Live is just busy, wait and retry. Nothing changed.",
   );
 
   markChangedNothing(response);
@@ -302,7 +297,15 @@ export function registerV8StartedRoute(): void {
  * Every tool call into V8 goes through here, MCP and REST alike. Write calls
  * run one at a time (see write-queue.ts), each closed as its own undo step.
  */
-const callLiveApi = withWriteQueue(sendToolCall, () => timeoutMs, endUndoStep);
+const queuedCall = withWriteQueue(sendToolCall, () => timeoutMs, endUndoStep);
+
+// The device didn't answer its last check. Ask again rather than wait out a
+// whole timeout on a call it can't hear. Ahead of the queue, so a call isn't
+// held behind a timed-out write whose late answer can't come.
+const callLiveApi: typeof queuedCall = async (tool, args, overrides) =>
+  isLinkDown() && !(await linkCheck(LINK_RECHECK_MS))
+    ? deadLinkResponse()
+    : await queuedCall(tool, args, overrides);
 
 /**
  * Handle Live API result from Max
