@@ -28,8 +28,9 @@ import {
   nodeWarn,
 } from "./node-for-max-logger.ts";
 import {
-  linkCheck,
+  LINK_DOWN_ADVICE,
   registerLinkCheckRoute,
+  startupLinkCheck,
 } from "./rpc/link-check/link-check.ts";
 import { registerRemoteScriptRoutes } from "./rpc/remote-script/remote-script-routes.ts";
 
@@ -103,14 +104,13 @@ function announceStarted(): void {
   // The device knows where its file is; this is how Node finds out.
   askDeviceToReport();
 
-  void linkCheck(STARTUP_LINK_CHECK_MS).then((answered) => {
+  void startupLinkCheck(STARTUP_LINK_CHECK_MS).then((answered) => {
     if (answered) {
       nodeInfo("Producer Pal link check: the device answered.");
     } else {
       nodeError(
         `Producer Pal link check failed: the device didn't answer the server within ${STARTUP_LINK_CHECK_MS / 1000}s. ` +
-          "Tool calls will time out. This happens when Live's audio is off: " +
-          'in Settings → Audio, pick a Driver Type other than "No Audio". ' +
+          `Tool calls will be refused. ${LINK_DOWN_ADVICE} ` +
           `Server pid ${process.pid}.`,
       );
     }

@@ -45,7 +45,8 @@ support tools.
 ## Every Tool Call Times Out
 
 The AI app connects and lists the tools, but every call fails with "Tool call
-timed out", even in an empty Live Set.
+timed out" (or, since v2.7.0, "Producer Pal's device isn't answering its
+server"), even in an empty Live Set.
 
 Producer Pal needs Live's audio to be on. In Live's Settings → Audio, set
 **Driver Type** to anything other than "No Audio" (on macOS, "CoreAudio"). It

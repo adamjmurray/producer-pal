@@ -19,6 +19,12 @@ import {
 import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
 import { ensureSilenceWav } from "./rpc/silent-wav-generator.ts";
 import { markChangedNothing } from "./rpc/remote-script/forwarded/changed-nothing.ts";
+import {
+  isLinkDown,
+  LINK_DOWN_ADVICE,
+  LINK_RECHECK_MS,
+  linkCheck,
+} from "./rpc/link-check/link-check.ts";
 import { handleCodeExecRequest } from "./code-exec-protocol.ts";
 import { type RequestOverrides } from "./helpers/request-overrides/request-overrides.ts";
 import { withWriteQueue } from "./rpc/write-queue/write-queue.ts";
@@ -124,6 +130,16 @@ function sendToolCall(
   overrides?: RequestOverrides,
   queuedMs = 0,
 ): Promise<McpResponse> {
+  // The device didn't answer at startup. Ask again rather than wait out a
+  // whole timeout on a call it can't hear.
+  if (isLinkDown()) {
+    return linkCheck(LINK_RECHECK_MS).then((answered) =>
+      answered
+        ? sendToolCall(tool, args, overrides, queuedMs)
+        : deadLinkResponse(),
+    );
+  }
+
   const argsJSON = JSON.stringify(args);
   const effectiveTimeoutMs = overrides?.timeoutMs ?? timeoutMs;
   const remainingMs = effectiveTimeoutMs - queuedMs;
@@ -211,6 +227,19 @@ function sendToolCall(
       }, remainingMs),
     });
   });
+}
+
+/**
+ * @returns The refusal for a call the device can't hear
+ */
+function deadLinkResponse(): McpResponse {
+  const response = formatErrorResponse(
+    `Not run: Producer Pal's device isn't answering its server. ${LINK_DOWN_ADVICE} Nothing changed.`,
+  );
+
+  markChangedNothing(response);
+
+  return response;
 }
 
 /**
