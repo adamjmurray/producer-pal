@@ -711,8 +711,12 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
     calls can't be traced from here.
   - Its state is stable between reads (the same bytes 1 s apart).
   - Not tried: save and reopen (the same restore path).
-  - A fix would have to put values back param by param after the restore, from
-    values saved beside the blob. Not built.
+  - A fix that worked in a probe, not built: read every param in the same tick
+    as the restore (they show the stored values), and 100 ms later write back
+    the ones that moved. The values then held (checked for 15 s), and a track
+    copy and a copy of that copy matched the original on all 69 params. Atoms
+    moved 11 params back, not only the written ones. It restores params only,
+    and the cost of reading every param of a big plug-in was not measured.
 - Writing `vststate` is one undo step, whatever the size. The wrapper writes it
   only when the state changed, by comparing state strings:
   - at the end of each request that can change the plug-in, before it replies,
