@@ -129,8 +129,18 @@ a Max device of its own:
 
 A new object built from `this_device` after that await is the wrapper too. On
 the same objects `live_set`, the other stable targets, ordinary paths and ids
-all resolve normally, so nothing else about a pooled object depends on where it
-was built. What it was first built from (an id or a path) makes no difference.
+all resolve normally while the wrapper is in the Set. What it was first built
+from (an id or a path) makes no difference.
+
+**An object built for a wrapper dies with the wrapper.** Not fixed yet. Once the
+wrapper device (or its track) is deleted, the object resolves nothing for good:
+`goto` leaves it at `""` with id 0, `info` is empty, and undoing the delete does
+not bring it back. It stays in the pool, so later requests get it and report
+existing objects as missing. Measured on 12.4.16: reload Producer Pal's code,
+add a hosted plug-in and write to it before anything else, delete its track, and
+every lookup fails (`ppal-connect` reports Live version "0" and no tracks) until
+the code reloads. With a pool already filled by earlier requests nothing new is
+built during the wrapper calls, and the same steps break nothing.
 
 This is why `this_device` never goes through the pool. One object is built from
 it at the start of each tool call, where the caller is always Producer Pal's own
