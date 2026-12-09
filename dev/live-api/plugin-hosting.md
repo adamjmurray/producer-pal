@@ -89,17 +89,24 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
     reaches the `ubutton` behind it, which sends `knobclick <n>` to the code
     box. The click arms the knob's slot: a border (`knobarm<n>`, a hidden
     `panel`) shows around the cell and the name reads "Move a control".
-  - The next change made in the plug-in's window is mapped to the armed slot,
-    through the same `mapSlot` as the `map` op. `vst~` reports changes, not
-    touches, so the control has to move. The mapping runs a tick later, since it
-    reads the param back from `vst~`, which is mid-output.
-  - Ignored, with the slot left armed: changes while Live plays (a plug-in's own
-    modulation), changes to a param a slot already drives, the wrapper's own
-    writes, and MIDI landing on the stand-in params.
-  - After a pick, map mode stays on with nothing armed. A second click on the
+  - A control moved in the plug-in's window is mapped to the armed slot, through
+    the same `mapSlot` as the `map` op. `vst~` reports changes, not touches, so
+    the control has to move. The mapping runs a tick later, since it reads the
+    param back from `vst~`, which is mid-output.
+  - The slot stays armed after a pick, so moving another control maps that one
+    instead: a wrong pick is fixed without going back to the panel. Only the
+    change that starts a gesture counts, the first after 300 ms of quiet in the
+    window. So a control that moves several params maps the first, and the rest
+    of a drag maps nothing. A preset change while a slot is armed still remaps
+    it; the border is the only warning.
+  - Never picked: changes while Live plays (a plug-in's own modulation), changes
+    to a param a slot already drives, the wrapper's own writes, and MIDI landing
+    on the stand-in params.
+  - Arming another knob or turning the toggle off disarms. A second click on the
     armed knob disarms it and unmaps its slot. The dial's automation stays in
     Live and drives nothing until the slot is mapped again.
-  - Turning the toggle off disarms. There is no timeout and no Esc.
+  - An armed knob shows a border, and "Move a control" while it is unmapped.
+    There is no timeout and no Esc.
 - **Name row**: the `pluginname` comment, between the buttons and the tabs. The
   wrapper names its Live device after the plug-in on load, so the row only shows
   a name that differs from the device's (the user renamed it), and hides itself

@@ -689,6 +689,7 @@ function pval(index, value, ...display) {
       return;
     }
 
+    windowChangeAt = Date.now();
     slotEditAt = Date.now();
     slotEdited = true;
     markEdited(true);
@@ -2620,17 +2621,23 @@ const knobIndex = {}; // knob -> the param index it shows
 
 // --- Map mode ---
 // The Map toggle links a slot to a plug-in control by hand: click a knob's
-// cell to arm its slot, and the next change made in the plug-in's window is
-// mapped to it. vst~ reports changes, not touches, so the control has to move.
-// Only the first change counts. Changes while Live plays (a plug-in's own
-// modulation moves params) and to a param a slot already drives are ignored,
-// and the slot stays armed. Map mode stays on after a pick, with nothing
-// armed. A second click on the armed knob disarms it and unmaps its slot; the
-// dial's automation stays in Live, driving nothing.
+// cell to arm its slot, and a control moved in the plug-in's window is mapped
+// to it. vst~ reports changes, not touches, so the control has to move.
+// The slot stays armed, so moving another control maps that one instead: a
+// wrong pick is fixed without going back to the panel. Only the change that
+// starts a gesture (the first after GESTURE_GAP_MS of quiet in the window)
+// counts, so a control that moves several params maps the first, and the rest
+// of a drag maps nothing. Changes while Live plays (a plug-in's own modulation
+// moves params) and to a param a slot already drives are never picked.
+// Arming another knob or turning Map off disarms. A second click on the armed
+// knob disarms it and unmaps its slot; the dial's automation stays in Live,
+// driving nothing.
 const ARMED_TEXT = "Move a control";
 let mapMode = false;
 let armed = null; // the slot waiting for a plug-in control to move
 let picked = null; // {slot, index} waiting for pickTask
+const GESTURE_GAP_MS = 300;
+let windowChangeAt = 0; // when a param last changed in the plug-in's window
 // vst~ is mid-output when it reports a change, so the mapping, which reads
 // the param back from it, waits a tick.
 const pickTask = new Task(mapPicked);
@@ -2664,10 +2671,13 @@ function knobclick(i) {
 }
 
 function notePick(index) {
-  if (armed == null || playing) return;
+  const now = Date.now();
+  const startsGesture = now - windowChangeAt > GESTURE_GAP_MS;
+
+  windowChangeAt = now;
+  if (armed == null || playing || !startsGesture) return;
 
   picked = { slot: armed, index };
-  armed = null;
   pickTask.schedule(0);
 }
 
@@ -2688,7 +2698,6 @@ function mapPicked() {
     busy--;
   }
 
-  // Unchanged or failed, the knob still says it is armed.
   showKnobs(readSlots());
 }
 
@@ -2756,7 +2765,7 @@ function showKnobs(map) {
     if (!BAKED) {
       const border = this.patcher.getnamed(`knobarm${i}`);
 
-      below = isArmed ? ARMED_TEXT : (below ?? "—");
+      below ??= isArmed ? ARMED_TEXT : "—";
       if (border) border.hidden = !isArmed;
     }
 

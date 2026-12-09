@@ -122,16 +122,47 @@ describe("wrapper map mode", () => {
     // The dial takes the param's value, without sending it.
     expect(sentTo(rig, "slotdial1")).toStrictEqual([["set", 0.25]]);
     expect(sentTo(rig, "knobname1").at(-1)).toStrictEqual(["set", "Cutoff"]);
-    expect(rig.hidden.knobarm1).toBe(true);
-    // Map mode stays on with nothing armed: a later change maps nothing.
-    expect(rig.run("mapMode")).toBe(true);
-    expect(rig.run("armed")).toBeNull();
+    // The slot stays armed, and the rest of the gesture maps nothing: neither
+    // the second param the control moved, nor more of the drag.
+    expect(rig.run("armed")).toBe(1);
+    expect(rig.hidden.knobarm1).toBe(false);
+    rig.run('pval(1, 0.7, "70 %")');
     rig.run('pval(3, 0.2, "20 %")');
     rig.tick();
     expect(rig.saved).toHaveLength(1);
     // The window change is still an edit to save; the mapping's read isn't.
     expect(rig.run("edited")).toBe(true);
     expect(rig.run("busy")).toBe(0);
+  });
+
+  it("maps the slot to another control moved in a new gesture", () => {
+    const rig = mapping();
+
+    rig.run("knobclick(1)");
+    rig.run('pval(1, 0.6, "60 %")');
+    rig.tick();
+    // The window has been quiet for a while.
+    rig.run("windowChangeAt = Date.now() - GESTURE_GAP_MS - 1");
+    rig.run('pval(3, 0.2, "20 %")');
+    rig.tick();
+
+    expect(rig.saved).toHaveLength(2);
+    expect(rig.saved[1]?.["1"]?.name).toBe("Drive");
+    expect(sentTo(rig, "knobname1").at(-1)).toStrictEqual(["set", "Drive"]);
+    expect(rig.run("armed")).toBe(1);
+
+    // A gesture that starts on a mapped param maps nothing, whatever else the
+    // control moves.
+    rig.run("windowChangeAt = 0");
+    rig.run('pval(2, 0.2, "20 %")');
+    rig.run('pval(1, 0.2, "20 %")');
+    rig.tick();
+    expect(rig.saved).toHaveLength(2);
+
+    // Arming another knob ends it.
+    rig.run("knobclick(2)");
+    expect(rig.run("armed")).toBe(2);
+    expect(rig.hidden.knobarm1).toBe(true);
   });
 
   it("stays armed through changes that aren't the user's pick", () => {
@@ -143,8 +174,10 @@ describe("wrapper map mode", () => {
     rig.run('pval(1, 0.6, "60 %")');
     rig.run("playing = false");
     // A param a slot already drives.
+    rig.run("windowChangeAt = 0");
     rig.run('pval(2, 0.6, "60 %")');
     // This script's own write, echoed back.
+    rig.run("windowChangeAt = 0");
     rig.run("busy++");
     rig.run('pval(1, 0.6, "60 %")');
     rig.run("busy--");
