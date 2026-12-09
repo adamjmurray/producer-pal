@@ -14,7 +14,7 @@ import {
   isNotation,
   type Notation,
 } from "#src/shared/notation.ts";
-import { type ProducerPalConfig } from "#src/shared/config.ts";
+import { type ProducerPalConfig, VERSION } from "#src/shared/config.ts";
 import { manageToolOffered, withLiveApiTool } from "#src/shared/tool-groups.ts";
 import { toolDefLiveApi } from "#src/tools/advanced/live-api.def.ts";
 import { TOOL_NAMES, createMcpServer } from "./create-mcp-server.ts";
@@ -64,6 +64,8 @@ import { setRemoteScriptEnabled } from "./rpc/remote-script/remote-script-client
 import { setRemoteScriptMinVersion } from "./rpc/remote-script/port/remote-script-version.ts";
 import { registerDeviceInstallRoutes } from "./routes/device-install-route.ts";
 import { registerGenUiRoutes } from "./rpc/gen-ui/gen-ui-routes.ts";
+import { deviceSourcePath } from "./rpc/device-install/device-source.ts";
+import { linkCheck } from "./rpc/link-check/link-check.ts";
 import { registerRemoteScriptSetupRoutes } from "./routes/remote-script-setup-route.ts";
 import { registerRestApiRoutes } from "./routes/rest-api-routes.ts";
 import { registerSkillOverridesRoutes } from "./routes/skill-overrides-route.ts";
@@ -241,6 +243,9 @@ function buildRestCall(profile: RequestProfile): WrappedCallLiveApi {
   );
 }
 
+// Short: a person is waiting on the request.
+const STATUS_LINK_CHECK_MS = 3000;
+
 /**
  * Mark a response as never-cache. Used for the UI bundle and config so the
  * browser can't serve a stale build/config across device rebuilds or updates.
@@ -377,6 +382,21 @@ export function createExpressApp(): Express {
   app.get("/update", (_req: Request, res: Response): void => {
     setNoStore(res);
     void getUpdate().then((update) => res.json(update));
+  });
+
+  // For support: one request that says whether this server can reach the
+  // device, and which process it is.
+  app.get("/status", (_req: Request, res: Response): void => {
+    setNoStore(res);
+    void linkCheck(STATUS_LINK_CHECK_MS).then((deviceAnswered) =>
+      res.json({
+        version: VERSION,
+        pid: process.pid,
+        startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+        deviceAnswered,
+        deviceFile: deviceSourcePath(),
+      }),
+    );
   });
 
   registerRestApiRoutes(app, () => config, buildRestCall);

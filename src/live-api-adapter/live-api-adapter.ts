@@ -10,8 +10,8 @@ import "#src/polyfills/es2023-array.ts";
 import {
   DEVICE_REPORT_ROUTE,
   type DeviceReportArgs,
-} from "#src/shared/max/device-install-contract.ts";
-import { V8_STARTED_ROUTE } from "#src/shared/max/v8-started-contract.ts";
+} from "#src/shared/max/contracts/device-install-contract.ts";
+import { V8_STARTED_ROUTE } from "#src/shared/max/contracts/v8-started-contract.ts";
 import { toCompactJSLiteral } from "#src/shared/compact/compact-serializer.ts";
 import { MIN_LIVE_VERSION, VERSION } from "#src/shared/config.ts";
 import {
@@ -69,6 +69,7 @@ import { noteMixChange } from "#src/tools/track/read/helpers/mix-change.ts";
 import { readTrack } from "#src/tools/track/read/read-track.ts";
 import { updateTrack } from "#src/tools/track/update/update-track.ts";
 import { handleCodeExecResult } from "./protocols/code-exec-v8-protocol.ts";
+import { answerLinkCheck } from "./protocols/link-check-answer.ts";
 import {
   beginLiveApiBuildStats,
   reportLiveApiBuildStats,
@@ -415,6 +416,15 @@ export function reportDevice(): void {
       );
     }
   });
+}
+
+/**
+ * The server's `linkCheck` config key lands here. Declared here, not
+ * re-exported: Max calls the bundle's global by this name, and a renaming
+ * re-export leaves only the original name in the bundle.
+ */
+export function linkCheck(): void {
+  answerLinkCheck();
 }
 
 /**

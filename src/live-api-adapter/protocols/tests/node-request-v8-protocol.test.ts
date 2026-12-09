@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEVICE_REPORT_ROUTE } from "#src/shared/max/device-install-contract.ts";
+import { DEVICE_REPORT_ROUTE } from "#src/shared/max/contracts/device-install-contract.ts";
 import { emitWarning } from "#src/shared/max/v8-max-console.ts";
 import {
   MAX_CHUNK_SIZE,

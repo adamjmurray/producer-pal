@@ -42,6 +42,24 @@ support tools.
 - For remote connections, verify your
   [tunnel](/installation/remote-access#web-tunnels) is active
 
+## Every Tool Call Times Out
+
+The AI app connects and lists the tools, but every call fails with "Tool call
+timed out", even in an empty Live Set.
+
+Producer Pal needs Live's audio to be on. In Live's Settings → Audio, set
+**Driver Type** to anything other than "No Audio" (on macOS, "CoreAudio"). It
+starts working again right away, with no need to reload the device.
+
+Since v2.7.0 you can check from a terminal:
+
+```bash
+curl -s http://127.0.0.1:3350/status
+```
+
+`"deviceAnswered": false` means the server is running but can't reach the
+device.
+
 ## MCP Server Not Found
 
 - If using npx: Ensure Node.js 20+ is installed and accessible from your

@@ -7,7 +7,7 @@ import Max from "max-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
 import { END_OF_CHUNKS } from "#src/shared/mcp-responses.ts";
-import { V8_STARTED_ROUTE } from "#src/shared/max/v8-started-contract.ts";
+import { V8_STARTED_ROUTE } from "#src/shared/max/contracts/v8-started-contract.ts";
 import {
   callLiveApi,
   handleLiveApiResult,

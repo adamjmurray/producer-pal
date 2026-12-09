@@ -28,6 +28,7 @@ const BROADCAST_KEYS = [
   "allowNetwork",
   "compactOutput",
   "installNotice",
+  "linkCheck",
   "liveApiEnabled",
   "notation",
   "projectContext",

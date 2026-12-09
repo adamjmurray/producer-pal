@@ -29,7 +29,7 @@ import {
   handleNodeRequest,
   registerNodeRoute,
 } from "./rpc/node-request-protocol.ts";
-import { V8_STARTED_ROUTE } from "#src/shared/max/v8-started-contract.ts";
+import { V8_STARTED_ROUTE } from "#src/shared/max/contracts/v8-started-contract.ts";
 
 // Re-export for convenience so existing consumers can keep importing from here
 export { type RequestOverrides } from "./helpers/request-overrides/request-overrides.ts";

@@ -21,7 +21,16 @@ import { getUpdate } from "./helpers/http/update-check.ts";
 import { registerMemoryNodeRoutes } from "./helpers/memory/memory-node-routes.ts";
 import { registerCustomSkillsNodeRoutes } from "./helpers/skills-custom/custom-skills-node-routes.ts";
 import { registerLibraryRoutes } from "./live-library/library-routes.ts";
-import { nodeLog, nodeWarn } from "./node-for-max-logger.ts";
+import {
+  nodeError,
+  nodeInfo,
+  nodeLog,
+  nodeWarn,
+} from "./node-for-max-logger.ts";
+import {
+  linkCheck,
+  registerLinkCheckRoute,
+} from "./rpc/link-check/link-check.ts";
 import { registerRemoteScriptRoutes } from "./rpc/remote-script/remote-script-routes.ts";
 
 registerLibraryRoutes();
@@ -31,6 +40,7 @@ registerGlobalContextNodeRoutes();
 registerMemoryNodeRoutes();
 registerCustomSkillsNodeRoutes();
 registerV8StartedRoute();
+registerLinkCheckRoute();
 
 // Cast process to access Node.js argv (max-globals.d.ts has limited process type)
 const { port } = parseServerArgs(
@@ -73,6 +83,9 @@ if (isConfigDirInert()) {
   );
 }
 
+// Generous: V8 can be busy loading a big Set when the server comes up.
+const STARTUP_LINK_CHECK_MS = 15_000;
+
 const appServer = createExpressApp();
 
 function announceStarted(): void {
@@ -89,6 +102,19 @@ function announceStarted(): void {
 
   // The device knows where its file is; this is how Node finds out.
   askDeviceToReport();
+
+  void linkCheck(STARTUP_LINK_CHECK_MS).then((answered) => {
+    if (answered) {
+      nodeInfo("Producer Pal link check: the device answered.");
+    } else {
+      nodeError(
+        `Producer Pal link check failed: the device didn't answer the server within ${STARTUP_LINK_CHECK_MS / 1000}s. ` +
+          "Tool calls will time out. This happens when Live's audio is off: " +
+          'in Settings → Audio, pick a Driver Type other than "No Audio". ' +
+          `Server pid ${process.pid}.`,
+      );
+    }
+  });
 
   // The process's only GitHub request. `GET /update` reuses this same result
   // rather than making its own — see update-check.ts.
