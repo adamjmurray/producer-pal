@@ -36,6 +36,8 @@ const ALLOWED: Record<string, string> = {
     "Cleared in the same step that releases tracked objects.",
   "src/live-api-adapter/live-api-release.ts:hostDevice":
     "The Producer Pal device's own object. A pooled object can resolve this_device to another device, and Live keeps a held one on its device.",
+  "src/live-api-adapter/live-api-release.ts:unpooledObjects":
+    "WeakSet marking objects the pool must not take; never used to reach one.",
   "src/live-api-adapter/live-api-stale-check.ts:generations":
     "Debug-only WeakMap of release counts; never used to reach an object.",
   "src/live-api-adapter/live-api-stale-check.ts:unwrapped":

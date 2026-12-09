@@ -264,6 +264,23 @@ export function untrackLiveApiObject(api: LiveAPI): void {
 }
 
 /**
+ * Objects built for another device. They die with that device, so they are
+ * released like any other but never reused. See live-api-build.ts.
+ */
+const unpooledObjects = new WeakSet<LiveAPI>();
+
+/**
+ * Keep an object off the free list when it is released.
+ * @param api - The object, as built (not a stale-check wrapper)
+ * @returns The same object, for call-site chaining
+ */
+export function keepOutOfPool(api: LiveAPI): LiveAPI {
+  unpooledObjects.add(api);
+
+  return api;
+}
+
+/**
  * Take an idle object off the free list, if there is one.
  *
  * The caller retargets it and tracks it. Returns undefined when the pool is
@@ -350,7 +367,10 @@ function releaseTrackedObjects(): void {
         continue;
       }
 
-      if (freeObjects.length < MAX_POOLED_OBJECTS) {
+      if (
+        freeObjects.length < MAX_POOLED_OBJECTS &&
+        !unpooledObjects.has(api)
+      ) {
         freeObjects.push(api);
       }
     } catch (error) {

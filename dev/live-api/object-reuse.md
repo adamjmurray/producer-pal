@@ -132,15 +132,22 @@ the same objects `live_set`, the other stable targets, ordinary paths and ids
 all resolve normally while the wrapper is in the Set. What it was first built
 from (an id or a path) makes no difference.
 
-**An object built for a wrapper dies with the wrapper.** Not fixed yet. Once the
-wrapper device (or its track) is deleted, the object resolves nothing for good:
-`goto` leaves it at `""` with id 0, `info` is empty, and undoing the delete does
-not bring it back. It stays in the pool, so later requests get it and report
-existing objects as missing. Measured on 12.4.16: reload Producer Pal's code,
-add a hosted plug-in and write to it before anything else, delete its track, and
-every lookup fails (`ppal-connect` reports Live version "0" and no tracks) until
-the code reloads. With a pool already filled by earlier requests nothing new is
-built during the wrapper calls, and the same steps break nothing.
+**An object built for a wrapper dies with the wrapper.** Once the wrapper device
+(or its track) is deleted, the object resolves nothing for good: `goto` leaves
+it at `""` with id 0, `info` is empty, and undoing the delete does not bring it
+back. Pooled, it made later requests report existing objects as missing.
+Measured on 12.4.16: reload Producer Pal's code, add a hosted plug-in and write
+to it before anything else, delete its track, and every lookup failed
+(`ppal-connect` reported Live version "0" and no tracks) until the code
+reloaded. With a pool already filled by earlier requests nothing new is built
+during the wrapper calls, and the same steps broke nothing.
+
+So a wrapper's object never reaches the pool. Each new object is first built
+from `this_device` and its id compared with the held Producer Pal device's, then
+cleared and pointed at its real target. One that isn't Producer Pal's is used
+for that request, released, and not reused. The check costs only when an object
+is built, which a warm pool never does. See `constructObject` in
+`live-api-adapter/live-api-build.ts`.
 
 This is why `this_device` never goes through the pool. One object is built from
 it at the start of each tool call, where the caller is always Producer Pal's own

@@ -75,6 +75,7 @@ import {
   acquirePooledObject,
   heldHostDevice,
   holdHostDevice,
+  keepOutOfPool,
   memoizeObject,
   memoizedObject,
   trackLiveApiObject,
@@ -118,6 +119,22 @@ function retargetToId(api: LiveAPI, id: string): boolean {
 }
 
 /**
+ * Point a cleared object at a target.
+ * @param api - The object, its path already cleared
+ * @param target - Path or "id N" string, already normalized
+ * @returns false when an id target didn't take, see {@link retargetToId}
+ */
+function pointAt(api: LiveAPI, target: string): boolean {
+  if (target.startsWith("id ")) {
+    return retargetToId(api, target.slice(3));
+  }
+
+  api.goto(target);
+
+  return true;
+}
+
+/**
  * Point a pooled object at a target, or build one when the pool is empty.
  *
  * Construction is what registers a context in MxDCore, and nothing takes that
@@ -138,24 +155,19 @@ function acquireObject(target: string): LiveAPI {
   // free list already, and leaving it untracked too would strand what it armed.
   trackLiveApiObject(pooled);
 
-  if (!target.startsWith("id ")) {
-    pooled.goto(target);
-
-    return pooled;
-  }
-
-  if (retargetToId(pooled, target.slice(3))) {
-    return pooled;
-  }
-
-  // Only reachable if a non-cleared object reached the free list, which the
-  // release guard exists to prevent. Building is what this did before pooling
-  // covered id targets, so the fallback is just the old behavior.
-  return constructObject(target);
+  // The fallback is only reachable if a non-cleared object reached the free
+  // list, which the release guard exists to prevent.
+  return pointAt(pooled, target) ? pooled : constructObject(target);
 }
 
 /**
  * Build a brand-new object, the expensive path the pool exists to avoid.
+ *
+ * An object built in the code after an awaited plug-in wrapper request belongs
+ * to the wrapper, and stops resolving anything for good once the wrapper is
+ * deleted. Pooled, it would make later requests report existing objects as
+ * missing. So each new object is first sent to this_device to see whose it is,
+ * and one that isn't Producer Pal's is used for this request only.
  *
  * @param target - Path or "id N" string, already normalized
  * @returns A tracked object pointing at the target
@@ -163,7 +175,29 @@ function acquireObject(target: string): LiveAPI {
 function constructObject(target: string): LiveAPI {
   recordLiveApiConstruct();
 
-  return trackLiveApiObject(new LiveAPI(target));
+  const host = heldHostDevice();
+
+  if (host == null) {
+    // Nothing to compare against. Only outside a tool call, where no wrapper
+    // request is awaited.
+    return trackLiveApiObject(new LiveAPI(target));
+  }
+
+  const api = trackLiveApiObject(new LiveAPI(HOST_DEVICE));
+
+  if (api.id !== host.id) {
+    keepOutOfPool(api);
+  }
+
+  (api as unknown as { path: string }).path = "";
+
+  if (pointAt(api, target)) {
+    return api;
+  }
+
+  // Live ignored the id write, so build from the target and don't reuse it:
+  // whose it is was never checked.
+  return keepOutOfPool(trackLiveApiObject(new LiveAPI(target)));
 }
 
 /**
