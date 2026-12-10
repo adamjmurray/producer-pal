@@ -116,13 +116,11 @@ export interface EvalScenario {
 
   /** Optional async cleanup run after the turns and assertions complete —
    *  success OR failure — while the MCP session is still open. Use to restore
-   *  state a `setup` seeded OUTSIDE the Live Set and outside `config`, which
-   *  the runner's `resetConfig()` cannot revert: chiefly the machine-global
-   *  context document (~/.producer-pal/context.md) and memory entries
-   *  (~/.producer-pal/memory/), which are real files on the machine running
-   *  Live. Without this, an eval that seeds them would leave them behind in the
-   *  developer's own config. A throw here is logged and swallowed so it can't
-   *  mask the scenario's real result. */
+   *  state a `setup` changed OUTSIDE the Live Set and outside `config`, which
+   *  the runner's `resetConfig()` cannot revert. Memory, global context and
+   *  skills need none: each scenario gets its own empty scratch folder. A
+   *  throw here is logged and swallowed so it can't mask the scenario's real
+   *  result. */
   teardown?: (mcpClient: Client) => Promise<void>;
 
   /** When true, the runner may skip reopening the Live Set and run against an

@@ -104,6 +104,7 @@ describe("rejectNonLocalTestSwitches", () => {
     { remoteScriptMinVersion: "9.0.0" },
     { remoteScriptMinVersion: null },
     { smallModelMode: true, remoteScriptEnabled: true },
+    { scratchConfig: true },
   ])("403s %j from a LAN peer", (body) => {
     const { res, state } = mockRes();
 

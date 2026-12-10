@@ -144,6 +144,7 @@ describe("resetConfig", () => {
 
     expect(body.remoteScriptEnabled).toBe(true);
     expect(body.remoteScriptMinVersion).toBeNull();
+    expect(body.scratchConfig).toBe(false);
   });
 
   it("leaves the switches out for a server on another machine", async () => {
@@ -151,6 +152,91 @@ describe("resetConfig", () => {
 
     expect(body).not.toHaveProperty("remoteScriptEnabled");
     expect(body).not.toHaveProperty("remoteScriptMinVersion");
+    expect(body).not.toHaveProperty("scratchConfig");
     expect(body.smallModelMode).toBe(false);
+  });
+});
+
+describe("useScratchConfig", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  /**
+   * Load useScratchConfig for an MCP_URL, with a server that echoes `echoed`.
+   * @param mcpUrl - The MCP_URL the module sees
+   * @param echoed - The config the server answers with
+   * @returns The function and the fetch mock
+   */
+  async function load(
+    mcpUrl: string,
+    echoed: object,
+  ): Promise<{
+    run: () => Promise<void>;
+    fetchMock: ReturnType<typeof vi.fn>;
+  }> {
+    vi.stubEnv("MCP_URL", mcpUrl);
+    vi.resetModules();
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(echoed), { status: 200 }));
+
+    vi.stubGlobal("fetch", fetchMock);
+    // Keep the Ctrl-C hook from outliving the test.
+    vi.spyOn(process, "once").mockReturnValue(process);
+
+    const { useScratchConfig } = await import("#evals/shared/config.ts");
+
+    return { run: useScratchConfig, fetchMock };
+  }
+
+  it("asks a local server for a scratch folder", async () => {
+    const { run, fetchMock } = await load("http://localhost:3350/mcp", {
+      scratchConfig: true,
+    });
+
+    await run();
+
+    const init = fetchMock.mock.calls[0]?.[1] as { body: string };
+
+    expect(JSON.parse(init.body)).toStrictEqual({ scratchConfig: true });
+  });
+
+  it("puts the server back on the real folder on Ctrl-C", async () => {
+    const { run, fetchMock } = await load("http://localhost:3350/mcp", {
+      scratchConfig: true,
+    });
+    const exit = vi
+      .spyOn(process, "exit")
+      .mockImplementation(() => undefined as never);
+
+    await run();
+
+    const onSigint = vi
+      .mocked(process.once)
+      .mock.calls.find(([signal]) => signal === "SIGINT")?.[1] as () => void;
+
+    onSigint();
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(130));
+
+    const init = fetchMock.mock.calls[1]?.[1] as { body: string };
+
+    expect(JSON.parse(init.body)).toStrictEqual({ scratchConfig: false });
+  });
+
+  it("throws when an older build ignores it", async () => {
+    const { run } = await load("http://localhost:3350/mcp", {});
+
+    await expect(run()).rejects.toThrow(/ignored scratchConfig/);
+  });
+
+  it("refuses a server on another machine", async () => {
+    const { run, fetchMock } = await load("http://192.168.1.100:3350/mcp", {});
+
+    await expect(run()).rejects.toThrow(/user's memory out of the run/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

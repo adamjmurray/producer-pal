@@ -13,15 +13,22 @@
 // a setting a newer one added.
 
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { nodeWarn } from "../../node-for-max-logger.ts";
 import {
+  homeConfigDir,
   isConfigDirInert,
-  resolveConfigPath,
   writeConfigFileAtomic,
 } from "./config-markdown-store.ts";
 
 const FILENAME = "settings.json";
+
+// Machine settings (network access, dismissed notices), not content a model
+// sees, so they stay in the real folder while an eval uses a scratch one.
+function settingsPath(): string {
+  return join(homeConfigDir(), FILENAME);
+}
 
 export interface GlobalSettings {
   /**
@@ -122,7 +129,7 @@ export function writeAllowNetwork(allowNetwork: boolean): void {
 
 function writeRaw(settings: Record<string, unknown>): void {
   writeConfigFileAtomic(
-    resolveConfigPath(FILENAME),
+    settingsPath(),
     `${JSON.stringify(settings, null, 2)}\n`,
   );
 }
@@ -140,7 +147,7 @@ function readRaw(): Record<string, unknown> {
     return {};
   }
 
-  const target = resolveConfigPath(FILENAME);
+  const target = settingsPath();
   let text: string;
 
   try {

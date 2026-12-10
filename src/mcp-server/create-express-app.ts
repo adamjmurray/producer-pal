@@ -45,6 +45,7 @@ import {
   resolveRequestProfile,
   type RequestProfile,
 } from "./helpers/http/request-profile.ts";
+import { applyConfigTestSwitches } from "./helpers/http/config/config-test-switches.ts";
 import { rejectNonLocalTestSwitches } from "./helpers/http/test-switch-guard.ts";
 import { getUpdate } from "./helpers/http/update-check.ts";
 import { dismissUpdate } from "./helpers/http/update-dismissal.ts";
@@ -60,8 +61,6 @@ import { registerNetworkAccessRoutes } from "./routes/config/network-access-rout
 import { registerLocalAiRelayRoute } from "./helpers/http/browser/local-ai-relay-route.ts";
 import { registerLocalModelProxyRoute } from "./helpers/http/browser/local-model-proxy-route.ts";
 import { registerMemoryCollectionRoutes } from "./routes/memory-collection-route.ts";
-import { setRemoteScriptEnabled } from "./rpc/remote-script/remote-script-client.ts";
-import { setRemoteScriptMinVersion } from "./rpc/remote-script/port/remote-script-version.ts";
 import { registerDeviceInstallRoutes } from "./routes/device-install-route.ts";
 import { registerGenUiRoutes } from "./rpc/gen-ui/gen-ui-routes.ts";
 import { deviceSourcePath } from "./rpc/device-install/device-source.ts";
@@ -579,20 +578,7 @@ function applyConfigUpdate(
     );
   }
 
-  if (incoming.remoteScriptEnabled !== undefined) {
-    config.remoteScriptEnabled = incoming.remoteScriptEnabled;
-    setRemoteScriptEnabled(incoming.remoteScriptEnabled);
-  }
-
-  if (incoming.remoteScriptMinVersion !== undefined) {
-    if (incoming.remoteScriptMinVersion == null) {
-      delete config.remoteScriptMinVersion;
-    } else {
-      config.remoteScriptMinVersion = incoming.remoteScriptMinVersion;
-    }
-
-    setRemoteScriptMinVersion(incoming.remoteScriptMinVersion);
-  }
+  applyConfigTestSwitches(incoming, config);
 
   if (incoming.tools !== undefined) {
     config.tools = incoming.tools;

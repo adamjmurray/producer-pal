@@ -445,6 +445,10 @@ export interface ProducerPalConfig {
   // minimum remote script version, so a running script can look out of date.
   // Listed only while set.
   remoteScriptMinVersion?: string;
+  // Test switch, like remoteScriptEnabled: true moves memory, context and
+  // skills to a new empty temp folder (evals, one per scenario); false goes
+  // back to ~/.producer-pal. Listed only while on.
+  scratchConfig?: boolean;
   tools: string[];
 }
 

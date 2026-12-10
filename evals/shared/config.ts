@@ -100,6 +100,22 @@ export async function getSmallModelMode(): Promise<boolean> {
 }
 
 /**
+ * Move the server's memory, context and skills to a new empty folder for one
+ * scenario, so the model never sees or changes the user's own. resetConfig()
+ * moves them back.
+ */
+export async function useScratchConfig(): Promise<void> {
+  if (!isLoopbackUrl(CONFIG_URL)) {
+    throw new Error(
+      `Evals need the Producer Pal server on this machine, not ${CONFIG_URL}: only a local one can keep the user's memory out of the run.`,
+    );
+  }
+
+  await setConfig({ scratchConfig: true });
+  leaveScratchOnInterrupt();
+}
+
+/**
  * Reset server config to defaults
  */
 export async function resetConfig(): Promise<void> {
@@ -112,6 +128,7 @@ export async function resetConfig(): Promise<void> {
     ...(isLoopbackUrl(CONFIG_URL) && {
       remoteScriptEnabled: true,
       remoteScriptMinVersion: null,
+      scratchConfig: false,
     }),
     tools: [...TOOL_NAMES],
     notation: DEFAULT_NOTATION,
@@ -135,6 +152,37 @@ export function siblingUrl(mcpUrl: string, endpoint: string): string {
 }
 
 // --- Helpers below main exports ---
+
+let interruptHookInstalled = false;
+
+/**
+ * On Ctrl-C or a kill mid-scenario, put the server back on the user's own
+ * folder before exiting: left on, their next chat would read and write the
+ * scratch folder. A second Ctrl-C exits at once.
+ */
+function leaveScratchOnInterrupt(): void {
+  if (interruptHookInstalled) {
+    return;
+  }
+
+  interruptHookInstalled = true;
+
+  for (const [signal, code] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+  ] as const) {
+    process.once(signal, () => {
+      void fetch(CONFIG_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scratchConfig: false }),
+        signal: AbortSignal.timeout(2000),
+      })
+        .catch(() => undefined)
+        .finally(() => process.exit(code));
+    });
+  }
+}
 
 async function errorText(response: Response): Promise<string> {
   try {
@@ -172,6 +220,10 @@ async function assertTestSwitchesApplied(
 
   if (typeof options.remoteScriptMinVersion === "string") {
     wanted.push(["remoteScriptMinVersion", options.remoteScriptMinVersion]);
+  }
+
+  if (options.scratchConfig === true) {
+    wanted.push(["scratchConfig", true]);
   }
 
   if (wanted.length === 0) {

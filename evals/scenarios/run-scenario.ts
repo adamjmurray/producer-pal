@@ -10,7 +10,11 @@
 import { styleText } from "node:util";
 import { formatScenarioHeader, orange } from "#evals/chat/shared/formatting.ts";
 import { type ThinkingLevel } from "#evals/chat/shared/types.ts";
-import { resetConfig, setConfig } from "#evals/shared/config.ts";
+import {
+  resetConfig,
+  setConfig,
+  useScratchConfig,
+} from "#evals/shared/config.ts";
 import {
   fetchLocalModelInfo,
   type LocalModelInfo,
@@ -114,6 +118,7 @@ export async function runScenario(
     const mergedConfig = mergeConfigs(scenario.config, options.runEnv);
 
     await setConfig(mergedConfig);
+    await useScratchConfig();
 
     // 3. Create evaluation session
     const effectiveModel = model ?? getDefaultModel(provider);
@@ -200,9 +205,8 @@ export async function runScenario(
     };
   } finally {
     if (session) {
-      // Scenario-specific cleanup, while the MCP session is still usable:
-      // restores machine-global state (~/.producer-pal context + memory) that
-      // resetConfig() below knows nothing about. Swallow failures — the
+      // Scenario-specific cleanup, while the MCP session is still usable, of
+      // state resetConfig() below knows nothing about. Swallow failures — the
       // scenario result is already determined and must not be masked.
       try {
         await scenario.teardown?.(session.mcpClient);

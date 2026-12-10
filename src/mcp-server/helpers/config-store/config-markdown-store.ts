@@ -25,6 +25,7 @@ import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { nodeWarn } from "../../node-for-max-logger.ts";
+import { scratchConfigDir } from "./scratch-config-dir.ts";
 
 // Detect Vitest so unit tests never read or clobber the developer's real
 // ~/.producer-pal. A test opts back into real filesystem access by pointing
@@ -32,13 +33,23 @@ import { nodeWarn } from "../../node-for-max-logger.ts";
 const isRunningInVitest = process.env.VITEST === "true";
 
 /**
- * Absolute path to the machine-global config directory. Honors the
- * PRODUCER_PAL_CONFIG_DIR override (used by tests and advanced setups);
- * otherwise resolves to ~/.producer-pal.
+ * Absolute path to the folder for user content (memory, context, skills): the
+ * scratch folder while an eval has one on, else {@link homeConfigDir}.
  *
  * @returns Absolute path to the config directory
  */
 export function configDir(): string {
+  return scratchConfigDir() ?? homeConfigDir();
+}
+
+/**
+ * The real config folder, scratch or not: machine settings stay here. Honors
+ * the PRODUCER_PAL_CONFIG_DIR override (used by tests and advanced setups);
+ * otherwise ~/.producer-pal.
+ *
+ * @returns Absolute path to the real config directory
+ */
+export function homeConfigDir(): string {
   return (
     process.env.PRODUCER_PAL_CONFIG_DIR ?? join(homedir(), ".producer-pal")
   );
@@ -238,7 +249,11 @@ export function deleteConfigMarkdown(filename: string): void {
  * @returns True when config-dir side effects should be skipped
  */
 export function isConfigDirInert(): boolean {
-  return isRunningInVitest && process.env.PRODUCER_PAL_CONFIG_DIR == null;
+  return (
+    isRunningInVitest &&
+    process.env.PRODUCER_PAL_CONFIG_DIR == null &&
+    scratchConfigDir() == null
+  );
 }
 
 /**

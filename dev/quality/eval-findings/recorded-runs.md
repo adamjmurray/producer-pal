@@ -10,6 +10,13 @@ the model for a fix that landed in between: `duplicate-loop` read as "luna
 fails, gemma passes" until run 2 turned out to predate the refusal of
 `start`/`length` beside `duplicateLoop`.
 
+**Runs 1–44 saw the developer's own memory.** The server read the real
+`~/.producer-pal`, so every connect carried that machine's memory index (sample
+paths, kit notes, "rewrite notes rather than transform them"), and it changed
+between runs. Later runs give each scenario an empty scratch folder. Where a
+scenario's result could hinge on memory (context, onboarding, how a model edits
+notes), compare across that line with care.
+
 | #   | model              | mode              | commit       | trials | ran | pass      | input  | wall   |
 | --- | ------------------ | ----------------- | ------------ | ------ | --- | --------- | ------ | ------ |
 | 1   | gpt-5.6-luna       | default           | not recorded | 3      | 231 | 186 (81%) | 84.4M  | 2h05m  |

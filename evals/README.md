@@ -264,7 +264,7 @@ spawning, so an exported `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` cannot silently
 turn a subscription run into a billed one. Both also run the CLI stripped down
 to Producer Pal: built-in tools off, settings and plugins off, other MCP servers
 ignored, and the eval's system instructions REPLACING the CLI's own agent prompt
-(which is also what keeps the user's memory files out of the run).
+(which also keeps the CLI's own memory files out of the run).
 
 On Codex the plugin part takes its own flag, `--disable apps`.
 `--ignore-user-config` does not reach the installed apps, and they come back as
@@ -344,6 +344,12 @@ server-side state applied before each scenario:
 | `--json`         | JSON tool-result output (default is compact, the product default) |
 | `--tools <list>` | Restrict to a tool subset (short or full names)                   |
 | `--live-api`     | Add the opt-in Direct Live API tool on top of the toolset         |
+
+Each scenario also gets its own empty scratch folder for memory, global context
+and skills (POST `/config` `scratchConfig`), so a model never reads or writes
+the user's own `~/.producer-pal`. The server goes back to the real folder after
+the scenario, or on Ctrl-C. It only works with a server on this machine, so a
+run against another machine's server refuses to start a scenario.
 
 Tests declare what they need via `requires` (e.g. the transforms DSL, bracket
 notation, a specific tool, a small-model-excluded param, a minimum Live major

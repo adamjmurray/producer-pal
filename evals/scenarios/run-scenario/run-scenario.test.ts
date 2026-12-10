@@ -4,7 +4,11 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setConfig } from "#evals/shared/config.ts";
+import {
+  resetConfig,
+  setConfig,
+  useScratchConfig,
+} from "#evals/shared/config.ts";
 import { createEvalSession, type EvalSession } from "../eval-session.ts";
 import { type RunEnv } from "../run-env/run-env.ts";
 import { runScenario } from "../run-scenario.ts";
@@ -18,6 +22,7 @@ import { type EvalProvider, type EvalScenario } from "../types.ts";
 vi.mock(import("#evals/shared/config.ts"), () => ({
   setConfig: vi.fn(),
   resetConfig: vi.fn(),
+  useScratchConfig: vi.fn(),
 }));
 vi.mock(import("../eval-session.ts"), () => ({
   createEvalSession: vi.fn(),
@@ -78,6 +83,18 @@ describe("runScenario local model build", () => {
 
     expect(result.error).toBeUndefined();
     expect(result.localModel).toStrictEqual(BUILD);
+  });
+
+  it("runs the scenario in a scratch config folder, then resets", async () => {
+    await run("local");
+
+    expect(useScratchConfig).toHaveBeenCalledOnce();
+    expect(resetConfig).toHaveBeenCalledOnce();
+    expect(
+      vi.mocked(useScratchConfig).mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      vi.mocked(resetConfig).mock.invocationCallOrder[0] as number,
+    );
   });
 
   it("records the build of a run that errored", async () => {
