@@ -209,5 +209,10 @@
     },
     "qs": "6.16.1",
     "postcss-selector-parser": "7.1.6"
+  },
+  "allowScripts": {
+    "fsevents": false,
+    "protobufjs": false,
+    "esbuild": false
   }
 }

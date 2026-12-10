@@ -177,6 +177,13 @@ ranges) to mitigate supply chain attacks. This is enforced at multiple levels:
 - **Dependabot** handles version updates with `versioning-strategy: increase`
   (bumps the pinned version in package.json, not just the lockfile)
 
+Dependency install scripts are opt-in. `allowScripts` in `package.json` lists
+each dependency that has one, and `.npmrc` sets `strict-allow-scripts=true`, so
+a new one fails `npm install` until it's reviewed. Deny it unless it's really
+needed (`npm install-scripts deny <pkg>`). If it is needed, approve it pinned to
+the reviewed version (`npm install-scripts approve <pkg>`). Never install with
+`--dangerously-allow-all-scripts`.
+
 Dependabot cooldowns add a waiting period before PRs are created for newly
 released versions:
 
