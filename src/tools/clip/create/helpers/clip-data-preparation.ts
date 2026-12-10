@@ -3,7 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { interpretNotation } from "#src/notation/notation.ts";
+import { interpretNotation, notationHint } from "#src/notation/notation.ts";
 import {
   dedupeAndSortNotes,
   sortNotes,
@@ -17,6 +17,8 @@ interface PreparedClipData {
   clipLength: number;
   /** Duplicates dropped from the notes; 0 when a transform will run first */
   droppedDuplicates: number;
+  /** Notes that landed but likely aren't what was meant, for the entry */
+  notesHint: string | null;
 }
 
 /**
@@ -30,7 +32,8 @@ interface PreparedClipData {
  * @param timeSigDenominator - Time signature denominator
  * @param notation - Global notation setting the notes string is written in (default barbeat)
  * @param transformString - Transform expressions (if any), or null
- * @returns Object with notes array, clipLength and the duplicates dropped
+ * @returns Object with notes array, clipLength, the duplicates dropped and
+ *   any hint about the notes
  */
 export function prepareClipData(
   sampleFile: string | null,
@@ -78,5 +81,11 @@ export function prepareClipData(
     );
   }
 
-  return { notes, clipLength, droppedDuplicates: collisions };
+  return {
+    notes,
+    clipLength,
+    droppedDuplicates: collisions,
+    notesHint:
+      notationString == null ? null : notationHint(notationString, notation),
+  };
 }

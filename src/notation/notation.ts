@@ -18,6 +18,7 @@
  */
 
 import { formatNotation as formatBarbeat } from "#src/notation/barbeat/barbeat-format-notation.ts";
+import { chordStepHint } from "#src/notation/barbeat/chord-step-hint.ts";
 import {
   interpretNotation as interpretBarbeat,
   parseNotation as parseBarbeat,
@@ -119,6 +120,20 @@ export function parseNotation(
   } else {
     parseBarbeat(input, rest);
   }
+}
+
+/**
+ * What to tell the model about notes that landed but likely aren't what it
+ * meant. Only bar|beat has a shape worth flagging.
+ * @param input - Notes string that already interpreted without error
+ * @param notation - The notation it's written in
+ * @returns What to say on the clip's entry, or null
+ */
+export function notationHint(
+  input: string,
+  notation: Notation | undefined,
+): string | null {
+  return resolveNotation(notation) === "barbeat" ? chordStepHint(input) : null;
 }
 
 /**

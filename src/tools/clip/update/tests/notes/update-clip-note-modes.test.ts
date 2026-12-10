@@ -101,6 +101,17 @@ describe("updateClip - Note updates", () => {
     expect(result).toStrictEqual({ id: "123", path: "t0/s0", noteCount: 2 }); // C3 and E3, D3 filtered out
   });
 
+  it("says on the entry when a pitch list plays as a chord on each beat", async () => {
+    setupMidiClipMock(mocks.clip123);
+
+    const result = await updateClip({ id: "123", notes: "C3 D3 E3 1|1,2,3" });
+
+    expect((result as { detail?: string }).detail).toBe(
+      "all 3 pitches play on each beat (9 notes); for one per beat, write [C3 D3 E3] 1|1,2,3 instead",
+    );
+    expect(capturedWarnings()).toHaveLength(0);
+  });
+
   it("skips notes on an audio clip without stopping the batch", async () => {
     setupAudioClipMock(mocks.clip123, { length: 8 });
     setupMidiClipMock(mocks.clip456);

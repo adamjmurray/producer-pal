@@ -97,6 +97,22 @@ so in `detail`: `N notes shortened by the next note at the same pitch`.
 - A create-clip call with `code` reports the code's overlaps, not those of the
   `notes` it replaced.
 
+## A pitch list read as a scale
+
+In bar|beat, `C3 D3 E3 F3 1|1,2,3,4` plays all four pitches on every beat, but
+it's what a model writes when it means one pitch per beat. When a bare list of 3
+or more pitches sits over exactly as many positions, the notes land as written
+and the clip's entry says so in `detail`:
+`all 4 pitches play on each beat (16 notes); for one per beat, write [C3 D3 E3 F3] 1|1,2,3,4 instead`.
+
+- `ppal-create-clip` and `ppal-update-clip` notes writes check it; a create with
+  `code` doesn't, since code replaced the notes.
+- A pitch bracket, a repeat (`x3`) or a different count of positions isn't
+  flagged: those are how chords and lines are written. Two pitches aren't
+  either, since a dyad on two beats is common.
+- Only the first such group in a string is reported. Stark and MIDI JSON have no
+  such shape.
+
 ## Muted notes
 
 No note notation can spell a muted note, so a muted note read back as an

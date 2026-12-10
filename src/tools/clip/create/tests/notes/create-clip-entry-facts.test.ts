@@ -205,6 +205,20 @@ describe("createClip - facts about a clip go on its entry", () => {
       expect(capturedWarnings()).toStrictEqual([]);
     });
 
+    it("say when a pitch list plays as a chord on each beat", async () => {
+      setupSessionMocks({ liveSet: FOUR_FOUR });
+
+      const result = await createClip({
+        slot: "0/0",
+        notes: "C3 D3 E3 F3 1|1,2,3,4",
+      });
+
+      expect(detailOf(result)).toBe(
+        "all 4 pitches play on each beat (16 notes); for one per beat, write [C3 D3 E3 F3] 1|1,2,3,4 instead",
+      );
+      expect(capturedWarnings()).toStrictEqual([]);
+    });
+
     it("are not mentioned when there are none", async () => {
       setupSessionMocks({ liveSet: FOUR_FOUR });
 
