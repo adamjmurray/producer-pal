@@ -192,6 +192,10 @@ UI.
 
 - **Exact dependency versions**: no `^`/`~`/ranges anywhere in package.json.
 
+- **Dependency install scripts are opt-in** (`allowScripts` in package.json). If
+  a new dependency fails `npm install` over one, ask before approving or denying
+  it. Never use `--dangerously-allow-all-scripts`.
+
 - **The issue tracker is not durable storage** — assume any tracker (Linear,
   GitHub issues) will be deleted someday, and that not every contributor can
   read it. A ticket is a to-do, not a record. Anything worth keeping goes in the
