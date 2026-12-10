@@ -714,10 +714,9 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
     - Some param moved in the call. A plug-in whose params follow a restore a
       moment later would otherwise have its old values written over the new.
     - The state changed in those 100 ms. Unchanged, nothing was dropped.
-  - Measured: a track copy, a copy of that copy, and a deleted track brought
-    back by undo all matched the original on all 69 params, and held for 3 s.
-    Atoms moves 5 to 11 params back each time, not only the written ones. Save
-    and reopen was not tried; it is the same restore.
+  - Measured: a track copy, a copy of that copy, a deleted track brought back by
+    undo, and a saved Set reopened all matched the original on all 69 params.
+    Atoms moves 5 to 11 params back each time, not only the written ones.
   - The state Atoms then reports differs in text from the stored one, so it is
     saved as an edit: one undo step after the copy, as before the fix.
   - Other plug-ins: Serum 2 takes its restore after the call, so it is never

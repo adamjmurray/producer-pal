@@ -96,15 +96,6 @@ and adjusts. Reaching an exact value can take a few tries.
 **Workaround:** add the plug-in with [full control](/guide/plugins), which sets
 its parameters in their own units.
 
-## Atoms Doesn't Keep Producer Pal's Changes
-
-With Baby Audio Atoms added with [full control](/guide/plugins), a duplicate of
-the device or its track goes back to the preset's settings, and the Set likely
-does too when you reopen it. Other plug-ins keep their changes.
-
-**Workaround:** add Atoms without full control. It then keeps its settings, but
-Producer Pal can only reach the parameters you configure in Live.
-
 ## A Change Made in Some Plug-ins' Own Window May Not Be Saved
 
 With Audio Modeling SWAM Violin 3, or Baby Audio Crystalline, Super VHS or
