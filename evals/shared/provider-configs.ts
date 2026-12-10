@@ -15,6 +15,8 @@ import { type EvalProvider } from "#evals/scenarios/types.ts";
 /** Provider configuration interface */
 export interface ProviderConfig {
   apiKeyEnvVar: string;
+  /** Env var read when `apiKeyEnvVar` is unset */
+  fallbackApiKeyEnvVar?: string;
   providerName: string;
   defaultModel: string;
   /** If true, missing API key returns a fallback instead of throwing */
@@ -75,9 +77,11 @@ export const VERCEL_CONFIG: ProviderConfig = {
   defaultModel: "google/gemini-4-neon",
 };
 
-/** Local OpenAI-compatible server configuration (Ollama, LM Studio, etc.) */
+/** Local OpenAI-compatible server configuration (Ollama, LM Studio, Unsloth, etc.) */
 export const LOCAL_CONFIG: ProviderConfig = {
   apiKeyEnvVar: "LOCAL_API_KEY",
+  // Unsloth Studio refuses every request without its key.
+  fallbackApiKeyEnvVar: "UNSLOTH_LOCAL_API_KEY",
   providerName: "Local",
   defaultModel: "",
   apiKeyOptional: true,
@@ -94,7 +98,10 @@ export const LOCAL_DEFAULT_BASE_URL = "http://localhost:11434/v1";
  * @throws Error if API key is not set and not optional
  */
 export function validateApiKey(config: ProviderConfig): string {
-  const apiKey = process.env[config.apiKeyEnvVar];
+  // An empty value counts as unset, so a blank LOCAL_API_KEY= falls through.
+  const apiKey = [config.apiKeyEnvVar, config.fallbackApiKeyEnvVar]
+    .map((name) => (name == null ? undefined : process.env[name]))
+    .find((value) => value != null && value !== "");
 
   if (!apiKey) {
     if (config.apiKeyOptional) {

@@ -4,6 +4,10 @@
 // SPDX-License-Identifier: MIT
 
 import { localServerRoot } from "#webui/chat/sdk/provider/local-model/local-server-root.ts";
+import {
+  LOCAL_CONFIG,
+  validateApiKey,
+} from "#evals/shared/provider-configs.ts";
 
 const LOOKUP_TIMEOUT_MS = 3000;
 
@@ -21,11 +25,13 @@ export async function fetchLocalServerJson(
   body?: unknown,
 ): Promise<unknown> {
   try {
+    const auth = { Authorization: `Bearer ${validateApiKey(LOCAL_CONFIG)}` };
     const response = await fetch(`${localServerRoot(baseUrl)}${path}`, {
       signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+      headers: auth,
       ...(body !== undefined && {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...auth, "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }),
     });

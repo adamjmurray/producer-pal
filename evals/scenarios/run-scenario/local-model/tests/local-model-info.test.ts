@@ -4,7 +4,10 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchLocalModelInfo, pickLocalModelInfo } from "./local-model-info.ts";
+import {
+  fetchLocalModelInfo,
+  pickLocalModelInfo,
+} from "../local-model-info.ts";
 
 // Shape copied from a real LM Studio `/api/v1/models` response
 const GEMMA = {

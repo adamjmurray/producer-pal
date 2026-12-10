@@ -4,8 +4,9 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchLocalModelInfo } from "./local-model-info.ts";
-import { fetchOllamaModelInfo } from "./ollama-model-info.ts";
+import { stubLocalServer } from "./local-server-stub.ts";
+import { fetchLocalModelInfo } from "../local-model-info.ts";
+import { fetchOllamaModelInfo } from "../ollama-model-info.ts";
 
 const BASE = "http://localhost:11434/v1";
 
@@ -35,28 +36,13 @@ const SHOW = {
   parameters: "top_k 20\nnum_ctx 65536\ntemperature 0.6",
 };
 
-/** Answer each endpoint by path; unlisted paths are 404 */
-function stubServer(routes: Record<string, unknown>): ReturnType<typeof vi.fn> {
-  const fetchMock = vi.fn(async (url: string) => {
-    const body = routes[new URL(url).pathname];
-
-    return body === undefined
-      ? { ok: false }
-      : { ok: true, json: async () => body };
-  });
-
-  vi.stubGlobal("fetch", fetchMock);
-
-  return fetchMock;
-}
-
 describe("fetchOllamaModelInfo", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
   it("describes a loaded model from /api/ps, leaving out empty fields", async () => {
-    stubServer({ "/api/ps": { models: [LOADED] } });
+    stubLocalServer({ "/api/ps": { models: [LOADED] } });
 
     expect(await fetchOllamaModelInfo("qwen3.8:latest", BASE)).toStrictEqual({
       variant: "qwen3.8:latest",
@@ -77,7 +63,7 @@ describe("fetchOllamaModelInfo", () => {
     "https://host/ollama",
     "https://host/ollama/",
   ])("keeps the path prefix of %s", async (baseUrl) => {
-    const fetchMock = stubServer({
+    const fetchMock = stubLocalServer({
       "/ollama/api/ps": { models: [{ ...LOADED, name: "other:latest" }] },
       "/ollama/api/show": SHOW,
     });
@@ -91,7 +77,7 @@ describe("fetchOllamaModelInfo", () => {
   });
 
   it("treats a bare id as :latest, case-insensitively", async () => {
-    stubServer({ "/api/ps": { models: [LOADED] } });
+    stubLocalServer({ "/api/ps": { models: [LOADED] } });
 
     const info = await fetchOllamaModelInfo("Qwen3.8", BASE);
 
@@ -99,7 +85,7 @@ describe("fetchOllamaModelInfo", () => {
   });
 
   it("keeps an explicit tag and tags a namespaced bare id", async () => {
-    const fetchMock = stubServer({});
+    const fetchMock = stubLocalServer({});
 
     await fetchOllamaModelInfo("library/qwen3.8:q8_0", BASE);
     await fetchOllamaModelInfo("library/qwen3.8", BASE);
@@ -115,7 +101,7 @@ describe("fetchOllamaModelInfo", () => {
   });
 
   it("falls back to /api/show when the model isn't loaded", async () => {
-    stubServer({
+    stubLocalServer({
       "/api/ps": { models: [{ ...LOADED, name: "other:latest" }] },
       "/api/show": SHOW,
     });
@@ -131,7 +117,7 @@ describe("fetchOllamaModelInfo", () => {
   });
 
   it("omits context length when /api/show has no num_ctx", async () => {
-    stubServer({
+    stubLocalServer({
       "/api/show": { ...SHOW, parameters: undefined },
     });
 
@@ -142,10 +128,10 @@ describe("fetchOllamaModelInfo", () => {
   });
 
   it("returns undefined when neither endpoint knows the model", async () => {
-    stubServer({ "/api/ps": { models: [] }, "/api/show": {} });
+    stubLocalServer({ "/api/ps": { models: [] }, "/api/show": {} });
 
     expect(await fetchOllamaModelInfo("qwen3.8", BASE)).toBeUndefined();
-    stubServer({});
+    stubLocalServer({});
     expect(await fetchOllamaModelInfo("qwen3.8", BASE)).toBeUndefined();
   });
 
@@ -162,7 +148,7 @@ describe("fetchLocalModelInfo with Ollama", () => {
   });
 
   it("falls back to Ollama when LM Studio's API is missing", async () => {
-    stubServer({ "/api/ps": { models: [LOADED] } });
+    stubLocalServer({ "/api/ps": { models: [LOADED] } });
 
     const info = await fetchLocalModelInfo("qwen3.8", BASE);
 
