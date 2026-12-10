@@ -30,14 +30,16 @@ import { type TurnResult } from "./types.ts";
 export const DEFAULT_MAX_TOKENS = 8192;
 
 /**
- * Local models (LM Studio, Ollama) can think for tens of thousands of tokens,
- * and reasoning counts against the cap, so 8192 cuts replies off mid tool call.
- * A local server has no model limit to reject on: it stops at its context
- * window. Hosted APIs reject a cap above the model's own maximum (Anthropic,
- * OpenAI, Google) or reserve credit for the whole cap (OpenRouter), so they
- * keep the lower default; use `--output-tokens` to raise it.
+ * Local models (LM Studio, Ollama, Unsloth) can think for tens of thousands of
+ * tokens, and reasoning counts against the cap: Qwen 4 spent over 32K planning
+ * a reharmonization it then finished. A local server has no model limit to
+ * reject on (the chat UI sends no cap), so this only stops a runaway loop well
+ * before the context fills. Hosted APIs reject a cap above the model's own
+ * maximum (Anthropic, OpenAI, Google) or reserve credit for the whole cap
+ * (OpenRouter), so they keep the lower default; use `--output-tokens` to raise
+ * it.
  */
-export const LOCAL_MAX_TOKENS = 32768;
+export const LOCAL_MAX_TOKENS = 131072;
 
 /**
  * The output cap to use when none was given.

@@ -180,7 +180,7 @@ program
   )
   .option(
     "-o, --output-tokens <number>",
-    "Max output tokens per model call, reasoning included (AI SDK providers; default 8192, 32768 for local)",
+    "Max output tokens per model call, reasoning included (AI SDK providers; default 8192, 131072 for local)",
     parseOutputTokens,
   )
   .option(

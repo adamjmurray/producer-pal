@@ -101,7 +101,7 @@ scripts/eval [options]
 | `--tools <list>`             | Tool subset, comma-separated (default: all)                  |
 | `--live-api`                 | Enable the Direct Live API tool (`ppal-live-api`)            |
 | `--thinking <spec>`          | Thinking level, for all models or `model=level`              |
-| `-o, --output-tokens <n>`    | Max output tokens per call (default 8192; 32768 for `local`) |
+| `-o, --output-tokens <n>`    | Max output tokens per call (default 8192, 131072 on `local`) |
 | `-j, --judge <model>`        | Judge model (default: `codex-code/luna`)                     |
 | `--judge-thinking <lvl>`     | Thinking level for the judge (default: none sent)            |
 | `--decider <provider/model>` | A decider judges first; `-j` decides what it escalates       |
