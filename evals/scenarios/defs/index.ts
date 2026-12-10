@@ -35,7 +35,7 @@ export {
   automationWriteDeviceParam,
   automationWriteMixer,
 } from "./clip/automation/automation-write.ts";
-export { arrangementClipWorkflow } from "./clip/arrangement-clip-workflow.ts";
+export { arrangementClipWorkflow } from "./clip/arrangement/arrangement-clip-workflow.ts";
 export { arpeggioBracketIdiom } from "./clip/notation/arpeggio-bracket-idiom.ts";
 export { audioConvertToMidi } from "./clip/audio-convert.ts";
 export { audioSampleWorkflow } from "./clip/audio-sample-workflow.ts";
@@ -115,6 +115,11 @@ export { listenerThinLowEnd } from "./workflow/mixing/listener-thin-low-end.ts";
 export { createAndEditClip } from "./clip/create-and-edit-clip.ts";
 export { duplicate, duplicateLoop } from "./clip/duplicate.ts";
 export { mutedNotesHidden } from "./clip/muted-notes-hidden.ts";
+export {
+  reharmonize,
+  reharmonizeRecheck,
+  reharmonizeVague,
+} from "./clip/arrangement/reharmonize/reharmonize.ts";
 export { sceneCopyBackToBack } from "./clip/scene-copy-back-to-back.ts";
 export { durationArgGrammar } from "./clip/notation/duration-arg-grammar.ts";
 export { durationReachForQuarter } from "./clip/notation/duration-reach-for-quarter.ts";

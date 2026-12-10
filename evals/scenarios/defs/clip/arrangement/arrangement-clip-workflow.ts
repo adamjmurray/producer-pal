@@ -8,15 +8,15 @@
  * bar inside one clip, once at a bar that only the last clip reaches.
  */
 
-import { argText } from "../arg-text.ts";
-import { getToolCalls } from "../../assertions/index.ts";
-import { type EvalAssertion, type EvalScenario } from "../../types.ts";
+import { argText } from "../../arg-text.ts";
+import { getToolCalls } from "../../../assertions/index.ts";
+import { type EvalAssertion, type EvalScenario } from "../../../types.ts";
 import {
   asArrangementTrack,
   callNamesArrangementPosition,
   clipStarts,
-} from "../arrangement-readback.ts";
-import { requireToolCall } from "./helpers/clip-turn-readers.ts";
+} from "../../arrangement-readback.ts";
+import { requireToolCall } from "../helpers/clip-turn-readers.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 
 /** Bass is the second track of the basic-midi-4-track Live Set. */
