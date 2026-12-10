@@ -30,3 +30,4 @@ model the newest directory wins, and refused or errored trials never count.
 | [runs-40.md](runs-40.md)       | inkling-2-mini, every failure                               |
 | [runs-41-42.md](runs-41-42.md) | Luna and haiku, every failure                               |
 | [runs-43.md](runs-43.md)       | qwen4-35b-a3b, every failure                                |
+| [runs-44.md](runs-44.md)       | qwen4-35b-a3b on Unsloth Studio, every failure              |
