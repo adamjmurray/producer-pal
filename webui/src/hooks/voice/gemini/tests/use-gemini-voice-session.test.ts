@@ -374,7 +374,10 @@ describe("useGeminiVoiceSession", () => {
     const params = h.state.connectParams!;
 
     expect(params.model).toBe("gemini-3.8-live");
-    expect(h.state.genaiOptions).toStrictEqual({ apiKey: "gem-key" });
+    expect(h.state.genaiOptions).toStrictEqual({
+      apiKey: "gem-key",
+      httpOptions: { apiVersion: "v1beta" },
+    });
   });
 
   it("uses v1alpha httpOptions for an ephemeral credential", async () => {
