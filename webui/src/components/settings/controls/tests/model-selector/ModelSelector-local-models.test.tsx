@@ -91,6 +91,7 @@ describe("ModelSelector with a local server's models", () => {
       expect(useLocalModels).toHaveBeenCalledWith(
         provider,
         "http://localhost:1234",
+        undefined,
       );
     },
   );

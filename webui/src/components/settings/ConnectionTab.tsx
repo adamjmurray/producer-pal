@@ -115,6 +115,7 @@ export function ConnectionTab({
       {/* URL for local and custom providers */}
       {(provider === "lmstudio" ||
         provider === "ollama" ||
+        provider === "unsloth" ||
         provider === "custom") &&
         setBaseUrl && (
           <div>
@@ -147,6 +148,7 @@ export function ConnectionTab({
         model={model}
         setModel={setModel}
         baseUrl={baseUrl}
+        apiKey={apiKey}
       />
       <ContextSizeControl
         provider={provider}

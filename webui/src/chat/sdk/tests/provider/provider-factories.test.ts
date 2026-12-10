@@ -207,6 +207,33 @@ describe("createProviderModel", () => {
       expect(hasProxyFetch(model)).toBe(false);
     });
 
+    it("proxies unsloth at its default URL on this computer", () => {
+      expect(hasProxyFetch(createProviderModel("unsloth", "m", "k"))).toBe(
+        true,
+      );
+    });
+
+    it("sends unsloth through the relay from a page over the LAN", () => {
+      vi.stubGlobal("window", {
+        location: {
+          origin: "http://192.168.1.20:3350",
+          hostname: "192.168.1.20",
+          port: "3350",
+          protocol: "http:",
+        },
+      });
+
+      const model = createProviderModel("unsloth", "m", "k");
+      const config = (
+        model as unknown as { config: { url: (o: { path: string }) => string } }
+      ).config;
+
+      expect(hasProxyFetch(model)).toBe(false);
+      expect(config.url({ path: "/models" })).toBe(
+        "http://192.168.1.20:3350/local-ai/unsloth/v1/models",
+      );
+    });
+
     it("calls lmstudio directly, even on this computer", () => {
       expect(
         hasProxyFetch(

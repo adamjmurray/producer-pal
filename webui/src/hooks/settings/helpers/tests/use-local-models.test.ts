@@ -18,7 +18,10 @@ import { type Provider } from "#webui/types/settings";
 
 vi.mock(
   import("#webui/chat/sdk/provider/local-model/local-model-catalog"),
-  () => ({ fetchLocalModels: vi.fn() }),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    fetchLocalModels: vi.fn(),
+  }),
 );
 
 const MODELS = [{ id: "qwen3.8", loaded: true }];
@@ -49,14 +52,14 @@ describe("useLocalModels", () => {
     await settle();
 
     expect(result.current).toStrictEqual(MODELS);
-    expect(fetchLocalModels).toHaveBeenCalledWith("ollama", "http://x");
+    expect(fetchLocalModels).toHaveBeenCalledWith("ollama", "http://x", "");
   });
 
   it("passes a null URL as undefined", async () => {
     renderHook(() => useLocalModels("lmstudio", null));
     await settle();
 
-    expect(fetchLocalModels).toHaveBeenCalledWith("lmstudio", undefined);
+    expect(fetchLocalModels).toHaveBeenCalledWith("lmstudio", undefined, "");
   });
 
   it("fetches nothing for a cloud provider", async () => {
@@ -66,6 +69,23 @@ describe("useLocalModels", () => {
 
     expect(result.current).toBeUndefined();
     expect(fetchLocalModels).not.toHaveBeenCalled();
+  });
+
+  it("waits for unsloth's key, then fetches with it", async () => {
+    const { result, rerender } = renderHook(
+      ({ apiKey }) => useLocalModels("unsloth", undefined, apiKey),
+      { initialProps: { apiKey: "" } },
+    );
+
+    await settle();
+
+    expect(fetchLocalModels).not.toHaveBeenCalled();
+
+    rerender({ apiKey: "sk-1" });
+    await settle();
+
+    expect(result.current).toStrictEqual(MODELS);
+    expect(fetchLocalModels).toHaveBeenCalledWith("unsloth", undefined, "sk-1");
   });
 
   it("asks once for a URL typed in quick succession", async () => {
@@ -81,7 +101,7 @@ describe("useLocalModels", () => {
     await settle();
 
     expect(fetchLocalModels).toHaveBeenCalledTimes(1);
-    expect(fetchLocalModels).toHaveBeenCalledWith("ollama", "http://loc");
+    expect(fetchLocalModels).toHaveBeenCalledWith("ollama", "http://loc", "");
   });
 
   it("drops the list when switching provider, and ignores a late answer", async () => {

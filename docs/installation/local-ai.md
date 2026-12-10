@@ -1,8 +1,9 @@
 # Local AI
 
 Run the AI on your own computer and chat in Producer Pal's built-in chat window:
-free, private and offline, but less smart than online AI. Two apps can run it:
-[Ollama](#ollama) (the easiest) or [Bionic / LM Studio](#bionic-lm-studio).
+free, private and offline, but less smart than online AI. Three apps can run it:
+[Unsloth](#unsloth) (recommended), [Ollama](#ollama) or
+[Bionic / LM Studio](#bionic-lm-studio).
 
 <!--@include: ../_partials/local-ai-warning.md-->
 
@@ -14,9 +15,47 @@ free, private and offline, but less smart than online AI. Two apps can run it:
 
 <!--@include: ../_partials/device-steps.md-->
 
-## 2. Set Up Ollama or Bionic / LM Studio
+## 2. Set Up a Local AI App
 
 Pick one.
+
+### Unsloth (Recommended) {#unsloth}
+
+Haven't installed the device yet? Do
+[step 1](#_1-install-the-max-for-live-device) first.
+
+Prefer Unsloth's own chat window? See [Unsloth as a desktop app](./unsloth).
+
+1. Download and install [Unsloth Desktop](https://unsloth.ai/docs/desktop)
+   (free).
+2. Download a model under **Model hub** that supports tools. If your computer
+   can handle it, Qwen 3.8 Flash Next, Qwen 4 and Inkling 2 Mini work best.
+   Smaller versions of Qwen, Gemma or Mistral also work. Pick the size Unsloth
+   suggests for your computer.
+3. Load the model: pick it in the model picker in Unsloth's chat box. (Or turn
+   on **Model auto-switch** under Settings &rarr; **API & Deploy**, so the model
+   you pick in Producer Pal loads by itself.)
+
+<!--@include: ../_partials/unsloth-context.md-->
+
+4. Create an API key, since Unsloth refuses requests without one. Click your
+   avatar at the bottom left, then **Settings** &rarr; **API & Deploy**. Enter a
+   **Token name** like `Producer Pal` and click **Create token**:
+
+   <img src="/img/unsloth-api-tokens.png" alt="Creating an access token in Unsloth" width="650"/>
+
+   Pick **Inference only**: Producer Pal only chats and lists models. Copy the
+   key right away. Unsloth shows it only once:
+
+   <img src="/img/unsloth-api-token.png" alt="A new Inference only access token in Unsloth, shown once" width="650"/>
+
+5. Settings to use in step 4:
+   - Provider: **Unsloth (local)**
+   - Unsloth API Key: the key you copied
+   - URL: leave it as `http://localhost:8888`
+   - Model: pick the model you loaded (it's marked "loaded")
+
+<img src="/img/producer-pal-chat-settings-connection-unsloth.png" alt="Unsloth settings" width="500"/>
 
 ### Ollama
 
@@ -103,9 +142,14 @@ the settings are the same. Prefer Bionic's own chat window? See
 ## Troubleshooting
 
 - **Garbled text like `<|tool_call_start|>...`, or it says it can't connect to
-  Ableton:** the model can't use tools. Pick another one from Ollama's
-  [tools list](https://ollama.com/search?c=tools), or one with Bionic's hammer
-  icon.
+  Ableton:** the model can't use tools. Pick another one: in Ollama, from its
+  [tools list](https://ollama.com/search?c=tools); in Bionic, one with the
+  hammer icon.
+- **Unsloth says "No model loaded":** load the model in Unsloth first, or turn
+  on **Model auto-switch** under Settings &rarr; **API & Deploy**.
+- **Test Connection says "Invalid API key" for Unsloth:** create a new key under
+  **Settings** &rarr; **API & Deploy** in Unsloth and paste it in again. A key
+  you revoked stops working.
 - **Ollama says the model isn't installed, but you downloaded it:** enter the
   full name, including the part after the colon (like `muse-glimmer:30b-mlx`).
   Type `ollama list` in Terminal to see the exact names.

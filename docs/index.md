@@ -36,8 +36,8 @@ features:
   - title: Bring Your Own AI, or None
     details: >
       Use cloud AI (Claude, Gemini, ChatGPT), run free and private with local
-      models (Ollama, Bionic), or skip AI entirely and script Live through the
-      open REST API. No lock-in.
+      models (Unsloth, Ollama, Bionic), or skip AI entirely and script Live
+      through the open REST API. No lock-in.
     link: /installation
     linkText: Setup guide
 
@@ -192,11 +192,12 @@ real edits in your Live Set: creating tracks, writing MIDI and audio clips,
 tweaking instruments and effects, building arrangements.
 
 It works with any MCP-compatible AI: Claude, Gemini, ChatGPT, Mistral, and local
-models via Ollama or Bionic / LM Studio. The AI is optional. The same device
-exposes an open [REST API](/guide/rest-api), so anything that can make an HTTP
-request (scripts, coding agents, your own tools) can read and edit a Live Set
-with no AI involved. There's also a portable [Agent Skill](/guide/skills) for
-Claude Code, Codex CLI, Antigravity CLI, and any SKILL.md-compatible runtime.
+models via Unsloth, Ollama or Bionic / LM Studio. The AI is optional. The same
+device exposes an open [REST API](/guide/rest-api), so anything that can make an
+HTTP request (scripts, coding agents, your own tools) can read and edit a Live
+Set with no AI involved. There's also a portable [Agent Skill](/guide/skills)
+for Claude Code, Codex CLI, Antigravity CLI, and any SKILL.md-compatible
+runtime.
 
 Producer Pal is free, open-source (MIT), and developed in the open, with updates
 for new Ableton Live features.

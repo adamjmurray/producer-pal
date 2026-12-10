@@ -74,6 +74,12 @@ describe("proxyFetchFor", () => {
     expect(proxyFetchFor("custom", undefined)).toBeUndefined();
   });
 
+  it("proxies unsloth on this computer, which refuses the page's origin", () => {
+    expect(proxyFetchFor("unsloth", "http://localhost:8888/v1")).toBeTypeOf(
+      "function",
+    );
+  });
+
   it.each(["lmstudio", "ollama", "openai", "anthropic"])(
     "never proxies %s, even on this computer",
     (provider) => {

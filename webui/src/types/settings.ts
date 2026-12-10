@@ -18,6 +18,7 @@ import { type TurnDetectionSettings } from "#webui/hooks/settings/helpers/turn-d
  * - Vercel AI Gateway
  * - LM Studio (local OpenAI-compatible)
  * - Ollama (local OpenAI-compatible)
+ * - Unsloth (local OpenAI-compatible, needs an API key)
  * - Custom (any OpenAI-compatible provider)
  */
 
@@ -31,6 +32,7 @@ export type Provider =
   | "vercel"
   | "lmstudio"
   | "ollama"
+  | "unsloth"
   | "custom";
 
 /**
@@ -156,7 +158,7 @@ export interface UseSettingsReturn extends VoiceModeSettingsFields {
     apiKey: string;
     baseUrl?: string;
   };
-  baseUrl?: string; // For custom, lmstudio, and ollama providers
+  baseUrl?: string; // For custom and local providers
   setBaseUrl?: (url: string) => void;
   /** LM Studio and Ollama: the context size applied to each model, in tokens
    * (a model with no entry runs at the server's default). Set only after the

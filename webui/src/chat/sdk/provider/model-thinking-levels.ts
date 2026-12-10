@@ -95,6 +95,7 @@ export function modelThinkingLevels(
     case "ollama":
       return localLevels ?? OLLAMA_THINKING;
     case "openrouter":
+    case "unsloth":
     case "custom":
       return OPENAI_LIKE;
     default:

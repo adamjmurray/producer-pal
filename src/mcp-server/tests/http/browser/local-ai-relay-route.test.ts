@@ -78,7 +78,7 @@ describe("/local-ai relay", () => {
     const target = `http://127.0.0.1:${fake.port()}`;
 
     registerLocalAiRelayRoute(app, {
-      targets: { ollama: target, lmstudio: target },
+      targets: { ollama: target, lmstudio: target, unsloth: target },
       answerTimeoutMs: ANSWER_TIMEOUT_MS,
     });
 
@@ -121,6 +121,7 @@ describe("/local-ai relay", () => {
       ["ollama", "/v1/models"],
       ["lmstudio", "/api/v1/models"],
       ["lmstudio", "/v1/models"],
+      ["unsloth", "/v1/models"],
     ])("forwards %s %s", async (server, path) => {
       const sent = await send(`/local-ai/${server}${path}`);
 

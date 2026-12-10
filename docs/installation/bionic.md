@@ -5,13 +5,7 @@ downloads and runs AI models on your own computer and has its own chat window.
 Prefer Producer Pal's chat window? See
 [Bionic / LM Studio in the Built-in Chat UI](./local-ai#bionic-lm-studio).
 
-::: warning Needs a powerful computer and some patience
-
-Local AI needs an Apple Silicon Mac with lots of memory, or a PC with a strong
-Nvidia graphics card (see [Running Locally](./choose-local)). It takes more
-setup than the online options, and it's slower and less smart.
-
-:::
+<!--@include: ../_partials/local-app-warning.md-->
 
 This guide is for Bionic. The older LM Studio app also works: follow LM Studio's
 own MCP setup and use the same settings.
@@ -96,11 +90,7 @@ narrow what Producer Pal offers — and small models do much better with a short
 tool list. The same arguments also switch on the settings that make Producer Pal
 easier for a local model to drive:
 
-- `--small-model-mode` — a smaller, simpler interface built for local models
-- `--notation stark` — a literal `type: content` format with event-based drum
-  hits, which small models handle better than the default bar|beat text
-- `--tools core,clip,track` — a focused toolset, which also shrinks the
-  [skills](/features#skills) the model reads on connect.
+<!--@include: ../_partials/small-model-flags.md-->
 
 Edit the server under Settings &rarr; Connected Apps and add them as arguments,
 one field each — a flag and its value are two separate arguments:
@@ -109,11 +99,7 @@ one field each — a flag and its value are two separate arguments:
 
 <!--@include: ../_partials/toolset-tip.md-->
 
-These flags apply to Bionic only. To set them for the whole device instead
-(including the built-in chat UI and other connected clients), use Producer Pal's
-"Setup" tab:
-
-<img src="/img/small-model-mode.png" alt="Small model mode setting" width="375"/>
+<!--@include: ../_partials/small-model-device-wide.md-->
 
 <!--@include: ../_partials/check-it-works.md-->
 

@@ -82,6 +82,7 @@ export function buildProviderOptions(
     case "mistral":
     case "lmstudio":
     case "ollama":
+    case "unsloth":
     case "custom":
       // LM Studio takes any level: a model that can't reason, or can't stop,
       // ignores it. Ollama refuses one from a model that can't think, which

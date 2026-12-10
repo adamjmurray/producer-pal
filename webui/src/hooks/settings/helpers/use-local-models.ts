@@ -6,7 +6,9 @@
 import { useEffect, useState } from "preact/hooks";
 import {
   fetchLocalModels,
+  isModelListProvider,
   type LocalModel,
+  type ModelListProvider,
 } from "#webui/chat/sdk/provider/local-model/local-model-catalog";
 import { type Provider } from "#webui/types/settings";
 
@@ -32,17 +34,22 @@ export function notifyLocalModelsChanged(): void {
 
 /**
  * The models a local provider's server has downloaded, fetched when the
- * provider or its URL changes, or after {@link notifyLocalModelsChanged}.
+ * provider, its URL or its key changes, or after
+ * {@link notifyLocalModelsChanged}.
  * @param provider - Current provider
  * @param baseUrl - The provider's URL setting
+ * @param apiKey - The provider's API key; Unsloth's list needs one
  * @returns The models, or undefined for a non-local provider, while loading,
  *   or when the server can't be read
  */
 export function useLocalModels(
   provider: Provider,
   baseUrl: string | null | undefined,
+  apiKey = "",
 ): LocalModel[] | undefined {
   const url = baseUrl ?? undefined;
+  // Unsloth refuses a list without its key: don't ask until there is one.
+  const key = provider === "unsloth" ? apiKey : "";
   // Tagged with what it was fetched for, so the render right after a provider
   // or URL change never shows the previous server's list.
   const [fetched, setFetched] = useState<FetchedModels | undefined>();
@@ -59,15 +66,18 @@ export function useLocalModels(
   }, []);
 
   useEffect(() => {
-    if (provider !== "lmstudio" && provider !== "ollama") {
+    if (
+      !isModelListProvider(provider) ||
+      (provider === "unsloth" && key === "")
+    ) {
       return undefined;
     }
 
     let current = true;
     const timer = setTimeout(() => {
-      void fetchShared(provider, url).then((models) => {
+      void fetchShared(provider, url, key).then((models) => {
         if (current) {
-          setFetched({ provider, url, models });
+          setFetched({ provider, url, key, models });
         }
       });
     }, LOCAL_MODELS_DEBOUNCE_MS);
@@ -76,22 +86,25 @@ export function useLocalModels(
       current = false;
       clearTimeout(timer);
     };
-  }, [provider, url, refreshes]);
+  }, [provider, url, key, refreshes]);
 
-  return fetched?.provider === provider && fetched.url === url
+  return fetched?.provider === provider &&
+    fetched.url === url &&
+    fetched.key === key
     ? fetched.models
     : undefined;
 }
 
 function fetchShared(
-  provider: "lmstudio" | "ollama",
+  provider: ModelListProvider,
   url: string | undefined,
+  apiKey: string,
 ): Promise<LocalModel[] | undefined> {
-  const key = `${provider} ${url ?? ""}`;
+  const key = `${provider} ${url ?? ""} ${apiKey}`;
   let request = inFlight.get(key);
 
   if (request == null) {
-    request = fetchLocalModels(provider, url).finally(() => {
+    request = fetchLocalModels(provider, url, apiKey).finally(() => {
       inFlight.delete(key);
     });
     inFlight.set(key, request);
@@ -103,5 +116,6 @@ function fetchShared(
 interface FetchedModels {
   provider: Provider;
   url: string | undefined;
+  key: string;
   models: LocalModel[] | undefined;
 }

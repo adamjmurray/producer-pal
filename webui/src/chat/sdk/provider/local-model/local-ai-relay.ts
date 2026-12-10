@@ -14,7 +14,7 @@ import {
 } from "#webui/utils/mcp-url";
 
 /**
- * The URL to call Ollama or Bionic / LM Studio at. On a page opened from a
+ * The URL to call a local AI server (Ollama, Bionic / LM Studio, Unsloth) at. On a page opened from a
  * phone or another computer, `localhost` means that device, so a URL at the
  * server's default address goes through the Producer Pal server's relay to
  * Live's computer instead. Any other URL, and any URL on Live's computer

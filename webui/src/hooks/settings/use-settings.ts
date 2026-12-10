@@ -38,6 +38,14 @@ import { useNotationSetting } from "./helpers/use-notation-setting";
 import { useProviderSlices } from "./use-provider-connections";
 import { useVoiceModeSettings } from "./use-voice-mode-settings";
 
+// Providers with a URL setting.
+const PROVIDERS_WITH_URL: ReadonlySet<Provider> = new Set<Provider>([
+  "custom",
+  "lmstudio",
+  "ollama",
+  "unsloth",
+]);
+
 /**
  * Build the per-key setter bag (apiKey/model/baseUrl/...) that mutates the
  * currently selected provider's slice. Extracted so the main useSettings hook
@@ -58,8 +66,7 @@ function useProviderSetters(
         providerStateSetters[provider]((prev) => ({ ...prev, [key]: value }));
       };
 
-    const hasBaseUrl =
-      provider === "custom" || provider === "lmstudio" || provider === "ollama";
+    const hasBaseUrl = PROVIDERS_WITH_URL.has(provider);
 
     return {
       setApiKey: createSetter("apiKey"),
@@ -334,7 +341,7 @@ export function useSettings(): UseSettingsReturn {
   const resetBehaviorToDefaults = useCallback(() => {
     setThinking(DEFAULT_SETTINGS[provider].thinking);
   }, [provider, setThinking]);
-  const hasBaseUrl = ["custom", "lmstudio", "ollama"].includes(provider);
+  const hasBaseUrl = PROVIDERS_WITH_URL.has(provider);
 
   return {
     provider,

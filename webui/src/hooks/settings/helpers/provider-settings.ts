@@ -76,6 +76,12 @@ export const DEFAULT_SETTINGS: Record<Provider, ProviderSettings> = {
     baseUrl: LOCAL_AI_DEFAULT_URLS.ollama,
     thinking: "Default",
   },
+  unsloth: {
+    apiKey: "",
+    model: DEFAULT_MODELS.unsloth,
+    baseUrl: LOCAL_AI_DEFAULT_URLS.unsloth,
+    thinking: "Default",
+  },
   custom: {
     apiKey: "",
     model: DEFAULT_MODELS.custom,
@@ -227,6 +233,7 @@ export interface AllProviderSettings {
   vercel: ProviderSettings;
   lmstudio: ProviderSettings;
   ollama: ProviderSettings;
+  unsloth: ProviderSettings;
   custom: ProviderSettings;
 }
 
@@ -290,6 +297,7 @@ export function isValidProvider(value: unknown): value is Provider {
  * @param {ProviderSettings} vercel - Vercel AI Gateway settings
  * @param {ProviderSettings} lmstudio - LM Studio settings
  * @param {ProviderSettings} ollama - Ollama settings
+ * @param {ProviderSettings} unsloth - Unsloth settings
  * @param {ProviderSettings} custom - Custom provider settings
  * @returns {any} - Hook return value
  */
@@ -302,6 +310,7 @@ export function buildAllProviderSettings(
   vercel: ProviderSettings,
   lmstudio: ProviderSettings,
   ollama: ProviderSettings,
+  unsloth: ProviderSettings,
   custom: ProviderSettings,
 ): AllProviderSettings {
   return {
@@ -313,6 +322,7 @@ export function buildAllProviderSettings(
     vercel,
     lmstudio,
     ollama,
+    unsloth,
     custom,
   };
 }

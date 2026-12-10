@@ -50,5 +50,5 @@ config file, and it works in the app's Code tab only.
 
 ## Want to Run the AI Offline?
 
-[Bionic / LM Studio](./bionic) is a desktop app that runs the AI on your own
-computer. See [Running Locally](./choose-local).
+[Unsloth](./unsloth) and [Bionic / LM Studio](./bionic) are desktop apps that
+run the AI on your own computer. See [Running Locally](./choose-local).

@@ -37,7 +37,7 @@ export function SmallModelToggle({
           }
         />
         Small model mode
-        <Tooltip text="Simplifies skills and tool parameters for less capable models. Recommended for local models (Ollama and Bionic)." />
+        <Tooltip text="Simplifies skills and tool parameters for less capable models. Recommended for local models (Unsloth, Ollama and Bionic)." />
       </label>
       <BrowserOnlyNote />
     </div>

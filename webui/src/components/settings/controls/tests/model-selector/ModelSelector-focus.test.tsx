@@ -19,7 +19,10 @@ import { type Provider } from "#webui/types/settings";
 // The real hook, so the list arrives after a load like it does in the app.
 vi.mock(
   import("#webui/chat/sdk/provider/local-model/local-model-catalog"),
-  () => ({ fetchLocalModels: vi.fn() }),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    fetchLocalModels: vi.fn(),
+  }),
 );
 
 const LMSTUDIO_MODELS: LocalModel[] = [

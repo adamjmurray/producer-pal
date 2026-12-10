@@ -80,6 +80,7 @@ function buildSubagentConfig(
         preset.provider,
         preset.baseUrl,
         preset.model,
+        preset.apiKey,
       ),
       // Carry the preset's toolset through; buildWorkerConfig replaces the
       // worker's tools with it (and always re-strips spawn_subagent).
@@ -184,7 +185,12 @@ export const chatAdapter: ChatAdapter<
       providerOptions,
       buildProviderOptions: (overrideThinking: string) =>
         buildLocalAwareOptions(provider, overrideThinking, model, baseUrl),
-      lookupContextLength: contextLengthLookup(provider, baseUrl, model),
+      lookupContextLength: contextLengthLookup(
+        provider,
+        baseUrl,
+        model,
+        apiKey,
+      ),
       maxRequestImages:
         provider === "mistral" || isMistralModelId(model)
           ? MISTRAL_MAX_REQUEST_IMAGES

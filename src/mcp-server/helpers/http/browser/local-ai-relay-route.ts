@@ -19,26 +19,21 @@ import { CHECKED_CALLS } from "./context-size-relay.ts";
 import { isOwnPageOrigin } from "./request-origin.ts";
 
 const CREATE_PATH = "/api/create";
+// The OpenAI-style calls every server answers.
+const OPENAI_PATHS = ["/v1/models", "/v1/chat/completions"];
 
 // Only what the chat UI calls. Anything else (Ollama can delete and download
 // models) stays out of reach of the network. Load, unload and create set a
 // model's context size, and are checked first (context-size-relay.ts).
 const RELAYED_PATHS: Record<LocalAiServer, readonly string[]> = {
-  ollama: [
-    "/v1/models",
-    "/v1/chat/completions",
-    "/api/tags",
-    "/api/ps",
-    "/api/show",
-    CREATE_PATH,
-  ],
+  ollama: [...OPENAI_PATHS, "/api/tags", "/api/ps", "/api/show", CREATE_PATH],
   lmstudio: [
-    "/v1/models",
-    "/v1/chat/completions",
+    ...OPENAI_PATHS,
     "/api/v1/models",
     "/api/v1/models/load",
     "/api/v1/models/unload",
   ],
+  unsloth: OPENAI_PATHS,
 };
 
 // Calls that change the server, so a GET is refused.
@@ -51,6 +46,7 @@ const POST_ONLY_PATHS: ReadonlySet<string> = new Set([
 const SERVER_NAMES: Record<LocalAiServer, string> = {
   ollama: "Ollama",
   lmstudio: "Bionic / LM Studio",
+  unsloth: "Unsloth",
 };
 
 export interface LocalAiRelayOptions {
@@ -61,8 +57,8 @@ export interface LocalAiRelayOptions {
 }
 
 /**
- * Register the local AI relay: `/local-ai/ollama/<path>` and
- * `/local-ai/lmstudio/<path>` forward to that server's fixed address on this
+ * Register the local AI relay: `/local-ai/<server>/<path>` (ollama, lmstudio
+ * or unsloth) forwards to that server's fixed address on this
  * computer, so the chat UI opened on a phone or another computer can use it.
  * The request never names the address, so the relay can't reach anything else
  * on the network. Mount it before the app's JSON body parser: it streams the
@@ -94,8 +90,8 @@ export function registerLocalAiRelayRoute(
       refuseProxyRequest(
         res,
         404,
-        "The local AI relay only forwards the chat's calls to Ollama or " +
-          "Bionic / LM Studio.",
+        "The local AI relay only forwards the chat's calls to Ollama, " +
+          "Bionic / LM Studio or Unsloth.",
       );
 
       return;

@@ -14,6 +14,7 @@ import { localServerRoot } from "#webui/chat/sdk/provider/local-model/local-serv
 import { type Provider } from "#webui/types/settings";
 import { withDefaultUrl } from "#webui/utils/provider-url";
 import { lmStudioModelKey } from "#webui/chat/sdk/provider/local-model/context-size/lm-studio-context";
+import { fetchUnslothModels } from "#webui/chat/sdk/provider/local-model/unsloth-models";
 
 /** A chat model a local server has downloaded */
 export interface LocalModel {
@@ -36,7 +37,11 @@ export interface LocalModel {
   variantCount?: number;
 }
 
+/** A local server whose context size the chat UI can set */
 export type LocalProvider = "lmstudio" | "ollama";
+
+/** A local server whose model list the chat UI reads */
+export type ModelListProvider = LocalProvider | "unsloth";
 
 const LOOKUP_TIMEOUT_MS = 3000;
 
@@ -73,22 +78,26 @@ interface OllamaLoaded {
  * length means "unknown", never "use the model's maximum".
  * @param provider - Local provider
  * @param baseUrl - The provider's URL setting, with or without `/v1`
+ * @param apiKey - The provider's API key (Unsloth needs one)
  * @returns The models, or undefined when the server can't be read
  */
 export async function fetchLocalModels(
-  provider: LocalProvider,
+  provider: ModelListProvider,
   baseUrl: string | undefined,
+  apiKey = "",
 ): Promise<LocalModel[] | undefined> {
   const root = localServerRootFor(provider, baseUrl);
 
-  if (root == null) {
+  if (root == null || (provider === "unsloth" && apiKey === "")) {
     return undefined;
   }
 
   const models =
     provider === "lmstudio"
       ? await fetchLmStudioModels(root)
-      : await fetchOllamaModels(root);
+      : provider === "ollama"
+        ? await fetchOllamaModels(root)
+        : await fetchUnslothModels(root, apiKey, LOOKUP_TIMEOUT_MS);
 
   if (models != null) {
     lastRead.set(`${provider} ${root}`, models);
@@ -127,19 +136,21 @@ export function knownThinkingLevels(
  * @param provider - Chat provider
  * @param baseUrl - The provider's URL setting
  * @param modelId - Model the chat uses
+ * @param apiKey - The provider's API key (Unsloth needs one)
  * @returns The lookup, or undefined when the provider can't report one
  */
 export function contextLengthLookup(
   provider: Provider,
   baseUrl: string | undefined,
   modelId: string,
+  apiKey?: string,
 ): (() => Promise<number | undefined>) | undefined {
-  if (provider !== "lmstudio" && provider !== "ollama") {
+  if (!isModelListProvider(provider)) {
     return undefined;
   }
 
   return async () => {
-    const models = await fetchLocalModels(provider, baseUrl);
+    const models = await fetchLocalModels(provider, baseUrl, apiKey);
 
     return findLocalModel(models, provider, modelId)?.contextLength;
   };
@@ -155,7 +166,7 @@ export function contextLengthLookup(
  */
 export function findLocalModel(
   models: LocalModel[] | undefined,
-  provider: LocalProvider,
+  provider: ModelListProvider,
   modelId: string,
 ): LocalModel | undefined {
   const key = modelKey(provider, modelId);
@@ -163,14 +174,29 @@ export function findLocalModel(
   return models?.find((m) => modelKey(provider, m.id) === key);
 }
 
+/**
+ * Whether the chat UI reads this provider's model list from its server.
+ * @param provider - Chat provider
+ * @returns True for Bionic / LM Studio, Ollama and Unsloth
+ */
+export function isModelListProvider(
+  provider: Provider,
+): provider is ModelListProvider {
+  return (
+    provider === "lmstudio" || provider === "ollama" || provider === "unsloth"
+  );
+}
+
 // The id the server lists a model under: LM Studio drops `@variant`, Ollama
 // drops `:latest`.
-function modelKey(provider: LocalProvider, id: string): string {
+function modelKey(provider: ModelListProvider, id: string): string {
   const key = id.trim().toLowerCase();
 
-  return provider === "lmstudio"
-    ? lmStudioModelKey(key)
-    : key.replace(/:latest$/, "");
+  if (provider === "lmstudio") {
+    return lmStudioModelKey(key);
+  }
+
+  return provider === "ollama" ? key.replace(/:latest$/, "") : key;
 }
 
 async function fetchLmStudioModels(
@@ -279,7 +305,7 @@ function isLength(value: unknown): value is number {
  * @returns The root, or undefined when the URL is invalid
  */
 export function localServerRootFor(
-  provider: LocalProvider,
+  provider: ModelListProvider,
   baseUrl: string | undefined,
 ): string | undefined {
   try {

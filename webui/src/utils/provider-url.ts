@@ -108,7 +108,11 @@ export function getBaseUrl(
     return undefined;
   }
 
-  if (provider === "lmstudio" || provider === "ollama") {
+  if (
+    provider === "lmstudio" ||
+    provider === "ollama" ||
+    provider === "unsloth"
+  ) {
     return normalizeLocalProviderUrl(
       relayLocalAiUrl(
         provider,

@@ -23,6 +23,7 @@ const MODEL_PLACEHOLDERS: Record<Provider, string> = {
   vercel: "e.g., openai/gpt-6-luna",
   ollama: "e.g., qwen3.8",
   lmstudio: "e.g., qwen/qwen3.8-27b",
+  unsloth: "e.g., unsloth/Qwen4-35B-A3B-GGUF",
   custom: "e.g., openai/gpt-oss-120b",
 };
 
@@ -32,6 +33,8 @@ export interface ModelSelectorProps {
   setModel: (model: string) => void;
   /** URL setting of a local provider, whose server lists its models */
   baseUrl?: string | null;
+  /** API key of a local provider whose model list needs one (Unsloth) */
+  apiKey?: string;
 }
 
 /**
@@ -41,6 +44,7 @@ export interface ModelSelectorProps {
  * @param {string} props.model - Current model
  * @param {(model: string) => void} props.setModel - Model setter callback
  * @param {string | null} [props.baseUrl] - Local provider's URL setting
+ * @param {string} [props.apiKey] - Local provider's API key, if it needs one
  * @returns {JSX.Element} - React component
  */
 export function ModelSelector({
@@ -48,8 +52,9 @@ export function ModelSelector({
   model,
   setModel,
   baseUrl,
+  apiKey,
 }: ModelSelectorProps) {
-  const localModels = useLocalModels(provider, baseUrl);
+  const localModels = useLocalModels(provider, baseUrl, apiKey);
 
   // A local server's own model list wins over the presets.
   const presetModels = useMemo(
@@ -114,10 +119,12 @@ export function ModelSelector({
     focusCustomInputRef.current = false;
   }, [showCustomInput]);
 
-  // Free-form text for custom, and for LM Studio when its server can't list
+  // Free-form text for custom, and for LM Studio or Unsloth when the server
+  // can't list
   if (
     provider === "custom" ||
-    (provider === "lmstudio" && presetModels.length === 0)
+    ((provider === "lmstudio" || provider === "unsloth") &&
+      presetModels.length === 0)
   ) {
     return (
       <ModelTextInput

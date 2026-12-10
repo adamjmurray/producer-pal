@@ -16,6 +16,7 @@ import {
   settleOpenRouterReasoningOff,
 } from "#webui/chat/sdk/provider/openrouter-reasoning";
 import { getThinkingOffType } from "#webui/chat/sdk/provider/thinking-effort";
+import { type LocalAiServer } from "#src/shared/config";
 import { type Provider } from "#webui/types/settings";
 import {
   addCacheControl,
@@ -36,7 +37,7 @@ import { getBaseUrl } from "#webui/utils/provider-url";
 
 /**
  * Creates an AI SDK LanguageModel instance for the given provider.
- * LM Studio, Ollama and custom OpenAI-compatible endpoints use
+ * LM Studio, Ollama, Unsloth and custom OpenAI-compatible endpoints use
  * `@ai-sdk/openai-compatible`, which shows the `reasoning_content` or
  * `reasoning` field local models stream as thinking (`@ai-sdk/openai`'s chat
  * model drops both). OpenRouter uses its own SDK; Gemini uses
@@ -105,8 +106,22 @@ export function createProviderModel(
       }).chatModel(modelId);
     }
 
+    case "unsloth": {
+      const unslothUrl = localAiUrl("unsloth", baseUrl);
+
+      return createOpenAICompatible({
+        name: "unsloth",
+        apiKey,
+        baseURL: unslothUrl,
+        // Unsloth refuses the page's origin; see proxyFetchFor.
+        fetch: proxyFetchFor("unsloth", unslothUrl),
+        // See lmstudio note.
+        includeUsage: true,
+      }).chatModel(modelId);
+    }
+
     case "custom": {
-      // Unlike lmstudio/ollama, the custom provider has no default endpoint and
+      // Unlike the local providers, the custom provider has no default endpoint and
       // its baseUrl setting defaults to "". An empty baseURL makes
       // @ai-sdk/openai-compatible fail with an opaque request error, so require
       // it up front with an actionable message.
@@ -221,10 +236,10 @@ export const transformOpenRouterRequest: RewritingFetch = rewritingFetch(
 /**
  * A local AI server's `/v1` URL: the setting or the default, through the relay
  * when the page was opened from another device (see `relayLocalAiUrl`).
- * @param provider - "lmstudio" or "ollama"
+ * @param provider - A local AI server
  * @param baseUrl - The URL setting, if any
  * @returns The URL the SDK calls
  */
-function localAiUrl(provider: "lmstudio" | "ollama", baseUrl?: string): string {
+function localAiUrl(provider: LocalAiServer, baseUrl?: string): string {
   return getBaseUrl(provider, baseUrl) as string;
 }
