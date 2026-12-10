@@ -1,9 +1,14 @@
+---
+outline: [2, 3]
+---
+
 # Local AI
 
 Run the AI on your own computer and chat in Producer Pal's built-in chat window:
 free, private and offline, but less smart than online AI. Three apps can run it:
 [Unsloth](#unsloth) (recommended), [Ollama](#ollama) or
 [Bionic / LM Studio](#bionic-lm-studio).
+[Other local servers](#other-local-servers) work too.
 
 <!--@include: ../_partials/local-ai-warning.md-->
 
@@ -124,6 +129,12 @@ the settings are the same. Prefer Bionic's own chat window? See
    - Model: pick a model that supports tools, such as `qwen/qwen3.8-27b`,
      `thinkingmachines/inkling-2-mini`, `google/gemma-4-e4b`,
      `mistralai/devstral-small-2-2512`, or `zai-org/glm-4.7-flash`
+
+### Other Local Servers
+
+Any other app that runs models with an OpenAI-compatible API works too: use the
+**Custom (OpenAI-compatible)** provider with the app's URL and model name. See
+[Other Services](./api-keys#custom-providers).
 
 ## 3. Turn On Small Model Mode (Recommended)
 

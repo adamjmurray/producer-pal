@@ -96,6 +96,7 @@ server command</a>
 <div class="quick-install-device-text">
 <h3 class="quick-install-name">No AI app? Use the built-in chat</h3>
 <p>Download the Max for Live device and drop it on a MIDI track. It works with API keys and local models.</p>
+<p><a class="quick-install-more" href="/installation/chat-ui">Built-in chat guide</a></p>
 </div>
 <a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">
 <span class="quick-install-download-label">Download the device</span>

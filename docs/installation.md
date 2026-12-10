@@ -117,7 +117,7 @@ paths, depending on your app.
       <ol class="install-path-steps">
         <li>Add Producer Pal to your app</li>
         <li>Open Live and say "connect to ableton"</li>
-        <li>Restart Live, choose the Control Surface</li>
+        <li>Restart Live and set up the Producer Pal Control Surface</li>
         <li>Tell the AI you're done; it asks before adding the device</li>
       </ol>
     </div>
@@ -129,7 +129,7 @@ paths, depending on your app.
         <li>Save it to your User Library</li>
         <li>Drag it onto a MIDI track</li>
         <li>Click "Finish installation…" and install the remote script</li>
-        <li>Restart Live, choose the Control Surface</li>
+        <li>Restart Live and set up the Producer Pal Control Surface</li>
         <li>Follow your app's guide to connect it, then say "connect to ableton"</li>
       </ol>
     </div>
