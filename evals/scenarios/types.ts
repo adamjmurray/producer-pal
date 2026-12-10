@@ -9,6 +9,7 @@
 
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { type ConfigOptions } from "#evals/shared/config.ts";
+import { type SavedConversation } from "#evals/conversations/saved-conversation.ts";
 import { type LocalModelInfo } from "./run-scenario/local-model/local-model-info.ts";
 import { type Notation } from "#src/shared/notation.ts";
 import { type ToolCall } from "#evals/chat/shared/types.ts";
@@ -363,4 +364,7 @@ export interface EvalScenarioResult {
   error?: string;
   /** The error is transport or provider trouble, not the model's doing. */
   infraError?: boolean;
+  /** The whole conversation, for `scripts/chat --resume`. AI SDK providers
+   *  only; not part of the JSON result. */
+  conversation?: SavedConversation;
 }

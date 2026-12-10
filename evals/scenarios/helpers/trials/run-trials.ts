@@ -9,6 +9,7 @@
  */
 
 import { type ModelSpec } from "#evals/shared/parse-model-arg.ts";
+import { writeSavedConversation } from "#evals/conversations/saved-conversation.ts";
 import { type ThinkingByModel } from "../../run-env/parse-thinking-arg.ts";
 import { type DeciderSettings } from "../judge/decider-first-judge.ts";
 import { type JudgeOverride } from "../judge/judge-section.ts";
@@ -21,7 +22,10 @@ import {
 } from "../json-results/result-conversion.ts";
 import { buildSkippedResult } from "../json-results/skip-scenario.ts";
 import { type JsonEvalResult } from "../json-results/types.ts";
-import { writeJsonResult } from "../json-results/writer.ts";
+import {
+  conversationFilePath,
+  writeJsonResult,
+} from "../json-results/writer.ts";
 import { printResultBlock } from "../reporting/result-printer.ts";
 import { type ResumedTrials } from "./resume/resumed-trials.ts";
 
@@ -104,6 +108,19 @@ export async function runTrial(
   }
 
   printResultBlock(jsonResult);
+
+  // Failed trials only: a conversation carries the whole Skills text, and the
+  // failures are what gets probed.
+  if (
+    options.save !== false &&
+    jsonResult.result === "fail" &&
+    scenarioResult.conversation != null
+  ) {
+    const path = conversationFilePath(jsonResult);
+
+    await writeSavedConversation(path, scenarioResult.conversation);
+    console.log(`Conversation: ${path} (scripts/chat --resume <path>)`);
+  }
 
   return jsonResult;
 }

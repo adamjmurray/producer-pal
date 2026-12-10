@@ -22,6 +22,10 @@ import {
 } from "#evals/shared/parse-model-arg.ts";
 import { SYSTEM_INSTRUCTION } from "#src/shared/config.ts";
 import { runChat } from "./chat.ts";
+import {
+  resumeConversation,
+  withTrialConfig,
+} from "#evals/conversations/resume-conversation.ts";
 import { collapseStdoutNewlines } from "./shared/collapse-stdout-newlines.ts";
 import { type ChatOptions } from "./shared/types.ts";
 
@@ -34,6 +38,7 @@ interface RawChatOptions extends Omit<ChatOptions, "provider" | "model"> {
   listModels?: string | boolean;
   baseUrl?: string;
   context?: number;
+  resume?: string;
 }
 
 program
@@ -83,8 +88,17 @@ program
     "Context size for a local/... model (Ollama or LM Studio): Ollama runs a <model>-ctx<tokens> copy with that num_ctx; LM Studio reloads the model at that size if it is loaded at another",
     parseContextTokens,
   )
+  .option(
+    "--resume <file>",
+    "Continue a failed eval trial's saved conversation (the path the eval printed); its model and settings are the defaults, and each turn is saved back",
+  )
   .argument("[text...]", "Initial text to start conversation")
   .action(async (textArray: string[], rawOptions: RawChatOptions) => {
+    const resumed =
+      rawOptions.resume == null
+        ? null
+        : await resumeConversation(rawOptions.resume, rawOptions);
+
     // Apply --base-url to env so local provider picks it up
     if (rawOptions.baseUrl) {
       process.env.LOCAL_BASE_URL = rawOptions.baseUrl;
@@ -138,7 +152,19 @@ program
     };
 
     if (isAgentCli) {
+      if (resumed != null) {
+        program.error("--resume works with AI SDK providers only");
+      }
+
       await runAgentCliChat(initialText, options);
+
+      return;
+    }
+
+    if (resumed != null) {
+      await withTrialConfig(rawOptions.resume as string, resumed, (resume) =>
+        runChat(initialText, options, resume),
+      );
 
       return;
     }

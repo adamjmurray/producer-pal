@@ -58,6 +58,9 @@ export interface EvalSession {
    *  session by id, so there is no history array to write into) — callers must
    *  fall back to a real `sendMessage` turn when this is undefined. */
   seedTurn?: (turn: SeededTurn) => void;
+  /** The conversation so far, for saving. Absent on the agent CLIs, which keep
+   *  their own. */
+  history?: () => ModelMessage[];
 }
 
 interface EvalSessionOptions {
@@ -150,6 +153,8 @@ export async function createEvalSession(
         stepTimings: turn.stepTimings,
       };
     },
+
+    history: () => [...messages],
 
     close: async () => {
       await mcpClient.close();

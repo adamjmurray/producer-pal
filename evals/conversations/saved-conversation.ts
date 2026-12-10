@@ -1,0 +1,60 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { type ModelMessage } from "ai";
+import { type ConfigOptions } from "#evals/shared/config.ts";
+import { type ThinkingLevel } from "#evals/chat/shared/types.ts";
+import { type EvalProvider } from "#evals/scenarios/types.ts";
+
+/** A trial's conversation, saved so `scripts/chat --resume` can continue it. */
+export interface SavedConversation {
+  version: 1;
+  provider: EvalProvider;
+  model: string;
+  /** The local server the trial used, when the provider is `local` */
+  baseUrl?: string;
+  instructions?: string;
+  thinking?: ThinkingLevel;
+  outputTokens?: number;
+  /** Server config the trial ran with (notation, tools, small model mode) */
+  config: ConfigOptions;
+  messages: ModelMessage[];
+}
+
+/**
+ * Read a saved conversation.
+ *
+ * @param path - The file `writeSavedConversation` wrote
+ * @returns The conversation
+ */
+export async function readSavedConversation(
+  path: string,
+): Promise<SavedConversation> {
+  const saved = JSON.parse(
+    await readFile(path, "utf8"),
+  ) as Partial<SavedConversation> | null;
+
+  if (saved?.version !== 1 || !Array.isArray(saved.messages)) {
+    throw new Error(`${path} is not a saved eval conversation`);
+  }
+
+  return saved as SavedConversation;
+}
+
+/**
+ * Write a conversation, creating its folder.
+ *
+ * @param path - Where to write it
+ * @param conversation - The conversation
+ */
+export async function writeSavedConversation(
+  path: string,
+  conversation: SavedConversation,
+): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, `${JSON.stringify(conversation, null, 2)}\n`);
+}

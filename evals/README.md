@@ -767,6 +767,7 @@ Without `-i` they use the agent-CLI system prompt, not the built-in one.
 | `-f, --file <path>`              | File containing messages (one per line)                            |
 | `-u, --usage`                    | Show per-step token usage                                          |
 | `-b, --base-url <url>`           | Base URL for local provider                                        |
+| `--resume <file>`                | Continue a failed eval trial's saved conversation (below)          |
 
 ### Examples
 
@@ -787,6 +788,23 @@ scripts/chat -m local/some-model -b http://localhost:1234/v1 -1 "list tracks"
 scripts/chat -m claude-code/sonnet -1 -u "list tracks in the set"
 scripts/chat -m codex-code/luna -1 "list tracks in the set"
 ```
+
+### Probing a failed trial
+
+An eval run saves each failed trial's whole conversation (AI SDK providers only)
+and prints its path, under the run's `conversations/` folder. Resume it to ask
+the model about what it did, as the user, for as many turns as you need:
+
+```bash
+scripts/chat --resume evals/results/<run>/conversations/<trial>.json
+scripts/chat --resume <file> -1 "What did you expect 1|1,2,3,4 to produce?"
+```
+
+The trial's model, local server, instructions, thinking and server config
+(notation, tools) are the defaults; a flag overrides them. Each turn is saved
+back into the file, so the next `--resume` picks up from there. The chat runs in
+a scratch config folder, like an eval. Live has moved on since the trial, so ask
+why rather than asking it to redo anything.
 
 ## Environment variables
 
