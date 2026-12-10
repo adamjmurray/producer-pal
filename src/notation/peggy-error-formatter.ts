@@ -21,9 +21,10 @@ export const SKILLS_POINTER =
 const AFTER_OCTAVE =
   /(?<![\w#♯♭'])(?<letter>[A-Ga-g])(?<accidental>[#b♯♭]?)(?<octave>-?\d+)(?<glued>[#b♯♭])(?!\d)/gu;
 // Stark never takes parentheses, so a pitch inside them is not this either.
-// After a mark a new note may start (`e'D`), except a lowercase `b`.
+// After a mark a new note may start (`e'D`), except a lowercase `b`. An octave
+// with marks (`E3'b`) is left to Stark's own octave-and-marks hint.
 const AFTER_OCTAVE_OR_MARK =
-  /(?:(?<![\w#♯♭',(])|(?<=[',])(?=[A-Gacdefg]))(?<letter>[A-Ga-g])(?<accidental>[#b♯♭]?)(?<octave>-?\d+)?(?<marks>(?:[',!?]|\/(?:16|8|4|2|1)[.t]?)*[',])?(?<glued>[#b♯♭])(?!\d)/gu;
+  /(?:(?<![\w#♯♭',(])|(?<=[',])(?=[A-Gacdefg]))(?<letter>[A-Ga-g])(?<accidental>[#b♯♭]?)(?:(?<octave>-?\d+)|(?<marks>(?:[',!?]|\/(?:16|8|4|2|1)[.t]?)*[',]))?(?<glued>[#b♯♭])(?!\d)/gu;
 
 // A pitch with its octave, ending where a `#` would be glued on (`A3`).
 const PITCH_BEFORE_SHARP = /(?<![\w#♯♭'])[A-Ga-g][#b♯♭]?-?\d+$/u;

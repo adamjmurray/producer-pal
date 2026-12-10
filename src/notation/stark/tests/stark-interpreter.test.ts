@@ -200,10 +200,13 @@ describe("stark interpreter — absolute octaves on note tokens", () => {
     expect(bucket(notes[0]?.velocity as number)).toBe("accent");
   });
 
-  it("octave marks shift from the absolute octave", () => {
-    const notes = interpretNotation("melody: C3' C3,");
-
-    expect(notes.map((n) => n.pitch)).toStrictEqual([72, 48]);
+  it("refuses octave marks on an absolute octave", () => {
+    expect(() => interpretNotation("melody: C3' D")).toThrow(
+      /octave number or octave marks, not both/,
+    );
+    expect(() => interpretNotation("melody: [C3 E3, G3]")).toThrow(
+      /octave number or octave marks, not both/,
+    );
   });
 
   it("works inside a bracket voicing, on melody and chords lines", () => {
@@ -244,12 +247,12 @@ describe("stark interpreter — absolute octaves on note tokens", () => {
     );
   });
 
-  it("re-spells the octave marks that pushed a note out of range", () => {
-    const notes = interpretNotation("melody: C-2, D3");
+  it("re-spells the down marks that pushed a note out of range", () => {
+    const notes = interpretNotation("melody: C,,,,,, D");
 
     expect(notes.map((n) => n.pitch)).toStrictEqual([62]);
     expect(capturedWarnings()).toContainEqual(
-      expect.stringContaining('note "C-2," is out of MIDI range'),
+      expect.stringContaining(`note "C,,,,,," is out of MIDI range`),
     );
   });
 
