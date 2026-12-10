@@ -9,9 +9,10 @@
  * per notation. Every variant sends the SAME prompt and grades against the SAME
  * expected notes; the only thing that differs per variant is `config.notation` —
  * which notation head the model is taught. That makes the pass rates directly
- * comparable across bar|beat / stark / midi-json (the point: which notation
- * lands a musical intent most reliably, and do the opt-in notations beat bar|beat
- * under `--small-model`?).
+ * comparable across bar|beat and stark (the point: which notation lands a
+ * musical intent most reliably, and does stark beat bar|beat under
+ * `--small-model`?). midi-json is left out: it's a format for coding agents to
+ * script against, not one for chat use.
  *
  * Grading is notation-INDEPENDENT and deterministic: after the model's turn the
  * grader flips the server to midi-json (a `notation` override on the state
@@ -30,7 +31,7 @@
 
 import { interpretMidiJson } from "#src/notation/midi-json/midi-json-notation.ts";
 import { type NoteEvent } from "#src/notation/types.ts";
-import { NOTATIONS, type Notation } from "#src/shared/notation.ts";
+import { type Notation } from "#src/shared/notation.ts";
 import { type EvalAssertion, type EvalScenario } from "../../../types.ts";
 import {
   diffNotes,
@@ -60,6 +61,9 @@ export const LEAD_TRACK = 3;
 /** Drums track index in basic-midi-4-track (Drum Rack → drum serialization). */
 export const DRUMS_TRACK = 0;
 
+/** Notations a matrix spec runs in by default — the ones chat users write in. */
+const CHAT_NOTATIONS: Notation[] = ["barbeat", "stark"];
+
 /** A notation-neutral scenario definition, expanded per notation by the factory. */
 export interface NotationNeutralSpec {
   /** Base id; each variant becomes `${baseId}-${notation}`. */
@@ -74,7 +78,7 @@ export interface NotationNeutralSpec {
   meter: string;
   /** Exact notes the clip must contain (pitch + start, optional duration). */
   expected: ExpectedNote[];
-  /** Notations to emit a variant for. Defaults to every notation. Pass a subset
+  /** Notations to emit a variant for. Defaults to bar|beat and stark. Pass a subset
    *  when the target isn't exactly representable in some notation (e.g. omit
    *  stark for triplet or off-16th-grid timing — its /N note values don't reach
    *  it). */
@@ -92,7 +96,7 @@ export interface NotationNeutralSpec {
 export function notationNeutralScenarios(
   spec: NotationNeutralSpec,
 ): EvalScenario[] {
-  const notations = spec.notations ?? [...NOTATIONS];
+  const notations = spec.notations ?? CHAT_NOTATIONS;
   const correctSlot = `${spec.track}/0`;
   // The correct slot plus the two an off-by-one model reaches for: `track/1`
   // (treating "scene 1" as 1-based) and `(track+1)/1` (1-based track AND scene).
