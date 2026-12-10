@@ -10,8 +10,8 @@
  *
  * "Keeps a write in a copy made right after the call" runs on Serum 2, which
  * shows its state on time. To run it against a plug-in whose state shows a
- * write late (SWAM Violin 3, Atoms, Crystalline, Super VHS, Comeback Kid), name
- * one in the environment:
+ * write late (SWAM Violin 3, Crystalline, Super VHS, Comeback Kid), or Atoms,
+ * which drops a restore, name one in the environment:
  *   E2E_LATE_PLUGIN  the plug-in's name in Live's browser
  *   E2E_LATE_PARAM   a param of it that takes values like "25%"
  *   E2E_LATE_VALUES  two such values, comma-separated (default "25%,75%")

@@ -696,9 +696,8 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
     2 s poll reads whenever it runs, so an edit in the window of a plug-in not
     learned late can still be lost.
 
-- **Atoms drops every restore under `vst~`.** Hosted in the wrapper, a copy
-  never carries a written value (Space Mix, Release, Attack). Probed on Live
-  12.4.16, macOS, VST3 (the only format it ships in):
+- **Atoms drops every restore under `vst~`, so the wrapper sets its params
+  back.** Probed on Live 12.4.16, macOS, VST3 (the only format it ships in):
   - The stored state is right: its `IComponent` XML holds the written values.
   - Atoms takes the restore, and a read in the same tick shows the stored state.
     Within 20 ms it is back on its factory preset's values, whatever it held
@@ -709,14 +708,23 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   - Loaded natively, Atoms keeps a written value across a track duplicate. So
     this is Atoms under `vst~`, not Atoms alone. Why is not known: the host
     calls can't be traced from here.
-  - Its state is stable between reads (the same bytes 1 s apart).
-  - Not tried: save and reopen (the same restore path).
-  - A fix that worked in a probe, not built: read every param in the same tick
-    as the restore (they show the stored values), and 100 ms later write back
-    the ones that moved. The values then held (checked for 15 s), and a track
-    copy and a copy of that copy matched the original on all 69 params. Atoms
-    moved 11 params back, not only the written ones. It restores params only,
-    and the cost of reading every param of a big plug-in was not measured.
+  - The fix (`watchRevert` in `wrapper.js`): when a restore lands in the call,
+    every param is read in that tick, and 100 ms later the ones that moved are
+    set back. It runs for any plug-in, behind two gates:
+    - Some param moved in the call. A plug-in whose params follow a restore a
+      moment later would otherwise have its old values written over the new.
+    - The state changed in those 100 ms. Unchanged, nothing was dropped.
+  - Measured: a track copy, a copy of that copy, and a deleted track brought
+    back by undo all matched the original on all 69 params, and held for 3 s.
+    Atoms moves 5 to 11 params back each time, not only the written ones. Save
+    and reopen was not tried; it is the same restore.
+  - The state Atoms then reports differs in text from the stored one, so it is
+    saved as an edit: one undo step after the copy, as before the fix.
+  - Other plug-ins: Serum 2 takes its restore after the call, so it is never
+    watched. Diva moves its params in the call and keeps its state, so nothing
+    is written. Reading every param is cheap (Diva's 282 in 2 to 14 ms; Atoms'
+    69 took up to 219 ms once while its track was loading).
+  - It sets params back and nothing else a restore carries.
 - Writing `vststate` is one undo step, whatever the size. The wrapper writes it
   only when the state changed, by comparing state strings:
   - at the end of each request that can change the plug-in, before it replies,

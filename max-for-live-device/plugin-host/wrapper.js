@@ -1703,6 +1703,7 @@ function restoreStored(stored = storedState()) {
 
   dict.parse(wanted);
   const before = loadedPlugin() == null ? null : readState();
+  const shown = loadedPlugin() == null ? null : paramValues();
 
   // Up, so the plug-in's echoes of the restore don't count as edits: saving
   // them would add an undo step and drop the redo.
@@ -1722,12 +1723,94 @@ function restoreStored(stored = storedState()) {
 
     if (restoreCheck != null && holdsStored(held, restoreCheck)) {
       confirmRestore(held);
+      watchRevert(held, shown);
     }
   } finally {
     busy--;
     restoredAt = Date.now();
     restoreTried = true;
     replugCheck.schedule(0);
+  }
+}
+
+// A plug-in can take a restore and then drop it: Atoms goes back to its
+// preset's values within 20 ms, under vst~ only. So when a restore lands in
+// the call, note every param in that tick, and REVERT_CHECK_MS later set back
+// the ones that moved. The values it sets back differ a little from the stored
+// state's text, so the plug-in's state then reads as an edit and is saved.
+// Two gates keep it off a plug-in that holds its restore:
+// - The params moved in the call. If they follow the restore a moment later
+//   instead, the values noted are the ones it is about to replace.
+// - The state changed since. Unchanged, nothing was dropped.
+const REVERT_CHECK_MS = 100;
+let revert = null; // {held, values, seq}
+const revertTask = new Task(undoRevert);
+
+// before: every param's value just before the restore, or null with no plug-in.
+function watchRevert(held, before) {
+  revertTask.cancel();
+  revert = null;
+  if (before == null) return;
+
+  const values = paramValues();
+
+  if (![...values].some(([index, value]) => before.get(index) !== value)) return;
+
+  revert = { held, values, seq: writeSeq };
+  revertTask.schedule(REVERT_CHECK_MS);
+}
+
+function paramValue(index) {
+  delete state.values[index];
+  outlet(0, "get", index);
+
+  return state.values[index]?.value;
+}
+
+// index -> value for every param but the MIDI stand-ins.
+function paramValues() {
+  if (state.names.length === 0) loadNames();
+
+  const values = new Map();
+
+  for (let index = 1; index <= state.names.length; index++) {
+    if (isStandIn(index)) continue;
+
+    const value = paramValue(index);
+
+    if (value != null) values.set(index, value);
+  }
+
+  return values;
+}
+
+function undoRevert() {
+  const noted = revert;
+
+  revert = null;
+  if (noted == null || loadedPlugin() == null) return;
+  // A request wrote since: its values are newer than the restore's.
+  if (busy > 0 || holding > 0 || writeSeq !== noted.seq) return;
+  if (readState() === noted.held) return;
+
+  let count = 0;
+
+  busy++;
+  try {
+    for (const [index, value] of noted.values) {
+      if (paramValue(index) === value) continue;
+      outlet(0, index, value);
+      count++;
+    }
+  } finally {
+    busy--;
+  }
+
+  if (count > 0) {
+    post(
+      `ppal-plugin-host: ${pluginName() ?? "the plug-in"} dropped its restored ` +
+        `state, so ${count} param(s) were set back\n`,
+    );
   }
 }
 
