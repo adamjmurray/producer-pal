@@ -14,7 +14,14 @@ import { isQuietMode } from "./quiet-mode.ts";
 import { reasoningFields } from "#evals/chat/shared/reasoning-fields.ts";
 
 /** Assertion types that trigger self-reflection on failure */
-const REFLECTABLE_TYPES = new Set(["tool_called", "custom"]);
+const REFLECTABLE_TYPES = new Set(["tool_called", "custom", "state"]);
+
+// A reflecting model offered to fix things or save a memory, writing into the
+// developer's own ~/.producer-pal; the turn is only for its explanation.
+const NO_TOOLS = "Answer without calling any tools.";
+
+/** Longest state diff quoted to the model; past it the gist is already there. */
+const MAX_DIFF_LENGTH = 1500;
 
 /**
  * Inject a self-reflection turn if there's an actionable deterministic failure.
@@ -31,14 +38,18 @@ export async function maybeInjectReflection(
   session: EvalSession,
 ): Promise<void> {
   const failure = results.find(
-    (r) => r.earned < r.maxScore && REFLECTABLE_TYPES.has(r.assertion.type),
+    (r) =>
+      r.earned < r.maxScore &&
+      REFLECTABLE_TYPES.has(r.assertion.type) &&
+      // A state check with no diff says only that it failed: nothing to ask.
+      (r.assertion.type !== "state" || stateDiff(r) != null),
   );
 
   if (!failure) {
     return;
   }
 
-  const prompt = buildReflectionPrompt(failure, turns);
+  const prompt = `${buildReflectionPrompt(failure, turns)} ${NO_TOOLS}`;
 
   if (!isQuietMode()) {
     console.log("\n" + styleText("gray", "Injecting self-reflection turn..."));
@@ -108,6 +119,21 @@ export function buildReflectionPrompt(
     );
   }
 
+  const diff = failure.assertion.type === "state" ? stateDiff(failure) : null;
+
+  if (diff != null) {
+    const quoted =
+      diff.length > MAX_DIFF_LENGTH
+        ? `${diff.slice(0, MAX_DIFF_LENGTH)}...`
+        : diff;
+
+    return (
+      `When you finished, the Live Set was checked and this was wrong:\n` +
+      `${quoted}\n` +
+      `What led you to that result?`
+    );
+  }
+
   // Custom assertion failure
   const description =
     failure.assertion.type === "custom"
@@ -118,6 +144,16 @@ export function buildReflectionPrompt(
     `The following check failed: "${description}". Can you explain your ` +
     `reasoning for the approach you took?`
   );
+}
+
+/**
+ * @param result - A state check's result
+ * @returns What the check found wrong, or null when it gave no diff
+ */
+function stateDiff(result: EvalAssertionResult): string | null {
+  const diff = (result.details as { diff?: unknown } | undefined)?.diff;
+
+  return typeof diff === "string" && diff !== "" ? diff : null;
 }
 
 /**
