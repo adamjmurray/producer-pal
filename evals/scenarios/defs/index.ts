@@ -45,6 +45,7 @@ export {
   barBeatMeterFill,
   barBeatTriplets,
 } from "./clip/notation/bar-beat/bar-beat-absolute-durations.ts";
+export { barBeatAddLineKeepsNotes } from "./clip/notation/bar-beat/bar-beat-add-line-keeps-notes.ts";
 export { barBeatPerBarSpread } from "./clip/notation/bar-beat/bar-beat-multibar-spread.ts";
 export {
   barBeatMelodicCompoundStepping,
