@@ -63,6 +63,7 @@ notes), compare across that line with care.
 | 42  | claude-haiku-5-5   | default           | `a25c62a4e`  | 3      | 417 | 412 (99%) | 95.7M  | 1h28m  |
 | 43  | qwen4-35b-a3b      | default           | `a25c62a4e`  | 3      | 417 | 385 (92%) | 73.8M  | 2h33m  |
 | 44  | qwen4-35b-a3b      | default, Unsloth  | `8f18684dd`  | 3      | 444 | 406 (91%) | 86.5M  | 3h14m  |
+| 45  | qwen4-35b-a3b      | default, Unsloth  | `52dc0f322`  | 3      | 432 | 403 (93%) | 85.7M  | 3h40m  |
 
 **Run 6 was stopped after 22 of 101 scenarios** and is not a suite result — the
 70% is over the scenarios it reached, which are the expensive front of the list.
@@ -236,4 +237,11 @@ escalations; Jev decided 80 of 126 judged replies. No errored trial or Live
 restart. The 7 `live-13-*` scenarios and `live-api-escape-hatch` skipped. On the
 139 scenarios run 43 also ran it passed 389/417 to run 43's 385/417, so the
 server change cost nothing; the lower total is the 9 newer scenarios. Wall is
+first to last trial.
+
+**Run 45 is Qwen 4 on Unsloth again, the first run in a scratch config folder.**
+Same server and quant as run 44, with the 128K local output cap. Debug build of
+`52dc0f322`; the notation matrix no longer runs midi-json, so 12 fewer trials.
+`--decider jev` with Luna judging escalations; Jev decided 65 of 126 judged
+replies. No errored trial or Live restart. The same 8 scenarios skipped. Wall is
 first to last trial.
