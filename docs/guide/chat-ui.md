@@ -395,7 +395,9 @@ The default is almost always right. Change it if:
   (or anywhere on the Internet). This allows another computer to handle the
   resource-intensive language model processing while your main computer focuses
   on running Ableton Live. Replace `localhost` with the other computer's network
-  address (e.g., `http://192.168.1.100:11434`)
+  address (e.g., `http://192.168.1.100:11434`). This doesn't work with Unsloth,
+  which refuses calls from the chat UI unless Unsloth runs on the same computer
+  as Live.
 
 Keep the default to chat from a phone or another computer with the local AI on
 Live's computer: Producer Pal passes the chat through (see
