@@ -60,7 +60,12 @@ export async function resumeConversation(
 
 /**
  * Run a resumed chat on the server config the trial had, in a scratch config
- * folder as in an eval, then reset the server.
+ * folder as in an eval, then reset the server on every way out: normal end,
+ * error or Ctrl-C.
+ *
+ * The trial's project context is left out, and the reset keeps the open Set's
+ * own: resume opens no Set, so either would overwrite the user's context, and
+ * setting it also rewrites the backup file beside their .als.
  *
  * @param path - The conversation file, rewritten after each turn
  * @param saved - The loaded conversation
@@ -71,15 +76,20 @@ export async function withTrialConfig(
   saved: SavedConversation,
   chat: (resume: ChatResume) => Promise<void>,
 ): Promise<void> {
-  await setConfig(saved.config);
-  await useScratchConfig();
+  const { projectContext: _, ...trialConfig } = saved.config;
 
   try {
+    await setConfig(trialConfig);
+    await useScratchConfig(resetKeepingProjectContext);
     await chat({
       messages: saved.messages,
       save: (messages) => writeSavedConversation(path, { ...saved, messages }),
     });
   } finally {
-    await resetConfig();
+    await resetKeepingProjectContext();
   }
+}
+
+function resetKeepingProjectContext(): Promise<void> {
+  return resetConfig({ keepProjectContext: true });
 }

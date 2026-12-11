@@ -98,4 +98,39 @@ describe("withTrialConfig", () => {
 
     expect(resetConfig).toHaveBeenCalledOnce();
   });
+
+  it("resets the server when the scratch folder is refused", async () => {
+    vi.mocked(useScratchConfig).mockRejectedValueOnce(new Error("too old"));
+    const chat = vi.fn();
+
+    await expect(withTrialConfig("c.json", SAVED, chat)).rejects.toThrow(
+      "too old",
+    );
+
+    expect(chat).not.toHaveBeenCalled();
+    expect(resetConfig).toHaveBeenCalledOnce();
+  });
+
+  it("runs the same reset on Ctrl-C", async () => {
+    await withTrialConfig("c.json", SAVED, async () => {});
+
+    const onInterrupt = vi.mocked(useScratchConfig).mock.calls[0]?.[0];
+
+    vi.mocked(resetConfig).mockClear();
+    await onInterrupt?.();
+
+    expect(resetConfig).toHaveBeenCalledWith({ keepProjectContext: true });
+  });
+
+  it("leaves the open Set's project context as it found it", async () => {
+    const withContext: SavedConversation = {
+      ...SAVED,
+      config: { notation: "stark", projectContext: "trial notes" },
+    };
+
+    await withTrialConfig("c.json", withContext, async () => {});
+
+    expect(setConfig).toHaveBeenCalledWith({ notation: "stark" });
+    expect(resetConfig).toHaveBeenCalledWith({ keepProjectContext: true });
+  });
 });

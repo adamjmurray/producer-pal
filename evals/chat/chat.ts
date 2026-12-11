@@ -122,7 +122,9 @@ export async function runChat(
     const message = errorMessage(error);
 
     console.error("Error:", message);
-    process.exit(1);
+    // Not process.exit(): that would skip the finally below and the caller's
+    // config reset after a --resume.
+    process.exitCode = 1;
   } finally {
     rl.close();
     await mcpClient.close();

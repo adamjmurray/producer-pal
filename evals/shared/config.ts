@@ -8,6 +8,7 @@
  */
 
 import { MCP_URL } from "#evals/shared/mcp-url.ts";
+import { sleep } from "#evals/shared/sleep.ts";
 import { TOOL_NAMES } from "#src/mcp-server/create-mcp-server.ts";
 import {
   isLoopbackHost,
@@ -103,8 +104,13 @@ export async function getSmallModelMode(): Promise<boolean> {
  * Move the server's memory, context and skills to a new empty folder for one
  * scenario, so the model never sees or changes the user's own. resetConfig()
  * moves them back.
+ *
+ * @param onInterrupt - What to put back on Ctrl-C or a kill; by default only
+ *   the real folder
  */
-export async function useScratchConfig(): Promise<void> {
+export async function useScratchConfig(
+  onInterrupt: () => Promise<unknown> = leaveScratchConfig,
+): Promise<void> {
   if (!isLoopbackUrl(CONFIG_URL)) {
     throw new Error(
       `Evals need the Producer Pal server on this machine, not ${CONFIG_URL}: only a local one can keep the user's memory out of the run.`,
@@ -112,16 +118,23 @@ export async function useScratchConfig(): Promise<void> {
   }
 
   await setConfig({ scratchConfig: true });
+  interruptCleanup = onInterrupt;
   leaveScratchOnInterrupt();
 }
 
 /**
  * Reset server config to defaults
+ *
+ * @param options - Settings to leave alone
+ * @param options.keepProjectContext - Leave the open Set's project context as
+ *   it is instead of emptying it
  */
-export async function resetConfig(): Promise<void> {
+export async function resetConfig({
+  keepProjectContext = false,
+}: { keepProjectContext?: boolean } = {}): Promise<void> {
   await setConfig({
     smallModelMode: false,
-    projectContext: "",
+    ...(!keepProjectContext && { projectContext: "" }),
     jsonOutput: true,
     // Only a same-machine client may send these; a remote server refuses the
     // whole request (403) if they are present.
@@ -154,11 +167,12 @@ export function siblingUrl(mcpUrl: string, endpoint: string): string {
 // --- Helpers below main exports ---
 
 let interruptHookInstalled = false;
+let interruptCleanup: () => Promise<unknown> = leaveScratchConfig;
 
 /**
  * On Ctrl-C or a kill mid-scenario, put the server back on the user's own
- * folder before exiting: left on, their next chat would read and write the
- * scratch folder. A second Ctrl-C exits at once.
+ * folder (or run the caller's cleanup) before exiting: left on, their next chat
+ * would read and write the scratch folder. A second Ctrl-C exits at once.
  */
 function leaveScratchOnInterrupt(): void {
   if (interruptHookInstalled) {
@@ -171,17 +185,23 @@ function leaveScratchOnInterrupt(): void {
     ["SIGINT", 130],
     ["SIGTERM", 143],
   ] as const) {
-    process.once(signal, () => {
-      void fetch(CONFIG_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scratchConfig: false }),
-        signal: AbortSignal.timeout(2000),
-      })
-        .catch(() => undefined)
-        .finally(() => process.exit(code));
-    });
+    process.once(signal, () => exitAfterCleanup(code));
   }
+}
+
+function exitAfterCleanup(code: number): void {
+  void Promise.race([interruptCleanup(), sleep(2000)])
+    .catch(() => undefined)
+    .finally(() => process.exit(code));
+}
+
+function leaveScratchConfig(): Promise<unknown> {
+  return fetch(CONFIG_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scratchConfig: false }),
+    signal: AbortSignal.timeout(2000),
+  });
 }
 
 async function errorText(response: Response): Promise<string> {

@@ -114,9 +114,13 @@ describe("resetConfig", () => {
   /**
    * Load resetConfig for an MCP_URL and return the body it posts.
    * @param mcpUrl - The MCP_URL the module sees
+   * @param options - Passed to resetConfig
    * @returns The parsed request body
    */
-  async function resetBody(mcpUrl: string): Promise<Record<string, unknown>> {
+  async function resetBody(
+    mcpUrl: string,
+    options?: { keepProjectContext?: boolean },
+  ): Promise<Record<string, unknown>> {
     vi.stubEnv("MCP_URL", mcpUrl);
     vi.resetModules();
 
@@ -128,7 +132,7 @@ describe("resetConfig", () => {
 
     const { resetConfig } = await import("#evals/shared/config.ts");
 
-    await resetConfig();
+    await resetConfig(options);
 
     const init = fetchMock.mock.calls[0]?.[1] as { body: string };
 
@@ -155,6 +159,16 @@ describe("resetConfig", () => {
     expect(body).not.toHaveProperty("scratchConfig");
     expect(body.smallModelMode).toBe(false);
   });
+
+  it("empties the project context unless asked to keep it", async () => {
+    const url = "http://localhost:3350/mcp";
+
+    const emptied = await resetBody(url);
+    const kept = await resetBody(url, { keepProjectContext: true });
+
+    expect(emptied.projectContext).toBe("");
+    expect(kept).not.toHaveProperty("projectContext");
+  });
 });
 
 describe("useScratchConfig", () => {
@@ -174,7 +188,7 @@ describe("useScratchConfig", () => {
     mcpUrl: string,
     echoed: object,
   ): Promise<{
-    run: () => Promise<void>;
+    run: (onInterrupt?: () => Promise<unknown>) => Promise<void>;
     fetchMock: ReturnType<typeof vi.fn>;
   }> {
     vi.stubEnv("MCP_URL", mcpUrl);
@@ -225,6 +239,28 @@ describe("useScratchConfig", () => {
     const init = fetchMock.mock.calls[1]?.[1] as { body: string };
 
     expect(JSON.parse(init.body)).toStrictEqual({ scratchConfig: false });
+  });
+
+  it("runs the caller's cleanup on Ctrl-C instead", async () => {
+    const { run, fetchMock } = await load("http://localhost:3350/mcp", {
+      scratchConfig: true,
+    });
+    const exit = vi
+      .spyOn(process, "exit")
+      .mockImplementation(() => undefined as never);
+    const cleanup = vi.fn(async () => {});
+
+    await run(cleanup);
+
+    const onSigterm = vi
+      .mocked(process.once)
+      .mock.calls.find(([signal]) => signal === "SIGTERM")?.[1] as () => void;
+
+    onSigterm();
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(143));
+
+    expect(cleanup).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("throws when an older build ignores it", async () => {

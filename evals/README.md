@@ -803,8 +803,10 @@ scripts/chat --resume <file> -1 "What did you expect 1|1,2,3,4 to produce?"
 The trial's model, local server, instructions, thinking and server config
 (notation, tools) are the defaults; a flag overrides them. Each turn is saved
 back into the file, so the next `--resume` picks up from there. The chat runs in
-a scratch config folder, like an eval. Live has moved on since the trial, so ask
-why rather than asking it to redo anything.
+a scratch config folder, like an eval, and the server is reset to its defaults
+when the chat ends, on an error or Ctrl-C too. The trial's project context is
+not applied: the open Set keeps its own. Live has moved on since the trial, so
+ask why rather than asking it to redo anything.
 
 ## Environment variables
 
