@@ -14,6 +14,12 @@ describe("chordStepHint", () => {
     );
   });
 
+  it("prints a triplet beat as a note-value offset, not a long decimal", () => {
+    expect(chordStepHint("C3 E3 G3 1|1,1+n/12,1+n/6")).toContain(
+      "write [C3 E3 G3] 1|1,1+n/12,1+n/6 instead",
+    );
+  });
+
   it("writes positions across bars back the short way", () => {
     expect(chordStepHint("v80 C3 E3 G3 1|1,3 2|1")).toBe(
       "all 3 pitches play on each beat (9 notes). If you meant one pitch per beat, write [C3 E3 G3] 1|1,3 2|1 instead",

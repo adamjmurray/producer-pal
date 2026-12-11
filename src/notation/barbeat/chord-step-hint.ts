@@ -5,6 +5,7 @@
 
 import * as parser from "#src/notation/barbeat/parser/barbeat-parser.ts";
 import { type ASTElement } from "#src/notation/barbeat/parser/barbeat-parser.ts";
+import { formatBeatPosition } from "#src/notation/barbeat/serializer/helpers/barbeat-serializer-fractions.ts";
 import { parseBeatsPerBar } from "#src/notation/barbeat/time/barbeat-time.ts";
 import { midiToNoteName } from "#src/shared/pitch.ts";
 
@@ -238,7 +239,11 @@ function rewriteFor(group: Group, parseOptions: ParseOptions): string | null {
     return null;
   }
 
-  const rewrite = `[${names.join(" ")}] ${formatPositions(group.positions)}`;
+  const positions = formatPositions(
+    group.positions,
+    parseOptions.timeSigDenominator,
+  );
+  const rewrite = `[${names.join(" ")}] ${positions}`;
 
   try {
     parser.parse(rewrite, parseOptions);
@@ -250,11 +255,16 @@ function rewriteFor(group: Group, parseOptions: ParseOptions): string | null {
 }
 
 /**
- * Write positions back the short way: `1|1,2,3,4 2|1`.
+ * Write positions back the short way: `1|1,2,3,4 2|1`. A tuplet beat prints
+ * as a note-value offset (`1+n/12`), not a long decimal.
  * @param positions - Positions in order
+ * @param timeSigDenominator - The clip's beat unit, for tuplet offsets
  * @returns The bar|beat text
  */
-function formatPositions(positions: Position[]): string {
+function formatPositions(
+  positions: Position[],
+  timeSigDenominator: number | undefined,
+): string {
   const bars: Array<{ bar: number; beats: number[] }> = [];
 
   for (const { bar, beat } of positions) {
@@ -267,5 +277,13 @@ function formatPositions(positions: Position[]): string {
     }
   }
 
-  return bars.map(({ bar, beats }) => `${bar}|${beats.join(",")}`).join(" ");
+  return bars
+    .map(({ bar, beats }) => {
+      const printed = beats.map((beat) =>
+        formatBeatPosition(beat, timeSigDenominator),
+      );
+
+      return `${bar}|${printed.join(",")}`;
+    })
+    .join(" ");
 }
