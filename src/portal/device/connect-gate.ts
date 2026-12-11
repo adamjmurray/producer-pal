@@ -45,7 +45,7 @@ export class ConnectGate {
    *   caller's wait runs out
    */
   async run(timeoutMs?: number): Promise<void> {
-    let waitMs = timeoutMs;
+    let limitMs = timeoutMs;
 
     if (timeoutMs != null && this.connecting && this.inBackground) {
       const started = Date.now();
@@ -57,22 +57,22 @@ export class ConnectGate {
       }
 
       // The abort shares the caller's limit, it doesn't add to it.
-      waitMs = Math.max(1, timeoutMs - (Date.now() - started));
+      limitMs = Math.max(1, timeoutMs - (Date.now() - started));
     }
 
     const joining = this.connecting != null;
 
-    this.connecting ??= this._start(timeoutMs);
+    this.connecting ??= this._start(limitMs);
 
     // Whoever starts a limited connect waits it out: its limit ends it. Anyone
     // else stops waiting at their own limit; the connect keeps its own.
-    if (!joining && timeoutMs != null) {
+    if (!joining && limitMs != null) {
       return await this.connecting;
     }
 
     return await withinTimeout(
       this.connecting,
-      waitMs ?? this.hooks.callWaitMs(),
+      limitMs ?? this.hooks.callWaitMs(),
     );
   }
 

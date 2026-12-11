@@ -69,6 +69,24 @@ describe("ConnectGate, replacing a background connect", () => {
     expect(connect).toHaveBeenLastCalledWith(5000);
   });
 
+  it("gives its own connect only what the abort left of its limit", async () => {
+    const { gate, connect } = await gateWithBackgroundConnect(
+      (failConnect) =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            failConnect();
+            resolve();
+          }, 2000);
+        }),
+    );
+    const setupCall = gate.run(5000);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    await setupCall;
+
+    expect(connect).toHaveBeenLastCalledWith(3000);
+  });
+
   it("starts no second connect when the old one turns out connected", async () => {
     const { gate, connect, state } = await gateWithBackgroundConnect(
       (failConnect) => {
