@@ -5,9 +5,9 @@ the V8 half of the two RPC protocols to Node. The counterpart to `mcpServer`.
 Small: 4 mutated files / ~750 source LOC. Stryker 9.6.1, Node 24,
 `coverageAnalysis: "perTest"`:
 
-| Metric      | Baseline | Triaged    | Re-triaged 2026-12-08 | Gate (`break`) |
-| ----------- | -------- | ---------- | --------------------- | -------------- |
-| `v8Adapter` | 78.17%   | **97.97%** | **98.30%**            | 97             |
+| Metric      | Baseline | Triaged    | Re-triaged 2026-12-08 | Real kills 2026-12-11 | Gate (`break`) |
+| ----------- | -------- | ---------- | --------------------- | --------------------- | -------------- |
+| `v8Adapter` | 78.17%   | **97.97%** | **98.30%**            | **98.00%**            | 97             |
 
 The 2026-12-08 row is after code added since July (project-context sync, build
 stats, stale-object check, colour snapping, the plug-in host protocol) had
@@ -174,41 +174,36 @@ Beyond the earlier six:
 - **`code-exec-v8-protocol.ts` `executeNoteCode` (NoCoverage)**: unchanged, see
   above.
 
-### How much of 98.30% is Timeout
+### Timeouts checked 2026-12-11
 
-The 98.30% run had 1051 Killed, 107 Timeout, 19 Survived and 1 NoCoverage out
-of 1178. Without the timeouts it is 89.2%. If the timeouts that are not shown to
-be real kills had survived, it would be about 94.7%, under the floor of 97. So
-the margin over the floor depends on them.
+The 98.30% above counted 107 timeouts as kills, and 42 of them had not been
+shown to be real kills. To check them, the scope was run with a 20-minute mutant
+timeout, long enough for a static mutant to finish the whole suite on a loaded
+machine.
 
-The 107 cluster in static mutants (module-level constants and the install-time
-patch), which Stryker runs against the whole suite:
+That run showed 13 of the old timeouts survive the whole suite. All 13 are now
+killed, with tests only:
 
-| File                      | Timeouts |
-| ------------------------- | -------- |
-| `live-palette.ts`         | 65       |
-| `live-api-extensions.ts`  | 18       |
-| `live-api-build.ts`       | 8        |
-| `live-api-id-or-path.ts`  | 6        |
-| `live-api-release.ts`     | 4        |
-| `live-api-stale-check.ts` | 4        |
-| `live-api-build-stats.ts` | 2        |
+- **The stable targets `live_app`, `live_app view` and `live_set view`** are
+  memoized: the same object comes back twice in one request.
+- **A CC Control trusts a value Live does give** over the one it knows.
+- **The share-path regex**: a macOS path with a colon after a longer name stays
+  as it is, and a line break after a share keeps the rest.
+- **A new object whose id write Live ignored** stays pointing at nothing.
+- **A fresh device load** releases and reports nothing on its first request.
+- **`clearLiveApiMemo()`** forgets memoized values, and a reset forgets memoized
+  objects.
+- **A successful link check** logs nothing. The old test checked before the log
+  could fire.
+- **The first palette entry `#FF94A6`**: light pink (`#FFB6C1`) snaps to it. It
+  had passed the whole suite and counted as killed only because it timed out.
 
-**The palette ones are real kills, bar one.** A bad palette string doesn't send
-anything spinning: `snapToPalette` is one pass over 70 entries, with no loop to
-stall. They time out only because a static mutant runs the whole ~28,000-test
-suite, which takes minutes on a loaded machine, past Stryker's budget (the first
-mutant, `"#FF94A6"` to `""`, took 225 seconds). Applied by hand, 64 of the 65
-fail `snap-to-palette.test.ts` at once. The 65th, the first entry `"#FF94A6"`
-emptied, passes the whole suite: no test asks for a colour that snaps to it, and
-the "every palette entry" test reads the mutated list. It counts as killed only
-because it timed out, so it is a real gap. A pink (`#FFC0CB`-ish) case would
-close it.
+The final run with the long timeout scored 1177 Killed, 2 Timeout, 21 Survived
+and 1 NoCoverage of 1201: **98.00% from real kills**, 98.17% counting the two
+timeouts. Those two are real kills, since each makes a loop run forever
+(`i -= 2` in `getChildIds`, `i--` over a parent's children). The 21 survivors
+are the equivalents listed above, and the NoCoverage is `executeNoteCode`. The
+floor of 97 now stands on real kills alone.
 
-The other 42 timeouts are not shown to be kills. Run against
-`src/live-api-adapter` tests alone, 29 fail and 12 pass (`live-api-build.ts`
-`"live_app"` / `"live_app view"` / `"live_set view"`; two
-`live-api-extensions.ts` CC Control `value === undefined` guards; two share-path
-regexes; `live-api-id-or-path.ts` `typeof idOrPath === "number"`; three in
-`live-api-release.ts`). I did not run those 12 against the whole suite, so they
-may be killed elsewhere.
+A normal run (default timeout) still scores higher, because a loaded machine
+times out slow kills. Read its margin with that in mind.

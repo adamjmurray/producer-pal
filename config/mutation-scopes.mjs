@@ -203,20 +203,14 @@ const SHARED_RUNTIME_BREAK = 94;
 // the perTest guard-attribution quirk (see dev/quality/mutation-testing/baselines/mcp-server.md).
 const MCP_SERVER_BREAK = 87;
 
-// The v8Adapter (src/live-api-adapter) break gate. Triaged 2026-07-16 at 97.97%,
-// 93.29% on 2026-12-08 before new code was covered, then 98.30% (the bundle
-// entry point live-api-adapter.ts is excluded); the floor sits ~1 point below,
-// matching notation's ratchet. This scope is unusually
-// timeout-classification-noisy: live-api-extensions.ts patches the global
-// LiveAPI at test-SETUP time, so most of its mutants are static — Stryker runs
-// the whole suite for each, and a mutant that breaks the patch breaks setup for
-// every test file, blowing the time budget and landing as Timeout (counted as
-// killed) rather than Killed. Which mutants tip over varies per run: three
-// observed runs scored 98.22%, 97.97% and 98.30%, so the floor is set from the
-// lower. The 98.30% run had 107 Timeouts (65 on the palette strings; 89.2%
-// without them), so the margin depends on them: see the baseline doc.
-// Remaining survivors are all equivalent / log-string / thin-orchestration
-// mutants (see dev/quality/mutation-testing/baselines/v8-adapter.md).
+// The v8Adapter (src/live-api-adapter) break gate. 98.00% from real kills on
+// 2026-12-11, measured with a 20-minute mutant timeout so no slow kill counts as
+// a Timeout; the floor sits ~1 point below. A normal run scores higher: the
+// install-time patch in live-api-extensions.ts runs at test setup, so its
+// mutants run the whole suite and a loaded machine times many of them out
+// (counted as killed). The 21 survivors are equivalent and the one uncovered
+// function is a thin delegation (see
+// dev/quality/mutation-testing/baselines/v8-adapter.md).
 const V8_ADAPTER_BREAK = 97;
 
 export const SCOPES = {

@@ -43,6 +43,8 @@ describe("LiveAPI extensions - file_path", () => {
     ["a drive", "C:/Samples/kick.wav"],
     ["a macOS path", "/Users/me/kick.wav"],
     ["a macOS path with a colon", "/Users/me/a:/kick.wav"],
+    ["a macOS path with a colon after a longer name", "/Users/me/odd:/a.wav"],
+    ["a share followed by a line break", "nas:/Samples/a.wav\nkick.wav"],
     ["an empty string", ""],
   ])("leaves %s alone", (_label, path) => {
     expect(readAs("file_path", path)).toBe(path);

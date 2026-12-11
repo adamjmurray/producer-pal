@@ -47,7 +47,8 @@ describe("answerLinkCheck", () => {
   it("answers the server quietly", async () => {
     answerWith({ success: true, result: {} });
 
-    await Promise.resolve();
+    // A macrotask, so the answer has been fully processed.
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(maxError).not.toHaveBeenCalled();
   });

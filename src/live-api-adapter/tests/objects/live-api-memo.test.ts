@@ -24,6 +24,13 @@ describe("live-api memo", () => {
     );
   });
 
+  it.each([livePath.view.app, livePath.view.song, "live_app"])(
+    "hands back the same object for the stable target %s",
+    (target) => {
+      expect(LiveAPI.from(target)).toBe(LiveAPI.from(target));
+    },
+  );
+
   // With no held object (no tool call started), one is built and reused for
   // the rest of the request. See live-api-host-device.test.ts for the held one.
   it("hands back the same object for this_device", () => {

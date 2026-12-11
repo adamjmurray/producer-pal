@@ -10,7 +10,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MAX_POOLED_OBJECTS,
   beginLiveApiScope,
+  clearLiveApiMemo,
   endLiveApiScope,
+  memoizedObject,
+  requestMemo,
   resetLiveApiTracking,
   trackLiveApiObject,
   untrackLiveApiObject,
@@ -531,5 +534,29 @@ describe("live-api release", () => {
     endLiveApiScope();
 
     expect(track.path).toBe(String(livePath.track(0)));
+  });
+
+  it("forgets memoized objects on reset", () => {
+    LiveAPI.from(livePath.liveSet);
+
+    expect(memoizedObject(livePath.liveSet)).toBeDefined();
+
+    resetLiveApiTracking();
+
+    expect(memoizedObject(livePath.liveSet)).toBeUndefined();
+  });
+
+  it("forgets memoized objects and values when asked to", () => {
+    beginLiveApiScope();
+
+    LiveAPI.from(livePath.liveSet);
+    requestMemo("count", () => 1);
+
+    clearLiveApiMemo();
+
+    expect(memoizedObject(livePath.liveSet)).toBeUndefined();
+    expect(requestMemo("count", () => 2)).toBe(2);
+
+    endLiveApiScope();
   });
 });

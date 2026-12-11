@@ -11,6 +11,7 @@ describe("snapToPalette", () => {
   it.each([
     ["red", "#FF0000", "#FF3636"],
     ["orange", "#FFA500", "#FFA529"],
+    ["light pink, onto the first entry", "#FFB6C1", "#FF94A6"],
     ["green", "#00FF00", "#1AFF2F"],
     ["blue", "#0000FF", "#1A2F96"],
     ["purple, not the pink-red Live snaps it to", "#800080", "#624BAD"],

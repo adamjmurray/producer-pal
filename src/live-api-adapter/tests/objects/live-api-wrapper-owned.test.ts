@@ -117,4 +117,23 @@ describe("a newly built object", () => {
       expect(LiveAPI.from("live_set tracks 1")).not.toBe(built);
     });
   });
+
+  // A bad id leaves a cleared object pointing at nothing, which is the right
+  // answer for it. Only an object that really was cleared can give it.
+  it("keeps a new object an id write left pointing at nothing", () => {
+    let built: LiveAPI | undefined;
+
+    inRequestScope(() => {
+      prepareHostDevice();
+
+      const setId = vi
+        .spyOn(LiveAPI.prototype, "id", "set")
+        .mockImplementation(() => {});
+
+      built = LiveAPI.from(5);
+      setId.mockRestore();
+
+      expect(built.path).toBe("");
+    });
+  });
 });
