@@ -28,6 +28,7 @@ import { invalidUrlResponse } from "./offline/offline-responses.ts";
 import { forwardedCallFailure } from "./update/in-flight/forwarded-call-failure.ts";
 import { setupDeadline, timeLeft } from "./setup/setup-deadline.ts";
 import { forwardedSetupTimeout } from "./offline/setup-call-timeout.ts";
+import { hostDeviceFromStatus } from "./device/host-device-status.ts";
 import { type RunningDevice } from "./update/running-device.ts";
 import { answerInstallWhenDeviceOlder } from "./update/answer-install-when-device-older.ts";
 import { answerUpdateCall, isUpdateCall } from "./update/update-call.ts";
@@ -169,6 +170,7 @@ export class StdioHttpBridge {
       fullConnectSeen: () => this.fullConnectSeen,
       smallModelMode: () =>
         callerSmallModelMode(this.options.smallModelMode, this.httpUrl),
+      hostDevice: (limitMs) => hostDeviceFromStatus(this.httpUrl, limitMs),
       // The next connect replaces the client and handshakes again; calls still
       // on the old one finish first.
       reset: () => this._markOffline(),

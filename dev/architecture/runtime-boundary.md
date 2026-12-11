@@ -146,12 +146,15 @@ nothing, as for the update notice itself.
 A Set keeps pointing at the file its device was loaded from, so a device from
 Downloads stays pinned there. `POST /device-install/swap` replaces it with the
 User Library copy through the remote script's `/replace-producer-pal`, the route
-the portal's update uses (`requestWithBrowserRetry`, `mayHaveSwapped`). The
-server refuses first, with a 409 and a plain reason (`device-swap-check.ts`): no
-copy, an older copy, already running from the copy, or no new-enough remote
-script. `GET /device-install` carries the same check as `swap`. It is polled
-every few seconds during a swap, so the device files (~10 MB each) are read once
-and recalled while their size, modified time and identity are unchanged
+the portal's update uses (`requestWithBrowserRetry`, `mayHaveSwapped`). Both
+send the device's own Live path and name, read fresh from V8 (`askHostDevice`;
+the portal reads it off the device's `GET /status`), so a renamed device is
+found; without them the script looks for one named Producer_Pal. The server
+refuses first, with a 409 and a plain reason (`device-swap-check.ts`): no copy,
+an older copy, already running from the copy, or no new-enough remote script.
+`GET /device-install` carries the same check as `swap`. It is polled every few
+seconds during a swap, so the device files (~10 MB each) are read once and
+recalled while their size, modified time and identity are unchanged
 (`device-file-facts.ts`); an install here drops what it wrote.
 
 Live unloads the old device inside the swap, so the server that sent the request

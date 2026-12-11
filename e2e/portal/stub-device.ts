@@ -95,6 +95,8 @@ export interface StubDevice {
  *   serves its config there. Without it, GET /config isn't there.
  * @param options.initializeSmallModelMode - What its initialize result reports,
  *   as the real device does. Without it, the result carries no setting.
+ * @param options.hostDevice - Where GET /status says the device is. Without
+ *   it, GET /status isn't there, as on a device too old to say.
  * @returns The device
  */
 export async function createStubDevice(
@@ -106,6 +108,7 @@ export async function createStubDevice(
     manageTool?: boolean;
     smallModelMode?: boolean;
     initializeSmallModelMode?: boolean;
+    hostDevice?: { path: string; name: string };
   } = {},
 ): Promise<StubDevice> {
   const port = await reservePort();
@@ -141,6 +144,8 @@ export async function createStubDevice(
  * @param options.manageTool - Also offer ppal-manage
  * @param options.smallModelMode - What GET /config reports, if it serves one
  * @param options.initializeSmallModelMode - What the initialize result reports
+ * @param options.hostDevice - Where GET /status says the device is, if it
+ *   serves one
  */
 async function handleRequest(
   req: IncomingMessage,
@@ -153,10 +158,19 @@ async function handleRequest(
     manageTool?: boolean;
     smallModelMode?: boolean;
     initializeSmallModelMode?: boolean;
+    hostDevice?: { path: string; name: string };
   },
 ): Promise<void> {
   const { slowTool = false, connectTool = false, manageTool = false } = options;
   const isMcp = req.url?.startsWith("/mcp") ?? false;
+
+  if (req.url === "/status" && options.hostDevice != null) {
+    res
+      .writeHead(200, { "content-type": "application/json" })
+      .end(JSON.stringify({ version, device: options.hostDevice }));
+
+    return;
+  }
 
   if (req.url === "/config" && options.smallModelMode != null) {
     res

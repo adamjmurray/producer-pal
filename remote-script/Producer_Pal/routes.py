@@ -20,6 +20,7 @@ from .preset_guard import (
 from .producer_pal_device import (
     holds_producer_pal,
     is_producer_pal,
+    producer_pal_at,
     top_level_producer_pals,
 )
 from .generated_device import POST_ONLY as _GENERATED_DEVICE_POST_ONLY
@@ -286,17 +287,24 @@ def hotswap_device(bridge, params):
 def replace_producer_pal(bridge, params):
     """Swap the Set's one Producer Pal device for another build of itself.
 
-    The old device's server dies with the swap; the new one starts its own.
+    The caller passes the running device's own `device_path` and `device_name`,
+    so a renamed device is found; without them it's found by name. The old
+    device's server dies with the swap; the new one starts its own.
     """
     item, _, _ = _find_item(bridge, dict(params, type=FILE_TYPE))
     if not is_producer_pal(item.name):
         raise RouteError(409, "%r isn't the Producer Pal device" % item.name)
 
     song = bridge.song
-    found = top_level_producer_pals(song)
+    device_path = params.get("device_path")
+    if device_path:
+        target = producer_pal_at(song, device_path, params.get("device_name"))
+        found = top_level_producer_pals(song, target)
+    else:
+        found = top_level_producer_pals(song)
     if not found:
-        # The device is found by name, so say what was looked for: the caller
-        # may be talking to a renamed one right now.
+        # Found by name, so say what was looked for: the caller may be an
+        # older one, talking to a renamed device right now.
         raise RouteError(
             409,
             "no device named Producer_Pal sits directly on a track - if it was "

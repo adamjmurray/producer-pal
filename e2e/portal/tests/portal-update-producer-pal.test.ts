@@ -66,6 +66,7 @@ async function setup(
     portalArgs?: string[];
     deviceSmallModelMode?: boolean;
     initializeSmallModelMode?: boolean;
+    hostDevice?: { path: string; name: string };
   } = {},
 ) {
   const library = newLibrary();
@@ -78,6 +79,7 @@ async function setup(
       manageTool: options.deviceTools,
       smallModelMode: options.deviceSmallModelMode,
       initializeSmallModelMode: options.initializeSmallModelMode,
+      hostDevice: options.hostDevice,
     }),
   );
   const script = track(
@@ -141,7 +143,32 @@ describe("ppal-manage update-producer-pal", () => {
     expect(swaps[0]?.body).toStrictEqual(
       expect.objectContaining({ path: join(library, ...AMXD) }),
     );
+    // This device can't say where it is, so the script finds it by name.
+    expect(swaps[0]?.body).not.toHaveProperty("device_path");
     await expect.poll(() => portal.toolListChanges).toBe(1);
+  });
+
+  it("swaps a renamed device at the path its GET /status reports", async () => {
+    const hostDevice = {
+      path: "live_set tracks 1 devices 0",
+      name: "Producer_Pal 2.5.0",
+    };
+    const { script, portal } = await setup(OLD, undefined, { hostDevice });
+
+    const { isError } = await callToolText(portal, "ppal-manage", UPDATE);
+
+    expect(isError).toBeFalsy();
+
+    const swaps = script.requests.filter(
+      (r) => r.route === "/replace-producer-pal",
+    );
+
+    expect(swaps[0]?.body).toStrictEqual(
+      expect.objectContaining({
+        device_path: hostDevice.path,
+        device_name: hostDevice.name,
+      }),
+    );
   });
 
   it("does nothing when the device is already the portal's version", async () => {

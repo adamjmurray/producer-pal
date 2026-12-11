@@ -7,10 +7,6 @@
 import "./live-api-extensions.ts";
 import "#src/polyfills/es2023-array.ts";
 
-import {
-  DEVICE_REPORT_ROUTE,
-  type DeviceReportArgs,
-} from "#src/shared/max/contracts/device-install-contract.ts";
 import { V8_STARTED_ROUTE } from "#src/shared/max/contracts/v8-started-contract.ts";
 import { toCompactJSLiteral } from "#src/shared/compact/compact-serializer.ts";
 import { MIN_LIVE_VERSION, VERSION } from "#src/shared/config.ts";
@@ -69,6 +65,8 @@ import { noteMixChange } from "#src/tools/track/read/helpers/mix-change.ts";
 import { readTrack } from "#src/tools/track/read/read-track.ts";
 import { updateTrack } from "#src/tools/track/update/update-track.ts";
 import { handleCodeExecResult } from "./protocols/code-exec-v8-protocol.ts";
+import { reportDeviceFile } from "./protocols/device-file-report.ts";
+import { answerHostDevice } from "./protocols/host-device-answer.ts";
 import { answerLinkCheck } from "./protocols/link-check-answer.ts";
 import {
   beginLiveApiBuildStats,
@@ -389,33 +387,11 @@ export function allowNetwork(): void {}
 export function installNotice(): void {}
 
 /**
- * Tell Node where this device's file is. Only the device's patcher knows, and
- * the Live Set references the device by that path. Node asks (as the
- * `reportDevice` config key) when it starts, since V8 is up long before it is.
- * Best-effort: a device with no file path just stays unknown.
+ * Tell Node where this device's file is. Node asks (as the `reportDevice`
+ * config key) when it starts, since V8 is up long before it is.
  */
 export function reportDevice(): void {
-  const patcher = (globalThis as { patcher?: { filepath?: unknown } }).patcher;
-  const filepath = patcher?.filepath;
-
-  if (typeof filepath !== "string" || filepath === "") {
-    emitWarning("Could not read this device's file path.");
-
-    return;
-  }
-
-  const args: DeviceReportArgs = { filepath };
-
-  // Detached: a void-ed async call outlives any request that might be running.
-  detachWarningCapture(async () => {
-    const response = await requestNode(DEVICE_REPORT_ROUTE, args);
-
-    if (!response.success) {
-      emitWarning(
-        `Could not report this device's file path: ${response.error}`,
-      );
-    }
-  });
+  reportDeviceFile();
 }
 
 /**
@@ -425,6 +401,14 @@ export function reportDevice(): void {
  */
 export function linkCheck(): void {
   answerLinkCheck();
+}
+
+/**
+ * The server's `reportHostDevice` config key lands here, declared here for the
+ * same reason as linkCheck.
+ */
+export function reportHostDevice(): void {
+  answerHostDevice();
 }
 
 /**

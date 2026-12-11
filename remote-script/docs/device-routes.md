@@ -45,14 +45,24 @@ holding Producer Pal loads without it, as
 Swaps the Set's Producer Pal device for another build of itself, in place, the
 way `/hotswap` does. The portal uses it to update a running device.
 
-| Param  | Default  | Meaning                                        |
-| ------ | -------- | ---------------------------------------------- |
-| `path` | required | Absolute path of a `Producer_Pal.amxd` on disk |
+| Param         | Default  | Meaning                                                                |
+| ------------- | -------- | ---------------------------------------------------------------------- |
+| `path`        | required | Absolute path of a `Producer_Pal.amxd` on disk                         |
+| `device_path` | —        | The running device's own Live path, e.g. `live_set tracks 2 devices 0` |
+| `device_name` | —        | Its current name; required with `device_path`                          |
 
-Finds the device itself: the one Producer Pal device sitting directly on a
-track, return track or the main track (racks aren't searched). Returns the
-`track` (`path`, in the tools' vocabulary: `t2`, `rt0` or `mt`, and `name`) and
-the new `device` name.
+With `device_path`, swaps the device there, whatever it's named. It must still
+be a Max MIDI effect (`class_name` `MxDeviceMidiEffect`) named `device_name`,
+else a 409: the device may have moved since it read its path. That is as close
+as Live's Python API gets, since it can't say which file a Max device came from,
+so another Max MIDI effect renamed to the same name would pass. Without
+`device_path`, finds the device by name: the one device named Producer_Pal
+sitting directly on a track, return track or the main track. Racks aren't
+searched either way. Returns the `track` (`path`, in the tools' vocabulary:
+`t2`, `rt0` or `mt`, and `name`) and the new `device` name.
+
+A script from before `device_path` ignores it and finds the device by name, so a
+renamed one is refused as having none.
 
 - **The old device's server dies with the swap** and the new one starts its own,
   usually within a second. The track, the device's position and its saved
@@ -60,9 +70,13 @@ the new `device` name.
 - **The swap is closed as its own undo step,** as `/undo/end` would, since the
   server that would close it is gone. Undoing it puts the old build back.
 - **Refused before anything changes** with a 409: the file isn't a Producer Pal
-  device, the Set has none, or it has more than one. A file the browser can't
-  find is a 404 (a file just written can take a few seconds to show up), and a
-  missing `path` a 400.
+  device, the Set has none, it has more than one (any other device named
+  Producer_Pal counts, and with `device_path` so does any other Max MIDI effect
+  named `device_name`, a duplicated renamed copy), the device at `device_path`
+  isn't the one named, or it's in a rack. A file the browser can't find is a 404
+  (a file just written can take a few seconds to show up), and a missing `path`,
+  a `device_path` that isn't a device directly on a track, or one without
+  `device_name` a 400.
 - **A 500, or a 504 with `started`,** means Live may have swapped the device.
 
 ## `POST /device/duplicate`

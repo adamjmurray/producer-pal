@@ -33,6 +33,7 @@ const BROADCAST_KEYS = [
   "notation",
   "projectContext",
   "reportDevice",
+  "reportHostDevice",
   "smallModelMode",
   "tools",
   "updateDismissed",

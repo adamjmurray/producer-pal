@@ -274,7 +274,9 @@ request, so the time it sat waiting for a busy Live has already counted.
 - `browser.py`: browser tree walking, name matching, and finding a file
 - `hotswap.py`: walking a device path, and loading in place of a device
 - `device_copy.py`: copying a device
-- `producer_pal_device.py`: recognizing the Producer Pal device
+- `producer_pal_device.py`: recognizing the Producer Pal device: by name, or for
+  `/replace-producer-pal` at the Live path it reports, which finds a renamed one
+  too
 - `envelopes.py`: clip automation envelopes
 - `rack_macros.py`: which rack macros are mapped
 - `device_basics.py`: a device's name and on/off state (CC Control)

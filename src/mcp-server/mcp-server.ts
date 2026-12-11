@@ -10,6 +10,7 @@ import { createExpressApp } from "./create-express-app.ts";
 import { registerV8StartedRoute } from "./max-api-adapter.ts";
 import { syncDeviceInstallNotice } from "./rpc/device-install/device-install-notice.ts";
 import { registerDeviceReportRoute } from "./rpc/device-install/device-report-route.ts";
+import { registerHostDeviceRoute } from "./rpc/device-install/host-device.ts";
 import { askDeviceToReport } from "./rpc/device-install/device-source.ts";
 import { isConfigDirInert } from "./helpers/config-store/config-markdown-store.ts";
 import { registerGlobalContextNodeRoutes } from "./helpers/global-context/global-context-node-routes.ts";
@@ -37,6 +38,7 @@ import { registerRemoteScriptRoutes } from "./rpc/remote-script/remote-script-ro
 registerLibraryRoutes();
 registerRemoteScriptRoutes();
 registerDeviceReportRoute();
+registerHostDeviceRoute();
 registerGlobalContextNodeRoutes();
 registerMemoryNodeRoutes();
 registerCustomSkillsNodeRoutes();

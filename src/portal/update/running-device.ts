@@ -3,6 +3,8 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { type HostDevice } from "#src/shared/max/contracts/device-install-contract.ts";
+
 /** The Producer Pal device the bridge is connected to, as the update sees it. */
 export interface RunningDevice {
   /**
@@ -24,6 +26,12 @@ export interface RunningDevice {
    * on the device. False when the device can't say. Never throws.
    */
   smallModelMode: () => Promise<boolean>;
+  /**
+   * Where the device says it sits in the Live Set right now. Null when it
+   * can't say within `limitMs`, including every device older than this
+   * question. Never throws.
+   */
+  hostDevice: (limitMs: number) => Promise<HostDevice | null>;
   /** Tell the client to re-list tools, which may differ between versions */
   toolsChanged: () => void;
 }

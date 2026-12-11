@@ -218,9 +218,12 @@ to ask the user first, unless the user already asked for it.
      can't be told).
   6. The remote script's `/replace-producer-pal` hot-swaps the Set's one
      Producer Pal device with that file (a not-found is asked again for up to 15
-     s, within the call's time limit below). A refusal there (none in the Set,
-     more than one, bad file) says the Live Set wasn't changed, and whether the
-     library file was updated.
+     s, within the call's time limit below). The portal first asks the running
+     device where it is (its `GET /status`), so a renamed device is swapped at
+     its path; a device that can't say (too old, not answering) is found by
+     name. A refusal there (none in the Set, more than one, moved off its path,
+     bad file) says the Live Set wasn't changed, and whether the library file
+     was updated.
   7. The bridge drops its connection and reconnects until a server answers with
      a newer version than the old one (up to 30 s, within the call's time limit
      below), then tells the client to re-list tools, which may differ between

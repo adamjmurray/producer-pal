@@ -4,8 +4,8 @@
 // SPDX-License-Identifier: MIT
 
 // Where the running device's .amxd file is. Only the device's patcher knows,
-// so V8 reports it (see live-api-adapter/device-report.ts) and Node keeps it
-// for the length of the process.
+// so V8 reports it (live-api-adapter/protocols/device-file-report.ts) and Node
+// keeps it for the length of the process.
 
 import Max from "max-api";
 import { libraryPathExists } from "#src/mcp-server/rpc/remote-script/user-library/user-library-fs.ts";

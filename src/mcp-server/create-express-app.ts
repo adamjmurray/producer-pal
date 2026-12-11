@@ -64,6 +64,7 @@ import { registerMemoryCollectionRoutes } from "./routes/memory-collection-route
 import { registerDeviceInstallRoutes } from "./routes/device-install-route.ts";
 import { registerGenUiRoutes } from "./rpc/gen-ui/gen-ui-routes.ts";
 import { deviceSourcePath } from "./rpc/device-install/device-source.ts";
+import { askHostDevice } from "./rpc/device-install/host-device.ts";
 import { linkCheck } from "./rpc/link-check/link-check.ts";
 import { registerRemoteScriptSetupRoutes } from "./routes/remote-script-setup-route.ts";
 import { registerRestApiRoutes } from "./routes/rest-api-routes.ts";
@@ -384,16 +385,21 @@ export function createExpressApp(): Express {
   });
 
   // For support: one request that says whether this server can reach the
-  // device, and which process it is.
+  // device, and which process it is. The portal's update reads `device` to
+  // swap this device by its path.
   app.get("/status", (_req: Request, res: Response): void => {
     setNoStore(res);
-    void linkCheck(STATUS_LINK_CHECK_MS).then((deviceAnswered) =>
+    void Promise.all([
+      linkCheck(STATUS_LINK_CHECK_MS),
+      askHostDevice(STATUS_LINK_CHECK_MS),
+    ]).then(([deviceAnswered, device]) =>
       res.json({
         version: VERSION,
         pid: process.pid,
         startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
         deviceAnswered,
         deviceFile: deviceSourcePath(),
+        device,
       }),
     );
   });

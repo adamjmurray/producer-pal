@@ -4,8 +4,10 @@
 // SPDX-License-Identifier: MIT
 
 import { join } from "node:path";
+import Max from "max-api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VERSION } from "#src/shared/config.ts";
+import { type HostDevice } from "#src/shared/max/contracts/device-install-contract.ts";
 import { UserLibraryFolderError } from "../../remote-script/user-library/user-library-folder.ts";
 import {
   CONNECTION_LOST,
@@ -59,10 +61,12 @@ describe("swapForLibraryCopy", () => {
   const scratch = useDeviceScratch();
   const request =
     vi.fn<(r: RemoteScriptRequest) => Promise<RemoteScriptReply>>();
+  const hostDevice = vi.fn<() => Promise<HostDevice | null>>();
   let clock = 0;
   const deps: SwapDeps = {
     ping: async () => RUNNING_PING,
     request,
+    hostDevice,
     now: () => clock,
     // Time only passes when something sleeps.
     sleep: async (ms) => {
@@ -73,6 +77,7 @@ describe("swapForLibraryCopy", () => {
   beforeEach(() => {
     clock = 0;
     request.mockReset();
+    hostDevice.mockReset().mockResolvedValue(null);
     findUserLibraryPath.mockReset();
 
     const { runFromDownloads, installed, put } = scratch();
@@ -81,7 +86,7 @@ describe("swapForLibraryCopy", () => {
     put(installed, frozenDevice(VERSION, "library copy"));
   });
 
-  it("asks the remote script to replace the device with the library copy", async () => {
+  it("asks the remote script to replace the device with the library copy, by name when the device doesn't say where it is", async () => {
     request.mockResolvedValue(
       answer(200, { track: { path: "t2", name: "Pal" }, device: {} }),
     );
@@ -96,6 +101,49 @@ describe("swapForLibraryCopy", () => {
       body: { path: scratch().installed },
       expiresInMs: 20_000,
     });
+  });
+
+  it("swaps the device at the path it reports, so a renamed one is found", async () => {
+    hostDevice.mockResolvedValue({
+      path: "live_set tracks 2 devices 0",
+      name: "Producer_Pal 2.5.0",
+    });
+    request.mockResolvedValue(answer(200));
+
+    await swapForLibraryCopy(scratch().library, deps);
+
+    expect(request.mock.calls[0]?.[0].body).toStrictEqual({
+      path: scratch().installed,
+      device_path: "live_set tracks 2 devices 0",
+      device_name: "Producer_Pal 2.5.0",
+    });
+  });
+
+  it("refuses, saying the Set is unchanged, when the device moved off its path", async () => {
+    hostDevice.mockResolvedValue({
+      path: "live_set tracks 2 devices 0",
+      name: "Producer_Pal 2.5.0",
+    });
+    request.mockResolvedValue(
+      answer(409, {
+        error:
+          "Producer Pal is no longer at live_set tracks 2 devices 0: the device there is 'Reverb' (it may have moved) - try again",
+      }),
+    );
+
+    expect(await swapForLibraryCopy(scratch().library, deps)).toStrictEqual({
+      status: "refused",
+      error:
+        "Live couldn't swap the device: Producer Pal is no longer at live_set tracks 2 devices 0: the device there is 'Reverb' (it may have moved) - try again. The Live Set was not changed.",
+    });
+  });
+
+  it("doesn't ask where the device is when the swap isn't allowed", async () => {
+    scratch().put(scratch().installed, frozenDevice("0.0.1"));
+
+    await swapForLibraryCopy(scratch().library, deps);
+
+    expect(hostDevice).not.toHaveBeenCalled();
   });
 
   it("reports a swap that names no track", async () => {
@@ -258,9 +306,14 @@ describe("swapForLibraryCopy", () => {
 
       const swap = swapForLibraryCopy(scratch().library);
 
-      await vi.advanceTimersByTimeAsync(1000);
+      // No V8 here, so the ask for the device's path times out first.
+      await vi.advanceTimersByTimeAsync(3000);
 
       expect(await swap).toStrictEqual({ status: "swapping" });
+      expect(Max.outlet).toHaveBeenCalledWith("config", "reportHostDevice", 1);
+      expect(
+        vi.mocked(remoteScriptRequest).mock.calls[0]?.[0].body,
+      ).toStrictEqual({ path: scratch().installed });
     } finally {
       vi.useRealTimers();
     }
