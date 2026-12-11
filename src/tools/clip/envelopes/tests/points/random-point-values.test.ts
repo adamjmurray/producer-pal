@@ -56,24 +56,26 @@ describe("randomPointValues", () => {
     expect(limits).not.toHaveBeenCalled();
   });
 
-  it("hands the conversion every point, with rand() points zeroed and the display ends after them, none of them jumps", () => {
+  it("returns one point per written point, converting the others and rolling the rand() ones", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
 
-    const convert = vi.fn(toRaw);
-
-    randomPointValues(
+    const { points } = randomPointValues(
       [
         { time: 0, rand: { min: { display: "a" }, max: 1 } },
         { time: 1, value: 0.25 },
+        { time: 2, jump: true, display: "-6 dB" },
+        { time: 3, rand: { min: { display: "a" }, max: { display: "abc" } } },
       ] as WrittenEnvelopePoint[],
-      convert,
+      toRaw,
       () => LIMITS,
     );
 
-    expect(convert).toHaveBeenCalledExactlyOnceWith([
-      { time: 0, value: 0 },
+    // "a" converts to 1 and "abc" to 3. A rand() point keeps its own time.
+    expect(points).toStrictEqual([
+      { time: 0, value: 1 },
       { time: 1, value: 0.25 },
-      { time: 0, jump: false, display: "a" },
+      { time: 2, jump: true, display: "-6 dB", value: 5 },
+      { time: 3, value: 1 },
     ]);
   });
 

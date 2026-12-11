@@ -49,7 +49,14 @@ describe("updateDevice - params that do and don't name the same param", () => {
     });
 
     expect(first?.set).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(paramsOf(result)[0])).not.toMatch(NAMED_AGAIN);
+    expect(paramsOf(result)).toStrictEqual([
+      {
+        name: "Dup",
+        ok: false,
+        detail: expect.stringContaining("so nothing was written"),
+      },
+      { id: "711", name: "Dup" },
+    ]);
   });
 
   it("takes only an all-digit name for an id", () => {
@@ -64,7 +71,10 @@ describe("updateDevice - params that do and don't name the same param", () => {
       ],
     });
 
-    expect(JSON.stringify(paramsOf(result)[0])).not.toMatch(NAMED_AGAIN);
+    expect(paramsOf(result)).toStrictEqual([
+      { name: "p5", ok: false, detail: expect.stringContaining("not found") },
+      { id: "p5", name: "Gain" },
+    ]);
   });
 
   it("takes an all-digit name for the param that id belongs to", () => {

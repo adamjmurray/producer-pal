@@ -32,16 +32,16 @@ vi.mock(import("#src/shared/max/v8-wait-until.ts"), () => ({
 }));
 
 /**
- * The most polls the last wait for the new track was given.
- * @returns maxRetries of the wait, polled every 100 ms
+ * The longest the last wait for the new track will go on before giving up.
+ * @returns Poll interval times the most polls, in milliseconds
  */
-function lastArrivalRetries(): number {
+function lastArrivalBudgetMs(): number {
   const [, options] = vi.mocked(waitUntil).mock.lastCall as [
     () => boolean,
-    { maxRetries: number },
+    { pollingInterval: number; maxRetries: number },
   ];
 
-  return options.maxRetries;
+  return options.pollingInterval * options.maxRetries;
 }
 
 describe("updateClip - how long convert waits for the new track", () => {
@@ -70,7 +70,7 @@ describe("updateClip - how long convert waits for the new track", () => {
   it("waits 20 seconds when the request has no deadline", async () => {
     await updateClip({ id: "123", convert: "drums" });
 
-    expect(lastArrivalRetries()).toBe(200);
+    expect(lastArrivalBudgetMs()).toBe(20_000);
   });
 
   it("waits only as long as the request has left", async () => {
@@ -79,8 +79,8 @@ describe("updateClip - how long convert waits for the new track", () => {
       { deadline: Date.now() + 5000 },
     );
 
-    expect(lastArrivalRetries()).toBeGreaterThan(30);
-    expect(lastArrivalRetries()).toBeLessThanOrEqual(50);
+    expect(lastArrivalBudgetMs()).toBeGreaterThan(3000);
+    expect(lastArrivalBudgetMs()).toBeLessThanOrEqual(5000);
   });
 
   it("waits the usual 20 seconds when the request has more than that left", async () => {
@@ -89,6 +89,6 @@ describe("updateClip - how long convert waits for the new track", () => {
       { deadline: Date.now() + 120_000 },
     );
 
-    expect(lastArrivalRetries()).toBe(200);
+    expect(lastArrivalBudgetMs()).toBe(20_000);
   });
 });

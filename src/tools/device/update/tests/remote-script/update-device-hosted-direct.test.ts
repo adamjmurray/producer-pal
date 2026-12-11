@@ -133,7 +133,9 @@ describe("writeHostedParams", () => {
     expect(schedules[0]).toBeLessThanOrEqual(1500);
   });
 
-  it("fails the entry another replaced when the replacement lands nothing", async () => {
+  it("settles both entries, the replaced one as named again and the replacement as failed", async () => {
+    // Turning that pair into one failure for the call is the tool's job, and is
+    // tested in update-device-hosted-params.test.ts.
     answerWith([
       { superseded: 1, index: 8, name: "Tap Left" },
       { ok: false, kind: "nomatch", error: "nothing displays as x" },
@@ -145,9 +147,13 @@ describe("writeHostedParams", () => {
     const settled = await write(entries);
 
     expect(settled?.get(entries[0] as object)).toStrictEqual([
-      expect.objectContaining({
-        detail: expect.stringContaining("named again as id h8"),
-      }),
+      {
+        name: "Tap Left",
+        detail: "named again as id h8 later in this call",
+      },
+    ]);
+    expect(settled?.get(entries[1] as object)).toStrictEqual([
+      { id: "h8", ok: false, detail: "not set: nothing displays as x" },
     ]);
   });
 });

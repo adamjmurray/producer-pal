@@ -118,13 +118,17 @@ describe("manageInstallResult plug-in host wrappers", () => {
   );
 
   it("names only the wrappers that failed, joined by commas", () => {
-    const effect = INSTALLED[0] as PluginHostPart;
+    const adapter: PluginHostPart = {
+      name: "PPal MPE Adapter",
+      status: "installed",
+      path: "/m",
+    };
     const result = manageInstallResult(
       {
         ran: true,
         remoteScript: OK,
         device: OK,
-        pluginHost: [{ ...STUCK, name: "PPal Plug-in Effect" }, effect, STUCK],
+        pluginHost: [{ ...STUCK, name: "PPal Plug-in Effect" }, adapter, STUCK],
       },
       { running: true },
     );
