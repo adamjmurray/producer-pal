@@ -103,13 +103,16 @@ In bar|beat, `C3 D3 E3 F3 1|1,2,3,4` plays all four pitches on every beat, but
 it's what a model writes when it means one pitch per beat. When a bare list of 3
 or more pitches sits over exactly as many positions, the notes land as written
 and the clip's entry says so in `detail`:
-`all 4 pitches play on each beat (16 notes); for one per beat, write [C3 D3 E3 F3] 1|1,2,3,4 instead`.
+`all 4 pitches play on each beat (16 notes). If you meant one pitch per beat, write [C3 D3 E3 F3] 1|1,2,3,4 instead`.
 
 - `ppal-create-clip` and `ppal-update-clip` notes writes check it; a create with
   `code` doesn't, since code replaced the notes.
 - A pitch bracket, a repeat (`x3`) or a different count of positions isn't
   flagged: those are how chords and lines are written. Two pitches aren't
-  either, since a dyad on two beats is common.
+  either, since a dyad on two beats is common. A bracket after the group's
+  positions just ends the group (`C3 E3 G3 1|1,2,3 [C4 D4] 2|1,2` is flagged).
+- The positions in the rewrite are counted in the clip's own meter, so in 6/8 an
+  eighth is one beat.
 - Only flagged when the group is just distinct pitches then distinct plain
   positions and the rewrite parses, so the count holds and the rewrite loses
   nothing. A setting or bar copy among them, an out-of-range pitch, or any `v0`

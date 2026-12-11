@@ -107,9 +107,25 @@ describe("updateClip - Note updates", () => {
     const result = await updateClip({ id: "123", notes: "C3 D3 E3 1|1,2,3" });
 
     expect((result as { detail?: string }).detail).toBe(
-      "all 3 pitches play on each beat (9 notes); for one per beat, write [C3 D3 E3] 1|1,2,3 instead",
+      "all 3 pitches play on each beat (9 notes). If you meant one pitch per beat, write [C3 D3 E3] 1|1,2,3 instead",
     );
     expect(capturedWarnings()).toHaveLength(0);
+  });
+
+  it("writes the chord hint's beats in the clip's meter", async () => {
+    setupMidiClipMock(mocks.clip123, {
+      signature_numerator: 6,
+      signature_denominator: 8,
+    });
+
+    const result = await updateClip({
+      id: "123",
+      notes: "C3 E3 G3 1|1,1+n/8,1+n/4",
+    });
+
+    expect((result as { detail?: string }).detail).toBe(
+      "all 3 pitches play on each beat (9 notes). If you meant one pitch per beat, write [C3 E3 G3] 1|1,2,3 instead",
+    );
   });
 
   it("skips notes on an audio clip without stopping the batch", async () => {

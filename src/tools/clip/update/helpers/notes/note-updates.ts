@@ -140,7 +140,10 @@ export function handleNoteUpdates(
     timeSigDenominator,
   );
 
-  const hint = notationHint(notationString, notation);
+  const hint = notationHint(notationString, notation, {
+    timeSigNumerator,
+    timeSigDenominator,
+  });
 
   if (hint != null) {
     noteClipReason(reasons, clip.id, hint);

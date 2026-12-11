@@ -86,6 +86,11 @@ export function prepareClipData(
     clipLength,
     droppedDuplicates: collisions,
     notesHint:
-      notationString == null ? null : notationHint(notationString, notation),
+      notationString == null
+        ? null
+        : notationHint(notationString, notation, {
+            timeSigNumerator,
+            timeSigDenominator,
+          }),
   };
 }

@@ -15,6 +15,7 @@ import {
 } from "../create-clip-test-helpers.ts";
 
 const FOUR_FOUR = { signature_numerator: 4, signature_denominator: 4 };
+const SIX_EIGHT = { signature_numerator: 6, signature_denominator: 8 };
 const DUPLICATE_PAIR =
   '[{"pitch":60,"start":0,"duration":1,"velocity":100},{"pitch":60,"start":0,"duration":1,"velocity":100}]';
 
@@ -214,9 +215,22 @@ describe("createClip - facts about a clip go on its entry", () => {
       });
 
       expect(detailOf(result)).toBe(
-        "all 4 pitches play on each beat (16 notes); for one per beat, write [C3 D3 E3 F3] 1|1,2,3,4 instead",
+        "all 4 pitches play on each beat (16 notes). If you meant one pitch per beat, write [C3 D3 E3 F3] 1|1,2,3,4 instead",
       );
       expect(capturedWarnings()).toStrictEqual([]);
+    });
+
+    it("write the chord hint's beats in the clip's meter", async () => {
+      setupSessionMocks({ liveSet: SIX_EIGHT });
+
+      const result = await createClip({
+        slot: "0/0",
+        notes: "C3 E3 G3 1|1,1+n/8,1+n/4",
+      });
+
+      expect(detailOf(result)).toBe(
+        "all 3 pitches play on each beat (9 notes). If you meant one pitch per beat, write [C3 E3 G3] 1|1,2,3 instead",
+      );
     });
 
     it("are not mentioned when there are none", async () => {

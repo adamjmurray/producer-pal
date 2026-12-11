@@ -5,7 +5,19 @@
 
 import * as parser from "#src/notation/barbeat/parser/barbeat-parser.ts";
 import { type ASTElement } from "#src/notation/barbeat/parser/barbeat-parser.ts";
+import { parseBeatsPerBar } from "#src/notation/barbeat/time/barbeat-time.ts";
 import { midiToNoteName } from "#src/shared/pitch.ts";
+
+/** The clip's meter, so beats print the way the clip reads them */
+export interface ChordHintMeter {
+  timeSigNumerator?: number;
+  timeSigDenominator?: number;
+}
+
+interface ParseOptions {
+  timeSigDenominator: number | undefined;
+  beatsPerBar: number;
+}
 
 interface Position {
   bar: number;
@@ -14,10 +26,11 @@ interface Position {
 
 /**
  * What an element is to the hint. `state` sets what later notes get; `copy` is
- * a bar copy or `@clear`; `other` is anything the bracket rewrite can't carry
- * (a pitch bracket, a repeat, an unknown element).
+ * a bar copy or `@clear`; `bracket` is a pitch bracket, which later positions
+ * use in place of the group; `other` is anything the bracket rewrite can't
+ * carry (a repeat, an unknown element).
  */
-type Kind = "pitch" | "position" | "state" | "copy" | "other";
+type Kind = "pitch" | "position" | "state" | "copy" | "bracket" | "other";
 
 interface Group {
   pitches: number[];
@@ -34,15 +47,26 @@ interface Group {
  * the shape a model writes when it means one pitch per position, so the clip's
  * entry says what landed and how to write the line. A chord over a different
  * number of positions is left alone: that's how chords are written.
+ * The hint reads as a conditional: it says what landed, then how to write one
+ * pitch per position if that was the intent.
  * Only a group of nothing but distinct pitches then distinct plain positions is
- * flagged, so the count holds and the rewrite keeps everything else. Any v0 in
- * the input can delete the group's notes, so then there's no hint.
+ * flagged, so the count holds and the rewrite keeps everything else. A pitch
+ * bracket after the positions ends the group; later positions belong to it.
+ * Any v0 in the input can delete the group's notes, so then there's no hint.
  * Assumes the input already interpreted without error, so it parses.
  * @param input - The bar|beat notes
+ * @param meter - The clip's time signature; omitted reads as 4/4
  * @returns What to say on the clip's entry, or null
  */
-export function chordStepHint(input: string): string | null {
-  const elements = parser.parse(input);
+export function chordStepHint(
+  input: string,
+  meter: ChordHintMeter = {},
+): string | null {
+  const parseOptions = {
+    timeSigDenominator: meter.timeSigDenominator,
+    beatsPerBar: parseBeatsPerBar(meter),
+  };
+  const elements = parser.parse(input, parseOptions);
 
   if (elements.some(hasV0)) {
     return null;
@@ -53,24 +77,47 @@ export function chordStepHint(input: string): string | null {
   for (const element of elements) {
     const kind = kindOf(element);
 
-    if (kind === "pitch") {
-      if (group == null || group.positions.length > 0 || group.closed) {
-        const hint = group == null ? null : hintFor(group);
+    // A new pitch after the positions, or a pitch bracket (whose pitches the
+    // later positions use instead), ends the group
+    if (group != null && endsGroup(group, kind)) {
+      const hint = hintFor(group, parseOptions);
 
-        if (hint != null) {
-          return hint;
-        }
-
-        group = { pitches: [], positions: [], closed: false, other: false };
+      if (hint != null) {
+        return hint;
       }
 
-      group.pitches.push(element.pitch as number);
+      group = null;
+    }
+
+    if (kind === "pitch" || kind === "bracket") {
+      group ??= { pitches: [], positions: [], closed: false, other: false };
+
+      if (kind === "pitch") {
+        group.pitches.push(element.pitch as number);
+      } else {
+        // Bare pitches that follow layer onto the bracket, so the group's
+        // notes aren't just its own
+        group.other = true;
+      }
     } else if (group != null) {
       addToGroup(group, element, kind);
     }
   }
 
-  return group == null ? null : hintFor(group);
+  return group == null ? null : hintFor(group, parseOptions);
+}
+
+/**
+ * @param group - The group so far
+ * @param kind - The kind of the next element
+ * @returns Whether that element ends the group
+ */
+function endsGroup(group: Group, kind: Kind): boolean {
+  if (kind === "bracket") {
+    return group.positions.length > 0;
+  }
+
+  return kind === "pitch" && (group.positions.length > 0 || group.closed);
 }
 
 /**
@@ -106,7 +153,7 @@ function kindOf(element: ASTElement): Kind {
   }
 
   if (element.stream != null) {
-    return element.stream.param === "pitch" ? "other" : "state";
+    return element.stream.param === "pitch" ? "bracket" : "state";
   }
 
   if (
@@ -150,9 +197,10 @@ function addToGroup(group: Group, element: ASTElement, kind: Kind): void {
 
 /**
  * @param group - A finished group
+ * @param parseOptions - The meter the rewrite is checked under
  * @returns The hint when the group has the one-per-position shape, or null
  */
-function hintFor(group: Group): string | null {
+function hintFor(group: Group, parseOptions: ParseOptions): string | null {
   const count = group.pitches.length;
   const distinctPositions = new Set(
     group.positions.map(({ bar, beat }) => `${bar}|${beat}`),
@@ -169,20 +217,21 @@ function hintFor(group: Group): string | null {
     return null;
   }
 
-  const rewrite = rewriteFor(group);
+  const rewrite = rewriteFor(group, parseOptions);
 
   return rewrite == null
     ? null
-    : `all ${count} pitches play on each beat (${count * count} notes); ` +
-        `for one per beat, write ${rewrite} instead`;
+    : `all ${count} pitches play on each beat (${count * count} notes). ` +
+        `If you meant one pitch per beat, write ${rewrite} instead`;
 }
 
 /**
  * @param group - A group with the one-per-position shape
+ * @param parseOptions - The meter the rewrite is checked under
  * @returns The bracket form, or null when a pitch can't be named or the result
  *   wouldn't parse (a pickup before bar 1)
  */
-function rewriteFor(group: Group): string | null {
+function rewriteFor(group: Group, parseOptions: ParseOptions): string | null {
   const names = group.pitches.map((pitch) => midiToNoteName(pitch));
 
   if (names.includes(null)) {
@@ -192,7 +241,7 @@ function rewriteFor(group: Group): string | null {
   const rewrite = `[${names.join(" ")}] ${formatPositions(group.positions)}`;
 
   try {
-    parser.parse(rewrite);
+    parser.parse(rewrite, parseOptions);
   } catch {
     return null;
   }

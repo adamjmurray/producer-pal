@@ -18,7 +18,10 @@
  */
 
 import { formatNotation as formatBarbeat } from "#src/notation/barbeat/barbeat-format-notation.ts";
-import { chordStepHint } from "#src/notation/barbeat/chord-step-hint.ts";
+import {
+  chordStepHint,
+  type ChordHintMeter,
+} from "#src/notation/barbeat/chord-step-hint.ts";
 import {
   interpretNotation as interpretBarbeat,
   parseNotation as parseBarbeat,
@@ -127,13 +130,17 @@ export function parseNotation(
  * meant. Only bar|beat has a shape worth flagging.
  * @param input - Notes string that already interpreted without error
  * @param notation - The notation it's written in
+ * @param meter - The clip's time signature
  * @returns What to say on the clip's entry, or null
  */
 export function notationHint(
   input: string,
   notation: Notation | undefined,
+  meter: ChordHintMeter = {},
 ): string | null {
-  return resolveNotation(notation) === "barbeat" ? chordStepHint(input) : null;
+  return resolveNotation(notation) === "barbeat"
+    ? chordStepHint(input, meter)
+    : null;
 }
 
 /**
