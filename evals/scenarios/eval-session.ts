@@ -13,6 +13,7 @@ import { getAgentCliTransport } from "#evals/chat/agent-cli/agent-cli-registry.t
 import { createAgentCliSession } from "#evals/chat/agent-cli/agent-cli-session.ts";
 import { createMcpTools } from "#evals/chat/mcp.ts";
 import { createProviderModel } from "#evals/chat/provider.ts";
+import { localContextLength } from "#evals/shared/local-context/local-context-length.ts";
 import { runModelTurn } from "#evals/chat/shared/model-turn.ts";
 import { type ThinkingLevel } from "#evals/chat/shared/types.ts";
 import { buildProviderOptions } from "#evals/chat/thinking-provider-options.ts";
@@ -112,6 +113,11 @@ export async function createEvalSession(
   const { tools, mcpClient, erroredToolCallIds } = await createMcpTools(
     options.mcpUrl,
   );
+  const contextLength = await localContextLength(
+    options.provider,
+    modelId,
+    options.outputTokens,
+  );
   const messages: ModelMessage[] = [];
   let prevUsage: TokenUsage | undefined;
 
@@ -142,6 +148,7 @@ export async function createEvalSession(
         providerOptions,
         maxOutputTokens: options.outputTokens,
         provider: options.provider,
+        contextLength,
       });
 
       prevUsage = turn.lastUsage;

@@ -5,7 +5,9 @@
 
 import { type ModelMessage } from "ai";
 import {
+  getLiveApiEnabled,
   resetConfig,
+  resetOnInterrupt,
   setConfig,
   useScratchConfig,
 } from "#evals/shared/config.ts";
@@ -14,11 +16,16 @@ import {
   type SavedConversation,
   writeSavedConversation,
 } from "./saved-conversation.ts";
+import { startResumeToolOverrides } from "./resume-tool-overrides.ts";
+import { type StatelessMcpServer } from "#src/mcp-server/helpers/http/stateless-mcp.ts";
 import { type ChatOptions } from "#evals/chat/shared/types.ts";
 
 /** What `runChat` needs to continue a saved conversation. */
 export interface ChatResume {
   messages: ModelMessage[];
+  /** The MCP endpoint to use instead of the real one: the trial's tool-override
+   *  proxy */
+  mcpUrl?: string;
   /** Writes the longer conversation back, so the next --resume continues it. */
   save: (messages: ModelMessage[]) => Promise<void>;
 }
@@ -65,7 +72,8 @@ export async function resumeConversation(
  *
  * The trial's project context is left out, and the reset keeps the open Set's
  * own: resume opens no Set, so either would overwrite the user's context, and
- * setting it also rewrites the backup file beside their .als.
+ * setting it also rewrites the backup file beside their .als. The Direct Live
+ * API setting goes back to the user's own, which the trial's config changed.
  *
  * @param path - The conversation file, rewritten after each turn
  * @param saved - The loaded conversation
@@ -77,19 +85,40 @@ export async function withTrialConfig(
   chat: (resume: ChatResume) => Promise<void>,
 ): Promise<void> {
   const { projectContext: _, ...trialConfig } = saved.config;
+  const liveApiEnabled = await getLiveApiEnabled();
+  const reset = (): Promise<void> =>
+    resetConfig({ keepProjectContext: true, liveApiEnabled });
+  let proxy: StatelessMcpServer | null = null;
+
+  // Before the first change, so a Ctrl-C while applying it still resets.
+  resetOnInterrupt(reset);
 
   try {
     await setConfig(trialConfig);
-    await useScratchConfig(resetKeepingProjectContext);
+    await useScratchConfig();
+    proxy = await startResumeToolOverrides(saved);
     await chat({
       messages: saved.messages,
+      ...(proxy != null && { mcpUrl: proxy.url }),
       save: (messages) => writeSavedConversation(path, { ...saved, messages }),
     });
   } finally {
-    await resetKeepingProjectContext();
+    // Reset first: a proxy that never closes must not keep the user's settings
+    // from coming back.
+    try {
+      await reset();
+    } finally {
+      await closeQuietly(proxy);
+    }
   }
 }
 
-function resetKeepingProjectContext(): Promise<void> {
-  return resetConfig({ keepProjectContext: true });
+async function closeQuietly(
+  proxy: { close: () => Promise<void> } | null,
+): Promise<void> {
+  try {
+    await proxy?.close();
+  } catch {
+    // Nothing left to serve
+  }
 }

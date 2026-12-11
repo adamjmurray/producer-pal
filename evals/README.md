@@ -805,8 +805,10 @@ The trial's model, local server, instructions, thinking and server config
 back into the file, so the next `--resume` picks up from there. The chat runs in
 a scratch config folder, like an eval, and the server is reset to its defaults
 when the chat ends, on an error or Ctrl-C too. The trial's project context is
-not applied: the open Set keeps its own. Live has moved on since the trial, so
-ask why rather than asking it to redo anything.
+not applied: the open Set keeps its own, and so does your Direct Live API
+setting. A scenario's tool overrides (canned tool results) apply as in the
+trial. Live has moved on since the trial, so ask why rather than asking it to
+redo anything.
 
 ## Environment variables
 
@@ -820,6 +822,7 @@ Set these in `.env` at the project root:
 | `OPENROUTER_KEY`        | OpenRouter API key                                      |
 | `VERCEL_AI_GATEWAY_KEY` | Vercel AI Gateway API key                               |
 | `LOCAL_API_KEY`         | Local server API key (optional)                         |
+| `UNSLOTH_LOCAL_API_KEY` | Unsloth Studio key; sent only to `localhost:8888`       |
 | `LOCAL_BASE_URL`        | Local server URL (default: `http://localhost:11434/v1`) |
 | `MCP_URL`               | MCP server URL (default: `http://localhost:3350/mcp`)   |
 | `ABLETON_APP`           | Live to open Sets in (default: `Ableton Live 12 Suite`) |

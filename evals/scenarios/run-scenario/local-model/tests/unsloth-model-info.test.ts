@@ -86,6 +86,18 @@ describe("fetchUnslothModelInfo", () => {
     });
   });
 
+  it("keeps the Unsloth key from any other server", async () => {
+    vi.stubEnv("LOCAL_API_KEY", "");
+    vi.stubEnv("UNSLOTH_LOCAL_API_KEY", "sk-unsloth-test");
+    const fetchMock = stubLocalServer({ "/v1/models": { data: [LOADED] } });
+
+    await fetchUnslothModelInfo(LOADED.id, "http://192.168.1.20:1234/v1");
+
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toStrictEqual({
+      Authorization: "Bearer local",
+    });
+  });
+
   it("is what fetchLocalModelInfo falls back to after LM Studio and Ollama", async () => {
     stubLocalServer({ "/v1/models": { data: [LOADED] } });
 

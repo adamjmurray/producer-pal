@@ -53,15 +53,21 @@ const SCENARIO = {
  *
  * @param provider - Provider the run uses
  * @param error - Turn error the model server returns, if any
+ * @param scenario - The scenario to run
  * @returns The scenario result
  */
-function run(provider: EvalProvider, error?: string) {
+function run(
+  provider: EvalProvider,
+  error?: string,
+  scenario: EvalScenario = SCENARIO,
+) {
   vi.mocked(createEvalSession).mockResolvedValue({
     sendMessage: vi.fn().mockResolvedValue({ text: "", toolCalls: [], error }),
+    history: () => [{ role: "user", content: "one" }],
     close: vi.fn(),
   } as unknown as EvalSession);
 
-  return runScenario(SCENARIO, {
+  return runScenario(scenario, {
     provider,
     skipLiveSetOpen: true,
     runEnv: {} as RunEnv,
@@ -119,5 +125,26 @@ describe("runScenario local model build", () => {
 
     expect(fetchLocalModelInfo).not.toHaveBeenCalled();
     expect(result).not.toHaveProperty("localModel");
+  });
+
+  it("names the scenario, so a resume can answer its tools the same", async () => {
+    const result = await run("local");
+
+    expect(result.conversation?.scenarioId).toBe("s");
+  });
+
+  it("saves no instructions as empty, not as the default", async () => {
+    const result = await run("local", undefined, {
+      ...SCENARIO,
+      instructions: null,
+    });
+
+    expect(result.conversation?.instructions).toBe("");
+  });
+
+  it("saves the instructions the run used", async () => {
+    const result = await run("local");
+
+    expect(result.conversation?.instructions).toBeTruthy();
   });
 });

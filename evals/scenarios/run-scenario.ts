@@ -175,6 +175,7 @@ export async function runScenario(
       options,
       model: effectiveModel,
       instructions,
+      scenarioId: scenario.id,
       config: mergedConfig,
     });
 
@@ -363,6 +364,7 @@ async function openScenarioLiveSet(liveSetPath: string): Promise<void> {
  * @param trial.options - The run options
  * @param trial.model - The model that ran
  * @param trial.instructions - The system instructions, if any
+ * @param trial.scenarioId - The scenario that ran
  * @param trial.config - The server config the trial set
  * @returns The conversation, or null on a transport that keeps its own
  */
@@ -372,6 +374,7 @@ function trialConversation(
     options: RunScenarioOptions;
     model: string;
     instructions: string | undefined;
+    scenarioId: string;
     config: ConfigOptions;
   },
 ): SavedConversation | null {
@@ -388,7 +391,9 @@ function trialConversation(
     provider,
     model: trial.model,
     ...(provider === "local" && { baseUrl: process.env.LOCAL_BASE_URL }),
-    ...(trial.instructions != null && { instructions: trial.instructions }),
+    // "" = none, so a scenario without instructions doesn't resume on the default.
+    instructions: trial.instructions ?? "",
+    scenarioId: trial.scenarioId,
     ...(thinking != null && { thinking }),
     ...(outputTokens != null && { outputTokens }),
     config: trial.config,

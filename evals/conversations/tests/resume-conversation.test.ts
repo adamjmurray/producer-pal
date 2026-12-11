@@ -5,7 +5,9 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  getLiveApiEnabled,
   resetConfig,
+  resetOnInterrupt,
   setConfig,
   useScratchConfig,
 } from "#evals/shared/config.ts";
@@ -15,11 +17,17 @@ import {
   writeSavedConversation,
 } from "#evals/conversations/saved-conversation.ts";
 import { resumeConversation, withTrialConfig } from "../resume-conversation.ts";
+import { startResumeToolOverrides } from "../resume-tool-overrides.ts";
 
 vi.mock(import("#evals/shared/config.ts"), () => ({
+  getLiveApiEnabled: vi.fn(),
   resetConfig: vi.fn(),
+  resetOnInterrupt: vi.fn(),
   setConfig: vi.fn(),
   useScratchConfig: vi.fn(),
+}));
+vi.mock(import("../resume-tool-overrides.ts"), () => ({
+  startResumeToolOverrides: vi.fn(),
 }));
 vi.mock(import("#evals/conversations/saved-conversation.ts"), () => ({
   readSavedConversation: vi.fn(),
@@ -71,6 +79,8 @@ describe("resumeConversation", () => {
 describe("withTrialConfig", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getLiveApiEnabled).mockResolvedValue(false);
+    vi.mocked(startResumeToolOverrides).mockResolvedValue(null);
   });
 
   it("runs on the trial's config in a scratch folder, saving each turn", async () => {
@@ -111,15 +121,22 @@ describe("withTrialConfig", () => {
     expect(resetConfig).toHaveBeenCalledOnce();
   });
 
-  it("runs the same reset on Ctrl-C", async () => {
+  it("runs the same reset on Ctrl-C, installed before any change", async () => {
     await withTrialConfig("c.json", SAVED, async () => {});
 
-    const onInterrupt = vi.mocked(useScratchConfig).mock.calls[0]?.[0];
+    const onInterrupt = vi.mocked(resetOnInterrupt).mock.calls[0]?.[0];
+
+    expect(
+      vi.mocked(resetOnInterrupt).mock.invocationCallOrder[0],
+    ).toBeLessThan(vi.mocked(setConfig).mock.invocationCallOrder[0] as number);
 
     vi.mocked(resetConfig).mockClear();
     await onInterrupt?.();
 
-    expect(resetConfig).toHaveBeenCalledWith({ keepProjectContext: true });
+    expect(resetConfig).toHaveBeenCalledWith({
+      keepProjectContext: true,
+      liveApiEnabled: false,
+    });
   });
 
   it("leaves the open Set's project context as it found it", async () => {
@@ -131,6 +148,90 @@ describe("withTrialConfig", () => {
     await withTrialConfig("c.json", withContext, async () => {});
 
     expect(setConfig).toHaveBeenCalledWith({ notation: "stark" });
-    expect(resetConfig).toHaveBeenCalledWith({ keepProjectContext: true });
+    expect(resetConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ keepProjectContext: true }),
+    );
+  });
+
+  it.each([true, false])(
+    "puts the user's Direct Live API setting (%s) back, whatever the trial set",
+    async (userSetting) => {
+      vi.mocked(getLiveApiEnabled).mockResolvedValue(userSetting);
+
+      await withTrialConfig(
+        "c.json",
+        { ...SAVED, config: { liveApiEnabled: !userSetting } },
+        async () => {},
+      );
+
+      expect(setConfig).toHaveBeenCalledWith({ liveApiEnabled: !userSetting });
+      expect(resetConfig).toHaveBeenCalledWith({
+        keepProjectContext: true,
+        liveApiEnabled: userSetting,
+      });
+    },
+  );
+
+  it("reads the user's setting before changing anything", async () => {
+    await withTrialConfig("c.json", SAVED, async () => {});
+
+    expect(
+      vi.mocked(getLiveApiEnabled).mock.invocationCallOrder[0],
+    ).toBeLessThan(vi.mocked(setConfig).mock.invocationCallOrder[0] as number);
+  });
+
+  it("chats through the scenario's tool-override proxy, then closes it", async () => {
+    const close = vi.fn(async () => {});
+
+    vi.mocked(startResumeToolOverrides).mockResolvedValue({
+      url: "http://127.0.0.1:5555/mcp",
+      close,
+    });
+
+    let mcpUrl: string | undefined;
+
+    await withTrialConfig("c.json", SAVED, async (resume) => {
+      mcpUrl = resume.mcpUrl;
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    expect(mcpUrl).toBe("http://127.0.0.1:5555/mcp");
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("uses the real server when the scenario has no overrides", async () => {
+    let mcpUrl: string | undefined = "unset";
+
+    await withTrialConfig("c.json", SAVED, async (resume) => {
+      mcpUrl = resume.mcpUrl;
+    });
+
+    expect(mcpUrl).toBeUndefined();
+  });
+
+  it("resets before closing the proxy, so a stuck close can't skip it", async () => {
+    const close = vi.fn(async () => {});
+
+    vi.mocked(startResumeToolOverrides).mockResolvedValue({
+      url: "http://127.0.0.1:5555/mcp",
+      close,
+    });
+
+    await withTrialConfig("c.json", SAVED, async () => {});
+
+    expect(vi.mocked(resetConfig).mock.invocationCallOrder[0]).toBeLessThan(
+      close.mock.invocationCallOrder[0] as number,
+    );
+  });
+
+  it("still resets when the proxy won't close", async () => {
+    vi.mocked(startResumeToolOverrides).mockResolvedValue({
+      url: "http://127.0.0.1:5555/mcp",
+      close: vi.fn().mockRejectedValue(new Error("stuck")),
+    });
+
+    await withTrialConfig("c.json", SAVED, async () => {});
+
+    expect(resetConfig).toHaveBeenCalledOnce();
   });
 });

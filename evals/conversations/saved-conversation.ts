@@ -17,9 +17,14 @@ export interface SavedConversation {
   model: string;
   /** The local server the trial used, when the provider is `local` */
   baseUrl?: string;
+  /** The system instructions; "" for none, as `chat -i ""`. Absent in an old
+   *  file, which resumes on the default. */
   instructions?: string;
   thinking?: ThinkingLevel;
   outputTokens?: number;
+  /** The scenario that ran, so a resume can answer tools as it did (its
+   *  `toolOverrides` are code, which a file can't hold) */
+  scenarioId?: string;
   /** Server config the trial ran with (notation, tools, small model mode) */
   config: ConfigOptions;
   messages: ModelMessage[];

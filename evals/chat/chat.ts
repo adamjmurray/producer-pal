@@ -13,6 +13,7 @@ import { type TokenUsage } from "#webui/chat/sdk/types.ts";
 import { createMcpTools } from "./mcp.ts";
 import { createProviderModel } from "./provider.ts";
 import { type ChatResume } from "#evals/conversations/resume-conversation.ts";
+import { localContextLength } from "#evals/shared/local-context/local-context-length.ts";
 import { formatAssistantLabel } from "./shared/formatting.ts";
 import { createMessageSource } from "./shared/message-source.ts";
 import { runModelTurn } from "./shared/model-turn.ts";
@@ -40,13 +41,20 @@ export async function runChat(
   resume?: ChatResume,
 ): Promise<void> {
   const model = createProviderModel(options.provider, options.model);
-  const { tools, mcpClient, erroredToolCallIds } = await createMcpTools();
+  const { tools, mcpClient, erroredToolCallIds } = await createMcpTools(
+    resume?.mcpUrl,
+  );
   const providerOptions = buildProviderOptions(
     options.provider,
     options.thinking,
     options.model,
   );
 
+  const contextLength = await localContextLength(
+    options.provider,
+    options.model,
+    options.outputTokens,
+  );
   const rl = createReadline();
   const messageSource = createMessageSource(rl, options, initialText);
 
@@ -101,6 +109,7 @@ export async function runChat(
               : sess.options.randomness,
             maxOutputTokens: sess.options.outputTokens,
             provider: sess.options.provider,
+            contextLength,
           });
 
           prevUsage = turn.lastUsage;

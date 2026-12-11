@@ -104,13 +104,8 @@ export async function getSmallModelMode(): Promise<boolean> {
  * Move the server's memory, context and skills to a new empty folder for one
  * scenario, so the model never sees or changes the user's own. resetConfig()
  * moves them back.
- *
- * @param onInterrupt - What to put back on Ctrl-C or a kill; by default only
- *   the real folder
  */
-export async function useScratchConfig(
-  onInterrupt: () => Promise<unknown> = leaveScratchConfig,
-): Promise<void> {
+export async function useScratchConfig(): Promise<void> {
   if (!isLoopbackUrl(CONFIG_URL)) {
     throw new Error(
       `Evals need the Producer Pal server on this machine, not ${CONFIG_URL}: only a local one can keep the user's memory out of the run.`,
@@ -118,8 +113,19 @@ export async function useScratchConfig(
   }
 
   await setConfig({ scratchConfig: true });
-  interruptCleanup = onInterrupt;
-  leaveScratchOnInterrupt();
+  installInterruptHook();
+}
+
+/**
+ * Run `cleanup` on Ctrl-C or a kill, in place of just putting the server back
+ * on the user's own folder. Call it before changing the config, so an interrupt
+ * in between still resets it.
+ *
+ * @param cleanup - What to put back
+ */
+export function resetOnInterrupt(cleanup: () => Promise<unknown>): void {
+  interruptCleanup = cleanup;
+  installInterruptHook();
 }
 
 /**
@@ -128,12 +134,19 @@ export async function useScratchConfig(
  * @param options - Settings to leave alone
  * @param options.keepProjectContext - Leave the open Set's project context as
  *   it is instead of emptying it
+ * @param options.liveApiEnabled - Put the Direct Live API setting back to this
+ *   instead of leaving it as it is
  */
 export async function resetConfig({
   keepProjectContext = false,
-}: { keepProjectContext?: boolean } = {}): Promise<void> {
+  liveApiEnabled,
+}: {
+  keepProjectContext?: boolean;
+  liveApiEnabled?: boolean;
+} = {}): Promise<void> {
   await setConfig({
     smallModelMode: false,
+    ...(liveApiEnabled != null && { liveApiEnabled }),
     ...(!keepProjectContext && { projectContext: "" }),
     jsonOutput: true,
     // Only a same-machine client may send these; a remote server refuses the
@@ -174,7 +187,7 @@ let interruptCleanup: () => Promise<unknown> = leaveScratchConfig;
  * folder (or run the caller's cleanup) before exiting: left on, their next chat
  * would read and write the scratch folder. A second Ctrl-C exits at once.
  */
-function leaveScratchOnInterrupt(): void {
+function installInterruptHook(): void {
   if (interruptHookInstalled) {
     return;
   }

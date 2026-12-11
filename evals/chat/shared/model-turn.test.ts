@@ -95,24 +95,29 @@ describe("runModelTurn", () => {
   });
 
   it.each([
-    ["local", LOCAL_MAX_TOKENS],
-    ["anthropic", DEFAULT_MAX_TOKENS],
-    [undefined, DEFAULT_MAX_TOKENS],
-  ] as const)("defaults the cap for provider %s", async (provider, cap) => {
-    vi.mocked(processCliStream).mockResolvedValue({ text: "" } as never);
+    ["local", undefined, LOCAL_MAX_TOKENS],
+    ["local", 32768, 16384],
+    ["anthropic", undefined, DEFAULT_MAX_TOKENS],
+    [undefined, undefined, DEFAULT_MAX_TOKENS],
+  ] as const)(
+    "defaults the cap for provider %s with context %s",
+    async (provider, contextLength, cap) => {
+      vi.mocked(processCliStream).mockResolvedValue({ text: "" } as never);
 
-    await runModelTurn({
-      model,
-      messages: [],
-      tools: {},
-      erroredToolCallIds: new Set(),
-      provider,
-    });
+      await runModelTurn({
+        model,
+        messages: [],
+        tools: {},
+        erroredToolCallIds: new Set(),
+        provider,
+        contextLength,
+      });
 
-    expect(vi.mocked(streamText).mock.calls[0]?.[0]).toStrictEqual(
-      expect.objectContaining({ maxOutputTokens: cap }),
-    );
-  });
+      expect(vi.mocked(streamText).mock.calls[0]?.[0]).toStrictEqual(
+        expect.objectContaining({ maxOutputTokens: cap }),
+      );
+    },
+  );
 
   it("lets an explicit cap override the local default", async () => {
     vi.mocked(processCliStream).mockResolvedValue({ text: "" } as never);
@@ -150,6 +155,21 @@ describe("runModelTurn", () => {
 });
 
 describe("defaultMaxOutputTokens", () => {
+  it.each([
+    [262144, LOCAL_MAX_TOKENS],
+    [65536, 32768],
+    [4096, 2048],
+    [1, 1],
+    [0, LOCAL_MAX_TOKENS],
+    [undefined, LOCAL_MAX_TOKENS],
+  ])("with a local context of %s", (contextLength, cap) => {
+    expect(defaultMaxOutputTokens("local", contextLength)).toBe(cap);
+  });
+
+  it("ignores the context length for a hosted provider", () => {
+    expect(defaultMaxOutputTokens("anthropic", 4096)).toBe(DEFAULT_MAX_TOKENS);
+  });
+
   it("raises the cap only for local models", () => {
     expect(defaultMaxOutputTokens("local")).toBeGreaterThan(DEFAULT_MAX_TOKENS);
     expect(

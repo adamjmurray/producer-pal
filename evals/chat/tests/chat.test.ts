@@ -5,7 +5,9 @@
 
 import { type Interface } from "node:readline";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { localContextLength } from "#evals/shared/local-context/local-context-length.ts";
 import { runChat } from "../chat.ts";
+import { createMcpTools } from "../mcp.ts";
 
 const { closeMcpMock, runModelTurnMock } = vi.hoisted(() => ({
   closeMcpMock: vi.fn(async () => {}),
@@ -21,6 +23,9 @@ vi.mock(import("../mcp.ts"), () => ({
     mcpClient: { close: closeMcpMock },
     erroredToolCallIds: new Set<string>(),
   })) as never,
+}));
+vi.mock(import("#evals/shared/local-context/local-context-length.ts"), () => ({
+  localContextLength: vi.fn(async () => undefined),
 }));
 vi.mock(import("../shared/model-turn.ts"), () => ({
   runModelTurn: runModelTurnMock as never,
@@ -59,5 +64,53 @@ describe("runChat", () => {
     expect(process.exitCode).toBe(1);
     expect(closeMcpMock).toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith("Error:", "boom");
+  });
+
+  describe("on a turn that succeeds", () => {
+    beforeEach(() => {
+      runModelTurnMock.mockResolvedValue({
+        turnResult: { text: "" },
+        stepUsages: [],
+        lastUsage: undefined,
+        responseMessages: [],
+      });
+    });
+
+    it("bounds the output cap by the local model's context length", async () => {
+      vi.mocked(localContextLength).mockResolvedValueOnce(32768);
+
+      await runChat("", { provider: "local", model: "m", sequence: ["hi"] });
+
+      expect(localContextLength).toHaveBeenLastCalledWith(
+        "local",
+        "m",
+        undefined,
+      );
+      expect(runModelTurnMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ contextLength: 32768 }),
+      );
+    });
+
+    it("connects through a resume's MCP url", async () => {
+      await runChat(
+        "",
+        { provider: "local", model: "m", sequence: ["hi"] },
+        {
+          messages: [],
+          mcpUrl: "http://127.0.0.1:5555/mcp",
+          save: async () => {},
+        },
+      );
+
+      expect(createMcpTools).toHaveBeenLastCalledWith(
+        "http://127.0.0.1:5555/mcp",
+      );
+    });
+
+    it("connects to the real server otherwise", async () => {
+      await runChat("", { provider: "local", model: "m", sequence: ["hi"] });
+
+      expect(createMcpTools).toHaveBeenLastCalledWith(undefined);
+    });
   });
 });

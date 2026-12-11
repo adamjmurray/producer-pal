@@ -119,7 +119,7 @@ describe("resetConfig", () => {
    */
   async function resetBody(
     mcpUrl: string,
-    options?: { keepProjectContext?: boolean },
+    options?: { keepProjectContext?: boolean; liveApiEnabled?: boolean },
   ): Promise<Record<string, unknown>> {
     vi.stubEnv("MCP_URL", mcpUrl);
     vi.resetModules();
@@ -169,6 +169,18 @@ describe("resetConfig", () => {
     expect(emptied.projectContext).toBe("");
     expect(kept).not.toHaveProperty("projectContext");
   });
+
+  it("restores the Direct Live API setting only when given one", async () => {
+    const url = "http://localhost:3350/mcp";
+
+    expect(await resetBody(url)).not.toHaveProperty("liveApiEnabled");
+    expect(await resetBody(url, { liveApiEnabled: false })).toStrictEqual(
+      expect.objectContaining({ liveApiEnabled: false }),
+    );
+    expect(await resetBody(url, { liveApiEnabled: true })).toStrictEqual(
+      expect.objectContaining({ liveApiEnabled: true }),
+    );
+  });
 });
 
 describe("useScratchConfig", () => {
@@ -188,7 +200,8 @@ describe("useScratchConfig", () => {
     mcpUrl: string,
     echoed: object,
   ): Promise<{
-    run: (onInterrupt?: () => Promise<unknown>) => Promise<void>;
+    run: () => Promise<void>;
+    resetOnInterrupt: (cleanup: () => Promise<unknown>) => void;
     fetchMock: ReturnType<typeof vi.fn>;
   }> {
     vi.stubEnv("MCP_URL", mcpUrl);
@@ -202,9 +215,10 @@ describe("useScratchConfig", () => {
     // Keep the Ctrl-C hook from outliving the test.
     vi.spyOn(process, "once").mockReturnValue(process);
 
-    const { useScratchConfig } = await import("#evals/shared/config.ts");
+    const { resetOnInterrupt, useScratchConfig } =
+      await import("#evals/shared/config.ts");
 
-    return { run: useScratchConfig, fetchMock };
+    return { run: useScratchConfig, resetOnInterrupt, fetchMock };
   }
 
   it("asks a local server for a scratch folder", async () => {
@@ -219,22 +233,33 @@ describe("useScratchConfig", () => {
     expect(JSON.parse(init.body)).toStrictEqual({ scratchConfig: true });
   });
 
+  /**
+   * Send the process a signal its hook is waiting for, and wait for the exit.
+   * @param signal - The signal
+   * @param code - The exit code the hook should use
+   */
+  async function interrupt(
+    signal: "SIGINT" | "SIGTERM",
+    code: number,
+  ): Promise<void> {
+    const exit = vi
+      .spyOn(process, "exit")
+      .mockImplementation(() => undefined as never);
+    const handler = vi
+      .mocked(process.once)
+      .mock.calls.find(([name]) => name === signal)?.[1] as () => void;
+
+    handler();
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(code));
+  }
+
   it("puts the server back on the real folder on Ctrl-C", async () => {
     const { run, fetchMock } = await load("http://localhost:3350/mcp", {
       scratchConfig: true,
     });
-    const exit = vi
-      .spyOn(process, "exit")
-      .mockImplementation(() => undefined as never);
 
     await run();
-
-    const onSigint = vi
-      .mocked(process.once)
-      .mock.calls.find(([signal]) => signal === "SIGINT")?.[1] as () => void;
-
-    onSigint();
-    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(130));
+    await interrupt("SIGINT", 130);
 
     const init = fetchMock.mock.calls[1]?.[1] as { body: string };
 
@@ -242,25 +267,32 @@ describe("useScratchConfig", () => {
   });
 
   it("runs the caller's cleanup on Ctrl-C instead", async () => {
-    const { run, fetchMock } = await load("http://localhost:3350/mcp", {
-      scratchConfig: true,
-    });
-    const exit = vi
-      .spyOn(process, "exit")
-      .mockImplementation(() => undefined as never);
+    const { run, resetOnInterrupt, fetchMock } = await load(
+      "http://localhost:3350/mcp",
+      { scratchConfig: true },
+    );
     const cleanup = vi.fn(async () => {});
 
-    await run(cleanup);
-
-    const onSigterm = vi
-      .mocked(process.once)
-      .mock.calls.find(([signal]) => signal === "SIGTERM")?.[1] as () => void;
-
-    onSigterm();
-    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(143));
+    resetOnInterrupt(cleanup);
+    await run();
+    await interrupt("SIGTERM", 143);
 
     expect(cleanup).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("runs the caller's cleanup before any config call was made", async () => {
+    const { resetOnInterrupt, fetchMock } = await load(
+      "http://localhost:3350/mcp",
+      {},
+    );
+    const cleanup = vi.fn(async () => {});
+
+    resetOnInterrupt(cleanup);
+    await interrupt("SIGINT", 130);
+
+    expect(cleanup).toHaveBeenCalledOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("throws when an older build ignores it", async () => {

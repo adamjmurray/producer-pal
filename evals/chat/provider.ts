@@ -24,7 +24,7 @@ import { cacheVercelModel } from "./cache/vercel-cache.ts";
 import {
   ANTHROPIC_CONFIG,
   GEMINI_CONFIG,
-  LOCAL_CONFIG,
+  localApiKey,
   LOCAL_DEFAULT_BASE_URL,
   OPENAI_CONFIG,
   OPENROUTER_CONFIG,
@@ -77,8 +77,8 @@ export function createProviderModel(
     }
 
     case "local": {
-      const apiKey = validateApiKey(LOCAL_CONFIG);
       const baseURL = process.env.LOCAL_BASE_URL ?? LOCAL_DEFAULT_BASE_URL;
+      const apiKey = localApiKey(baseURL);
 
       // Use @ai-sdk/openai-compatible (not @ai-sdk/openai): its chatModel
       // surfaces the `reasoning_content` field that LM Studio / Ollama reasoning
