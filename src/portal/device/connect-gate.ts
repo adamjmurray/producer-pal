@@ -93,15 +93,18 @@ export class ConnectGate {
   }
 
   // Closing the client fails its initialize at once; the connect then cleans
-  // up. A connect that has no client yet (retiring the old one) isn't stopped
-  // by that, so the wait is capped.
+  // up. The SDK's close() can hang, here or in a connect that is retiring the
+  // old client (it has no client of its own for us to close), so the whole
+  // abort is capped.
   private async _abort(
     connecting: Promise<void>,
     limitMs: number,
   ): Promise<void> {
-    await this.hooks.closeClient().catch(() => {});
     await withinTimeout(
-      connecting.catch(() => {}),
+      (async () => {
+        await this.hooks.closeClient().catch(() => {});
+        await connecting.catch(() => {});
+      })(),
       limitMs,
     ).catch(() => {});
   }

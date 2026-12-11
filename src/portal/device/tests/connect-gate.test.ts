@@ -87,6 +87,19 @@ describe("ConnectGate, replacing a background connect", () => {
     expect(connect).toHaveBeenLastCalledWith(3000);
   });
 
+  it("stops waiting at its limit when closing the old client hangs", async () => {
+    const { gate, connect } = await gateWithBackgroundConnect(
+      () => new Promise<void>(() => {}),
+    );
+    const setupCall = gate.run(3000).catch((error: Error) => error.message);
+
+    await vi.advanceTimersByTimeAsync(3001);
+
+    expect(await setupCall).toContain("Timed out");
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("starts no second connect when the old one turns out connected", async () => {
     const { gate, connect, state } = await gateWithBackgroundConnect(
       (failConnect) => {

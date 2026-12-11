@@ -264,15 +264,13 @@ describe("StdioHttpBridge connect wait", () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
-    it("stops waiting at its own limit when the background connect can't be closed yet", async () => {
+    it("stops waiting at its own limit when the background connect is stuck closing the old client", async () => {
       await bridge._ensureHttpConnection();
       (bridge as unknown as { _markOffline: () => void })._markOffline();
 
-      // The old client has a call in flight, so the next connect sits in
-      // retiring it, with no client of its own to close.
-      (
-        bridge as unknown as { inFlight: { retire: () => Promise<void> } }
-      ).inFlight.retire = () => new Promise<void>(() => {});
+      // The SDK's close() never returns, so the next connect sits in retiring
+      // the old client, with no client of its own for the abort to close.
+      mockClient.close.mockImplementation(() => new Promise<void>(() => {}));
 
       const first = outcome(bridge._ensureHttpConnection());
 
