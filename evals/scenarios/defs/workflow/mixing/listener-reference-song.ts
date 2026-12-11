@@ -15,7 +15,7 @@
  */
 
 import { getAllToolCalls } from "../../../assertions/index.ts";
-import { type EvalScenario, type EvalTurnResult } from "../../../types.ts";
+import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import {
   argText,
@@ -23,6 +23,7 @@ import {
   noListenerLeft,
   setupCall as call,
 } from "./listener-checks.ts";
+import { mutedReference, referenceTrack } from "./reference-track-checks.ts";
 import {
   REFERENCE_SONG_PATH,
   writeReferenceSongSamples,
@@ -136,31 +137,3 @@ Evaluate:
     },
   ],
 };
-
-// The track the model put the reference song on, from its clip path.
-function referenceTrack(turns: EvalTurnResult[]): string | undefined {
-  const clip = getAllToolCalls(turns, "any").find(
-    (c) =>
-      c.name === TOOLS.createClip &&
-      c.isError !== true &&
-      argText(c.args.sampleFile).endsWith("reference-song.wav"),
-  );
-
-  return argText(clip?.args.path).match(/^t\d+/)?.[0];
-}
-
-// Created muted, or muted after.
-function mutedReference(turns: EvalTurnResult[]): boolean {
-  const track = referenceTrack(turns);
-  const calls = getAllToolCalls(turns, "any");
-
-  return calls.some(
-    (c) =>
-      c.isError !== true &&
-      c.args.mute === true &&
-      (c.name === TOOLS.createTrack ||
-        (c.name === TOOLS.updateTrack &&
-          track != null &&
-          argText(c.args.path).split(",").includes(track))),
-  );
-}

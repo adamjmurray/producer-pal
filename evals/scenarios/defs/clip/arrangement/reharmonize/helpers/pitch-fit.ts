@@ -10,7 +10,9 @@
  * chord played an eighth early belongs to the bar it leads into. On an exact
  * tie either chord counts.
  *
- * - Keys: every note is a chord tone.
+ * - Keys: every note is a chord tone. `voicingProblem` then checks that each
+ *   bar sounds its chord: a bar of F-A-C-F over Dm7 has only chord tones but
+ *   isn't Dm7.
  * - Bass and lead: a note on a beat, or a quarter note or longer, is a chord
  *   tone. A shorter off-beat note may be any note of the key (a passing tone).
  * - Bass: the note sounding on each downbeat is the chord's root.
@@ -20,7 +22,7 @@
  */
 
 import { type NoteEvent } from "#src/notation/types.ts";
-import { midiToNoteName } from "#src/shared/pitch.ts";
+import { midiToNoteName, PITCH_CLASS_NAMES } from "#src/shared/pitch.ts";
 import {
   BEATS_PER_BAR,
   type Chord,
@@ -195,4 +197,58 @@ function wrongRoots(
   }
 
   return problems;
+}
+
+/**
+ * What keys bars don't sound their chord: the root, third or seventh never
+ * plays. A note counts toward the chord it is judged against, so a chord pushed
+ * early counts for the bar it leads into. Only the keys are held to this: a
+ * bass or lead line has no chord to voice.
+ *
+ * @param notes - The clip's notes, timed in beats from the clip's start
+ * @param clip - The song clip they belong to
+ * @param progression - One chord per song bar
+ * @param loose - Count a note toward every chord it sounds over
+ * @returns A description of the bars, or null
+ */
+export function voicingProblem(
+  notes: NoteEvent[],
+  clip: SongClip,
+  progression: Chord[],
+  loose = false,
+): string | null {
+  if (clip.track !== KEYS_TRACK) {
+    return null;
+  }
+
+  const problems: string[] = [];
+
+  for (let i = 0; i < clip.bars; i++) {
+    const bar = clip.startBar + i;
+    const chord = progression[bar - 1];
+
+    if (chord == null) {
+      continue;
+    }
+
+    const sounding = new Set(
+      notes
+        .filter((note) =>
+          chordsUnder(note, clip, progression, loose).includes(chord),
+        )
+        .map((note) => note.pitch % 12),
+    );
+    // Tones are root, third, fifth, seventh: the fifth is optional.
+    const missing = [chord.tones[0], chord.tones[1], chord.tones[3]].filter(
+      (tone) => tone != null && !sounding.has(tone),
+    );
+
+    if (missing.length > 0) {
+      problems.push(
+        `bar ${bar} isn't ${chord.name}: no ${missing.map((tone) => PITCH_CLASS_NAMES[tone as number]).join(", ")}`,
+      );
+    }
+  }
+
+  return problems.length > 0 ? problems.join("; ") : null;
 }

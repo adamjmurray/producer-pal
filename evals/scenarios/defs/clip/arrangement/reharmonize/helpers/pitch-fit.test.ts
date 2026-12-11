@@ -6,8 +6,13 @@
 import { describe, expect, it } from "vitest";
 import { type NoteEvent } from "#src/notation/types.ts";
 import { noteNameToMidi } from "#src/shared/pitch.ts";
-import { formatSongNote, pitchFitProblem } from "./pitch-fit.ts";
 import {
+  formatSongNote,
+  pitchFitProblem,
+  voicingProblem,
+} from "./pitch-fit.ts";
+import {
+  KEYS_CLIPS,
   ORIGINAL_PROGRESSION,
   PITCHED_CLIPS,
   reharmonizeSongNotes,
@@ -169,6 +174,110 @@ describe("pitchFitProblem", () => {
     expect(
       pitchFitProblem(reharmonizeSongNotes(keys), keys, TARGET_PROGRESSION),
     ).toMatch(/^13 of 40 notes don't fit: .*, …$/);
+  });
+});
+
+describe("voicingProblem", () => {
+  const keys = clipNamed("Keys A");
+  // One four-note chord per bar of Am7, Dm7, G7, Cmaj7.
+  const VOICINGS = [
+    ["A2", "C3", "E3", "G3"],
+    ["D3", "F3", "A3", "C4"],
+    ["G2", "B2", "D3", "F3"],
+    ["C3", "E3", "G3", "B3"],
+  ];
+  const voiced = (bars: string[][]): NoteEvent[] =>
+    bars.flatMap((names, bar) => names.map((n) => note(n, bar * 4, 4)));
+
+  it.each(PITCHED_CLIPS)(
+    "passes $name as written against the original progression",
+    (clip) => {
+      expect(
+        voicingProblem(reharmonizeSongNotes(clip), clip, ORIGINAL_PROGRESSION),
+      ).toBeNull();
+    },
+  );
+
+  it.each(KEYS_CLIPS)(
+    "fails $name as written against the target progression",
+    (clip) => {
+      expect(
+        voicingProblem(reharmonizeSongNotes(clip), clip, TARGET_PROGRESSION),
+      ).toMatch(/isn't/);
+    },
+  );
+
+  it("by the loose rule, still fails a bar without the root", () => {
+    const wrong = voiced(VOICINGS.with(1, ["F3", "A3", "C4", "F4"]));
+
+    expect(voicingProblem(wrong, keys, TARGET_PROGRESSION, true)).toContain(
+      "bar 2 isn't Dm7: no D",
+    );
+  });
+
+  it("passes a bar that sounds the whole chord", () => {
+    expect(
+      voicingProblem(voiced(VOICINGS), keys, TARGET_PROGRESSION),
+    ).toBeNull();
+  });
+
+  it("fails F-A-C-F over Dm7: all chord tones, but no root", () => {
+    const wrong = voiced(VOICINGS.with(1, ["F3", "A3", "C4", "F4"]));
+
+    expect(voicingProblem(wrong, keys, TARGET_PROGRESSION)).toBe(
+      "bar 2 isn't Dm7: no D",
+    );
+  });
+
+  it("fails E-G-B-E over Cmaj7: all chord tones but no root", () => {
+    const wrong = voiced(VOICINGS.with(3, ["E3", "G3", "B3", "E4"]));
+
+    expect(voicingProblem(wrong, keys, TARGET_PROGRESSION)).toContain(
+      "bar 4 isn't Cmaj7: no C",
+    );
+  });
+
+  it("doesn't need the fifth: Dm7 as D-F-C passes", () => {
+    const noFifth = voiced(VOICINGS.with(1, ["D3", "F3", "C4"]));
+
+    expect(voicingProblem(noFifth, keys, TARGET_PROGRESSION)).toBeNull();
+  });
+
+  it("fails a bar with no seventh", () => {
+    const wrong = voiced(VOICINGS.with(2, ["G2", "B2", "D3", "G3"]));
+
+    expect(voicingProblem(wrong, keys, TARGET_PROGRESSION)).toContain(
+      "bar 3 isn't G7: no F",
+    );
+  });
+
+  it("fails a bar with no notes", () => {
+    const wrong = voiced(VOICINGS.slice(0, 3));
+
+    expect(voicingProblem(wrong, keys, TARGET_PROGRESSION)).toContain(
+      "bar 4 isn't Cmaj7: no C, E, B",
+    );
+  });
+
+  it("counts a chord pushed an eighth early for the bar it leads into", () => {
+    const pushed = voiced(VOICINGS).filter((n) => n.start_time !== 4);
+
+    // Dm7 from bar 1 beat 4.5, held over the bar line.
+    pushed.push(...VOICINGS[1]!.map((name) => note(name, 3.5, 4.5)));
+
+    expect(voicingProblem(pushed, keys, TARGET_PROGRESSION)).toBeNull();
+  });
+
+  it("does not ask the bass or lead for a whole chord", () => {
+    const lead = clipNamed("Lead A");
+
+    expect(
+      voicingProblem(
+        [note("A3", 0, 1), note("D4", 4, 1)],
+        lead,
+        TARGET_PROGRESSION,
+      ),
+    ).toBeNull();
   });
 });
 

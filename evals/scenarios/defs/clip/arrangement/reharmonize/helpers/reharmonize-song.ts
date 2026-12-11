@@ -176,6 +176,9 @@ export const DRUM_CLIP = DRUMS;
 /** The clips whose pitches follow the chords. */
 export const PITCHED_CLIPS: SongClip[] = [BASS, KEYS_A, KEYS_B, LEAD_A, LEAD_B];
 
+/** The chord clips, whose bars must each sound their chord. */
+export const KEYS_CLIPS: SongClip[] = [KEYS_A, KEYS_B];
+
 /** Every clip of the song, in the order it is written. */
 export const SONG_CLIPS: SongClip[] = [DRUM_CLIP, ...PITCHED_CLIPS];
 

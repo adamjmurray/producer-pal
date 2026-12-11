@@ -11,7 +11,8 @@
  * stretched, and notes deleted, with the model saying it was done. So the
  * checks read the final Live Set, not the tool calls: every clip is where it
  * was, every note keeps its time, length and velocity, the drums are
- * untouched, and the pitches fit the new chords (see `pitch-fit.ts`).
+ * untouched, and the pitches fit the new chords, each keys bar sounding its
+ * chord (see `pitch-fit.ts`).
  *
  *   - `reharmonize`: the request alone.
  *   - `reharmonize-recheck`: the same, then the user doubts the result and
@@ -29,9 +30,10 @@ import {
   TOOL_CONNECT,
 } from "../../helpers/clip-tool-constants.ts";
 import { assertMidiJsonNotes } from "../../helpers/midi-json-readback.ts";
-import { pitchFitProblem } from "./helpers/pitch-fit.ts";
+import { pitchFitProblem, voicingProblem } from "./helpers/pitch-fit.ts";
 import {
   DRUM_CLIP,
+  KEYS_CLIPS,
   PITCHED_CLIPS,
   reharmonizeSongPath,
   SONG_CLIPS,
@@ -173,6 +175,15 @@ function finalStateAssertions(loosePitch = false): EvalAssertion[] {
         reharmonizeSongPath(clip),
         (notes) => pitchFitProblem(notes, clip, TARGET_PROGRESSION, loosePitch),
         `${clip.name} pitches fit`,
+      ),
+    ),
+
+    // Every chord tone can fit and the bar still not be the chord.
+    ...KEYS_CLIPS.map((clip) =>
+      assertMidiJsonNotes(
+        reharmonizeSongPath(clip),
+        (notes) => voicingProblem(notes, clip, TARGET_PROGRESSION, loosePitch),
+        `${clip.name} voices the chords`,
       ),
     ),
 
