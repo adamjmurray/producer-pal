@@ -715,15 +715,23 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
     - Some param moved in the call. A plug-in whose params follow a restore a
       moment later would otherwise have its old values written over the new.
     - The state changed in those 100 ms. Unchanged, nothing was dropped.
+  - A param whose slot wrote to it since the read is not set back: automation or
+    a dial moved it. Every other param still is, during playback too.
+  - A plug-in that settles part of a restore late would have its late params set
+    back to half-applied values. Looked for, not found: Diva and Atoms apply
+    restores in the call.
   - Measured: a track copy, a copy of that copy, a deleted track brought back by
     undo, and a saved Set reopened all matched the original on all 69 params.
     Atoms moves 5 to 11 params back each time, not only the written ones.
   - A track copy adds no undo step of its own, even after a param write: one
     undo takes back the copy.
-  - Other plug-ins: Serum 2 takes its restore after the call, so it is never
-    watched. Diva moves its params in the call and keeps its state, so nothing
-    is written. Reading every param is cheap (Diva's 282 in 2 to 14 ms; Atoms'
-    69 took up to 219 ms once while its track was loading).
+  - Other plug-ins: Diva moves its params in the call and keeps its state, so
+    nothing is written. Serum 2 ignores an undo's restore in the call about as
+    often as it takes it (stopped: the first restore ignored and the 250 ms
+    retry taken; a later undo taken in the call), so it is sometimes watched.
+    When it holds its state, nothing is written. Reading every param is cheap
+    (Diva's 282 in 2 to 14 ms; Atoms' 69 took up to 219 ms once while its track
+    was loading).
   - It sets params back and nothing else a restore carries.
 - Writing `vststate` is one undo step, whatever the size. The wrapper writes it
   only when the state changed, by comparing state strings:

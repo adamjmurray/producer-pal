@@ -177,4 +177,104 @@ describe("wrapper sets back params a plug-in drops after a restore", () => {
 
     expect(rig.sets).toStrictEqual([]);
   });
+
+  describe("a param a slot drives", () => {
+    // Params 1 and 3 are on slots, 2 is not; the restore moves all three.
+    const slotted = (): ParamRig => {
+      const rig = plugWithParams((values) => {
+        values[1] = 0.6;
+        values[2] = 0.7;
+        values[3] = 0.8;
+      });
+
+      rig.run("slotOfIndex.set(1, 1); slotOfIndex.set(3, 2)");
+
+      return rig;
+    };
+
+    const dropAll = (rig: ParamRig): void => {
+      drop(rig);
+      rig.values[3] = 0.3;
+    };
+
+    // A slot's write to the plug-in, as pval sees its echo.
+    const automate = (rig: ParamRig, index: number, value: number): void => {
+      rig.values[index] = value;
+      rig.run(`pval(${String(index)}, ${String(value)}, "x")`);
+    };
+
+    it("is left alone once its slot wrote, with no post", () => {
+      const rig = slotted();
+
+      rig.run("playing = true; restoreStored()");
+      automate(rig, 1, 0.25);
+      rig.mirror.state = EDITED;
+      rig.run("undoRevert()");
+
+      expect(rig.sets).toStrictEqual([]);
+      expect(rig.posts.join("")).not.toContain("set back");
+    });
+
+    it("is set back while Live plays if its slot didn't write", () => {
+      const rig = slotted();
+
+      rig.run("playing = true; restoreStored()");
+      dropAll(rig);
+      automate(rig, 1, 0.25);
+      rig.run("undoRevert()");
+
+      expect(rig.sets).toStrictEqual([
+        [2, 0.7],
+        [3, 0.8],
+      ]);
+      expect(rig.posts.join("")).toContain("so 2 param(s) were set back");
+    });
+
+    it("is set back while stopped when its slot last wrote before the note", () => {
+      const rig = slotted();
+
+      rig.run("slotWroteAt.set(1, Date.now() - 1000); restoreStored()");
+      dropAll(rig);
+      rig.run("undoRevert()");
+
+      expect(rig.sets).toStrictEqual([
+        [1, 0.6],
+        [2, 0.7],
+        [3, 0.8],
+      ]);
+    });
+
+    it("is left alone when its slot wrote since, just after a stop", () => {
+      const rig = slotted();
+
+      rig.run("restoreStored()");
+      dropAll(rig);
+      // A held value from the slot, inside STOP_GRACE_MS.
+      rig.run("stoppedAt = Date.now()");
+      automate(rig, 1, 0.1);
+      rig.run("undoRevert()");
+
+      expect(rig.sets).toStrictEqual([
+        [2, 0.7],
+        [3, 0.8],
+      ]);
+    });
+
+    // Known gap: a stopped plug-in that echoes the restored value after the
+    // call, while the slot's dial holds that value, reads as a slot write.
+    it("is left alone when stopped and an echo after the call matches its dial", () => {
+      const rig = slotted();
+
+      rig.dials.slotdial1 = 0.6;
+      rig.run("restoreStored()");
+      rig.run('pval(1, 0.6, "x")');
+      dropAll(rig);
+      rig.run("undoRevert()");
+
+      expect(rig.sets).toStrictEqual([
+        [2, 0.7],
+        [3, 0.8],
+      ]);
+    });
+  });
 });

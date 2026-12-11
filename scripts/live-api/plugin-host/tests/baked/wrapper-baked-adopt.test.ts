@@ -136,6 +136,8 @@ describe("wrapper adopting a generated device", () => {
 
       expect(pushes()).toStrictEqual([[10, 0.5]]);
       expect(b.rig.run("slotWriteAt")).toBe(100000);
+      // So undoRevert doesn't set the pushed param back to the restore's value.
+      expect(b.rig.run("slotWroteAt.get(10)")).toBe(100000);
       expect(b.rig.run("busy")).toBe(0);
       expect(b.log().at(-1)).toMatch(/pushed 1 dials$/);
     });

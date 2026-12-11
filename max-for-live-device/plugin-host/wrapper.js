@@ -686,6 +686,7 @@ function pval(index, value, ...display) {
   if (slotOfIndex.has(Number(index))) {
     if (isSlotWrite(Number(index), value)) {
       slotWriteAt = Date.now();
+      slotWroteAt.set(Number(index), slotWriteAt);
 
       return;
     }
@@ -1490,6 +1491,7 @@ function pushBakedDials() {
 
       if (!isFinite(dial) || Math.abs(dial - param) < 1e-4) continue;
       outlet(0, Number(map[n].index), dial);
+      slotWroteAt.set(Number(map[n].index), Date.now());
       pushed++;
     }
   } finally {
@@ -1754,8 +1756,10 @@ function restoreStored(stored = storedState()) {
 // - The params moved in the call. If they follow the restore a moment later
 //   instead, the values noted are the ones it is about to replace.
 // - The state changed since. Unchanged, nothing was dropped.
+// A param whose slot wrote since the note is left alone: automation or a
+// dial moved it, and setting it back fights the slot.
 const REVERT_CHECK_MS = 100;
-let revert = null; // {held, values, seq}
+let revert = null; // {held, values, seq, at}
 const revertTask = new Task(undoRevert);
 
 // before: every param's value just before the restore, or null with no plug-in.
@@ -1768,7 +1772,7 @@ function watchRevert(held, before) {
 
   if (![...values].some(([index, value]) => before.get(index) !== value)) return;
 
-  revert = { held, values, seq: writeSeq };
+  revert = { held, values, seq: writeSeq, at: Date.now() };
   revertTask.schedule(REVERT_CHECK_MS);
 }
 
@@ -1807,6 +1811,7 @@ function undoRevert() {
   busy++;
   try {
     for (const [index, value] of noted.values) {
+      if ((slotWroteAt.get(index) ?? 0) >= noted.at) continue;
       if (paramValue(index) === value) continue;
       outlet(0, index, value);
       count++;
@@ -2478,6 +2483,9 @@ const SLOTS_REFRESH_MS = 500;
 let slotsReady = false; // the stored mapping is readable, or a plug-in was loaded
 let slotCache = null; // {at, map}: re-read at most every SLOTS_REFRESH_MS
 let slotWriteAt = 0; // when a slot last wrote to vst~
+// param index -> when its slot last wrote. Only compared with a later time, so
+// stale entries are harmless.
+const slotWroteAt = new Map();
 const routed = {}; // slot -> what its prepend sends: a param index or "ignore"
 const slotOfIndex = new Map(); // param index -> the slot that drives it
 let stoppedAt = 0; // when Live's transport last stopped
