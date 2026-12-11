@@ -103,8 +103,9 @@ it.
   - Never picked: changes while Live plays (a plug-in's own modulation), changes
     to a param a slot already drives, the wrapper's own reads and writes, and
     MIDI landing on the stand-in params.
-  - A second click on the armed knob, arming another knob, or turning the toggle
-    off disarms.
+  - A second click on the armed knob, arming another knob, switching knob pages,
+    or turning the toggle off disarms. An armed knob on another page would have
+    no border.
   - An armed, mapped knob shows a red X in its corner (`knobunmapx<n>`, a hidden
     comment under a `ubutton`, `knobunmap<n>`). Clicking it unmaps the slot,
     which stays armed. The dial's automation stays in Live and drives nothing

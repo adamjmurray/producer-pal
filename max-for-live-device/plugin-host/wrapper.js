@@ -2722,9 +2722,9 @@ const knobIndex = {}; // knob -> the param index it shows
 // counts, so a control that moves several params maps the first, and the rest
 // of a drag maps nothing. Changes while Live plays (a plug-in's own modulation
 // moves params) and to a param a slot already drives are never picked.
-// Arming another knob or turning Map off disarms. A second click on the armed
-// knob disarms it and unmaps its slot; the dial's automation stays in Live,
-// driving nothing.
+// A second click on the armed knob, arming another knob, a page change or
+// turning Map off disarms. The red X unmaps the armed slot; the dial's
+// automation stays in Live, driving nothing.
 const ARMED_TEXT = "Move a control";
 let mapMode = false;
 let armed = null; // the slot waiting for a plug-in control to move
@@ -2798,8 +2798,12 @@ function mapPicked() {
   showKnobs(readSlots());
 }
 
+// An armed knob on another page has no border, so a page change disarms.
 function knobpage(page) {
-  knobPage = Number(page) || 0;
+  const next = Number(page) || 0;
+
+  if (next !== knobPage) armed = null;
+  knobPage = next;
   showKnobs(readSlots());
 }
 

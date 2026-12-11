@@ -257,6 +257,25 @@ describe("wrapper map mode", () => {
     expect(rig.saved).toHaveLength(0);
   });
 
+  it("disarms on a page change, since the border is then off screen", () => {
+    const rig = mapping();
+
+    rig.run("knobclick(1)");
+    // The page already shown keeps it armed.
+    rig.run("knobpage(0)");
+    expect(rig.run("armed")).toBe(1);
+
+    rig.run("knobpage(1)");
+    rig.run("windowChangeAt = 0");
+    rig.run('pval(1, 0.6, "60 %")');
+    rig.tick();
+
+    expect(rig.run("armed")).toBeNull();
+    expect(rig.saved).toHaveLength(0);
+    rig.run("knobpage(0)");
+    expect(rig.hidden.knobarm1).toBe(true);
+  });
+
   it("doesn't map the armed slot to a param a restore reads", () => {
     const rig = mapping();
 
