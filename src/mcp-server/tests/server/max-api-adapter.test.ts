@@ -505,7 +505,7 @@ describe("Max API Adapter", () => {
 
         expect(result.content[0]?.text).toBe(
           "Tool call 'ppal-update-clip' timed out after 400ms (150ms of it " +
-            "waiting for other writes). Live may still be applying it — " +
+            "waiting to be sent). Live may still be applying it — " +
             "wait, then re-read before acting.",
         );
 

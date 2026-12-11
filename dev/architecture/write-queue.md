@@ -26,11 +26,13 @@ half done: two of the three envelopes it was writing.
   `ppal-manage` counts: undo and redo change the Set. Ending the undo step
   (`endUndoStep`, the queue's `afterWrite`) uses the same check, minus
   `ppal-manage`.
-- **The timeout counts from arrival.** A call that waited is sent with what is
-  left of its timeout, so its V8 deadline shrinks too, and the caller always
-  hears back within its timeout, under the MCP client's own. A call that gets
-  down to `MIN_RUN_BUDGET_MS` (5 s, or half its timeout if shorter) before it
-  can run answers "Not run ... Nothing changed"; the exact text is in
+- **The timeout counts from arrival.** A call that waited (in the queue, or on
+  the link check ahead of it) is sent with what is left of its timeout, so its
+  V8 deadline shrinks too, and the caller always hears back within its timeout,
+  under the MCP client's own. A call that gets down to `MIN_RUN_BUDGET_MS` (5 s,
+  or half its whole timeout if shorter) before it can run, whether it arrives
+  that way from the link check or gets there in the queue, answers "Not run ...
+  Nothing changed"; the exact text is in
   [refusals](../specs/tool-behavior/refusals.md#a-call-that-waits-for-a-write).
 - **A caller that disconnects** stops waiting without running: the HTTP request
   closing aborts the MCP handler's signal (and a REST response's), which rides

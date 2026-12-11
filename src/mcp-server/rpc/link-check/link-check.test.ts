@@ -66,4 +66,18 @@ describe("linkCheck", () => {
       result: {},
     });
   });
+
+  it("stops waiting, with no answer, when its signal aborts", async () => {
+    const controller = new AbortController();
+    const check = linkCheck(1000, controller.signal);
+
+    controller.abort();
+
+    await expect(check).resolves.toBe(false);
+  });
+
+  it("doesn't ask when its signal already aborted", async () => {
+    await expect(linkCheck(1000, AbortSignal.abort())).resolves.toBe(false);
+    expect(Max.outlet).not.toHaveBeenCalled();
+  });
 });

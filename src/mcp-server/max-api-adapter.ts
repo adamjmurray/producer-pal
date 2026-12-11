@@ -28,7 +28,10 @@ import {
 } from "./rpc/link-check/link-check.ts";
 import { handleCodeExecRequest } from "./code-exec-protocol.ts";
 import { type RequestOverrides } from "./helpers/request-overrides/request-overrides.ts";
-import { withWriteQueue } from "./rpc/write-queue/write-queue.ts";
+import {
+  disconnectedResponse,
+  withWriteQueue,
+} from "./rpc/write-queue/write-queue.ts";
 import { markStillRunning } from "./rpc/write-queue/still-running.ts";
 import { endUndoStep } from "./rpc/remote-script/forwarded/end-undo-step.ts";
 import { nodeError, nodeInfo, nodeWarn } from "./node-for-max-logger.ts";
@@ -121,28 +124,28 @@ Max.addHandler("timeoutMs", (input: unknown) => {
  * @param args - Arguments for the tool
  * @param overrides - Optional per-request context overrides (e.g. used by the
  *   REST `?format=` and `?timeoutMs=` query params)
- * @param queuedMs - Time the call already spent in the write queue, out of its
- *   timeout
+ * @param waitedMs - Time the call already spent, out of its timeout, before it
+ *   was sent (link check and write queue)
  * @returns Tool execution result
  */
 function sendToolCall(
   tool: string,
   args: object,
   overrides?: RequestOverrides,
-  queuedMs = 0,
+  waitedMs = 0,
 ): Promise<McpResponse> {
   const argsJSON = JSON.stringify(args);
   const effectiveTimeoutMs = overrides?.timeoutMs ?? timeoutMs;
-  const remainingMs = effectiveTimeoutMs - queuedMs;
+  const remainingMs = effectiveTimeoutMs - waitedMs;
   const contextJSON = JSON.stringify({
     timeoutMs,
     ...overrides,
     // V8 sets its deadline from this, so it gets only what is left.
-    ...(queuedMs > 0 && { timeoutMs: remainingMs }),
+    ...(waitedMs > 0 && { timeoutMs: remainingMs }),
     silenceWavPath,
   });
-  const queuedText =
-    queuedMs > 0 ? ` (${queuedMs}ms of it waiting for other writes)` : "";
+  const waitedText =
+    waitedMs > 0 ? ` (${waitedMs}ms of it waiting to be sent)` : "";
   const requestId = crypto.randomUUID();
 
   // mcp_request isn't chunked, and Max would cut a long atom short.
@@ -207,7 +210,7 @@ function sendToolCall(
         // runs the tool synchronously with no cancellation channel, so the Set
         // is likely still being mutated as this resolves.
         const response = formatErrorResponse(
-          `Tool call '${tool}' timed out after ${effectiveTimeoutMs}ms${queuedText}. ` +
+          `Tool call '${tool}' timed out after ${effectiveTimeoutMs}ms${waitedText}. ` +
             `Live may still be applying it — wait, then re-read before acting.`,
           "timeout",
         );
@@ -299,13 +302,39 @@ export function registerV8StartedRoute(): void {
  */
 const queuedCall = withWriteQueue(sendToolCall, () => timeoutMs, endUndoStep);
 
-// The device didn't answer its last check. Ask again rather than wait out a
-// whole timeout on a call it can't hear. Ahead of the queue, so a call isn't
-// held behind a timed-out write whose late answer can't come.
-const callLiveApi: typeof queuedCall = async (tool, args, overrides) =>
-  isLinkDown() && !(await linkCheck(LINK_RECHECK_MS))
-    ? deadLinkResponse()
-    : await queuedCall(tool, args, overrides);
+/**
+ * Send a tool call, first checking the link if the device didn't answer its
+ * last check, rather than wait out a whole timeout on a call it can't hear.
+ * The check runs ahead of the queue, so a call isn't held behind a timed-out
+ * write whose late answer can't come, and its time comes out of the call's.
+ *
+ * @param tool - Tool name to call
+ * @param args - Arguments for the tool
+ * @param overrides - Optional per-request overrides
+ * @returns Tool execution result
+ */
+async function callLiveApi(
+  tool: string,
+  args: object,
+  overrides?: RequestOverrides,
+): Promise<McpResponse> {
+  if (!isLinkDown()) {
+    return await queuedCall(tool, args, overrides);
+  }
+
+  const signal = overrides?.signal;
+  const limitMs = overrides?.timeoutMs ?? timeoutMs;
+  const startedAt = Date.now();
+  const answered = await linkCheck(Math.min(LINK_RECHECK_MS, limitMs), signal);
+
+  if (signal?.aborted === true) {
+    return disconnectedResponse();
+  }
+
+  return answered
+    ? await queuedCall(tool, args, overrides, Date.now() - startedAt)
+    : deadLinkResponse();
+}
 
 /**
  * Handle Live API result from Max

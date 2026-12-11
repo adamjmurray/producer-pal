@@ -29,21 +29,31 @@ let down = false;
  * answer settles every check in flight.
  *
  * @param timeoutMs - How long to wait for the answer
+ * @param signal - Ends the wait early, with no answer
  * @returns Whether the device answered in time
  */
-export function linkCheck(timeoutMs: number): Promise<boolean> {
+export function linkCheck(
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  if (signal?.aborted === true) {
+    return Promise.resolve(false);
+  }
+
   return new Promise((resolve) => {
-    const answered = (): void => {
+    const settle = (answer: boolean): void => {
       clearTimeout(timer);
-      resolve(true);
+      waiting.delete(answered);
+      signal?.removeEventListener("abort", noAnswer);
+      resolve(answer);
     };
 
-    const timer = setTimeout(() => {
-      waiting.delete(answered);
-      resolve(false);
-    }, timeoutMs);
+    const answered = (): void => settle(true);
+    const noAnswer = (): void => settle(false);
+    const timer = setTimeout(noAnswer, timeoutMs);
 
     waiting.add(answered);
+    signal?.addEventListener("abort", noAnswer);
     // Rides the "config" outlet, the one Node → V8 message the patch passes on
     // by name. The 1 is a dummy value.
     void Max.outlet("config", "linkCheck", 1);
