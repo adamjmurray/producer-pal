@@ -705,6 +705,22 @@ describe("useGeminiVoiceSession", () => {
     expect(h.mcpClose).toHaveBeenCalled();
   });
 
+  it("reports a connect that fails before setup once, with the SDK's error", async () => {
+    // @google/genai 3 fires onclose, then rejects connect().
+    h.liveConnect.mockImplementationOnce(
+      async (params: { callbacks: Record<string, () => void> }) => {
+        params.callbacks.onclose?.();
+        throw new Error("closed before setup completed");
+      },
+    );
+
+    const { result } = await renderConnected();
+
+    expect(result.current.status).toBe("error");
+    expect(result.current.error).toBe("closed before setup completed");
+    expect(h.mcpClose).toHaveBeenCalledTimes(1);
+  });
+
   it("defaults volume to unity when none is provided", async () => {
     await renderConnected({ volume: undefined });
 

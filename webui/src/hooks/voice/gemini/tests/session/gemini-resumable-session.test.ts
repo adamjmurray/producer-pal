@@ -176,6 +176,55 @@ function makeFailingResumeAi(onResumeAttempt: () => void = () => {}): {
   };
 }
 
+/** A failed connect's callback: the SDK fires one of these before rejecting. */
+type SetupFailureVia = "onclose" | "onerror";
+
+/**
+ * Build a fake client that fails like @google/genai 3: a connect that fails
+ * before setup completes fires its onclose/onerror callback, then rejects.
+ * @param via - Which callback a failing connect fires
+ * @param failCalls - 1-based connect calls that fail
+ * @param onFail - Hook run when a connect fails, before its callback
+ * @returns The fake client, its connect spy, the shared session, and each call's callbacks
+ */
+function makeSetupFailureAi(
+  via: SetupFailureVia,
+  failCalls: number[],
+  onFail: () => void = () => {},
+) {
+  const session = { close: vi.fn() } as unknown as Session;
+  const callbacks: Record<string, (arg?: unknown) => void>[] = [];
+  const connect = vi.fn(
+    async (p: { callbacks: Record<string, (arg?: unknown) => void> }) => {
+      callbacks.push(p.callbacks);
+
+      if (!failCalls.includes(callbacks.length)) {
+        return session;
+      }
+
+      onFail();
+      p.callbacks[via]?.(via === "onerror" ? new Error("ws error") : undefined);
+      throw new Error("Live connection closed before setup completed");
+    },
+  );
+
+  return {
+    ai: { live: { connect } } as unknown as GoogleGenAI,
+    connect,
+    session,
+    callbacks,
+  };
+}
+
+/**
+ * Drive past every resume backoff up to MAX_RESUME_ATTEMPTS.
+ */
+async function flushAllBackoffs(): Promise<void> {
+  for (let attempt = 1; attempt <= MAX_RESUME_ATTEMPTS + 1; attempt++) {
+    await flushBackoff(attempt);
+  }
+}
+
 describe("openResumableGeminiSession", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -271,8 +320,8 @@ describe("openResumableGeminiSession", () => {
     });
     let staleChecks = 0;
     const ctx = ctxWithHandle(ai, {
-      // false at handleClose entry, true at resumeOrFail's post-resume check.
-      isStale: () => staleChecks++ >= 1,
+      // false at handleClose and after the backoff, true after the resume.
+      isStale: () => staleChecks++ >= 2,
     });
 
     await openThenResume(ctx, calls);
@@ -281,15 +330,19 @@ describe("openResumableGeminiSession", () => {
     expect(session.close).toHaveBeenCalled();
   });
 
-  it("reports a failed resume via onDrop", async () => {
+  it("retries a rejected resume, then reports one drop after MAX_RESUME_ATTEMPTS", async () => {
     const { ai, firstCallbacks } = makeFailingResumeAi();
     const ctx = ctxWithHandle(ai);
 
     await openResumableGeminiSession(ctx);
     firstCallbacks().onclose?.();
-    await flushBackoff(1);
+    await flushAllBackoffs();
 
-    expect(ctx.onDrop).toHaveBeenCalledWith("resume failed");
+    expect(ai.live.connect).toHaveBeenCalledTimes(1 + MAX_RESUME_ATTEMPTS);
+    expect(ctx.onDrop).toHaveBeenCalledTimes(1);
+    expect(ctx.onDrop).toHaveBeenCalledWith(
+      `Voice connection lost after ${MAX_RESUME_ATTEMPTS} resume attempts. Press Talk to reconnect. (resume failed)`,
+    );
   });
 
   it("waits attempt * RESUME_BACKOFF_MS before retrying", async () => {
@@ -406,6 +459,141 @@ describe("openResumableGeminiSession", () => {
     firstCallbacks().onclose?.();
     await flushBackoff(1);
 
+    expect(ctx.onDrop).not.toHaveBeenCalled();
+  });
+});
+
+describe("openResumableGeminiSession with failures before setup completes", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each<SetupFailureVia>(["onclose", "onerror"])(
+    "a first connect that fails via %s rejects without resuming",
+    async (via) => {
+      const { ai, connect } = makeSetupFailureAi(via, [1]);
+      const ctx = ctxWithHandle(ai);
+
+      await expect(openResumableGeminiSession(ctx)).rejects.toThrow(
+        "before setup completed",
+      );
+      await flushAllBackoffs();
+
+      expect(connect).toHaveBeenCalledTimes(1);
+      expect(ctx.onDrop).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each<SetupFailureVia>(["onclose", "onerror"])(
+    "a resume that fails via %s counts as one attempt and retries",
+    async (via) => {
+      const { ai, connect, callbacks } = makeSetupFailureAi(via, [2]);
+      const ctx = ctxWithHandle(ai);
+
+      await openResumableGeminiSession(ctx);
+      callbacks[0]!.onclose?.();
+      await flushBackoff(1);
+
+      expect(connect).toHaveBeenCalledTimes(2);
+      expect(ctx.onDrop).not.toHaveBeenCalled();
+      // Attempt 1 failed and counted; attempt 2 is waiting out its backoff.
+      expect(ctx.resumeRef.current.attempts).toBe(2);
+
+      await flushBackoff(2);
+
+      expect(connect).toHaveBeenCalledTimes(3);
+      expect(ctx.onSession).toHaveBeenCalledTimes(1);
+      expect(ctx.onDrop).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each<SetupFailureVia>(["onclose", "onerror"])(
+    "resumes that all fail via %s drop once after MAX_RESUME_ATTEMPTS",
+    async (via) => {
+      const { ai, connect, callbacks } = makeSetupFailureAi(via, [2, 3, 4, 5]);
+      const ctx = ctxWithHandle(ai);
+
+      await openResumableGeminiSession(ctx);
+      callbacks[0]!.onclose?.();
+      await flushAllBackoffs();
+
+      expect(connect).toHaveBeenCalledTimes(1 + MAX_RESUME_ATTEMPTS);
+      expect(ctx.onSession).not.toHaveBeenCalled();
+      expect(ctx.onDrop).toHaveBeenCalledTimes(1);
+      expect(ctx.onDrop).toHaveBeenCalledWith(
+        `Voice connection lost after ${MAX_RESUME_ATTEMPTS} resume attempts. Press Talk to reconnect. (Live connection closed before setup completed)`,
+      );
+    },
+  );
+
+  it("ignores a failed attempt's late close after its rejection", async () => {
+    const { ai, connect, callbacks } = makeSetupFailureAi("onerror", [2]);
+    const ctx = ctxWithHandle(ai);
+
+    await openResumableGeminiSession(ctx);
+    callbacks[0]!.onclose?.();
+    await flushBackoff(1);
+    // The SDK closes the socket after rejecting, so onclose follows onerror.
+    callbacks[1]!.onclose?.();
+    await flushAllBackoffs();
+
+    expect(connect).toHaveBeenCalledTimes(3);
+    expect(ctx.onSession).toHaveBeenCalledTimes(1);
+    expect(ctx.onDrop).not.toHaveBeenCalled();
+  });
+
+  it("rejects and closes a session that dropped while connect still resolved", async () => {
+    const session = { close: vi.fn() } as unknown as Session;
+    const connect = vi.fn(
+      async (p: { callbacks: Record<string, (arg?: unknown) => void> }) => {
+        p.callbacks.onclose?.();
+
+        return session;
+      },
+    );
+    const ctx = ctxWithHandle({ live: { connect } } as unknown as GoogleGenAI);
+
+    await expect(openResumableGeminiSession(ctx)).rejects.toThrow(
+      "Connection lost. Press Talk to reconnect.",
+    );
+    expect(session.close).toHaveBeenCalled();
+    expect(ctx.onDrop).not.toHaveBeenCalled();
+  });
+
+  it("does not reconnect once the session goes stale during the backoff", async () => {
+    let stale = false;
+    const { ai, connect, callbacks } = makeSetupFailureAi("onclose", []);
+    const ctx = ctxWithHandle(ai, { isStale: () => stale });
+
+    await openResumableGeminiSession(ctx);
+    callbacks[0]!.onclose?.();
+    stale = true;
+    await flushAllBackoffs();
+
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(ctx.onDrop).not.toHaveBeenCalled();
+  });
+
+  it("stops retrying when Stop lands during a failing resume", async () => {
+    let intentional = false;
+    const { ai, connect, callbacks } = makeSetupFailureAi(
+      "onclose",
+      [2, 3, 4],
+      () => {
+        intentional = true;
+      },
+    );
+    const ctx = ctxWithHandle(ai, { isIntentionalClose: () => intentional });
+
+    await openResumableGeminiSession(ctx);
+    callbacks[0]!.onclose?.();
+    await flushAllBackoffs();
+
+    expect(connect).toHaveBeenCalledTimes(2);
     expect(ctx.onDrop).not.toHaveBeenCalled();
   });
 });
