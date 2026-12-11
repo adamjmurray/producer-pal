@@ -110,6 +110,10 @@ and the clip's entry says so in `detail`:
 - A pitch bracket, a repeat (`x3`) or a different count of positions isn't
   flagged: those are how chords and lines are written. Two pitches aren't
   either, since a dyad on two beats is common.
+- Only flagged when the group is just distinct pitches then distinct plain
+  positions and the rewrite parses, so the count holds and the rewrite loses
+  nothing. A setting or bar copy among them, an out-of-range pitch, or any `v0`
+  in the string (it can delete the group's notes) means no hint.
 - Only the first such group in a string is reported. Stark and MIDI JSON have no
   such shape.
 

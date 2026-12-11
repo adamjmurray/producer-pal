@@ -33,8 +33,31 @@ describe("chordStepHint", () => {
     ["a repeat", "C3 E3 G3 1|1x3@n/4"],
     ["one pitch per position", "C3 1|1 D3 1|2 E3 1|3"],
     ["a list with no positions", "C3 D3 E3"],
+    ["a v0 deletion", "v0 C3 E3 G3 1|1,2,3"],
+    ["a v0 set earlier", "v0 C2 1|1 C3 E3 G3 2|1,2,3"],
+    ["a v0 set earlier and replaced", "v0 C2 1|1 v90 C3 E3 G3 3|1,2,3"],
+    ["a velocity bracket holding v0", "[v0 v80] C3 E3 G3 1|1,2,3"],
+    ["a v0 after the group", "C3 E3 G3 1|1,2,3 v0 E3 1|2"],
+    ["a v0 on the group's first note", "C3 E3 G3 1|1,2,3 v0 C3 1|1"],
+    ["a v0 copied onto the group", "v0 E3 1|2 v100 C3 E3 G3 2|1,2,3 @2=1"],
+    ["a pitch out of range", "C3 E3 G9 1|1,2,3"],
+    ["a pickup before bar 1", "C3 E3 G3 1|1-n/4,1,2"],
+    ["a repeated pitch", "C3 C3 E3 1|1,2,3"],
+    ["a repeated position", "C3 E3 G3 1|1,1,1"],
+    ["a bar copy among the positions", "C3 D3 E3 1|1 @2=1 1|2,3"],
+    ["a @clear among the positions", "C3 D3 E3 1|1 @clear 1|2,3"],
+    ["a velocity among the positions", "C3 D3 E3 1|1 v80 1|2 1|3"],
+    ["a velocity among the pitches", "C3 v80 D3 E3 1|1,2,3"],
+    ["a duration before the positions", "C3 D3 E3 n/8 1|1,2,3"],
+    ["a repeat after the positions", "C3 D3 E3 1|1,2 1|3x1"],
   ])("leaves %s alone", (_label, input) => {
     expect(chordStepHint(input)).toBeNull();
+  });
+
+  it("flags a group with settings before it and a copy after", () => {
+    expect(chordStepHint("n/8 p0.5 [v80 v90] C3 E3 G3 3|1,2,3 @4=3")).toBe(
+      "all 3 pitches play on each beat (9 notes); for one per beat, write [C3 E3 G3] 3|1,2,3 instead",
+    );
   });
 });
 
