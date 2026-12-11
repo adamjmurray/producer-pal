@@ -78,6 +78,16 @@ describe("fetchLocalModels for Unsloth", () => {
     });
   });
 
+  it("skips entries without a usable string id", async () => {
+    serveList({
+      data: [{ loaded: true }, { id: 7 }, { id: " " }, null, LOADED],
+    });
+
+    const models = await fetchLocalModels("unsloth", "", "sk-unsloth-1");
+
+    expect(models?.map((m) => m.id)).toStrictEqual([LOADED.id]);
+  });
+
   it("asks nothing without a key, since Unsloth refuses every call", async () => {
     const fetchMock = serveList({ data: [LOADED] });
 

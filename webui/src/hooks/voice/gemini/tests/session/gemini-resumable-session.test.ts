@@ -31,7 +31,8 @@ type FakeAiCalls = {
 
 /**
  * Build a fake GenAI client whose live.connect records each call's config and
- * callbacks and returns a shared fake session.
+ * callbacks and returns a shared fake session. Like @google/genai 3, it hands
+ * `setupComplete` to onmessage before connect() resolves.
  * @param closeImpl - Optional session.close implementation (defaults to a spy)
  * @returns The fake ai, the shared session, and the recorded connect calls
  */
@@ -46,6 +47,7 @@ function makeFakeAi(closeImpl?: () => void) {
       callbacks: Record<string, (arg?: unknown) => void>;
     }) => {
       calls.push({ config: params.config, callbacks: params.callbacks });
+      params.callbacks.onmessage?.(msg({ setupComplete: {} }));
 
       return session;
     },
@@ -361,19 +363,40 @@ describe("openResumableGeminiSession", () => {
     expect(ai.live.connect).toHaveBeenCalledTimes(2);
   });
 
-  it("resets the attempt counter when the resumed session delivers a message", async () => {
+  it("resets the attempt counter on the first message after setup, not on setup", async () => {
     const { ai, calls } = makeFakeAi();
     const ctx = ctxWithHandle(ai);
 
     await openThenResume(ctx, calls);
 
-    // After the resume, counter is at 1 until the new session emits its first
-    // server message — then it resets to 0.
+    // The resumed session's setupComplete already reached onmessage, before
+    // connect() resolved. That alone proves nothing.
     expect(ctx.resumeRef.current.attempts).toBe(1);
 
     calls[1]!.callbacks.onmessage?.(msg({}));
 
     expect(ctx.resumeRef.current.attempts).toBe(0);
+  });
+
+  it("trips the cap for a server that accepts setup and then drops, every time", async () => {
+    const { ai, calls } = makeFakeAi();
+    const ctx = ctxWithHandle(ai);
+
+    await openResumableGeminiSession(ctx);
+
+    for (let n = 1; n <= MAX_RESUME_ATTEMPTS; n++) {
+      calls[n - 1]!.callbacks.onclose?.();
+      await flushBackoff(n);
+    }
+
+    expect(ai.live.connect).toHaveBeenCalledTimes(1 + MAX_RESUME_ATTEMPTS);
+    expect(ctx.onDrop).not.toHaveBeenCalled();
+
+    calls[MAX_RESUME_ATTEMPTS]!.callbacks.onclose?.();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(ai.live.connect).toHaveBeenCalledTimes(1 + MAX_RESUME_ATTEMPTS);
+    expect(ctx.onDrop).toHaveBeenCalledTimes(1);
   });
 
   it("stops resuming and reports a drop after MAX_RESUME_ATTEMPTS failures", async () => {

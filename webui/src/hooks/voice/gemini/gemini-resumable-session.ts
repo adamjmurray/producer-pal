@@ -21,9 +21,10 @@ import {
 } from "#webui/lib/constants/voice-resume";
 
 /** Per-connection resumption state: server-issued handle + failed attempts.
- * `attempts` resets when a resumed session delivers its first message (real
- * traffic proves the session is alive); the cap stops a dead server from
- * driving an infinite reconnect loop. */
+ * `attempts` resets on the first message after setup (real traffic proves the
+ * session is alive; `setupComplete` alone doesn't, since a server can accept
+ * setup and then drop); the cap stops a dead server from driving an infinite
+ * reconnect loop. */
 export interface ResumeState {
   handle: string | null;
   attempts: number;
@@ -127,11 +128,13 @@ export async function openResumableGeminiSession(
     callbacks: {
       onopen: () => {},
       onmessage: (m) => {
-        // First server message proves the session is genuinely alive. Reset the
-        // consecutive-failures counter so a long conversation that legitimately
-        // resumes every ~10 min keeps going, while a flaky session that drops
-        // before any traffic accumulates toward MAX_RESUME_ATTEMPTS.
-        if (!receivedMessage) {
+        // The first message after setup proves the session is genuinely alive.
+        // Reset the consecutive-failures counter so a long conversation that
+        // legitimately resumes every ~10 min keeps going, while a session that
+        // drops before any traffic accumulates toward MAX_RESUME_ATTEMPTS. The
+        // SDK delivers setupComplete before connect() resolves (`established`
+        // still false), so it never counts.
+        if (established && !receivedMessage) {
           receivedMessage = true;
           ctx.resumeRef.current.attempts = 0;
         }
@@ -169,7 +172,8 @@ export async function openResumableGeminiSession(
  * surfaced with the original message. Each failed reconnect counts as one
  * attempt; attempt N waits N * RESUME_BACKOFF_MS, and after MAX_RESUME_ATTEMPTS
  * the drop is reported once. The counter resets when a resumed session gets its
- * first message, so a long session that drops every ~10 min keeps going.
+ * first message after setup, so a long session that drops every ~10 min keeps
+ * going.
  * Stops quietly once the session is stale or intentionally closed, and closes
  * a session that resumed after teardown instead of leaking it.
  *

@@ -131,3 +131,26 @@ export function extractErrorMessage(value: unknown): string {
 
   return String(value);
 }
+
+/**
+ * Message for a voice connect that failed: a friendly lead, the error's own
+ * text, and what to do next.
+ * @param value - The error value
+ * @returns A user-facing message
+ */
+export function connectFailureMessage(value: unknown): string {
+  const detail = value == null ? "" : extractErrorMessage(value).trim();
+
+  // Our own drop text already says to press Talk
+  if (detail.includes("Press Talk")) {
+    return detail;
+  }
+
+  if (detail === "") {
+    return "Couldn't connect. Press Talk to try again.";
+  }
+
+  const sentence = /[.!?]$/.test(detail) ? detail : `${detail}.`;
+
+  return `Couldn't connect: ${sentence} Press Talk to try again.`;
+}

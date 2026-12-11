@@ -7,7 +7,7 @@ import { type LocalModel } from "#webui/chat/sdk/provider/local-model/local-mode
 import { proxyFetchFor } from "#webui/chat/sdk/provider/local-model/local-model-proxy";
 
 interface UnslothModel {
-  id: string;
+  id?: unknown;
   loaded?: boolean;
   quant?: string;
   context_length?: number;
@@ -38,16 +38,22 @@ export async function fetchUnslothModels(
       signal: AbortSignal.timeout(timeoutMs),
     });
     const body = response.ok
-      ? ((await response.json()) as { data?: UnslothModel[] })
+      ? ((await response.json()) as { data?: (UnslothModel | null)[] })
       : undefined;
 
-    return Array.isArray(body?.data) ? body.data.map(toLocalModel) : undefined;
+    return Array.isArray(body?.data)
+      ? body.data.filter(hasId).map(toLocalModel)
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
-function toLocalModel(m: UnslothModel): LocalModel {
+function hasId(m: UnslothModel | null): m is UnslothModel & { id: string } {
+  return typeof m?.id === "string" && m.id.trim() !== "";
+}
+
+function toLocalModel(m: UnslothModel & { id: string }): LocalModel {
   const loaded = m.loaded === true;
 
   return {

@@ -701,7 +701,9 @@ describe("useGeminiVoiceSession", () => {
     const { result } = await renderConnected();
 
     expect(result.current.status).toBe("error");
-    expect(result.current.error).toBe("token denied");
+    expect(result.current.error).toBe(
+      "Couldn't connect: token denied. Press Talk to try again.",
+    );
     expect(h.mcpClose).toHaveBeenCalled();
   });
 
@@ -717,7 +719,9 @@ describe("useGeminiVoiceSession", () => {
     const { result } = await renderConnected();
 
     expect(result.current.status).toBe("error");
-    expect(result.current.error).toBe("closed before setup completed");
+    expect(result.current.error).toBe(
+      "Couldn't connect: closed before setup completed. Press Talk to try again.",
+    );
     expect(h.mcpClose).toHaveBeenCalledTimes(1);
   });
 
