@@ -1857,10 +1857,12 @@ const RESTORE_MIN_SAMPLES = 3;
 const RESTORE_PENDING =
   "not saved: the plug-in hasn't taken its saved state yet, so that state is " +
   "kept. Try again in a few seconds.";
-// {stored, blob, tries, ran, started, wait, samples, touched}: a restore not
-// confirmed yet. ran: the restore reached a loaded plug-in (it can wait a tick
-// for a restorer or for replugCheck). touched: a window edit that wasn't
-// saved changed the plug-in meanwhile, so a retry would undo it.
+// {stored, blob, tries, ran, started, wait, samples, touched, seenAt}: a
+// restore not confirmed yet. ran: the restore reached a loaded plug-in (it can
+// wait a tick for a restorer or for replugCheck). touched: a window edit that
+// wasn't saved, or a change a poll saw RESTORE_SETTLE_MS or more after the
+// restore, changed the plug-in meanwhile, so a retry would undo it. seenAt:
+// when lastSaved last took what the plug-in holds.
 let restoreCheck = null;
 let restoreFailed = false;
 let ownWrite = null; // the state this script last wrote to vststate
@@ -1877,6 +1879,7 @@ function expectRestore(stored) {
       before: null,
       ran: false,
       touched: false,
+      seenAt: 0,
     };
   }
 
@@ -2237,6 +2240,7 @@ function saveState(why, changed = false) {
     if (current === lastSaved && !kept && !ended) {
       // Saved as of now: slot writes before this no longer explain a change.
       savedAt = Date.now();
+      if (restoreCheck != null) restoreCheck.seenAt = savedAt;
 
       return settled();
     }
@@ -2247,10 +2251,18 @@ function saveState(why, changed = false) {
     // below.
     if (restoreCheck != null) {
       // A window edit still in its debounce counts too: settled() drops it.
-      if (why === "edit" || why === "stop" || edited) {
+      if (
+        why === "edit" ||
+        why === "stop" ||
+        edited ||
+        (why === "poll" && pollTouches(restoreCheck))
+      ) {
         restoreCheck.touched = true;
       }
-      if (why === "poll" || why === "edit") lastSaved = current;
+      if (why === "poll" || why === "edit") {
+        lastSaved = current;
+        restoreCheck.seenAt = Date.now();
+      }
       settled();
 
       return changed ? RESTORE_PENDING : null;
@@ -2334,6 +2346,23 @@ function isEdit(why, changed) {
   const slot = slotEdited && slotWriteAt < slotEditAt ? slotEditAt : 0;
 
   return Math.max(editAt, slot) - restoredAt >= RESTORE_SETTLE_MS;
+}
+
+// A change only a poll sees (a preset from the plug-in's own browser) would be
+// undone by a retry, so it ends the retries when:
+// - it comes RESTORE_SETTLE_MS or more after the restore: before, it is the plug-in's
+//   own rewrite (Vital, Avenger);
+// - lastSaved was read from the plug-in since the restore: otherwise it can be
+//   the stored state, which an ignored restore differs from;
+// - no slot wrote since the last save: then slots made it;
+// - the restore reached the plug-in: until then restoredAt isn't this check's.
+function pollTouches(check) {
+  return (
+    check.ran &&
+    check.seenAt >= restoredAt &&
+    Date.now() - restoredAt >= RESTORE_SETTLE_MS &&
+    slotWriteAt <= savedAt
+  );
 }
 
 // Not before the restore has reached the plug-in (it can wait a tick for a

@@ -460,20 +460,30 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   in two, when restored a tick after it loads): that is retried sooner, after
   250, 500 and 1000 ms, before the slow tries. A state that changed to something
   else may be the plug-in's own rewrite, so it waits the 3 s. No retry runs
-  while a request is in flight, after an edit in the plug-in's window, or after
-  slot writes, any of which a restore would undo. If every try is ignored, no
-  automatic save (poll, adopt) writes over `vststate` until the plug-in is seen
-  holding it after all, Live restores again (reopen, duplicate, undo, redo), a
-  plug-in is loaded, or an edit is saved. Before this, a poll wrote the
-  plug-in's defaults over the saved state for good. The Max console names both
-  snapshots' `pluginsaveduniqueid` and blob sizes. A plug-in that appears only
-  after the tries ran out with none loaded (not seen in Live) is restored then,
-  once no request is in flight and no window edit is pending, and checked anew;
-  if it ignores that too, the stored state is kept as above. Once per stored
-  state: a plug-in that ignored its restore while loaded (Nexus 5, VPS Avenger)
-  isn't restored again when it reloads, and a restore that makes `vst~` swap
-  plug-ins can't loop. A new restore check (the wrapper's own reload, say)
-  cancels a late restore not yet run.
+  while a request is in flight, after an edit in the plug-in's window, after
+  slot writes, or after a change only the poll sees (a preset from the plug-in's
+  own browser, a sample load) 3 s or more after the last restore, any of which a
+  restore would undo. That covers the second slow try (6 s): the first decides
+  at 3 s unless Live delays it, and nothing retries after the third. A poll-seen
+  change inside those 3 s is taken as the plug-in's own rewrite (Vital, Avenger)
+  and still retried over, as is one made late in a try that no poll sees before
+  the retry. The first poll after a restore only takes the state as seen (after
+  an undo it is compared with the stored state, which the plug-in that ignored
+  the restore differs from), and a change after slot writes isn't counted. Shown
+  in the test rig only: no plug-in on the test machine ignores restores for
+  seconds. If every try is ignored, no automatic save (poll, adopt) writes over
+  `vststate` until the plug-in is seen holding it after all, Live restores again
+  (reopen, duplicate, undo, redo), a plug-in is loaded, or an edit is saved.
+  Before this, a poll wrote the plug-in's defaults over the saved state for
+  good. The Max console names both snapshots' `pluginsaveduniqueid` and blob
+  sizes. A plug-in that appears only after the tries ran out with none loaded
+  (not seen in Live) is restored then, once no request is in flight and no
+  window edit is pending, and checked anew; if it ignores that too, the stored
+  state is kept as above. Once per stored state: a plug-in that ignored its
+  restore while loaded (Nexus 5, VPS Avenger) isn't restored again when it
+  reloads, and a restore that makes `vst~` swap plug-ins can't loop. A new
+  restore check (the wrapper's own reload, say) cancels a late restore not yet
+  run.
   - A debug `raw` that loads or swaps a plug-in (`plug`, `plug_vst3`, ...) ends
     a pending restore, so it isn't restored over.
 - **An edit is always saved**, even while a restore is unconfirmed or failed: a
@@ -546,7 +556,8 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
     exactly (say, after a plug-in update changed how it saves) is treated as one
     that ignored it, so its changes are saved only by an edit. So is a change
     that only the poll sees (a program change in the window) while the restore
-    is unconfirmed.
+    is unconfirmed: seen 3 s or more into the second slow try, it stops the
+    retries but isn't saved.
 - With that, Vital, Pigments, Sumu and Efx FRAGMENTS keep a write through a
   track duplicate and a reopen every time (Microtonic too, through a duplicate;
   its reopen is untested). Before, all lost it on reopen. Cassette keeps it most

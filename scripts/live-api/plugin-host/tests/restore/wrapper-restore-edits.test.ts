@@ -1,5 +1,6 @@
 // Producer Pal
-// Copyright (C) 2026 joyshmitz
+// Copyright (C) 2026 joyshmitz, Adam Murray
+// AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -336,6 +337,111 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
 
     expect(rig.run("restoreFailed")).toBe(false);
     expect(rig.writes).toStrictEqual([]);
+  });
+
+  const retries = (): number =>
+    rig.posts.join("").split("restore ignored, retrying").length - 1;
+  const touched = (): unknown => rig.run("restoreCheck.touched");
+
+  // Try 1 (3 s) decides before a poll 3 s in can run, so: try 1 ends ignored,
+  // a poll in try 2 finds nothing changed, then a change no param event
+  // reports (a preset from the plug-in's own browser) is polled `ms` into try
+  // 2, and the try ends with the plug-in taking a retry.
+  const pollSeesChangeInTry2At = (ms: number): void => {
+    check();
+    at(1000);
+    rig.run("pollState()");
+    rig.mirror.state = EDITED;
+    at(ms);
+    rig.run("pollState()");
+    rig.restores.take = true;
+    check();
+  };
+
+  it("doesn't restore over a change a poll saw after the settle window", () => {
+    pollSeesChangeInTry2At(3000);
+
+    expect(retries()).toBe(1);
+    expect(rig.mirror.state).toBe(EDITED);
+    expect(pending()).toBe(false);
+    expect(rig.run("restoreFailed")).toBe(true);
+    // The stored state is kept: nothing is written, now or on the next poll.
+    rig.run("pollState()");
+    expect(rig.writes).toStrictEqual([]);
+    expect(rig.stored.state).toBe(SAVED);
+  });
+
+  it("restores over a change a poll saw in the settle window", () => {
+    pollSeesChangeInTry2At(2000);
+
+    expect(retries()).toBe(2);
+    expect(rig.mirror.state).toBe(SAVED);
+  });
+
+  it("doesn't take a poll that finds nothing changed as a touch", () => {
+    check();
+    at(1000);
+    rig.run("pollState()");
+    at(4000);
+    rig.run("pollState()");
+
+    expect(touched()).toBe(false);
+    rig.restores.take = true;
+    check();
+    expect(rig.mirror.state).toBe(SAVED);
+  });
+
+  // lastSaved is filled from the stored state, which the plug-in that ignored
+  // the restore differs from: that's not a change.
+  it("doesn't take an ignored undo restore as a change on the first poll after it", () => {
+    rig.mirror.state = SAVED;
+    rig.run('saveState("poll")');
+    rig.stored.state = EDITED;
+    rig.run("makeRestorer(); onStoredChange();");
+    at(4000);
+    rig.run("pollState()");
+
+    expect(touched()).toBe(false);
+    rig.restores.take = true;
+    check();
+    expect(rig.mirror.state).toBe(EDITED);
+  });
+
+  it("doesn't take a change slots made before the restore as a touch", () => {
+    check();
+    rig.run("slotWriteAt = clock - 100;");
+    // The plug-in's own rewrite, taken as seen.
+    rig.mirror.state = state("REWRITE");
+    at(2000);
+    rig.run("pollState()");
+    rig.mirror.state = EDITED;
+    at(3500);
+    rig.run("pollState()");
+
+    expect(touched()).toBe(false);
+    // Try 2 ends on time (check() would count the slot write as after it).
+    rig.restores.take = true;
+    at(6000);
+    rig.run("makeRestorer(); restoreCheck.samples = 99; checkRestore();");
+    expect(rig.mirror.state).toBe(SAVED);
+  });
+
+  // restoredAt is still the last restore's.
+  it("doesn't take a poll as a touch before the restore reaches the plug-in", () => {
+    rig.mirror.state = SAVED;
+    rig.run('saveState("poll")');
+    rig.stored.state = EDITED;
+    // No restorer: the restore waits for one.
+    rig.run("onStoredChange();");
+    rig.mirror.state = state("OTHER");
+    at(1000);
+    rig.run("pollState()");
+    rig.mirror.state = state("MORE");
+    at(4000);
+    rig.run("pollState()");
+
+    expect(rig.run("restoreCheck.ran")).toBe(false);
+    expect(touched()).toBe(false);
   });
 
   it("doesn't count a restore into an empty vst~ as run", () => {
