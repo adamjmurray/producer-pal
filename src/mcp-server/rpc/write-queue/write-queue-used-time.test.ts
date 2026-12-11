@@ -61,7 +61,10 @@ describe("withWriteQueue, with time used before the queue", () => {
 
     const answer = await second;
 
-    expect(answer.content[0]?.text).toContain("waited 30s");
+    // Only the queue wait is named, not the time used before it.
+    expect(answer.content[0]?.text).toContain(
+      "waited 30s for other Producer Pal writes to finish",
+    );
 
     sent[0]?.answer();
     await first;
@@ -76,8 +79,8 @@ describe("withWriteQueue, with time used before the queue", () => {
       const answer = await call(tool, {}, { timeoutMs: 2000 }, 1990);
 
       expect(answer.content[0]?.text).toBe(
-        "Not run: waited 2s for other Producer Pal writes to finish and ran " +
-          "out of time. Nothing changed; retry it.",
+        "Not run: waited 2s for Producer Pal's device to answer and ran out of " +
+          "time. Nothing changed; retry it.",
       );
       expect(isChangedNothing(answer)).toBe(true);
       expect(sent).toHaveLength(0);

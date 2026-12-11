@@ -21,8 +21,11 @@ export const LINK_RECHECK_MS = 3000;
 
 const waiting = new Set<() => void>();
 
-// Whether a check went unanswered and nothing has answered since.
-let down = false;
+/** Which check the device missed: the one at startup, or one after a timeout. */
+export type LinkDownCause = "startup" | "timeout";
+
+// Why the link is down: the last unanswered check, until something answers.
+let down: LinkDownCause | null = null;
 
 /**
  * Ask the device to answer, and wait for it. Safe to run concurrently: one
@@ -70,7 +73,7 @@ export function linkCheck(
 export async function startupLinkCheck(timeoutMs: number): Promise<boolean> {
   const answered = await linkCheck(timeoutMs);
 
-  down = !answered;
+  down = answered ? null : "startup";
 
   return answered;
 }
@@ -81,8 +84,9 @@ export async function startupLinkCheck(timeoutMs: number): Promise<boolean> {
  */
 export function recheckLinkAfterTimeout(): void {
   void linkCheck(LINK_RECHECK_MS).then((answered) => {
+    // A startup failure stays the reason: the audio advice fits it best.
     if (!answered) {
-      down = true;
+      down ??= "timeout";
     }
   });
 }
@@ -92,13 +96,21 @@ export function recheckLinkAfterTimeout(): void {
  *   timed-out call, and hasn't answered one since
  */
 export function isLinkDown(): boolean {
+  return down != null;
+}
+
+/**
+ * @returns Which check failed, or null when the link isn't down. A timeout
+ *   usually means Live is busy; a startup failure usually means audio is off.
+ */
+export function linkDownCause(): LinkDownCause | null {
   return down;
 }
 
 /** Register the route the device answers a link check on. */
 export function registerLinkCheckRoute(): void {
   registerNodeRoute(LINK_CHECK_ROUTE, () => {
-    down = false;
+    down = null;
 
     for (const answered of waiting) {
       answered();

@@ -24,6 +24,7 @@ import {
   LINK_DOWN_ADVICE,
   LINK_RECHECK_MS,
   linkCheck,
+  linkDownCause,
   recheckLinkAfterTimeout,
 } from "./rpc/link-check/link-check.ts";
 import { handleCodeExecRequest } from "./code-exec-protocol.ts";
@@ -230,9 +231,13 @@ function sendToolCall(
  * @returns The refusal for a call the device can't hear
  */
 function deadLinkResponse(): McpResponse {
+  // After a timed-out call, silence usually means Live is still busy with it.
   const response = formatErrorResponse(
-    `Not run: Producer Pal's device isn't answering its server. ${LINK_DOWN_ADVICE} ` +
-      "If Live is just busy, wait and retry. Nothing changed.",
+    linkDownCause() === "timeout"
+      ? "Not run: Live is still busy with an earlier call. Wait and retry. " +
+          "Nothing changed. If it never clears, check that Live's audio isn't off."
+      : `Not run: Producer Pal's device isn't answering its server. ${LINK_DOWN_ADVICE} ` +
+          "If Live is just busy, wait and retry. Nothing changed.",
   );
 
   markChangedNothing(response);

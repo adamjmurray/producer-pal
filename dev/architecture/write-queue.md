@@ -30,9 +30,9 @@ half done: two of the three envelopes it was writing.
   the link check ahead of it) is sent with what is left of its timeout, so its
   V8 deadline shrinks too, and the caller always hears back within its timeout,
   under the MCP client's own. A call that gets down to `MIN_RUN_BUDGET_MS` (5 s,
-  or half its whole timeout if shorter) before it can run, whether it arrives
-  that way from the link check or gets there in the queue, answers "Not run ...
-  Nothing changed"; the exact text is in
+  or half its whole timeout if shorter) before it can run answers "Not run ...
+  Nothing changed", naming the link check or the queue, whichever used the time;
+  the exact texts are in
   [refusals](../specs/tool-behavior/refusals.md#a-call-that-waits-for-a-write).
 - **A caller that disconnects** stops waiting without running: the HTTP request
   closing aborts the MCP handler's signal (and a REST response's), which rides

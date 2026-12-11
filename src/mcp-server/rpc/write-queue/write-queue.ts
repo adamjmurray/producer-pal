@@ -109,9 +109,10 @@ export function withWriteQueue(
         Math.min(timeoutMs, usedMs + waitedMs),
       );
 
-    // The same rule as a call that waited in the queue.
+    // The same rule as a call that waited in the queue. Time used before the
+    // queue is the device link check.
     if (budget.leftMs < budget.minRunMs) {
-      return notRunResponse(outOfTimeText(usedMs, timeoutMs));
+      return notRunResponse(deviceOutOfTimeText(usedMs, timeoutMs));
     }
 
     if (!isWriteCall(tool, args)) {
@@ -387,17 +388,34 @@ function notRunResponse(text: string): McpResponse {
 
 /**
  * @param waitedMs - Time spent waiting
- * @param capMs - The most it may report, for a call that arrived already
- *   past its limit
  * @returns The answer for a call that ran out of time waiting
  */
-function outOfTimeText(waitedMs: number, capMs = Infinity): string {
-  const seconds = Number((Math.min(waitedMs, capMs) / 1000).toFixed(1));
+function outOfTimeText(waitedMs: number): string {
+  return outOfTime(waitedMs, "for other Producer Pal writes to finish");
+}
 
-  return (
-    `Not run: waited ${seconds}s for other Producer Pal writes to finish ` +
-    `and ran out of time. Nothing changed; retry it.`
+/**
+ * @param usedMs - Time the device's link check took
+ * @param capMs - The most it may report, for a call that arrived already
+ *   past its limit
+ * @returns The answer for a call whose link check left too little time
+ */
+function deviceOutOfTimeText(usedMs: number, capMs: number): string {
+  return outOfTime(
+    Math.min(usedMs, capMs),
+    "for Producer Pal's device to answer",
   );
+}
+
+/**
+ * @param waitedMs - Time spent waiting
+ * @param forWhat - What it waited for
+ * @returns The answer for a call that ran out of time waiting
+ */
+function outOfTime(waitedMs: number, forWhat: string): string {
+  const seconds = Number((waitedMs / 1000).toFixed(1));
+
+  return `Not run: waited ${seconds}s ${forWhat} and ran out of time. Nothing changed; retry it.`;
 }
 
 /** @returns The answer for a call whose caller went away while it waited */

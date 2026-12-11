@@ -15,7 +15,10 @@ import {
 } from "../node-request-protocol.ts";
 import {
   isLinkDown,
+  LINK_DOWN_ADVICE,
   LINK_RECHECK_MS,
+  linkDownCause,
+  recheckLinkAfterTimeout,
   registerLinkCheckRoute,
   startupLinkCheck,
 } from "./link-check.ts";
@@ -64,6 +67,7 @@ describe("a tool call when the device didn't answer at startup", () => {
 
   it("is refused, unsent, once the device stays silent", async () => {
     expect(isLinkDown()).toBe(true);
+    expect(linkDownCause()).toBe("startup");
 
     const call = callLiveApi("ppal-read-live-set", {});
 
@@ -72,9 +76,11 @@ describe("a tool call when the device didn't answer at startup", () => {
     const response = await call;
 
     expect(response.isError).toBe(true);
-    expect(JSON.stringify(response.content)).toContain(
-      "Not run: Producer Pal's device isn't answering its server.",
+    expect(response.content[0]?.text).toBe(
+      `Not run: Producer Pal's device isn't answering its server. ${LINK_DOWN_ADVICE} ` +
+        "If Live is just busy, wait and retry. Nothing changed.",
     );
+    expect(isChangedNothing(response)).toBe(true);
     expect(Max.outlet).toHaveBeenCalledWith("config", "linkCheck", 1);
     expect(sentToolCalls()).toStrictEqual([]);
   });
@@ -87,6 +93,7 @@ describe("a tool call when the device didn't answer at startup", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(isLinkDown()).toBe(false);
+    expect(linkDownCause()).toBeNull();
     expect(sentToolCalls()).toHaveLength(1);
 
     vi.mocked(Max.outlet).mockClear();
@@ -140,6 +147,7 @@ describe("a tool call after another one timed out", () => {
     await vi.advanceTimersByTimeAsync(LINK_RECHECK_MS);
 
     expect(isLinkDown()).toBe(true);
+    expect(linkDownCause()).toBe("timeout");
 
     const next = callLiveApi("ppal-read-live-set", {});
 
@@ -147,10 +155,31 @@ describe("a tool call after another one timed out", () => {
 
     const refusal = await next;
 
-    expect(JSON.stringify(refusal.content)).toContain(
-      "If Live is just busy, wait and retry.",
+    expect(refusal.content[0]?.text).toBe(
+      "Not run: Live is still busy with an earlier call. Wait and retry. " +
+        "Nothing changed. If it never clears, check that Live's audio isn't off.",
     );
+    expect(isChangedNothing(refusal)).toBe(true);
     expect(sentToolCalls()).toHaveLength(1);
+  });
+
+  it("keeps leading with busy while the device stays silent, until it answers", async () => {
+    await timedOutCall();
+    await vi.advanceTimersByTimeAsync(LINK_RECHECK_MS);
+
+    const refused = callLiveApi("ppal-read-live-set", {});
+
+    await vi.advanceTimersByTimeAsync(LINK_RECHECK_MS);
+
+    const refusal = await refused;
+
+    expect(refusal.content[0]?.text).toContain("still busy");
+    expect(linkDownCause()).toBe("timeout");
+
+    await answerLinkCheck();
+
+    expect(linkDownCause()).toBeNull();
+    expect(isLinkDown()).toBe(false);
   });
 
   it("is sent as usual when the device answers the ping", async () => {
@@ -162,11 +191,35 @@ describe("a tool call after another one timed out", () => {
     await vi.advanceTimersByTimeAsync(LINK_RECHECK_MS);
 
     expect(isLinkDown()).toBe(false);
+    expect(linkDownCause()).toBeNull();
 
     void callLiveApi("ppal-read-live-set", {});
     await vi.advanceTimersByTimeAsync(0);
 
     expect(sentToolCalls()).toHaveLength(2);
+  });
+});
+
+describe("a missed check after a timeout, on a link down since startup", () => {
+  beforeEach(startWithLinkDown);
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("keeps the startup reason, so the refusal still leads with the audio advice", async () => {
+    recheckLinkAfterTimeout();
+    await vi.advanceTimersByTimeAsync(LINK_RECHECK_MS);
+
+    expect(linkDownCause()).toBe("startup");
+
+    const call = callLiveApi("ppal-read-live-set", {});
+
+    await vi.advanceTimersByTimeAsync(LINK_RECHECK_MS);
+
+    const refusal = await call;
+
+    expect(refusal.content[0]?.text).toContain(LINK_DOWN_ADVICE);
   });
 });
 
@@ -232,8 +285,8 @@ describe("the link check's time, for a call on a link that looked down", () => {
       const refusal = await call;
 
       expect(refusal.content[0]?.text).toBe(
-        `Not run: waited ${lagMs > 0 ? 2 : 1.9}s for other Producer Pal ` +
-          "writes to finish and ran out of time. Nothing changed; retry it.",
+        `Not run: waited ${lagMs > 0 ? 2 : 1.9}s for Producer Pal's device ` +
+          "to answer and ran out of time. Nothing changed; retry it.",
       );
       expect(isChangedNothing(refusal)).toBe(true);
       expect(sentToolCalls()).toStrictEqual([]);
