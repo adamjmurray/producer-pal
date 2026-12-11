@@ -311,6 +311,67 @@ describe("wrapper map mode", () => {
     expect(rig.saved).toHaveLength(0);
   });
 
+  describe("a pick queued before the slot is disarmed", () => {
+    // The pick waits for the next tick, so a disarm in between must win.
+    function queued(): MapRig {
+      const rig = mapping();
+
+      rig.run("knobclick(1)");
+      rig.run('pval(3, 0.6, "60 %")');
+
+      return rig;
+    }
+
+    it("is dropped on a second click on the armed knob", () => {
+      const rig = queued();
+
+      rig.run("knobclick(1)");
+      rig.tick();
+
+      expect(rig.saved).toHaveLength(0);
+      expect(rig.run("armed")).toBeNull();
+    });
+
+    it("is dropped when another knob is armed", () => {
+      const rig = queued();
+
+      rig.run("knobclick(2)");
+      rig.tick();
+
+      expect(rig.saved).toHaveLength(0);
+      expect(rig.run("armed")).toBe(2);
+    });
+
+    it("is dropped on a page change", () => {
+      const rig = queued();
+
+      rig.run("knobpage(1)");
+      rig.tick();
+
+      expect(rig.saved).toHaveLength(0);
+      expect(rig.run("armed")).toBeNull();
+    });
+
+    it("is dropped when map mode is turned off", () => {
+      const rig = queued();
+
+      rig.run("mapmode(0)");
+      rig.tick();
+
+      expect(rig.saved).toHaveLength(0);
+      expect(rig.run("armed")).toBeNull();
+    });
+
+    it("still maps when nothing disarmed the slot", () => {
+      const rig = queued();
+
+      rig.tick();
+
+      expect(rig.saved).toHaveLength(1);
+      expect(rig.saved[0]?.["1"]?.name).toBe("Drive");
+    });
+  });
+
   it("says so in the Max console when the mapping fails", () => {
     const rig = mapping();
 

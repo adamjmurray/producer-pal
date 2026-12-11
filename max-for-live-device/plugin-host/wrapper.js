@@ -2782,17 +2782,13 @@ function mapPicked() {
   const pick = picked;
 
   picked = null;
-  if (pick == null) return;
-
-  // The read's echo isn't an edit.
-  busy++;
+  // A click, page change or Map-off since the pick disarms it.
+  if (pick == null || !mapMode || pick.slot !== armed) return;
 
   try {
     mapSlot(pick);
   } catch (error) {
     post(`ppal-plugin-host: could not map slot ${pick.slot}: ${error}\n`);
-  } finally {
-    busy--;
   }
 
   showKnobs(readSlots());
