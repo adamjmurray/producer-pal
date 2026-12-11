@@ -718,8 +718,8 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   - Measured: a track copy, a copy of that copy, a deleted track brought back by
     undo, and a saved Set reopened all matched the original on all 69 params.
     Atoms moves 5 to 11 params back each time, not only the written ones.
-  - The state Atoms then reports differs in text from the stored one, so it is
-    saved as an edit: one undo step after the copy, as before the fix.
+  - A track copy adds no undo step of its own, even after a param write: one
+    undo takes back the copy.
   - Other plug-ins: Serum 2 takes its restore after the call, so it is never
     watched. Diva moves its params in the call and keeps its state, so nothing
     is written. Reading every param is cheap (Diva's 282 in 2 to 14 ms; Atoms'
