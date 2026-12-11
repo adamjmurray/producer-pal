@@ -195,6 +195,15 @@ Part of [Skip entries, tool by tool](README.md).
   a track is duplicated, while the wrapper is still bringing the plug-in back,
   it is `plug-in still loading; try again in a moment`. Every device listing
   carries it, and a write to such a wrapper is refused with the same words.
+- **read-device gives a hosted plug-in's `paramCount` on every read without a
+  `paramSearch`.** It is the total a params read pages through (the same count
+  create-device gives), even when the params fit on one page. With no params
+  asked for it costs one more wrapper request, so only the devices read-device
+  addresses get it (the target, or each device of a chain or pad it reads), not
+  those nested in a rack it reads or listed by other tools. A read with a
+  `paramSearch` gives it as a native device does: only when paged, as how many
+  matched. A wrapper with no plug-in loaded (or still loading), or one that
+  gives no count, leaves it out.
 - **read-device shows a pad's fader even at its defaults.** A read aimed at one
   pad (its path or id, or one of its chains by path or id) lists each drum
   chain's `gainDb` and `pan` even at 0 dB / center, so the pad's own fader is
@@ -221,7 +230,8 @@ Part of [Skip entries, tool by tool](README.md).
   `listing params 201-400 of 706; pass paramOffset: 400 for more, or narrow with paramSearch`,
   or `listing params 601-706 of 706` on the last page. An offset at or past the
   end lists nothing and says `paramOffset 800 is past the last param (706)`. A
-  read that fits on the first page says neither. Specialized pseudo-params and a
+  read that fits on the first page says neither, except a hosted plug-in's
+  `paramCount` with no `paramSearch` (above). Specialized pseudo-params and a
   Simpler's bend ranges come on the first page only. A hosted plug-in pages the
   same way.
 

@@ -400,6 +400,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
         type: "audio-effect: Pro-Q 4",
         hosted: true,
         name: "My EQ",
+        paramCount: expect.any(Number),
       });
       expect(
         await call("ppal-plugin-host", {

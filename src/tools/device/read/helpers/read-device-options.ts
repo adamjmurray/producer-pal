@@ -18,4 +18,6 @@ export interface ReadOptions {
   maxDepth: number;
   paramSearch?: string;
   paramOffset?: number;
+  /** Give a hosted plug-in's `paramCount` without listing params. */
+  includeParamCount?: boolean;
 }
