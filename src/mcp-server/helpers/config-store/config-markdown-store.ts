@@ -249,11 +249,18 @@ export function deleteConfigMarkdown(filename: string): void {
  * @returns True when config-dir side effects should be skipped
  */
 export function isConfigDirInert(): boolean {
-  return (
-    isRunningInVitest &&
-    process.env.PRODUCER_PAL_CONFIG_DIR == null &&
-    scratchConfigDir() == null
-  );
+  return isHomeConfigDirInert() && scratchConfigDir() == null;
+}
+
+/**
+ * Whether to skip access to the real config folder ({@link homeConfigDir}),
+ * scratch or not. Machine settings live there even while an eval's scratch
+ * folder is on, so they check this, not {@link isConfigDirInert}.
+ *
+ * @returns True under Vitest without a PRODUCER_PAL_CONFIG_DIR override
+ */
+export function isHomeConfigDirInert(): boolean {
+  return isRunningInVitest && process.env.PRODUCER_PAL_CONFIG_DIR == null;
 }
 
 /**

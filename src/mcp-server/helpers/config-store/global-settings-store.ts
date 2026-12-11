@@ -18,7 +18,7 @@ import { errorMessage } from "#src/shared/error-message.ts";
 import { nodeWarn } from "../../node-for-max-logger.ts";
 import {
   homeConfigDir,
-  isConfigDirInert,
+  isHomeConfigDirInert,
   writeConfigFileAtomic,
 } from "./config-markdown-store.ts";
 
@@ -94,7 +94,7 @@ export function readGlobalSettings(): GlobalSettings {
 export function updateGlobalSettings(
   patch: Partial<GlobalSettings>,
 ): GlobalSettings {
-  if (isConfigDirInert()) {
+  if (isHomeConfigDirInert()) {
     return readGlobalSettings();
   }
 
@@ -120,7 +120,7 @@ export function readAllowNetwork(): boolean {
  * @param allowNetwork - Whether other computers may connect
  */
 export function writeAllowNetwork(allowNetwork: boolean): void {
-  if (isConfigDirInert()) {
+  if (isHomeConfigDirInert()) {
     return;
   }
 
@@ -143,7 +143,7 @@ function writeRaw(settings: Record<string, unknown>): void {
  * @returns The parsed file contents, or {} when absent or unusable
  */
 function readRaw(): Record<string, unknown> {
-  if (isConfigDirInert()) {
+  if (isHomeConfigDirInert()) {
     return {};
   }
 
