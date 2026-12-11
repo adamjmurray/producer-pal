@@ -31,13 +31,14 @@ holding Producer Pal loads without it, as
   device, Live replaces the device with the preset's plug-in.
 - **Hotswap mode is turned off afterwards.** Left on, Live keeps filtering the
   browser to that device, and the next `/load` would replace it.
-- **A preset holding Producer Pal is a 409** (see `/load`), and so is a target
-  that is, or holds, the Producer Pal device (checked before loading). Live has
-  already changed the device by the time the preset is found, so the script
-  deletes the new one and **the slot is left empty**. The 409 says so, and that
-  undoing the call brings the old device back, along with the rest of the call
-  (the swap and the delete share an undo step), and has `changed: true`. If the
-  delete fails, it says where the device is, still with `changed: true`.
+- **Producer Pal itself, or a target that is or holds it, is a 409**, checked
+  before loading.
+- **A preset Producer Pal can't be taken out of is a 409** (see `/load`). Live
+  has already changed the device by the time it's found, so the script deletes
+  the new one and **the slot is left empty**. The 409 says so, and that undoing
+  the call brings the old device back, along with the rest of the call (the swap
+  and the delete share an undo step), and has `changed: true`. If the delete
+  fails, it says where the device is, still with `changed: true`.
 
 ## `POST /replace-producer-pal`
 
