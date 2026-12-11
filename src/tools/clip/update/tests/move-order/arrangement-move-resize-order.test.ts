@@ -22,6 +22,7 @@ const SOURCE = "789";
 const MOVED = "999";
 
 let reasons: ClipReasons = newClipReasons();
+let landings = newLandingLog();
 let updatedClips: ClipResult[] = [];
 
 /**
@@ -90,7 +91,7 @@ function moveAndResize(
     arrangementStartBeats: 32,
     arrangementLengthBeats: lengthBeats,
     destination,
-    landings: newLandingLog(),
+    landings,
     context: { silenceWavPath: "/tmp/silence.wav" },
     updatedClips,
     noteResult: null,
@@ -114,6 +115,7 @@ describe("handleArrangementOperations - move and resize order", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     reasons = newClipReasons();
+    landings = newLandingLog();
     updatedClips = [];
     registerMockObject(livePath.track(0), { type: "Track" });
     registerMockObject(MOVED, {
@@ -154,6 +156,39 @@ describe("handleArrangementOperations - move and resize order", () => {
 
     expect(resizedFirst(steps)).toBe(false);
     expect(steps.resize.mock.calls[0]?.[0].clip.id).toBe(MOVED);
+  });
+
+  it("logs the span a shortening before the move gives up as written", () => {
+    registerClip(SOURCE);
+    spyOnSteps();
+
+    moveAndResize(8);
+
+    expect(landings.written).toContainEqual(
+      expect.objectContaining({ start: 8, end: 16, resizes: SOURCE }),
+    );
+  });
+
+  // Only a take lane needs the clip rebuilt; a main-lane clip is copied by
+  // Live, so a missing sample file doesn't stop it.
+  it("shortens a main-lane audio clip with no sample file before moving it", () => {
+    registerMockObject(SOURCE, {
+      path: livePath.track(0).arrangementClip(0),
+      type: "Clip",
+      properties: {
+        is_arrangement_clip: 1,
+        is_midi_clip: 0,
+        file_path: "",
+        start_time: 0,
+        end_time: 16,
+      },
+    });
+
+    const steps = spyOnSteps();
+
+    moveAndResize(8, null, LiveAPI.from(SOURCE), true);
+
+    expect(resizedFirst(steps)).toBe(true);
   });
 
   it("shortens before a move onto a take lane", () => {

@@ -3,23 +3,12 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   readBackAudioClipProperties,
   setAudioClipProperties,
 } from "#src/tools/clip/helpers/audio-clip-properties.ts";
-
-/**
- * A stand-in audio clip that reads the given values and records what is set.
- * @param read - What each property reads
- * @returns The clip
- */
-function clipReading(read: Record<string, unknown> = {}): LiveAPI {
-  return {
-    set: vi.fn(),
-    getProperty: (name: string) => read[name],
-  } as unknown as LiveAPI;
-}
+import { clipReading } from "./audio-clip-reading-test-helpers.ts";
 
 describe("setAudioClipProperties", () => {
   it("writes nothing for values that weren't sent", () => {
@@ -63,6 +52,21 @@ describe("readBackAudioClipProperties", () => {
         warpMode: "beats",
       }),
     ).toStrictEqual({});
+  });
+
+  // -70 dB writes a raw gain of 0, so the raw gain's own distance from it is
+  // exact.
+  it("takes a raw gain within a ten-thousandth of the one written as landed", () => {
+    expect(
+      readBackAudioClipProperties(clipReading({ gain: 1e-4 }), {
+        gainDb: -70,
+      }),
+    ).toStrictEqual({});
+    expect(
+      readBackAudioClipProperties(clipReading({ gain: 2e-4 }), {
+        gainDb: -70,
+      }),
+    ).toStrictEqual({ gainDb: expect.any(Number) });
   });
 
   it("says nothing of a pitch whose cents can't be read", () => {

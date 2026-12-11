@@ -141,6 +141,8 @@ describe("resolveClipTransform", () => {
       });
       // A fresh sorted clone is returned, not the shared input array.
       expect(result.notes).not.toBe(inputs.notes);
+      // Nothing to say about the notes, so nothing goes on the entry.
+      expect(result.details).toStrictEqual([]);
     });
   });
 

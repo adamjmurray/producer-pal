@@ -7,6 +7,7 @@
 // stops at the next clip on the lane and the clip's entry says so.
 
 import { describe, expect, it } from "vitest";
+import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import {
   lookupMockObject,
@@ -15,6 +16,7 @@ import {
 import { resizesLikeLiveClip } from "#src/test/mocks/registry/mock-clip-resize.ts";
 import { type ClipResult } from "#src/tools/clip/helpers/clip-results.ts";
 import { updateClip } from "#src/tools/clip/update/update-clip.ts";
+import { LaneView } from "#src/tools/shared/arrangement/helpers/arrangement-lane-view.ts";
 import { registerTakeLaneTrack } from "#src/tools/shared/arrangement/tests/helpers/take-lane-test-helpers.ts";
 import { registerLiveSet } from "../../batch/stacking-track-test-helpers.ts";
 
@@ -108,6 +110,58 @@ describe("updateClip - arrangementLength on a take-lane clip", () => {
         "arrangementLength landed at 3bar: the next clip on the lane starts there",
     });
     expect(clip.properties.end_time).toBe(16);
+  });
+
+  it("refuses a clip whose next clip is only the rounding past its end", async () => {
+    const [clip] = laneClips([
+      { start: 0, end: 4 },
+      { start: 4 + SAME_TIME_EPSILON, end: 8 },
+    ]) as [RegisteredMockObject];
+
+    await expect(resize(clip, "2bar")).rejects.toThrow(
+      "arrangementLength unchanged: the next clip on the lane starts where this one ends",
+    );
+  });
+
+  it("says nothing of the next clip when it stopped the clip by only the rounding", async () => {
+    const [clip] = laneClips([
+      { start: 0, end: 4 },
+      { start: 16 - SAME_TIME_EPSILON, end: 20 },
+    ]) as [RegisteredMockObject];
+
+    expect(await resize(clip, "4bar")).toStrictEqual({
+      id: clip.id,
+      path: "t0/l0[1|1]",
+    });
+    expect(clip.properties.end_time).toBe(16 - SAME_TIME_EPSILON);
+  });
+
+  it("still blames the next clip when Live stops the clip a rounding short of it", async () => {
+    const [clip] = laneClips(
+      [
+        { start: 0, end: 4 },
+        { start: 8, end: 12 },
+      ],
+      8 - SAME_TIME_EPSILON,
+    ) as [RegisteredMockObject];
+
+    expect(await resize(clip, "4bar")).toStrictEqual({
+      id: clip.id,
+      path: "t0/l0[1|1]",
+      detail:
+        "arrangementLength landed at 2bar: the next clip on the lane starts there",
+    });
+  });
+
+  it("tells the call's lane view the clip grew", async () => {
+    const [clip] = laneClips([{ start: 0, end: 4 }]) as [RegisteredMockObject];
+    const lanes = new LaneView();
+
+    await updateClip({ id: clip.id, arrangementLength: "3bar" }, { lanes });
+
+    expect(
+      lanes.clips({ kind: "take-lane", trackIndex: 0, laneIndex: 0 }),
+    ).toStrictEqual([{ id: clip.id, start: 0, end: 12 }]);
   });
 
   it("says only Live's reason when Live stops it before the next clip", async () => {

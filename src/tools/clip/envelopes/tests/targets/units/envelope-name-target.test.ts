@@ -73,4 +73,12 @@ describe("resolveNameTarget", () => {
       "t3/d10 is not on the clip's track (t12), and a clip can only automate its own track",
     );
   });
+
+  it("refuses a path that can't be walked, naming the param the path came from", () => {
+    expect(() =>
+      resolveNameTarget({ devicePath: "t12/c0/d0", name: "Freq" }, TRACK),
+    ).toThrow(
+      'invalid envelopes target "t12/c0/d0" - "c0" can\'t follow a track',
+    );
+  });
 });

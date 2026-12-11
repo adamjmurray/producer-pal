@@ -139,6 +139,22 @@ describe("clearAheadOfClip", () => {
     expect(track.call).not.toHaveBeenCalled();
   });
 
+  it("lays nothing for a span of only the rounding", () => {
+    const track = tempClipTrack();
+
+    // 0.002 - 0.001 is exactly the epsilon; a span beyond it is cleared.
+    clearAheadOfClip({
+      track: track as unknown as LiveAPI,
+      isAudioClip: false,
+      from: 0.001,
+      to: 0.002,
+      context: { lanes: lanesWith(1) },
+      reportScratch: vi.fn(),
+    });
+
+    expect(track.call).not.toHaveBeenCalled();
+  });
+
   it("says a refused MIDI delete without throwing", () => {
     tempClipTrack(true);
     const reportScratch = vi.fn();

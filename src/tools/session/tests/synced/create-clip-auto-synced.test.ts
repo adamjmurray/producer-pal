@@ -115,6 +115,18 @@ describe("createClip auto: play-clip-synced", () => {
     expect(log.filter((entry) => entry === "quant 4")).toHaveLength(2);
   });
 
+  // A track being fired drops the loop it plays, so it is no loop to sync to.
+  it("syncs to the other tracks' loops, not to the one the new clip replaces", async () => {
+    const { log } = world({
+      loops: [REFERENCE, { track: 1, scene: 1, length: 16, position: 3 }],
+    });
+
+    await createSynced();
+
+    expect(log).toStrictEqual(SYNCED_FIRE);
+    expect(capturedWarnings()).toStrictEqual([]);
+  });
+
   describe("when song time moves past the guard between clips", () => {
     const DRIFTING = {
       ...DRIFTING_LOOP,

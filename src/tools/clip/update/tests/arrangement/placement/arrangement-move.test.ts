@@ -13,7 +13,7 @@ import { type ArrangementTrack } from "#src/tools/shared/arrangement/helpers/tak
 import {
   handleArrangementOperations,
   handleArrangementStartOperation,
-} from "../../helpers/arrangement/arrangement-move.ts";
+} from "../../../helpers/arrangement/arrangement-move.ts";
 import {
   type LandingLog,
   newLandingLog,
@@ -21,13 +21,13 @@ import {
 import {
   type ClipReasons,
   newClipReasons,
-} from "../../helpers/entries/clip-reasons.ts";
-import { joinedClipReason } from "../../helpers/update-clip-test-helpers.ts";
+} from "../../../helpers/entries/clip-reasons.ts";
+import { joinedClipReason } from "../../../helpers/update-clip-test-helpers.ts";
 import {
   registerStackingTrack,
   stackedLaneClips,
   stackedLaneSpans,
-} from "../batch/stacking-track-test-helpers.ts";
+} from "../../batch/stacking-track-test-helpers.ts";
 
 /** What the clips had to say about the last operation run here. */
 let reasons: ClipReasons = newClipReasons();

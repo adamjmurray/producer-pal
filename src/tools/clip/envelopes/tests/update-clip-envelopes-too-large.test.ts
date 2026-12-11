@@ -57,7 +57,7 @@ describe("updateClip - an envelope line too large to send", () => {
     );
   });
 
-  it("says a count that fits with the rest of the request", async () => {
+  it("says the most points that fit with the rest of the request", async () => {
     // Bars 300-1199: every point spells its time in 4 digits, so all are one size.
     const even = Array.from(
       { length: 900 },
@@ -71,11 +71,13 @@ describe("updateClip - an envelope line too large to send", () => {
     const fit = Number(/about (\d+) fit/.exec(JSON.stringify(result))?.[1]);
     const [route, args] = vi.mocked(requestNode).mock.calls[0] ?? [];
     const { points } = args as { points: unknown[] };
-    const fitting = { ...args, points: points.slice(0, fit) };
+    const fits = (count: number): boolean =>
+      JSON.stringify({
+        route,
+        args: { ...args, points: points.slice(0, count) },
+      }).length <= MAX_SINGLE_MESSAGE_BYTES;
 
-    expect(fit).toBeGreaterThan(0);
-    expect(JSON.stringify({ route, args: fitting }).length).toBeLessThanOrEqual(
-      MAX_SINGLE_MESSAGE_BYTES,
-    );
+    expect(fits(fit)).toBe(true);
+    expect(fits(fit + 1)).toBe(false);
   });
 });

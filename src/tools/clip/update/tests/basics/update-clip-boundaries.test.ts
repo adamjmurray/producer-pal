@@ -253,6 +253,36 @@ describe("updateClip - region Live kept in place of the one asked for", () => {
     });
   });
 
+  it("says nothing of the start an unlooped clip's length implies", async () => {
+    liveHoldsRegion({ looping: 0, start_marker: 0, end_marker: 4 });
+
+    expect(await updateClip({ id: "123", length: "2bar" })).toStrictEqual({
+      id: "123",
+      path: "t0/s0",
+      length: "1bar",
+      detail: "length read back as shown, not as sent",
+    });
+  });
+
+  it("says nothing of the length a loop toggle restates", async () => {
+    liveHoldsRegion({
+      looping: 0,
+      start_marker: 0,
+      end_marker: 4,
+      loop_start: 0,
+      loop_end: 4,
+    });
+
+    expect(
+      await updateClip({ id: "123", looping: true, start: "1|3" }),
+    ).toStrictEqual({
+      id: "123",
+      path: "t0/s0",
+      start: "1|1",
+      detail: "start read back as shown, not as sent",
+    });
+  });
+
   it("reads an audio clip through the same region the read tools publish", async () => {
     setupAudioClipMock(mocks.clip123, {
       looping: 1,
@@ -297,6 +327,26 @@ describe("updateClip - time signature Live kept in place of the one asked for", 
     expect(await updateClip({ id: "123", timeSignature: "7/8" })).toStrictEqual(
       { id: "123", path: "t0/s0" },
     );
+  });
+
+  // The call's refusal reads the meter the call asked for; the write reads the
+  // one the clip ended up with.
+  it("reads the note edits in the meter Live kept", async () => {
+    mocks.clip123.set.mockImplementation(() => undefined);
+
+    expect(
+      await updateClip({
+        id: "123",
+        timeSignature: "6/8",
+        transforms: "1|6-2|1: velocity = 10",
+      }),
+    ).toStrictEqual({
+      id: "123",
+      path: "t0/s0",
+      detail: expect.stringMatching(
+        /^Invalid time range.*; already changed: time signature$/,
+      ),
+    });
   });
 
   it("reports the one Live kept, and reads the region in it", async () => {

@@ -57,6 +57,17 @@ describe("hasSamePitchOverlap", () => {
   });
 });
 
+describe("hasSamePitchOverlap tolerance", () => {
+  it("lets a note run a thousandth of a beat into the next one", () => {
+    expect(hasSamePitchOverlap([note(60, 0, 1.001), note(60, 1, 1)])).toBe(
+      false,
+    );
+    expect(hasSamePitchOverlap([note(60, 0, 1.002), note(60, 1, 1)])).toBe(
+      true,
+    );
+  });
+});
+
 describe("overlapEffects", () => {
   const WRITTEN = [note(60, 0, 2), note(60, 1, 1)];
 
@@ -129,6 +140,26 @@ describe("overlapEffects", () => {
         new Set(),
         [landed(60, 0, 1), landed(60, 1, 1), landed(60, 2, 1)],
       ),
+    ).toStrictEqual({ shortened: 1, shortenedByMuted: 0, mutedShortened: 0 });
+  });
+
+  it("takes a note that came back a thousandth of a beat off its start as another note", () => {
+    expect(
+      overlapEffects(WRITTEN, new Set(), [
+        landed(60, 0.001, 1),
+        landed(60, 1, 1),
+      ]),
+    ).toStrictEqual({ shortened: 0, shortenedByMuted: 0, mutedShortened: 0 });
+  });
+
+  it("counts a note that came back a thousandth of a beat short", () => {
+    const written = [note(60, 0, 1), note(60, 1, 1)];
+
+    expect(
+      overlapEffects(written, new Set(), [
+        landed(60, 0, 0.999),
+        landed(60, 1, 1),
+      ]),
     ).toStrictEqual({ shortened: 1, shortenedByMuted: 0, mutedShortened: 0 });
   });
 });

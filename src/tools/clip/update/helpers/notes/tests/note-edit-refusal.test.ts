@@ -74,6 +74,21 @@ describe("refuseUnreadableNoteEdits", () => {
     );
   });
 
+  it("names timeSignature when its list has an empty entry", () => {
+    const first = clip("a", MAIN_LANE, true);
+
+    expect(() =>
+      refuseUnreadableNoteEdits({
+        clips: [first],
+        noteEdits: { transformString: "velocity = 10", context: {} },
+        timeSignature: "4/4,,3/4",
+        targetCount: 3,
+        requestedIndexById: new Map([["a", 0]]),
+        splitting: false,
+      }),
+    ).toThrow('invalid timeSignature "4/4,,3/4" - it has an empty entry');
+  });
+
   it.each([
     ["a session clip", clip("b", "live_set tracks 0 clip_slots 0 clip", false)],
     ["a take-lane clip", clip("b", TAKE_LANE, true)],

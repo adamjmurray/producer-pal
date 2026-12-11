@@ -642,6 +642,22 @@ describe("buildClipPropertiesToSet", () => {
     expectKeyOrder(result, ["start_marker", "end_marker", "looping"]);
   });
 
+  it("leaves end_marker alone for a looping clip whose start marker isn't moving", () => {
+    const result = build({
+      isLooping: true,
+      looping: true,
+      startMarkerBeats: null,
+      startBeats: 4,
+      endBeats: 8,
+      currentEndMarker: 0,
+    });
+
+    expect(result).not.toHaveProperty("end_marker");
+    expect(result).toStrictEqual(
+      expected({ looping: true, loop_start: 4, loop_end: 8 }),
+    );
+  });
+
   it("does not set loop_end when endBeats is null for a looping clip", () => {
     const result = build({
       isLooping: true,

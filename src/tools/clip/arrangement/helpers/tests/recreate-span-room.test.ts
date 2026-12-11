@@ -16,6 +16,10 @@ vi.mock(
   () => ({ clearAheadOfClip }),
 );
 
+import {
+  LIVE_SHORTENED_IT,
+  recreateSpanRoom,
+} from "#src/tools/clip/arrangement/helpers/recreate-span-room.ts";
 import { recreateClip } from "#src/tools/shared/clip/recreate-clip.ts";
 
 const TRACK_PATH = livePath.track(0);
@@ -176,5 +180,21 @@ describe("recreateClip growing a looped audio copy to its source's span", () => 
     expect(recreate(LANE)).toStrictEqual([
       "length is 2bar, not 4bar: Live shortened the new clip",
     ]);
+  });
+});
+
+describe("recreateSpanRoom on a take lane", () => {
+  it("blames Live for a copy that isn't on an arrangement lane", () => {
+    const lane = { type: "TakeLane" } as unknown as LiveAPI;
+    const sessionCopy = {
+      id: "copy",
+      path: "live_set tracks 0 clip_slots 0 clip",
+      trackIndex: 0,
+      getProperty: () => 44,
+    } as unknown as LiveAPI;
+
+    const { shortCause } = recreateSpanRoom(lane, {}, []);
+
+    expect(shortCause(sessionCopy)).toBe(LIVE_SHORTENED_IT);
   });
 });

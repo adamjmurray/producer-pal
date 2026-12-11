@@ -7,8 +7,12 @@
 // lanes it made on the way.
 
 import { describe, expect, it, vi } from "vitest";
+import * as consoleMock from "#src/shared/max/v8-max-console.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
-import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
+import {
+  lookupMockObject,
+  registerMockObject,
+} from "#src/test/mocks/mock-registry.ts";
 import {
   registerTakeLaneTrack,
   stopMakingTakeLanesAfter,
@@ -78,6 +82,23 @@ describe("createClip - take lanes made on the way", () => {
 
     expect(result[0]?.created).toBe("l0-l1");
     expect(result[1]).not.toHaveProperty("created");
+  });
+
+  it("names the lane once, and warns of nothing, when clips stack on it", async () => {
+    vi.mocked(consoleMock.emitWarning).mockClear();
+    registerLiveSet();
+    registerTakeLaneTrack({ initialLanes: 0 });
+
+    await createClip({
+      path: "t0/l0[1|1],t0/l0[5|1]",
+      notes: "C3 1|1",
+      takeLaneName: "Drums",
+    });
+
+    const lane = lookupMockObject(undefined, livePath.track(0).takeLane(0));
+
+    expect(lane?.set).toHaveBeenCalledExactlyOnceWith("name", "Drums");
+    expect(consoleMock.emitWarning).not.toHaveBeenCalled();
   });
 
   it("keeps the lanes on the entry when the clip then fails", async () => {

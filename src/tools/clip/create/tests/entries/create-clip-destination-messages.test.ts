@@ -102,6 +102,14 @@ describe("createClip - lists that don't pair up", () => {
     );
   });
 
+  it("warns that an arrangementStart sent as the string null names nothing", async () => {
+    await createClip({ path: "t0/s0", arrangementStart: "null" });
+
+    expect(capturedWarnings()).toStrictEqual([
+      'arrangementStart "null" names nothing',
+    ]);
+  });
+
   it("counts the positions when one track takes them all", async () => {
     await expect(
       createClip({

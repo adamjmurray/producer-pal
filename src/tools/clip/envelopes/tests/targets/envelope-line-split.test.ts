@@ -31,4 +31,10 @@ describe("parseEnvelopeLines - where a line splits", () => {
       'Invalid envelopes line "472: 1|1 4 : 1)"',
     );
   });
+
+  it("doesn't split inside a bracket left open by an extra closing one", () => {
+    expect(() => parseEnvelopeLines("472: 1|1 (4 : 1))")).toThrow(
+      'Invalid envelopes line "472: 1|1 (4 : 1))": expected "<target>: <notation>"',
+    );
+  });
 });

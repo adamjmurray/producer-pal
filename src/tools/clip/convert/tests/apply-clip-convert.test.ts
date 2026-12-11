@@ -87,6 +87,25 @@ describe("applyClipConvert", () => {
     expect(progress).toStrictEqual(newConvertProgress());
   });
 
+  it("starts fresh progress with nothing made and nothing stalled", () => {
+    expect(newConvertProgress()).toStrictEqual({
+      madeTrack: false,
+      stalled: false,
+    });
+  });
+
+  it("starts nothing for a clip in a take lane", async () => {
+    const takeLaneClip = registerMockObject("123", {
+      path: `${livePath.track(0)} take_lanes 1 arrangement_clips 0`,
+      type: "Clip",
+    });
+
+    setupAudioClipMock(takeLaneClip);
+
+    expect(await convert()).toStrictEqual({ madeTrack: false, stalled: false });
+    expect(requestNode).not.toHaveBeenCalled();
+  });
+
   it("says no track was made, and stops the rest, when none appears", async () => {
     expect(await convert()).toStrictEqual({ madeTrack: false, stalled: true });
   });

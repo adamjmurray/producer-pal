@@ -81,9 +81,9 @@ an absent property. Use `not.toHaveProperty("name")`.
 Code added since July (the write pipeline, lane covers, envelopes, convert, move
 order) dropped the scope to **89.92%** (8166 mutants, 823 uncaught), under the
 floor of 96. Test-only changes in two passes brought it to **95.60%** (7789
-killed, 18 timeout, 358 survived, 1 no coverage; clean full run). What is left
-is mostly equivalents and partial landings no honest test reaches, so the floor
-is now 94, a point under the score.
+killed, 18 timeout, 358 survived, 1 no coverage; clean full run). The floor was
+then lowered to 94 on the guess that what was left was equivalent; the third
+pass below checked.
 
 Killed in the first pass (378): the envelope target, line and rand parsers and
 the envelope read helpers (about 100, mostly called directly);
@@ -130,73 +130,102 @@ that branched, the poll-interval pin on the convert wait, and the collector
 internals in `clip-reasons-bookkeeping.test.ts` (now read through the reporter,
 keeping only the checks no report shows).
 
-Still uncaught, by file (largest first):
+## Third pass 2026-12-11
 
-| File                                           | Left | Why                                                   |
-| ---------------------------------------------- | ---- | ----------------------------------------------------- |
-| `call/resolve-clip-targets.ts`                 | 25   | equivalents below, and the lane covers reasoned below |
-| `arrangement/arrangement-move.ts`              | 18   | partial re-create and the reach handed to the ledger  |
-| `call/settle-clip-update.ts`                   | 13   | a clip cleared with no landing record; not examined   |
-| `create/helpers/create-clip-destinations.ts`   | 12   | equivalents below                                     |
-| `batch/check-region-up-front.ts`               | 11   | equivalents below                                     |
-| `call/write-clip.ts`                           | 11   | reasoned below, not tested                            |
-| `read/read-clip.ts`                            | 10   | equivalents below                                     |
-| `arrangement/arrangement-operations.ts`        | 9    | the reach handed to the lane ledger                   |
-| `arrangement/helpers/take-lane-lengthening.ts` | 8    | epsilon bounds and a lane view refresh                |
-| `create/helpers/call/create-clip-targets.ts`   | 8    | reasoned below, not tested                            |
-| `create/helpers/call/settle-created-clips.ts`  | 8    | equivalents below                                     |
+The 94 floor was set without triaging what was left. This pass gave every one of
+the 360 uncaught mutants a verdict, test-only: **97.37%** (7951 killed, 11
+timeout, 215 survived, 8177 mutants; clean full run). The floor is back to
+**96**, a point under the score.
 
-The rest are one to seven per file; the ones not listed in the equivalents below
-were not examined.
+Each kill was confirmed by applying the mutant by hand and watching the new test
+fail. Each equivalent was applied by hand and the clip and shared suites passed
+with it.
 
-### Documented equivalents (re-triage)
+Killed (about 145):
 
-Each is reasoned from the code, not proven. A test aimed at it left it uncaught,
-which is weak evidence on its own.
+- **Update call**: what the call says about a clip a later landing cleared when
+  that clip has no landing record (by start, length or destination); a note edit
+  that a clip about to be cut can't read refuses the whole call; a one-piece cut
+  keeps its entry and id; a clip named twice is measured once; what a refused or
+  shortened take-lane move covers.
+- **Arrangement**: the neighbour a lengthening trims, also when it throws; no
+  clearing ahead of a take-lane clip; what a partial landing cleared and logged;
+  move order's `vacates`; the 0.001 boundaries, using values that are exact in
+  floating point; return-slot moves.
+- **Create**: the take-lane cap given as the reason ahead of "start past the
+  end"; lanes made once per call; the ledger forgotten after code runs or a lane
+  read fails; plans shared by positions with the same timing.
+- **Envelopes**: which hosted slot is mapped or taken over; a range of exactly
+  10 counts as wide; the exact "about N fit" count; a failed display lookup.
+- **Others**: clip path lookup, the region checks before a write, loop toggles,
+  same-pitch boundaries, note-edit parsing, convert's wait for the new track,
+  and the envelope read requests.
 
-- **Labels only a warning reads**: the `shortfall` strings in
-  `clip-value-lists.ts` (read by `warnPairingMismatch`, which `clipValuesAt`
-  never calls); the `"clip"` noun in `parse-clip-call.ts`' name pairing (the
-  list-length check refuses first, and one clip never splits a name list).
-- **Redundant guards**: `check-region-up-front.ts` (an audio clip's warp toggle
-  only refuses through `isLooping && loopEndKnown`, so `wasLooping`, the branch
-  a toggle takes, and the early return for a call with only `firstStart` change
-  nothing); `update-clip-refusals.ts` (`targetCount <= 1` and the blank `toSlot`
-  guard give the same answer); `envelope-lines.ts` (an empty notation checks
-  clean, a missing index reads `undefined`); `note-updates.ts` (a preTransform
-  on no notes, or deferring a report, says the same); `resolve-clip-targets.ts`
-  (a clip sent to its own slot covers nothing, and any other clip aimed there is
-  refused first; `atStart` for an id target, which the moved-path note never
-  reads); `settle-created-clips.ts` (a skip, a clip named again and a cleared
-  clip each fail another of the three guards on the made entries, and a session
-  entry has no landed span to report); `check-lane-written.ts` (a refused or
-  throwing list lands in the same `catch`, and `trackText` reads the same for a
-  kind it doesn't know).
-- **Written to a place nothing reads**: `display-point-values.ts` (a missing
-  device and a non-number parameter each imply the other);
-  `apply-clip-convert.ts` (the arrangement kind string, which only `"session"`
-  is compared against); `arrangement-move.ts` (the span handed to the ledger
-  after a landing: the lane view re-reads what the copy cleared without it).
-- **Unreachable**: `hosted-envelope-target.ts` and `envelope-name-target.ts`
-  name targets (a name path holds only `dN` and `cN`, never a type segment); the
-  `trackIndex` count wording in `create-clip-destinations.ts` (it needs a name
-  list on one clip, which stays whole); the slot checks in
-  `position-operations.ts` (a slot destination returns before them).
-- **Never-null optional chains and fallbacks**: `envelope-targets.ts`,
-  `envelope-name-target.ts`, `muted-note-effects.ts`, `clip-resolution.ts` (a
-  `null` id names no object), `read-clip.ts` (skip entries have no id).
-- **Epsilon boundaries**: `same-pitch-overlap.ts`, `find-converted-track.ts`,
-  `arrangement-operations.ts` (`<` against `<=` on 0.001); the same on the 0.001
-  lengths in `take-lane-lengthening.ts`, `unlooped-lengthening.ts` and
-  `arrangement-length-changes.ts`.
-- **`^` on Live paths**: the anchors on the `live_set …` regexes in
-  `envelope-targets.ts` (a Live path always starts there).
+Probes that only counted Live reads were left out on purpose, so a few mutants
+that only change how often Live is read stay uncaught.
 
-Reasoned from the code, with no test aimed at them yet, so not settled: the
-blockers in `resolve-clip-targets.ts`' `laneCovers` that a resize skips (a
-resize covers only its own span, and move order refuses a landing on a clip that
-stays, so two clips seldom reach one lane); `write-clip.ts`'s `coverLanded`
-after a shortening; `settle-clip-update.ts`' span of a clip with no landing
-record; `create-clip-targets.ts` (a destination skipped for another reason keeps
-that reason ahead of the lane cap); the `write-envelope-lines.ts` counts behind
-"about N fit".
+### What is left (215)
+
+| File                                          | Left |
+| --------------------------------------------- | ---- |
+| `call/resolve-clip-targets.ts`                | 20   |
+| `create/helpers/create-clip-destinations.ts`  | 11   |
+| `call/write-clip.ts`                          | 11   |
+| `create/helpers/call/settle-created-clips.ts` | 8    |
+| `read/read-clip.ts`                           | 7    |
+| `notes/note-updates.ts`                       | 7    |
+| `update-clip-refusals.ts`                     | 7    |
+
+The rest are six or fewer per file. All but eight are equivalent:
+
+- **Redundant guards**: a later check gives the same answer.
+  - `note-updates.ts` repeats `applyTransforms`' own guard.
+  - In `settle-created-clips.ts`, skipped, superseded and cleared entries have
+    no id, so any one of its three guards keeps the rest out.
+  - `check-region-up-front.ts`'s `wasLooping`.
+  - `update-clip-refusals.ts`: one destination for one clip, or nothing named.
+  - `take-lane-lengthening.ts`'s self-filter.
+  - `position-operations.ts`: a slot destination returns first.
+- **Values nothing reads**: `undefined`, `null` and absent read alike.
+  - `write-clip.ts`'s motion flags and journal chain. Its `coverLanded` after a
+    shortening is equivalent too: a shortened clip covers only a span it already
+    holds.
+  - The `shortfall` labels in `clip-value-lists.ts`, which are dead data.
+  - `{ cause }` on envelope refusals, and the result of a "nothing to clear"
+    write.
+- **Labels only an unreachable path reads**:
+  - The `trackIndex` and `slot` counts in `create-clip-destinations.ts`.
+  - The `"clip"` nouns in the name pairing, which the list-length check refuses
+    first.
+- **Never-null optional chains**, and **`^` anchors on Live paths** (a path
+  always starts at `live_set`).
+- **A clip sent to its own slot** covers only itself, and any other clip aimed
+  there is refused first (`resolve-clip-targets.ts`).
+
+Corrections to the 2026-12-08 notes:
+
+- `display-point-values.ts`: the two operands don't imply each other, since a
+  rack chain's mixer has both a device and a string parameter. The mutant is
+  still equivalent, because a Live chain reports no `class_display_name`.
+- Hosted `h` targets can carry a type segment (`t0/inst/h5` parses). The answer
+  is still the same, because a missing device fails `exists()`.
+- `clip-resolution.ts`: the `L368` guard is live, since a return-slot path
+  reaches it with no id, and is now tested. `L344` is the redundant one.
+- `read-clip.ts`: a skip spelled by id keeps its id, so the `"ok" in entry` half
+  of the guard is live. Only `entry.id == null` is dead.
+- Some epsilon boundaries listed as equivalent are now killed by exact values
+  (`same-pitch-overlap.ts`, `find-converted-track.ts`, the lengthening helpers).
+
+The eight left, not equivalent:
+
+- `resolve-clip-targets.ts`:
+  - The return-track check needs a third envelope clip.
+  - `lane != null` only differs on a frozen track, where Live refuses the
+    resize.
+  - `startBeats` (×2) only differs for an in-place resize of a step-sequencer
+    clip, where a test would pin an odd outcome.
+- `create-clip-destinations.ts`: an extra "takeLane ignored" warning on a call
+  that is refused anyway.
+- `create-run.ts` (the lane view not shared with the ledger) and
+  `settle-created-clips.ts` (×2, a path lookup for session clips): the output is
+  the same, and only the Live read count changes.

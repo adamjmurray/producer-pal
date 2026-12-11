@@ -16,6 +16,7 @@ import {
   newClipReasons,
 } from "#src/tools/clip/update/helpers/entries/clip-reasons.ts";
 import { LaneLedger } from "#src/tools/shared/arrangement/helpers/arrangement-lane-ledger.ts";
+import { LaneView } from "#src/tools/shared/arrangement/helpers/arrangement-lane-view.ts";
 import {
   handleArrangementLengthOperation,
   shortensArrangementClip,
@@ -180,6 +181,70 @@ describe("handleArrangementLengthOperation", () => {
     );
   });
 
+  // The neighbour stays on its id but loses its start to the lengthening, so
+  // only the stretch the lengthening reached tells the view to read it again.
+  it("says what a lengthening trimmed without removing", () => {
+    registerClipAndNeighbour();
+    vi.spyOn(helpers, "handleArrangementLengthening").mockImplementation(() => {
+      registerClipAndNeighbour({ neighbourStart: 12 });
+
+      return [{ id: "789" }];
+    });
+
+    const reasons = newClipReasons();
+
+    lengthen789(reasons);
+
+    expect(reasons.said.get("789")).toStrictEqual([
+      "shortened the clip at t0[4|1]",
+    ]);
+  });
+
+  // The clip itself grew too in the second case, and is not what the lengthening
+  // overwrote.
+  it.each([
+    ["the clip stays as it was", {}],
+    ["the clip had grown too", { clipEnd: 12 }],
+  ])("says what a lengthening trimmed before it threw, when %s", (_, grown) => {
+    registerClipAndNeighbour();
+    vi.spyOn(helpers, "handleArrangementLengthening").mockImplementation(() => {
+      registerClipAndNeighbour({ neighbourStart: 12, ...grown });
+      throw new Error("boom");
+    });
+
+    const reasons = newClipReasons();
+
+    expect(() => lengthen789(reasons)).toThrow("boom");
+    expect(reasons.said.get("789")).toStrictEqual([
+      "shortened the clip at t0[4|1]",
+    ]);
+  });
+
+  it("drops the lane from the call's view when a lengthening throws", () => {
+    registerClipAndNeighbour();
+    vi.spyOn(helpers, "handleArrangementLengthening").mockImplementation(() => {
+      throw new Error("boom");
+    });
+
+    const lanes = new LaneView();
+    const lane = { kind: "track", trackIndex: 0 } as const;
+
+    expect(() =>
+      handleArrangementLengthOperation({
+        clip: LiveAPI.from("789"),
+        isAudioClip: false,
+        arrangementLengthBeats: 16,
+        context: { lanes },
+        reasons: newClipReasons(),
+      }),
+    ).toThrow("boom");
+
+    // Changed unseen, as a failed write may leave it.
+    registerClipAndNeighbour({ neighbourStart: 12 });
+
+    expect(lanes.clips(lane).map(({ start }) => start)).toStrictEqual([0, 12]);
+  });
+
   it("counts a clip cut in place as updated, and journals it", () => {
     vi.spyOn(helpers, "handleArrangementShortening").mockImplementation(
       ({ onCut }) => {
@@ -239,6 +304,7 @@ describe("handleArrangementLengthOperation", () => {
     { arrangementLengthBeats: 8, isAudioClip: false },
     { arrangementLengthBeats: 7.9996, isAudioClip: true },
     { arrangementLengthBeats: 8.0004, isAudioClip: true },
+    { arrangementLengthBeats: 8.001, isAudioClip: false },
   ])(
     "does nothing when the target ($arrangementLengthBeats) is the current length or within rounding of it",
     ({ arrangementLengthBeats, isAudioClip }) => {
@@ -268,6 +334,7 @@ describe("shortensArrangementClip", () => {
     [8, 16, 8, false],
     [8, 16, 12, false],
     [8, 16, 7.9996, false],
+    [8, 16, 7.999, false],
   ])(
     "for a clip from %s to %s asked for %s is %s",
     (start, end, length, expected) => {
@@ -280,7 +347,9 @@ describe("shortensArrangementClip", () => {
  * Clip 789 (beats 0-8) on track 0 with a neighbour right after it (8-16).
  * @returns Track 0's properties, whose clip list a test can change
  */
-function registerClipAndNeighbour(): Record<string, unknown> {
+function registerClipAndNeighbour(
+  changes: { neighbourStart?: number; clipEnd?: number } = {},
+): Record<string, unknown> {
   clearMockRegistry();
   mockNonExistentObjects();
   registerMockObject("live-set", {
@@ -300,12 +369,16 @@ function registerClipAndNeighbour(): Record<string, unknown> {
   registerMockObject("789", {
     path: livePath.track(0).arrangementClip(0),
     type: "Clip",
-    properties: { is_arrangement_clip: 1, start_time: 0, end_time: 8 },
+    properties: {
+      is_arrangement_clip: 1,
+      start_time: 0,
+      end_time: changes.clipEnd ?? 8,
+    },
   });
   registerMockObject("neighbour", {
     path: livePath.track(0).arrangementClip(1),
     type: "Clip",
-    properties: { start_time: 8, end_time: 16 },
+    properties: { start_time: changes.neighbourStart ?? 8, end_time: 16 },
   });
 
   return trackProps;

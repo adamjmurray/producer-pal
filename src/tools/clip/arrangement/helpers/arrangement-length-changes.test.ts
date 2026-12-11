@@ -14,6 +14,8 @@ import {
   type ClipReasons,
 } from "#src/tools/clip/update/helpers/entries/clip-reasons.ts";
 import { joinedClipReason } from "#src/tools/clip/update/helpers/update-clip-test-helpers.ts";
+import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
+import { livePath } from "#src/shared/live-api-path-builders.ts";
 import * as clearAhead from "./clear-ahead-of-clip.ts";
 import {
   handleArrangementLengthening,
@@ -104,6 +106,52 @@ describe("handleArrangementLengthening", () => {
     );
     expect(reasons.refused.has("1")).toBe(true);
     expect(reasons.landed.has("1")).toBe(false);
+  });
+
+  it("says a looped clip is unchanged when it grew by only the rounding", () => {
+    const { result, reasons } = lengthen(16, {
+      startTime: 0,
+      nextClipStart: 4 + SAME_TIME_EPSILON,
+    });
+
+    expect(result).toStrictEqual([]);
+    expect(reasons.refused.has("1")).toBe(true);
+  });
+
+  it("says nothing when a looped clip fell short by only the rounding", () => {
+    const { result, reasons } = lengthen(16, {
+      startTime: 0,
+      nextClipStart: 16 - SAME_TIME_EPSILON,
+    });
+
+    expect(result).toStrictEqual([{ id: "1" }]);
+    expect(joinedClipReason(reasons, "1")).toBe("");
+  });
+
+  it.each([
+    ["a looped clip", true],
+    ["an unlooped clip", false],
+  ])("clears nothing ahead of %s on a take lane", (_, looping) => {
+    const { clip } = fakeArrangementClip({ looping, startTime: 8 });
+    const clear = vi
+      .spyOn(clearAhead, "clearAheadOfClip")
+      .mockImplementation(() => undefined);
+
+    Object.assign(clip, {
+      path: livePath.track(0).takeLane(1).arrangementClip(0),
+    });
+    handleArrangementLengthening({
+      clip,
+      isAudioClip: false,
+      arrangementLengthBeats: 16,
+      currentArrangementLength: 4,
+      currentStartTime: 8,
+      currentEndTime: 12,
+      context: {},
+      reasons: newClipReasons(),
+    });
+
+    expect(clear).not.toHaveBeenCalled();
   });
 
   it("clears and grows an unlooped clip through loop_end", () => {
@@ -215,16 +263,33 @@ describe("handleArrangementShortening", () => {
     expect(lanes.clipChanged).toHaveBeenCalledWith(clip);
   });
 
+  // A span of 2/1000 beat cut to 1/1000 differs by exactly the epsilon, with no
+  // float noise.
   it.each([
-    ["says it was cut when the span had changed", "end_marker", 1, true],
-    ["says nothing when the span never changed", "loop_end", 0, true],
-    ["lets the refusal through when no one is told", "end_marker", 0, false],
-  ])("%s before a throw", (_, refused, cuts, tells) => {
+    ["says it was cut when the span had changed", "end_marker", 1, true, 16, 2],
+    ["says nothing when the span never changed", "loop_end", 0, true, 16, 2],
+    [
+      "lets the refusal through when no one is told",
+      "end_marker",
+      0,
+      false,
+      16,
+      2,
+    ],
+    [
+      "says nothing when the span changed by only the rounding",
+      "end_marker",
+      0,
+      true,
+      2 * SAME_TIME_EPSILON,
+      SAME_TIME_EPSILON,
+    ],
+  ])("%s before a throw", (_, refused, cuts, tells, span, target) => {
     const { clip, set } = fakeArrangementClip({
       looping: false,
-      span: 16,
-      unloopedEnd: 16,
-      endMarker: 16,
+      span,
+      unloopedEnd: span,
+      endMarker: span,
     });
     const live = set.getMockImplementation() as (p: string, v: number) => void;
     const onCut = vi.fn();
@@ -241,7 +306,7 @@ describe("handleArrangementShortening", () => {
       handleArrangementShortening({
         clip,
         isAudioClip: false,
-        arrangementLengthBeats: 2,
+        arrangementLengthBeats: target,
         context: {},
         ...(tells && { onCut }),
       }),

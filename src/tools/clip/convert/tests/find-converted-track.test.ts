@@ -185,6 +185,43 @@ describe("findConvertedParts", () => {
     expect(session.clip).toBeNull();
   });
 
+  it("finds no clip at an arrangement start when the track has no index", async () => {
+    registerMockObject("trk", {
+      path: "unplaced",
+      type: "Track",
+      properties: { arrangement_clips: children("c") },
+    });
+    registerMockObject("c", {
+      path: "unplaced arrangement_clips 0",
+      type: "Clip",
+      properties: { start_time: 4 },
+    });
+
+    const parts = await findConvertedParts("trk", {
+      kind: "arrangement",
+      startTime: 4,
+    });
+
+    expect(parts.clip).toBeNull();
+  });
+
+  it.each([
+    [0.0005, true],
+    [0.001, false],
+  ])(
+    "a clip starting %s beats off the source's start counts as the same start: %s",
+    async (offset, found) => {
+      setUpTrack({ devices: ["dev"], clips: [["c", offset]] });
+
+      const parts = await findConvertedParts("trk", {
+        kind: "arrangement",
+        startTime: 0,
+      });
+
+      expect(parts.clip?.id).toBe(found ? "c" : undefined);
+    },
+  );
+
   /**
    * Whether the wait would be over, for a track holding what is given.
    * @param opts - What the track holds

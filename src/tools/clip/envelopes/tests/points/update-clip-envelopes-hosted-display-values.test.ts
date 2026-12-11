@@ -248,6 +248,10 @@ describe("updateClip - display values on a hosted plug-in's param", () => {
       { success: false, error: "no param 56" },
       "not written: couldn't convert a display value: no param 56",
     ],
+    [
+      { success: false, error: "no param 56", values: [{ value: 0.5 }] },
+      "not written: couldn't convert a display value: no param 56",
+    ],
     [undefined, "not written: the hosted plug-in didn't answer"],
     [
       { success: true, values: [] },

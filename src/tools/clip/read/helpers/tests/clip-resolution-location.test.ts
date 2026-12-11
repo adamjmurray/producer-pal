@@ -145,6 +145,20 @@ describe("resolveClipLocation - an id beside a location", () => {
     });
   });
 
+  it("lets a return track's slot with no id through, without looking up an id", () => {
+    registerMockObject("live_app", {
+      path: "live_app",
+      methods: { get_version_string: () => "13.0.0" },
+    });
+
+    expect(resolveClipLocation({ path: "rt0/s1" })).toStrictEqual({
+      clipId: null,
+      trackIndex: null,
+      sceneIndex: 1,
+      returnIndex: 0,
+    });
+  });
+
   it("names slot when the slot can't be read", () => {
     expect(() => resolveClipLocation({ slot: "x" })).toThrow(/invalid slot/);
   });
