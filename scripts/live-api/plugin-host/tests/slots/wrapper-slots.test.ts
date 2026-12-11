@@ -77,7 +77,7 @@ describe("wrapper slot routing", () => {
     rig.run("lastSaved = '{}'; savedAt = 1");
     rig.run('routeSlots({ "3": { index: 206 } })');
     rig.run('pval(206, 0.5, "718")');
-    rig.run("playing = true");
+    rig.run('onTransport(["is_playing", 1])');
     rig.run('pval(206, 0.6, "800")');
     rig.run('saveState("edit")');
 
@@ -103,7 +103,7 @@ describe("wrapper slot routing", () => {
     expect(rig.writes).toHaveLength(1);
   });
 
-  it("adopts a playback start whose plug-in also moves a param no slot drives", () => {
+  it("saves a window edit made in the debounce playback started in", () => {
     const rig = loadWrapper();
 
     rig.run("lastSaved = '{}'; savedAt = 1");
@@ -113,9 +113,9 @@ describe("wrapper slot routing", () => {
     rig.run('onTransport(["is_playing", 1])');
     rig.run('pval(206, 0.6, "800")');
     rig.run('pval(207, 0.5, "1")');
-    rig.run('saveState("edit")');
+    rig.run("flushEdit()");
 
-    expect(rig.writes).toHaveLength(0);
+    expect(rig.writes).toHaveLength(1);
   });
 
   it("saves a window edit during playback after an older stopped slot change", () => {

@@ -185,12 +185,14 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
   // Playback starts: Live sends the slot's first value before it says it
   // plays, so pval takes it as a stopped change, then the slot writes.
   const playbackStarts = (): void => {
-    rig.run(`${SLOT_PARAM} pval(5, 0.3); playing = true; pval(5, 0.4);`);
+    rig.run(
+      `${SLOT_PARAM} pval(5, 0.3); onTransport(["is_playing", 1]); pval(5, 0.4);`,
+    );
   };
 
-  // A plug-in can move linked params when automation starts, and saving them
-  // would add an undo step to every start.
-  it("takes another param moving in the debounce playback started in as playback's", () => {
+  // No probed plug-in moves linked params as automation starts, so another
+  // param in that debounce is a window edit made as play was pressed.
+  it("saves another param moving in the debounce playback started in", () => {
     check();
     at(5000);
     playbackStarts();
@@ -198,8 +200,8 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
     rig.mirror.state = EDITED;
     rig.run("flushEdit()");
 
-    expect(rig.writes).toStrictEqual([]);
-    expect(pending()).toBe(true);
+    expect(rig.writes).toStrictEqual([storedForm("EDITED")]);
+    expect(pending()).toBe(false);
   });
 
   it("saves a slot's param edited in the window while stopped", () => {
@@ -211,6 +213,33 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
 
     expect(rig.writes).toStrictEqual([storedForm("EDITED")]);
   });
+
+  // A stopped preset change moves slot 1's param 5, and slot 2's param 6 lands
+  // on its dial, which reads as a slot write. Live never starts playing.
+  it.each([
+    ["unconfirmed", 1, "pval(5, 0.3); clock += 1; pval(6, 0.4);"],
+    ["unconfirmed", 1, "pval(6, 0.4); clock += 1; pval(5, 0.3);"],
+    ["failed", 6, "pval(5, 0.3); clock += 1; pval(6, 0.4);"],
+    ["failed", 6, "pval(6, 0.4); clock += 1; pval(5, 0.3);"],
+  ])(
+    "saves a stopped preset change to slots' params after a %s restore, in any report order",
+    (_restore, checks, reports) => {
+      for (let i = 0; i < checks; i++) {
+        check();
+      }
+
+      at(5000);
+      rig.dials.slotdial2 = 0.4;
+      rig.run(`${SLOT_PARAM} slotOfIndex.set(6, 2);`);
+      rig.mirror.state = EDITED;
+      rig.run(reports);
+      rig.run("flushEdit()");
+
+      expect(rig.writes).toStrictEqual([storedForm("EDITED")]);
+      expect(pending()).toBe(false);
+      expect(rig.run("restoreFailed")).toBe(false);
+    },
+  );
 
   it("doesn't save playback's first values on a quick stop after a confirmed restore", () => {
     rig.mirror.state = SAVED;

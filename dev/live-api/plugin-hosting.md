@@ -492,13 +492,14 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   move its state meanwhile), a `raw` that changed the state within the wait with
   no slot writing (it can be a read), or an edit in the plug-in's window or a
   knob turn whose last change came after the 3 s settle window. A window change
-  to a param a slot drives counts only if no slot wrote after it: otherwise it
-  was playback starting (Live sends the slots' first values before it says so),
-  and the debounce it started in is taken as saved, other params that moved in
-  it included: a plug-in can move linked params when automation starts, and
-  saving them would add an undo step to every start. If playback stops again
-  inside the debounce, only one with nothing but slots' params is. An edit ends
-  the check, even when the state doesn't show the edit yet, and posts "saving an
+  to a param a slot drives counts unless it was playback starting: slots wrote
+  after it and Live reported playing within 50 ms (Live sends the slots' first
+  values just before it says so). A stopped change that matches a slot's dial
+  reads as a slot write too, but never makes playback on its own, so a preset
+  change is saved whatever order the plug-in reports its params in. A playback
+  start's debounce is taken as saved only if it holds nothing but slots' params;
+  a param no slot drives moving in it is an edit and is saved. An edit ends the
+  check, even when the state doesn't show the edit yet, and posts "saving an
   edit over an unconfirmed restore". The check can't be trusted to block edits:
   Massive X reports its state one change late (likely the same cause as the late
   plug-ins in "Saving state"; not re-measured), so after a restore it reports
@@ -508,7 +509,13 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   which the user hears. Not an edit, so the stored state stays: a `write` with
   every param refused, a window "edit" whose last change came in the settle
   window (it can be the plug-in's echo of the restore), and the first slot
-  values as playback starts, even if playback stops again within the debounce.
+  values as playback starts, even if playback stops again within the debounce. A
+  stopped turn of a mapped dial whose echo misses the dial (`speedlim` lag) is
+  an edit too, and is saved over an unconfirmed or failed restore, as a window
+  edit is. Serum 2, Diva, Pianoteq 9, Pro-Q 4, Hive, Zebra3, Atoms, Pro-L 2,
+  Pro-C 3, Saturn 2 and Timeless 3 were probed for linked params moving when
+  automation starts (one automated param, two starts each): none moved. A
+  plug-in that does adds one undo step per start.
 - **Nothing touches the Live API until it is up.** `live.thisdevice` says when:
   its bang reaches the code as `liveready`, which starts the observers and the
   adoption timer. A `LiveAPI` call made too early doesn't throw: `id` and `path`
@@ -913,9 +920,9 @@ together.
   ms before it reports that playback started, and `is_playing` still reads 0
   then. So a stopped echo that matches the slot's dial is a slot write (a window
   edit doesn't move the dial), and one that doesn't (a ramp already moved on) is
-  adopted without saving if slot writes follow before the 300 ms edit save.
-  Edge: a flat envelope on a stepped param, whose value doesn't match the dial,
-  can add one undo step at playback start.
+  adopted without saving if slot writes follow and Live reports playing (see "An
+  edit is always saved"). Edge: a flat envelope on a stepped param, whose value
+  doesn't match the dial, can add one undo step at playback start.
 - **Slots don't follow the plug-in window**: an edit there never sets the slot's
   dial. Setting it would override the slot's automation (Re-Enable Automation
   lights) and add an undo step, as touching an automated native knob does, and
@@ -939,10 +946,28 @@ together.
   to `vststate` is an undo step, and a moving envelope writes its slot hundreds
   of times a second. So a read request, or the poll, that finds the state
   changed only because slots wrote since the last save takes it as saved without
-  writing it. Stand-in params for MIDI don't count as edits either: Live's All
-  Notes Off lands there when playback starts and stops. Trade-off: an edit in
-  the plug-in window or a program change made while slots move is saved only by
-  the next real save. Setting the dial in `map` is one extra undo step.
+  writing it. The poll checks that once Live has stopped: it compares every
+  param no slot drives with its value in the last saved state, and saves if one
+  differs (a preset picked in the plug-in window, which sends no param change).
+  While Live plays it leaves the change alone, so automation of any length costs
+  no reads, and the first poll after the stop compares against the values from
+  before playback. The baseline is read by the poll that finds the state
+  unchanged, once per state, only with slots mapped and never while a restore is
+  unconfirmed or settling (a late plug-in's params can move before its state);
+  reading Diva's 282 params takes 2-14 ms. With none, the change is taken as
+  saved. The compare's own read becomes the next baseline, and a playback start
+  carries the baseline over to the state it adopts, since only slots' params
+  changed. A param slots changed since the baseline is skipped even if its slot
+  has been unmapped since (Live's undo of a map). No read after a failed
+  restore, where the poll never writes. Serum 2, Diva, Pianoteq 9, Hive, Zebra3,
+  Atoms, Pro-C 3, Pro-L 2, Pro-Q 4, Saturn 2, Timeless 3, Pro-MB, Pro-G, Pro-R
+  2, ValhallaSupermassive, Satin and Presswerk were probed at rest and with
+  audio running: none has a param that moves on its own. One that did would add
+  a write after each automated playback. Stand-in params for MIDI don't count as
+  edits either: Live's All Notes Off lands there when playback starts and stops.
+  Gap: a change made around slot writes that moves only slots' params, or no
+  param at all (a sample or wavetable load), is saved only by the next real
+  save. Setting the dial in `map` is one extra undo step.
 - **How the tools use slots**: `ppal-update-clip` takes a hosted param as an
   `envelopes` target spelled as the wrapper's device path plus the param's `h`
   id (`t3/d0/h206`; a rack-nested wrapper is `t3/d0/c1/d0/h206`). The wrapper

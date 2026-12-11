@@ -684,6 +684,8 @@ function pval(index, value, ...display) {
   // MIDI from Live (All Notes Off on start and stop) lands on the stand-ins.
   if (isStandIn(index)) return;
   if (slotOfIndex.has(Number(index))) {
+    // Skipped by the poll's compare, even once the slot is unmapped.
+    savedParams?.wrote.add(Number(index));
     if (isSlotWrite(Number(index), value)) {
       slotWriteAt = Date.now();
       slotWroteAt.set(Number(index), slotWriteAt);
@@ -710,7 +712,8 @@ function pval(index, value, ...display) {
 // held value. Live sends a slot's first values about 20 ms before it reports
 // that playback started (is_playing reads 0 too): a value that matches the
 // slot's dial came from it, and a ramp that has moved on is sorted out by
-// saveState when more slot writes follow.
+// saveState when more slot writes follow and Live does start. A stopped
+// preset change can match a dial too, so that alone never makes playback.
 const STOP_GRACE_MS = 1000;
 
 // Experimental: a generated device's dial follows its param when something other
@@ -1383,14 +1386,20 @@ function getParam(index) {
 //     and other edits that send no parameter change)
 // Exception: a read request or the poll that finds the state changed only
 // because slots wrote since the last save adopts it without writing, so
-// automation adds no undo steps. The cost: an edit in the plug-in window or a
-// program change made while slots move is saved only by the next real save.
+// automation adds no undo steps. The cost: a change meanwhile that moves only
+// slots' params, or no param (a wavetable load), is saved only by the next
+// real save.
 // Nonzero while this script is talking to vst~, so its echoes aren't edits.
 let busy = 0;
 const EDIT_DEBOUNCE_MS = 300;
 const POLL_MS = 2000;
 let savedAt = 0; // when lastSaved was last written or adopted
 let lastSaved = null; // the state string we last wrote or found stored
+// The params of the state lastSaved names: {of: that state, values: index ->
+// value, wrote: indexes slots changed since}. Slots' params can differ from
+// values after a playback start carried it over. Unused once lastSaved names
+// another state.
+let savedParams = null;
 let edited = false;
 // The edit in debounce: when a window change to a param no slot drives, or a
 // knob turn, last came (0: none), and whether a slot's param changed in the
@@ -2217,19 +2226,14 @@ function saveState(why, changed = false) {
     const kept =
       changed &&
       (storedOnce() == null || restoreCheck != null || restoreFailed);
-    // A slot's param changed just before Live reported playing, then slots
-    // wrote: playback started, and Live sent the slots' first values before
-    // saying so. Other params moving in that debounce are the plug-in's own
-    // (linked params), not an edit: saving them would add an undo step to
-    // every start. Without the playing and time checks, a stopped preset
-    // change that moves one slot's param and matches another's dial looked
-    // the same, and was lost. On a stop inside the debounce Live no longer
-    // plays, so only a debounce holding nothing but slots' params counts.
+    // Playback started, and the debounce holds nothing but slots' params: take
+    // it as saved. A change to a param no slot drives is an edit, so a plug-in
+    // that moves linked params as automation starts adds an undo step per
+    // start (none probed did).
     const playbackStart =
-      slotEdited &&
-      slotEditAt >= startedAt - PLAY_LEAD_MS &&
-      slotWriteAt >= slotEditAt &&
-      ((why === "edit" && playing) || (why === "stop" && editAt === 0));
+      slotEditStartedPlayback() &&
+      editAt === 0 &&
+      ((why === "edit" && playing) || why === "stop");
     // Before the early return: a plug-in can report a window edit's param
     // change before its state shows it, and the poll that then sees it must
     // be free to save it. An edit that ends the check saves even a state a
@@ -2241,6 +2245,7 @@ function saveState(why, changed = false) {
       // Saved as of now: slot writes before this no longer explain a change.
       savedAt = Date.now();
       if (restoreCheck != null) restoreCheck.seenAt = savedAt;
+      if (why === "poll") keepSavedParams(current);
 
       return settled();
     }
@@ -2268,20 +2273,38 @@ function saveState(why, changed = false) {
       return changed ? RESTORE_PENDING : null;
     }
 
-    // Slots wrote since the last save and nothing else changed the plug-in, or
+    // Slots wrote since the last save and no param they don't drive moved, or
     // a restore is settling (Vital changes its state on its own about a second
     // after one; Cassette echoes late and reports its old state for a while):
     // take the new state as saved without writing it, so neither adds an undo
     // step (which would also drop a redo) or overwrites the restored state.
-    // (A program change or plug-in-window edit made meanwhile is missed too.)
+    // (A change that moves no param, like a wavetable load, is missed too.)
     const quiet = why === "poll" || why === "edit";
+    const afterSlots = why === "poll" && slotWriteAt > savedAt && !settling;
+
+    // While Live plays, leave the change for the first poll after the stop to
+    // compare: a read per poll would add up over long automation.
+    if (afterSlots && playing) return settled();
+
+    // The compare's read: every param, up to ~14 ms (Diva's 282). Not after a
+    // failed restore, which never writes.
+    const params =
+      afterSlots && !restoreFailed && savedParams?.of === lastSaved
+        ? readSavedParams()
+        : null;
 
     if (
       playbackStart ||
-      (quiet && ((why === "poll" && slotWriteAt > savedAt) || settling))
+      (quiet && settling) ||
+      (afterSlots && !unslottedMoved(params))
     ) {
+      // Only slots' params changed at a start: the baseline holds for the rest.
+      if (playbackStart && savedParams?.of === lastSaved) {
+        savedParams.of = current;
+      }
       lastSaved = current;
       savedAt = Date.now();
+      if (params != null) savedParams = paramsOf(current, params);
       if (BAKED) {
         logFollow(`state adopted (${why}${playbackStart ? " playbackStart" : ""}${settling ? " settling" : ""})`);
       }
@@ -2293,6 +2316,7 @@ function saveState(why, changed = false) {
     // already holds it, and writing again would drop the redo.
     if (current === storedOnce() || holdsStoredState(current, storedOnce())) {
       lastSaved = current;
+      if (params != null) savedParams = paramsOf(current, params);
 
       return settled();
     }
@@ -2313,6 +2337,7 @@ function saveState(why, changed = false) {
     restoreTried = true;
     this.patcher.getnamed("vststate").message("dictionary", dict.name);
     savedAt = Date.now();
+    if (params != null) savedParams = paramsOf(current, params);
     if (BAKED) logFollow(`state saved (${why})`);
 
     return settled();
@@ -2326,14 +2351,77 @@ function saveState(why, changed = false) {
   }
 }
 
+// Taken by the poll that finds the state unchanged, once per state and only
+// with slots mapped, so saves without automation read nothing. Not while a
+// restore is unconfirmed or settling: a late plug-in's params can move before
+// its state does.
+function keepSavedParams(current) {
+  if (
+    slotOfIndex.size === 0 ||
+    savedParams?.of === current ||
+    restoreCheck != null ||
+    Date.now() - restoredAt < RESTORE_SETTLE_MS
+  ) {
+    return;
+  }
+
+  savedParams = paramsOf(current, readSavedParams());
+}
+
+function paramsOf(state, values) {
+  return { of: state, values, wrote: new Set() };
+}
+
+// Every param, including slots' (a slot can be unmapped before the compare).
+// The reads echo through pval: busy keeps them from being edits, checking
+// from the follow check.
+function readSavedParams() {
+  const was = checking;
+
+  checking = true;
+  try {
+    return paramValues();
+  } finally {
+    checking = was;
+  }
+}
+
+// Whether a param slots neither drive nor wrote since the baseline differs
+// from it. No params read (no baseline): false.
+function unslottedMoved(params) {
+  if (params == null) return false;
+
+  const { values, wrote } = savedParams;
+
+  return [...params].some(
+    ([index, value]) =>
+      !slotOfIndex.has(index) &&
+      !wrote.has(index) &&
+      values.has(index) &&
+      values.get(index) !== value,
+  );
+}
+
+// A stopped change to a slot's param that slots wrote after was playback's
+// first value: Live sends those up to PLAY_LEAD_MS before it reports playing.
+// Only if Live did start then: a stopped change matching a slot's dial also
+// counts as a slot write.
+function slotEditStartedPlayback() {
+  return (
+    slotEdited &&
+    slotWriteAt >= slotEditAt &&
+    startedAt >= slotEditAt &&
+    startedAt - slotEditAt <= PLAY_LEAD_MS
+  );
+}
+
 // An edit is saved even over a stored state the plug-in may not have taken: a
 // plug-in whose state shows a change late (Massive X) looks just like one that
 // ignored its restore, and every edit to it was lost. Only automatic saves
 // keep the stored state. An edit is a request that sent the plug-in a change
 // (see sentChange), or a window edit whose last change came after the settle
 // window. Not its flush time: an echo of the restore late in the window
-// flushes after it. A slot's param counts only if no slot wrote after it:
-// otherwise it was the first value of playback starting.
+// flushes after it. A slot's param counts unless it was playback's first value.
 function isEdit(why, changed) {
   if (changed) return true;
   if (!edited) {
@@ -2343,7 +2431,7 @@ function isEdit(why, changed) {
     );
   }
 
-  const slot = slotEdited && slotWriteAt < slotEditAt ? slotEditAt : 0;
+  const slot = slotEdited && !slotEditStartedPlayback() ? slotEditAt : 0;
 
   return Math.max(editAt, slot) - restoredAt >= RESTORE_SETTLE_MS;
 }
