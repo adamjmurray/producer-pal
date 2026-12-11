@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  blobState,
   DEFAULTS,
   EDITED,
   type Rig,
@@ -73,6 +74,12 @@ const check = (rig: Rig): void => {
 
 const revertTask = (rig: Rig): { scheduledWith: number | null } =>
   rig.run("revertTask") as { scheduledWith: number | null };
+
+// A slot's write to the plug-in, as pval sees its echo.
+const automate = (rig: ParamRig, index: number, value: number): void => {
+  rig.values[index] = value;
+  rig.run(`pval(${String(index)}, ${String(value)}, "x")`);
+};
 
 describe("wrapper restore reads the plug-in's params", () => {
   it("doesn't count its own reads as edits, so an ignored restore is retried", () => {
@@ -197,12 +204,6 @@ describe("wrapper sets back params a plug-in drops after a restore", () => {
       rig.values[3] = 0.3;
     };
 
-    // A slot's write to the plug-in, as pval sees its echo.
-    const automate = (rig: ParamRig, index: number, value: number): void => {
-      rig.values[index] = value;
-      rig.run(`pval(${String(index)}, ${String(value)}, "x")`);
-    };
-
     it("is left alone once its slot wrote, with no post", () => {
       const rig = slotted();
 
@@ -276,5 +277,215 @@ describe("wrapper sets back params a plug-in drops after a restore", () => {
         [3, 0.8],
       ]);
     });
+  });
+});
+
+describe("wrapper retries a restore ignored while slots write", () => {
+  // Param 1 is on a slot. Live restores (an undo) and the plug-in ignores it,
+  // on a clock the test moves.
+  const undoIgnored = ({ play = true } = {}): ParamRig => {
+    const rig = plugWithParams();
+
+    rig.restores.take = false;
+    rig.run(`
+      globalThis.clock = 100000; Date.now = () => clock;
+      slotOfIndex.set(1, 1); playing = ${String(play)};
+      globalThis.reads = 0;
+      const realGetParam = getParam;
+      getParam = (index) => { reads++; return realGetParam(index); };
+      restoreStored(); reads = 0;
+    `);
+
+    return rig;
+  };
+
+  // Slot 1 writes, moving the plug-in's state.
+  const slotsMove = (rig: ParamRig, n: number): void => {
+    rig.run("clock += 20");
+    automate(rig, 1, 0.5 + n / 100);
+    rig.mirror.state = blobState(`AUTOMATED${n}`);
+  };
+
+  // A sample this long into the current try.
+  const sampleAt = (rig: Rig, ms: number): void => {
+    rig.run(
+      `clock = restoreCheck.started + ${ms}; makeRestorer(); checkRestore();`,
+    );
+  };
+
+  // The try's last sample, this long into it.
+  const decideAt = (rig: Rig, ms: number): void => {
+    rig.run(
+      `clock = restoreCheck.started + ${ms}; restoreCheck.samples = 99; makeRestorer(); checkRestore();`,
+    );
+  };
+
+  const reads = (rig: Rig): unknown => rig.run("reads");
+
+  it("retries at the quick pace, reading params only at the decision, and lands", () => {
+    const rig = undoIgnored();
+
+    slotsMove(rig, 1);
+    sampleAt(rig, 50);
+    sampleAt(rig, 150);
+
+    expect(reads(rig)).toBe(0);
+    expect(rig.restored).toHaveLength(1);
+
+    rig.restores.take = true;
+    sampleAt(rig, 250);
+
+    expect(rig.restored).toHaveLength(2);
+    expect(rig.posts.join("")).toContain("restore ignored, retrying");
+    expect(rig.mirror.state).toBe(SAVED);
+    expect(rig.run("restoreCheck")).toBeNull();
+  });
+
+  // A dial turn: a retry would set its param back under the dial.
+  it("isn't retried over a stopped write that matches its slot's dial", () => {
+    const rig = undoIgnored({ play: false });
+
+    rig.dials.slotdial1 = 0.51;
+    slotsMove(rig, 1);
+    decideAt(rig, 260);
+
+    expect(rig.restored).toHaveLength(1);
+    expect(reads(rig)).toBe(0);
+
+    decideAt(rig, 3010);
+
+    expect(rig.restored).toHaveLength(1);
+    expect(rig.run("restoreFailed")).toBe(true);
+  });
+
+  // Flat automation, or a slot sending the value its param holds.
+  describe("when the state reads as before the restore", () => {
+    const slotResends = (rig: ParamRig): void => {
+      rig.run("clock += 20");
+      automate(rig, 1, 0.1);
+    };
+
+    it("retries it if only slot-written params moved", () => {
+      const rig = undoIgnored();
+
+      slotResends(rig);
+      decideAt(rig, 260);
+
+      expect(rig.restored).toHaveLength(2);
+    });
+
+    // A late plug-in can read unchanged with its params already moved.
+    it("doesn't retry it if another param moved", () => {
+      const rig = undoIgnored();
+
+      rig.values[2] = 0.7;
+      slotResends(rig);
+      decideAt(rig, 260);
+
+      expect(rig.restored).toHaveLength(1);
+      expect(rig.run("restoreCheck.slow")).toBe(true);
+    });
+  });
+
+  it("doesn't retry quickly when a param no slot wrote moved, and ends as before", () => {
+    const rig = undoIgnored();
+
+    // Taken late: param 2 moved too.
+    rig.values[2] = 0.7;
+    slotsMove(rig, 1);
+    decideAt(rig, 260);
+
+    expect(rig.restored).toHaveLength(1);
+    expect(rig.run("restoreCheck.slow")).toBe(true);
+
+    const read = reads(rig);
+
+    decideAt(rig, 1000);
+
+    expect(rig.restored).toHaveLength(1);
+    expect(reads(rig)).toBe(read);
+
+    decideAt(rig, 3010);
+
+    expect(rig.restored).toHaveLength(1);
+    expect(rig.run("restoreFailed")).toBe(true);
+    expect(rig.posts.join("")).toContain(
+      "Plug may have ignored its saved state",
+    );
+  });
+
+  // Taken late, moving only param 1, which its slot then writes over: it
+  // looks ignored each time, at 250, 750 and 1750 ms.
+  it("restores one taken late 3 more times at most, then ends as before", () => {
+    const rig = undoIgnored();
+
+    for (const [n, ms] of [260, 510, 1010].entries()) {
+      rig.values[1] = 0.9;
+      slotsMove(rig, n);
+      decideAt(rig, ms);
+    }
+
+    expect(rig.restored).toHaveLength(4);
+
+    slotsMove(rig, 9);
+    decideAt(rig, 260);
+
+    expect(rig.restored).toHaveLength(4);
+
+    decideAt(rig, 3010);
+
+    expect(rig.restored).toHaveLength(4);
+    expect(rig.run("restoreFailed")).toBe(true);
+  });
+
+  it.each([
+    ["a window edit pending", "edited = true"],
+    ["a change that touched it", "restoreCheck.touched = true"],
+  ])("isn't retried, with no read, over %s", (_, block) => {
+    const rig = undoIgnored();
+
+    slotsMove(rig, 1);
+    rig.run(block);
+    decideAt(rig, 260);
+
+    expect(rig.restored).toHaveLength(1);
+    expect(reads(rig)).toBe(0);
+  });
+
+  it("waits for a request in flight", () => {
+    const rig = undoIgnored();
+
+    slotsMove(rig, 1);
+    rig.run("busy = 1");
+    decideAt(rig, 260);
+
+    expect(rig.restored).toHaveLength(1);
+    expect(reads(rig)).toBe(0);
+
+    rig.run("busy = 0");
+    decideAt(rig, 260);
+
+    expect(rig.restored).toHaveLength(2);
+  });
+
+  it("waits the settle window with no plug-in to read", () => {
+    const rig = undoIgnored();
+
+    slotsMove(rig, 1);
+    rig.plug.current = null;
+    decideAt(rig, 260);
+
+    expect(rig.restored).toHaveLength(1);
+    expect(reads(rig)).toBe(0);
+  });
+
+  it("waits the settle window with no params read before the restore", () => {
+    const rig = undoIgnored();
+
+    rig.run("restoreCheck.shown = new Map()");
+    slotsMove(rig, 1);
+    decideAt(rig, 260);
+
+    expect(rig.restored).toHaveLength(1);
   });
 });

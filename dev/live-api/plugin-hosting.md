@@ -486,6 +486,12 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   run.
   - A debug `raw` that loads or swaps a plug-in (`plug`, `plug_vst3`, ...) ends
     a pending restore, so it isn't restored over.
+  - While Live plays and slots wrote since the restore, ignored means no param
+    moved except ones a slot wrote; then the quick retries run. Serum 2 ignores
+    an undo's restore about half the time. A plug-in that takes restores late,
+    with one that moves no other param, gets up to 3 needless restores. A
+    param-less change in the plug-in's window during the quick tries can be
+    restored over, as when stopped.
 - **An edit is always saved**, even while a restore is unconfirmed or failed: a
   `load`, a `set`, a `write` with at least one param taken (read from the
   result: a plug-in can apply a write after the request's wait, and slots can

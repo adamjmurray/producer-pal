@@ -1739,6 +1739,7 @@ function restoreStored(stored = storedState()) {
     if (restoreCheck != null && loadedPlugin() != null) {
       restoreCheck.ran = true;
       restoreCheck.before = before;
+      restoreCheck.shown = shown;
     }
     // Most plug-ins take the state in the call. Check now, before slots, an
     // edit or Vital's own rewrite can change it.
@@ -1859,6 +1860,8 @@ const RESTORE_TRIES = 3;
 // A plug-in can ignore a restore made just after it loads (Pianoteq 9, one
 // load in two), and its state then reads as it did before the restore. That
 // is retried sooner and apart from RESTORE_TRIES: after 250, 500 and 1000 ms.
+// While Live plays and slots write, the state moves anyway: then the params
+// tell (see ignoredUnderSlots).
 const RESTORE_FAST_TRIES = 3;
 const RESTORE_FAST_MS = 250;
 const RESTORE_SAMPLE_MS = 50;
@@ -1871,7 +1874,8 @@ const RESTORE_PENDING =
 // wait a tick for a restorer or for replugCheck). touched: a window edit that
 // wasn't saved, or a change a poll saw RESTORE_SETTLE_MS or more after the
 // restore, changed the plug-in meanwhile, so a retry would undo it. seenAt:
-// when lastSaved last took what the plug-in holds.
+// when lastSaved last took what the plug-in holds. before, shown: its state
+// and params just before the try. slow: this try waits the whole settle window.
 let restoreCheck = null;
 let restoreFailed = false;
 let ownWrite = null; // the state this script last wrote to vststate
@@ -1886,6 +1890,7 @@ function expectRestore(stored) {
       tries: 1,
       fast: 0,
       before: null,
+      shown: null,
       ran: false,
       touched: false,
       seenAt: 0,
@@ -1904,6 +1909,7 @@ function sampleRestore(check) {
   check.started = Date.now();
   check.wait = RESTORE_SAMPLE_MS;
   check.samples = 0;
+  check.slow = false;
   restoreCheckTask.cancel();
   restoreCheckTask.schedule(RESTORE_SAMPLE_MS);
 }
@@ -1928,11 +1934,20 @@ function checkRestore() {
     return;
   }
 
-  // Unchanged since before the restore: the plug-in ignored it.
-  const ignored =
-    check.fast < RESTORE_FAST_TRIES &&
-    check.before != null &&
-    now === check.before;
+  // Unchanged since before the restore: the plug-in ignored it. While Live
+  // plays and slots wrote since, the state says nothing (a late plug-in can
+  // read unchanged with its params moved): the params read at the decision
+  // tell. Until then it runs on the fast span, so it decides at 250 ms, not
+  // 3 s. Only while playing: a stopped slot write is a dial turn, and a retry
+  // would set its param back while the dial still shows the new value.
+  const fast = check.fast < RESTORE_FAST_TRIES && check.before != null;
+  const underSlots =
+    fast &&
+    playing &&
+    !check.slow &&
+    slotWriteAt >= check.started &&
+    check.shown?.size > 0;
+  const ignored = fast && (now === check.before || underSlots);
   const span = ignored
     ? RESTORE_FAST_MS * 2 ** check.fast
     : RESTORE_SETTLE_MS * 2 ** (check.tries - 1);
@@ -1953,10 +1968,20 @@ function checkRestore() {
     return;
   }
 
+  // The params say it was taken, or an edit blocks a retry anyway: wait the
+  // settle window as before, with no second read.
+  if (underSlots && (check.touched || edited || !ignoredUnderSlots(check))) {
+    check.slow = true;
+    restoreCheckTask.schedule(RESTORE_SAMPLE_MS);
+
+    return;
+  }
+
   // Restoring again would undo an edit made in the plug-in's window meanwhile,
-  // even one still in its debounce, or what slots wrote. (A request's change
-  // ends the check.)
-  const touched = check.touched || edited || slotWriteAt > check.started;
+  // even one still in its debounce, or what slots wrote (unless the params
+  // show they moved only their own). (A request's change ends the check.)
+  const touched =
+    check.touched || edited || (!underSlots && slotWriteAt > check.started);
 
   if ((ignored || check.tries < RESTORE_TRIES) && !touched) {
     post(
@@ -1986,6 +2011,25 @@ function checkRestore() {
   post(
     `ppal-plugin-host: ${what} (${restoreSummary(check.stored, now)}). ` +
       "Keeping it until the next edit, which is saved over it.\n",
+  );
+}
+
+// Whether a restore was ignored while slots wrote: no param moved since the
+// try but ones a slot wrote since. One read of every param, up to ~14 ms (282
+// params). A plug-in that takes restores late, with one that moves no other
+// param (an undo of a write to an automated param), looks ignored too: up to
+// RESTORE_FAST_TRIES needless restores, then the check ends as before. (One
+// that takes restores in the call is confirmed there.)
+function ignoredUnderSlots(check) {
+  if (loadedPlugin() == null) return false;
+
+  const values = readSavedParams();
+
+  return ![...values].some(
+    ([index, value]) =>
+      check.shown.has(index) &&
+      check.shown.get(index) !== value &&
+      (slotWroteAt.get(index) ?? 0) < check.started,
   );
 }
 

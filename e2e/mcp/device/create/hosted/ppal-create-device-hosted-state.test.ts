@@ -105,16 +105,26 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
   }
 
   /**
+   * Undo or redo once, through ppal-live-api.
+   * @param method - Which one
+   */
+  async function history(method: "undo" | "redo"): Promise<void> {
+    await call("ppal-live-api", {
+      path: "live_set",
+      operations: [{ type: "call", method }],
+    });
+  }
+
+  const undo = (): Promise<void> => history("undo");
+
+  /**
    * Wait for Live to close the undo step, undo once, and check that it took
    * back the tempo marker: anything else means the test added an undo step.
    * @param before - The tempo before the marker
    */
   async function expectUndoRestoresTempo(before: number): Promise<void> {
     await sleep(UNDO_SETTLE_MS);
-    await call("ppal-live-api", {
-      path: "live_set",
-      operations: [{ type: "call", method: "undo" }],
-    });
+    await undo();
 
     expect(await tempo()).toBe(before);
   }
@@ -134,6 +144,26 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
     }>("ppal-plugin-host", { deviceId, action: "params", names: [name] });
 
     return params[0]!;
+  }
+
+  /**
+   * Host Serum 2 on a new track, with a session clip whose envelope ramps
+   * "Env 1 Decay" over 16 s (about 0.06 a second).
+   * @returns The device's path and id, and the clip's path
+   */
+  async function serumWithDecayRamp(): Promise<{
+    path: string;
+    deviceId: string;
+    clip: string;
+  }> {
+    const { track, path } = await hostOnNewTrack("Serum 2");
+    const deviceId = (await readDevice(path)).id;
+    const clip = `t${track}/s0`;
+    const { index } = await hostedParam(deviceId, "Env 1 Decay");
+
+    await clipWithEnvelope(clip, "8bar", `${path}/h${index}: 1|1 0 / 9|1 1`);
+
+    return { path, deviceId, clip };
   }
 
   it.skipIf(!hasVst3("Serum2.vst3"))(
@@ -220,21 +250,9 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
   it.skipIf(!hasVst3("Serum2.vst3"))(
     "keeps a write over a playing clip's envelope until the clip is relaunched",
     async () => {
-      const { track, path } = await hostOnNewTrack("Serum 2");
-      const deviceId = (await readDevice(path)).id;
-      const clip = `t${track}/s0`;
-      const { index } = await hostedParam(deviceId, "Env 1 Decay");
+      const { path, deviceId, clip } = await serumWithDecayRamp();
       const readDecay = async () =>
         (await hostedParam(deviceId, "Env 1 Decay")).value;
-      const undo = () =>
-        call("ppal-live-api", {
-          path: "live_set",
-          operations: [{ type: "call", method: "undo" }],
-        });
-
-      // A ramp over 16 s moves the param about 0.06 a second.
-      await clipWithEnvelope(clip, "8bar", `${path}/h${index}: 1|1 0 / 9|1 1`);
-
       const before = await tempo();
 
       await sleep(UNDO_SETTLE_MS);
@@ -285,6 +303,48 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
       }
     },
     120_000,
+  );
+
+  // Serum 2 ignores the restore an undo or redo makes about half the time.
+  // While a slot plays, its state moves anyway, so the wrapper tells an ignored
+  // restore by the params no slot wrote, and retries it. Each step is a fresh
+  // chance to ignore one; 2 s outlasts the third quick retry (about 1.75 s).
+  it.skipIf(!hasVst3("Serum2.vst3"))(
+    "applies an undo of a hosted write while clip automation plays",
+    async () => {
+      const { path, clip } = await serumWithDecayRamp();
+      const attack = "Env 1 Attack";
+      const writeAttack = (value: string) =>
+        call("ppal-update-device", { path, params: [{ name: attack, value }] });
+
+      try {
+        await writeAttack("1 s");
+        await sleep(UNDO_SETTLE_MS);
+        await writeAttack("2 s");
+        await sleep(UNDO_SETTLE_MS);
+        await call("ppal-playback", {
+          action: "play-session-clips",
+          path: clip,
+        });
+        await sleep(2500);
+
+        for (const [method, value] of [
+          ["undo", "1.00 s"],
+          ["redo", "2.00 s"],
+          ["undo", "1.00 s"],
+        ] as const) {
+          await history(method);
+          await sleep(2000);
+
+          const shown = (await readDevice(path, attack)).parameters ?? [];
+
+          expect(shown.find(({ name }) => name === attack)?.value).toBe(value);
+        }
+      } finally {
+        await call("ppal-playback", { action: "stop" });
+      }
+    },
+    90_000,
   );
 
   // The first write to a plug-in finds out whether its state shows a write
