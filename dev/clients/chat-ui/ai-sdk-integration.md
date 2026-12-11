@@ -137,6 +137,13 @@ context size on `/v1`, so a model with a size is chatted with as its
 `<model>-ctx<N>` copy (`chatModelId`), and the conversation locks that id. LM
 Studio's size lives on the server, so its model id doesn't change.
 
+**Unloaded model (LM Studio and Unsloth):** both refuse a chat with a model that
+isn't loaded unless their own auto-load setting is on. The proxy and relay pass
+the server's error through unchanged, and `local-model/unloaded-model-error.ts`
+swaps it for a plain message naming that app's fix. It matches on the server's
+wording, so an unrecognized error is shown as it is. Producer Pal never loads a
+model to avoid it.
+
 **Locked Settings:**
 
 Provider, model, thinking level, small-model mode, the resolved system

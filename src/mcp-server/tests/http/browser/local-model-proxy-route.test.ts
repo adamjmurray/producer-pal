@@ -120,6 +120,23 @@ describe("/local-model-proxy", () => {
       expect(fake.hits()[0]?.method).toBe("POST");
     });
 
+    // The chat UI reads the server's own wording, e.g. to explain an unloaded model.
+    it("passes the server's own error through", async () => {
+      fake.answerWith((_req, res) => {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end('{"error":{"message":"No model loaded."}}');
+      });
+
+      const sent = await send(
+        { "x-local-model-url": target("/v1/chat/completions") },
+        { method: "POST", body: "{}" },
+      );
+
+      expect(sent.status).toBe(400);
+      expect(message(sent)).toBe("No model loaded.");
+      expect(sent.headers["x-producer-pal-proxy-error"]).toBeUndefined();
+    });
+
     it("passes a body past the app's 2 MB JSON limit", async () => {
       fake.answerWith((req, res) => {
         let bytes = 0;

@@ -156,8 +156,11 @@ Any other app that runs models with an OpenAI-compatible API works too: use the
   Ableton:** the model can't use tools. Pick another one: in Ollama, from its
   [tools list](https://ollama.com/search?c=tools); in Bionic, one with the
   hammer icon.
-- **Unsloth says "No model loaded":** load the model in Unsloth first, or turn
-  on **Model auto-switch** under Settings &rarr; **API & Deploy**.
+- **The chat says the model isn't loaded (Bionic):** load it in Bionic first, or
+  turn on **Just-in-time model loading** under Settings &rarr; Local Model API.
+- **The chat says the model isn't loaded (Unsloth):** load the model in Unsloth
+  first, or turn on **Model auto-switch** under Settings &rarr; **API &
+  Deploy**.
 - **Test Connection says "Invalid API key" for Unsloth:** create a new key under
   **Settings** &rarr; **API & Deploy** in Unsloth and paste it in again. A key
   you revoked stops working.
