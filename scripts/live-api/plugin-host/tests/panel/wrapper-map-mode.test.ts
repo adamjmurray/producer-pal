@@ -4,7 +4,12 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { type Rig, loadWrapper, sentTo } from "../wrapper-test-helpers.ts";
+import {
+  type Rig,
+  SAVED,
+  loadWrapper,
+  sentTo,
+} from "../wrapper-test-helpers.ts";
 
 // Slot 3 drives param 2.
 const MAP = '{ "3": { index: 2, name: "Res", file: "Plug" } }';
@@ -23,6 +28,7 @@ function mapping(baked?: unknown): MapRig {
 
   class Dict {
     name = "dict";
+    parse(): void {}
     set(_key: string, value: string): void {
       json = value;
     }
@@ -249,6 +255,22 @@ describe("wrapper map mode", () => {
     rig.run("knobunmap(3)");
 
     expect(rig.saved).toHaveLength(0);
+  });
+
+  it("doesn't map the armed slot to a param a restore reads", () => {
+    const rig = mapping();
+
+    rig.stored.state = SAVED;
+    rig.run("makeRestorer()");
+    rig.run("knobclick(1)");
+    // A read's answer would start a gesture.
+    rig.run("windowChangeAt = 0");
+    rig.run("restoreStored()");
+    rig.tick();
+
+    expect(rig.restored).toHaveLength(1);
+    expect(rig.saved).toHaveLength(0);
+    expect(rig.run("armed")).toBe(1);
   });
 
   it("has no map mode in a generated device, whose slots are fixed", () => {

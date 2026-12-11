@@ -1343,10 +1343,7 @@ function readParams({ names, search, all, offset = 0, limit = DEFAULT_LIMIT }) {
 }
 
 function readParam(index, name) {
-  delete state.values[index];
-  outlet(0, "get", index);
-
-  const read = state.values[index] ?? {};
+  const read = getParam(index);
 
   return {
     index,
@@ -1354,6 +1351,21 @@ function readParam(index, name) {
     value: read.value,
     display: read.display,
   };
+}
+
+// Every param read goes through here. The plug-in answers through pval, so
+// busy is up: the answer isn't an edit, and doesn't map an armed slot.
+function getParam(index) {
+  delete state.values[index];
+  busy++;
+
+  try {
+    outlet(0, "get", index);
+  } finally {
+    busy--;
+  }
+
+  return state.values[index] ?? {};
 }
 
 // --- Saving the plug-in's state in the Set ---
@@ -1761,10 +1773,7 @@ function watchRevert(held, before) {
 }
 
 function paramValue(index) {
-  delete state.values[index];
-  outlet(0, "get", index);
-
-  return state.values[index]?.value;
+  return getParam(index).value;
 }
 
 // index -> value for every param but the MIDI stand-ins.
@@ -2970,15 +2979,7 @@ function textWidth(text) {
 // What a slot's knob shows: the param as the plug-in reports it, or the slot's
 // dial when the plug-in doesn't answer.
 function shownValue(n, index) {
-  let value;
-
-  busy++;
-
-  try {
-    value = readParam(Number(index)).value;
-  } finally {
-    busy--;
-  }
+  const value = readParam(Number(index)).value;
 
   return isFinite(value)
     ? value

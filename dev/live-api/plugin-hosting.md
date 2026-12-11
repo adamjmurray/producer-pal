@@ -101,8 +101,8 @@ it.
     of a drag maps nothing. A preset change while a slot is armed still remaps
     it; the border is the only warning.
   - Never picked: changes while Live plays (a plug-in's own modulation), changes
-    to a param a slot already drives, the wrapper's own writes, and MIDI landing
-    on the stand-in params.
+    to a param a slot already drives, the wrapper's own reads and writes, and
+    MIDI landing on the stand-in params.
   - A second click on the armed knob, arming another knob, or turning the toggle
     off disarms.
   - An armed, mapped knob shows a red X in its corner (`knobunmapx<n>`, a hidden
