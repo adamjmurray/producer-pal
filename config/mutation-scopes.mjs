@@ -154,6 +154,13 @@ const V8_ADAPTER_GLOBS = [
   "!src/live-api-adapter/live-api-adapter.ts",
 ];
 
+// src/live-api-adapter runs as two scopes: as one, it doesn't finish inside a CI
+// job's 6-hour cap. Its static mutants (module-level code, run once at import)
+// each run the whole suite, and `ignoreStatic` can't skip them: most are also
+// covered by a test, so it would run them against that test alone and report
+// false survivors. `v8Adapter` is the root files; this is the rest.
+const V8_ADAPTER_SUBDIRS = "src/live-api-adapter/{color,protocols}";
+
 // Tool domains: one subdirectory each under src/tools/ (src/tools/constants.ts
 // is a plain root-level constants module, intentionally left unscoped).
 const TOOL_DOMAINS = [
@@ -203,15 +210,14 @@ const SHARED_RUNTIME_BREAK = 94;
 // the perTest guard-attribution quirk (see dev/quality/mutation-testing/baselines/mcp-server.md).
 const MCP_SERVER_BREAK = 87;
 
-// The v8Adapter (src/live-api-adapter) break gate. 98.00% from real kills on
-// 2026-12-11, measured with a 20-minute mutant timeout so no slow kill counts as
-// a Timeout; the floor sits ~1 point below. A normal run scores higher: the
-// install-time patch in live-api-extensions.ts runs at test setup, so its
-// mutants run the whole suite and a loaded machine times many of them out
-// (counted as killed). The 21 survivors are equivalent and the one uncovered
-// function is a thin delegation (see
-// dev/quality/mutation-testing/baselines/v8-adapter.md).
+// The v8Adapter break gates. Each floor sits ~1 point below its scope's score on
+// 2026-12-11: 98.33% for the root files, 97.11% for color/ and protocols/. Those
+// runs count timed-out static mutants as killed, but a run that same day with a
+// 20-minute mutant timeout (98.00% as one scope) showed nearly all of them are
+// real kills. The survivors are equivalent and the one uncovered function is a
+// thin delegation (see dev/quality/mutation-testing/baselines/v8-adapter.md).
 const V8_ADAPTER_BREAK = 97;
+const V8_ADAPTER_COLOR_PROTOCOLS_BREAK = 96;
 
 export const SCOPES = {
   notation: { mutate: NOTATION_GLOBS, break: NOTATION_BREAK },
@@ -221,7 +227,20 @@ export const SCOPES = {
   },
   sharedRuntime: { mutate: SHARED_RUNTIME_GLOBS, break: SHARED_RUNTIME_BREAK },
   mcpServer: { mutate: MCP_SERVER_GLOBS, break: MCP_SERVER_BREAK },
-  v8Adapter: { mutate: V8_ADAPTER_GLOBS, break: V8_ADAPTER_BREAK },
+  v8Adapter: {
+    mutate: [...V8_ADAPTER_GLOBS, `!${V8_ADAPTER_SUBDIRS}/**`],
+    break: V8_ADAPTER_BREAK,
+  },
+  v8AdapterColorProtocols: {
+    mutate: [
+      `${V8_ADAPTER_SUBDIRS}/**/*.ts`,
+      `!${V8_ADAPTER_SUBDIRS}/**/*.test.ts`,
+      `!${V8_ADAPTER_SUBDIRS}/**/tests/**`,
+      `!${V8_ADAPTER_SUBDIRS}/**/*-test-helpers.ts`,
+      `!${V8_ADAPTER_SUBDIRS}/**/types.ts`,
+    ],
+    break: V8_ADAPTER_COLOR_PROTOCOLS_BREAK,
+  },
   ...Object.fromEntries(
     TOOL_DOMAINS.map((name) => [
       name,
@@ -251,6 +270,7 @@ export const SCOPE_GROUPS = {
     "sharedRuntime",
     "mcpServer",
     "v8Adapter",
+    "v8AdapterColorProtocols",
     ...TOOL_DOMAINS,
     ...Object.keys(SHARED_PARTS),
   ],

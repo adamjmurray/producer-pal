@@ -207,3 +207,23 @@ floor of 97 now stands on real kills alone.
 
 A normal run (default timeout) still scores higher, because a loaded machine
 times out slow kills. Read its margin with that in mind.
+
+## Split in two, 2026-12-11
+
+As one scope it no longer finished in CI: the full run on 2026-12-11 hit the
+job's 5h50m cap at 1131 of 1201 mutants. 252 mutants (21%) are static and each
+runs the whole suite, about 90% of the time.
+
+`ignoreStatic` doesn't fix it. Only 2 of the 252 are purely static; the rest are
+also covered by a test, so with it on, Stryker runs each against that test
+alone. That run scored 87.27% with 157 false survivors, including all 71 palette
+entries.
+
+So the scope splits by folder, halving the static work for each job:
+
+| Scope                     | Files                     | Mutants | Static | Score (local) | Floor |
+| ------------------------- | ------------------------- | ------- | ------ | ------------- | ----- |
+| `v8Adapter`               | the root files            | 897     | 135    | 98.33%        | 97    |
+| `v8AdapterColorProtocols` | `color/` and `protocols/` | 346     | 117    | 97.11%        | 96    |
+
+Each took ~20 minutes locally. The survivors are the ones documented above.
