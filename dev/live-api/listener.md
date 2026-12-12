@@ -51,7 +51,7 @@ An FFT would cut the typical error to 2-4 dB, at the cost of a gen~ rewrite.
 ## What a read returns
 
 One line per range: which of its bars were measured and how many seconds they
-hold (`heard in part: 0.9 of 2 s` under 95% of their length), then peak, RMS,
+hold (`heard in part: 0.9 of 2 s` under 95% of their length), then peak,
 loudness, crest, correlation (all and low end), side vs mid per band (`mono`
 when there's no side, `all-side` when left and right cancel, `silent` under -100
 dB), dBFS per band (`≤` marks a ceiling), spectral tilt, and flags (`silent`,
@@ -67,13 +67,15 @@ doesn't parse is refused, and nothing is read.
 
 RMS doesn't say how loud a track sounds: in a real session a model raised the
 brightest track in the Set because its RMS was among the lowest. So a reading
-carries `lufs`, K-weighted loudness, and the Skill says to balance on it.
+gives `lufs`, K-weighted loudness, as its only level besides peak. RMS is still
+measured, for crest.
 
 It is gated by bar, not by 400 ms block as BS.1770 has it: a bar under -70 LUFS
 is left out, then any bar 10 LU under the average of the rest. That keeps rests
 from pulling a part's loudness down, with no extra work in gen~, but a part that
 plays for a small share of every bar still reads low. Left and right count
-equally, so a mono track reads 3 dB over its RMS at 1 kHz.
+equally, so a mono track reads 3 dB over its RMS at 1 kHz. With every bar under
+the first gate, it is the loudness of all of them.
 
 ### Session clips
 

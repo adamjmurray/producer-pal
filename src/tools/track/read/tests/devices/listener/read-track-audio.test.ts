@@ -17,7 +17,7 @@ import {
 const T0 = String(livePath.track(0));
 
 const LINE =
-  "bars 1-4 (7.3 s): pk -3 rms -18 lufs -16 cr 15 | corr 0.8 low 1 | S/M lo -20 mid -10 hi -8 | dBFS sub -30 bass -24 lmid -26 mid -27 pres -30 bril -33 air -36 | tilt -3 | flags none";
+  "bars 1-4 (7.3 s): pk -3 lufs -16 cr 15 | corr 0.8 low 1 | S/M lo -20 mid -10 hi -8 | dBFS sub -30 bass -24 lmid -26 mid -27 pres -30 bril -33 air -36 | tilt -3 | flags none";
 
 const songBars = (range: string): string =>
   `Bars count song time, which runs on while Session clips loop, so read audioRange "${range}" now.`;
@@ -176,7 +176,7 @@ describe("readOneTrack include audio", () => {
   });
 
   it.each([
-    ["silent", { rms: -80 }, "silent"],
+    ["silent", { lufs: -80 }, "silent"],
     ["clipping on clipped samples", { clipped: 3 }, "clipping"],
     ["clipping at full scale", { peak: 0 }, "clipping"],
     ["out-of-phase low end", { lowCorr: -0.2 }, "low_end_out_of_phase"],
@@ -190,14 +190,6 @@ describe("readOneTrack include audio", () => {
     expect(audioOf()).toMatch(new RegExp(`flags ${flag}\n`));
   });
 
-  it("leaves loudness out for a listener that doesn't send it", () => {
-    setupListenerTracks([
-      { path: T0, id: "t0", listener: listenerOf({ lufs: undefined }) },
-    ]);
-
-    expect(audioOf()).toMatch(/ rms -18 cr 15 /);
-  });
-
   it("adds a second range and what changed from the first", () => {
     setupListenerTracks([
       {
@@ -208,7 +200,6 @@ describe("readOneTrack include audio", () => {
             [Number(request.from), Number(request.to)],
             request.from === 5
               ? {
-                  rms: -14,
                   lufs: -12.5,
                   crest: 12,
                   // A silent band has no width to compare.
@@ -225,10 +216,8 @@ describe("readOneTrack include audio", () => {
       String(audioOf({ audioRange: "1-4", audioCompare: "5-8" })).split("\n"),
     ).toStrictEqual([
       LINE,
-      expect.stringMatching(
-        /^bars 5-8 \(7\.3 s\): pk -3 rms -14 lufs -12\.5 cr 12 /,
-      ),
-      "bars 1-4 → bars 5-8 (each change shown as first value → second value): rms -18→-14, lufs -16→-12.5, crest 15→12, S/M mid -10→-6, lmid dBFS -26→-22, tilt -3→-2",
+      expect.stringMatching(/^bars 5-8 \(7\.3 s\): pk -3 lufs -12\.5 cr 12 /),
+      "bars 1-4 → bars 5-8 (each change shown as first value → second value): lufs -16→-12.5, crest 15→12, S/M mid -10→-6, lmid dBFS -26→-22, tilt -3→-2",
       CLEAN_UP,
     ]);
   });

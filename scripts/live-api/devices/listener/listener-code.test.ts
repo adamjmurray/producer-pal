@@ -236,7 +236,6 @@ describe("listener.js", () => {
       firstHeardAt: 1000,
       lastHeardAt: 1000,
       peak: -6,
-      rms: -20,
       lufs: -17.7,
       crest: 14,
       corr: 1,
@@ -403,7 +402,7 @@ describe("listener.js", () => {
         seconds: 2,
         fullSeconds: 4,
         peak: -6,
-        rms: -20,
+        lufs: -17.7,
       }),
     );
   });
@@ -436,14 +435,14 @@ describe("listener.js", () => {
     expect(read(rig, { from: 1, to: 3 }).lufs).toBe(-18.9);
   });
 
-  it("sends no loudness for silence", () => {
+  it("reads silence as the loudness of every bar", () => {
     const rig = loadListener();
 
     rig.playing(true);
     rig.setSums(oneSecond(1e-9, 1e-4));
     rig.at(4);
 
-    expect(read(rig)).not.toHaveProperty("lufs");
+    expect(read(rig).lufs).toBe(-87.7);
   });
 
   it("reads only the bars asked for, and says which of them it has", () => {
@@ -496,7 +495,7 @@ describe("listener.js", () => {
     const rig = replayBar1(oneSecond(0.0001, 0.5));
 
     expect(read(rig, { from: 1, to: 1 })).toStrictEqual(
-      expect.objectContaining({ rms: -40 }),
+      expect.objectContaining({ lufs: -37.7 }),
     );
   });
 

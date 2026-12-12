@@ -172,10 +172,9 @@ function describe(
     (band) => `${band} ${bandLevel(m, band, m.absBands)}`,
   ).join(" ");
   const flags = flagsOf(m).join(",") || "none";
-  const lufs = m.lufs == null ? "" : ` lufs ${m.lufs}`;
 
   return [
-    `${barsHeard(reading, timing)}: pk ${m.peak} rms ${m.rms}${lufs} cr ${m.crest}`,
+    `${barsHeard(reading, timing)}: pk ${m.peak} lufs ${m.lufs} cr ${m.crest}`,
     `corr ${m.corr} low ${m.lowCorr}`,
     `S/M ${sideMid}`,
     `dBFS ${dbfs}`,
@@ -198,7 +197,7 @@ function sideMidLabel(db: SideMid): string | number {
 }
 
 function flagsOf(m: AudioMetrics): string[] {
-  if (m.rms < -70) {
+  if (m.lufs < -70) {
     return ["silent"];
   }
 
@@ -226,8 +225,8 @@ function diff(a: AudioMetrics, b: AudioMetrics): string {
 
   const add = (
     label: string,
-    x: number | null | undefined,
-    y: number | null | undefined,
+    x: number | null,
+    y: number | null,
     limit = 1.5,
     [shownX, shownY] = [x, y] as [unknown, unknown],
   ): void => {
@@ -237,7 +236,6 @@ function diff(a: AudioMetrics, b: AudioMetrics): string {
   };
 
   add("peak", a.peak, b.peak, 1);
-  add("rms", a.rms, b.rms, 1);
   add("lufs", a.lufs, b.lufs, 1);
   add("crest", a.crest, b.crest);
   add("corr", a.corr, b.corr, 0.1);

@@ -71,7 +71,6 @@ export function reading(
     allBars: "1-4",
     seconds: 7.3,
     peak: -3,
-    rms: -18,
     lufs: -16,
     crest: 15,
     corr: 0.8,

@@ -29,9 +29,8 @@ export interface AudioMetrics {
   /** How long the bars last; absent from listeners built before it */
   fullSeconds?: number;
   peak: number;
-  rms: number;
-  /** Gated K-weighted loudness; absent when silent, and from older listeners */
-  lufs?: number;
+  /** K-weighted loudness, with quiet bars left out */
+  lufs: number;
   crest: number;
   corr: number;
   lowCorr: number;
@@ -146,7 +145,7 @@ export function askListener(
     allBars: answer.allBars,
     ...(answer.slot != null && { slot: answer.slot }),
     ...(answer.slots != null && { slots: answer.slots }),
-    ...(answer.rms != null && { metrics: answer as AudioMetrics }),
+    ...(answer.lufs != null && { metrics: answer as AudioMetrics }),
     ...(answer.firstHeardAt != null &&
       answer.lastHeardAt != null && {
         heardAt: [answer.firstHeardAt, answer.lastHeardAt],

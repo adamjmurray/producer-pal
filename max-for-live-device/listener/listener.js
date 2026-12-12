@@ -269,8 +269,8 @@ function read({ from, to, slot: asked }) {
   };
 }
 
-// Gated K-weighted loudness of the bars, in LUFS. No field when every bar is
-// under the absolute gate.
+// Gated K-weighted loudness of the bars, in LUFS. With every bar under the
+// absolute gate, it is the loudness of them all.
 function loudness(bars) {
   const lufs = (kept) => {
     const power = kept.reduce((sum, b) => sum + b[K_POWER], 0);
@@ -280,7 +280,7 @@ function loudness(bars) {
   };
   const audible = bars.filter((b) => lufs([b]) > ABSOLUTE_GATE_LUFS);
 
-  if (audible.length === 0) return {};
+  if (audible.length === 0) return { lufs: Math.round(lufs(bars) * 10) / 10 };
 
   const floor = lufs(audible) - RELATIVE_GATE_LU;
   const kept = audible.filter((b) => lufs([b]) > floor);
@@ -328,7 +328,6 @@ function metrics(t) {
     seconds: round(n / rate, 1),
     fullSeconds: round(t[LENGTH] / rate, 1),
     peak: round(peak),
-    rms: round(rms),
     crest: round(peak - rms),
     corr: round(corr(t[3], t[1], t[2]), 2),
     lowCorr: round(corr(t[7], t[5], t[6]), 2),

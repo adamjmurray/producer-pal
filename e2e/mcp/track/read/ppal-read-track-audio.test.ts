@@ -115,7 +115,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
     // Every measured bar by default.
     expect(await readAudio(mix)).toMatch(
-      /^bars 1-4 \([\d.]+ s\): pk \S+ rms \S+ lufs -[\d.]+ cr /,
+      /^bars 1-4 \([\d.]+ s\): pk \S+ lufs -[\d.]+ cr /,
     );
 
     // The silent half differs from the loop.
