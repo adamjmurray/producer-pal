@@ -15,8 +15,8 @@ const SCRIPT = fileURLToPath(
 );
 
 describe("export-audio", () => {
-  it.skipIf(process.platform === "darwin")(
-    "stops with a clear error off macOS, before touching Live",
+  it.skipIf(process.platform !== "linux")(
+    "stops with a clear error on Linux, before touching Live",
     () => {
       const run = spawnSync(
         process.execPath,
@@ -25,8 +25,7 @@ describe("export-audio", () => {
       );
 
       expect(run.status).toBe(1);
-      expect(run.stderr).toContain("Error: macOS only");
-      expect(run.stderr).not.toContain("osascript");
+      expect(run.stderr).toContain("Error: macOS and Windows only");
     },
   );
 

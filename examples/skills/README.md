@@ -66,9 +66,9 @@ a draggable Session clip); only the final drop is manual.
 
 - **[`ableton-export-audio`](ableton-export-audio/)** — get audio _out_ of Live:
   the Main mix, a single track, or one Session clip to an MP3 (a render always
-  spans the whole arrangement). **macOS only** — Ableton exposes no Live API for
-  rendering, so this drives the Export dialog with AppleScript and polls for the
-  file. No API key needed.
+  spans the whole arrangement). **macOS and Windows** — Ableton exposes no Live
+  API for rendering, so this drives the Export dialog (AppleScript on macOS, UI
+  Automation on Windows) and polls for the file. No API key needed.
 - **[`ableton-analyze-audio`](ableton-analyze-audio/)** — listen to any audio
   file with Google's Gemini API for feedback on timbre, mix, and arrangement.
   Needs `GEMINI_KEY` (or `GEMINI_API_KEY`); works on files from anywhere, no

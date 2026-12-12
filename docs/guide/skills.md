@@ -249,7 +249,8 @@ The `producer-pal` skill is the connection. Five more skills come with it:
   drones and textures. The agent writes the DSP for what you asked for; a shared
   library handles WAV encoding so custom algorithms are cheap to try.
 - **`ableton-export-audio`**: get audio back out of Live. Bounce the mix, a
-  single track, or one Session clip to a file. macOS only, no API key needed.
+  single track, or one Session clip to a file. macOS and Windows, no API key
+  needed.
 - **`ableton-analyze-audio`**: listen to any audio file with Google's Gemini API
   for feedback on timbre, mix, and arrangement: any platform, no Ableton
   involved, needs a `GEMINI_API_KEY`. It uses the export skill to get the file
@@ -278,10 +279,10 @@ unzip -o /tmp/ppal-skills.zip -d ~/.claude/skills/
 Same global-vs-project choice as above: unzip into a project's own skills folder
 (`.claude/skills/`) to scope them all to that project.
 
-::: warning Export needs macOS
+::: tip Platforms
 
-`ableton-export-audio` drives Live's Export dialog with AppleScript, because
-Live has no render API. `ableton-open-live-set` runs on macOS and Windows.
+`ableton-export-audio` and `ableton-open-live-set` drive Live's own UI, because
+Live has no API for rendering or opening Sets. They run on macOS and Windows.
 Everything else in the bundle (audio generation, Gemini analysis, reading `.als`
 files) runs anywhere Node does.
 

@@ -101,9 +101,9 @@ audio-to-MIDI route is Live's own
 A coding agent runs outside Live, with a real runtime and a filesystem, so the
 [companion audio skills](/guide/skills#companion-skills) cover the whole round
 trip today: synthesize audio from scratch, render a MIDI track or the entire mix
-to a file (macOS only), and analyze what comes back. That's the better home for
-it: synthesis is open-ended enough that an agent writing real code beats any DSL
-Producer Pal could teach it.
+to a file, and analyze what comes back. That's the better home for it: synthesis
+is open-ended enough that an agent writing real code beats any DSL Producer Pal
+could teach it.
 
 :::
 
