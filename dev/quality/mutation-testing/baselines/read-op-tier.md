@@ -157,3 +157,23 @@ New tests: exact messages for the list and target refusals, what already landed
 before a later property threw (scene and capture), the padding and fallback
 entries when the last step can't read the Set, focus when no scene was made,
 direct tests of the scene path resolvers and `padScenes`.
+
+## 2026-12-11 re-triage: `advanced`
+
+The plug-in host, the hosted-device guard and the object memo were added after
+July: 372 mutants, 95.43%, 17 survivors. Now **99.73%** (371 killed, 1
+survived); floor 97 holds. Test-only.
+
+New tests: the `Valid types` list, the refusal kept as the error's `cause`, and
+what `call-method goto` and `call goto` may take as args
+(`live-api-operation-validation.test.ts`); which types `changesSet` counts as
+reads (`live-api-changes-set.test.ts`); that an ordinary method call leaves the
+object reusable, and that the memo is empty at the start and before an
+operation's own path (`live-api-request-objects.test.ts`); `set` with no
+`params` at all.
+
+Equivalent:
+
+- `default: return {}` in `buildRequest` (plug-in host): the only actions that
+  reach it are `info` and `slots`, which send no fields, and `requestPluginHost`
+  defaults its `args` to `{}`, so the payload is the same.
