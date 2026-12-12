@@ -9,7 +9,7 @@ import {
   lookupMockObject,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import { PartialRecreateError, recreateClip } from "../recreate-clip.ts";
+import { PartialRecreateError, recreateClip } from "../../recreate-clip.ts";
 
 const SOURCE_PATH = livePath.track(0).takeLane(0).arrangementClip(0);
 const LANE_PATH = livePath.track(0).takeLane(0);
@@ -437,6 +437,9 @@ describe("recreateClip when a later step fails after creating", () => {
       }
 
       expect(caught).toBeInstanceOf(PartialRecreateError);
+      expect((caught as PartialRecreateError).name).toBe(
+        "PartialRecreateError",
+      );
       expect((caught as PartialRecreateError).partialClip.id).toBe(
         "later_copy",
       );

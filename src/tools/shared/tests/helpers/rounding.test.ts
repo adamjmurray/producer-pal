@@ -4,7 +4,10 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { differsAtPublishedResolution } from "#src/tools/shared/helpers/read-back-comparison.ts";
+import {
+  differsAtPublishedResolution,
+  publishedReadBack,
+} from "#src/tools/shared/helpers/read-back-comparison.ts";
 import {
   asFiniteNumber,
   round2dp,
@@ -117,5 +120,25 @@ describe("differsAtPublishedResolution", () => {
     expect(differsAtPublishedResolution(1.0035, 1.01, roundBeats, true)).toBe(
       true,
     );
+  });
+});
+
+describe("roundBeats", () => {
+  it("rounds to a thousandth of a beat", () => {
+    expect(roundBeats(1.23456)).toBe(1.235);
+    expect(roundBeats(3.0000001)).toBe(3);
+  });
+});
+
+describe("publishedReadBack", () => {
+  it("rounds a number, and passes on a label Live answered with", () => {
+    expect(publishedReadBack(-6.333000183105469, round2dp)).toBe(-6.33);
+    expect(publishedReadBack("-inf", round2dp)).toBe("-inf");
+  });
+
+  it("gives nothing for a value that is neither", () => {
+    expect(publishedReadBack(undefined, round2dp)).toBeUndefined();
+    expect(publishedReadBack(null, round2dp)).toBeUndefined();
+    expect(publishedReadBack([1], round2dp)).toBeUndefined();
   });
 });

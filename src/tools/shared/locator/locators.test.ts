@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 import { LiveAPI as MockLiveAPI } from "#src/test/mocks/mock-live-api.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import { resolveLocatorPositions } from "./song-position.ts";
@@ -81,6 +82,14 @@ describe("locators", () => {
     });
   });
 
+  describe("findLocator at the edge of the time tolerance", () => {
+    it("doesn't match a locator a full tolerance away", () => {
+      const liveSet = setupMockLocators({ id: "26", time: SAME_TIME_EPSILON });
+
+      expect(findLocator(liveSet, { timeInBeats: 0 })).toBeNull();
+    });
+  });
+
   describe("isLocatorId", () => {
     it("returns true for an all-digit id", () => {
       expect(isLocatorId("0")).toBe(true);
@@ -138,6 +147,23 @@ describe("locators", () => {
       expect(() => {
         resolveLocatorRefToBeats(liveSet, "");
       }).toThrow('no locator found with name ""');
+    });
+
+    it("matches a ref with spaces around it to the locator's name", () => {
+      const liveSet = setupMockLocators({ id: "26", name: "Verse", time: 8 });
+
+      expect(resolveLocatorRefToBeats(liveSet, " Verse ")).toBe(8);
+    });
+
+    it("words each refusal exactly, with nothing after it when there is no context", () => {
+      const liveSet = setupMockLocators({ id: "26", name: "Verse", time: 8 });
+
+      expect(() => resolveLocatorRefToBeats(liveSet, "Missing")).toThrow(
+        new Error('no locator found with name "Missing"'),
+      );
+      expect(() => resolveLocatorRefToBeats(liveSet, "99")).toThrow(
+        new Error("locator not found: 99"),
+      );
     });
 
     it("matches a name Live holds with spaces around it", () => {

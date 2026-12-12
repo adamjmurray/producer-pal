@@ -10,7 +10,7 @@ import {
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 import { resizesLikeLiveClip } from "#src/test/mocks/registry/mock-clip-resize.ts";
-import { recreateClip, recreateClipInSlot } from "../recreate-clip.ts";
+import { recreateClip, recreateClipInSlot } from "../../recreate-clip.ts";
 
 const SOURCE_PATH = livePath.track(0).arrangementClip(0);
 const LANE_PATH = livePath.track(0).takeLane(0);

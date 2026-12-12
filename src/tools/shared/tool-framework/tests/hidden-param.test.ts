@@ -38,6 +38,17 @@ describe("deprecatedParam", () => {
     });
   });
 
+  it("describes itself by its replacement, or by its guidance", () => {
+    expect(
+      deprecatedParam(z.string().optional(), { replacedBy: "toPath" })
+        .description,
+    ).toBe("deprecated: use toPath");
+    expect(
+      deprecatedParam(z.string().optional(), { guidance: "drop it" })
+        .description,
+    ).toBe("deprecated: drop it");
+  });
+
   it("leaves published params untagged", () => {
     expect(getHiddenParam(z.string())).toBeUndefined();
     expect(
@@ -122,6 +133,12 @@ describe("aliasParam", () => {
       canonical: "path",
       example: "t0/s1",
     });
+  });
+
+  it("describes itself as an alias for the canonical param", () => {
+    expect(
+      aliasParam(z.string().optional(), { canonical: "path" }).description,
+    ).toBe("alias for path");
   });
 
   it("composes with param()", () => {

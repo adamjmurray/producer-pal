@@ -127,3 +127,22 @@ and `<` vs `<=` at a boundary no input reaches. Dead code found, not removed:
   `getChildAt`'s.
 - `drum-pads-from-chains.ts`: `shownDrumChainInfo`'s option defaults and its
   repeated `includeDrumPads && includeChains` are unreachable.
+
+### `shared` (the rest): 92.59% → 96.35%
+
+144 kills, across the audio recreate path, inside-create cuts, arrangement spans
+and landing reports, locator and send matching, and the exact model-facing text
+of schema descriptions and warnings (pinned whole, as the catalog lesson above
+says). 57 checked survivors are equivalent: `gain-conversion`'s early returns
+give what the table walk gives anyway (its lowest real dB is -69.7, its last
+entry 24 dB at gain 1), and many values are never used or never differ. Dead
+code found, not removed:
+
+- `gain-conversion.ts`: the comment in the `v8 ignore` block is wrong. A gain in
+  (0, 0.00011) does land on the null-dB entry; only the both-null case is dead.
+  `dbToLiveGain`'s `-Infinity` / `< -70` return is redundant.
+- `define-tool.ts`: the excluded-enum filter can't run; the schema already
+  refuses those values.
+- `plans/covers.ts`: `touches`' slot checks are shadowed, since slot and lane
+  covers never share a field.
+- `recreate-clip.ts`: `target.room?.clearAhead` never needs the `?.`.

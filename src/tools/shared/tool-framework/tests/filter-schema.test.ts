@@ -1,5 +1,6 @@
 // Producer Pal
 // Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -398,7 +399,71 @@ describe("filterSchemaForSmallModel", () => {
   });
 });
 
+describe("filterSchemaForSmallModel - aliased enums", () => {
+  const kinds = (): Record<string, z.ZodType> => ({
+    kind: z
+      .array(aliasedEnum(["a", "b", "c"], { oldB: "b", oldC: "c" }))
+      .default([]),
+  });
+
+  it("keeps the old spellings of the values that stay", () => {
+    const filtered = filterSchemaForSmallModel(
+      kinds(),
+      [],
+      {},
+      { kind: ["c"] },
+    );
+
+    expect(filtered.kind!.parse(["oldB", "a"])).toStrictEqual(["b", "a"]);
+  });
+
+  it("refuses the old spelling of an excluded value along with it", () => {
+    const filtered = filterSchemaForSmallModel(
+      kinds(),
+      [],
+      {},
+      { kind: ["c"] },
+    );
+
+    expect(filtered.kind!.safeParse(["oldC"]).success).toBe(false);
+    expect(filtered.kind!.safeParse(["c"]).success).toBe(false);
+  });
+
+  it("drops an old spelling that is itself excluded", () => {
+    const filtered = filterSchemaForSmallModel(
+      kinds(),
+      [],
+      {},
+      { kind: ["c", "oldB"] },
+    );
+
+    expect(filtered.kind!.safeParse(["oldB"]).success).toBe(false);
+    expect(filtered.kind!.parse(["b"])).toStrictEqual(["b"]);
+  });
+});
+
 describe("unpublishEnumValues", () => {
+  it("advertises an array param's remaining values on its items, with its description", () => {
+    const schema = {
+      include: z
+        .array(z.enum(["notes", "warp"]))
+        .default([])
+        .describe("what to include"),
+    };
+
+    const published = unpublishEnumValues(schema, { include: ["warp"] });
+    const json = z.toJSONSchema(z.object(published)).properties?.include;
+
+    expect(json).toStrictEqual(
+      expect.objectContaining({
+        description: "what to include",
+        items: expect.objectContaining({ enum: ["notes"] }),
+      }),
+    );
+    expect(json).not.toHaveProperty("enum");
+    expect(published.include!.safeParse(["warp"]).success).toBe(true);
+  });
+
   it("returns the schema untouched when nothing is unpublished", () => {
     const schema = { type: z.enum(["midi", "audio"]).default("midi") };
 

@@ -18,7 +18,7 @@ import {
   scaleWrites,
 } from "#src/tools/shared/schema/scale/tests/scale-test-helpers.ts";
 import { failOnSet } from "#src/tools/shared/tests/write-conformance/write-conformance-fixtures.ts";
-import { recreateClip, recreateClipInSlot } from "../recreate-clip.ts";
+import { recreateClip, recreateClipInSlot } from "../../recreate-clip.ts";
 
 const SOURCE_PATH = livePath.track(0).arrangementClip(0);
 const TRACK_PATH = livePath.track(1);

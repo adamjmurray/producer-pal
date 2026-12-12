@@ -21,7 +21,7 @@ import {
   recreateClip,
   recreateClipInSlot,
   STEP_SEQUENCER_NO_REBUILD,
-} from "../recreate-clip.ts";
+} from "../../recreate-clip.ts";
 
 /**
  * Register a MIDI clip and a destination track and slot, so a create would land.

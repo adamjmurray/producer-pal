@@ -10,6 +10,7 @@ import {
 } from "#src/test/mocks/mock-registry.ts";
 import {
   fromLiveApiView,
+  keptTimeSignature,
   liveVersionAtLeast,
   parseTimeSignature,
   toLiveApiView,
@@ -229,5 +230,24 @@ describe("liveVersionAtLeast", () => {
     liveIs(v);
 
     expect(liveVersionAtLeast("12.4.15", { release: true })).toBe(expected);
+  });
+});
+
+describe("keptTimeSignature", () => {
+  const asked = { numerator: 4, denominator: 4 };
+
+  it("says nothing when Live kept what was asked", () => {
+    expect(keptTimeSignature(asked, 4, 4)).toBeUndefined();
+  });
+
+  it("says what Live kept when it differs", () => {
+    expect(keptTimeSignature(asked, 3, 4)).toBe("3/4");
+    expect(keptTimeSignature(asked, 4, 8)).toBe("4/8");
+  });
+
+  it("claims nothing when either half didn't come back as a number", () => {
+    expect(keptTimeSignature(asked, 3, undefined)).toBeUndefined();
+    expect(keptTimeSignature(asked, undefined, 8)).toBeUndefined();
+    expect(keptTimeSignature(asked, "3", "4")).toBeUndefined();
   });
 });
