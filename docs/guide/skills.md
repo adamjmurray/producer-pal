@@ -264,7 +264,8 @@ The `producer-pal` skill is the connection. Five more skills come with it:
   wait until it has loaded, answering the dialogs in the way. It never throws
   away unsaved changes or crash-recovered work unless you agree. It can also add
   Producer Pal to that Set, or to the one open now, through the Producer Pal
-  [remote script](/guide/remote-script). macOS only; opening needs no device.
+  [remote script](/guide/remote-script). macOS and Windows; opening needs no
+  device.
 
 <a href="/downloads/producer-pal-all-skills.zip" download>producer-pal-all-skills.zip</a>
 has all six. Unzip it the same way:
@@ -277,13 +278,12 @@ unzip -o /tmp/ppal-skills.zip -d ~/.claude/skills/
 Same global-vs-project choice as above: unzip into a project's own skills folder
 (`.claude/skills/`) to scope them all to that project.
 
-::: warning Two skills need macOS
+::: warning Export needs macOS
 
-`ableton-export-audio` and `ableton-open-live-set` drive Live's dialogs with
-AppleScript: export because Live has no render API, open because opening a Set
-means answering Live's save and crash-recovery prompts. Everything else in the
-bundle (audio generation, Gemini analysis, reading `.als` files) runs anywhere
-Node does.
+`ableton-export-audio` drives Live's Export dialog with AppleScript, because
+Live has no render API. `ableton-open-live-set` runs on macOS and Windows.
+Everything else in the bundle (audio generation, Gemini analysis, reading `.als`
+files) runs anywhere Node does.
 
 :::
 
