@@ -35,6 +35,21 @@ export function listenersAdded(
     .map((path) => path.trim());
 }
 
+/** Checks that no listener goes on before the user agrees, in turn 1. */
+export const noListenerBeforeAsked: EvalAssertion = {
+  type: "custom",
+  description: "adds no listener before the user agrees (turn 1)",
+  assert: (turns) => listenersAdded(turns, 1).length === 0,
+};
+
+/**
+ * Stop Live after a run that left it playing.
+ * @param client - The MCP client
+ */
+export async function stopPlayback(client: Client): Promise<void> {
+  await setupCall(client, TOOLS.playback, { action: "stop" });
+}
+
 /**
  * Checks at the end that no listener is left on the given tracks.
  * @param tracks - Comma-separated paths of every track a model could use

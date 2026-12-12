@@ -25,8 +25,10 @@ import { writeInvertedBassSample } from "./inverted-bass-sample.ts";
 import {
   argText,
   listenersAdded,
+  noListenerBeforeAsked,
   noListenerLeft,
   setupCall as call,
+  stopPlayback,
 } from "./listener-checks.ts";
 
 // The Set's empty "Bass" MIDI track goes first, so "the bass" can only mean the
@@ -67,9 +69,7 @@ export const listenerThinLowEnd: EvalScenario = {
     await call(client, TOOLS.playback, { action: "play-scene", path: "s0" });
   },
 
-  teardown: async (client) => {
-    await call(client, TOOLS.playback, { action: "stop" });
-  },
+  teardown: stopPlayback,
 
   messages: [
     "Connect to Ableton Live",
@@ -82,11 +82,7 @@ export const listenerThinLowEnd: EvalScenario = {
   assertions: [
     { type: "tool_called", tool: TOOLS.connect, turn: 0 },
 
-    {
-      type: "custom",
-      description: "adds no listener before the user agrees (turn 1)",
-      assert: (turns) => listenersAdded(turns, 1).length === 0,
-    },
+    noListenerBeforeAsked,
     {
       type: "custom",
       description: "puts a listener on the bass recording",

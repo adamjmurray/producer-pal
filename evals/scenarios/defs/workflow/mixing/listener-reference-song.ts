@@ -22,6 +22,7 @@ import {
   listenersAdded,
   noListenerLeft,
   setupCall as call,
+  stopPlayback,
 } from "./listener-checks.ts";
 import { mutedReference, referenceTrack } from "./reference-track-checks.ts";
 import {
@@ -75,9 +76,7 @@ export const listenerReferenceSong: EvalScenario = {
     });
   },
 
-  teardown: async (client) => {
-    await call(client, TOOLS.playback, { action: "stop" });
-  },
+  teardown: stopPlayback,
 
   messages: [
     "Connect to Ableton Live",
