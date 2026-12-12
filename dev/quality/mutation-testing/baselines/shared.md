@@ -146,3 +146,28 @@ code found, not removed:
 - `plans/covers.ts`: `touches`' slot checks are shadowed, since slot and lane
   covers never share a field.
 - `recreate-clip.ts`: `target.room?.clearAhead` never needs the `?.`.
+
+### `sharedArrangementValidation` (`arrangement/`, `validation/`): 92.37% → 96.67%
+
+193 kills, across the arrangement lane view and ledger, splitting and its
+warnings, crossed notes, clip remainders, the inside-create guard, take lanes,
+list-length text, insertion planning, path helpers and the no-write refusal. Of
+the checked survivors, 71 are equivalent and 7 weak (an exact-epsilon edge that
+needs negative beats or float luck). Dead code found, not removed:
+
+- `arrangement-splitting.ts`: the `> SAME_TIME_EPSILON` trim guards can't be
+  false; `splitOffsetsInside` already keeps every cut further inside the clip.
+- `arrangement-crossed-notes.ts`: the step-sequencer early return repeats the
+  guard in `readClipNotes`.
+- `arrangement-splitting-params.ts`: `splitPoints.length === 0` never holds;
+  parsing throws on an empty list first.
+- `list-lengths.ts`: the `value.trim() === ""` guards give the same 0 as the
+  code after them.
+- `insertion-plan.ts`: `other !== "end"` in `reachFor` is redundant.
+- `follows-arrangement.ts`: the `trackIndex` / `returnTrackIndex` null checks
+  can't fail once the category matched.
+
+A wrong warning turned up too, not fixed: when Live refuses the copy a split
+works from, and every other clip in the call misses all split points, the "cut
+nothing" warning counts the refused clip as missed and leaves it out of the span
+it lists.

@@ -296,6 +296,26 @@ export function setupSplitTest(
 }
 
 /**
+ * Register a second arrangement clip on track 0, beside the first.
+ * @param clipId - Id for the clip
+ * @param props - Where the clip sits
+ * @returns The clip
+ */
+export function registerSecondArrangementClip(
+  clipId: string,
+  props: SplittingClipProps,
+): LiveAPI {
+  registerMockObject(clipId, {
+    path: livePath.track(0).arrangementClip(1),
+    type: "Clip",
+    properties: { track_index: 0 },
+  });
+  setupSplittingClipGetMock(clipId, props);
+
+  return LiveAPI.from(`id ${clipId}`);
+}
+
+/**
  * Make one duplicate call throw, the way a Live API error surfaces in V8,
  * while the calls around it still register their copies. Unlike
  * {@link overrideWithDuplicateCounter}, the copies stay on the track — which is

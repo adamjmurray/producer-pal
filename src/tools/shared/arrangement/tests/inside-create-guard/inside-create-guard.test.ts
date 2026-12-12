@@ -4,6 +4,13 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SAME_TIME_EPSILON as EPS } from "#src/shared/config.ts";
+import {
+  beginWarningCapture,
+  changedNothing,
+  endWarningCapture,
+  recordWriteRun,
+} from "#src/shared/max/v8-warning-capture.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import { registerLiveVersion } from "#src/tools/shared/schema/scale/tests/scale-test-helpers.ts";
 import { type ArrangementLane } from "#src/tools/shared/validation/helpers/object-path-position.ts";
@@ -76,35 +83,41 @@ describe("guardInsideCreate", () => {
     });
   });
 
-  it.each(["12.4", "12.4.16", "12.4.0b3", "13.0", "13.0b1", "", "Live 12"])(
-    "reads nothing and cuts nothing on Live %j",
-    (version) => {
-      registerLiveVersion(version);
-      const { lanes, covering } = lanesAnswering(HOST);
+  it.each([
+    "12.4",
+    "12.4.16",
+    "12.4.0b3",
+    "13.0",
+    "13.0b1",
+    "",
+    "Live 12",
+    "Live 12.3.8",
+  ])("reads nothing and cuts nothing on Live %j", (version) => {
+    registerLiveVersion(version);
+    const { lanes, covering } = lanesAnswering(HOST);
 
-      const untouchable = (): never => {
-        throw new Error("read the lane object");
-      };
+    const untouchable = (): never => {
+      throw new Error("read the lane object");
+    };
 
-      // No lane given, and a lane object that throws on any read.
-      const laneApi = {
-        get type(): never {
-          return untouchable();
-        },
-        get trackIndex(): never {
-          return untouchable();
-        },
-        get takeLaneIndex(): never {
-          return untouchable();
-        },
-      } as unknown as LiveAPI;
+    // No lane given, and a lane object that throws on any read.
+    const laneApi = {
+      get type(): never {
+        return untouchable();
+      },
+      get trackIndex(): never {
+        return untouchable();
+      },
+      get takeLaneIndex(): never {
+        return untouchable();
+      },
+    } as unknown as LiveAPI;
 
-      guardInsideCreate(create(lanes, { lane: undefined, laneApi }));
+    guardInsideCreate(create(lanes, { lane: undefined, laneApi }));
 
-      expect(covering).not.toHaveBeenCalled();
-      expect(cutArrangementClipAt).not.toHaveBeenCalled();
-    },
-  );
+    expect(covering).not.toHaveBeenCalled();
+    expect(cutArrangementClipAt).not.toHaveBeenCalled();
+  });
 
   describe("on Live 12.3", () => {
     beforeEach(() => {
@@ -167,6 +180,64 @@ describe("guardInsideCreate", () => {
       expect(cutArrangementClipAt).not.toHaveBeenCalled();
     });
 
+    it("cuts only when the new clip ends more than a rounding before the clip's end", () => {
+      const { lanes } = lanesAnswering(HOST);
+
+      guardInsideCreate(create(lanes, { end: 32 - EPS }));
+
+      expect(cutArrangementClipAt).not.toHaveBeenCalled();
+
+      const again = lanesAnswering(HOST, undefined);
+
+      guardInsideCreate(create(again.lanes, { end: 32 - 2 * EPS }));
+
+      expect(cutArrangementClipAt).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ["a rounding past the clip's start", 16 + EPS, null],
+      ["a rounding short of the clip's end", 32 - EPS, null],
+      ["the clip's end", 32, null],
+    ])("leaves the lane alone when the start is %s", (_, start, end) => {
+      const { lanes } = lanesAnswering(HOST);
+
+      guardInsideCreate(create(lanes, { start, end }));
+
+      expect(cutArrangementClipAt).not.toHaveBeenCalled();
+    });
+
+    it("keeps the original failure as the cause of a failed cut", () => {
+      const { lanes } = lanesAnswering(HOST);
+      const failure = new Error("Live said no");
+
+      vi.mocked(cutArrangementClipAt).mockImplementation(() => {
+        throw failure;
+      });
+
+      expect.assertions(1);
+
+      try {
+        guardInsideCreate(create(lanes));
+      } catch (error) {
+        expect((error as Error).cause).toBe(failure);
+      }
+    });
+
+    it("counts the call as having changed the Set even when the cut failed", () => {
+      const { lanes } = lanesAnswering(HOST);
+      const capture = beginWarningCapture();
+
+      vi.mocked(cutArrangementClipAt).mockImplementation(() => {
+        throw new Error("Live said no");
+      });
+
+      expect(() => guardInsideCreate(create(lanes))).toThrow("Live said no");
+      // Whatever else the call does, it is no longer proven to change nothing.
+      recordWriteRun(true);
+      expect(changedNothing(capture)).toBe(false);
+      endWarningCapture(capture);
+    });
+
     it("reads a main lane from its track when not given one", () => {
       const { lanes } = lanesAnswering(HOST, undefined);
       const onCut = vi.fn();
@@ -187,19 +258,21 @@ describe("guardInsideCreate", () => {
       expect(onCut).toHaveBeenCalledWith("t3[5|1]");
     });
 
-    it("reads the lane from the lane object when not given one", () => {
-      const { lanes } = lanesAnswering(HOST);
+    it.each([0, 1])(
+      "reads take lane %i from the lane object when not given one",
+      (laneIndex) => {
+        const { lanes } = lanesAnswering(HOST);
+        const path = `live_set tracks 2 take_lanes ${laneIndex}`;
 
-      registerMockObject("lane-0", {
-        path: "live_set tracks 2 take_lanes 0",
-        type: "TakeLane",
-      });
-      const laneApi = LiveAPI.from("live_set tracks 2 take_lanes 0");
+        registerMockObject(`lane-${laneIndex}`, { path, type: "TakeLane" });
 
-      expect(() =>
-        guardInsideCreate(create(lanes, { lane: undefined, laneApi })),
-      ).toThrow("on a take lane (t2/l0[5|1])");
-    });
+        expect(() =>
+          guardInsideCreate(
+            create(lanes, { lane: undefined, laneApi: LiveAPI.from(path) }),
+          ),
+        ).toThrow(`on a take lane (t2/l${laneIndex}[5|1])`);
+      },
+    );
 
     it("refuses on a take lane, where nothing can be cut", () => {
       const { lanes } = lanesAnswering(HOST);
@@ -216,7 +289,8 @@ describe("guardInsideCreate", () => {
       const onCut = vi.fn();
 
       expect(() => guardInsideCreate(create(lanes, { onCut }))).toThrow(
-        "couldn't cut the clip at t2[5|1] first, and Live 12.3 crashes",
+        "couldn't cut the clip at t2[5|1] first, and Live 12.3 crashes " +
+          "placing a clip inside another",
       );
       expect(onCut).toHaveBeenCalled();
     });

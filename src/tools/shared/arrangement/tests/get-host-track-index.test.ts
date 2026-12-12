@@ -1,6 +1,6 @@
 // Producer Pal
 // Copyright (C) 2026 Adam Murray
-// AI assistance: Claude Code (Anthropic)
+// AI assistance: Claude Code (Anthropic), Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
@@ -88,8 +88,11 @@ describe("groupsHostTrack", () => {
     registerMockObject("20", { properties: { group_track: [] } });
   }
 
-  it("returns false when there is no host track", () => {
+  it("returns false when there is no host track, without looking at any track", () => {
+    const lookup = vi.spyOn(LiveAPI, "from");
+
     expect(groupsHostTrack(groupNamed("10"), null)).toBe(false);
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it("finds the host track inside a nested group", () => {

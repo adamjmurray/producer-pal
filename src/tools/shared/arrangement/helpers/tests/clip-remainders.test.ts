@@ -8,6 +8,7 @@
 // never another entry's clip or piece.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { children } from "#src/test/mocks/mock-live-api-property-helpers.ts";
 import {
@@ -191,6 +192,109 @@ describe("claimRemainders", () => {
     expect(
       from.mock.calls.filter(([id]) => String(id).startsWith("id ")),
     ).toStrictEqual([["id rest"]]);
+  });
+
+  it("hands a clip two landings span to the one that landed later, whatever order they are listed in", () => {
+    registerLane({ rest: [8, 32] });
+
+    const found = (listed: string[]): Record<string, string> => {
+      const spans: Record<string, LandedSpan> = {
+        earlier: span(0, 32, 1),
+        later: span(8, 32, 2),
+      };
+      const claimed = claimRemainders({
+        entries: listed,
+        spanOf: (entry) => spans[entry],
+        written: [],
+        taken: [],
+      });
+
+      return Object.fromEntries(
+        [...claimed].map(([entry, { clip }]) => [entry, clip.id]),
+      );
+    };
+
+    expect(found(["earlier", "later"])).toStrictEqual({ later: "rest" });
+    expect(found(["later", "earlier"])).toStrictEqual({ later: "rest" });
+  });
+
+  it("skips an entry whose landing is unknown and still serves the others", () => {
+    registerLane({ rest: [8, 32] });
+
+    const found = claimRemainders({
+      entries: ["unknown", "known"],
+      spanOf: (entry) => (entry === "known" ? span(0, 32, 1) : undefined),
+      written: [span(0, 32, 1)],
+      taken: [],
+    });
+
+    expect([...found.keys()]).toStrictEqual(["known"]);
+  });
+
+  it("reads a lane once however many entries landed on it", () => {
+    registerLane({ rest: [8, 32] });
+
+    const lanes = new LaneView();
+    const clips = vi.spyOn(lanes, "clips");
+
+    claimRemainders({
+      entries: ["a", "b", "c"],
+      spanOf: (entry) => span(0, 32, entry.charCodeAt(0)),
+      written: [],
+      taken: [],
+      lanes,
+    });
+
+    expect(clips).toHaveBeenCalledTimes(1);
+  });
+
+  it("names nothing for a clip the path grammar can't spell", () => {
+    registerLane({ rest: [8, 32] });
+    registerMockObject("rest", {
+      path: "live_set something_else",
+      properties: { start_time: 8, end_time: 32 },
+    });
+
+    expect(claimedIds({ gone: span(0, 32, 1) })).toStrictEqual({});
+  });
+
+  // Live rounds clip times, so a clip counts as inside, or as touching, within
+  // SAME_TIME_EPSILON of the span's edge and not beyond it.
+  it.each([
+    ["starts a hair before the span", [-SAME_TIME_EPSILON / 2, 12], true],
+    ["starts a full epsilon before the span", [-SAME_TIME_EPSILON, 12], false],
+    ["ends a hair after the span", [20, 32 + SAME_TIME_EPSILON / 2], true],
+    ["ends a full epsilon after the span", [20, 32 + SAME_TIME_EPSILON], false],
+  ] as const)("a clip that %s", (_name, clip, claimed) => {
+    registerLane({ rest: [clip[0], clip[1]] });
+
+    expect(claimedIds({ gone: span(0, 32, 1) })).toStrictEqual(
+      claimed ? { gone: "rest" } : {},
+    );
+  });
+
+  // A clip counts as touching a later landing only when it shares more than
+  // SAME_TIME_EPSILON with it; a hair of overlap is Live's rounding.
+  it("claims a clip that only reaches a later landing by Live's rounding", () => {
+    registerLane({ before: [8 - SAME_TIME_EPSILON, 32] });
+
+    expect(claimedIds({ gone: span(0, 32, 1) }, [span(0, 8, 2)])).toStrictEqual(
+      { gone: "before" },
+    );
+
+    registerLane({ after: [8, 28 + SAME_TIME_EPSILON] });
+
+    expect(
+      claimedIds({ gone: span(0, 32, 1) }, [span(28, 40, 2)]),
+    ).toStrictEqual({ gone: "after" });
+  });
+
+  it("names the piece that ends where it landed, not one a full epsilon short", () => {
+    registerLane({ early: [-30, -20], nearEnd: [-12, -SAME_TIME_EPSILON] });
+
+    expect(claimedIds({ gone: span(-32, 0, 1) })).toStrictEqual({
+      gone: "early",
+    });
   });
 
   it("orders landings across calls to the counter", () => {

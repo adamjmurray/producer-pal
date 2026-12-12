@@ -93,6 +93,8 @@ describe("resizeArrangementClip", () => {
     it.each([
       ["a brace that moved later", { loopStart: 6, loopEnd: 8 }],
       ["a brace that moved before it", { loopStart: 0, loopEnd: 1 }],
+      ["a brace whose start alone moved", { loopStart: 0, loopEnd: 3 }],
+      ["a brace whose end alone moved", { loopStart: 1, loopEnd: 8 }],
     ])("restores %s without crossing it", (_, moved) => {
       const { clip, state, set } = fakeArrangementClip({
         loopStart: 1,
@@ -149,6 +151,26 @@ describe("resizeArrangementClip", () => {
 
       expect(state).toStrictEqual(
         expect.objectContaining({ span: 2, unloopedEnd: 1, endMarker: 1 }),
+      );
+    });
+
+    it("counts unwarped audio's seconds from a loop start past 0", () => {
+      // The clip plays from second 1 to 3 over 4 beats: 2 beats a second, so a
+      // span of 2 beats is 1 second.
+      const { clip, state } = fakeArrangementClip({
+        looping: false,
+        warping: false,
+        startMarker: 1,
+        unloopedEnd: 3,
+        endMarker: 3,
+        span: 4,
+        beatsPerSecond: 2,
+      });
+
+      resizeArrangementClip({ clip, spanBeats: 2, isAudioClip: true });
+
+      expect(state).toStrictEqual(
+        expect.objectContaining({ span: 2, unloopedEnd: 2, endMarker: 2 }),
       );
     });
   });
