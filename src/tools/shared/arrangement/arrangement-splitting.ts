@@ -545,15 +545,17 @@ export function startSplitting(
         return;
       }
 
-      // Nothing cut and nothing skipped, so every clip is a miss — unless there
-      // were no clips at all.
-      if (ranges.size === 0) {
+      // No position landed in any clip, so every clip is a miss — unless there
+      // were no clips at all. Test usedPoints, not ranges: a clip Live refused
+      // to cut held a position but is not in ranges.
+      if (usedPoints.size === 0) {
         if (misses.length > 0) {
           warnNothingSplit(misses, mode);
         }
       } else {
-        // Something was cut, so the caller gets a result that looks like it
-        // worked. A position that landed in no clip at all has to say so itself.
+        // A position landed somewhere, and a clip cut (or refused on its own
+        // entry) reads as the call working. A position that landed in no clip
+        // at all has to say so itself.
         warnUnusedSplitPoints(splitPoints, usedPoints, mode);
       }
     },

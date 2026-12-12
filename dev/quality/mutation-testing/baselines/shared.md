@@ -167,7 +167,7 @@ needs negative beats or float luck). Dead code found, not removed:
 - `follows-arrangement.ts`: the `trackIndex` / `returnTrackIndex` null checks
   can't fail once the category matched.
 
-A wrong warning turned up too, not fixed: when Live refuses the copy a split
-works from, and every other clip in the call misses all split points, the "cut
-nothing" warning counts the refused clip as missed and leaves it out of the span
-it lists.
+A wrong warning turned up too, since fixed: when Live refused the copy a split
+works from, and every other clip in the call missed all split points, the call
+warned that no split point fell inside any clip. It now warns only about the
+positions that landed nowhere.
