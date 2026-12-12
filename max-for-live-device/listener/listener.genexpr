@@ -10,7 +10,7 @@
 // stats layout: 0 n, 1 LL, 2 RR, 3 LR, 4 peak, 5-7 low (<150 Hz) LL RR LR,
 // 8-14 mid-channel power in sub bass lmid mid pres bril air,
 // 15-20 mid/side power: lo M S, mid M S, hi M S, 21 clipped samples,
-// 22 sample rate.
+// 22 sample rate, 23 K-weighted power (L + R), for loudness in LUFS.
 
 // Filter state lives in Data, one row per biquad: a History inside a gen
 // function is shared by every call to it, so it can't hold per-filter state.
@@ -55,8 +55,32 @@ set4(i, hp, fc, co) {
 	return a + b;
 }
 
-Data co(48, 5);
-Data st(48, 4);
+// K-weighting (BS.1770) at any sample rate: row i is the high shelf, row
+// i + 1 the high-pass. Each channel needs its own rows, for its own state.
+setk(i, co) {
+	k = tan(pi * 1681.974450955533 / samplerate);
+	q = 0.7071752369554196;
+	vh = pow(10, 3.999843853973347 / 20);
+	vb = pow(vh, 0.4996667741545416);
+	a0 = 1 + k / q + k * k;
+	poke(co, (vh + vb * k / q + k * k) / a0, i, 0);
+	poke(co, 2 * (k * k - vh) / a0, i, 1);
+	poke(co, (vh - vb * k / q + k * k) / a0, i, 2);
+	poke(co, 2 * (k * k - 1) / a0, i, 3);
+	poke(co, (1 - k / q + k * k) / a0, i, 4);
+	kh = tan(pi * 38.13547087602444 / samplerate);
+	qh = 0.5003270373238773;
+	ah = 1 + kh / qh + kh * kh;
+	poke(co, 1, i + 1, 0);
+	poke(co, -2, i + 1, 1);
+	poke(co, 1, i + 1, 2);
+	poke(co, 2 * (kh * kh - 1) / ah, i + 1, 3);
+	poke(co, (1 - kh / qh + kh * kh) / ah, i + 1, 4);
+	return 0;
+}
+
+Data co(52, 5);
+Data st(52, 4);
 History inited(0);
 
 Param snap(0);
@@ -64,7 +88,7 @@ Buffer stats("ppal-listener-unbound");
 History lastsnap(0);
 History n(0), ll(0), rr(0), lr(0), pk(0), lll(0), lrr(0), llr(0);
 History e1(0), e2(0), e3(0), e4(0), e5(0), e6(0), e7(0);
-History mlo(0), slo(0), mmid(0), smid(0), mhi(0), shi(0), clip(0);
+History mlo(0), slo(0), mmid(0), smid(0), mhi(0), shi(0), clip(0), kw(0);
 
 // gen~ drops a statement whose result goes unused, pokes and all: `z` keeps
 // the coefficient setup alive by feeding `inited`.
@@ -81,6 +105,7 @@ if (inited != samplerate) {
 	z = z + set4(36, 1, 150, co) + set4(38, 0, 5000, co);
 	z = z + set4(40, 1, 150, co) + set4(42, 0, 5000, co);
 	z = z + set4(44, 1, 5000, co) + set4(46, 1, 5000, co);
+	z = z + setk(48, co) + setk(50, co);
 	inited = samplerate + z * 0;
 }
 
@@ -98,9 +123,10 @@ if (snap != lastsnap) {
 	poke(stats, smid, 18); poke(stats, mhi, 19); poke(stats, shi, 20);
 	poke(stats, clip, 21);
 	poke(stats, samplerate, 22);
+	poke(stats, kw, 23);
 	n = 0; ll = 0; rr = 0; lr = 0; pk = 0; lll = 0; lrr = 0; llr = 0;
 	e1 = 0; e2 = 0; e3 = 0; e4 = 0; e5 = 0; e6 = 0; e7 = 0;
-	mlo = 0; slo = 0; mmid = 0; smid = 0; mhi = 0; shi = 0; clip = 0;
+	mlo = 0; slo = 0; mmid = 0; smid = 0; mhi = 0; shi = 0; clip = 0; kw = 0;
 	lastsnap = snap;
 }
 
@@ -146,3 +172,7 @@ mmid = mmid + mm * mm;
 smid = smid + sm * sm;
 mhi = mhi + mh * mh;
 shi = shi + sh * sh;
+
+kl = bq(bq(l, 48, co, st), 49, co, st);
+kr = bq(bq(r, 50, co, st), 51, co, st);
+kw = kw + kl * kl + kr * kr;

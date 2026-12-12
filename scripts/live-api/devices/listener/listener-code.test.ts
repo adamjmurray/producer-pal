@@ -17,7 +17,7 @@ const code = readFileSync(
 );
 
 const DEVICE_ID = "42";
-const STATS = 23;
+const STATS = 24;
 
 interface Rig {
   /** Sends a request over the bus; returns the reply, or null for none. */
@@ -152,6 +152,8 @@ function oneSecond(power: number, peak: number): number[] {
   sums.splice(8, 7, ...Array.from({ length: 7 }, () => (power * n) / 7));
   sums.splice(15, 6, power * n, 0, power * n, 0, power * n, (power * n) / 100);
   sums[22] = 48000;
+  // K-weighting leaves a 1 kHz tone as it is: both channels' power.
+  sums[23] = 2 * power * n;
 
   return sums;
 }
@@ -235,6 +237,7 @@ describe("listener.js", () => {
       lastHeardAt: 1000,
       peak: -6,
       rms: -20,
+      lufs: -17.7,
       crest: 14,
       corr: 1,
       lowCorr: 1,
@@ -403,6 +406,44 @@ describe("listener.js", () => {
         rms: -20,
       }),
     );
+  });
+
+  // Bars 1-2 at the first power, bar 3 at the second.
+  function loudThenQuiet(quiet: number): Rig {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+    rig.at(8);
+    rig.setSums(oneSecond(quiet, 0.5));
+    rig.at(12);
+
+    return rig;
+  }
+
+  it("leaves a bar far quieter than the rest out of the loudness", () => {
+    const rig = loudThenQuiet(0.0001);
+
+    expect(read(rig, { from: 1, to: 3 }).lufs).toBe(-17.7);
+    // On its own the quiet bar is the loudness.
+    expect(read(rig, { from: 3, to: 3 }).lufs).toBe(-37.7);
+  });
+
+  it("averages in a bar within 10 LU of the rest", () => {
+    const rig = loudThenQuiet(0.0025);
+
+    expect(read(rig, { from: 1, to: 3 }).lufs).toBe(-18.9);
+  });
+
+  it("sends no loudness for silence", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(1e-9, 1e-4));
+    rig.at(4);
+
+    expect(read(rig)).not.toHaveProperty("lufs");
   });
 
   it("reads only the bars asked for, and says which of them it has", () => {

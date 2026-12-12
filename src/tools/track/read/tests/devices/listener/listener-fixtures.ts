@@ -72,6 +72,7 @@ export function reading(
     seconds: 7.3,
     peak: -3,
     rms: -18,
+    lufs: -16,
     crest: 15,
     corr: 0.8,
     lowCorr: 1,

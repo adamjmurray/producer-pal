@@ -92,8 +92,12 @@ export function compareToReference(
     return `Reference ${unheard(listener.reading)}`;
   }
 
+  const lufs =
+    mine.lufs == null || ref.lufs == null
+      ? ""
+      : `lufs ${mine.lufs} vs ${ref.lufs}, `;
   const lines = [
-    `vs reference ${reference} ${heard}: rms ${mine.rms} vs ${ref.rms}, peak ${mine.peak} vs ${ref.peak}, crest ${mine.crest} vs ${ref.crest}.`,
+    `vs reference ${reference} ${heard}: ${lufs}rms ${mine.rms} vs ${ref.rms}, peak ${mine.peak} vs ${ref.peak}, crest ${mine.crest} vs ${ref.crest}.`,
   ];
   const flagged = differingBands(mine, ref);
 

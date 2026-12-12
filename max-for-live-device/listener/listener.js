@@ -15,9 +15,15 @@ outlets = 1;
 
 const REPLY_CHANNEL = "ppal-plugin-host-res";
 // The gen~ stats buffer: see the layout in listener.genexpr.
-const STATS = 23;
+const STATS = 24;
 const PEAK = 4;
 const SAMPLE_RATE = 22;
+const K_POWER = 23;
+// Loudness gates (BS.1770), applied per bar: a bar under the absolute gate, or
+// this far under the average of the rest, is left out, so rests don't pull a
+// part's loudness down.
+const ABSOLUTE_GATE_LUFS = -70;
+const RELATIVE_GATE_LU = 10;
 // The gen~ copies its sums on the next audio block; read after that.
 const READ_DELAY_MS = 30;
 // A width band quieter than this (mean power, dB) has no width to report.
@@ -257,9 +263,29 @@ function read({ from, to, slot: asked }) {
   return {
     ...base,
     ...metrics(total),
+    ...loudness(measured.map((bar) => buckets.get(bar - 1))),
     firstHeardAt: Math.min(...times),
     lastHeardAt: Math.max(...times),
   };
+}
+
+// Gated K-weighted loudness of the bars, in LUFS. No field when every bar is
+// under the absolute gate.
+function loudness(bars) {
+  const lufs = (kept) => {
+    const power = kept.reduce((sum, b) => sum + b[K_POWER], 0);
+    const n = kept.reduce((sum, b) => sum + b[0], 0);
+
+    return power > 0 ? -0.691 + 10 * Math.log10(power / n) : -200;
+  };
+  const audible = bars.filter((b) => lufs([b]) > ABSOLUTE_GATE_LUFS);
+
+  if (audible.length === 0) return {};
+
+  const floor = lufs(audible) - RELATIVE_GATE_LU;
+  const kept = audible.filter((b) => lufs([b]) > floor);
+
+  return { lufs: Math.round(lufs(kept) * 10) / 10 };
 }
 
 // The last run of consecutive bars: one launch's worth of a clip.

@@ -69,7 +69,7 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
 
     expect(compare()).toStrictEqual([
-      "vs reference t3 bars 1-4 (7.3 s): rms -18 vs -12, peak -3 vs -3, crest 15 vs 15.",
+      "vs reference t3 bars 1-4 (7.3 s): lufs -16 vs -16, rms -18 vs -12, peak -3 vs -3, crest 15 vs 15.",
       "Bands vs reference (level-matched): no band differs by 1.5 dB or more.",
     ]);
   });

@@ -30,6 +30,8 @@ export interface AudioMetrics {
   fullSeconds?: number;
   peak: number;
   rms: number;
+  /** Gated K-weighted loudness; absent when silent, and from older listeners */
+  lufs?: number;
   crest: number;
   corr: number;
   lowCorr: number;
