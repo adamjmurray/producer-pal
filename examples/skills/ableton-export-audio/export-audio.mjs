@@ -121,6 +121,13 @@ async function main() {
     console.log(USAGE);
     return;
   }
+  // Before anything else: --session would add a temp track first.
+  if (process.platform !== "darwin") {
+    throw new Error(
+      "macOS only: this drives Live's Export dialog with AppleScript. On " +
+        "other platforms, export from Live by hand (File → Export Audio/Video).",
+    );
+  }
   const track = opt("--track", "Main"); // "Main" = full mix, or a track name
   const outDir = opt("--out"); // omit → leave the files in the temp dir
   const scene = opt("--session"); // omit → render the arrangement as it stands
