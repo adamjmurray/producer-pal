@@ -20,14 +20,22 @@ export {
   automationCcControlPitchBend,
 } from "./clip/automation/automation-cc-control.ts";
 export { automationClearOne } from "./clip/automation/automation-clear-one.ts";
+export {
+  automationDisplayValuesDeviceParam,
+  automationDisplayValuesMixer,
+} from "./clip/automation/automation-display-values.ts";
 export { automationNoRemoteScript } from "./clip/automation/automation-no-remote-script.ts";
+export { automationPerNoteBend } from "./clip/automation/automation-per-note-bend.ts";
 export { automationReadEnvelopes } from "./clip/automation/automation-read.ts";
-export { automationWriteCurve } from "./clip/automation/automation-write-curve.ts";
+export {
+  automationWriteCurve,
+  automationWriteRandomSteps,
+} from "./clip/automation/automation-write-curve.ts";
 export {
   automationWriteDeviceParam,
   automationWriteMixer,
 } from "./clip/automation/automation-write.ts";
-export { arrangementClipWorkflow } from "./clip/arrangement-clip-workflow.ts";
+export { arrangementClipWorkflow } from "./clip/arrangement/arrangement-clip-workflow.ts";
 export { arpeggioBracketIdiom } from "./clip/notation/arpeggio-bracket-idiom.ts";
 export { audioConvertToMidi } from "./clip/audio-convert.ts";
 export { audioSampleWorkflow } from "./clip/audio-sample-workflow.ts";
@@ -37,6 +45,7 @@ export {
   barBeatMeterFill,
   barBeatTriplets,
 } from "./clip/notation/bar-beat/bar-beat-absolute-durations.ts";
+export { barBeatAddLineKeepsNotes } from "./clip/notation/bar-beat/bar-beat-add-line-keeps-notes.ts";
 export { barBeatPerBarSpread } from "./clip/notation/bar-beat/bar-beat-multibar-spread.ts";
 export {
   barBeatMelodicCompoundStepping,
@@ -84,7 +93,7 @@ export { locatorDeleteByName } from "./locators/locator-delete-by-name.ts";
 export { locatorLifecycle } from "./locators/locator-lifecycle.ts";
 export { locatorNavigation } from "./locators/locator-navigation/locator-navigation.ts";
 export { liveApiEscapeHatch } from "./workflow/live-api-escape-hatch.ts";
-export { mixerLanguage } from "./workflow/mixer-language.ts";
+export { mixerLanguage } from "./workflow/mixing/mixer-language.ts";
 export { deviceAppendPaths } from "./device/device-append-paths.ts";
 export { deviceDrumKit } from "./device/device-drum-kit.ts";
 export { deviceMovePairing } from "./device/device-move-pairing.ts";
@@ -102,9 +111,17 @@ export { devicePresetSwapByName } from "./device/presets/device-preset-swap-by-n
 export { deviceLibraryPadSamples } from "./device/device-library-pad-samples.ts";
 export { drumPadForceGuard } from "./device/pads/drum-pad-force-guard.ts";
 export { deviceSoundDesign } from "./device/device-sound-design.ts";
+export { listenerLoudnessBalance } from "./workflow/mixing/listener-loudness-balance.ts";
+export { listenerReferenceSong } from "./workflow/mixing/listener-reference-song.ts";
+export { listenerThinLowEnd } from "./workflow/mixing/listener-thin-low-end.ts";
 export { createAndEditClip } from "./clip/create-and-edit-clip.ts";
 export { duplicate, duplicateLoop } from "./clip/duplicate.ts";
 export { mutedNotesHidden } from "./clip/muted-notes-hidden.ts";
+export {
+  reharmonize,
+  reharmonizeRecheck,
+  reharmonizeVague,
+} from "./clip/arrangement/reharmonize/reharmonize.ts";
 export { sceneCopyBackToBack } from "./clip/scene-copy-back-to-back.ts";
 export { durationArgGrammar } from "./clip/notation/duration-arg-grammar.ts";
 export { durationReachForQuarter } from "./clip/notation/duration-reach-for-quarter.ts";

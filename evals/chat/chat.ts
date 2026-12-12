@@ -12,6 +12,8 @@ import { type ModelMessage } from "ai";
 import { type TokenUsage } from "#webui/chat/sdk/types.ts";
 import { createMcpTools } from "./mcp.ts";
 import { createProviderModel } from "./provider.ts";
+import { type ChatResume } from "#evals/conversations/resume-conversation.ts";
+import { localContextLength } from "#evals/shared/local-context/local-context-length.ts";
 import { formatAssistantLabel } from "./shared/formatting.ts";
 import { createMessageSource } from "./shared/message-source.ts";
 import { runModelTurn } from "./shared/model-turn.ts";
@@ -31,19 +33,28 @@ interface ChatSession {
  *
  * @param initialText - Optional initial text to start the conversation
  * @param options - Chat configuration options
+ * @param resume - A saved eval conversation to continue, if any
  */
 export async function runChat(
   initialText: string,
   options: ChatOptions,
+  resume?: ChatResume,
 ): Promise<void> {
   const model = createProviderModel(options.provider, options.model);
-  const { tools, mcpClient, erroredToolCallIds } = await createMcpTools();
+  const { tools, mcpClient, erroredToolCallIds } = await createMcpTools(
+    resume?.mcpUrl,
+  );
   const providerOptions = buildProviderOptions(
     options.provider,
     options.thinking,
     options.model,
   );
 
+  const contextLength = await localContextLength(
+    options.provider,
+    options.model,
+    options.outputTokens,
+  );
   const rl = createReadline();
   const messageSource = createMessageSource(rl, options, initialText);
 
@@ -56,7 +67,15 @@ export async function runChat(
 
   console.log("Starting conversation (type 'exit', 'quit', or 'bye' to end)\n");
 
-  const session: ChatSession = { messages: [], options };
+  const session: ChatSession = {
+    messages: [...(resume?.messages ?? [])],
+    options,
+  };
+
+  if (resume != null) {
+    console.log(`Resuming ${resume.messages.length} messages`);
+  }
+
   let prevUsage: TokenUsage | undefined;
 
   try {
@@ -90,6 +109,7 @@ export async function runChat(
               : sess.options.randomness,
             maxOutputTokens: sess.options.outputTokens,
             provider: sess.options.provider,
+            contextLength,
           });
 
           prevUsage = turn.lastUsage;
@@ -101,6 +121,7 @@ export async function runChat(
           }
 
           sess.messages.push(...turn.responseMessages);
+          await resume?.save(sess.messages);
 
           return { ...turn.turnResult, stepUsages: turn.stepUsages };
         },
@@ -110,7 +131,9 @@ export async function runChat(
     const message = errorMessage(error);
 
     console.error("Error:", message);
-    process.exit(1);
+    // Not process.exit(): that would skip the finally below and the caller's
+    // config reset after a --resume.
+    process.exitCode = 1;
   } finally {
     rl.close();
     await mcpClient.close();

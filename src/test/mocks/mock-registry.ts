@@ -448,8 +448,8 @@ function effectiveInNote(chain: RegisteredMockObject): unknown {
  * Kill a registered object the way Live does.
  *
  * A fresh lookup misses it, but anything already holding it keeps the stale id
- * — only its path clears and its property reads dry up. `confirmDeleted` in
- * `tools/actions/delete/helpers/delete-object-by-type.ts` depends on that split.
+ * — only its path clears and its property reads dry up. `watchObject` in
+ * `tools/actions/delete/helpers/confirm-deleted.ts` falls back on that split.
  *
  * Exported for the fixtures whose own `call` implementations destroy something
  * — an arrangement create clears the range it writes to — since those never

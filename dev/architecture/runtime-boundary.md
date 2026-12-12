@@ -125,15 +125,15 @@ device depends on the files beside it. `GET /device-install` and
 `POST /device-install/install` serve the chat UI's Installation tab, the same
 way `/remote-script` does. The install is `installDevice` from the portal, with
 `force` needed for a newer or unorderable copy.
-`POST /device-install/plugin-host` installs only the plug-in wrapper devices,
-which a development device can do.
+`POST /device-install/plugin-host` installs only the companion devices (plug-in
+wrappers, MPE adapter), which a development device can do.
 
 The device shows a "Finish installation…" notice (in the update notice's spot,
 no `×`) when `installIncomplete` says so: the User Library has no copy of a
 frozen device or an older one, its remote script is missing or behind this
-build, or a plug-in wrapper device is missing or differs from this build (not
-counted when the copy is newer or can't be ordered: that User Library may belong
-to another build). `syncDeviceInstallNotice` is the one place that decides. The
+build, or a companion device is missing or differs from this build (not counted
+when the copy is newer or can't be ordered: that User Library may belong to
+another build). `syncDeviceInstallNotice` is the one place that decides. The
 notice also needs the global setting `warnIfInstallIncomplete` (default on, set
 from the Installation tab) and no update notice: it asks `getUpdate()`, which
 already folds in the update check setting and its dismissal. Node sends
@@ -146,12 +146,15 @@ nothing, as for the update notice itself.
 A Set keeps pointing at the file its device was loaded from, so a device from
 Downloads stays pinned there. `POST /device-install/swap` replaces it with the
 User Library copy through the remote script's `/replace-producer-pal`, the route
-the portal's update uses (`requestWithBrowserRetry`, `mayHaveSwapped`). The
-server refuses first, with a 409 and a plain reason (`device-swap-check.ts`): no
-copy, an older copy, already running from the copy, or no new-enough remote
-script. `GET /device-install` carries the same check as `swap`. It is polled
-every few seconds during a swap, so the device files (~10 MB each) are read once
-and recalled while their size, modified time and identity are unchanged
+the portal's update uses (`requestWithBrowserRetry`, `mayHaveSwapped`). Both
+send the device's own Live path and name, read fresh from V8 (`askHostDevice`;
+the portal reads it off the device's `GET /status`), so a renamed device is
+found; without them the script looks for one named Producer_Pal. The server
+refuses first, with a 409 and a plain reason (`device-swap-check.ts`): no copy,
+an older copy, already running from the copy, or no new-enough remote script.
+`GET /device-install` carries the same check as `swap`. It is polled every few
+seconds during a swap, so the device files (~10 MB each) are read once and
+recalled while their size, modified time and identity are unchanged
 (`device-file-facts.ts`); an install here drops what it wrote.
 
 Live unloads the old device inside the swap, so the server that sent the request
@@ -226,8 +229,8 @@ always matches the portal's version:
 - **The remote script** is embedded in the bundle by `embedRemoteScript()`, the
   same plugin the device bundle uses. The portal never reads `remote-script/`
   from disk.
-- **The plug-in host wrappers** (two ~240 KB `.amxd` files) are embedded as
-  base64 by `embedPluginHost()`.
+- **The companion devices** (the two plug-in host wrappers and the MPE adapter,
+  ~350-410 KB `.amxd` files) are embedded as base64 by `embedPluginHost()`.
 - **The frozen device** (`Producer_Pal.amxd`, ~10 MB) is a plain file next to
   `producer-pal-portal.js`, in the npm package and in the mcpb. It is not
   embedded: base64 in the bundle would be parsed on every start for a feature

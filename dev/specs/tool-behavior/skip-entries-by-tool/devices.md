@@ -30,6 +30,58 @@ Part of [Skip entries, tool by tool](README.md).
   `that chain is now <path> (id N)`; see
   [Tool Behavior](../skips-and-replaced-targets.md). A bare pad path is its
   note, which no move changes, so it gets no clause.
+- **update-device's `sliceToDrumRack` action runs last, through the remote
+  script.** It converts once the target's other writes are done and read back,
+  wherever it sits in `actions`. When it converts, its entry is the action alone
+  and the target's `id` is the new Drum Rack's; the path is unchanged. It is
+  `ok: false` with the reason when the Simpler isn't in slicing mode (nothing is
+  sent), the remote script isn't running or is out of date, or Live refused
+  (`not converted: …`). With no answer the entry says it _may have converted_.
+  If that leaves the target with nothing landed, the target is a skip.
+- **update-device's `copyParamsFrom` copies one device's settings onto each
+  target.** It takes an id or a path, resolved before anything is written; a
+  source that doesn't exist, or is a chain or drum pad, refuses the call
+  (`copyParamsFrom must name a device, not a chain: "t0/d0/c0"`), and so does
+  `wrapInRack` beside it. Each target then gets its settings first (the named
+  settings `params` also takes, such as `globalMode` or a Simpler's `sample`),
+  then its params, both ahead of `params`, so a param the call names wins. A
+  target's entry says
+  `copied: { params: <how many changed>, settings?: [...], skipped?: [...] }`; a
+  target that already matches is `copied: { params: 0 }`, a success. Values
+  within about six significant digits count as matching, since that is all Max
+  passes. `skipped` names each param a rack macro owns
+  (`Threshold: mapped to a macro`), each setting or param Live refused
+  (`<name>: <reason>`), and, when the two devices list different params, one
+  `N params not on both devices` for those with no partner by name. On a hosted
+  plug-in the copy goes just before the `params` request is sent, and it leaves
+  out a slot that drives a plug-in param `params` names, whether or not that
+  write lands (`Slot 001: drives Env 1 Decay, which the call names`), since a
+  slot's change reaches the plug-in after the call's own write whatever the
+  order; a slot that already matches says nothing. Sidechain routing and a
+  Simpler's pitch bend ranges are not copied. A copy that overrode arrangement
+  automation adds `copyParamsFrom: automation overridden` and the params. A
+  target is refused, with nothing written to it, when it is the source
+  (`not copied: this is the source device`), is another type
+  (`not copied: the source is Compressor, not EQ Eight`), or the source is gone
+  by its turn (`not copied: the source device is gone`). A built-in device's
+  type is its class. Every VST, AU and Max device of a kind shares one class, so
+  those must also have the same type name (not the user-editable `name`) and
+  list the same params in the same order
+  (`not copied: both are Serum, but they list different params`). Live gives Max
+  devices a generic type name, so for them the param list is what tells them
+  apart. A plug-in host wrapper (told by its numbered slot params, so one that
+  hasn't answered still counts) must also host the same plug-in with every slot
+  driving the same plug-in param
+  (`not copied: the source hosts Serum 2, not Diva`). One that doesn't answer,
+  whose slots can't be read, or that has no plug-in loaded is refused, naming
+  the side (`not copied: the target plug-in host didn't answer`). So a Max
+  device that lists `Slot NNN` params is treated as a plug-in host, and two such
+  devices that aren't hosts are refused. Two hosts of one plug-in can be refused
+  too, when one reports it by file name after a Set reload and the other by its
+  own name. The Producer Pal device itself (not a rack holding it) is refused as
+  a source or a target. On a chain or pad the arg is ignored, as any arg a chain
+  has no use for. If the refusal is all the call asked of the target, the target
+  is a skip.
 - **update-device's `pitchBendRange` and `notePitchBendRange` are `params`
   entries written through the remote script.** Only a Simpler has them (on
   another device the name is not found, as any unknown param). Each entry comes
@@ -49,6 +101,14 @@ Part of [Skip entries, tool by tool](README.md).
   to re-run. Where the sync param write is all there is (create-device, a rack's
   `pC1/d0/` shortcut) the entry says to use update-device on the Simpler's own
   path.
+- **update-device's `params` take `-inf` as the param's lowest value.** `-inf`
+  and `-inf dB` (also `-∞`, `-infinity`, a Unicode minus) on a param that shows
+  a number line go to the lowest number it shows, whether that end reads
+  `-inf dB` or a number like `-144 dB`. A unit other than dB is refused as for
+  any value, in every spelling. The entry reports the value that landed; when
+  the lowest end doesn't read `-inf`, it also says
+  `detail: "no -inf on this param; set to its lowest value"`, as a hosted
+  plug-in's entry does. On a hosted plug-in, see below.
 - **update-device's `params` on a hosted plug-in go to the plug-in.** A wrapper
   (a Max device that answers as a Producer Pal plug-in host) takes the plug-in's
   own params by name or `h<number>` id, in the units the plug-in displays; the
@@ -56,21 +116,41 @@ Part of [Skip entries, tool by tool](README.md).
   The wrapper finds the value that displays as asked, so a number or the
   plug-in's text works. A bare number is in the unit the param shows when the
   write starts (3 is 3 kHz on a param reading `2.50 kHz`, 0.8 is 0.8 s on
-  `0.50 s`); a number with a unit (`3000 Hz`, `800 ms`) is as written. Entries
-  answer as any param's do: `{ id, name }` for a bare number that displays as
-  asked, otherwise the display text as `value`, and always the text when text or
-  a number with a unit was sent. A number, bare or with a unit, that doesn't
-  show as that number also gets a `detail` (a clamp). A number with a unit is
-  compared in its unit family (`3000 Hz` on `3.00 kHz`, `800 ms` on `0.80 s`)
-  and to within half the display's last digit; one that can't be compared (an
-  unknown unit, another family, a display with no number) gets none. `ok: false`
-  says why: a Live param id (not an `h` id) is refused unsent; no such param
-  (`not found on <target>`); a name more than one param has lists the ids and
-  asks for an `id`; no value displays as asked (`not set:` plus what it does
-  show), or a number has a unit the param doesn't show (`800 ms` on a Hz param:
-  `not set: wrong unit: the param shows Hz/kHz, not ms`), and the param is left
-  as it was. Two entries reaching one param, by name and by id, write the last.
-  When the wrapper set params but didn't save the plug-in's state (a write
+  `0.50 s`); a number with a unit (`3000 Hz`, `800 ms`) is as written. Names the
+  plug-in repeats are numbered in its order ("Attack", "Attack (2)"), so every
+  name is distinct and the plain name is the first; Live's own devices still
+  refuse a name two params share. Entries answer as any param's do:
+  `{ id, name }` for a bare number that displays as asked, otherwise the display
+  text as `value`, and always the text when text or a number with a unit was
+  sent. A number, bare or with a unit, that doesn't show as that number also
+  gets a `detail` (a clamp). A number with a unit is compared in its unit family
+  (`3000 Hz` on `3.00 kHz`, `800 ms` on `0.80 s`) and to within half the
+  display's last digit; one that can't be compared (an unknown unit, another
+  family, a display with no number) gets none. `ok: false` says why: a Live
+  param id (not an `h` id) is refused unsent; no such param
+  (`not found on <target>`); a name that reaches more than one param only once
+  case is ignored lists the ids and asks for an `id`; no value displays as asked
+  (`not set:` plus what it does show), or a number has a unit the param doesn't
+  show (`800 ms` on a Hz param:
+  `not set: wrong unit: the param shows Hz/kHz, not ms`; bare numbers and note
+  fractions like `1/16` in the param's display don't count as a unit), or the
+  param shows plain numbers with no unit and the value is past them (`30%` on a
+  `0.00` to `1.00` param:
+  `not set: "30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit`;
+  within half the display's last digit still lands on the end), and the param is
+  left as it was. A value past the range of a param that shows a unit still
+  lands on the nearest end, with a `detail` when the unit's number differs.
+  `-inf` / `-inf dB` is the sample that shows it, else the lowest number the
+  param shows, if its numbers only rise or only fall (`value` is that number,
+  `detail` is `no -inf on this param; set to its lowest value`); a unit it
+  doesn't show is refused as above. A param the plug-in gives no value for isn't
+  searched or moved
+  (`not set: the plug-in gave no value for this param, so it wasn't moved`). A
+  plug-in error on one param fails only that entry, and the others still land:
+  `not set: <error>` with the param put back, or
+  `may have changed: <error>; read the device to check` when it came after the
+  param was set. Two entries reaching one param, by name and by id, write the
+  last. When the wrapper set params but didn't save the plug-in's state (a write
   before the plug-in has taken the state stored in the Set, or a save that
   failed), each param it set reports its `value` with the `detail`
   `set, but <the wrapper's reason>`: the change isn't in the Live Set, and a
@@ -89,7 +169,18 @@ Part of [Skip entries, tool by tool](README.md).
   params. A wrapper from before this write existed says to create the hosted
   plug-in again. A wrapper with no plug-in loaded takes nothing: every entry is
   `ok: false` with the device's read `detail` as the reason (see read-device
-  below). A Max device that isn't a wrapper takes `params` as any device does.
+  below). A Max device that isn't a wrapper takes `params` as any device does. A
+  write to a param that automation slots drive also moves each slot's dial, so
+  Live overrides their automation as it does a native param's (until Re-Enable
+  Automation, or a Session clip's relaunch). The entry says
+  `automation overridden — Live ignores it until Re-Enable Automation` (with
+  `value`) when a dial that had automation moved. If a dial didn't move, the
+  write still landed and the entry says
+  `Slot 001 drives this param, but its dial didn't move: any automation on it may take the value back`
+  (`Slots 001, 012 drive this param, but their dials didn't move: …` for
+  several). A param no slot drives, or whose slots have no automation, says
+  nothing. The wrapper does it all in the one `write`, so the call reads no
+  slots.
 - **read-device on a hosted plug-in marks the params a slot drives.** Params
   that one of the wrapper's automation slots drives read with
   `slot: "Slot 002"`, and, with values, `automation` (`active` or `overridden`)
@@ -104,6 +195,15 @@ Part of [Skip entries, tool by tool](README.md).
   a track is duplicated, while the wrapper is still bringing the plug-in back,
   it is `plug-in still loading; try again in a moment`. Every device listing
   carries it, and a write to such a wrapper is refused with the same words.
+- **read-device gives a hosted plug-in's `paramCount` on every read without a
+  `paramSearch`.** It is the total a params read pages through (the same count
+  create-device gives), even when the params fit on one page. With no params
+  asked for it costs one more wrapper request, so only the devices read-device
+  addresses get it (the target, or each device of a chain or pad it reads), not
+  those nested in a rack it reads or listed by other tools. A read with a
+  `paramSearch` gives it as a native device does: only when paged, as how many
+  matched. A wrapper with no plug-in loaded (or still loading), or one that
+  gives no count, leaves it out.
 - **read-device shows a pad's fader even at its defaults.** A read aimed at one
   pad (its path or id, or one of its chains by path or id) lists each drum
   chain's `gainDb` and `pan` even at 0 dB / center, so the pad's own fader is
@@ -130,7 +230,8 @@ Part of [Skip entries, tool by tool](README.md).
   `listing params 201-400 of 706; pass paramOffset: 400 for more, or narrow with paramSearch`,
   or `listing params 601-706 of 706` on the last page. An offset at or past the
   end lists nothing and says `paramOffset 800 is past the last param (706)`. A
-  read that fits on the first page says neither. Specialized pseudo-params and a
+  read that fits on the first page says neither, except a hosted plug-in's
+  `paramCount` with no `paramSearch` (above). Specialized pseudo-params and a
   Simpler's bend ranges come on the first page only. A hosted plug-in pages the
   same way.
 
@@ -139,19 +240,24 @@ Part of [Skip entries, tool by tool](README.md).
   AU, else VST2, whoever made the others. Native and hosted loads answer the
   same. Two plug-ins of the name in that best format are refused as ambiguous,
   listing each path to pass instead. A bare name that nothing matches as spelled
-  (exactly, or natively as part of a name) is matched again ignoring spaces, so
-  `Valhalla Supermassive` loads `ValhallaSupermassive` and `DrumRack` loads
-  `Drum Rack`. That second pass takes whole names only, covers every kind of
-  device on a native load (plug-ins but not their presets), and never outranks a
-  name that matched as spelled, nor a hosted VST that Live lists under the typed
-  spelling but hasn't scanned yet. It runs wherever a hosted plug-in is named,
-  so loading one into an existing wrapper answers the same. Running out of time
-  in it is the usual out-of-time error, never a not-found. Names that differ
-  only by spaces are each loaded by their own spelling; a spelling that is
-  neither is refused, listing them (natively as an ambiguous `deviceName` with
-  each path; hosted as `No plug-in named "<name>". Similar plug-ins: <names>`).
-  A path spelling is never matched this way; a hosted one's refusal still offers
-  the name as similar. A path's vendor folder names one maker when it matches
+  is matched again ignoring spaces, so `Valhalla Supermassive` loads
+  `ValhallaSupermassive` and `DrumRack` loads `Drum Rack`. That second pass
+  takes whole names only, covers every kind of device on a native load (plug-ins
+  but not their presets), and never outranks a name that matched as spelled, nor
+  a hosted VST that Live lists under the typed spelling but hasn't scanned yet.
+  It runs wherever a hosted plug-in is named, so loading one into an existing
+  wrapper answers the same. Running out of time in it is the usual out-of-time
+  error, never a not-found. Names that differ only by spaces are each loaded by
+  their own spelling; a spelling that is neither is refused, listing them
+  (natively as an ambiguous `deviceName` with each path; hosted as
+  `No plug-in named "<name>". Similar plug-ins: <names>`). A native name that is
+  only part of another device's name (`Diva` in `PPal Diva`) loads nothing: the
+  refusal is the usual not-found, then
+  `. Similar names, none loaded; pass one as deviceName:` and up to five such
+  devices as paths, shortest first, each plug-in once in its best format. The
+  match ignores case, spaces and a `.amxd`, `.adg` or `.adv` suffix. A path
+  spelling is never matched this way; a hosted one's refusal still offers the
+  name as similar. A path's vendor folder names one maker when it matches
   loosely: case aside, one is the other followed by a non-alphanumeric boundary
   (`Acme` and `Acme Audio`, `u-he` and `u-he.com`; not `Acme` and `Acmetone`). A
   name spelled `Plug-Ins/<format>/<vendor>/<name>` (VST2 has no vendor folder:
@@ -346,16 +452,24 @@ Part of [Skip entries, tool by tool](README.md).
   Rack too. A device with no known class (plug-ins, Max devices), or a file that
   can't be read, isn't checked. update-device takes any file, as it does any
   preset.
-- **A preset that holds the Producer Pal device is refused after Live loads
-  it.** The remote script looks through what `/load` or `/hotswap` loaded
-  (chains, return chains, drum pads) and deletes what holds it, by device name
-  (a renamed Producer Pal isn't caught). `/load`: 409 "nothing was loaded", so
-  create-device's entry is `{path, ok: false, detail}`. `/hotswap`: Live had
-  already replaced the device, so the script deletes the new one and the slot is
-  left empty. The swap and the delete share the call's undo step, so the 409
-  says undoing the call brings the old device back, along with the rest of the
-  call. update-device's entry names the target by `path` (the old id is gone)
-  with `preset not loaded: <why>; already changed: the device was replaced`, and
+- **A preset that holds the Producer Pal device loads without it.** The remote
+  script looks through what `/load` or `/hotswap` loaded (chains, return chains,
+  drum pads) and deletes each Producer Pal inside, by device name (a renamed
+  Producer Pal isn't caught). The rest of the preset stays, and a chain that
+  held nothing else is left empty. The target's entry is a normal one, and its
+  `detail` says
+  `Producer Pal was removed from the preset, since a Set can only have one`.
+  update-device goes on to write the rest of the target. The load and the delete
+  share the call's undo step.
+- **A preset that is the Producer Pal device, or one it can't be deleted from,
+  is refused after Live loads it**, and the script deletes the whole device.
+  `/load`: 409 "nothing was loaded", so create-device's entry is
+  `{path, ok: false, detail}`. `/hotswap`: Live had already replaced the device,
+  so the slot is left empty. The swap and the delete share the call's undo step,
+  so the 409 says undoing the call brings the old device back, along with the
+  rest of the call. update-device's entry names the target by `path` (the old id
+  is gone) with
+  `preset not loaded: <why>; already changed: the device was replaced`, and
   nothing else is written to that target. Later targets still load at their
   current path. If the delete fails, the 409 says where the device is instead
   (no undo hint: that undo would remove a Producer Pal, so it is refused). Only

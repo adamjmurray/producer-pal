@@ -37,7 +37,7 @@ const ctx = setupMcpTestContext({ once: true });
 const TRACK = "live_set tracks 1";
 const RACK_PATH = `${TRACK} devices 0`;
 const CHAIN = `${RACK_PATH} chains 0`;
-const OVERRIDDEN = "arrangement automation overridden";
+const OVERRIDDEN = "automation overridden";
 // Parameter 0 is Device On, so this is the rack's first macro: the only one
 // the rack shows.
 const MACRO_PATH = `${RACK_PATH} parameters 1`;

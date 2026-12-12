@@ -16,6 +16,7 @@ import {
   settleOpenRouterReasoningOff,
 } from "#webui/chat/sdk/provider/openrouter-reasoning";
 import { getThinkingOffType } from "#webui/chat/sdk/provider/thinking-effort";
+import { type LocalAiServer } from "#src/shared/config";
 import { type Provider } from "#webui/types/settings";
 import {
   addCacheControl,
@@ -30,15 +31,16 @@ import {
   type RewritingFetch,
 } from "#webui/chat/sdk/provider/rewriting-fetch";
 import { proxyFetchFor } from "#webui/chat/sdk/provider/local-model/local-model-proxy";
+import { localServerRoot } from "#webui/chat/sdk/provider/local-model/local-server-root";
 import { settleOllamaThinking } from "#webui/chat/sdk/provider/local-model/ollama-thinking";
-import { withDefaultUrl } from "#webui/utils/provider-url";
+import { getBaseUrl } from "#webui/utils/provider-url";
 
 /**
  * Creates an AI SDK LanguageModel instance for the given provider.
- * LM Studio, Ollama and custom OpenAI-compatible endpoints use
- * `@ai-sdk/openai-compatible`: it shows the thinking local models stream in
- * `reasoning_content` or `reasoning` (Ollama's field), which `@ai-sdk/openai`'s
- * chat model silently drops. OpenRouter uses its own SDK; Gemini uses
+ * LM Studio, Ollama, Unsloth and custom OpenAI-compatible endpoints use
+ * `@ai-sdk/openai-compatible`, which shows the `reasoning_content` or
+ * `reasoning` field local models stream as thinking (`@ai-sdk/openai`'s chat
+ * model drops both). OpenRouter uses its own SDK; Gemini uses
  * `@ai-sdk/google`; Vercel AI Gateway uses `ai`'s own.
  *
  * @param provider - Producer Pal provider identifier
@@ -82,7 +84,7 @@ export function createProviderModel(
       return createOpenAICompatible({
         name: "lmstudio",
         apiKey: apiKey || "not-needed",
-        baseURL: withDefaultUrl(baseUrl, "http://localhost:1234/v1"),
+        baseURL: localAiUrl("lmstudio", baseUrl),
         // Without includeUsage the SDK omits `stream_options.include_usage`, so
         // OpenAI-compatible servers never emit a usage chunk and token counts
         // stay undefined (show as 0 in the UI).
@@ -90,22 +92,36 @@ export function createProviderModel(
       }).chatModel(modelId);
 
     case "ollama": {
-      const ollamaUrl = withDefaultUrl(baseUrl, "http://localhost:11434/v1");
+      const ollamaUrl = localAiUrl("ollama", baseUrl);
 
       return createOpenAICompatible({
         name: "ollama",
         apiKey: apiKey || "not-needed",
         baseURL: ollamaUrl,
+        // See lmstudio note.
+        includeUsage: true,
         fetch: rewritingFetch((body) =>
-          settleOllamaThinking(body, ollamaUrl, "drop"),
+          settleOllamaThinking(body, localServerRoot(ollamaUrl), "drop"),
         ),
+      }).chatModel(modelId);
+    }
+
+    case "unsloth": {
+      const unslothUrl = localAiUrl("unsloth", baseUrl);
+
+      return createOpenAICompatible({
+        name: "unsloth",
+        apiKey,
+        baseURL: unslothUrl,
+        // Unsloth refuses the page's origin; see proxyFetchFor.
+        fetch: proxyFetchFor("unsloth", unslothUrl),
         // See lmstudio note.
         includeUsage: true,
       }).chatModel(modelId);
     }
 
     case "custom": {
-      // Unlike lmstudio/ollama, the custom provider has no default endpoint and
+      // Unlike the local providers, the custom provider has no default endpoint and
       // its baseUrl setting defaults to "". An empty baseURL makes
       // @ai-sdk/openai-compatible fail with an opaque request error, so require
       // it up front with an actionable message.
@@ -181,9 +197,9 @@ function applyAnthropicRewrites(body: AnthropicRequestBody): boolean {
 
 /**
  * The `thinking` type to inject for a request that omits it (the app's "Off"),
- * or undefined to leave it omitted: legacy enabled-thinking models (Haiku 4.5),
- * always-on models (Opus 5.5 / Fable / Mythos) and pre-3.7 models (via the
- * free-text "Other..." input) all 400 on an injected field.
+ * or undefined to leave it omitted: always-on models (Opus 5.5 / Fable / Mythos)
+ * and pre-3.7 models (via the free-text "Other..." input) both 400 on an
+ * injected field.
  * @param body - Parsed Anthropic request body
  * @returns The thinking type to inject, or undefined
  */
@@ -216,3 +232,14 @@ export const transformOpenRouterRequest: RewritingFetch = rewritingFetch(
     return settled || dropped || cached;
   },
 );
+
+/**
+ * A local AI server's `/v1` URL: the setting or the default, through the relay
+ * when the page was opened from another device (see `relayLocalAiUrl`).
+ * @param provider - A local AI server
+ * @param baseUrl - The URL setting, if any
+ * @returns The URL the SDK calls
+ */
+function localAiUrl(provider: LocalAiServer, baseUrl?: string): string {
+  return getBaseUrl(provider, baseUrl) as string;
+}

@@ -12,7 +12,9 @@ import { UPDATE_PORTAL_ADVICE, VERSION } from "#src/shared/config.ts";
 import {
   copied,
   DEVICE_PATH,
+  failure,
   LIBRARY,
+  requestAnswers,
   responseText,
 } from "../../offline/tests/offline-add-producer-pal-test-helpers.ts";
 import {
@@ -396,5 +398,77 @@ describe("update-producer-pal when the User Library holds another device", () =>
       `(${previousVersion ?? "unknown version"}) isn't the one this portal ships and isn't newer than the running one (${OLD}), so it was left alone. Nothing was changed.`,
     );
     expect(deps.request).not.toHaveBeenCalled();
+  });
+});
+
+const RENAMED = {
+  path: "live_set tracks 3 devices 0",
+  name: "Producer_Pal 2.5.0",
+};
+
+/** @returns A device that says where it is, as a renamed one would */
+function renamedDevice(): FakeDevice {
+  const device = fakeDevice(OLD, VERSION);
+
+  device.hostDevice.mockResolvedValue(RENAMED);
+
+  return device;
+}
+
+describe("update-producer-pal on a renamed device", () => {
+  it("swaps the device at the path it reports", async () => {
+    const deps = updateDeps();
+    const response = await updateCall(renamedDevice(), deps);
+
+    expect(response.isError).toBeUndefined();
+    expect(responseText(response)).toContain(`to:"${VERSION}"`);
+    expect(vi.mocked(deps.request).mock.calls[0]?.[0].body).toStrictEqual({
+      path: DEVICE_PATH,
+      device_path: RENAMED.path,
+      device_name: RENAMED.name,
+    });
+  });
+
+  it("asks where the device is after copying the file, within the update's time", async () => {
+    const device = renamedDevice();
+    const deps = updateDeps();
+
+    await updateCall(device, deps);
+
+    expect(device.hostDevice).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Number),
+    );
+    expect(device.hostDevice.mock.calls[0]?.[0]).toBeGreaterThan(0);
+    expect(
+      vi.mocked(deps.installDevice).mock.invocationCallOrder[0],
+    ).toBeLessThan(device.hostDevice.mock.invocationCallOrder[0] as number);
+  });
+
+  it("swaps by name when the device can't say where it is", async () => {
+    const deps = updateDeps();
+
+    await updateCall(fakeDevice(OLD, VERSION), deps);
+
+    expect(vi.mocked(deps.request).mock.calls[0]?.[0].body).toStrictEqual({
+      path: DEVICE_PATH,
+    });
+  });
+
+  it("says the Set is unchanged when the device has moved off the path", async () => {
+    const deps = updateDeps({
+      request: requestAnswers(
+        failure(
+          409,
+          "Producer Pal is no longer at live_set tracks 3 devices 0: the device there is 'Reverb' (it may have moved) - try again",
+        ),
+      ),
+    });
+    const response = await updateCall(renamedDevice(), deps);
+
+    expect(response.isError).toBe(true);
+    expect(responseText(response)).toContain(
+      "Live couldn't replace Producer Pal: Producer Pal is no longer at live_set tracks 3 devices 0",
+    );
+    expect(responseText(response)).toContain("The Live Set wasn't changed");
   });
 });

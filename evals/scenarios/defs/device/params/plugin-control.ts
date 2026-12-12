@@ -93,10 +93,10 @@ export const pluginSetParam: EvalScenario = {
         };
       },
       // Graded on what the user sees, so a native load that set it right fails
-      // only the check above.
-      expect: (result) => paramDisplayNumber(result, MIX) === 30,
+      // only the check above. The AU build shows Mix as a bare 0.3, never 30.
+      expect: (result) => isThirtyPercent(paramDisplayNumber(result, MIX)),
       explain: (result) =>
-        `expected ${MIX} at 30 %, got ${paramDisplayNumber(result, MIX)}`,
+        `expected ${MIX} at 30 % (or 0.3), got ${paramDisplayNumber(result, MIX)}`,
     },
   ],
 };
@@ -172,4 +172,12 @@ function pluginKinds(result: unknown): string[] {
  */
 function kindName(hosted: boolean): string {
   return hosted ? "hosted" : "native";
+}
+
+/**
+ * @param shown - The number the param displays
+ * @returns Whether it is 30 %, shown as 30 or as the bare 0.3 some builds show
+ */
+function isThirtyPercent(shown: number | undefined): boolean {
+  return shown === 30 || (shown != null && Math.abs(shown - 0.3) < 0.005);
 }

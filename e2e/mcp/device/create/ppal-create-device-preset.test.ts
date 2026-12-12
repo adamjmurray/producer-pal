@@ -13,7 +13,7 @@
  *
  * Run with: npm run e2e:mcp -- device/create/ppal-create-device-preset
  */
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   callToolAndSettle,
   createMidiTrack,
@@ -26,6 +26,7 @@ import {
 import {
   type DeviceRead,
   type Preset,
+  type StagedPreset,
   REMOTE_SCRIPT_E2E,
   packDrumKitOrSkip,
   listPresets,
@@ -33,6 +34,7 @@ import {
   presetName,
   readDevice,
   requireRemoteScript,
+  stagePpalPreset,
   vibraphoneFilesOrSkip,
   wastedSpaceTransmissionOrSkip,
 } from "../helpers/remote-script-test-helpers";
@@ -53,12 +55,19 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-create-device — presets", () => {
   const ctx = setupMcpTestContext();
   let adv: Preset;
   let adg: Preset;
+  let holdingPal: StagedPreset | undefined;
 
   beforeAll(async () => {
+    holdingPal = await stagePpalPreset();
+
     const presets = await listPresets("instrument", "Drift");
 
     adv = presetEndingIn(presets, ".adv");
     adg = presetEndingIn(presets, ".adg");
+  });
+
+  afterAll(() => {
+    holdingPal?.remove();
   });
 
   /**
@@ -496,6 +505,28 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-create-device — presets", () => {
 
     expect(isToolError(result)).toBe(true);
     expect(getToolErrorMessage(result)).toContain("for Operator");
+  });
+
+  it("creates a rack from a preset holding Producer Pal, without it", async () => {
+    const track = await createMidiTrack(ctx.client!);
+    const created = parseToolResult<{ id: string; path: string }>(
+      await create({ preset: holdingPal!.path, path: `t${track}/d+` }),
+    );
+
+    expect(created).toStrictEqual({
+      id: expect.any(String),
+      path: expect.stringMatching(new RegExp(`^t${track}/d\\d+$`)),
+      detail:
+        "Producer Pal was removed from the preset, since a Set can only have one",
+    });
+    expect(
+      JSON.stringify(
+        await callToolAndSettle(ctx.client!, "ppal-read-device", {
+          path: created.path,
+          include: ["chains", "drum-pads"],
+        }),
+      ),
+    ).not.toMatch(/Producer.Pal/i);
   });
 
   it("refuses a name no preset has", async () => {

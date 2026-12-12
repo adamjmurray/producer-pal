@@ -409,22 +409,46 @@ describe("updateDevice - written param values", () => {
     });
   });
 
-  it("reports a Windows sample reloaded with backslashes as a value", () => {
-    const { sample } = registerSimplerWithSample();
+  // Each of these reloads the sample in Live on Windows and leaves file_path as
+  // it was. Max reads a share back as `server:/share/…`.
+  const DRIVE = "C:/Samples/kick.aif";
+  const SHARE = "nas:/Audio/kick.aif";
+  const SHARE_READ = String.raw`\\nas\Audio\kick.aif`;
 
-    sample.properties.file_path = "C:/Samples/kick.aif";
+  it.each([
+    ["backslashes", DRIVE, String.raw`C:\Samples\kick.aif`],
+    ["mixed slashes", DRIVE, String.raw`C:\Samples/kick.aif`],
+    ["a '..' folder", DRIVE, String.raw`C:\Samples\x\..\kick.aif`],
+    ["a '.' folder", DRIVE, String.raw`C:\Samples\.\kick.aif`],
+    ["a doubled separator", DRIVE, String.raw`C:\Samples\\kick.aif`],
+    ["a doubled slash", DRIVE, "C:/Samples//kick.aif"],
+    ["a network share", SHARE, String.raw`\\nas\Audio\kick.aif`],
+    ["a share in slashes", SHARE, "//nas/Audio/kick.aif"],
+    ["a '..' folder on a share", SHARE, String.raw`\\nas\Audio\x\..\kick.aif`],
+  ])(
+    "reports a Windows sample reloaded with %s as a value",
+    (_label, held, value) => {
+      const { sample } = registerSimplerWithSample();
 
-    expect(
-      updateDevice({
+      sample.properties.file_path = held;
+
+      expect(
+        updateDevice({
+          id: "simpler-1",
+          params: [{ name: "sample", value }],
+        }),
+      ).toStrictEqual({
         id: "simpler-1",
-        params: [{ name: "sample", value: "C:\\Samples\\kick.aif" }],
-      }),
-    ).toStrictEqual({
-      id: "simpler-1",
-      path: "t0/d0",
-      params: [{ name: "sample", value: "C:/Samples/kick.aif" }],
-    });
-  });
+        path: "t0/d0",
+        params: [
+          {
+            name: "sample",
+            value: held === SHARE ? SHARE_READ : held,
+          },
+        ],
+      });
+    },
+  );
 
   it("still refuses a missing Windows path while another sample stays", () => {
     const { sample } = registerSimplerWithSample();
@@ -440,6 +464,25 @@ describe("updateDevice - written param values", () => {
       ),
     ).toBe(
       'no param landed — "sample": not loaded — check the path; "C:/Samples/kick.aif" is still there',
+    );
+  });
+
+  it.each([
+    ["a missing file on a share", "\\\\nas\\Audio\\missing.aif"],
+    ["a '..' at the share's root", "\\\\nas\\Audio\\..\\kick.aif"],
+    ["another share reached by '..'", "\\\\nas\\Other\\..\\Audio\\kick.aif"],
+    ["a trailing separator", "\\\\nas\\Audio\\kick.aif\\"],
+  ])("still refuses %s while a share's sample stays", (_label, value) => {
+    const { sample } = registerSimplerWithSample();
+
+    sample.properties.file_path = "nas:/Audio/kick.aif";
+
+    expect(
+      noParamLanded(() =>
+        updateDevice({ id: "simpler-1", params: [{ name: "sample", value }] }),
+      ),
+    ).toBe(
+      'no param landed — "sample": not loaded — check the path; "\\\\nas\\Audio\\kick.aif" is still there',
     );
   });
 

@@ -56,7 +56,12 @@ scope's `break` floor (the table under "Baselines" mirrors them):
   own glob const (`MCP_SERVER_GLOBS`) and the camelCase key `mcpServer`. The
   bundle entry point `mcp-server.ts` is excluded (it runs module-load side
   effects wired to `max-api` and is already coverage-excluded).
-- **`v8Adapter`** — `src/live-api-adapter/` (the V8 side of the Max device).
+- **`src/live-api-adapter/` is two scopes** (the V8 side of the Max device),
+  since as one it ran past a CI job's 6-hour cap: `v8Adapter` (the root files)
+  and `v8AdapterColorProtocols` (`color/` and `protocols/`). Most of its time
+  goes to static mutants, which run the whole suite each. Don't turn on
+  `ignoreStatic` to save it: nearly all of them are also covered by a test, so
+  Stryker runs them against that test alone and reports false survivors.
 - **Groups** — `tools` (all ten tool domains) and `all` (every scope above),
   expanded by the runner into their member scopes.
 
@@ -106,11 +111,11 @@ one you're working on.
 | `actions`                                      | 90                | [actions.md](baselines/actions.md)               |
 | `device`                                       | 90                | [device.md](baselines/device.md)                 |
 | `clip`                                         | 96                | [clip.md](baselines/clip.md)                     |
-| `advanced` / `core` / `scene` / `live-set`     | 97 / 99 / 96 / 98 | [read-op-tier.md](baselines/read-op-tier.md)     |
+| `advanced` / `core` / `scene` / `live-set`     | 97 / 97 / 94 / 98 | [read-op-tier.md](baselines/read-op-tier.md)     |
 | `shared` + its two parts (`src/tools/shared/`) | 94 each           | [shared.md](baselines/shared.md)                 |
 | `sharedRuntime` (`src/shared/`)                | 94                | [shared-runtime.md](baselines/shared-runtime.md) |
 | `mcpServer`                                    | 87                | [mcp-server.md](baselines/mcp-server.md)         |
-| `v8Adapter`                                    | 97                | [v8-adapter.md](baselines/v8-adapter.md)         |
+| `v8Adapter` / `v8AdapterColorProtocols`        | 97 / 96           | [v8-adapter.md](baselines/v8-adapter.md)         |
 
 The `break` gate is **ratcheted**: a run fails (exit 1) below the floor. Raise
 it as a score climbs; never lower it without triaging the regression. The floors

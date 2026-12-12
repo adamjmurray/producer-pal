@@ -7,8 +7,10 @@
  * @vitest-environment happy-dom
  */
 import { renderHook } from "@testing-library/preact";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSyncSmallModelMode } from "#webui/hooks/connection/use-sync-small-model-mode";
+import { saveSmallModelMode } from "#webui/hooks/settings/helpers/chat-settings-storage";
+import { openPageAt } from "#webui/test-utils/page-origin-test-helpers";
 
 /** The two values the hook syncs between. */
 type SyncProps = { serverValue: boolean; activeValue: boolean | null };
@@ -98,5 +100,51 @@ describe("useSyncSmallModelMode", () => {
     rerender({ serverValue: false, activeValue: true });
 
     expect(postToServer).toHaveBeenCalledWith(true);
+  });
+
+  describe("on a page opened from another device", () => {
+    const pageAt = openPageAt;
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      localStorage.clear();
+    });
+
+    it.each([
+      "http://192.168.1.20:3350/chat",
+      "https://abc.trycloudflare.com/chat",
+    ])("doesn't post at %s, which the device would refuse", (url) => {
+      pageAt(url);
+
+      const { postToServer, setLocal } = renderSync({
+        serverValue: false,
+        activeValue: true,
+      });
+
+      expect(postToServer).not.toHaveBeenCalled();
+      expect(setLocal).not.toHaveBeenCalled();
+    });
+
+    it("still seeds local from the device's setting", () => {
+      pageAt("http://192.168.1.20:3350/chat");
+
+      const { setLocal } = renderSync({ serverValue: true, activeValue: null });
+
+      expect(setLocal).toHaveBeenCalledWith(true);
+    });
+
+    it("keeps this browser's own value once Settings were saved here", () => {
+      pageAt("http://192.168.1.20:3350/chat");
+      saveSmallModelMode(false);
+
+      const { setLocal, rerender } = renderSync({
+        serverValue: true,
+        activeValue: null,
+      });
+
+      rerender({ serverValue: false, activeValue: null });
+
+      expect(setLocal).not.toHaveBeenCalled();
+    });
   });
 });

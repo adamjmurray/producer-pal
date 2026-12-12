@@ -58,22 +58,49 @@ export const toolDefReadTrack = defineTool("ppal-read-track", {
             "available-routings",
             "mixer",
             "color",
+            "audio",
             "*",
           ]),
         )
         .default([]),
       {
         default:
-          'session-clips, arrangement-clips = clip lists (arrangement-clips also lists take lanes). notes, timing, sample, warp = clip detail (use with clips). devices, routings, available-routings, mixer = track data. drum-map = the kit\'s actual pad pitches and names, plus drumRackPath (a pad path is <drumRackPath>/p<note>); read it before writing drums. color = track + clip color. "*" = all',
+          "session-clips, arrangement-clips = clip lists (arrangement-clips also lists take lanes). notes, timing, sample, warp = clip detail (use with clips). devices, routings, available-routings, mixer = track data. drum-map = the kit's actual pad pitches and names, plus drumRackPath (a pad path is <drumRackPath>/p<note>); read it before writing drums. color = track + clip color. audio = measurements from the track's PPal Listener device (not part of *). \"*\" = all",
         // `routings` joins `available-routings`: small mode hides all four
         // routing write params, so it could see the state, not the choices, and
         // change neither. `warp` is dropped to match read-clip.
         smallModel: {
           description:
             "session-clips, arrangement-clips = clip lists (arrangement-clips also lists take lanes). notes, timing, sample = clip detail (use with clips). devices, mixer = track data. drum-map = the kit's actual pad pitches and names, plus drumRackPath (a pad path is <drumRackPath>/p<note>); read it before writing drums. color = track + clip color",
-          excludeEnumValues: ["routings", "available-routings", "warp", "*"],
+          excludeEnumValues: [
+            "routings",
+            "available-routings",
+            "warp",
+            "audio",
+            "*",
+          ],
         },
       },
     ),
+    audioRange: param(z.coerce.string().optional(), {
+      default:
+        'with include audio: bars to measure, "1-8" or "5", or a Session clip slot "s2" (its latest run of bars). Default: every measured bar',
+      smallModel: null,
+    }),
+    audioCompare: param(z.coerce.string().optional(), {
+      default:
+        "with include audio: a second bar range or clip slot; adds its differences from audioRange",
+      smallModel: null,
+    }),
+    audioReference: param(z.coerce.string().optional(), {
+      default:
+        "with include audio: path of a reference track with a listener; compares this track to it and names the tracks behind each band that differs. For a song file: load it onto a muted audio track and read mt against it",
+      smallModel: null,
+    }),
+    audioReferenceRange: param(z.coerce.string().optional(), {
+      default:
+        "with audioReference: the reference's bars (default: audioRange)",
+      smallModel: null,
+    }),
   },
 });

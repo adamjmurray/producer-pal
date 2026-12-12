@@ -7,8 +7,10 @@
 import Max from "max-api";
 import { BUILD_SHA, VERSION } from "#src/shared/config.ts";
 import { createExpressApp } from "./create-express-app.ts";
+import { registerV8StartedRoute } from "./max-api-adapter.ts";
 import { syncDeviceInstallNotice } from "./rpc/device-install/device-install-notice.ts";
 import { registerDeviceReportRoute } from "./rpc/device-install/device-report-route.ts";
+import { registerHostDeviceRoute } from "./rpc/device-install/host-device.ts";
 import { askDeviceToReport } from "./rpc/device-install/device-source.ts";
 import { isConfigDirInert } from "./helpers/config-store/config-markdown-store.ts";
 import { registerGlobalContextNodeRoutes } from "./helpers/global-context/global-context-node-routes.ts";
@@ -20,15 +22,28 @@ import { getUpdate } from "./helpers/http/update-check.ts";
 import { registerMemoryNodeRoutes } from "./helpers/memory/memory-node-routes.ts";
 import { registerCustomSkillsNodeRoutes } from "./helpers/skills-custom/custom-skills-node-routes.ts";
 import { registerLibraryRoutes } from "./live-library/library-routes.ts";
-import { nodeLog, nodeWarn } from "./node-for-max-logger.ts";
+import {
+  nodeError,
+  nodeInfo,
+  nodeLog,
+  nodeWarn,
+} from "./node-for-max-logger.ts";
+import {
+  LINK_DOWN_ADVICE,
+  registerLinkCheckRoute,
+  startupLinkCheck,
+} from "./rpc/link-check/link-check.ts";
 import { registerRemoteScriptRoutes } from "./rpc/remote-script/remote-script-routes.ts";
 
 registerLibraryRoutes();
 registerRemoteScriptRoutes();
 registerDeviceReportRoute();
+registerHostDeviceRoute();
 registerGlobalContextNodeRoutes();
 registerMemoryNodeRoutes();
 registerCustomSkillsNodeRoutes();
+registerV8StartedRoute();
+registerLinkCheckRoute();
 
 // Cast process to access Node.js argv (max-globals.d.ts has limited process type)
 const { port } = parseServerArgs(
@@ -48,6 +63,7 @@ const devFlags = [
   ["ENABLE_WARP_MARKERS", process.env.ENABLE_WARP_MARKERS],
   ["ENABLE_REMOTE_CORS", process.env.ENABLE_REMOTE_CORS],
   ["ENABLE_OBJECT_PROBE", process.env.ENABLE_OBJECT_PROBE],
+  ["ENABLE_STALE_LIVE_API_CHECK", process.env.ENABLE_STALE_LIVE_API_CHECK],
 ].filter(([, value]) => value === "true");
 
 if (devFlags.length > 0) {
@@ -70,6 +86,9 @@ if (isConfigDirInert()) {
   );
 }
 
+// Generous: V8 can be busy loading a big Set when the server comes up.
+const STARTUP_LINK_CHECK_MS = 15_000;
+
 const appServer = createExpressApp();
 
 function announceStarted(): void {
@@ -86,6 +105,18 @@ function announceStarted(): void {
 
   // The device knows where its file is; this is how Node finds out.
   askDeviceToReport();
+
+  void startupLinkCheck(STARTUP_LINK_CHECK_MS).then((answered) => {
+    if (answered) {
+      nodeInfo("Producer Pal link check: the device answered.");
+    } else {
+      nodeError(
+        `Producer Pal link check failed: the device didn't answer the server within ${STARTUP_LINK_CHECK_MS / 1000}s. ` +
+          `Tool calls will be refused. ${LINK_DOWN_ADVICE} ` +
+          `Server pid ${process.pid}.`,
+      );
+    }
+  });
 
   // The process's only GitHub request. `GET /update` reuses this same result
   // rather than making its own — see update-check.ts.

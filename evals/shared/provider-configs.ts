@@ -11,6 +11,7 @@
  */
 
 import { type EvalProvider } from "#evals/scenarios/types.ts";
+import { isLoopbackHost } from "#src/shared/config.ts";
 
 /** Provider configuration interface */
 export interface ProviderConfig {
@@ -75,7 +76,7 @@ export const VERCEL_CONFIG: ProviderConfig = {
   defaultModel: "google/gemini-4-neon",
 };
 
-/** Local OpenAI-compatible server configuration (Ollama, LM Studio, etc.) */
+/** Local OpenAI-compatible server configuration (Ollama, LM Studio, Unsloth, etc.) */
 export const LOCAL_CONFIG: ProviderConfig = {
   apiKeyEnvVar: "LOCAL_API_KEY",
   providerName: "Local",
@@ -94,6 +95,7 @@ export const LOCAL_DEFAULT_BASE_URL = "http://localhost:11434/v1";
  * @throws Error if API key is not set and not optional
  */
 export function validateApiKey(config: ProviderConfig): string {
+  // An empty value counts as unset.
   const apiKey = process.env[config.apiKeyEnvVar];
 
   if (!apiKey) {
@@ -105,6 +107,40 @@ export function validateApiKey(config: ProviderConfig): string {
   }
 
   return apiKey;
+}
+
+/** Unsloth Studio's default port. */
+const UNSLOTH_PORT = "8888";
+
+/**
+ * The API key for a local server. `LOCAL_API_KEY` goes to any server;
+ * `UNSLOTH_LOCAL_API_KEY` only to Unsloth Studio, which refuses every request
+ * without a key, so it never reaches Ollama, LM Studio or a LAN host. Unsloth
+ * is recognized by its default address, `localhost:8888`; for one elsewhere,
+ * set `LOCAL_API_KEY`.
+ *
+ * @param baseUrl - The local server's base URL
+ * @returns The key, or "local" when none applies
+ */
+export function localApiKey(baseUrl: string): string {
+  const keys = [process.env.LOCAL_API_KEY];
+
+  if (isUnslothUrl(baseUrl)) {
+    keys.push(process.env.UNSLOTH_LOCAL_API_KEY);
+  }
+
+  // An empty value counts as unset.
+  return keys.find((key) => key != null && key !== "") ?? "local";
+}
+
+function isUnslothUrl(baseUrl: string): boolean {
+  try {
+    const { host, port } = new URL(baseUrl);
+
+    return port === UNSLOTH_PORT && isLoopbackHost(host);
+  } catch {
+    return false;
+  }
 }
 
 /** All provider configs keyed by provider id (registry order) */

@@ -3,8 +3,10 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { PRODUCER_PAL_REMOVED } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { nestedRackHintForPath } from "#src/tools/shared/device/helpers/path/nested-rack-hint.ts";
 import { type ChainMixerReport } from "./chain/chain-mixer-report.ts";
+import { type CopiedParams } from "./params/copy-device-params.ts";
 import { type ParamResult } from "#src/tools/shared/device/helpers/param-reading.ts";
 import { type ActionResult } from "#src/tools/shared/device/specialized/specialized-device-types.ts";
 import { isProducerPalDevice } from "#src/tools/shared/device/is-producer-pal-device.ts";
@@ -17,6 +19,7 @@ import { type SettledParams } from "./call/simpler-pitch-bend.ts";
 import { writtenContainer } from "./call/resolve-device-target.ts";
 import { stripReturnChainLetter } from "./strip-return-chain-letter.ts";
 import {
+  type EarlyCopy,
   type UpdateTargetOptions,
   refuseIfNoParamLanded,
   updateDeviceProperties,
@@ -44,6 +47,7 @@ interface UpdateTargetResult extends ChainMixerReport {
   created?: string;
   params?: ParamResult[];
   actions?: ActionResult[];
+  copied?: CopiedParams;
 }
 
 /** Whether a `toPath` move happened, and what it made getting there. */
@@ -67,6 +71,7 @@ export interface TargetUpdate {
  * @param presetOutcome - What loading its preset did, when the call sent one
  * @param landed - Told what has changed as it does, for a throw to say so
  * @param settled - Params already written by the caller, by entry
+ * @param early - The `copyParamsFrom` copy, when the caller already ran it
  * @returns Result with ID and any params written, and the container spelling
  *   it was named by
  * @throws Error when this kind of object can't be written to
@@ -78,6 +83,7 @@ export function updateDeviceTarget(
   presetOutcome?: PresetOutcome,
   landed?: (phrase: string) => void,
   settled?: SettledParams,
+  early?: EarlyCopy,
 ): TargetUpdate {
   const type = target.type;
 
@@ -86,7 +92,7 @@ export function updateDeviceTarget(
     throw new Error(wrongTargetTypeMessage("update", target));
   }
 
-  const notes = newTargetNotes(landed);
+  const notes = early?.notes ?? newTargetNotes(landed);
 
   notePresetOutcome(notes, presetOutcome);
 
@@ -131,12 +137,13 @@ export function updateDeviceTarget(
     return { entry: result, written };
   }
 
-  const { params, actions } = updateDeviceProperties(
+  const { params, actions, copied } = updateDeviceProperties(
     target,
     type,
     options,
     notes,
     settled,
+    early,
   );
   const result: UpdateTargetResult = {
     id: target.id,
@@ -151,6 +158,10 @@ export function updateDeviceTarget(
 
   if (actions.length > 0) {
     result.actions = actions;
+  }
+
+  if (copied != null) {
+    result.copied = copied;
   }
 
   return { entry: reportTargetNotes(result, notes, options), written };
@@ -174,11 +185,19 @@ function notePresetOutcome(
 
   if ("error" in outcome) {
     refuseTargetWork(notes, ["preset"], `preset not loaded: ${outcome.error}`);
-  } else if (outcome.replaced) {
+
+    return;
+  }
+
+  if (outcome.replaced) {
     noteTarget(
       notes,
       "the preset replaced the device with a new one (new id); any automation on the old device is gone",
     );
+  }
+
+  if (outcome.removedProducerPal === true) {
+    noteTarget(notes, PRODUCER_PAL_REMOVED);
   }
 }
 

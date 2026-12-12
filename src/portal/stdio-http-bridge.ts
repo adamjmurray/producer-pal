@@ -8,15 +8,13 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
   CallToolRequestSchema,
-  ErrorCode,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { CLIENT_TOOL_TIMEOUT_MS, VERSION } from "#src/shared/config.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
-import { formatErrorResponse } from "#src/shared/mcp-responses.ts";
 import { buildFallbackTools, type FallbackTool } from "./fallback-tools.ts";
 import { logger } from "./file-logger.ts";
-import { InFlightClients } from "./update/in-flight-clients.ts";
+import { InFlightClients } from "./update/in-flight/in-flight-clients.ts";
 import { isFullConnect } from "./update/full-connect-advice.ts";
 import {
   answerOfflineCall,
@@ -27,26 +25,19 @@ import {
 } from "./offline/offline-call.ts";
 import { type OfflineDeps, realOfflineDeps } from "./offline/offline-deps.ts";
 import { invalidUrlResponse } from "./offline/offline-responses.ts";
-import {
-  setupDeadline,
-  timeLeft,
-  withinTimeout,
-} from "./setup/setup-deadline.ts";
+import { forwardedCallFailure } from "./update/in-flight/forwarded-call-failure.ts";
+import { setupDeadline, timeLeft } from "./setup/setup-deadline.ts";
 import { forwardedSetupTimeout } from "./offline/setup-call-timeout.ts";
+import { hostDeviceFromStatus } from "./device/host-device-status.ts";
 import { type RunningDevice } from "./update/running-device.ts";
 import { answerInstallWhenDeviceOlder } from "./update/answer-install-when-device-older.ts";
 import { answerUpdateCall, isUpdateCall } from "./update/update-call.ts";
 import { hintDeadline, withUpdateHint } from "./update/update-connect-hint.ts";
+import { ConnectGate } from "./device/connect-gate.ts";
+import { CONNECT_WAITS, type ConnectWaits } from "./device/connect-waits.ts";
 import { createDeviceClient } from "./device/device-client.ts";
+import { ReplyProbe } from "./device/reply-probe.ts";
 import { type BridgeOptions, callerSmallModelMode } from "./portal-settings.ts";
-
-// Widened to number on purpose: the code read off a thrown error is an
-// unknown narrowed to number, which shares no enum type with ErrorCode, and
-// comparing the two directly is what no-unsafe-enum-comparison reports. A
-// local `as number` does not survive --fix (no-unnecessary-type-assertion
-// deletes it), so the widening lives here instead.
-const CONNECTION_CLOSED_CODE: number = ErrorCode.ConnectionClosed;
-const REQUEST_TIMEOUT_CODE: number = ErrorCode.RequestTimeout;
 
 interface CallToolRequest {
   params: {
@@ -69,22 +60,38 @@ export class StdioHttpBridge {
   // Whether a plain ppal-connect has worked here; ppal-manage's update words
   // its next step by it.
   private fullConnectSeen = false;
-  private connectionPromise: Promise<void> | null = null;
+  private connectGate: ConnectGate;
   private fallbackTools: { tools: FallbackTool[] };
   // Whether the client may be holding a cached offline fallback list. Set when
   // we serve the fallback, cleared once we've told the client to re-list.
   private servedFallbackTools = false;
   private options: BridgeOptions;
   private offlineDeps: OfflineDeps;
+  // Asked once per offline spell; reset when the device answers.
+  private replyProbe: ReplyProbe;
+  private connectWaits: ConnectWaits;
 
   constructor(
     httpUrl: string,
     options: BridgeOptions = {},
     offlineDeps: OfflineDeps = realOfflineDeps,
+    connectWaits: ConnectWaits = CONNECT_WAITS,
   ) {
     this.httpUrl = httpUrl;
     this.options = options;
     this.offlineDeps = offlineDeps;
+    this.connectGate = new ConnectGate({
+      connected: () => this.httpClient != null && this.isConnected,
+      connect: (limitMs) => this._doConnect(limitMs),
+      closeClient: async () => await this.httpClient?.close(),
+      callWaitMs: () => this._callWaitMs(),
+      backgroundMs: connectWaits.backgroundMs,
+    });
+    this.connectWaits = connectWaits;
+    this.replyProbe = new ReplyProbe(
+      (mcpUrl) => this.offlineDeps.checkReply(mcpUrl),
+      httpUrl,
+    );
     this.fallbackTools = buildFallbackTools(options);
   }
 
@@ -104,6 +111,7 @@ export class StdioHttpBridge {
         deadline,
         remoteHost: remoteHost(this.httpUrl),
         mcpUrl: this.httpUrl,
+        replyAltered: () => this.replyProbe.altered(),
       },
       this.offlineDeps,
     );
@@ -143,6 +151,16 @@ export class StdioHttpBridge {
     return this.fallbackTools.tools.some((tool) => tool.name === MANAGE_TOOL);
   }
 
+  // A kept probe result describes one outage, so it ends when the device was
+  // connected and no longer is. (Not on every call: this runs while offline too.)
+  private _markOffline(): void {
+    if (this.isConnected) {
+      this.replyProbe.reset();
+    }
+
+    this.isConnected = false;
+  }
+
   // A connect with no limit of its own gets the setup call's time left.
   private _runningDevice(deadline?: number): RunningDevice {
     return {
@@ -152,11 +170,10 @@ export class StdioHttpBridge {
       fullConnectSeen: () => this.fullConnectSeen,
       smallModelMode: () =>
         callerSmallModelMode(this.options.smallModelMode, this.httpUrl),
+      hostDevice: (limitMs) => hostDeviceFromStatus(this.httpUrl, limitMs),
       // The next connect replaces the client and handshakes again; calls still
       // on the old one finish first.
-      reset: () => {
-        this.isConnected = false;
-      },
+      reset: () => this._markOffline(),
       toolsChanged: () => this._notifyToolListChanged(true),
     };
   }
@@ -172,14 +189,6 @@ export class StdioHttpBridge {
 
   private _timeLeft(deadline?: number): number | undefined {
     return deadline == null ? undefined : timeLeft(this.offlineDeps, deadline);
-  }
-
-  private _setupBudgetRanOut(deadline: number | undefined, code: unknown) {
-    return (
-      deadline != null &&
-      typeof code === "number" &&
-      code === REQUEST_TIMEOUT_CODE
-    );
   }
 
   private _budgetSpent(deadline?: number): boolean {
@@ -201,8 +210,8 @@ export class StdioHttpBridge {
       arguments: request.params.arguments ?? {},
     };
 
-    return await this.inFlight.run(client, () =>
-      client.callTool(toolRequest, undefined, { timeout }),
+    return await this.inFlight.run(client, (signal) =>
+      client.callTool(toolRequest, undefined, { timeout, signal }),
     );
   }
 
@@ -210,7 +219,20 @@ export class StdioHttpBridge {
     return invalidUrlResponse(this.httpUrl);
   }
 
-  // Unset timeoutMs (tool calls) keeps the SDK's default.
+  // How long a call with no limit of its own waits for the connect. A device
+  // already found silent this outage gets a short look: a device that is back
+  // answers at once.
+  private _callWaitMs(): number {
+    if (this.replyProbe.heldSilent()) {
+      return this.connectWaits.silentMs;
+    }
+
+    return remoteHost(this.httpUrl) == null
+      ? this.connectWaits.localMs
+      : this.connectWaits.remoteMs;
+  }
+
+  // See ConnectGate for who waits how long. A setup call passes its own limit.
   private async _ensureHttpConnection(timeoutMs?: number): Promise<void> {
     // Reuse a live client as-is. The settings ride on every request as headers,
     // so there is no device-side state to re-assert here — a device that
@@ -220,24 +242,12 @@ export class StdioHttpBridge {
       return;
     }
 
-    // If a connection is already in flight, wait for it instead of starting
-    // a second one. Prevents duplicate Client instantiations when concurrent
-    // tools/list and tools/call requests arrive before the first connect resolves.
-    if (this.connectionPromise) {
-      // Only this caller stops waiting; the connect in flight keeps its own limit.
-      return await withinTimeout(this.connectionPromise, timeoutMs);
-    }
-
-    this.connectionPromise = this._doConnect(timeoutMs);
-
-    try {
-      await this.connectionPromise;
-    } finally {
-      this.connectionPromise = null;
-    }
+    // Concurrent tools/list and tools/call requests share one connect, so they
+    // can't create duplicate clients.
+    await this.connectGate.run(timeoutMs);
   }
 
-  private async _doConnect(timeoutMs?: number): Promise<void> {
+  private async _doConnect(timeoutMs: number): Promise<void> {
     // Calls already on the old client finish before it closes.
     if (this.httpClient) {
       const old = this.httpClient;
@@ -253,33 +263,33 @@ export class StdioHttpBridge {
       const { client, transport: httpTransport } = createDeviceClient(
         url,
         this.options,
-        this.offlineDeps.replyAltered,
+        () => this.replyProbe.altered(),
       );
 
+      this.inFlight.failOnDrop(client);
       this.httpClient = client;
 
       // The timeout bounds initialize; closing aborts the rest of the handshake,
       // whose initialized notification has no timeout of its own.
-      const timer =
-        timeoutMs == null
-          ? undefined
-          : setTimeout(() => void client.close().catch(() => {}), timeoutMs);
+      const timer = setTimeout(
+        () => void client.close().catch(() => {}),
+        timeoutMs,
+      );
 
       try {
-        await (timeoutMs == null
-          ? client.connect(httpTransport)
-          : client.connect(httpTransport, { timeout: timeoutMs }));
+        await client.connect(httpTransport, { timeout: timeoutMs });
       } finally {
         clearTimeout(timer);
       }
 
       this.isConnected = true;
+      this.replyProbe.reset();
       console.error("[Bridge] Connected to HTTP MCP server");
 
       this._notifyToolListChanged();
     } catch (error) {
       logger.error(`HTTP connection failed: ${errorMessage(error)}`);
-      this.isConnected = false;
+      this._markOffline();
 
       if (this.httpClient) {
         try {
@@ -379,8 +389,8 @@ export class StdioHttpBridge {
         await this._ensureHttpConnection();
         // httpClient is guaranteed non-null after successful _ensureHttpConnection()
         const client = this.httpClient as Client;
-        const result = await this.inFlight.run(client, () =>
-          client.listTools(),
+        const result = await this.inFlight.run(client, (signal) =>
+          client.listTools(undefined, { signal }),
         );
 
         logger.debug(`[Bridge] tools/list successful via HTTP`);
@@ -390,7 +400,7 @@ export class StdioHttpBridge {
         logger.debug(
           `[Bridge] HTTP tools/list failed, using fallback: ${errorMessage(error)}`,
         );
-        this.isConnected = false;
+        this._markOffline();
       }
 
       // Return fallback tools when HTTP is not available
@@ -464,49 +474,18 @@ export class StdioHttpBridge {
             `HTTP tool call failed for ${request.params.name}: ${errorMessage(error)}`,
           );
 
-          // Check if error has code property (Node.js/MCP errors)
-          const errorCode =
-            error && typeof error === "object" && "code" in error
-              ? error.code
-              : undefined;
+          const failure = forwardedCallFailure(error, args, deadline != null);
 
-          // A setup call's budget ran out while the device had the request
-          // (a connect that ran out is wrapped, with no code). The connection
-          // is still alive, so isConnected stays set.
-          if (this._setupBudgetRanOut(deadline, errorCode)) {
-            return forwardedSetupTimeout(args, true);
-          }
-
-          // A numeric code normally means we connected and got a structured
-          // JSON-RPC error — return it to the client. The exception is
-          // ConnectionClosed (-32000), which the SDK throws when the transport
-          // drops mid-request (Ableton quit/restarted, device unloaded): that is
-          // a connectivity failure, so fall through to reset isConnected and
-          // return the setup guidance. RequestTimeout (-32001) stays here — a
-          // timeout on a still-alive connection must not reset isConnected.
+          // A call on a client we've since replaced says nothing about the new one.
           if (
-            typeof errorCode === "number" &&
-            errorCode !== CONNECTION_CLOSED_CODE
+            failure.connectionLost &&
+            (client == null || client === this.httpClient)
           ) {
-            logger.debug(
-              `[Bridge] MCP protocol error detected (code ${errorCode}), returning the error to the client`,
-            );
-            // Extract the actual error message, removing any "MCP error {code}:" prefix
-            let errMsg = errorMessage(error);
-            // Strip redundant "MCP error {code}:" prefix if present
-            const mcpErrorPrefix = `MCP error ${errorCode}: `;
-
-            if (errMsg.startsWith(mcpErrorPrefix)) {
-              errMsg = errMsg.slice(mcpErrorPrefix.length);
-            }
-
-            return formatErrorResponse(errMsg);
+            this._markOffline();
           }
 
-          // This is a real connectivity/network error. A call on a client
-          // we've since replaced says nothing about the new one.
-          if (client == null || client === this.httpClient) {
-            this.isConnected = false;
+          if (failure.response != null) {
+            return failure.response;
           }
         }
 
@@ -552,7 +531,7 @@ export class StdioHttpBridge {
       this.mcpServer = null;
     }
 
-    this.isConnected = false;
+    this._markOffline();
     logger.info(`stdio-to-HTTP bridge stopped`);
   }
 }

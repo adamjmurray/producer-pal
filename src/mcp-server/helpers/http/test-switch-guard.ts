@@ -6,9 +6,13 @@
 import { type Request, type Response } from "express";
 import { isLoopbackHost } from "#src/shared/config.ts";
 
-// POST /config fields that fake the remote script's state. Only a client on
-// this machine may send them.
-const TEST_SWITCHES = ["remoteScriptEnabled", "remoteScriptMinVersion"];
+// POST /config test fields: faking the remote script's state, and moving user
+// content to a scratch folder. Only a client on this machine may send them.
+const TEST_SWITCHES = [
+  "remoteScriptEnabled",
+  "remoteScriptMinVersion",
+  "scratchConfig",
+];
 
 // Headers a reverse proxy or tunnel adds (ngrok, cloudflared). `x-forwarded-*`
 // is matched by prefix.

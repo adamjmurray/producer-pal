@@ -46,6 +46,7 @@ import {
   stripRedundantClipType,
 } from "./helpers/track-clips.ts";
 import { getInstrumentName } from "./helpers/instrument-name.ts";
+import { readTrackAudio } from "./helpers/track-audio.ts";
 import {
   addOptionalBooleanProperties,
   addProducerPalHostInfo,
@@ -134,15 +135,18 @@ export function readOneTrack(
 
   const { track, category, trackIndex } = resolveReadTrackTarget(args);
 
-  return readTrackGeneric({
-    track,
-    trackIndex: category === "master" ? null : trackIndex,
-    category,
-    include: args.include,
-    returnTracks: args.returnTracks,
-    notation: context.notation,
-    sessionClipCount: args.sessionClipCount,
-  });
+  return {
+    ...readTrackGeneric({
+      track,
+      trackIndex: category === "master" ? null : trackIndex,
+      category,
+      include: args.include,
+      returnTracks: args.returnTracks,
+      notation: context.notation,
+      sessionClipCount: args.sessionClipCount,
+    }),
+    ...readTrackAudio(track, args),
+  };
 }
 
 /**

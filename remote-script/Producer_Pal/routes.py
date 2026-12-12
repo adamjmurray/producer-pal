@@ -8,19 +8,23 @@
 from . import browser, hot_reload, hotswap, undo
 from .conversions import ROUTES as _CONVERSION_ROUTES
 from .device_basics import ROUTES as _DEVICE_BASICS_ROUTES
+from .device_conversions import ROUTES as _DEVICE_CONVERSION_ROUTES
 from .device_copy import ROUTES as _DEVICE_COPY_ROUTES
 from .envelopes import ROUTES as _ENVELOPE_ROUTES
 from .errors import RouteError
 from .params import parse_index
 from .preset_guard import (
-    refuse_hotswapped_producer_pal,
-    refuse_loaded_producer_pal,
+    remove_hotswapped_producer_pal,
+    remove_loaded_producer_pal,
 )
 from .producer_pal_device import (
     holds_producer_pal,
     is_producer_pal,
+    producer_pal_at,
     top_level_producer_pals,
 )
+from .generated_device import POST_ONLY as _GENERATED_DEVICE_POST_ONLY
+from .generated_device import ROUTES as _GENERATED_DEVICE_ROUTES
 from .rack_macros import ROUTES as _RACK_MACRO_ROUTES
 from .simpler_settings import ROUTES as _SIMPLER_ROUTES
 from .undo import ROUTES as _UNDO_ROUTES
@@ -133,12 +137,15 @@ def load(bridge, params):
 
     before = list(track.devices)
     try:
-        _load_onto(bridge, item, track, before, created, is_pal_item)
-        return {
+        removed = _load_onto(bridge, item, track, before, created, is_pal_item)
+        reply = {
             "loaded": {"name": item.name, "path": path, "kind": kind},
             "track": {"index": list(song.tracks).index(track), "name": track.name},
             "devices": [device.name for device in track.devices],
         }
+        if removed:
+            reply["removed_producer_pal"] = True
+        return reply
     except RouteError:
         raise
     except Exception as err:
@@ -148,6 +155,7 @@ def load(bridge, params):
 
 
 def _load_onto(bridge, item, track, before, created, is_pal_item):
+    """Load `item` onto `track`. True when Producer Pal was deleted from it."""
     song = bridge.song
     # load_item loads into whatever track is selected, so select it first.
     song.view.selected_track = track
@@ -156,9 +164,10 @@ def _load_onto(bridge, item, track, before, created, is_pal_item):
     # target device instead of adding one.
     live_browser.hotswap_target = None
     live_browser.load_item(item)
-    # Producer Pal itself loads when the Set has none; a preset holding it never.
-    if not is_pal_item:
-        refuse_loaded_producer_pal(song, track, before, created)
+    # Producer Pal itself loads when the Set has none; a preset never keeps it.
+    return not is_pal_item and remove_loaded_producer_pal(
+        song, track, before, created
+    )
 
 
 def _fail_after_creating_track(song, track, before, item_name, err):
@@ -219,7 +228,7 @@ def hotswap_device(bridge, params):
             409, "the device there is now %r, not %r" % (device.name, expected)
         )
 
-    # The check after the load deletes whatever holds Producer Pal.
+    # After the load, any Producer Pal inside the device is deleted.
     if holds_producer_pal(device):
         raise RouteError(
             409,
@@ -238,7 +247,7 @@ def hotswap_device(bridge, params):
     before_name = device.name
     try:
         after = hotswap.hotswap(bridge.app.browser, item, device, device_path, song)
-        refuse_hotswapped_producer_pal(song, device_path)
+        removed = remove_hotswapped_producer_pal(song, device_path)
     except hotswap.DevicePathError as err:
         # Live has already swapped it; only reading the slot back failed.
         raise RouteError(
@@ -266,26 +275,36 @@ def hotswap_device(bridge, params):
             % (item.name, before_name),
         )
 
-    return {
+    reply = {
         "loaded": {"name": item.name, "path": path, "kind": kind},
         "device": {"name": after.name, "replaced": replaced},
     }
+    if removed:
+        reply["removed_producer_pal"] = True
+    return reply
 
 
 def replace_producer_pal(bridge, params):
     """Swap the Set's one Producer Pal device for another build of itself.
 
-    The old device's server dies with the swap; the new one starts its own.
+    The caller passes the running device's own `device_path` and `device_name`,
+    so a renamed device is found; without them it's found by name. The old
+    device's server dies with the swap; the new one starts its own.
     """
     item, _, _ = _find_item(bridge, dict(params, type=FILE_TYPE))
     if not is_producer_pal(item.name):
         raise RouteError(409, "%r isn't the Producer Pal device" % item.name)
 
     song = bridge.song
-    found = top_level_producer_pals(song)
+    device_path = params.get("device_path")
+    if device_path:
+        target = producer_pal_at(song, device_path, params.get("device_name"))
+        found = top_level_producer_pals(song, target)
+    else:
+        found = top_level_producer_pals(song)
     if not found:
-        # The device is found by name, so say what was looked for: the caller
-        # may be talking to a renamed one right now.
+        # Found by name, so say what was looked for: the caller may be an
+        # older one, talking to a renamed device right now.
         raise RouteError(
             409,
             "no device named Producer_Pal sits directly on a track - if it was "
@@ -481,8 +500,10 @@ ROUTES = {
     **_DEVICE_BASICS_ROUTES,
     **_CONVERSION_ROUTES,
     **_SIMPLER_ROUTES,
+    **_DEVICE_CONVERSION_ROUTES,
     **_UNDO_ROUTES,
     **_GEN_UI_ROUTES,
+    **_GENERATED_DEVICE_ROUTES,
 }
 
 # Routes that change the Set. A browser can send a GET with no Origin (an
@@ -496,8 +517,12 @@ POST_ONLY = (
     "/envelope/clear",
     "/clip/convert",
     "/device/simpler/write",
+    "/device/simpler/to-drum-rack",
+    "/track/to-drum-rack",
+    "/device/drum-pad/to-track",
     "/undo/end",
     "/undo/undo",
     "/undo/redo",
     *_GEN_UI_POST_ONLY,
+    *_GENERATED_DEVICE_POST_ONLY,
 )

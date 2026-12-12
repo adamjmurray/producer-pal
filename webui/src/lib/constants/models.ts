@@ -284,12 +284,13 @@ export const DEFAULT_MODELS = {
   vercel: (VERCEL_MODELS[0] as (typeof VERCEL_MODELS)[0]).value,
   ollama: (OLLAMA_MODELS[0] as (typeof OLLAMA_MODELS)[0]).value,
   lmstudio: "",
+  unsloth: "",
   custom: "",
 } as const;
 
 /**
  * Model presets keyed by provider, used by the model selector and by voice
- * routing. `lmstudio` and `custom` are intentionally absent — they use
+ * routing. `lmstudio`, `unsloth` and `custom` are intentionally absent — they use
  * free-text model entry, so they have no presets (and thus no realtime model).
  */
 export const PROVIDER_MODELS: Partial<

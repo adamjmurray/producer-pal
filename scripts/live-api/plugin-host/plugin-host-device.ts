@@ -3,7 +3,11 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { isPanelBox, panelBoxes, panelLines } from "./plugin-host-panel.ts";
+import {
+  isPanelBox,
+  panelBoxes,
+  panelLines,
+} from "./panel/plugin-host-panel.ts";
 import {
   FLOAT_RANGE,
   type Json,
@@ -13,10 +17,10 @@ import {
 } from "./plugin-host-patch.ts";
 
 const SLOTS = 128;
-// Keep in step with NAME_WIDTH in wrapper.js
-const NAME_WIDTH = Math.max(2, String(SLOTS).length);
 const COLUMNS = 8;
+const KNOBS = 16; // keep in step with KNOBS in plugin-host-panel.ts
 const HEADER_SIZE = 32;
+const CODE_BOX = "v8.codebox";
 const SLOT_BOX = /^slot(dial|lim|prep)\d+$/;
 // Live sends a moving slot about 670 values a second (one per audio block).
 // Passing at most one per this many ms keeps the plug-in's CPU down.
@@ -30,6 +34,33 @@ const REMOVED_BOXES = new Set(["vstmirror", "slotlist"]);
 // wrapper starts its observers and its adoption timer on that, as `liveready`.
 const READY = "liveready";
 const READY_PREP = "livereadyprep";
+
+export type DeviceType = "effect" | "instrument";
+
+const TYPE_CODES: Record<DeviceType, string> = {
+  effect: "aaaa",
+  instrument: "iiii",
+};
+
+/** A page of the panel's knobs: `count` slots from slot `first` (1-based). */
+export interface KnobPage {
+  name: string;
+  first: number;
+  count: number;
+}
+
+/** Experimental: what a device generated for one plug-in bakes in. */
+export interface BakedPlugin {
+  /** The wrapper's load request for the plug-in */
+  load: Json;
+  /**
+   * One per dial: its Live param name, the plug-in param it drives, and the
+   * shorter name its panel knob shows
+   */
+  slots: { name: string; index: number; value?: number; label?: string }[];
+  /** The panel's pages; default: 16 slots each */
+  pages?: KnobPage[];
+}
 
 interface Box {
   box: Json;
@@ -53,21 +84,22 @@ interface Patcher {
  *
  * @param amxd - The device file
  * @param wrapperCode - wrapper.js source; its SLOT_COUNT is set to SLOTS
+ * @param baked - Experimental: bake in one plug-in, a dial per param
  * @returns The rebuilt device file
  */
 export function buildPluginHostDevice(
   amxd: Buffer,
   wrapperCode: string,
+  baked?: BakedPlugin,
 ): Buffer {
-  const code = setSlotCount(wrapperCode);
+  const names = baked ? baked.slots.map((s) => s.name) : slotNames(SLOTS);
+  const code = bake(setSlotCount(wrapperCode, names.length), baked);
   const json = readPatcher(amxd);
   const p = json.patcher;
-  const boxes = p.boxes.filter(
-    (b) => !isOurs(b.box.id) && !isRemoved(b.box.id),
-  );
+  const boxes = handMadeBoxes(p);
 
   for (const b of boxes) {
-    if (b.box.maxclass === "v8.codebox") {
+    if (b.box.maxclass === CODE_BOX) {
       b.box.code = code;
     }
 
@@ -83,16 +115,67 @@ export function buildPluginHostDevice(
     }
   }
 
-  p.boxes = [...boxes, ...ownedBoxes().map((box) => ({ box }))];
-  p.lines = [
-    ...p.lines.filter((l) => !touchesOurs(l) && !feedsVst(l)),
-    ...ownedLines(),
+  const initial = baked?.slots.map((s) => s.value);
+
+  // A generated device pages its knobs with a menu; the slot wrappers keep tabs.
+  const pages = baked && (baked.pages ?? slotPages(names.length));
+
+  p.boxes = [
+    ...boxes,
+    ...ownedBoxes(names, pages, initial).map((box) => ({ box })),
   ];
+  p.lines = [...handMadeLines(p), ...ownedLines(names.length, !baked)];
   p.parameters ??= { parameterbanks: {}, inherited_shortname: 1 };
 
-  const body = Buffer.from(`${JSON.stringify(json, null, 2)}\n\0`);
+  const body = Buffer.from(`${patcherText(json)}\0`);
   const header = Buffer.from(amxd.subarray(0, HEADER_SIZE));
 
+  header.writeUInt32LE(body.length, 28);
+
+  return Buffer.concat([header, body]);
+}
+
+/**
+ * Take a built device back to its template: the patch as made in Max, with the
+ * wrapper code and everything the build generates removed. Only the template is
+ * committed, so a change to wrapper.js or the generated boxes never touches it.
+ *
+ * @param amxd - A built device file
+ * @returns The template: Max patcher JSON, as text
+ */
+export function extractTemplate(amxd: Buffer): string {
+  const json = readPatcher(amxd);
+  const p = json.patcher;
+
+  p.boxes = handMadeBoxes(p);
+  p.lines = handMadeLines(p);
+
+  for (const b of p.boxes) {
+    if (b.box.maxclass === CODE_BOX) {
+      b.box.code = "";
+    }
+  }
+
+  return patcherText(json);
+}
+
+/**
+ * Wrap a template in an .amxd header, ready for {@link buildPluginHostDevice}.
+ *
+ * @param template - The template's patcher JSON
+ * @param type - The device type
+ * @returns An unbuilt device file
+ */
+export function templateDevice(template: string, type: DeviceType): Buffer {
+  const body = Buffer.from(`${template}\0`);
+  const header = Buffer.alloc(HEADER_SIZE);
+
+  header.write("ampf", 0, "latin1");
+  header.writeUInt32LE(4, 4);
+  header.write(TYPE_CODES[type], 8, "latin1");
+  header.write("meta", 12, "latin1");
+  header.writeUInt32LE(4, 16);
+  header.write("ptch", 24, "latin1");
   header.writeUInt32LE(body.length, 28);
 
   return Buffer.concat([header, body]);
@@ -106,7 +189,7 @@ export function buildPluginHostDevice(
  */
 export function extractWrapperCode(amxd: Buffer): string {
   const box = readPatcher(amxd).patcher.boxes.find(
-    (b) => b.box.maxclass === "v8.codebox",
+    (b) => b.box.maxclass === CODE_BOX,
   );
 
   if (typeof box?.box.code !== "string") {
@@ -131,14 +214,72 @@ function readPatcher(amxd: Buffer): Patcher {
   ) as Patcher;
 }
 
-function setSlotCount(code: string): string {
+function patcherText(json: Patcher): string {
+  return `${JSON.stringify(json, null, 2)}\n`;
+}
+
+function handMadeBoxes(p: Patcher["patcher"]): Box[] {
+  return p.boxes.filter((b) => !isOurs(b.box.id) && !isRemoved(b.box.id));
+}
+
+function handMadeLines(p: Patcher["patcher"]): Patchline[] {
+  return p.lines.filter((l) => !touchesOurs(l) && !feedsVst(l));
+}
+
+function setSlotCount(code: string, count: number): string {
   const pattern = /const SLOT_COUNT = \d+;/g;
 
   if (code.match(pattern)?.length !== 1) {
     throw new Error("wrapper.js needs one 'const SLOT_COUNT = <n>;' line");
   }
 
-  return code.replaceAll(pattern, `const SLOT_COUNT = ${SLOTS};`);
+  return code.replaceAll(pattern, `const SLOT_COUNT = ${count};`);
+}
+
+function bake(code: string, baked?: BakedPlugin): string {
+  if (!baked) {
+    return code;
+  }
+
+  const line = "const BAKED = null;";
+
+  if (code.split(line).length !== 2) {
+    throw new Error(`wrapper.js needs one '${line}' line`);
+  }
+
+  const slots = Object.fromEntries(
+    baked.slots.map((s, i) => [
+      String(i + 1),
+      { index: s.index, name: s.name, label: s.label },
+    ]),
+  );
+  const { load, pages } = baked;
+
+  // A replacer function: a string would read `$&` and `$$` in names.
+  return code.replace(
+    line,
+    () => `const BAKED = ${JSON.stringify({ load, slots, pages })};`,
+  );
+}
+
+// Keep in step with slotPages in wrapper.js
+function slotPages(count: number): KnobPage[] {
+  return Array.from({ length: Math.ceil(count / KNOBS) }, (_, p) => {
+    const first = p * KNOBS + 1;
+    const last = Math.min(count, first + KNOBS - 1);
+
+    return { name: `Slots ${first}–${last}`, first, count: last - first + 1 };
+  });
+}
+
+// Keep in step with dialName in wrapper.js
+function slotNames(count: number): string[] {
+  const width = Math.max(2, String(count).length);
+
+  return Array.from(
+    { length: count },
+    (_, i) => `Slot ${String(i + 1).padStart(width, "0")}`,
+  );
 }
 
 // Includes dials and prepends left by a build with more slots.
@@ -168,22 +309,30 @@ function feedsVst(line: Patchline): boolean {
   return line.patchline.source[0] === "vststate";
 }
 
-function ownedBoxes(): Json[] {
-  const slots = Array.from({ length: SLOTS }, (_, i) => i + 1);
+function ownedBoxes(
+  names: string[],
+  pages: KnobPage[] | undefined,
+  initial?: (number | undefined)[],
+): Json[] {
+  const slots = names.map((_, i) => i + 1);
 
   return [
-    ...slots.map(dial),
+    ...slots.map((n) => dial(n, names[n - 1] as string, initial?.[n - 1])),
     ...slots.map(speedlim),
     ...slots.map(prepend),
     slotRoute(),
     vstslots(),
     ...readyBoxes(),
-    ...panelBoxes(SLOTS, NAME_WIDTH),
+    ...panelBoxes(
+      names.length,
+      Math.max(2, String(names.length).length),
+      pages?.map((page) => page.name),
+    ),
   ];
 }
 
-function ownedLines(): Patchline[] {
-  const slotCords = Array.from({ length: SLOTS }, (_, i) => [
+function ownedLines(count: number, mapping: boolean): Patchline[] {
+  const slotCords = Array.from({ length: count }, (_, i) => [
     patchCord(`slotdial${i + 1}`, `slotlim${i + 1}`),
     patchCord(`slotlim${i + 1}`, `slotprep${i + 1}`),
     patchCord(`slotprep${i + 1}`, SLOT_ROUTE),
@@ -194,13 +343,12 @@ function ownedLines(): Patchline[] {
     patchCord(SLOT_ROUTE, "vst", 1),
     patchCord(READY, READY_PREP),
     patchCord(READY_PREP, "code"),
-    ...panelLines(),
+    ...panelLines(mapping),
   ];
 }
 
 // Names are zero-padded so Live sorts them.
-function dial(n: number): Json {
-  const name = `Slot ${String(n).padStart(NAME_WIDTH, "0")}`;
+function dial(n: number, name: string, initial?: number): Json {
   const { col, row } = grid(n);
 
   return {
@@ -217,6 +365,9 @@ function dial(n: number): Json {
         parameter_longname: name,
         parameter_shortname: name,
         ...FLOAT_RANGE,
+        ...(initial == null
+          ? {}
+          : { parameter_initial_enable: 1, parameter_initial: [initial] }),
       },
     },
   };

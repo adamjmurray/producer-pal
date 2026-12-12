@@ -24,10 +24,47 @@ describe("audioClipParams", () => {
     expect(() => pitchShift!.parse(49)).toThrow(/expected number to be <=48/);
   });
 
+  it("accepts values across the range and refuses ones below it", () => {
+    const { gainDb, pitchShift } = audioClipParams();
+
+    expect(gainDb!.parse(0)).toBe(0);
+    expect(() => gainDb!.parse(-71)).toThrow(/expected number to be >=-70/);
+    expect(pitchShift!.parse(0.5)).toBe(0.5);
+    expect(() => pitchShift!.parse(-49)).toThrow(/expected number to be >=-48/);
+  });
+
+  it("describes each param for the model", () => {
+    const params = audioClipParams();
+
+    expect(
+      Object.fromEntries(
+        Object.entries(params).map(([name, schema]) => [
+          name,
+          schema.description,
+        ]),
+      ),
+    ).toStrictEqual({
+      gainDb: "audio clip gain in decibels, 0 = unity (ignored for MIDI)",
+      pitchShift:
+        "audio clip pitch shift in semitones, supports decimals (ignored for MIDI)",
+      warpMode: "audio clip warp mode (ignored for MIDI)",
+    });
+  });
+
   it("accepts only Live's warp modes", () => {
     const { warpMode } = audioClipParams();
 
-    expect(warpMode!.parse("repitch")).toBe("repitch");
+    for (const mode of [
+      "beats",
+      "tones",
+      "texture",
+      "repitch",
+      "complex",
+      "pro",
+    ]) {
+      expect(warpMode!.parse(mode)).toBe(mode);
+    }
+
     expect(() => warpMode!.parse("bounce")).toThrow(/Invalid option/);
   });
 });

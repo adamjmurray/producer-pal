@@ -25,6 +25,23 @@ vi.mock(import("#webui/components/settings/controls/ModelSelector"), () => ({
 }));
 
 vi.mock(
+  import("#webui/components/settings/helpers/ContextSizeControl"),
+  () => ({
+    ContextSizeControl: ({
+      model,
+      contextLengths,
+    }: {
+      model: string;
+      contextLengths: Record<string, number> | undefined;
+    }) => (
+      <div data-testid="context-size-control">
+        {model} {contextLengths?.[model]}
+      </div>
+    ),
+  }),
+);
+
+vi.mock(
   import("#webui/components/settings/helpers/TestConnectionButton"),
   () => ({
     TestConnectionButton: () => (
@@ -647,6 +664,24 @@ describe("ConnectionTab", () => {
     it("renders TestConnectionButton", () => {
       render(<ConnectionTab {...defaultProps} />);
       expect(screen.getByTestId("test-connection-button")).toBeDefined();
+    });
+  });
+
+  describe("context size", () => {
+    it("passes the model's applied size to the context size control", () => {
+      render(
+        <ConnectionTab
+          {...defaultProps}
+          provider="ollama"
+          model="qwen3"
+          contextLengths={{ qwen3: 65536 }}
+          setContextLength={vi.fn()}
+        />,
+      );
+
+      expect(screen.getByTestId("context-size-control").textContent).toBe(
+        "qwen3 65536",
+      );
     });
   });
 });

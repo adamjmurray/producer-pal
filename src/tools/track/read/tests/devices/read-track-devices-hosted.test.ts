@@ -5,6 +5,7 @@
 
 // A wrapper with no plug-in loaded reads the same in a track's device list as
 // in read-device: as the plug-in it was saved for, with a `detail` saying why.
+// A loaded one has no `paramCount` here: each count costs a wrapper probe.
 
 import { describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -23,10 +24,13 @@ import { setupTrackMock } from "../helpers/read-track-registry-test-helpers.ts";
 import { readOneTrack } from "../../read-track.ts";
 
 /**
- * Put a wrapper on track 0 and have it answer `info`.
+ * Put a wrapper on track 0 and have it answer `info` and `params`.
  * @param info - What the wrapper says about itself
+ * @returns The requests the wrapper heard
  */
-function setupWrapperTrack(info: ReturnType<typeof infoReply>): void {
+function setupWrapperTrack(
+  info: ReturnType<typeof infoReply>,
+): ReturnType<typeof installWrapper> {
   registerWrapperDevice({
     path: String(livePath.track(0).device(0)),
     name: "PPal Plug-in Instrument",
@@ -37,10 +41,30 @@ function setupWrapperTrack(info: ReturnType<typeof infoReply>): void {
     trackId: "track1",
     properties: { devices: children("device-123") },
   });
-  installWrapper({ info: () => info });
+
+  return installWrapper({
+    info: () => info,
+    params: () => ({ success: true, total: 543, params: [] }),
+  });
 }
 
-describe("readOneTrack on a wrapper with no plug-in loaded", () => {
+describe("readOneTrack on a wrapper", () => {
+  it("lists a loaded plug-in without counting its params", () => {
+    const heard = setupWrapperTrack(infoReply("Serum 2"));
+
+    const result = readOneTrack({ trackIndex: 0, include: ["devices"] });
+
+    expect(result.devices).toStrictEqual([
+      {
+        id: "device-123",
+        path: "t0/d0",
+        type: "instrument: Serum 2",
+        hosted: true,
+      },
+    ]);
+    expect(heard.map((request) => request.op)).not.toContain("params");
+  });
+
   it("lists a wrapper whose plug-in is missing as that plug-in, with why", () => {
     setupWrapperTrack(infoReply(null, "Enstriate"));
 

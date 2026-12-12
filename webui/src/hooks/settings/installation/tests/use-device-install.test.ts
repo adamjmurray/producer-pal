@@ -145,7 +145,7 @@ describe("useDeviceInstall", () => {
 
       fetchMock.mockResolvedValueOnce(
         jsonResponse({
-          detail: "Plug-in wrapper devices: A installed.",
+          detail: "Companion devices: A installed.",
           pluginHost: [{ name: "A", status: "installed" }],
         }),
       );
@@ -164,7 +164,7 @@ describe("useDeviceInstall", () => {
         userLibrary: USER_LIBRARY,
       });
       expect(result.current.installResult).toStrictEqual({
-        detail: "Plug-in wrapper devices: A installed.",
+        detail: "Companion devices: A installed.",
         path: null,
         failed: false,
       });

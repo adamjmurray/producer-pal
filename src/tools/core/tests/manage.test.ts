@@ -176,6 +176,18 @@ describe("ppal-manage undo and redo", () => {
     );
   });
 
+  it("words the out-of-date reason for a caller that can use ppal-manage", async () => {
+    answers({
+      available: false,
+      outdated: "update it with ppal-manage",
+      outdatedWithoutManage: "update it in the chat UI",
+    });
+
+    await expect(manage({ action: "undo" })).rejects.toThrow(
+      /^update it with ppal-manage$/,
+    );
+  });
+
   it("says the step may have been applied when the answer was lost", async () => {
     vi.mocked(requestNode).mockResolvedValue({
       success: false,
@@ -324,7 +336,7 @@ describe("ppal-manage install-producer-pal", () => {
     });
 
     await expect(manage({ action: "install-producer-pal" })).rejects.toThrow(
-      /may or may not have finished\. Run it again/,
+      /^the install did not answer in time, so it may or may not have finished\. Run it again/,
     );
   });
 

@@ -10,7 +10,13 @@
 import { styleText } from "node:util";
 import { formatScenarioHeader, orange } from "#evals/chat/shared/formatting.ts";
 import { type ThinkingLevel } from "#evals/chat/shared/types.ts";
-import { resetConfig, setConfig } from "#evals/shared/config.ts";
+import {
+  type ConfigOptions,
+  resetConfig,
+  setConfig,
+  useScratchConfig,
+} from "#evals/shared/config.ts";
+import { type SavedConversation } from "#evals/conversations/saved-conversation.ts";
 import {
   fetchLocalModelInfo,
   type LocalModelInfo,
@@ -101,19 +107,14 @@ export async function runScenario(
 
     // 1. Open Live Set and wait for MCP
     if (!skipLiveSetOpen) {
-      if (!isQuietMode()) {
-        console.log(
-          "\n" + styleText("gray", "Opening Live Set: " + liveSetPath),
-        );
-      }
-
-      await openLiveSetWithRecovery(liveSetPath);
+      await openScenarioLiveSet(liveSetPath);
     }
 
     // 2. Apply the run environment (CLI-driven) merged with scenario-bound config
     const mergedConfig = mergeConfigs(scenario.config, options.runEnv);
 
     await setConfig(mergedConfig);
+    await useScratchConfig();
 
     // 3. Create evaluation session
     const effectiveModel = model ?? getDefaultModel(provider);
@@ -170,6 +171,13 @@ export async function runScenario(
 
     const totalDurationMs = Date.now() - startTime;
     const localModel = await localModelFor(provider, model);
+    const conversation = trialConversation(session, {
+      options,
+      model: effectiveModel,
+      instructions,
+      scenarioId: scenario.id,
+      config: mergedConfig,
+    });
 
     return {
       scenario,
@@ -181,6 +189,7 @@ export async function runScenario(
       totalDurationMs,
       totalUsage: computeTotalUsage(turns),
       ...(localModel && { localModel }),
+      ...(conversation != null && { conversation }),
     };
   } catch (error) {
     // An errored run still records the build it ran on.
@@ -200,9 +209,8 @@ export async function runScenario(
     };
   } finally {
     if (session) {
-      // Scenario-specific cleanup, while the MCP session is still usable:
-      // restores machine-global state (~/.producer-pal context + memory) that
-      // resetConfig() below knows nothing about. Swallow failures — the
+      // Scenario-specific cleanup, while the MCP session is still usable, of
+      // state resetConfig() below knows nothing about. Swallow failures — the
       // scenario result is already determined and must not be masked.
       try {
         await scenario.teardown?.(session.mcpClient);
@@ -333,6 +341,64 @@ function thinkingField(thinking: ThinkingLevel | undefined): {
   thinking?: string;
 } {
   return thinking == null ? {} : { thinking };
+}
+
+/**
+ * Open the scenario's Live Set and wait for MCP.
+ *
+ * @param liveSetPath - Path to the .als file
+ */
+async function openScenarioLiveSet(liveSetPath: string): Promise<void> {
+  if (!isQuietMode()) {
+    console.log("\n" + styleText("gray", "Opening Live Set: " + liveSetPath));
+  }
+
+  await openLiveSetWithRecovery(liveSetPath);
+}
+
+/**
+ * The trial's whole conversation and what it ran with, for `chat --resume`.
+ *
+ * @param session - The trial's session
+ * @param trial - What the trial ran with
+ * @param trial.options - The run options
+ * @param trial.model - The model that ran
+ * @param trial.instructions - The system instructions, if any
+ * @param trial.scenarioId - The scenario that ran
+ * @param trial.config - The server config the trial set
+ * @returns The conversation, or null on a transport that keeps its own
+ */
+function trialConversation(
+  session: EvalSession,
+  trial: {
+    options: RunScenarioOptions;
+    model: string;
+    instructions: string | undefined;
+    scenarioId: string;
+    config: ConfigOptions;
+  },
+): SavedConversation | null {
+  const messages = session.history?.();
+
+  if (messages == null) {
+    return null;
+  }
+
+  const { provider, thinking, outputTokens } = trial.options;
+
+  return {
+    version: 1,
+    provider,
+    model: trial.model,
+    ...(provider === "local" && { baseUrl: process.env.LOCAL_BASE_URL }),
+    // "" = none, so a scenario without instructions doesn't resume on the default.
+    instructions: trial.instructions ?? "",
+    scenarioId: trial.scenarioId,
+    ...(thinking != null && { thinking }),
+    ...(outputTokens != null && { outputTokens }),
+    config: trial.config,
+    messages,
+  };
 }
 
 export { type JudgeOverride };

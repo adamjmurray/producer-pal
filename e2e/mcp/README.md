@@ -32,8 +32,11 @@ command to fix anything that's off:
 - the device is a debug build (`npm run build:debug`); it doesn't check the
   build is current
 - the User Library's remote script matches, and so does the one a running Live
-  loaded (`npm run install:remote-script -- --probe --reload`)
-- the plug-in wrappers match (`npm run install:plugin-host`)
+  loaded (`npm run install:remote-script -- --probe --reload`). A Live that is
+  running but doesn't answer fails too: select Producer Pal as a control
+  surface, or quit Live
+- the companion devices (plug-in wrappers, MPE adapter) match
+  (`npm run install:plugin-host`)
 
 A version number can't catch this: two branches can share one. To test a
 different build on purpose, set `E2E_INSTALL_CHECK=false`. It's skipped when
@@ -48,9 +51,11 @@ Live that has already been through a run, that ends in a V8 out-of-memory crash
 part-way through. See
 [performance.md](../../dev/live-api/performance.md#v8-heap-grows-per-set-load).
 
-On Windows Live's memory grows much faster (about 0.1 GB a minute), and a full
-run crashes Live in V8 even from a fresh start. The harness relaunches it and
-carries on, so expect one crash, and a retry on the test it hit.
+On Windows an Analog in the test Set made Live grow about 10 MB per load, and a
+full run crashed Live even from a fresh start. It was swapped for a Drift, which
+leaves about 3 MB per load. A full run still crashes Live about once; the
+harness relaunches it and carries on, with a retry on the test it hit. See
+[performance.md](../../dev/live-api/performance.md#lives-own-memory-per-set-load-windows).
 
 Quit every other Live too. A second Live (another version, say) holds the MCP
 port, so the tests talk to the wrong one and every test times out.

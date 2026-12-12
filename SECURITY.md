@@ -76,6 +76,10 @@ reasoning and the rejected alternatives.
 - **Release cooldown.** New dependency releases must be at least 7 days old
   before they can be installed, so a compromised package has a window to be
   caught before it reaches this project.
+- **Install scripts are opt-in.** A dependency's install scripts run on our
+  build machines (CI and developers') only if the project has approved that
+  dependency. Any new dependency with one fails to install until someone reviews
+  it. Today none is allowed to run.
 - **Bundled at build time.** Dependencies are compiled into the released
   artifact. Nothing is installed on your machine when you use Producer Pal, and
   no dependency install scripts run on your side.

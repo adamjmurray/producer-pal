@@ -1,0 +1,203 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { groupIdOf } from "#src/tools/shared/arrangement/tracks/get-host-track-index.ts";
+import { trackApiAtPath } from "#src/tools/shared/validation/path-target-lookup.ts";
+import {
+  type AudioMetrics,
+  type BarRange,
+  barsHeard,
+  unheard,
+  findListenerReading,
+  isCeiling,
+  LISTENER_BANDS,
+  type ListenerBand,
+  parseBarRange,
+} from "./listener-reading.ts";
+import { type Contributor, contributors } from "./track-audio-contributors.ts";
+
+const BAND_RANGES: Record<ListenerBand, string> = {
+  sub: "20-60 Hz",
+  bass: "60-250 Hz",
+  lmid: "250-500 Hz",
+  mid: "500 Hz-2 kHz",
+  pres: "2-4 kHz",
+  bril: "4-6 kHz",
+  air: "6-20 kHz",
+};
+
+/** A band differs from the reference when it is off by this much, level-matched. */
+const BAND_LIMIT_DB = 1.5;
+
+/** How many contributors to name per band. */
+const TOP_CONTRIBUTORS = 3;
+
+/**
+ * Compare a track (the mix) with a reference track's listener: which bands
+ * differ, level-matched by the median band shift, and which tracks make up
+ * most of each such band.
+ * @param mixId - The mix's track id
+ * @param mine - The mix's numbers
+ * @param range - The mix's bars
+ * @param reference - Path of the reference track
+ * @param referenceRange - The reference's bars; default the mix's
+ * @returns Lines to add to the audio report
+ */
+export function compareToReference(
+  mixId: string,
+  mine: AudioMetrics,
+  range: BarRange,
+  reference: string,
+  referenceRange?: string,
+): string {
+  const [rFrom, rTo] = parseBarRange(referenceRange) ?? range;
+  let refTrack: LiveAPI;
+
+  try {
+    refTrack = trackApiAtPath(reference, "audioReference");
+  } catch (error) {
+    return (error as Error).message;
+  }
+
+  const listener = findListenerReading(refTrack.getChildren("devices"), [
+    rFrom,
+    rTo,
+  ]);
+
+  const problems = [
+    ...(mixHearsReference(mixId, refTrack)
+      ? [
+          `Reference ${reference} isn't muted, so this track hears it too: mute it.`,
+        ]
+      : []),
+    ...(listener == null
+      ? [
+          `No listener on reference ${reference}: ask the user before adding one there.`,
+        ]
+      : []),
+  ];
+
+  if (problems.length > 0 || listener == null) {
+    return [...problems, "Then ask the user to play the reference."].join(" ");
+  }
+
+  // The reference isn't the mix, so when it was heard doesn't matter.
+  const heard = barsHeard(listener.reading, "none");
+  const ref = listener.reading.metrics;
+
+  if (ref == null) {
+    return `Reference ${unheard(listener.reading)}`;
+  }
+
+  const lines = [
+    `vs reference ${reference} ${heard}: lufs ${mine.lufs} vs ${ref.lufs}, peak ${mine.peak} vs ${ref.peak}, crest ${mine.crest} vs ${ref.crest}.`,
+  ];
+  const flagged = differingBands(mine, ref);
+
+  if (flagged.length === 0) {
+    lines.push(
+      `Bands vs reference (level-matched): no band differs by ${BAND_LIMIT_DB} dB or more.`,
+    );
+
+    return lines.join("\n");
+  }
+
+  const parts = contributors(range, mixId, refTrack.id);
+
+  for (const [band, diff, atLeast] of flagged) {
+    const sign = diff > 0 ? "+" : "";
+    const more = atLeast ? " (or more)" : "";
+    const who = parts == null ? "" : ` ${shares(parts, band)}`;
+
+    lines.push(
+      `${BAND_RANGES[band]}: ${sign}${diff} dB${more} vs reference (level-matched).${who}`,
+    );
+  }
+
+  if (parts == null) {
+    lines.push("To see which tracks are behind a band, compare mt or a group.");
+  }
+
+  return lines.join("\n");
+}
+
+// Whether the mix hears the reference: the mix is the main track or a group
+// the reference is in, and nothing on the way is muted. Output routing isn't
+// checked.
+function mixHearsReference(mixId: string, refTrack: LiveAPI): boolean {
+  const mainId = LiveAPI.from(livePath.masterTrack()).id;
+  let track = refTrack;
+
+  for (;;) {
+    if (Number(track.getProperty("mute")) === 1) {
+      return false;
+    }
+
+    const groupId = groupIdOf(track);
+
+    if (groupId === mixId) {
+      return true;
+    }
+
+    if (groupId === "0") {
+      return mixId === mainId;
+    }
+
+    track = LiveAPI.from(`id ${groupId}`);
+  }
+}
+
+// Bands that differ after level-matching. Matching by the median band shift
+// leaves the one band that's off standing out; matching by total level lets a
+// loud band drag every other one with it.
+//
+// A ceiling's true level is that or quieter. A band that is a ceiling on both
+// sides is left out: the gap is mostly leakage. With one ceiling, a gap away
+// from it can only be bigger (`atLeast`); a gap toward it can't be trusted.
+function differingBands(
+  mine: AudioMetrics,
+  ref: AudioMetrics,
+): [band: ListenerBand, diff: number, atLeast: boolean][] {
+  const shifts = LISTENER_BANDS.map(
+    (band) => mine.absBands[band] - ref.absBands[band],
+  );
+  const sorted = shifts.toSorted((x, y) => x - y);
+  const median = sorted[Math.floor(sorted.length / 2)] as number;
+  const out: [ListenerBand, number, boolean][] = [];
+
+  for (const [i, band] of LISTENER_BANDS.entries()) {
+    const diff = Math.round(((shifts[i] as number) - median) * 10) / 10;
+    const mineCeiling = isCeiling(mine, band);
+    const refCeiling = isCeiling(ref, band);
+    const trusted =
+      !(mineCeiling && refCeiling) &&
+      !(mineCeiling && diff > 0) &&
+      !(refCeiling && diff < 0);
+
+    if (Math.abs(diff) >= BAND_LIMIT_DB && trusted) {
+      out.push([band, diff, mineCeiling || refCeiling]);
+    }
+  }
+
+  return out;
+}
+
+function shares(parts: Contributor[], band: ListenerBand): string {
+  if (parts.length === 0) {
+    return "No other track has a listener to say which tracks.";
+  }
+
+  const powers = parts.map(
+    ({ name, bands }) => [name, 10 ** (bands[band] / 10)] as const,
+  );
+  const total = powers.reduce((sum, [, power]) => sum + power, 0);
+  const top = powers
+    .toSorted((x, y) => y[1] - x[1])
+    .slice(0, TOP_CONTRIBUTORS)
+    .map(([name, power]) => `${name} ${Math.round((100 * power) / total)}%`);
+
+  return `Biggest contributors in the mix: ${top.join(", ")}.`;
+}

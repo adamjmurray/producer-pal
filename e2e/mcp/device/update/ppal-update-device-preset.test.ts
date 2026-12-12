@@ -347,7 +347,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-update-device — presets", () => {
     );
   });
 
-  it("refuses a preset holding Producer Pal, and one undo brings the old device back", async () => {
+  it("loads a preset holding Producer Pal without it, and one undo brings the old device back", async () => {
     const drift = await createDrift();
     const track = drift.path.split("/")[0]!;
     const deviceIds = async (path: string): Promise<string[]> =>
@@ -368,23 +368,28 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-update-device — presets", () => {
       }),
     );
 
-    // Live swaps the preset in before anything can look inside it, so the
-    // device is already gone: a normal entry, saying what landed.
     expect(updated).toStrictEqual({
+      id: expect.any(String),
       path: drift.path,
       detail:
-        "preset not loaded: the preset contains the Producer Pal device, " +
-        "which a Set can only have once; Live had already swapped it in, so " +
-        "it was deleted and the slot is now empty; undoing this call brings " +
-        "the old device back, and reverts the rest of the call too; already " +
-        "changed: the device was replaced",
+        "the preset replaced the device with a new one (new id); any " +
+        "automation on the old device is gone; Producer Pal was removed from " +
+        "the preset, since a Set can only have one",
     });
 
-    // Only the Drift is gone. The original Producer Pal is still there, and
-    // still answering.
+    // The rack took the Drift's place, with no Producer Pal inside it. The
+    // original Producer Pal is still there, and still answering.
     expect(await deviceIds(track)).toStrictEqual(
-      before.filter((id) => id !== drift.id),
+      before.map((id) => (id === drift.id ? updated.id : id)),
     );
+    expect(
+      JSON.stringify(
+        await call("ppal-read-device", {
+          path: drift.path,
+          include: ["chains", "drum-pads"],
+        }),
+      ),
+    ).not.toMatch(/Producer.Pal/i);
     expect(await deviceIds(`t${PPAL_TRACK}`)).toStrictEqual(palIds);
 
     await call("ppal-manage", { action: "undo" });

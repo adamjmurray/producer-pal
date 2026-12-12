@@ -3,10 +3,11 @@
 // export-audio.mjs — get audio OUT of Ableton Live: a bounce, a stem, or one
 // Session clip, as a file on disk.
 //
-// Renders the Main mix OR any single track via File ▸ Export Audio/Video (⇧⌘R),
-// driving the dialog with AppleScript (macOS only). It's automatable because
-// every Export-dialog control exposes a stable AX `description`, and the
-// Rendered Track pop-up is set by type-to-select.
+// Renders the Main mix OR any single track via File ▸ Export Audio/Video,
+// driving the dialog with AppleScript on macOS (⇧⌘R, keystrokes and AX clicks)
+// and with PowerShell on Windows (export-windows.mjs: menu commands and UI
+// Automation, no keystrokes). It's automatable because every Export-dialog
+// control has a stable accessible name.
 //
 // The render range is the whole arrangement: we focus the Arrangement view
 // (Option-2) and Select All (⌘A), which sets the dialog's Render Start/Length
@@ -46,9 +47,9 @@
 // duration). Reading the Export dialog uses DIRECT navigation of "group 1"
 // (its "entire contents" intermittently returns an empty tree).
 //
-// PREREQUISITE: the app running this (Terminal / your agent host) needs
-// Accessibility permission — System Settings ▸ Privacy & Security ▸ Accessibility.
-// English Live UI and default shortcuts are assumed.
+// PREREQUISITE (macOS): the app running this (Terminal / your agent host)
+// needs Accessibility permission — System Settings ▸ Privacy & Security ▸
+// Accessibility. English Live UI and default shortcuts are assumed.
 //
 // Usage:
 //   node export-audio.mjs                          # whole mix (Main) → temp .mp3
@@ -74,9 +75,11 @@ import {
 import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { windowsExport } from "./export-windows.mjs";
 
 const execFileAsync = promisify(execFile);
 const PROCESS = "Live"; // System Events process name for Ableton Live
+const IS_WINDOWS = process.platform === "win32";
 const PPAL_API = `http://localhost:${process.env.PPAL_PORT ?? 3350}/api/tools`;
 // The Rendered Track pop-up is matched by NAME, so the temp copy must not
 // collide with a real track — two identical entries make the choice ambiguous.
@@ -113,13 +116,21 @@ const USAGE = `Usage: node export-audio.mjs [options]
   --out <dir>        move the files here (default: leave them in a temp dir)
   --help, -h         show this help
 
-Prints {"audio": "<path.mp3>", "created": [...]} on stdout. macOS only:
-drives Live's Export dialog, so Live must be running and frontmost.`;
+Prints {"audio": "<path.mp3>", "created": [...]} on stdout. macOS and
+Windows: drives Live's Export dialog, so Live must be running (and frontmost
+on macOS).`;
 
 async function main() {
   if (flag("--help") || flag("-h")) {
     console.log(USAGE);
     return;
+  }
+  // Before anything else: --session would add a temp track first.
+  if (process.platform !== "darwin" && !IS_WINDOWS) {
+    throw new Error(
+      "macOS and Windows only: Live has no Linux version, so this has no " +
+        "Export dialog to drive.",
+    );
   }
   const track = opt("--track", "Main"); // "Main" = full mix, or a track name
   const outDir = opt("--out"); // omit → leave the files in the temp dir
@@ -176,7 +187,9 @@ async function renderAudio({ track, outDir, label = track, withReturns }) {
   const tmp = mkdtempSync(join(tmpdir(), "ppal-render-"));
   const what = track === "Main" ? "the Main mix" : `track "${track}"`;
   process.stderr.write(`Exporting ${what}…\n`);
-  await runAppleScript(buildExportScript({ track, dir: tmp, withReturns }));
+  await (IS_WINDOWS
+    ? windowsExport({ track, dir: tmp, ...exportOptions(withReturns) })
+    : runAppleScript(buildExportScript({ track, dir: tmp, withReturns })));
 
   process.stderr.write(`Rendering (polling for the .mp3)…\n`);
   await pollForMp3(tmp);
@@ -357,18 +370,7 @@ async function ppal(tool, args) {
  * @returns {string} The AppleScript source.
  */
 function buildExportScript({ track, dir, withReturns }) {
-  const returns = "Include Return and Main Effects";
-  // Encode PCM off: nothing uses the .aif/.wav twin, and it's ~7x the MP3.
-  const offList = [
-    "Render as Loop",
-    "Convert to Mono",
-    "Normalize",
-    "Create Analysis File",
-    "Create Video with Rendered Audio",
-    "Encode PCM",
-    ...(withReturns ? [] : [returns]),
-  ];
-  const onList = ["Encode MP3", ...(withReturns ? [returns] : [])];
+  const { offList, onList } = exportOptions(withReturns);
   return `
     tell application "System Events"
       tell process "${PROCESS}"
@@ -463,6 +465,27 @@ ${buildSavePanelScript(dir)}
     end tell
     return "ok"
   `;
+}
+
+/**
+ * The Export dialog options to force off and on, by their accessible names.
+ * @param {boolean} [withReturns] - Include Return and Main Effects.
+ * @returns {{offList: string[], onList: string[]}} The options.
+ */
+function exportOptions(withReturns) {
+  const returns = "Include Return and Main Effects";
+  // Encode PCM off: nothing uses the .aif/.wav twin, and it's ~7x the MP3.
+  const offList = [
+    "Render as Loop",
+    "Convert to Mono",
+    "Normalize",
+    "Create Analysis File",
+    "Create Video with Rendered Audio",
+    "Encode PCM",
+    ...(withReturns ? [] : [returns]),
+  ];
+  const onList = ["Encode MP3", ...(withReturns ? [returns] : [])];
+  return { offList, onList };
 }
 
 /**

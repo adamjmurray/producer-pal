@@ -6,6 +6,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import {
+  beginWarningCapture,
+  endWarningCapture,
+} from "#src/shared/max/v8-warning-capture.ts";
 import { MAX_SINGLE_MESSAGE_BYTES } from "#src/shared/mcp-responses.ts";
 import { projectRoot } from "#src/test/helpers/meta-test-helpers.ts";
 import {
@@ -346,6 +350,20 @@ describe("code-exec-v8-protocol executeNoteCodeWithData", () => {
     });
   });
 
+  it("fails when the code returns something other than an array", async () => {
+    const promise = executeNoteCodeWithData("return 5;", [], CONTEXT);
+
+    handleCodeExecResult(
+      latestRequestId(),
+      JSON.stringify({ success: true, result: "not notes" }),
+    );
+
+    await expect(promise).resolves.toStrictEqual({
+      success: false,
+      error: "Code must return an array of notes, got string",
+    });
+  });
+
   it("validates the notes the sandbox returned on success", async () => {
     const promise = executeNoteCodeWithData("return notes;", [], CONTEXT);
 
@@ -370,6 +388,70 @@ describe("code-exec-v8-protocol executeNoteCodeWithData", () => {
         },
       ],
     });
+  });
+
+  it("warns when code returns a tiny duration or a non-numeric deviation", async () => {
+    const capture = beginWarningCapture();
+    const promise = executeNoteCodeWithData("return notes;", [], CONTEXT);
+
+    handleCodeExecResult(
+      latestRequestId(),
+      JSON.stringify({
+        success: true,
+        result: [
+          { pitch: 60, start: 0, duration: 0.0001, velocityDeviation: "loud" },
+        ],
+      }),
+    );
+
+    await promise;
+
+    expect(endWarningCapture(capture)).toStrictEqual([
+      "clamped 2 out-of-range code values: non-numeric velocityDeviation set to 0, duration below 0.001",
+    ]);
+  });
+
+  it("warns when code returns a non-numeric duration or velocity", async () => {
+    const capture = beginWarningCapture();
+    const promise = executeNoteCodeWithData("return notes;", [], CONTEXT);
+
+    handleCodeExecResult(
+      latestRequestId(),
+      JSON.stringify({
+        success: true,
+        result: [{ pitch: 60, start: 0, duration: "2", velocity: "loud" }],
+      }),
+    );
+
+    await promise;
+
+    expect(endWarningCapture(capture)).toStrictEqual([
+      "clamped 2 out-of-range code values: non-numeric velocity set to 100, non-numeric duration set to 1",
+    ]);
+  });
+
+  it("warns on the calling request about dropped notes and clamped values", async () => {
+    const capture = beginWarningCapture();
+    const promise = executeNoteCodeWithData("return notes;", [], CONTEXT);
+
+    handleCodeExecResult(
+      latestRequestId(),
+      JSON.stringify({
+        success: true,
+        result: [
+          { pitch: 128, start: 0 },
+          { pitch: 60, start: 0, velocity: 200 },
+        ],
+      }),
+    );
+
+    const result = await promise;
+
+    expect(result.success && result.notes).toHaveLength(1);
+    expect(endWarningCapture(capture)).toStrictEqual([
+      "ignoring 1 invalid code note: pitch 128 is outside 0-127",
+      "clamped 1 out-of-range code value: velocity outside 1 to 127",
+    ]);
   });
 });
 

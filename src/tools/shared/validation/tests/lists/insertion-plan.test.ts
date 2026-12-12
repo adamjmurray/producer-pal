@@ -6,7 +6,9 @@
 import { describe, expect, it } from "vitest";
 import {
   type InsertionSpot,
+  layoutFromIds,
   planInsertions,
+  repeatForCount,
 } from "../../lists/insertion-plan.ts";
 
 /**
@@ -170,5 +172,75 @@ describe("planInsertions", () => {
         ["end", 3],
       ]);
     });
+  });
+});
+
+describe("planInsertions, edge cases", () => {
+  describe("an entry named at the first index past the existing ones, with gaps filled", () => {
+    it("is created there, padding nothing", () => {
+      expect(planInsertions([1], 1, true)).toStrictEqual([
+        {
+          insertIndex: 1,
+          atIndex: 1,
+          reachIndex: 1,
+          padCount: 0,
+          finalIndex: 1,
+          emptyBelow: 0,
+        },
+      ]);
+    });
+
+    it("lands before an end entry named ahead of it", () => {
+      expect(
+        planInsertions(["end", 1], 1, true).map((i) => [
+          i.insertIndex,
+          i.finalIndex,
+        ]),
+      ).toStrictEqual([
+        ["end", 2],
+        [1, 1],
+      ]);
+    });
+  });
+
+  describe("carrying on after an entry failed and left empty objects behind", () => {
+    // Entry 0 asked for index 3 on a container of one and padded two empties
+    // before it failed; entry 1 asks for index 2.
+    const left = layoutFromIds(
+      ["a", "pad1", "pad2"],
+      new Set(["a"]),
+      [null, null],
+      true,
+      new Set(),
+    );
+
+    it("plans only the entries left, taking an empty object that is already there", () => {
+      expect(
+        planInsertions([3, 2], 1, true, { layout: left, from: 1 }),
+      ).toStrictEqual([
+        {
+          insertIndex: 2,
+          atIndex: 2,
+          reachIndex: 2,
+          padCount: 0,
+          finalIndex: 2,
+          emptyBelow: 1,
+        },
+      ]);
+    });
+  });
+});
+
+describe("repeatForCount", () => {
+  const limit = {
+    max: 8,
+    refuse: (): never => {
+      throw new Error("too many");
+    },
+  };
+
+  it("repeats a lone target, and leaves a list of targets alone", () => {
+    expect(repeatForCount(["t0"], 3, limit)).toStrictEqual(["t0", "t0", "t0"]);
+    expect(repeatForCount(["t0", "t1"], 3, limit)).toStrictEqual(["t0", "t1"]);
   });
 });

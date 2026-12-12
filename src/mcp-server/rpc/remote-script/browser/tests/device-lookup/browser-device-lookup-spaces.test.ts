@@ -127,11 +127,11 @@ describe("lookUpBrowserDevice with a name that differs by spaces", () => {
     expect(await lookUpIn(browser, "ProQ")).toStrictEqual(vst3("ProQ", "Beta"));
   });
 
-  it("prefers a name containing the spelling to one that only matches without spaces", async () => {
+  it("loads the name that matches without spaces, not one that contains the spelling", async () => {
     const browser = { plugin: ["VST3/Acme/Pro Q 4", "VST3/Beta/ProQ"] };
 
     expect(await lookUpIn(browser, "Pro Q")).toStrictEqual(
-      vst3("Pro Q 4", "Acme"),
+      vst3("ProQ", "Beta"),
     );
   });
 
@@ -161,9 +161,26 @@ describe("lookUpBrowserDevice with a name that differs by spaces", () => {
     });
   });
 
-  it("does not match a name that only contains the spelling without spaces", async () => {
-    expect(await lookUpIn(SUPERMASSIVE, "Valhalla Super")).toStrictEqual(
-      expect.objectContaining({ notFound: true }),
+  it("refuses a name that only contains the spelling without spaces, suggesting that one", async () => {
+    expect(await lookUpIn(SUPERMASSIVE, "Valhalla Super")).toStrictEqual({
+      available: true,
+      error:
+        'invalid device "Valhalla Super": no native device, plug-in, or Max for Live device has that name. Similar names, none loaded; pass one as deviceName: "Plug-Ins/VST3/Valhalla DSP/ValhallaSupermassive"',
+      notFound: true,
+    });
+  });
+
+  it("suggests a plug-in once, in its best format", async () => {
+    const plugin = [
+      "VST/Acme/Super Delay",
+      "AUv2/Acme/Super Delay",
+      "VST3/Acme/Super Delay",
+    ];
+    const result = await lookUpIn({ plugin }, "Super Del");
+
+    expect(result).toHaveProperty(
+      "error",
+      expect.stringMatching(/: "Plug-Ins\/VST3\/Acme\/Super Delay"$/),
     );
   });
 
@@ -176,6 +193,23 @@ describe("lookUpBrowserDevice with a name that differs by spaces", () => {
         'invalid device "Valhalla Supermassive": no native device, plug-in, or Max for Live device has that name',
       notFound: true,
     });
+  });
+
+  it("suggests from the name's own search when the whole listing fails", async () => {
+    const browser = { plugin: ["VST3/Acme/PPal Diva"] };
+
+    expect(await lookUpIn(browser, "Diva", 500)).toStrictEqual({
+      available: true,
+      error:
+        'invalid device "Diva": no native device, plug-in, or Max for Live device has that name. Similar names, none loaded; pass one as deviceName: "Plug-Ins/VST3/Acme/PPal Diva"',
+      notFound: true,
+    });
+  });
+
+  it("times out, not suggests, when the whole listing runs out of time with a containing name there", async () => {
+    await expect(
+      lookUpIn({ plugin: ["VST3/Acme/PPal Diva"] }, "Diva", 504),
+    ).rejects.toBeInstanceOf(RemoteScriptTimeout);
   });
 
   it("times out, not 'nothing has that name', when the whole listing runs out of time", async () => {

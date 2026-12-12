@@ -5,19 +5,21 @@
 
 /**
  * Looks up which build of a local model served a run (quantization, format,
- * loaded context length) from LM Studio's `/api/v1/models` or Ollama's
- * `/api/ps`. The OpenAI-style endpoint the evals chat through reports only the
- * model id.
+ * loaded context length) from LM Studio's `/api/v1/models`, Ollama's `/api/ps`,
+ * or Unsloth Studio's `/v1/models`. LM Studio's and Ollama's OpenAI-style
+ * listing reports only the model id.
  */
 
 import { LOCAL_DEFAULT_BASE_URL } from "#evals/shared/provider-configs.ts";
 import { fetchLocalServerJson } from "./local-server-fetch.ts";
 import { fetchOllamaModelInfo } from "./ollama-model-info.ts";
+import { fetchUnslothModelInfo } from "./unsloth-model-info.ts";
 
 /** The local model build that served a run */
 export interface LocalModelInfo {
-  /** Variant id: "google/gemma-4-e4b@q4_k_m" (LM Studio) or
-   *  "qwen3.8:latest" (Ollama) */
+  /** Variant id: "google/gemma-4-e4b@q4_k_m" (LM Studio),
+   *  "qwen3.8:latest" (Ollama) or "unsloth/Qwen4-35B-A3B-GGUF@UD-Q8_K_XL"
+   *  (Unsloth) */
   variant: string;
   /** e.g. "Q4_K_M" or "4bit". Absent when the variant isn't LM Studio's
    *  selected one, since the listing describes only that one. */
@@ -52,8 +54,8 @@ interface LmStudioModel {
 }
 
 /**
- * Fetch the build details of a local model from LM Studio, else Ollama. Never
- * throws: a server with neither API just yields nothing.
+ * Fetch the build details of a local model from LM Studio, else Ollama, else
+ * Unsloth. Never throws: a server with none of their APIs just yields nothing.
  *
  * @param modelId - Model id the run requested, optionally with `@variant`
  * @param baseUrl - Local server base URL (defaults like the local provider)
@@ -68,7 +70,11 @@ export async function fetchLocalModelInfo(
     | undefined;
   const info = pickLocalModelInfo(lmStudio?.models ?? [], modelId);
 
-  return info ?? (await fetchOllamaModelInfo(modelId, baseUrl));
+  return (
+    info ??
+    (await fetchOllamaModelInfo(modelId, baseUrl)) ??
+    (await fetchUnslothModelInfo(modelId, baseUrl))
+  );
 }
 
 /**

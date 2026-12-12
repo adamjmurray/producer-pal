@@ -6,7 +6,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { VERSION } from "#src/shared/config.ts";
-import { detectAlteredReply } from "./detect-altered-reply.ts";
+import { checkReply } from "./check-reply.ts";
 import {
   type BridgeOptions,
   requestHeaderTransportOptions,
@@ -31,7 +31,8 @@ export interface DeviceClient {
 export function createDeviceClient(
   url: URL,
   options: BridgeOptions,
-  replyAltered: (mcpUrl: string) => Promise<boolean> = detectAlteredReply,
+  replyAltered: (mcpUrl: string) => Promise<boolean> = async (mcpUrl) =>
+    (await checkReply(mcpUrl)) === "altered",
 ): DeviceClient {
   const transport = new StreamableHTTPClientTransport(
     url,

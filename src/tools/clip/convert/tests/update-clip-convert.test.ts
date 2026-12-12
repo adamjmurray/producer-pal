@@ -382,6 +382,9 @@ describe("updateClip - convert", () => {
         ),
       }),
     );
+    expect((result as ClipResult).detail).toContain(
+      "the Producer Pal remote script did not answer in time",
+    );
   });
 
   it("reports the track found even when the route timed out after Live took the job", async () => {
@@ -494,12 +497,23 @@ describe("updateClip - convert", () => {
     expect(requestNode).toHaveBeenCalledTimes(1);
   });
 
-  it("skips the rest too when several tracks appeared", async () => {
+  it.each([
+    [
+      "several tracks appeared",
+      () => {
+        addTrack("200", 4);
+        addTrack("201", 5);
+      },
+      undefined,
+    ],
+    [
+      "the route timed out, though one track appeared",
+      () => addTrack("200", 4),
+      { available: true, error: "timed out", unfinished: true },
+    ],
+  ])("skips the rest too when %s", async (_why, made, reply) => {
     setupAudioClipMock(mocks.clip456);
-    answerRoute(() => {
-      addTrack("200", 4);
-      addTrack("201", 5);
-    });
+    answerRoute(made, reply);
 
     const result = (await updateClip({
       id: "123,456",
@@ -508,6 +522,18 @@ describe("updateClip - convert", () => {
 
     expect(result[1]?.ok).toBe(false);
     expect(requestNode).toHaveBeenCalledTimes(1);
+  });
+
+  it("names an arrangement clip's place in its track, whatever its digits", async () => {
+    setupArrangementAudioClipMock(mocks.clip789, { start_time: 16 });
+    mocks.clip789.path = livePath.track(2).arrangementClip(12);
+    answerRoute(() => addTrack("200", 4));
+
+    await updateClip({ id: "789", convert: "harmony" });
+
+    expect(routeArgs()).toStrictEqual(
+      expect.objectContaining({ track: "t2", arrangementIndex: 12 }),
+    );
   });
 
   it("reads every path again at the end, since a later track shifts them", async () => {

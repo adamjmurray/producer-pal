@@ -58,6 +58,15 @@ describe("updateClip - a skip whose path an earlier clip's write moved", () => {
     ]);
   });
 
+  it("says nothing of a move for a clip named by id", async () => {
+    mocks.clip123.set.mockImplementation(slideClip456Down);
+
+    expect(await updateClip({ id: "123,456", name: "A" })).toStrictEqual([
+      { id: "123", path: "t0/s0" },
+      { id: "456", ok: false, detail: "Live refused" },
+    ]);
+  });
+
   it("leaves the skip alone when nothing moved", async () => {
     expect(await updateClip({ path: "t0/s0,t1/s1", name: "A" })).toStrictEqual([
       { id: "123", path: "t0/s0" },

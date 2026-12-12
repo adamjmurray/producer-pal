@@ -134,6 +134,26 @@ describe("runWrite: did the call change anything", () => {
     expect(finished(capture)).toBe(false);
   });
 
+  it("changed nothing when the tool says its written targets leave the Set alone", async () => {
+    expect(
+      await verdictOf({ ids: "a,b" }, { landingsChangeSet: () => false }),
+    ).toBe(true);
+  });
+
+  it("may have changed something when such a tool marks the change itself", async () => {
+    const spec = toySpec(newToyLog());
+
+    const write: typeof spec.write = (target, step) => {
+      markSetChanged();
+
+      return spec.write(target, step);
+    };
+
+    expect(
+      await verdictOf({ ids: "a" }, { write, landingsChangeSet: () => false }),
+    ).toBe(false);
+  });
+
   it("changed nothing when an async check refuses", async () => {
     const check = async (): Promise<never> => {
       await Promise.resolve();

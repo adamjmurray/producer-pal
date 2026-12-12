@@ -50,6 +50,7 @@ const props = {
   headerInfo,
   activeThinking: null,
   defaultThinking: "Default",
+  thinkingLevels: [],
   mcpStatus: "connected" as const,
   mcpError: null,
   checkMcpConnection: vi.fn(),

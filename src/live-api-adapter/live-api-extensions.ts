@@ -27,6 +27,12 @@ const CC_CONTROL_PROPERTIES: Record<string, unknown> = {
   class_name: CC_CONTROL_TYPE,
 };
 
+// Max rewrites the backslashes in a string it reads from Live, so a Windows
+// share's `\\server\share\…` arrives as `server:/share/…`. A one-letter
+// "server" is a drive (`C:/…`), and a macOS path starts with `/`, so neither
+// matches.
+const MAX_SHARE_PATH = /^([^:/\\]{2,}):\/(.+)$/;
+
 if (typeof LiveAPI !== "undefined") {
   /**
    * Create a LiveAPI instance from an ID or path, automatically handling ID prefixing
@@ -108,6 +114,10 @@ if (typeof LiveAPI !== "undefined") {
         // value. See the note on get() in src/types/live-api.d.ts.
         const result = this.get(property);
         const value = Array.isArray(result) ? result[0] : undefined;
+
+        if (property === "file_path" && typeof value === "string") {
+          return liveFilePath(value);
+        }
 
         return value === undefined &&
           Object.hasOwn(CC_CONTROL_PROPERTIES, property) &&
@@ -498,4 +508,16 @@ function indexedChildIds(parent: LiveAPI, name: string): string[] {
   }
 
   return ids;
+}
+
+/**
+ * A `file_path` read from Live, spelled so Live accepts it back. Turns Max's
+ * `server:/share/…` spelling of a network share into `\\server\share\…`.
+ * @param path - The path as Max read it
+ * @returns The same path, with a share spelled the Windows way
+ */
+function liveFilePath(path: string): string {
+  const [, server, rest] = MAX_SHARE_PATH.exec(path) ?? [];
+
+  return rest == null ? path : `\\\\${server}\\${rest.replaceAll("/", "\\")}`;
 }

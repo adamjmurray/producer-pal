@@ -8,10 +8,11 @@
  * will load came from this checkout. A mismatch fails tests that look like
  * real bugs, or passes them against code that doesn't ship.
  *
- * Checks the User Library's remote script and plug-in wrappers match this
- * checkout, as does the remote script a running Live loaded. The device is only
- * checked to be a debug build, not a current one. The test Sets load the repo's
- * own device, so the User Library's device copy doesn't matter.
+ * Checks the User Library's remote script and companion devices match this
+ * checkout, as does the remote script a running Live loaded. A Live that is
+ * running but doesn't answer fails too: what it loaded can't be checked. The
+ * device is only checked to be a debug build, not a current one. The test Sets
+ * load the repo's own device, so the User Library's device copy doesn't matter.
  *
  * Skip with E2E_INSTALL_CHECK=false, to test a different build on purpose.
  * Skipped when MCP_URL names another machine: nothing here is what it loads.
@@ -39,15 +40,13 @@ import {
   remoteScriptPath,
 } from "#src/mcp-server/rpc/remote-script/install/remote-script-install.ts";
 import { pluginHostStatus } from "#src/portal/setup/plugin-host/plugin-host-install.ts";
-import {
-  pluginHostSourceDir,
-  readPluginHostSource,
-} from "#src/portal/setup/plugin-host/plugin-host-source.ts";
+import { readPluginHostSource } from "#src/portal/setup/plugin-host/plugin-host-source.ts";
 import { isLoopbackHost } from "#src/shared/config.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { addReloadRoute } from "../hot-reload/add-reload-route.ts";
 import { resolveInstallLibrary } from "../install/helpers/install-library.ts";
 import { addProbeRoute } from "../python-probe/add-probe-route.ts";
+import { isLiveRunning } from "./live-process.ts";
 
 const REPO_ROOT = join(import.meta.dirname, "../../..");
 const SCRIPT_SOURCE = join(REPO_ROOT, "remote-script", "Producer_Pal");
@@ -63,6 +62,8 @@ export interface InstallCheckDeps {
   /** The User Library path, or throws why there isn't one */
   userLibrary: () => Promise<string>;
   ping: () => Promise<RemoteScriptPing>;
+  /** Whether a Live process exists; throws when it can't tell */
+  liveRunning: () => Promise<boolean>;
   /** False when the run skips remote script tests (E2E_REMOTE_SCRIPT=false) */
   remoteScript: boolean;
 }
@@ -92,7 +93,7 @@ export async function installCheck(
 
   return [
     ...problems,
-    ...(await remoteScriptProblems(userLibrary, deps.ping)),
+    ...(await remoteScriptProblems(userLibrary, deps)),
     ...wrapperProblems(userLibrary, deps.repoRoot),
   ];
 }
@@ -135,6 +136,7 @@ function defaultDeps(): InstallCheckDeps {
       return path;
     },
     ping: remoteScriptPing,
+    liveRunning: isLiveRunning,
     remoteScript: process.env.E2E_REMOTE_SCRIPT !== "false",
   };
 }
@@ -164,12 +166,14 @@ function deviceProblems(repoRoot: string): string[] {
  * now, and the one a running Live loaded with the installed one.
  *
  * @param userLibrary - The User Library Live uses
- * @param ping - Asks the running Live's script
+ * @param deps - Asks the running Live's script, and whether Live is running
+ * @param deps.ping - Asks the running Live's script
+ * @param deps.liveRunning - Whether a Live process exists
  * @returns Problems, with how to fix each
  */
 async function remoteScriptProblems(
   userLibrary: string,
-  ping: () => Promise<RemoteScriptPing>,
+  deps: Pick<InstallCheckDeps, "ping" | "liveRunning">,
 ): Promise<string[]> {
   const installedPath = remoteScriptPath(userLibrary);
   const installed = installedRemoteScriptBuild(installedPath);
@@ -191,16 +195,46 @@ async function remoteScriptProblems(
     ];
   }
 
-  const running = await ping();
+  const running = await deps.ping();
 
-  // Not running: the tests start Live, which loads the files just checked.
-  if (running.running && running.scriptBuild !== installed) {
+  if (!running.running) {
+    return await silentLiveProblems(deps.liveRunning);
+  }
+
+  if (running.scriptBuild !== installed) {
     return [
       `Live is running a different copy of the remote script than the one installed. Run \`${FIX_SCRIPT}\`, or restart Live.`,
     ];
   }
 
   return [];
+}
+
+/**
+ * The remote script didn't answer. With no Live running that's fine: the tests
+ * start Live, which loads the files just checked. A Live that is running but
+ * silent (busy, hung, or Producer Pal not selected as a control surface) may
+ * have loaded anything, so it can't pass.
+ *
+ * @param liveRunning - Whether a Live process exists
+ * @returns A problem when Live may be running, else none
+ */
+async function silentLiveProblems(
+  liveRunning: () => Promise<boolean>,
+): Promise<string[]> {
+  try {
+    if (!(await liveRunning())) {
+      return [];
+    }
+  } catch (error) {
+    return [
+      `Couldn't tell whether Live is running (${errorMessage(error)}), so its remote script can't be checked. Quit Live if it is running.`,
+    ];
+  }
+
+  return [
+    "Live is running but its remote script didn't answer, so what it loaded can't be checked. Select Producer Pal as a control surface in Live's Link, Tempo & MIDI settings, or quit Live.",
+  ];
 }
 
 /**
@@ -245,10 +279,10 @@ function expectedRemoteScriptBuild(options: {
 /**
  * @param userLibrary - The User Library Live uses
  * @param repoRoot - The checkout
- * @returns One problem naming the wrappers that differ, or none
+ * @returns One problem naming the companion devices that differ, or none
  */
 function wrapperProblems(userLibrary: string, repoRoot: string): string[] {
-  const source = readPluginHostSource(pluginHostSourceDir(repoRoot));
+  const source = readPluginHostSource(repoRoot);
   const off = pluginHostStatus(userLibrary, source).filter(
     ({ state }) => state !== "current",
   );
@@ -260,7 +294,7 @@ function wrapperProblems(userLibrary: string, repoRoot: string): string[] {
   const names = off.map(({ name, state }) => `${name} (${state})`).join(", ");
 
   return [
-    `Plug-in wrappers don't match this checkout: ${names}. Run \`npm run install:plugin-host\`.`,
+    `Companion devices don't match this checkout: ${names}. Run \`npm run install:plugin-host\`.`,
   ];
 }
 

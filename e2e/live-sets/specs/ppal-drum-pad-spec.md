@@ -32,7 +32,7 @@ pD1 is the pad a call can still clear or copy beside the refused one.
 ## presets/ppal-drum-pad-test-rack-preset.adg
 
 The same Drum Rack, saved as a preset. For loading a preset that holds Producer
-Pal, which must be refused because a Set can only have one.
+Pal: it loads without the Producer Pal device, because a Set can only have one.
 
 Live only loads presets from the User Library or a Places folder. Saving it
 there also made Live copy the device and sample into the User Library, and the

@@ -16,7 +16,7 @@
 // Currently in pre-release, working towards 1.0.0
 // NOTE: the VERSION value is updated in place by
 // scripts/build-and-release/bump-version.ts (regex on this exact line shape).
-export const VERSION = "2.6.1";
+export const VERSION = "2.7.0-rc1";
 
 // The short commit SHA this build came from, or "" when unknown (running from
 // source, tests). Substituted at build time by config/build-sha.mjs — read via
@@ -445,6 +445,10 @@ export interface ProducerPalConfig {
   // minimum remote script version, so a running script can look out of date.
   // Listed only while set.
   remoteScriptMinVersion?: string;
+  // Test switch, like remoteScriptEnabled: true moves memory, context and
+  // skills to a new empty temp folder (evals, one per scenario); false goes
+  // back to ~/.producer-pal. Listed only while on.
+  scratchConfig?: boolean;
   tools: string[];
 }
 
@@ -509,4 +513,43 @@ export function parseLocalModelUrl(url: string): URL | null {
  */
 export function isLocalModelUrl(url: string): boolean {
   return parseLocalModelUrl(url) != null;
+}
+
+// The local AI relay: from a phone or another computer, `localhost` is that
+// device, so the chat UI reaches a local AI app on Live's computer through
+// the Producer Pal server. Default addresses only: settings live per browser.
+
+/** The relay's route prefix: `/local-ai/<server>/<path>`. */
+export const LOCAL_AI_RELAY_PATH = "/local-ai";
+
+/** Where Ollama, Bionic / LM Studio and Unsloth listen by default. */
+export const LOCAL_AI_DEFAULT_URLS = {
+  ollama: "http://localhost:11434",
+  lmstudio: "http://localhost:1234",
+  unsloth: "http://localhost:8888",
+} as const;
+
+/** A local AI server the relay reaches. */
+export type LocalAiServer = keyof typeof LOCAL_AI_DEFAULT_URLS;
+
+/**
+ * Name an Ollama context-size copy: `-ctx<N>` goes on the name, before any tag,
+ * so the tag stays last. `lfm2.5` becomes `lfm2.5-ctx65536`;
+ * `muse-glimmer:30b-mlx` becomes `muse-glimmer-ctx65536:30b-mlx`. A `:` before
+ * a `/` is a registry port, not a tag.
+ *
+ * Ollama's `/v1` ignores a context size in the request, so a copy with
+ * `num_ctx` set is the only way to get one through it.
+ *
+ * @param modelId - Base model id
+ * @param numCtx - Context size in tokens
+ * @returns The copy's model id
+ */
+export function contextModelName(modelId: string, numCtx: number): string {
+  const colon = modelId.lastIndexOf(":");
+  const hasTag = colon !== -1 && !modelId.slice(colon).includes("/");
+  const name = hasTag ? modelId.slice(0, colon) : modelId;
+  const tag = hasTag ? modelId.slice(colon) : "";
+
+  return `${name}-ctx${numCtx}${tag}`;
 }

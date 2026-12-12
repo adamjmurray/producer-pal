@@ -36,6 +36,7 @@ function registerRack(addMacro: () => null): void {
       can_compare_ab: 1,
       visible_macro_count: 4,
       has_macro_mappings: 0,
+      variation_count: 3,
     },
     methods: { add_macro: addMacro },
   });
@@ -58,6 +59,55 @@ describe("updateDevice - a throw after a change landed", () => {
       "is_using_compare_preset_b",
       1,
     );
+  });
+
+  it("names the variation action that landed before a macroCount failed", () => {
+    registerRack(() => {
+      throw new Error(REFUSED);
+    });
+
+    expect(
+      updateDevice({ id: "r1", macroVariation: "create", macroCount: 8 }),
+    ).toStrictEqual({
+      id: "r1",
+      path: "t0/d0",
+      detail: `${REFUSED}; already changed: macroVariation create`,
+    });
+  });
+
+  it("names the variation index that landed before a macroCount failed", () => {
+    registerRack(() => {
+      throw new Error(REFUSED);
+    });
+
+    expect(
+      updateDevice({
+        id: "r1",
+        macroVariation: "load",
+        macroVariationIndex: 1,
+        macroCount: 8,
+      }),
+    ).toStrictEqual({
+      id: "r1",
+      path: "t0/d0",
+      detail: `${REFUSED}; already changed: variation index, macroVariation load`,
+    });
+  });
+
+  it("names params that landed before a macroCount failed", () => {
+    registerMacroRack("r1", { count: 4, steps: [4], macros: 8 });
+
+    expect(
+      updateDevice({
+        id: "r1",
+        params: [{ name: "Macro 1", value: "50" }],
+        macroCount: 8,
+      }),
+    ).toStrictEqual({
+      id: "r1",
+      path: "t0/d0",
+      detail: `${MAX_REACHED}; already changed: params`,
+    });
   });
 
   it("says where the count landed when a macro add fails after others landed", () => {

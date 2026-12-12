@@ -10,6 +10,7 @@ import { newCallScale } from "#src/tools/shared/schema/scale/call-scale.ts";
 import {
   handleDuplicateLoopWithEdits,
   handleNoteUpdates,
+  handleQuantization,
 } from "../../helpers/notes/note-updates.ts";
 import { applyTransformsToExistingNotes } from "../../helpers/notes/note-transforms.ts";
 import { makeNotesMockClip, rawNote } from "./notes-mock-test-helpers.ts";
@@ -58,6 +59,22 @@ function removeNoteCalls(clip: {
     (c: unknown[]) => c[0] === "remove_notes_extended",
   );
 }
+
+describe("handleQuantization", () => {
+  it("journals the quantize, so a later failure keeps the entry", () => {
+    const clip = setupMidiClip("100");
+    const reasons = newClipReasons();
+
+    reasons.journal = vi.fn();
+
+    handleQuantization(LiveAPI.from("id 100"), reasons, { quantize: 1 });
+
+    expect(clip.call).toHaveBeenCalledWith("quantize", 5, 1);
+    expect(reasons.journal).toHaveBeenCalledExactlyOnceWith("quantize", {
+      id: "100",
+    });
+  });
+});
 
 describe("note-updates", () => {
   let reasons: ClipReasons;
@@ -280,6 +297,49 @@ describe("note-updates", () => {
       callWithEdits({ notationString: "1|1 C3" });
 
       expect(removeNoteCalls(clip).length).toBeGreaterThan(0);
+    });
+
+    it("journals the double, so a later failure keeps the entry", () => {
+      setupMidiClip("100");
+      reasons.journal = vi.fn();
+
+      callWithEdits();
+
+      expect(reasons.journal).toHaveBeenCalledExactlyOnceWith("loop doubled", {
+        id: "100",
+      });
+    });
+
+    it("carries the doubled length across the merge", () => {
+      setupMidiClip("100");
+
+      expect(callWithEdits({ notationString: "1|1 C3" })?.length).toBe("1bar");
+    });
+
+    it("has no length to carry when the double was skipped", () => {
+      registerMockObject("100", {
+        path: "live_set tracks 0 clip_slots 0 clip",
+        type: "Clip",
+        properties: { is_midi_clip: 0, is_arrangement_clip: 0, length: 4 },
+        methods: { get_notes_extended: () => JSON.stringify({ notes: [] }) },
+      });
+
+      expect(callWithEdits({ notationString: "1|1 C3" })).not.toHaveProperty(
+        "length",
+      );
+    });
+
+    it("says once that a preTransform matched nothing, when notes follow it", () => {
+      setupMidiClip("100");
+
+      callWithEdits({
+        notationString: "1|1 C3",
+        preTransformString: "G7: velocity = 50",
+      });
+
+      expect([...reasons.said.values()].flat()).toStrictEqual([
+        "no notes matched the selector",
+      ]);
     });
 
     it("returns dupResult without merging when neither notes nor transforms are given", () => {

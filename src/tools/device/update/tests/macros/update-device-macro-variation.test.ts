@@ -39,6 +39,13 @@ describe("updateDevice - macroVariation", () => {
     });
   });
 
+  // `expect.anything()` doesn't match undefined, so count the writes instead.
+  function indexWrites(): unknown[][] {
+    return rackDevice.set.mock.calls.filter(
+      ([property]) => property === "selected_variation_index",
+    );
+  }
+
   // An out-of-range index aborts the whole action — not just the index-set —
   // and the variation was all the call asked, so the lone target throws.
   function expectVariationIndexRejected(index: number): void {
@@ -50,10 +57,7 @@ describe("updateDevice - macroVariation", () => {
       }),
     ).toThrow(`variation index ${index} is out of range (3 available)`);
 
-    expect(rackDevice.set).not.toHaveBeenCalledWith(
-      "selected_variation_index",
-      expect.anything(),
-    );
+    expect(indexWrites()).toStrictEqual([]);
     expect(rackDevice.call).not.toHaveBeenCalled();
     expect(capturedWarnings()).toStrictEqual([]);
   }
@@ -101,10 +105,7 @@ describe("updateDevice - macroVariation", () => {
     expect(rackDevice.call).toHaveBeenCalledWith("store_variation");
     // 'create' never selects an index, and with no index there is nothing to
     // warn about being ignored.
-    expect(rackDevice.set).not.toHaveBeenCalledWith(
-      "selected_variation_index",
-      expect.anything(),
-    );
+    expect(indexWrites()).toStrictEqual([]);
     expect(capturedWarnings()).not.toContainEqual(
       expect.stringContaining("ignored"),
     );

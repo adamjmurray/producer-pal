@@ -9,8 +9,9 @@ Max for Live device built around Max's `vst~` object.
 can't be hosted. On Windows (Live 12.4) VST3 and VST2 load, set, map and survive
 a duplicate and a Set reload. VST2 shell plug-ins are untested.
 
-Run `npm run install:plugin-host` to copy the wrapper devices into the User
-Library (Live's browser must find them by name).
+Run `npm run install:plugin-host` to copy the wrapper devices (and the
+[MPE adapter](mpe-adapter.md)) into the User Library (Live's browser must find
+them by name).
 
 ## How it works
 
@@ -70,17 +71,48 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
 
 ### Device panel
 
-`plugin-host-panel.ts` builds it; neither `vst~` nor the slot dials are in it.
+`panel/plugin-host-panel.ts` builds it; neither `vst~` nor the slot dials are in
+it.
 
-- **Layout**: 456 px wide. The top row is the Open button at the left, the name
-  row, and the tabs at the right; below it, 2 rows of 8 knob cells, each 56 px
-  wide.
+- **Layout**: 456 px wide. The top row is the Open button at the left, the Map
+  toggle, the name row, and the tabs at the right; below it, 2 rows of 8 knob
+  cells, each 56 px wide.
 - **Open** (`openeditor`, a `live.text` button reading "Open Plug-in", with
   `parameter_enable` 0, so no automation and no undo step; it must stay in
   button mode, `mode` 0, since the default is a toggle). A press sends `bang`
   through `prepend openeditor` to the code box, which sends `open` to `vst~`
   (`wclose` closes the window).
-- **Name row**: the `pluginname` comment, between the button and the tabs. The
+- **Map** (`mapmode`, a `live.text` toggle, a Hidden Live parameter like the
+  tabs, so map mode isn't saved; without parameter mode the toggle never lit in
+  Live and couldn't be turned off): links a slot to a plug-in control by hand,
+  like Live's Configure. A generated device has none; its slots are fixed.
+  - In map mode every knob gets `ignoreclick 1`, so a click anywhere in a cell
+    reaches the `ubutton` behind it, which sends `knobclick <n>` to the code
+    box. The click arms the knob's slot: a border (`knobarm<n>`, a hidden
+    `panel`) shows around the cell and the name reads "Move a control".
+  - A control moved in the plug-in's window is mapped to the armed slot, through
+    the same `mapSlot` as the `map` op. `vst~` reports changes, not touches, so
+    the control has to move. The mapping runs a tick later, since it reads the
+    param back from `vst~`, which is mid-output.
+  - The slot stays armed after a pick, so moving another control maps that one
+    instead: a wrong pick is fixed without going back to the panel. Only the
+    change that starts a gesture counts, the first after 300 ms of quiet in the
+    window. So a control that moves several params maps the first, and the rest
+    of a drag maps nothing. A preset change while a slot is armed still remaps
+    it; the border is the only warning.
+  - Never picked: changes while Live plays (a plug-in's own modulation), changes
+    to a param a slot already drives, the wrapper's own reads and writes, and
+    MIDI landing on the stand-in params.
+  - A second click on the armed knob, arming another knob, switching knob pages,
+    or turning the toggle off disarms. An armed knob on another page would have
+    no border.
+  - An armed, mapped knob shows a red X in its corner (`knobunmapx<n>`, a hidden
+    comment under a `ubutton`, `knobunmap<n>`). Clicking it unmaps the slot,
+    which stays armed. The dial's automation stays in Live and drives nothing
+    until the slot is mapped again.
+  - An armed knob shows a border, and "Move a control" while it is unmapped.
+    There is no timeout and no Esc.
+- **Name row**: the `pluginname` comment, between the buttons and the tabs. The
   wrapper names its Live device after the plug-in on load, so the row only shows
   a name that differs from the device's (the user renamed it), and hides itself
   (the box's `hidden`) otherwise. "No plug-in loaded" always shows. It is set
@@ -253,10 +285,14 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
   that folder, so a name that loaded when the Set was saved can fail on the next
   start. So a state restored into a loaded plug-in is given the names `vst~` has
   for that plug-in now, when both carry the same `pluginsaveduniqueid` (the
-  `plug_id`). A shared file whose `vstname` has no `id` is reloaded by path with
-  that id, then by its bare path. The wrapper reloads once per stored state: if
-  the restore unloads the plug-in again, loading it again only repeats that,
-  several times a second.
+  `plug_id`). Two different plug-ins that both report id 0 (Nexus 5, VPS
+  Avenger, Q4ntum) still count as the same one. That is left alone: treating 0
+  as unknown would stop refreshing the stored name for the same plug-in on a Set
+  reopen, the common case, and no id-0 plug-in was at hand to test a safer rule.
+  A shared file whose `vstname` has no `id` is reloaded by path with that id,
+  then by its bare path. The wrapper reloads once per stored state: if the
+  restore unloads the plug-in again, loading it again only repeats that, several
+  times a second.
 - **Verify every load.** Loading by name goes wrong silently:
   `plug_vst3 "Serum 2 FX"` loads the AU, `plug_au Serum2` loads the VST3, a
   failed load keeps the old plug-in or loads nothing, and a wrong `subname`
@@ -289,18 +325,65 @@ debug-only `ppal-plugin-host` tool reaches the raw ops. Only a build with
 `vst~` has no way to turn a 0–1 value into text without setting the param. So
 `write` searches: it sets 129 evenly spaced values and reads the text each
 shows. A sample whose text matches (ignoring case and spaces; or the text in
-brackets, as in `[-17.9 dB]`) wins. Otherwise, given a number, it bisects
-between the two samples that bracket it, comparing the leading number of the
-text (`kHz` and `s` scaled to Hz and ms), and keeps the closest. `number` is
-already in Hz or ms; with `bare` (the text had no unit) it is in the unit the
-param showed before the search, so the wrapper scales it by that (1000 for kHz
-or s) and answers with the `scale` it used. A number whose unit is a different
-kind from every unit the param shows (`ms` on Hz, `%` on dB) is refused, naming
-the units it shows; an unknown unit on either side isn't compared. If nothing
-matches, it puts the param back and says what the param does show. One request
-covers a whole `params` list. It resolves names exactly, then ignoring case and
-padding; a name that matches more than one param is refused; two entries
-reaching one param write the last.
+brackets, as in `[-17.9 dB]`) wins; `-inf` takes the sample showing it, or, when
+none does, the sample with the lowest number, if the numbers only rise or only
+fall (a pan `50L`…`50R` has no lowest end, so it goes unmatched; the result says
+`floor`; a `dB` after it must be a unit the param shows). Otherwise, given a
+number, it bisects between the two samples that bracket it, comparing the
+leading number of the text (`kHz` and `s` scaled to Hz and ms), and keeps the
+closest. An end that shows no number (`-inf dB`) brackets everything past the
+number beside it. A number past every value a param shows is set to the nearest
+end (`outside` on a find), except on a param whose every number is bare (no
+unit): `30%` on a 0.00–1.00 param means another scale, so it is refused, naming
+the range (a value within half the last digit of that end's own text still lands
+there). `number` is already in Hz or ms; with `bare` (the text had no unit) it
+is in the unit the param showed before the search, so the wrapper scales it by
+that (1000 for kHz or s) and answers with the `scale` it used. A number whose
+unit is a different kind from every unit the param shows (`ms` on Hz, `%` on dB)
+is refused, naming the units it shows. A sample that is a bare number or a note
+fraction (`1/16`, `1/8T`, `1/4D`) is skipped, so `ms` on a param showing `1/16`
+to `20 Hz` is refused as Hz. An unknown unit on either side isn't compared.
+`sec`, `secs` and `second(s)` count as `s`. If nothing matches, it puts the
+param back and says what the param does show. One request covers a whole
+`params` list. It resolves names exactly, then ignoring case and padding; a name
+that matches more than one param is refused; two entries reaching one param
+write the last.
+
+Every search sweeps the param. Checked by ear on Diva (VST3) under a held note,
+setting the filter frequency, an oscillator's tune and the chorus mix: not
+jarring or glitchy, at most a slight pitch glide. Other plug-ins are unchecked.
+
+Keeping each param's samples, so only its first search sweeps, was built and
+dropped: on Diva it sounded the same and a write took as long (about 0.2 s
+either way). A plug-in can change what a param shows (a rate going from Hz to
+1/16 when sync turns on), so kept samples have to be read again before they're
+trusted, and a stale one sets a wrong value silently. Worth another look only if
+a sweep is audible on some plug-in.
+
+### Params the plug-in names alike
+
+Plug-ins repeat names across modules: two envelopes, each with an "Attack". The
+wrapper gives every repeat a number, in the plug-in's own order: "Attack",
+"Attack (2)", "Attack (3)", skipping a number whose name another param already
+has, so every name is distinct. Reads list those names and writes, slots and the
+panel's knobs match them, so each param can be reached by name. The first keeps
+the plain name, so "Attack" means the first. An Audio Unit also puts its params
+in groups ("ENV1"), which would make a better name, but `vst~` doesn't report
+them.
+
+`lookup` answers which params a name reaches, matched as a write matches one.
+Clip envelopes use it for a target that names a hosted param (`t3/d0/Cutoff`).
+
+`find` runs the same search for one param and a list of values, then puts the
+param back where it was: it answers each value's 0–1 position and saves nothing.
+Clip envelopes use it to turn a display value into the raw value a slot takes.
+The param is sampled once however many values are asked. A number past every
+value the param shows comes back flagged `outside`, with what the param shows at
+0 and 1 (`low`, `high`). The search is short (well under half a second for a
+param) and leaves a playing slot's automation alone, but the plug-in does sweep
+the param while it runs. A plug-in can echo the sweep after the reply, so for
+250 ms after a find, echoes aren't counted as window edits or slot writes: as an
+edit, one would save the plug-in's defaults over a stored state it hasn't taken.
 
 ### Naming the plug-in
 
@@ -377,41 +460,68 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   in two, when restored a tick after it loads): that is retried sooner, after
   250, 500 and 1000 ms, before the slow tries. A state that changed to something
   else may be the plug-in's own rewrite, so it waits the 3 s. No retry runs
-  while a request is in flight, after an edit in the plug-in's window, or after
-  slot writes, any of which a restore would undo. If every try is ignored, no
-  automatic save (poll, adopt) writes over `vststate` until the plug-in is seen
-  holding it after all, Live restores again (reopen, duplicate, undo, redo), a
-  plug-in is loaded, or an edit is saved. Before this, a poll wrote the
-  plug-in's defaults over the saved state for good. The Max console names both
-  snapshots' `pluginsaveduniqueid` and blob sizes. A plug-in that appears only
-  after the tries ran out with none loaded (not seen in Live) is restored then,
-  once no request is in flight and no window edit is pending, and checked anew;
-  if it ignores that too, the stored state is kept as above. Once per stored
-  state: a plug-in that ignored its restore while loaded (Nexus 5, VPS Avenger)
-  isn't restored again when it reloads, and a restore that makes `vst~` swap
-  plug-ins can't loop.
+  while a request is in flight, after an edit in the plug-in's window, after
+  slot writes, or after a change only the poll sees (a preset from the plug-in's
+  own browser, a sample load) 3 s or more after the last restore, any of which a
+  restore would undo. That covers the second slow try (6 s): the first decides
+  at 3 s unless Live delays it, and nothing retries after the third. A poll-seen
+  change inside those 3 s is taken as the plug-in's own rewrite (Vital, Avenger)
+  and still retried over, as is one made late in a try that no poll sees before
+  the retry. The first poll after a restore only takes the state as seen (after
+  an undo it is compared with the stored state, which the plug-in that ignored
+  the restore differs from), and a change after slot writes isn't counted. Shown
+  in the test rig only: no plug-in on the test machine ignores restores for
+  seconds. If every try is ignored, no automatic save (poll, adopt) writes over
+  `vststate` until the plug-in is seen holding it after all, Live restores again
+  (reopen, duplicate, undo, redo), a plug-in is loaded, or an edit is saved.
+  Before this, a poll wrote the plug-in's defaults over the saved state for
+  good. The Max console names both snapshots' `pluginsaveduniqueid` and blob
+  sizes. A plug-in that appears only after the tries ran out with none loaded
+  (not seen in Live) is restored then, once no request is in flight and no
+  window edit is pending, and checked anew; if it ignores that too, the stored
+  state is kept as above. Once per stored state: a plug-in that ignored its
+  restore while loaded (Nexus 5, VPS Avenger) isn't restored again when it
+  reloads, and a restore that makes `vst~` swap plug-ins can't loop. A new
+  restore check (the wrapper's own reload, say) cancels a late restore not yet
+  run.
+  - A debug `raw` that loads or swaps a plug-in (`plug`, `plug_vst3`, ...) ends
+    a pending restore, so it isn't restored over.
+  - While Live plays and slots wrote since the restore, ignored means no param
+    moved except ones a slot wrote; then the quick retries run. Serum 2 ignores
+    an undo's restore about half the time. A plug-in that takes restores late,
+    with one that moves no other param, gets up to 3 needless restores. A
+    param-less change in the plug-in's window during the quick tries can be
+    restored over, as when stopped.
 - **An edit is always saved**, even while a restore is unconfirmed or failed: a
   `load`, a `set`, a `write` with at least one param taken (read from the
   result: a plug-in can apply a write after the request's wait, and slots can
   move its state meanwhile), a `raw` that changed the state within the wait with
   no slot writing (it can be a read), or an edit in the plug-in's window or a
   knob turn whose last change came after the 3 s settle window. A window change
-  to a param a slot drives counts only if no slot wrote after it: otherwise it
-  was playback starting (Live sends the slots' first values before it says so),
-  and the debounce it started in is taken as saved, other params that moved in
-  it included: a plug-in can move linked params when automation starts, and
-  saving them would add an undo step to every start. If playback stops again
-  inside the debounce, only one with nothing but slots' params is. An edit ends
-  the check, even when the state doesn't show the edit yet, and posts "saving an
+  to a param a slot drives counts unless it was playback starting: slots wrote
+  after it and Live reported playing within 50 ms (Live sends the slots' first
+  values just before it says so). A stopped change that matches a slot's dial
+  reads as a slot write too, but never makes playback on its own, so a preset
+  change is saved whatever order the plug-in reports its params in. A playback
+  start's debounce is taken as saved only if it holds nothing but slots' params;
+  a param no slot drives moving in it is an edit and is saved. An edit ends the
+  check, even when the state doesn't show the edit yet, and posts "saving an
   edit over an unconfirmed restore". The check can't be trusted to block edits:
-  Massive X reports its state one change late, so after a restore it reports the
-  state from before it, exactly like a plug-in that ignored the restore, and
+  Massive X reports its state one change late (likely the same cause as the late
+  plug-ins in "Saving state"; not re-measured), so after a restore it reports
+  the state from before it, exactly like a plug-in that ignored the restore, and
   blocking lost every edit until the Set was reopened. The cost: an edit to a
   plug-in that really ignored its restore saves its defaults plus the edit,
   which the user hears. Not an edit, so the stored state stays: a `write` with
   every param refused, a window "edit" whose last change came in the settle
   window (it can be the plug-in's echo of the restore), and the first slot
-  values as playback starts, even if playback stops again within the debounce.
+  values as playback starts, even if playback stops again within the debounce. A
+  stopped turn of a mapped dial whose echo misses the dial (`speedlim` lag) is
+  an edit too, and is saved over an unconfirmed or failed restore, as a window
+  edit is. Serum 2, Diva, Pianoteq 9, Pro-Q 4, Hive, Zebra3, Atoms, Pro-L 2,
+  Pro-C 3, Saturn 2 and Timeless 3 were probed for linked params moving when
+  automation starts (one automated param, two starts each): none moved. A
+  plug-in that does adds one undo step per start.
 - **Nothing touches the Live API until it is up.** `live.thisdevice` says when:
   its bang reaches the code as `liveready`, which starts the observers and the
   adoption timer. A `LiveAPI` call made too early doesn't throw: `id` and `path`
@@ -459,7 +569,8 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
     exactly (say, after a plug-in update changed how it saves) is treated as one
     that ignored it, so its changes are saved only by an edit. So is a change
     that only the poll sees (a program change in the window) while the restore
-    is unconfirmed.
+    is unconfirmed: seen 3 s or more into the second slow try, it stops the
+    retries but isn't saved.
 - With that, Vital, Pigments, Sumu and Efx FRAGMENTS keep a write through a
   track duplicate and a reopen every time (Microtonic too, through a duplicate;
   its reopen is untested). Before, all lost it on reopen. Cassette keeps it most
@@ -482,15 +593,177 @@ Live saves the plug-in's state in a hidden blob parameter, not through `vst~`.
   Filterverse, Spaced Out, Transit 2, Gatekeeper, Smooth Operator Pro (and, on
   an older wrapper, Supermodal, Twangstrom, Pro-R 2, Saturn 2, Timeless 3,
   Pro-MB, ColourCopy, Satin, Presswerk, Parallel Aggressor, HyperWarp, Comet).
-  Atoms, Comeback Kid, Super VHS and Crystalline lose it, even 2 s later: their
-  state doesn't change with the param, so the write saves nothing (undo takes
-  back nothing either).
+  SWAM Violin 3, Comeback Kid, Super VHS and Crystalline lost it before the
+  late-plug-in rule below: their state shows a write late, not never.
+- **Late plug-ins** (SWAM Violin 3, Comeback Kid, Super VHS, Crystalline; Live
+  12.4.16, macOS): the state `getvalueof()` returns shows a write well after the
+  param does. Measured:
+  - The first read after the write is old, and every later read stays old until
+    the plug-in announces another param change. Reading early is what sticks it,
+    so the 2 s poll never fixes it.
+  - SWAM, by the delay before the first read: 20 ms was old 4 of 4 times, 60 ms
+    3 of 4, 120 ms 2 of 4, 200 ms 1 of 4, 300 ms or more 0 of 16. SWAM's state
+    also holds a timestamp, so the old read reads as changed at once.
+  - Super VHS, Crystalline, Comeback Kid: 5 ms reads never showed the change;
+    one read 1.5 s after it did.
+  - SWAM also sometimes showed the change inside the 250 ms early window (once
+    in four learning tries); the others never did. The fast path's wait ends on
+    the first differing read, which for SWAM can be only the timestamp, so a
+    write learned "normal" then was lost.
+  - Sending the same value again, a couple of seconds later, refreshed SWAM and
+    Super VHS (right after the write it didn't refresh SWAM).
+  - With the first redesign the first write was kept by Super VHS, Crystalline,
+    Comeback Kid, SWAM and Serum 2. Serum 2 learned normal 3 of 3 (the early
+    read arrived 4-5 ms after the nudge); Super VHS, Crystalline and Comeback
+    Kid learned late (no early read in time).
+  - SWAM, 8 fresh instances, one learning write each, with a 25 ms rule: 5 late,
+    2 unknown (a quick early read that matched neither state: its timestamp
+    only), 1 normal with a quick early read. So SWAM sometimes shows a fresh
+    state within 25 ms, and no threshold separates it from Serum 2. (In a test
+    rig, not measured: a plug-in late by 15 ms with scheduler jitter was learned
+    normal for good.)
+  - With the two-verdict rule, in Live, write then duplicate at once and compare
+    the copy: 46 writes, none lost (SWAM Violin 3 on 5 instances x 6 writes,
+    Super VHS, Crystalline and Comeback Kid x 4 each, Serum 2 on 2 instances x
+    5).
+  - With the round-5 build, 79 write-then-duplicate checks (single and two-param
+    writes; SWAM Violin 3, Super VHS, Crystalline, Comeback Kid, Serum 2): none
+    lost. But Serum 2 never became normal: four learning writes (about 3.1 s
+    each), then 1.6 s for good. Trace: the first verdict was normal with state
+    length 4605 and an empty noise zone (S and F identical), the next normal
+    with length 4607, and "another length starts over" reset the count. Serum
+    2's state changes length with the values in it.
+  - Whether `vst~` or the plug-in holds the old state is unknown.
+
+  The rule (`slowWait`, `fastWait` in `wrapper.js`): each loaded plug-in is not
+  known yet, late, or normal. Correctness never depends on learning:
+  - Not known and late are the same: after `set`, `write` or `raw` there is no
+    read for 1.5 s (`LATE_READ_MS`) after the write, then one read, then the
+    save. About 1.5 s plus the write's own time per call. A call replies only
+    after the save, so a duplicate made right after it keeps the value, and it
+    is one save, so one undo step.
+  - A `write` that moved a param but finds the state still the old one at 1.5 s
+    sends its values again and waits once more (once, not a loop). It sends the
+    old value, then the new one, not the new one twice: the same value again
+    doesn't refresh every plug-in's stuck state (in a rig model of one, 62 of
+    2250 fuzz runs lost the write), a real change does. Only for a param with
+    more than 2 distinct displays; a toggle, a trigger or a param of unknown
+    steps gets the plain resend, so a trigger can't fire again. "Still the old
+    one" ignores the plug-in's noise zone (below) once one is known, so a
+    timestamp doesn't hide it. `set` doesn't retry (it times out after 3 s). The
+    nudge's last read (F) gets the same retry.
+  - A call that sent nothing (every entry refused, a `set` with no params, a
+    `raw` that sends nothing) waits as before, not 1.5 s.
+  - A `write` can learn. When the state shows the write, a param really moved,
+    it isn't driven by a slot, has more than 2 distinct displays (not a toggle
+    or trigger), and Live isn't playing with a slot mapped: it nudges the last
+    param the request sent, if that one qualifies (else no learning in this
+    call: nudging an earlier one would send it again after a later one it may
+    reset, leaving that one out of place). A call that retried learns nothing.
+    The nudge sends its old value, reads early (E), sends the new value again,
+    waits 1.5 s and reads (F), which is what is saved. Where the fresh state (S)
+    and F differ is noise (a timestamp or counter), widened to whole numbers and
+    4 places either side. E equal to S outside the noise: late. E equal to the
+    state from before the write outside it: normal, but only if E arrived within
+    25 ms of the nudge (`NORMAL_WITHIN_MS`); a fresh E that came later is late.
+    Anything else, or a state that changes length or in more than 64 places: a
+    doubt. A late verdict settles late. A normal verdict leaves the plug-in
+    unknown with a count; two in a row, from two writes, make it normal; a doubt
+    (or a state of another length) starts the count again. Four tries per loaded
+    plug-in (`LEARN_TRIES`), then it stays slow. A learning write takes about
+    3.3 s and briefly sets one param back to its old value; a normal plug-in
+    needs two of them.
+  - A plug-in whose verdicts show no noise (S and F identical, as Serum 2) is
+    "clean": length doesn't matter for it, and neither does a change of length
+    between verdicts or on the fast path. Its fast wait ends when the state
+    differs from `before` at all (any length) and reads the same on two polls in
+    a row, and the retry compares states exactly. The first verdict that shows
+    noise switches it to the positional rules below and starts its count over.
+  - For a plug-in with noise, the noise zone and state length of the verdicts
+    are kept. A normal plug-in's write waits as before (5 ms polls, at most 250
+    ms) but is over only when the state differs from `before` outside the zone
+    on two polls in a row, to the same state: a timestamp alone doesn't end it,
+    and neither does one poll that caught noise the zone missed. If that hasn't
+    happened by the cap and the write moved a param (not slot driven), or the
+    state is no longer the learned length, the plug-in goes back to unknown
+    (keeping the tries it used, count cleared) and the same call carries on with
+    the slow path (no read until 1.5 s after the write, then the read and
+    retry), so the write is still saved right and replied once. Unknown, not
+    late for good: a plug-in that ignores or quantizes away one write isn't slow
+    forever, and a really late one is safe as unknown and learned late by the
+    next nudge. A write that moved nothing (no-op, all clamped) saves at the cap
+    and isn't demoted; for this, "moved" is by what the param shows before and
+    after when the write knows both (a stepped param rewritten to its own step
+    shows the same), else by its raw value. With no state from before, it saves
+    at the cap. A demoted call keeps its own request's number, so it never
+    counts another request's param as its own. A swap or restore during the wait
+    ends it without demoting or sending anything.
+  - Costs: unknown or late about 1.5 s plus the write; a learning write about
+    3.3 s (up to about 5 s if its last read is still the old state); a demoted
+    or retried write up to about 3 s. A plug-in that needs more than 25 ms stays
+    slow. A plug-in that shows a write after more than about 1.5 s after a real
+    change can still lose it: the retry only waits that long again. Each hosted
+    target in a multi-target call pays its own wait, so a call over many
+    unlearned devices can run out of time and report the rest as not set.
+  - Nothing is sent to another plug-in, over a restore (`replaceCount`), or to a
+    param another request wrote since (`lastWriter`). A restore or undo landing
+    mid-wait is answered as it is for any request: it saves what the plug-in
+    holds. A second request arriving mid-wait runs at once, as always.
+  - The mark belongs to the loaded plug-in and the device's script: another
+    plug-in loaded starts over, and a duplicate or reopened Set learns again.
+  - The wrapper stays `busy` all that time: window edits meanwhile are ignored
+    (the poll saves what shows), the poll and restore retries wait, and slot
+    writes aren't noted. Nothing else may read the state either, or the read
+    sticks (`holding`): the window-edit flush, the restore check's samples, the
+    generated devices' follow check, and a stop-of-playback save wait.
+  - A window edit on a plug-in learned late is saved 1.5 s after the last
+    change, not 300 ms. Plug-ins not known and normal ones keep 300 ms, and the
+    2 s poll reads whenever it runs, so an edit in the window of a plug-in not
+    learned late can still be lost.
+
+- **Atoms drops every restore under `vst~`, so the wrapper sets its params
+  back.** Probed on Live 12.4.16, macOS, VST3 (the only format it ships in):
+  - The stored state is right: its `IComponent` XML holds the written values.
+  - Atoms takes the restore, and a read in the same tick shows the stored state.
+    Within 20 ms it is back on its factory preset's values, whatever it held
+    before. So the restore check confirms it and never logs "restore ignored".
+  - Restoring again, or twice in a row, ends the same way. Removing the state's
+    `PRESET_NAME`, a program change (`int N`), and `disable` or `bypass` on
+    `vst~` change nothing.
+  - Loaded natively, Atoms keeps a written value across a track duplicate. So
+    this is Atoms under `vst~`, not Atoms alone. Why is not known: the host
+    calls can't be traced from here.
+  - The fix (`watchRevert` in `wrapper.js`): when a restore lands in the call,
+    every param is read in that tick, and 100 ms later the ones that moved are
+    set back. It runs for any plug-in, behind two gates:
+    - Some param moved in the call. A plug-in whose params follow a restore a
+      moment later would otherwise have its old values written over the new.
+    - The state changed in those 100 ms. Unchanged, nothing was dropped.
+  - A param whose slot wrote to it since the read is not set back: automation or
+    a dial moved it. Every other param still is, during playback too.
+  - A plug-in that settles part of a restore late would have its late params set
+    back to half-applied values. Looked for, not found: Diva and Atoms apply
+    restores in the call.
+  - Measured: a track copy, a copy of that copy, a deleted track brought back by
+    undo, and a saved Set reopened all matched the original on all 69 params.
+    Atoms moves 5 to 11 params back each time, not only the written ones.
+  - A track copy adds no undo step of its own, even after a param write: one
+    undo takes back the copy.
+  - Other plug-ins: Diva moves its params in the call and keeps its state, so
+    nothing is written. Serum 2 ignores an undo's restore in the call about as
+    often as it takes it (stopped: the first restore ignored and the 250 ms
+    retry taken; a later undo taken in the call), so it is sometimes watched.
+    When it holds its state, nothing is written. Reading every param is cheap
+    (Diva's 282 in 2 to 14 ms; Atoms' 69 took up to 219 ms once while its track
+    was loading).
+  - It sets params back and nothing else a restore carries.
 - Writing `vststate` is one undo step, whatever the size. The wrapper writes it
   only when the state changed, by comparing state strings:
   - at the end of each request that can change the plug-in, before it replies,
     so the tool call's own undo step covers it. Reads (`info`, `params`,
     `slots`) never write: that would add an undo step and mark the Set changed
-    (one `ppal-update-device` call is 1 step)
+    (one `ppal-update-device` call is 1 step, unless it moves a slot's dial: see
+    Automation)
   - (`set`, `write` and `raw` first wait for the state to change, for at most
     250 ms: most plug-ins apply a written value 1–5 ms after the request, but
     Aalto's VST2 takes about 115 ms on Live 13. Saving sooner found nothing new
@@ -653,9 +926,9 @@ together.
   ms before it reports that playback started, and `is_playing` still reads 0
   then. So a stopped echo that matches the slot's dial is a slot write (a window
   edit doesn't move the dial), and one that doesn't (a ramp already moved on) is
-  adopted without saving if slot writes follow before the 300 ms edit save.
-  Edge: a flat envelope on a stepped param, whose value doesn't match the dial,
-  can add one undo step at playback start.
+  adopted without saving if slot writes follow and Live reports playing (see "An
+  edit is always saved"). Edge: a flat envelope on a stepped param, whose value
+  doesn't match the dial, can add one undo step at playback start.
 - **Slots don't follow the plug-in window**: an edit there never sets the slot's
   dial. Setting it would override the slot's automation (Re-Enable Automation
   lights) and add an undo step, as touching an automated native knob does, and
@@ -663,23 +936,44 @@ together.
   The plug-in's own value is still saved while stopped; the dial shows its old
   value until automation or `map` moves it.
 - **After load**: the restored plug-in state wins. The wrapper doesn't send the
-  dials' values to the plug-in: a dial is only synced by `map`, so a value set
-  later (a write, or the plug-in window) would be overwritten by the dial's
+  dials' values to the plug-in: a dial is only synced by `map` and a `write`, so
+  a value set later in the plug-in window would be overwritten by the dial's
   older one. An automated param catches up when its automation next moves.
 - **`map`** sets the dial to the param's current value, so dial and plug-in
   agree. It leaves the dial alone when the slot already drives that param (it
   changes nothing and saves nothing) or when the dial has arrangement automation
   (`automation_state` not 0 on its `DeviceParameter`), since setting a dial from
   the wrapper overrides playing automation, as touching an automated knob does.
-  The reply says whether it did (`dialSet`).
+  The reply says whether it did (`dialSet`). The dial is found through a cached
+  name → index list (indexes only, rebuilt once on a name mismatch). On Serum 2,
+  a map of slot 128 went from about 430 ms to 37 ms and slot 1 stayed at 37 ms;
+  the first map after load pays one scan of about 0.4 s.
 - **Undo**: the plug-in's state changes while slots write, but a state written
   to `vststate` is an undo step, and a moving envelope writes its slot hundreds
   of times a second. So a read request, or the poll, that finds the state
   changed only because slots wrote since the last save takes it as saved without
-  writing it. Stand-in params for MIDI don't count as edits either: Live's All
-  Notes Off lands there when playback starts and stops. Trade-off: an edit in
-  the plug-in window or a program change made while slots move is saved only by
-  the next real save. Setting the dial in `map` is one extra undo step.
+  writing it. The poll checks that once Live has stopped: it compares every
+  param no slot drives with its value in the last saved state, and saves if one
+  differs (a preset picked in the plug-in window, which sends no param change).
+  While Live plays it leaves the change alone, so automation of any length costs
+  no reads, and the first poll after the stop compares against the values from
+  before playback. The baseline is read by the poll that finds the state
+  unchanged, once per state, only with slots mapped and never while a restore is
+  unconfirmed or settling (a late plug-in's params can move before its state);
+  reading Diva's 282 params takes 2-14 ms. With none, the change is taken as
+  saved. The compare's own read becomes the next baseline, and a playback start
+  carries the baseline over to the state it adopts, since only slots' params
+  changed. A param slots changed since the baseline is skipped even if its slot
+  has been unmapped since (Live's undo of a map). No read after a failed
+  restore, where the poll never writes. Serum 2, Diva, Pianoteq 9, Hive, Zebra3,
+  Atoms, Pro-C 3, Pro-L 2, Pro-Q 4, Saturn 2, Timeless 3, Pro-MB, Pro-G, Pro-R
+  2, ValhallaSupermassive, Satin and Presswerk were probed at rest and with
+  audio running: none has a param that moves on its own. One that did would add
+  a write after each automated playback. Stand-in params for MIDI don't count as
+  edits either: Live's All Notes Off lands there when playback starts and stops.
+  Gap: a change made around slot writes that moves only slots' params, or no
+  param at all (a sample or wavetable load), is saved only by the next real
+  save. Setting the dial in `map` is one extra undo step.
 - **How the tools use slots**: `ppal-update-clip` takes a hosted param as an
   `envelopes` target spelled as the wrapper's device path plus the param's `h`
   id (`t3/d0/h206`; a rack-nested wrapper is `t3/d0/c1/d0/h206`). The wrapper
@@ -696,6 +990,41 @@ together.
   track is duplicated) skips the line with a "try again" detail. Clearing a
   hosted target clears its slot's envelope, and does nothing when no slot drives
   the param. Slots are asked about once per call per wrapper.
+- **Writes**: `ppal-update-device` writes a hosted param to the plug-in, then
+  moves the dial of every slot that drives it (`moveSlotDials`), so Live
+  overrides the slot's automation as for a native param. A write to the plug-in
+  alone left the dial alone, and the automation took the value back at its next
+  move (a flat envelope sends no moves, so it held).
+  - The plug-in is written first, so the read-back is right at once; the dial
+    then sends the same value through its `speedlim`, which also replaces any
+    automation value the limiter still held.
+  - **A write that moves a dial is two undo steps**: the save, then the dial.
+    Live never merges the blob write with the dial change, whether the dial is
+    set through the API or by a message. So "one `ppal-update-device` call is 1
+    step" (see Saving state) holds only when no dial moves. Undo takes the dial
+    back in the second step. The API is used rather than a message so the move
+    can be checked: the dial's value is read back, and a set that didn't take
+    counts as not moved. The dial is found by name and its name checked before
+    the set.
+  - It happens inside the `write` request, before the wait that ends in the
+    save. So the state saved holds the written value, not one automation put
+    back meanwhile, and the late-state rules are unchanged: a slot's param is
+    still left out of the resend and the nudge.
+  - The entry says `automation overridden` when a dial whose `automation_state`
+    was 1 (a lane or a playing clip's envelope; read before the move, as for
+    native) changed. A dial already holding the value, or with no automation,
+    says nothing. If a dial can't be found or doesn't take the value, the write
+    still stands and the entry says any automation on that slot may take the
+    value back.
+  - A late plug-in can echo the write after the request's wait, while Live is
+    stopped. The echo matches the dial the write just set, which would count as
+    a slot write and be adopted unsaved. So an echo of a value this script put
+    on the dial (`ownDialValue`, kept 10 s) still counts as an edit, and is
+    saved. While Live plays it still counts as a slot write.
+  - A param that shows 2 steps or fewer (a toggle or trigger) is sent twice, by
+    the write and by the dial. A trigger can't be told from a toggle, so its
+    dial still moves.
+  - Only `write` does this; `set` and `raw` (the plug-in host tool) don't.
 - **Reads**: `ppal-read-clip` names an envelope on a mapped slot by the
   plug-in's param, with `id` `t3/d0/h206` and `slot` "Slot 002"; an unmapped
   slot reads as any parameter. `ppal-read-device` adds `slot`, and with values
@@ -723,28 +1052,36 @@ fields Max expects (such as `searchpath`) crashes Live on load**, inside
 `project_deserialize_searchpath`. Start from Live's own templates in
 `Ableton Live 12 Suite.app/Contents/App-Resources/Misc/Max Devices/`.
 
-`npm run plugin-host:build` rebuilds both devices in place
-(`scripts/live-api/plugin-host/build-plugin-host.ts`). It puts `wrapper.js` into
-each `v8.codebox` and regenerates the 128 automation dials, their
-`prepend slot N` boxes and cords, the `vstslots` pattr, the slot list, the name
-comment, the Open button with its prepend and cords, the tabs and knobs, and
-takes `vst~` out of the panel. It leaves every other box, and the `project`
-block, alone. Edit `wrapper.js` and the generated boxes through the script; edit
-the rest of the patch in Max, then run the script so the files match what a
-rebuild gives. A test fails while a device is out of date with `wrapper.js`.
-After editing the code inside Max's code box instead,
-`npm run plugin-host:build -- --extract` copies it back into `wrapper.js` first.
+The `.amxd` files are built, not committed. Each has a `.maxpat` template beside
+it: the hand-made patch as text, with an empty code box and none of the
+generated boxes. `npm run plugin-host:build`
+(`scripts/live-api/plugin-host/build-plugin-host.ts`) builds each device from
+its template and `wrapper.js`; tests, builds and `install:plugin-host` run it
+first. It puts `wrapper.js` into the `v8.codebox` and generates the 128
+automation dials, their `prepend slot N` boxes and cords, the `vstslots` pattr,
+the name comment, the Open button with its prepend and cords, the tabs and
+knobs. It leaves every other box, and the `project` block, alone.
+
+Edit `wrapper.js` and the generated boxes through the script. To change the rest
+of the patch, or the code inside Max's code box, edit the built `.amxd` in Max
+and run `npm run plugin-host:build -- --extract`, which copies the code back
+into `wrapper.js` and the patch back into the templates. A test fails while a
+template holds code or a generated box.
 
 ### Installing the devices
 
 Live's browser must find the wrappers by name, so they go in the User Library:
 `Presets/Audio Effects/Max Audio Effect/` and
-`Presets/Instruments/Max Instrument/`.
+`Presets/Instruments/Max Instrument/`. The [MPE adapter](mpe-adapter.md) rides
+the same mechanism into `Presets/MIDI Effects/Max MIDI Effect/`: together they
+are the companion devices, listed in `PLUGIN_HOST_WRAPPERS`
+(`src/portal/setup/plugin-host/plugin-host-wrappers.ts`). Everything below
+applies to all three; user-facing text calls them "companion devices".
 
-- **Bundles.** The device and portal bundles embed both `.amxd` files as base64
+- **Bundles.** The device and portal bundles embed the `.amxd` files as base64
   (`config/rolldown-plugin-embed-plugin-host.mjs` replaces
-  `src/portal/setup/plugin-host/embedded-plugin-host-wrappers.ts`). Only a build
-  in every build.
+  `src/portal/setup/plugin-host/embedded-plugin-host-wrappers.ts`), in every
+  build: no build flag gates them.
 - **Where they install.** Every install path copies them: `ppal-manage`
   `install-producer-pal` (device and portal), `update-producer-pal`, the
   portal's offline `add-producer-pal`, and the chat UI's Settings → Installation
@@ -760,9 +1097,9 @@ Live's browser must find the wrappers by name, so they go in the User Library:
   offers that on a development build when a wrapper is missing or differs.
 - **Notices.** A wrapper that is missing or differs counts as an unfinished
   install: the device shows "Finish installation…" and the Installation tab gets
-  its dot (`isInstallIncomplete`). `ppal-connect` adds a `pluginWrappers:` line
-  naming it (`plugin-host-notice-inject.ts`; see the
-  [ppal-connect spec](../specs/tool-behavior/ppal-connect.md#the-plug-in-wrapper-line)).
+  its dot (`isInstallIncomplete`). `ppal-connect` adds a `companionDevices:`
+  line naming it (`plugin-host-notice-inject.ts`; see the
+  [ppal-connect spec](../specs/tool-behavior/ppal-connect.md#the-companion-device-line)).
 - **Bytes decide.** A wrapper that differs from the embedded one is replaced; no
   version is compared. A Set that's already open keeps the old wrapper until
   it's reopened.
@@ -808,4 +1145,6 @@ Live's browser must find the wrappers by name, so they go in the User Library:
   arrow-key turns were tested. Open: a mouse drag (does the echo pull the knob
   back?), an edit in the plug-in window moving the knob, and knobs during
   automation playback.
+- Map mode with an AU (a VST3 was checked by hand), and whether the Map toggle
+  comes back off after a Set reload and a device duplicate.
 - Opening a shared Set without Max for Live.

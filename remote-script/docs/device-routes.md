@@ -12,7 +12,9 @@ button does. Takes `type` and `name` or `path` as `/load` does, plus:
 | `device_path` | required | The device's Live path, e.g. `live_set tracks 0 devices 1 chains 0 devices 0`             |
 | `device_name` | —        | The device's current name; a 409 if it's changed, since devices can shift while it queues |
 
-Returns the device's name afterwards and whether Live `replaced` it.
+Returns the device's name afterwards and whether Live `replaced` it. A preset
+holding Producer Pal loads without it, as
+[`/load` does](list-and-load-routes.md).
 
 - **A preset for the same device keeps it**: same object, parameters and
   automation. Anything else (another device, a rack, a plug-in) puts a new
@@ -29,27 +31,38 @@ Returns the device's name afterwards and whether Live `replaced` it.
   device, Live replaces the device with the preset's plug-in.
 - **Hotswap mode is turned off afterwards.** Left on, Live keeps filtering the
   browser to that device, and the next `/load` would replace it.
-- **A preset holding Producer Pal is a 409** (see `/load`), and so is a target
-  that is, or holds, the Producer Pal device (checked before loading). Live has
-  already changed the device by the time the preset is found, so the script
-  deletes the new one and **the slot is left empty**. The 409 says so, and that
-  undoing the call brings the old device back, along with the rest of the call
-  (the swap and the delete share an undo step), and has `changed: true`. If the
-  delete fails, it says where the device is, still with `changed: true`.
+- **Producer Pal itself, or a target that is or holds it, is a 409**, checked
+  before loading.
+- **A preset Producer Pal can't be taken out of is a 409** (see `/load`). Live
+  has already changed the device by the time it's found, so the script deletes
+  the new one and **the slot is left empty**. The 409 says so, and that undoing
+  the call brings the old device back, along with the rest of the call (the swap
+  and the delete share an undo step), and has `changed: true`. If the delete
+  fails, it says where the device is, still with `changed: true`.
 
 ## `POST /replace-producer-pal`
 
 Swaps the Set's Producer Pal device for another build of itself, in place, the
 way `/hotswap` does. The portal uses it to update a running device.
 
-| Param  | Default  | Meaning                                        |
-| ------ | -------- | ---------------------------------------------- |
-| `path` | required | Absolute path of a `Producer_Pal.amxd` on disk |
+| Param         | Default  | Meaning                                                                |
+| ------------- | -------- | ---------------------------------------------------------------------- |
+| `path`        | required | Absolute path of a `Producer_Pal.amxd` on disk                         |
+| `device_path` | —        | The running device's own Live path, e.g. `live_set tracks 2 devices 0` |
+| `device_name` | —        | Its current name; required with `device_path`                          |
 
-Finds the device itself: the one Producer Pal device sitting directly on a
-track, return track or the main track (racks aren't searched). Returns the
-`track` (`path`, in the tools' vocabulary: `t2`, `rt0` or `mt`, and `name`) and
-the new `device` name.
+With `device_path`, swaps the device there, whatever it's named. It must still
+be a Max MIDI effect (`class_name` `MxDeviceMidiEffect`) named `device_name`,
+else a 409: the device may have moved since it read its path. That is as close
+as Live's Python API gets, since it can't say which file a Max device came from,
+so another Max MIDI effect renamed to the same name would pass. Without
+`device_path`, finds the device by name: the one device named Producer_Pal
+sitting directly on a track, return track or the main track. Racks aren't
+searched either way. Returns the `track` (`path`, in the tools' vocabulary:
+`t2`, `rt0` or `mt`, and `name`) and the new `device` name.
+
+A script from before `device_path` ignores it and finds the device by name, so a
+renamed one is refused as having none.
 
 - **The old device's server dies with the swap** and the new one starts its own,
   usually within a second. The track, the device's position and its saved
@@ -57,9 +70,13 @@ the new `device` name.
 - **The swap is closed as its own undo step,** as `/undo/end` would, since the
   server that would close it is gone. Undoing it puts the old build back.
 - **Refused before anything changes** with a 409: the file isn't a Producer Pal
-  device, the Set has none, or it has more than one. A file the browser can't
-  find is a 404 (a file just written can take a few seconds to show up), and a
-  missing `path` a 400.
+  device, the Set has none, it has more than one (any other device named
+  Producer_Pal counts, and with `device_path` so does any other Max MIDI effect
+  named `device_name`, a duplicated renamed copy), the device at `device_path`
+  isn't the one named, or it's in a rack. A file the browser can't find is a 404
+  (a file just written can take a few seconds to show up), and a missing `path`,
+  a `device_path` that isn't a device directly on a track, or one without
+  `device_name` a 400.
 - **A 500, or a 504 with `started`,** means Live may have swapped the device.
 
 ## `POST /device/duplicate`
@@ -139,4 +156,52 @@ a Simpler is a 400 and nothing is written.
 
 ```sh
 curl -s -X POST localhost:3349/device/simpler/write -d '{"device_path": "live_set tracks 0 devices 0", "pitch_bend_range": 12}'
+```
+
+## `POST /device/simpler/to-drum-rack`
+
+Replaces a sliced Simpler with a Drum Rack, one pad per slice, using
+`Live.Conversions.sliced_simpler_to_drum_rack`. Takes one `device_path` and
+answers `{pads}`, the new rack's pad count. Live converts in place before the
+route answers. A device that isn't a Simpler is a 400; a Simpler that isn't in
+slicing mode, a Live without the conversion, or a refusal from Live is a 409.
+
+The route must never load a sample: Live crashes when a Simpler's sample is
+replaced and converted in the same main-thread call. See
+[conversions.md](../../dev/live-api/conversions.md#sliced-simpler-to-drum-rack).
+
+```sh
+curl -s -X POST localhost:3349/device/simpler/to-drum-rack -d '{"device_path": "live_set tracks 0 devices 0"}'
+```
+
+## `POST /track/to-drum-rack`
+
+Puts a track's devices on pad C1 of a new Drum Rack, on a new track right after
+it, using `Live.Conversions.move_devices_on_track_to_new_drum_rack_pad`. Takes
+`track` (`t0`, `t1`...) and answers `{track_index, source_removed}`: where the
+new track is now, and whether Live deleted the source, which it does when the
+source has no clips. Live selects and arms the new track.
+
+A group track, a track with no devices, a track holding the Producer Pal device
+(directly or inside a rack, found by name), or a refusal from Live is a 409. So
+is a track with no clips that is the only track in its group: Live crashes on
+that one, so the route never asks. See
+[conversions.md](../../dev/live-api/conversions.md#track-devices-to-a-drum-rack-pad).
+
+```sh
+curl -s -X POST localhost:3349/track/to-drum-rack -d '{"track": "t3"}'
+```
+
+## `POST /device/drum-pad/to-track`
+
+Copies a drum pad's chain onto a new MIDI track after the last track, using
+`Live.Conversions.create_midi_track_from_drum_pad`. Takes the Drum Rack's
+`device_path` and the pad's `note` (0-127), and answers `{track_index}`. The pad
+keeps its chain and no clips are copied. Live selects and arms the new track. A
+device that isn't a Drum Rack, a rack with no pads of its own (one nested in
+another rack), an empty pad, or a pad holding the Producer Pal device (found by
+name) is a 409.
+
+```sh
+curl -s -X POST localhost:3349/device/drum-pad/to-track -d '{"device_path": "live_set tracks 0 devices 0", "note": 36}'
 ```

@@ -31,10 +31,13 @@ export type PluginHostOp =
   | "params"
   | "set"
   | "write"
+  | "find"
+  | "lookup"
   | "raw"
   | "map"
   | "unmap"
-  | "slots";
+  | "slots"
+  | "listener_read";
 
 export interface PluginHostResponse {
   success: boolean;

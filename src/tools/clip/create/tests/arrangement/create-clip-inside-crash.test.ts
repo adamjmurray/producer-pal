@@ -5,6 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { children } from "#src/test/mocks/mock-live-api.ts";
 import {
   lookupMockObject,
   registerMockObject,
@@ -81,12 +82,28 @@ describe("createClip inside a take-lane clip", () => {
 /**
  * t0's main lane holding a clip from bar 1 to bar 5 that shows the cut once
  * the rest comes back from the holding area (16 + 100).
+ * @param hasMidiInput - 1 for a MIDI track, 0 for an audio track
  * @returns t0's mock
  */
-function registerCuttableTrack(): ReturnType<typeof setupTrack> {
+function registerCuttableTrack(
+  hasMidiInput = 1,
+): ReturnType<typeof setupTrack> {
   registerMockObject("live-set", {
     path: livePath.liveSet,
-    properties: { signature_numerator: 4, signature_denominator: 4 },
+    properties: {
+      signature_numerator: 4,
+      signature_denominator: 4,
+      // An empty scene, for the silent clip an audio track is cut with
+      scenes: children("empty_scene"),
+    },
+  });
+  registerMockObject("empty_scene", {
+    path: livePath.scene(0),
+    properties: { is_empty: 1 },
+  });
+  registerMockObject("scratch_slot", {
+    path: livePath.track(0).clipSlot(0),
+    methods: { create_audio_clip: () => null },
   });
   const head = { is_arrangement_clip: 1, start_time: 0, end_time: 16 };
   const existing = setupArrangementClip("200", 0, head);
@@ -99,7 +116,7 @@ function registerCuttableTrack(): ReturnType<typeof setupTrack> {
   });
   const trackProps: Record<string, unknown> = {
     arrangement_clips: ["id", existing.id],
-    has_midi_input: 1,
+    has_midi_input: hasMidiInput,
   };
   const methods = duplicatingTrackMethods();
 
@@ -182,6 +199,16 @@ describe("createClip inside a main-lane clip", () => {
     expect(callIndex(track, "create_midi_clip", 4, 4)).toBeGreaterThan(cut);
   });
 
+  it("trims the clip with a MIDI temp clip on a MIDI track", async () => {
+    registerLiveVersion("12.3.8");
+    const track = registerCuttableTrack();
+
+    await createInside();
+
+    // From the new start to the end of the clip it cuts.
+    expect(track.call).toHaveBeenCalledWith("create_midi_clip", 4, 12);
+  });
+
   it("refuses on Live 12.3 when the lane still shows the clip whole", async () => {
     registerLiveVersion("12.3.8");
     registerMockObject("live-set", {
@@ -211,5 +238,19 @@ describe("createClip inside a main-lane clip", () => {
     expect(result.detail).toContain("couldn't cut the clip at t0[1|1] first");
     expect(result.detail).toContain("already changed: cut the clip at t0[1|1]");
     expect(track.call).not.toHaveBeenCalledWith("create_midi_clip", 4, 4);
+  });
+
+  it("trims the clip with a silent Session clip on an audio track", async () => {
+    registerLiveVersion("12.3.8");
+    registerCuttableTrack(0);
+
+    await createClip(
+      { path: "t0[2|1]", sampleFile: "/samples/a.wav" },
+      { silenceWavPath: "/path/to/silence.wav" },
+    ).catch(() => undefined);
+
+    expect(
+      lookupMockObject(undefined, livePath.track(0).clipSlot(0))?.call,
+    ).toHaveBeenCalledWith("create_audio_clip", "/path/to/silence.wav");
   });
 });

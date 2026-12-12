@@ -21,6 +21,31 @@ const POWERSHELL_TIMEOUT_MS = 15_000;
 /** What the prelude prints when Live isn't running. */
 const NO_PROCESS = "no-process";
 
+// Clicks a button by posting a mouse click to its window, which neither moves
+// the pointer nor needs focus. Don't use UI Automation's Invoke: Live ignores
+// it on the crash-recovery dialog shown at startup, though it reports success.
+// The C# compiles only when there is something to click, keeping polls fast.
+const INVOKE_BUTTON = `
+    function Invoke-Button($b) {
+      if ($null -eq $b) { throw 'no such button' }
+      if (-not ('PPal.Win' -as [type])) {
+        Add-Type -Namespace PPal -Name Win -MemberDefinition '[StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; } [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref POINT p);'
+      }
+      $w = $b
+      while ($null -ne $w -and $w.Current.NativeWindowHandle -eq 0) { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($w) }
+      if ($null -eq $w) { throw 'no window holds the button' }
+      $h = [IntPtr]$w.Current.NativeWindowHandle
+      $r = $b.Current.BoundingRectangle
+      $pt = New-Object PPal.Win+POINT
+      $pt.X = [int]($r.X + $r.Width / 2); $pt.Y = [int]($r.Y + $r.Height / 2)
+      [void][PPal.Win]::ScreenToClient($h, [ref]$pt)
+      $at = [IntPtr](($pt.Y -shl 16) -bor ($pt.X -band 0xFFFF))
+      [void][PPal.Win]::PostMessage($h, 0x200, [IntPtr]0, $at) # WM_MOUSEMOVE
+      [void][PPal.Win]::PostMessage($h, 0x201, [IntPtr]1, $at) # WM_LBUTTONDOWN
+      Start-Sleep -Milliseconds 50
+      [void][PPal.Win]::PostMessage($h, 0x202, [IntPtr]0, $at) # WM_LBUTTONUP
+    }`;
+
 /**
  * Live's .exe for an app name, or an absolute .exe path as given. Launch this
  * exe rather than the .als: the file association may belong to another Live.
@@ -213,7 +238,7 @@ function prelude(app: string): string {
     $dialogs = foreach ($w in $wins) { $w; $w.FindAll($S::Children, (New-Cond $A::ControlTypeProperty $T::Pane)) }
     function Get-DialogText($d) { ($d.FindAll($S::Children, (New-Cond $A::ControlTypeProperty $T::Text)) | ForEach-Object { $_.Current.Name }) -join ' ' }
     function Get-DialogButtons($d) { $d.FindAll($S::Children, (New-Cond $A::ControlTypeProperty $T::Button)) }
-    function Invoke-Button($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    ${INVOKE_BUTTON}
   `;
 }
 

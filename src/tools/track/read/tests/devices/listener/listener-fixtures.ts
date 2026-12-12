@@ -1,0 +1,183 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { children } from "#src/test/mocks/mock-live-api.ts";
+import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
+import {
+  installWrapper,
+  registerWrapperDevice,
+  type WrapperMessage,
+} from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
+import {
+  type ListenerBand,
+  type ListenerReply,
+} from "../../../helpers/listener-reading.ts";
+import { mockTrackProperties } from "../../helpers/read-track-test-helpers.ts";
+
+/** Answers a `listener_read` request, or null to stay silent. */
+export type ListenerAnswer = (request: WrapperMessage) => object | null;
+
+interface ListenerTrack {
+  /** Live path of the track */
+  path: string;
+  id: string;
+  name?: string;
+  mute?: boolean;
+  /** Id of the group track it sits in */
+  groupId?: string;
+  /** The fader's display value: dB, or "-inf" */
+  volume?: number | string;
+  /** What its listener answers; leave out for a track with no listener */
+  listener?: ListenerAnswer;
+  /** A Max audio effect that isn't a listener, placed before the listener */
+  otherMaxEffect?: boolean;
+  /** A native Live device, placed first */
+  nativeDevice?: boolean;
+}
+
+/** dBFS per band in a default reading. */
+/** The line that ends every audio reply with a reading. */
+export const CLEAN_UP =
+  "When the user is done, delete the listeners you added (ppal-delete): they cost CPU while Live plays.";
+
+export const BANDS: Record<ListenerBand, number> = {
+  sub: -30,
+  bass: -24,
+  lmid: -26,
+  mid: -27,
+  pres: -30,
+  bril: -33,
+  air: -36,
+};
+
+/**
+ * A listener's reply with every field, for the bars given.
+ * @param range - The bars read
+ * @param overrides - Fields that differ
+ * @returns The reply
+ */
+export function reading(
+  range: [number, number],
+  overrides: Partial<ListenerReply> = {},
+): ListenerReply {
+  return {
+    success: true,
+    listener: true,
+    range,
+    measuredBars: range[0] === range[1] ? `${range[0]}` : range.join("-"),
+    allBars: "1-4",
+    seconds: 7.3,
+    peak: -3,
+    lufs: -16,
+    crest: 15,
+    corr: 0.8,
+    lowCorr: 1,
+    width: { lo: -20, mid: -10, hi: -8 },
+    absBands: BANDS,
+    bands: {
+      sub: -14,
+      bass: -8,
+      lmid: -10,
+      mid: -11,
+      pres: -14,
+      bril: -17,
+      air: -20,
+    },
+    tilt: -3,
+    clipped: 0,
+    ...overrides,
+  };
+}
+
+/**
+ * Register tracks whose listeners answer over the plug-in host bus, and the
+ * Live Set's track list.
+ * @param tracks - The tracks; the main track may be among them
+ * @returns The requests the bus heard
+ */
+export function setupListenerTracks(tracks: ListenerTrack[]): WrapperMessage[] {
+  const answers = new Map<string, ListenerAnswer>();
+
+  for (const track of tracks) {
+    const devices: string[] = [];
+
+    if (track.nativeDevice === true) {
+      const id = `${track.id}-native`;
+
+      registerMockObject(id, {
+        path: `${track.path} devices 8`,
+        type: "Device",
+        properties: { name: "EQ Eight", class_name: "Eq8" },
+      });
+      devices.push(id);
+    }
+
+    if (track.otherMaxEffect === true) {
+      const id = `${track.id}-other`;
+
+      registerWrapperDevice({ id, path: `${track.path} devices 9` });
+      devices.push(id);
+    }
+
+    if (track.listener != null) {
+      const id = `${track.id}-listener`;
+
+      registerWrapperDevice({
+        id,
+        path: `${track.path} devices ${devices.length}`,
+        name: "PPal Listener",
+      });
+      answers.set(id, track.listener);
+      devices.push(id);
+    }
+
+    registerMockObject(track.id, {
+      path: track.path,
+      type: "Track",
+      properties: mockTrackProperties({
+        name: track.name ?? track.id,
+        mute: track.mute === true ? 1 : 0,
+        group_track: ["id", track.groupId ?? 0],
+        devices: children(...devices),
+      }),
+    });
+    registerMockObject(`${track.id}-volume`, {
+      path: `${track.path} mixer_device volume`,
+      type: "DeviceParameter",
+      properties: { display_value: track.volume ?? 0 },
+    });
+  }
+
+  const inSet = (prefix: string): string[] =>
+    tracks.filter((t) => t.path.startsWith(prefix)).map((t) => t.id);
+
+  registerMockObject("live_set", {
+    path: livePath.liveSet,
+    type: "Song",
+    properties: {
+      tracks: children(...inSet("live_set tracks")),
+      return_tracks: children(...inSet("live_set return_tracks")),
+    },
+  });
+
+  // A device that isn't a listener never answers.
+  return installWrapper({
+    listener_read: (request) =>
+      answers.get(String(request.deviceId))?.(request) as WrapperMessage,
+  });
+}
+
+/**
+ * A listener that measured bars 1-4 and reads back whatever range it's asked.
+ * @param overrides - Fields that differ from {@link reading}
+ * @returns The answer
+ */
+export function listenerOf(
+  overrides: Partial<ListenerReply> = {},
+): ListenerAnswer {
+  return (request) =>
+    reading([Number(request.from ?? 1), Number(request.to ?? 4)], overrides);
+}

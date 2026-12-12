@@ -225,6 +225,7 @@ function olderDevice(context: ToolOverrideContext): RunningDevice {
     reset: () => {},
     fullConnectSeen: () => false,
     smallModelMode: () => Promise.resolve(context.smallModelMode),
+    hostDevice: () => Promise.resolve(null),
     toolsChanged: () => {},
   };
 }

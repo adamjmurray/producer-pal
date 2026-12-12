@@ -10,6 +10,8 @@ import { renderHook } from "@testing-library/preact";
 import { waitForHookState } from "#webui/test-utils/async-test-helpers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useSaveSettingsHandler } from "#webui/hooks/settings/use-save-settings-handler";
+import { savePreferencesSettings } from "#webui/hooks/use-preferences-settings";
+import { openPageAt } from "#webui/test-utils/page-origin-test-helpers";
 
 vi.mock(import("#webui/hooks/use-preferences-settings"), () => ({
   savePreferencesSettings: vi.fn(),
@@ -212,6 +214,26 @@ describe("useSaveSettingsHandler", () => {
 
     await waitForHookState(() => expect(saveSettings).toHaveBeenCalled());
     expect(postNotation).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing to the device from another device", async () => {
+    openPageAt("http://192.168.1.20:3350/chat-ui.html");
+    vi.mocked(savePreferencesSettings).mockClear();
+
+    const bundle = renderSave({
+      liveApiEnabled: true,
+      liveApiEnabledDirty: true,
+      notation: "stark",
+      notationDirty: true,
+    });
+
+    await waitForHookState(() =>
+      expect(savePreferencesSettings).toHaveBeenCalled(),
+    );
+    vi.restoreAllMocks();
+    expect(bundle.postSmallModelMode).not.toHaveBeenCalled();
+    expect(bundle.postLiveApiEnabled).not.toHaveBeenCalled();
+    expect(bundle.postNotation).not.toHaveBeenCalled();
   });
 
   it("awaits saveSettings before firing the post-save RPCs", async () => {

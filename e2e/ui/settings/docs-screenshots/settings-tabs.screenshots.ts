@@ -43,6 +43,24 @@ test("connection with Ollama", async ({ page }) => {
   );
 });
 
+test("connection with Unsloth", async ({ page }) => {
+  await setupScreenshot(page, {
+    storage: {
+      producer_pal_current_provider: "unsloth",
+      producer_pal_provider_unsloth: {
+        apiKey: FAKE_KEY,
+        model: "unsloth/Qwen4-35B-A3B-GGUF",
+        baseUrl: "http://localhost:8888",
+        thinking: "Default",
+      },
+    },
+  });
+  await saveDialogScreenshot(
+    page,
+    "producer-pal-chat-settings-connection-unsloth.png",
+  );
+});
+
 test("voice settings", async ({ page }) => {
   await setupScreenshot(page, {
     storage: {

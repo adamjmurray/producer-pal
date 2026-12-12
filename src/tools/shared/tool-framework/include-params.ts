@@ -54,6 +54,8 @@ export const ALL_INCLUDE_OPTIONS: Record<string, string[]> = {
  */
 export const OPT_IN_ONLY_INCLUDE_OPTIONS: Record<string, string[]> = {
   clip: [ENVELOPES],
+  // Every track would answer, mostly "add a listener first".
+  track: ["audio"],
 };
 
 export interface IncludeFlags {

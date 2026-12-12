@@ -17,6 +17,8 @@ one object for the Producer Pal device
 ([below](#which-device-this_device-means)). A stale reference fails quietly:
 just after release it reads as nonexistent, and once recycled it points at a
 different Live object, with no error. Hence "build them where you use them".
+Debug builds wrap every object handed out and warn in the Max console when one
+is used after its request ended (`live-api-adapter/live-api-stale-check.ts`).
 
 - Both path and id targets retarget a pooled object (`retargetToId`,
   `buildOrReuse` in `live-api-adapter/live-api-build.ts`).
@@ -80,10 +82,10 @@ for objects it holds.
 
 **A dead target disagrees with itself.** `path` tells the truth and `id` lies,
 so `exists()` — which is derived from the id — reports `true` for a clip that is
-gone. `confirmDeleted` in
-`tools/actions/delete/helpers/delete-object-by-type.ts` depends on a fresh
-lookup of the dead id reading `"0"`, which still holds. Do not substitute
-`exists()` on a held object for it.
+gone. `confirmDeletion` in `tools/actions/delete/helpers/confirm-deleted.ts`
+reads the list that held the object instead of looking up the dead id, which
+prints `set id: invalid id` in the Max Console. Do not substitute `exists()` on
+a held object for it.
 
 **An id-built object is not different.** Built from `id N`, an object resolves
 to a path immediately and then behaves exactly like a path-built one in every
@@ -127,8 +129,25 @@ a Max device of its own:
 
 A new object built from `this_device` after that await is the wrapper too. On
 the same objects `live_set`, the other stable targets, ordinary paths and ids
-all resolve normally, so nothing else about a pooled object depends on where it
-was built. What it was first built from (an id or a path) makes no difference.
+all resolve normally while the wrapper is in the Set. What it was first built
+from (an id or a path) makes no difference.
+
+**An object built for a wrapper dies with the wrapper.** Once the wrapper device
+(or its track) is deleted, the object resolves nothing for good: `goto` leaves
+it at `""` with id 0, `info` is empty, and undoing the delete does not bring it
+back. Pooled, it made later requests report existing objects as missing.
+Measured on 12.4.16: reload Producer Pal's code, add a hosted plug-in and write
+to it before anything else, delete its track, and every lookup failed
+(`ppal-connect` reported Live version "0" and no tracks) until the code
+reloaded. With a pool already filled by earlier requests nothing new is built
+during the wrapper calls, and the same steps broke nothing.
+
+So a wrapper's object never reaches the pool. Each new object is first built
+from `this_device` and its id compared with the held Producer Pal device's, then
+cleared and pointed at its real target. One that isn't Producer Pal's is used
+for that request, released, and not reused. The check costs only when an object
+is built, which a warm pool never does. See `constructObject` in
+`live-api-adapter/live-api-build.ts`.
 
 This is why `this_device` never goes through the pool. One object is built from
 it at the start of each tool call, where the caller is always Producer Pal's own
@@ -137,6 +156,16 @@ device object stays on its device. When none is held, one is built rather than a
 pooled one retargeted, which is only right outside the code after a wrapper
 await. So the held object is replaced the moment it is given up, never on a
 later lookup. See `prepareHostDevice` in `live-api-adapter/live-api-build.ts`.
+
+A path that starts `this_device ` is no safer: sent to a pooled object it
+resolves from the wrapper too (measured on 12.4.16 after hosted writes:
+`this_device canonical_parent` and `this_device parameters 0` landed on the
+wrapper's track and device in some rounds). So `buildOrReuse` rewrites it to
+start at the held object's own path (`live_set tracks 11 devices 0 ...`, or the
+path as sent when that is empty), which a pooled object resolves normally.
+`goto`, `set-path` and `call-method` `goto` in `ppal-live-api` can't be
+rewritten this way, so a `this_device` target there is refused up front; use the
+call's `path` instead.
 
 ### What the mock models
 

@@ -87,6 +87,14 @@ describe("resolveBrowserPreset", () => {
     ).rejects.toThrow(OUT_OF_TIME);
   });
 
+  it("says there was no answer when a success carries none", async () => {
+    vi.mocked(requestNode).mockResolvedValue({ success: true });
+
+    await expect(
+      resolveBrowserPreset("AG Bass", undefined, null, true),
+    ).rejects.toThrow('could not look up preset "AG Bass": no answer');
+  });
+
   it("says there was no answer when a failure gives no reason", async () => {
     vi.mocked(requestNode).mockResolvedValue({ success: false });
 
@@ -111,6 +119,18 @@ describe("hotswapPreset", () => {
 
   it("says the remote script returned nothing when a failure gives no reason", async () => {
     vi.mocked(requestNode).mockResolvedValue({ success: false });
+
+    expect(
+      await hotswapPreset(driftDevice(), PRESET, null, true),
+    ).toStrictEqual({
+      error: "the remote script returned nothing",
+    });
+  });
+});
+
+describe("hotswapPreset when the answer is empty", () => {
+  it("says the remote script returned nothing when a success carries no result", async () => {
+    vi.mocked(requestNode).mockResolvedValue({ success: true });
 
     expect(
       await hotswapPreset(driftDevice(), PRESET, null, true),

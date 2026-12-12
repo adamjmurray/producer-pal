@@ -5,7 +5,11 @@
 
 import { applyV0Deletions } from "#src/notation/helpers/apply-v0-deletions.ts";
 import { abletonBeatsToDuration } from "#src/notation/barbeat/time/barbeat-time.ts";
-import { interpretNotation, resolveNotation } from "#src/notation/notation.ts";
+import {
+  interpretNotation,
+  notationHint,
+  resolveNotation,
+} from "#src/notation/notation.ts";
 import {
   countSlotCollisions,
   dedupeAndSortNotes,
@@ -42,6 +46,7 @@ import {
 import {
   type ClipReasons,
   ignoreClipParams,
+  noteClipReason,
   noteLanded,
 } from "../entries/clip-reasons.ts";
 import {
@@ -134,6 +139,15 @@ export function handleNoteUpdates(
     timeSigNumerator,
     timeSigDenominator,
   );
+
+  const hint = notationHint(notationString, notation, {
+    timeSigNumerator,
+    timeSigDenominator,
+  });
+
+  if (hint != null) {
+    noteClipReason(reasons, clip.id, hint);
+  }
 
   // Every collision before transforms, restated notes included.
   const collidingBefore = countSlotCollisions(notes);

@@ -8,7 +8,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   buildPluginHostDevice,
+  type DeviceType,
+  extractTemplate,
   extractWrapperCode,
+  templateDevice,
 } from "./plugin-host-device.ts";
 
 const dir = join(
@@ -75,17 +78,61 @@ function builtStale() {
   };
 }
 
-describe("buildPluginHostDevice", () => {
-  it.each(["PPal Plug-in Effect.amxd", "PPal Plug-in Instrument.amxd"])(
-    "%s is already built from wrapper.js (run npm run plugin-host:build)",
-    (device) => {
-      const file = readFileSync(join(dir, device));
+describe("the committed templates", () => {
+  it.each<[string, DeviceType]>([
+    ["PPal Plug-in Effect.maxpat", "effect"],
+    ["PPal Plug-in Instrument.maxpat", "instrument"],
+  ])(
+    "%s holds nothing the build makes (run npm run plugin-host:build -- --extract)",
+    (file, type) => {
+      const template = readFileSync(join(dir, file), "utf8");
       const code = readFileSync(join(dir, "wrapper.js"), "utf8");
+      const built = buildPluginHostDevice(templateDevice(template, type), code);
 
-      expect(buildPluginHostDevice(file, code).equals(file)).toBe(true);
+      expect(extractTemplate(built)).toBe(template);
     },
   );
+});
 
+describe("extractTemplate", () => {
+  it("drops the code and the generated boxes and cords, keeping the rest", () => {
+    const template = extractTemplate(buildPluginHostDevice(stale, CODE));
+    const { patcher } = JSON.parse(template) as ReturnType<typeof parse>;
+
+    expect(patcher.boxes.map((b) => b.box.id)).toStrictEqual([
+      "code",
+      "vst",
+      "vststate",
+      "other",
+    ]);
+    expect(patcher.boxes[0]?.box.code).toBe("");
+    expect(patcher.lines).toHaveLength(1);
+    expect(patcher.project).toStrictEqual({ searchpath: {} });
+    expect(template).toContain("20.0");
+    expect(template.endsWith("}\n")).toBe(true);
+  });
+});
+
+describe("templateDevice", () => {
+  it.each<[DeviceType, string]>([
+    ["effect", "aaaa"],
+    ["instrument", "iiii"],
+  ])("wraps a template as an %s device", (type, code) => {
+    const template = extractTemplate(stale);
+    const device = templateDevice(template, type);
+
+    expect(device.toString("latin1", 0, 4)).toBe("ampf");
+    expect(device.toString("latin1", 8, 16)).toBe(`${code}meta`);
+    expect(extractTemplate(device)).toBe(template);
+    expect(
+      buildPluginHostDevice(device, CODE)
+        .subarray(32)
+        .equals(buildPluginHostDevice(stale, CODE).subarray(32)),
+    ).toBe(true);
+  });
+});
+
+describe("buildPluginHostDevice", () => {
   it("replaces the code and stale slot boxes, keeping everything else", () => {
     const built = buildPluginHostDevice(stale, CODE);
     const { patcher } = parse(built);
@@ -97,7 +144,8 @@ describe("buildPluginHostDevice", () => {
     expect(ids).toContain("slotdial128");
     expect(ids.filter((id) => id === "vstslots")).toHaveLength(1);
     // other>code, 3 per slot, slotroute>vst, the ready signal's 2, the panel's
-    expect(patcher.lines).toHaveLength(1 + 128 * 3 + 1 + 2 + 4 + 16 * 2);
+    // (Open, tabs and Map, then each knob's turns and clicks)
+    expect(patcher.lines).toHaveLength(1 + 128 * 3 + 1 + 2 + 6 + 16 * 6);
     expect(patcher.project).toStrictEqual({ searchpath: {} });
     expect(built.readUInt32LE(28)).toBe(built.length - 32);
     expect(built.toString()).toMatch(/\[\s+20\.0,\s+1\.5\s+\]/);
@@ -141,6 +189,71 @@ describe("buildPluginHostDevice", () => {
     expect(cords).toContain("openeditor>openprep");
     expect(box("vst")).not.toHaveProperty("presentation");
     expect(box("vst")).not.toHaveProperty("presentation_rect");
+  });
+
+  it("adds a Map toggle, a click cord per knob cell and hidden borders", () => {
+    const { box, cords, patcher } = builtStale();
+    const ids = patcher.boxes.map((b) => b.box.id);
+
+    expect(box("mapmode")).toStrictEqual(
+      expect.objectContaining({
+        maxclass: "live.text",
+        mode: 1,
+        parameter_enable: 1,
+        text: "Map",
+        annotation_name: "Map Mode",
+        presentation: 1,
+      }),
+    );
+    // A Hidden parameter: without parameter mode the toggle never lit.
+    expect(box("mapmode")?.saved_attribute_attributes).toStrictEqual({
+      valueof: expect.objectContaining({
+        parameter_enum: ["off", "on"],
+        parameter_type: 2,
+        parameter_invisible: 2,
+      }),
+    });
+    expect(box("mapprep")?.text).toBe("prepend mapmode");
+    expect(box("knobclickprep16")?.text).toBe("prepend knobclick 16");
+    expect(cords).toContain("mapmode>mapprep");
+    expect(cords).toContain("mapprep>code");
+    expect(cords).toContain("knobhelp16>knobclickprep16");
+    expect(cords).toContain("knobclickprep16>code");
+    expect(box("knobarm16")).toStrictEqual(
+      expect.objectContaining({
+        maxclass: "panel",
+        hidden: 1,
+        ignoreclick: 1,
+        bgcolor: [0, 0, 0, 0],
+        // Down to the panel's bottom edge, past a two-line name.
+        presentation_rect: [396, 98, 56, 71],
+      }),
+    );
+    // In front of the knob, where it shows; it ignores the mouse.
+    expect(ids.indexOf("knobarm16")).toBeLessThan(ids.indexOf("knob16"));
+    expect(ids.filter((id) => id === "mapmode")).toHaveLength(1);
+  });
+
+  it("adds a hidden unmap button per knob cell", () => {
+    const { box, cords, patcher } = builtStale();
+    const ids = patcher.boxes.map((b) => b.box.id);
+
+    expect(box("knobunmap16")).toStrictEqual(
+      expect.objectContaining({ maxclass: "ubutton", hidden: 1 }),
+    );
+    expect(box("knobunmapx16")).toStrictEqual(
+      expect.objectContaining({
+        maxclass: "live.comment",
+        hidden: 1,
+        text: "×",
+        presentation_rect: box("knobunmap16")?.presentation_rect,
+      }),
+    );
+    expect(box("knobunmapprep16")?.text).toBe("prepend knobunmap 16");
+    expect(cords).toContain("knobunmap16>knobunmapprep16");
+    expect(cords).toContain("knobunmapprep16>code");
+    // In front of the cell's click catcher, so it gets its own clicks.
+    expect(ids.indexOf("knobunmap16")).toBeLessThan(ids.indexOf("knobhelp16"));
   });
 
   it("adds a page of knobs, labels and tabs that Live doesn't store or automate", () => {
@@ -198,8 +311,9 @@ describe("buildPluginHostDevice", () => {
     expect(rect("knob1")[0]).toBe(4 + (56 - 28) / 2);
     expect(right("knobname8")).toBe(452);
     expect(right("knobpage")).toBe(452);
-    // The name row fills the gap between the button and the tabs.
-    expect(rect("pluginname")).toStrictEqual([80, 4, 160, 16]);
+    expect(rect("mapmode")).toStrictEqual([80, 4, 32, 16]);
+    // The name row fills the gap between the buttons and the tabs.
+    expect(rect("pluginname")).toStrictEqual([116, 4, 124, 16]);
   });
 
   it("gives every control Info View text, on the box and its parameter", () => {
@@ -234,7 +348,7 @@ describe("buildPluginHostDevice", () => {
       );
     }
 
-    expect(box("knob1")?.annotation).toMatch(/Producer Pal assigns/);
+    expect(box("knob1")?.annotation).toMatch(/by Producer Pal or with Map/);
     expect(box("pluginname")?.annotation_name).toBe("Plug-in");
     // The button isn't a parameter, so it has no parameter block.
     expect(box("openeditor")).not.toHaveProperty("saved_attribute_attributes");
@@ -324,5 +438,109 @@ describe("extractWrapperCode", () => {
     expect(() =>
       extractWrapperCode(amxd(`{ "boxes": [], "lines": [] }`)),
     ).toThrow("no v8.codebox");
+  });
+});
+
+describe("a device generated for one plug-in", () => {
+  const code = "const SLOT_COUNT = 4;\nconst BAKED = null;\n";
+  const baked = {
+    load: { file: "Plug" },
+    slots: [
+      { name: "Cutoff", index: 7, value: 0.25, label: "Cut" },
+      { name: "Resonance", index: 9 },
+    ],
+    pages: [{ name: "Filter", first: 1, count: 2 }],
+  };
+
+  function built() {
+    const { patcher } = parse(buildPluginHostDevice(stale, code, baked));
+
+    return (id: string) => patcher.boxes.find((b) => b.box.id === id)?.box;
+  }
+
+  const valueof = (box: Record<string, unknown> | undefined) =>
+    (
+      box as {
+        saved_attribute_attributes: { valueof: Record<string, unknown> };
+      }
+    ).saved_attribute_attributes.valueof;
+
+  it("names a dial for each param and starts it at the param's value", () => {
+    const box = built();
+
+    expect(valueof(box("slotdial1"))).toStrictEqual(
+      expect.objectContaining({
+        parameter_longname: "Cutoff",
+        parameter_initial: [0.25],
+      }),
+    );
+    expect(valueof(box("slotdial2"))).not.toHaveProperty("parameter_initial");
+    expect(box("slotdial3")).toBeUndefined();
+  });
+
+  it("bakes the plug-in into the code", () => {
+    const text = String(built()("code")?.code);
+
+    expect(text).toContain("const SLOT_COUNT = 2;");
+    expect(text).toContain(
+      `const BAKED = ${JSON.stringify({
+        load: baked.load,
+        slots: {
+          "1": { index: 7, name: "Cutoff", label: "Cut" },
+          "2": { index: 9, name: "Resonance" },
+        },
+        pages: baked.pages,
+      })};`,
+    );
+  });
+
+  it("bakes names with replacement patterns (`$$`, `$&`) as they are", () => {
+    const names = ["Price $$ and $&", "Back $` tick $' quote"];
+    const { patcher } = parse(
+      buildPluginHostDevice(stale, code, {
+        ...baked,
+        slots: names.map((name, i) => ({ name, index: i })),
+      }),
+    );
+    const text = String(
+      patcher.boxes.find((b) => b.box.id === "code")?.box.code,
+    );
+    const line = text.split("\n").find((l) => l.startsWith("const BAKED = "));
+    const data = JSON.parse(String(line).slice(14, -1)) as {
+      slots: Record<string, { name: string }>;
+    };
+
+    expect(Object.values(data.slots).map((s) => s.name)).toStrictEqual(names);
+  });
+
+  it("pages its knobs with a menu, in wider cells", () => {
+    const box = built();
+
+    expect(box("knobpage")?.maxclass).toBe("live.menu");
+    expect(valueof(box("knobpage")).parameter_enum).toStrictEqual(["Filter"]);
+    expect(box("knobpage")?.presentation_rect).toStrictEqual([396, 4, 120, 16]);
+    expect(box("knobhelp16")?.presentation_rect).toStrictEqual([
+      452, 98, 64, 56,
+    ]);
+    // Its slots are fixed: no Map toggle.
+    expect(box("mapmode")).toBeUndefined();
+    expect(box("knobarm1")).toBeUndefined();
+    expect(box("knobclickprep1")).toBeUndefined();
+    expect(box("knobunmap1")).toBeUndefined();
+  });
+
+  it("names the default pages for their slots", () => {
+    const { patcher } = parse(
+      buildPluginHostDevice(stale, code, { ...baked, pages: undefined }),
+    );
+    const menu = patcher.boxes.find((b) => b.box.id === "knobpage")?.box;
+
+    expect(valueof(menu).parameter_enum).toStrictEqual(["Slots 1–2"]);
+  });
+
+  it("needs the code's BAKED line", () => {
+    expect(() => buildPluginHostDevice(stale, CODE, baked)).toThrow(
+      "wrapper.js needs one 'const BAKED = null;' line",
+    );
   });
 });

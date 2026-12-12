@@ -11,6 +11,7 @@ import {
   useState,
 } from "preact/hooks";
 import { type ModeAppProps } from "#webui/components/mode-context";
+import { chatModelId } from "#webui/chat/sdk/provider/local-model/context-size/chat-model-id";
 import { chatAdapter } from "#webui/hooks/chat/adapter";
 import { useChatModeReporting } from "#webui/hooks/chat/helpers/use-chat-mode-reporting";
 import { useConversationHandlers } from "#webui/hooks/chat/helpers/conversations/use-conversation-handlers";
@@ -177,7 +178,11 @@ export function useChatModeState(params: UseChatModeStateParams) {
   const aiSdkChat = useChat({
     provider: settings.provider,
     apiKey: resolvedApiKey,
-    model: settings.model,
+    model: chatModelId(
+      settings.provider,
+      settings.model,
+      settings.contextLengths,
+    ),
     thinking: settings.thinking,
     enabledTools,
     mcpStatus,
@@ -219,11 +224,14 @@ export function useChatModeState(params: UseChatModeStateParams) {
   // custom system prompt (else a turn fired during the fetch locks the built-in
   // instruction when the user has an override) and the notation (else it locks
   // the provisional default and teaches the wrong grammar for the whole
-  // conversation). The notation wait covers serverLiveApiEnabled too — same
-  // /config GET, and the stamp above pins it just as permanently. Transparent
-  // once they have resolved.
+  // conversation). The /config wait covers serverLiveApiEnabled too, which
+  // the stamp above pins just as permanently. A notation kept in this browser
+  // is known before /config answers, so wait on the answer itself as well.
+  // Transparent once they have resolved.
   const gatedHandleSend = useFirstSendGate(
-    systemPromptDoc.status.kind === "loading" || !settings.notationKnown,
+    systemPromptDoc.status.kind === "loading" ||
+      !settings.notationKnown ||
+      remoteConfig.serverNotation == null,
     wrappedHandleSend,
   );
 

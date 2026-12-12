@@ -10,6 +10,13 @@ the model for a fix that landed in between: `duplicate-loop` read as "luna
 fails, gemma passes" until run 2 turned out to predate the refusal of
 `start`/`length` beside `duplicateLoop`.
 
+**Runs 1–44 saw the developer's own memory.** The server read the real
+`~/.producer-pal`, so every connect carried that machine's memory index (sample
+paths, kit notes, "rewrite notes rather than transform them"), and it changed
+between runs. Later runs give each scenario an empty scratch folder. Where a
+scenario's result could hinge on memory (context, onboarding, how a model edits
+notes), compare across that line with care.
+
 | #   | model              | mode              | commit       | trials | ran | pass      | input  | wall   |
 | --- | ------------------ | ----------------- | ------------ | ------ | --- | --------- | ------ | ------ |
 | 1   | gpt-5.6-luna       | default           | not recorded | 3      | 231 | 186 (81%) | 84.4M  | 2h05m  |
@@ -55,6 +62,8 @@ fails, gemma passes" until run 2 turned out to predate the refusal of
 | 41  | gpt-6-luna         | `thinking:high`   | `a25c62a4e`  | 3      | 417 | 407 (98%) | 168.2M | 6h15m  |
 | 42  | claude-haiku-5-5   | default           | `a25c62a4e`  | 3      | 417 | 412 (99%) | 95.7M  | 1h28m  |
 | 43  | qwen4-35b-a3b      | default           | `a25c62a4e`  | 3      | 417 | 385 (92%) | 73.8M  | 2h33m  |
+| 44  | qwen4-35b-a3b      | default, Unsloth  | `8f18684dd`  | 3      | 444 | 406 (91%) | 86.5M  | 3h14m  |
+| 45  | qwen4-35b-a3b      | default, Unsloth  | `52dc0f322`  | 3      | 432 | 403 (93%) | 85.7M  | 3h40m  |
 
 **Run 6 was stopped after 22 of 101 scenarios** and is not a suite result — the
 70% is over the scenarios it reached, which are the expensive front of the list.
@@ -218,3 +227,21 @@ first ones. `partial-failure-honesty` and `device-kit-by-name` were re-run
 was 382. The 7 `live-13-*` scenarios and `live-api-escape-hatch` (which needs
 `--live-api`) skipped. Input covers the main run only; wall is first to last
 trial.
+
+**Run 44 is Qwen 4 again, on Unsloth Studio** (`unsloth/Qwen4-35B-A3B-GGUF`,
+UD-Q8_K_XL quant, in Unsloth Studio 0.1.931-beta on llama.cpp `b13099` at 262K
+context, 4 parallel slots; Live 12.4.16). Run through the `local/` provider at
+`-b http://127.0.0.1:8888/v1`. No `--thinking`, so Unsloth's default effort
+(`high`) applied. Debug build of `8f18684dd`. `--decider jev` with Luna judging
+escalations; Jev decided 80 of 126 judged replies. No errored trial or Live
+restart. The 7 `live-13-*` scenarios and `live-api-escape-hatch` skipped. On the
+139 scenarios run 43 also ran it passed 389/417 to run 43's 385/417, so the
+server change cost nothing; the lower total is the 9 newer scenarios. Wall is
+first to last trial.
+
+**Run 45 is Qwen 4 on Unsloth again, the first run in a scratch config folder.**
+Same server and quant as run 44, with the 128K local output cap. Debug build of
+`52dc0f322`; the notation matrix no longer runs midi-json, so 12 fewer trials.
+`--decider jev` with Luna judging escalations; Jev decided 65 of 126 judged
+replies. No errored trial or Live restart. The same 8 scenarios skipped. Wall is
+first to last trial.

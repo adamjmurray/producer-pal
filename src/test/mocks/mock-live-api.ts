@@ -184,7 +184,7 @@ export class LiveAPI {
   get id(): string {
     // A held object keeps its id after its target dies — measured on 12.4.3, so
     // exists() lies too. Only a fresh look-up reads "0", which is what
-    // confirmDeleted in tools/actions/delete/delete.ts relies on.
+    // watchObject in delete/helpers/confirm-deleted.ts falls back on.
     if (this._registered) {
       return this._registered.id;
     }

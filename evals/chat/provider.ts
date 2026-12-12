@@ -14,6 +14,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { createGateway, type LanguageModel } from "ai";
+import { localServerRoot } from "#webui/chat/sdk/provider/local-model/local-server-root.ts";
 import { settleOllamaThinking } from "#webui/chat/sdk/provider/local-model/ollama-thinking.ts";
 import { rewritingFetch } from "#webui/chat/sdk/provider/rewriting-fetch.ts";
 import { type EvalProvider } from "#evals/scenarios/types.ts";
@@ -23,7 +24,7 @@ import { cacheVercelModel } from "./cache/vercel-cache.ts";
 import {
   ANTHROPIC_CONFIG,
   GEMINI_CONFIG,
-  LOCAL_CONFIG,
+  localApiKey,
   LOCAL_DEFAULT_BASE_URL,
   OPENAI_CONFIG,
   OPENROUTER_CONFIG,
@@ -76,8 +77,8 @@ export function createProviderModel(
     }
 
     case "local": {
-      const apiKey = validateApiKey(LOCAL_CONFIG);
       const baseURL = process.env.LOCAL_BASE_URL ?? LOCAL_DEFAULT_BASE_URL;
+      const apiKey = localApiKey(baseURL);
 
       // Use @ai-sdk/openai-compatible (not @ai-sdk/openai): its chatModel
       // surfaces the `reasoning_content` field that LM Studio / Ollama reasoning
@@ -92,7 +93,7 @@ export function createProviderModel(
         // --thinking sends an effort; Ollama refuses one for a model that
         // can't think. LM Studio takes it for any model.
         fetch: rewritingFetch((body) =>
-          settleOllamaThinking(body, baseURL, "keep"),
+          settleOllamaThinking(body, localServerRoot(baseURL), "keep"),
         ),
       }).chatModel(model);
     }

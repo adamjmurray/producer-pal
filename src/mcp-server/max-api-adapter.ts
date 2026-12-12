@@ -19,11 +19,28 @@ import {
 import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
 import { ensureSilenceWav } from "./rpc/silent-wav-generator.ts";
 import { markChangedNothing } from "./rpc/remote-script/forwarded/changed-nothing.ts";
+import {
+  isLinkDown,
+  LINK_DOWN_ADVICE,
+  LINK_RECHECK_MS,
+  linkCheck,
+  linkDownCause,
+  recheckLinkAfterTimeout,
+} from "./rpc/link-check/link-check.ts";
 import { handleCodeExecRequest } from "./code-exec-protocol.ts";
 import { type RequestOverrides } from "./helpers/request-overrides/request-overrides.ts";
-import { withWriteQueue } from "./rpc/write-queue/write-queue.ts";
+import {
+  disconnectedResponse,
+  withWriteQueue,
+} from "./rpc/write-queue/write-queue.ts";
+import { markStillRunning } from "./rpc/write-queue/still-running.ts";
+import { endUndoStep } from "./rpc/remote-script/forwarded/end-undo-step.ts";
 import { nodeError, nodeInfo, nodeWarn } from "./node-for-max-logger.ts";
-import { handleNodeRequest } from "./rpc/node-request-protocol.ts";
+import {
+  handleNodeRequest,
+  registerNodeRoute,
+} from "./rpc/node-request-protocol.ts";
+import { V8_STARTED_ROUTE } from "#src/shared/max/contracts/v8-started-contract.ts";
 
 // Re-export for convenience so existing consumers can keep importing from here
 export { type RequestOverrides } from "./helpers/request-overrides/request-overrides.ts";
@@ -71,6 +88,16 @@ const DEFAULT_LIVE_API_CALL_TIMEOUT_MS = 45_000;
 // Map to store pending requests and their resolve functions
 const pendingRequests = new Map<string, PendingRequest>();
 
+/**
+ * How long to wait for V8 to answer a timed-out call before giving up on it.
+ * No single wait inside V8 runs longer than this, so a late answer that hasn't
+ * come by then isn't coming (V8's script was reloaded, or V8 is stuck).
+ */
+const LATE_ANSWER_CAP_MS = MAX_TIMEOUT_MS;
+
+/** Timed-out calls V8 may still be running; each entry takes the late answer. */
+const lateRequests = new Map<string, (answer: McpResponse | null) => void>();
+
 let timeoutMs = DEFAULT_LIVE_API_CALL_TIMEOUT_MS;
 
 Max.addHandler("timeoutMs", (input: unknown) => {
@@ -98,28 +125,28 @@ Max.addHandler("timeoutMs", (input: unknown) => {
  * @param args - Arguments for the tool
  * @param overrides - Optional per-request context overrides (e.g. used by the
  *   REST `?format=` and `?timeoutMs=` query params)
- * @param queuedMs - Time the call already spent in the write queue, out of its
- *   timeout
+ * @param waitedMs - Time the call already spent, out of its timeout, before it
+ *   was sent (link check and write queue)
  * @returns Tool execution result
  */
 function sendToolCall(
   tool: string,
   args: object,
   overrides?: RequestOverrides,
-  queuedMs = 0,
+  waitedMs = 0,
 ): Promise<McpResponse> {
   const argsJSON = JSON.stringify(args);
   const effectiveTimeoutMs = overrides?.timeoutMs ?? timeoutMs;
-  const remainingMs = effectiveTimeoutMs - queuedMs;
+  const remainingMs = effectiveTimeoutMs - waitedMs;
   const contextJSON = JSON.stringify({
     timeoutMs,
     ...overrides,
     // V8 sets its deadline from this, so it gets only what is left.
-    ...(queuedMs > 0 && { timeoutMs: remainingMs }),
+    ...(waitedMs > 0 && { timeoutMs: remainingMs }),
     silenceWavPath,
   });
-  const queuedText =
-    queuedMs > 0 ? ` (${queuedMs}ms of it waiting for other writes)` : "";
+  const waitedText =
+    waitedMs > 0 ? ` (${waitedMs}ms of it waiting to be sent)` : "";
   const requestId = crypto.randomUUID();
 
   // mcp_request isn't chunked, and Max would cut a long atom short.
@@ -183,23 +210,136 @@ function sendToolCall(
         // it to HTTP 504. The message must not read as "nothing happened": V8
         // runs the tool synchronously with no cancellation channel, so the Set
         // is likely still being mutated as this resolves.
-        resolve(
-          formatErrorResponse(
-            `Tool call '${tool}' timed out after ${effectiveTimeoutMs}ms${queuedText}. ` +
-              `Live may still be applying it — wait, then re-read before acting.`,
-            "timeout",
-          ),
+        const response = formatErrorResponse(
+          `Tool call '${tool}' timed out after ${effectiveTimeoutMs}ms${waitedText}. ` +
+            `Live may still be applying it — wait, then re-read before acting.`,
+          "timeout",
         );
+
+        // Busy or unreachable: later calls find out without a full timeout.
+        recheckLinkAfterTimeout();
+
+        // So the write queue holds the next write until V8 is done.
+        markStillRunning(response, waitForLateAnswer(requestId, tool));
+        resolve(response);
       }, remainingMs),
     });
   });
 }
 
 /**
- * Every tool call into V8 goes through here, MCP and REST alike. Write calls
- * run one at a time (see write-queue.ts).
+ * @returns The refusal for a call the device can't hear
  */
-const callLiveApi = withWriteQueue(sendToolCall, () => timeoutMs);
+function deadLinkResponse(): McpResponse {
+  // After a timed-out call, silence usually means Live is still busy with it.
+  const response = formatErrorResponse(
+    linkDownCause() === "timeout"
+      ? "Not run: Live is still busy with an earlier call. Wait and retry. " +
+          "Nothing changed. If it never clears, check that Live's audio isn't off."
+      : `Not run: Producer Pal's device isn't answering its server. ${LINK_DOWN_ADVICE} ` +
+          "If Live is just busy, wait and retry. Nothing changed.",
+  );
+
+  markChangedNothing(response);
+
+  return response;
+}
+
+/**
+ * Wait for V8 to answer a call Node already timed out, up to LATE_ANSWER_CAP_MS.
+ * @param requestId - The timed-out request
+ * @param tool - Tool name, for the log
+ * @returns V8's late answer, or null when the cap runs out
+ */
+function waitForLateAnswer(
+  requestId: string,
+  tool: string,
+): Promise<McpResponse | null> {
+  return new Promise((resolve) => {
+    const cap = setTimeout(() => {
+      lateRequests.delete(requestId);
+      nodeWarn(
+        `No late answer for timed-out ${tool} after ${LATE_ANSWER_CAP_MS}ms; ` +
+          `giving up on it [requestId=${requestId}]`,
+      );
+      resolve(null);
+    }, LATE_ANSWER_CAP_MS);
+
+    // Don't keep Node alive just for this.
+    cap.unref();
+    lateRequests.set(requestId, (answer) => {
+      clearTimeout(cap);
+      lateRequests.delete(requestId);
+      resolve(answer);
+    });
+  });
+}
+
+/**
+ * Register the route V8 calls when its script loads. A load drops every call
+ * V8 had, so the ones still waiting are answered now and the timed-out ones
+ * stop holding the write queue for a late answer that can't come.
+ */
+export function registerV8StartedRoute(): void {
+  registerNodeRoute(V8_STARTED_ROUTE, () => {
+    for (const [requestId, pending] of pendingRequests) {
+      clearTimeout(pending.timeout);
+      pendingRequests.delete(requestId);
+      pending.resolve(
+        formatErrorResponse(
+          "Producer Pal's Live API adapter restarted while this call was running. " +
+            "It may have partly applied: re-read before acting.",
+        ),
+      );
+    }
+
+    for (const giveUp of lateRequests.values()) {
+      giveUp(null);
+    }
+
+    return {};
+  });
+}
+
+/**
+ * Every tool call into V8 goes through here, MCP and REST alike. Write calls
+ * run one at a time (see write-queue.ts), each closed as its own undo step.
+ */
+const queuedCall = withWriteQueue(sendToolCall, () => timeoutMs, endUndoStep);
+
+/**
+ * Send a tool call, first checking the link if the device didn't answer its
+ * last check, rather than wait out a whole timeout on a call it can't hear.
+ * The check runs ahead of the queue, so a call isn't held behind a timed-out
+ * write whose late answer can't come, and its time comes out of the call's.
+ *
+ * @param tool - Tool name to call
+ * @param args - Arguments for the tool
+ * @param overrides - Optional per-request overrides
+ * @returns Tool execution result
+ */
+async function callLiveApi(
+  tool: string,
+  args: object,
+  overrides?: RequestOverrides,
+): Promise<McpResponse> {
+  if (!isLinkDown()) {
+    return await queuedCall(tool, args, overrides);
+  }
+
+  const signal = overrides?.signal;
+  const limitMs = overrides?.timeoutMs ?? timeoutMs;
+  const startedAt = Date.now();
+  const answered = await linkCheck(Math.min(LINK_RECHECK_MS, limitMs), signal);
+
+  if (signal?.aborted === true) {
+    return disconnectedResponse();
+  }
+
+  return answered
+    ? await queuedCall(tool, args, overrides, Date.now() - startedAt)
+    : deadLinkResponse();
+}
 
 /**
  * Handle Live API result from Max
@@ -220,42 +360,53 @@ function handleLiveApiResult(...args: unknown[]): void {
   }
 
   if (resolve) {
-    try {
-      const result = JSON.parse(reassembleChunks(params)) as WireResponse;
-      const warnings = result.warnings ?? [];
-
-      delete result.warnings;
-
-      if (result.changedNothing === true) {
-        markChangedNothing(result);
-      }
-
-      delete result.changedNothing;
-
-      const resultLength = result.content.reduce(
-        (sum: number, { text }: { text: string }) => sum + text.length,
-        0,
-      );
-      const warningTextLength = appendWarnings(result, warnings);
-
-      nodeInfo(
-        `Tool call result metrics: ${JSON.stringify({
-          resultLength,
-          warningCount: warnings.length,
-          warningTextLength,
-        })}`,
-      );
-
-      resolve(result);
-    } catch (error) {
-      resolve(
-        formatErrorResponse(
-          `Error parsing tool result from Max: ${String(error)}`,
-        ),
-      );
-    }
+    resolve(parseLiveApiResult(params));
+  } else if (lateRequests.has(requestId)) {
+    // Its caller already got the timeout; only the write queue is waiting.
+    nodeInfo(`Late answer for timed-out request ${requestId}`);
+    lateRequests.get(requestId)?.(parseLiveApiResult(params));
   } else {
     nodeInfo(`Received response for unknown request ID: ${requestId}`);
+  }
+}
+
+/**
+ * Turn V8's answer into a response, with its warnings appended.
+ * @param params - The payload chunks and END_OF_CHUNKS
+ * @returns The response, or an error response when it can't be read
+ */
+function parseLiveApiResult(params: unknown[]): McpResponse {
+  try {
+    const result = JSON.parse(reassembleChunks(params)) as WireResponse;
+    const warnings = result.warnings ?? [];
+
+    delete result.warnings;
+
+    if (result.changedNothing === true) {
+      markChangedNothing(result);
+    }
+
+    delete result.changedNothing;
+
+    const resultLength = result.content.reduce(
+      (sum: number, { text }: { text: string }) => sum + text.length,
+      0,
+    );
+    const warningTextLength = appendWarnings(result, warnings);
+
+    nodeInfo(
+      `Tool call result metrics: ${JSON.stringify({
+        resultLength,
+        warningCount: warnings.length,
+        warningTextLength,
+      })}`,
+    );
+
+    return result;
+  } catch (error) {
+    return formatErrorResponse(
+      `Error parsing tool result from Max: ${String(error)}`,
+    );
   }
 }
 

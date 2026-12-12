@@ -1,5 +1,6 @@
 // Producer Pal
-// Copyright (C) 2026 joyshmitz
+// Copyright (C) 2026 joyshmitz, Adam Murray
+// AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -52,7 +53,7 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
   };
 
   // A request through request(). The plug-in's state turns `during` once the
-  // handler has run; the wait for the change then runs at once, 250 ms later
+  // handler has run; the wait then runs at once, 1500 ms later
   // (the stub Task never fires on its own), slots writing meanwhile if asked.
   // `handled` stands in for what the op's handler returns.
   const request = (
@@ -68,7 +69,7 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
       globalThis.RealTask = Task;
       globalThis.realHandle = handle;
       Task = class extends RealTask {
-        repeat() { clock += 250; ${slots ? "slotWriteAt = clock;" : ""} this.fn(); }
+        repeat() { clock += 1500; ${slots ? "slotWriteAt = clock;" : ""} this.fn(); }
       };
       handle = (r) => {
         const result = ${handled ?? "realHandle(r)"};
@@ -184,12 +185,14 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
   // Playback starts: Live sends the slot's first value before it says it
   // plays, so pval takes it as a stopped change, then the slot writes.
   const playbackStarts = (): void => {
-    rig.run(`${SLOT_PARAM} pval(5, 0.3); playing = true; pval(5, 0.4);`);
+    rig.run(
+      `${SLOT_PARAM} pval(5, 0.3); onTransport(["is_playing", 1]); pval(5, 0.4);`,
+    );
   };
 
-  // A plug-in can move linked params when automation starts, and saving them
-  // would add an undo step to every start.
-  it("takes another param moving in the debounce playback started in as playback's", () => {
+  // No probed plug-in moves linked params as automation starts, so another
+  // param in that debounce is a window edit made as play was pressed.
+  it("saves another param moving in the debounce playback started in", () => {
     check();
     at(5000);
     playbackStarts();
@@ -197,8 +200,8 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
     rig.mirror.state = EDITED;
     rig.run("flushEdit()");
 
-    expect(rig.writes).toStrictEqual([]);
-    expect(pending()).toBe(true);
+    expect(rig.writes).toStrictEqual([storedForm("EDITED")]);
+    expect(pending()).toBe(false);
   });
 
   it("saves a slot's param edited in the window while stopped", () => {
@@ -210,6 +213,33 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
 
     expect(rig.writes).toStrictEqual([storedForm("EDITED")]);
   });
+
+  // A stopped preset change moves slot 1's param 5, and slot 2's param 6 lands
+  // on its dial, which reads as a slot write. Live never starts playing.
+  it.each([
+    ["unconfirmed", 1, "pval(5, 0.3); clock += 1; pval(6, 0.4);"],
+    ["unconfirmed", 1, "pval(6, 0.4); clock += 1; pval(5, 0.3);"],
+    ["failed", 6, "pval(5, 0.3); clock += 1; pval(6, 0.4);"],
+    ["failed", 6, "pval(6, 0.4); clock += 1; pval(5, 0.3);"],
+  ])(
+    "saves a stopped preset change to slots' params after a %s restore, in any report order",
+    (_restore, checks, reports) => {
+      for (let i = 0; i < checks; i++) {
+        check();
+      }
+
+      at(5000);
+      rig.dials.slotdial2 = 0.4;
+      rig.run(`${SLOT_PARAM} slotOfIndex.set(6, 2);`);
+      rig.mirror.state = EDITED;
+      rig.run(reports);
+      rig.run("flushEdit()");
+
+      expect(rig.writes).toStrictEqual([storedForm("EDITED")]);
+      expect(pending()).toBe(false);
+      expect(rig.run("restoreFailed")).toBe(false);
+    },
+  );
 
   it("doesn't save playback's first values on a quick stop after a confirmed restore", () => {
     rig.mirror.state = SAVED;
@@ -336,6 +366,111 @@ describe("wrapper saves only real edits over an unconfirmed restore", () => {
 
     expect(rig.run("restoreFailed")).toBe(false);
     expect(rig.writes).toStrictEqual([]);
+  });
+
+  const retries = (): number =>
+    rig.posts.join("").split("restore ignored, retrying").length - 1;
+  const touched = (): unknown => rig.run("restoreCheck.touched");
+
+  // Try 1 (3 s) decides before a poll 3 s in can run, so: try 1 ends ignored,
+  // a poll in try 2 finds nothing changed, then a change no param event
+  // reports (a preset from the plug-in's own browser) is polled `ms` into try
+  // 2, and the try ends with the plug-in taking a retry.
+  const pollSeesChangeInTry2At = (ms: number): void => {
+    check();
+    at(1000);
+    rig.run("pollState()");
+    rig.mirror.state = EDITED;
+    at(ms);
+    rig.run("pollState()");
+    rig.restores.take = true;
+    check();
+  };
+
+  it("doesn't restore over a change a poll saw after the settle window", () => {
+    pollSeesChangeInTry2At(3000);
+
+    expect(retries()).toBe(1);
+    expect(rig.mirror.state).toBe(EDITED);
+    expect(pending()).toBe(false);
+    expect(rig.run("restoreFailed")).toBe(true);
+    // The stored state is kept: nothing is written, now or on the next poll.
+    rig.run("pollState()");
+    expect(rig.writes).toStrictEqual([]);
+    expect(rig.stored.state).toBe(SAVED);
+  });
+
+  it("restores over a change a poll saw in the settle window", () => {
+    pollSeesChangeInTry2At(2000);
+
+    expect(retries()).toBe(2);
+    expect(rig.mirror.state).toBe(SAVED);
+  });
+
+  it("doesn't take a poll that finds nothing changed as a touch", () => {
+    check();
+    at(1000);
+    rig.run("pollState()");
+    at(4000);
+    rig.run("pollState()");
+
+    expect(touched()).toBe(false);
+    rig.restores.take = true;
+    check();
+    expect(rig.mirror.state).toBe(SAVED);
+  });
+
+  // lastSaved is filled from the stored state, which the plug-in that ignored
+  // the restore differs from: that's not a change.
+  it("doesn't take an ignored undo restore as a change on the first poll after it", () => {
+    rig.mirror.state = SAVED;
+    rig.run('saveState("poll")');
+    rig.stored.state = EDITED;
+    rig.run("makeRestorer(); onStoredChange();");
+    at(4000);
+    rig.run("pollState()");
+
+    expect(touched()).toBe(false);
+    rig.restores.take = true;
+    check();
+    expect(rig.mirror.state).toBe(EDITED);
+  });
+
+  it("doesn't take a change slots made before the restore as a touch", () => {
+    check();
+    rig.run("slotWriteAt = clock - 100;");
+    // The plug-in's own rewrite, taken as seen.
+    rig.mirror.state = state("REWRITE");
+    at(2000);
+    rig.run("pollState()");
+    rig.mirror.state = EDITED;
+    at(3500);
+    rig.run("pollState()");
+
+    expect(touched()).toBe(false);
+    // Try 2 ends on time (check() would count the slot write as after it).
+    rig.restores.take = true;
+    at(6000);
+    rig.run("makeRestorer(); restoreCheck.samples = 99; checkRestore();");
+    expect(rig.mirror.state).toBe(SAVED);
+  });
+
+  // restoredAt is still the last restore's.
+  it("doesn't take a poll as a touch before the restore reaches the plug-in", () => {
+    rig.mirror.state = SAVED;
+    rig.run('saveState("poll")');
+    rig.stored.state = EDITED;
+    // No restorer: the restore waits for one.
+    rig.run("onStoredChange();");
+    rig.mirror.state = state("OTHER");
+    at(1000);
+    rig.run("pollState()");
+    rig.mirror.state = state("MORE");
+    at(4000);
+    rig.run("pollState()");
+
+    expect(rig.run("restoreCheck.ran")).toBe(false);
+    expect(touched()).toBe(false);
   });
 
   it("doesn't count a restore into an empty vst~ as run", () => {

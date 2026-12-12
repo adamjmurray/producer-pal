@@ -8,6 +8,7 @@
  */
 
 import { MCP_URL } from "#evals/shared/mcp-url.ts";
+import { sleep } from "#evals/shared/sleep.ts";
 import { TOOL_NAMES } from "#src/mcp-server/create-mcp-server.ts";
 import {
   isLoopbackHost,
@@ -100,18 +101,60 @@ export async function getSmallModelMode(): Promise<boolean> {
 }
 
 /**
- * Reset server config to defaults
+ * Move the server's memory, context and skills to a new empty folder for one
+ * scenario, so the model never sees or changes the user's own. resetConfig()
+ * moves them back.
  */
-export async function resetConfig(): Promise<void> {
+export async function useScratchConfig(): Promise<void> {
+  if (!isLoopbackUrl(CONFIG_URL)) {
+    throw new Error(
+      `Evals need the Producer Pal server on this machine, not ${CONFIG_URL}: only a local one can keep the user's memory out of the run.`,
+    );
+  }
+
+  await setConfig({ scratchConfig: true });
+  installInterruptHook();
+}
+
+/**
+ * Run `cleanup` on Ctrl-C or a kill, in place of just putting the server back
+ * on the user's own folder. Call it before changing the config, so an interrupt
+ * in between still resets it.
+ *
+ * @param cleanup - What to put back
+ */
+export function resetOnInterrupt(cleanup: () => Promise<unknown>): void {
+  interruptCleanup = cleanup;
+  installInterruptHook();
+}
+
+/**
+ * Reset server config to defaults
+ *
+ * @param options - Settings to leave alone
+ * @param options.keepProjectContext - Leave the open Set's project context as
+ *   it is instead of emptying it
+ * @param options.liveApiEnabled - Put the Direct Live API setting back to this
+ *   instead of leaving it as it is
+ */
+export async function resetConfig({
+  keepProjectContext = false,
+  liveApiEnabled,
+}: {
+  keepProjectContext?: boolean;
+  liveApiEnabled?: boolean;
+} = {}): Promise<void> {
   await setConfig({
     smallModelMode: false,
-    projectContext: "",
+    ...(liveApiEnabled != null && { liveApiEnabled }),
+    ...(!keepProjectContext && { projectContext: "" }),
     jsonOutput: true,
     // Only a same-machine client may send these; a remote server refuses the
     // whole request (403) if they are present.
     ...(isLoopbackUrl(CONFIG_URL) && {
       remoteScriptEnabled: true,
       remoteScriptMinVersion: null,
+      scratchConfig: false,
     }),
     tools: [...TOOL_NAMES],
     notation: DEFAULT_NOTATION,
@@ -135,6 +178,44 @@ export function siblingUrl(mcpUrl: string, endpoint: string): string {
 }
 
 // --- Helpers below main exports ---
+
+let interruptHookInstalled = false;
+let interruptCleanup: () => Promise<unknown> = leaveScratchConfig;
+
+/**
+ * On Ctrl-C or a kill mid-scenario, put the server back on the user's own
+ * folder (or run the caller's cleanup) before exiting: left on, their next chat
+ * would read and write the scratch folder. A second Ctrl-C exits at once.
+ */
+function installInterruptHook(): void {
+  if (interruptHookInstalled) {
+    return;
+  }
+
+  interruptHookInstalled = true;
+
+  for (const [signal, code] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+  ] as const) {
+    process.once(signal, () => exitAfterCleanup(code));
+  }
+}
+
+function exitAfterCleanup(code: number): void {
+  void Promise.race([interruptCleanup(), sleep(2000)])
+    .catch(() => undefined)
+    .finally(() => process.exit(code));
+}
+
+function leaveScratchConfig(): Promise<unknown> {
+  return fetch(CONFIG_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scratchConfig: false }),
+    signal: AbortSignal.timeout(2000),
+  });
+}
 
 async function errorText(response: Response): Promise<string> {
   try {
@@ -172,6 +253,10 @@ async function assertTestSwitchesApplied(
 
   if (typeof options.remoteScriptMinVersion === "string") {
     wanted.push(["remoteScriptMinVersion", options.remoteScriptMinVersion]);
+  }
+
+  if (options.scratchConfig === true) {
+    wanted.push(["scratchConfig", true]);
   }
 
   if (wanted.length === 0) {

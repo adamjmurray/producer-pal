@@ -12,6 +12,9 @@
 //      openeditor bang       the Open button: opens the plug-in's window
 //      knob <n> <value>      a panel knob was turned
 //      knobpage <page>       the panel's tab picked a page of knobs
+//      mapmode <0|1>         the panel's Map toggle
+//      knobclick <n>         a knob's cell was clicked
+//      knobunmap <n>         a knob's unmap button was clicked
 // Out: messages to vst~
 //
 // The plug-in's state is read from vst~ and restored through a short-lived
@@ -61,6 +64,9 @@ function request(id, json) {
     // The plug-in held its stored state before this change: the restore took
     // (maybe late), so this request saves as usual.
     if (before != null) noteStoredHeld(before);
+    sentParams.clear();
+    if (WRITE_OPS.has(req.op)) writeSeq++;
+
     const result = handle(req);
 
     if (req.op === "load") {
@@ -81,6 +87,8 @@ function request(id, json) {
     reply(id, { success: false, error: String(error?.message ?? error) });
   } finally {
     if (!deferred) busy--;
+    // Even when it threw: the search puts the param back either way.
+    if (req.op === "find") echoesQuietUntil = Date.now() + CHANGE_MAX_MS;
   }
 }
 
@@ -130,7 +138,7 @@ function settleThenFinish(id, result) {
 
 // Ops that change nothing. They never save: a write would add an undo step to
 // a read and mark the Set changed. The poll saves any other change.
-const READ_OPS = new Set(["info", "params", "slots"]);
+const READ_OPS = new Set(["info", "params", "slots", "find", "lookup"]);
 
 function isRead(req, result) {
   return READ_OPS.has(req.op) || result.unchanged === true;
@@ -146,25 +154,444 @@ const WRITE_OPS = new Set(["set", "write", "raw"]);
 const CHANGE_INTERVAL_MS = 5;
 const CHANGE_MAX_MS = 250;
 
+// find replies at once, but the plug-in can echo its sweep after that. For
+// CHANGE_MAX_MS, pval takes those echoes as the request's own: as an edit, one
+// would save the plug-in's defaults over a stored state it hasn't taken.
+let echoesQuietUntil = 0;
+
 function changeThenFinish(id, result, before, req) {
   const started = Date.now();
+  const save = () => finish(id, result, sentChange(req, result, before, started));
+  const entries = [...sentParams.values()];
+  // Nothing was sent (every entry refused, no params, an empty raw): nothing
+  // to wait for beyond the usual.
+  const sent = req.op === "raw" ? result.sent?.length > 0 : entries.length > 0;
 
-  finishWhen(
-    CHANGE_INTERVAL_MS,
-    id,
-    result,
-    () => {
-      const now = readState();
+  if (!sent) {
+    const seen = changeWatcher(before);
 
-      // A failed read (null) is not a change: keep waiting. With no state
-      // from before (null), no change can be seen: wait it out.
-      return (
-        (before != null && now != null && now !== before) ||
-        Date.now() - started >= CHANGE_MAX_MS
+    finishWhen(CHANGE_INTERVAL_MS, id, result, () => seen() != null, save);
+
+    return;
+  }
+
+  const done =
+    lateState() === false
+      ? fastWait(before, req, entries, started)
+      : slowWait(before, req, entries, started + LATE_READ_MS);
+
+  finishWhen(CHANGE_INTERVAL_MS, id, result, done, save, true);
+}
+
+// A check to call every CHANGE_INTERVAL_MS: null while waiting, then what the
+// state came to, and whether it differs from `before`. A failed read (null) is
+// not a change: keep waiting. With no state from before (null), no change can
+// be seen: wait it out.
+function changeWatcher(before) {
+  const started = Date.now();
+
+  return () => {
+    const elapsed = Date.now() - started;
+    const now = readState();
+    const changed = before != null && now != null && now !== before;
+
+    return changed || elapsed >= CHANGE_MAX_MS ? { now, changed } : null;
+  };
+}
+
+// Some plug-ins (SWAM Violin 3, Crystalline, Super VHS, Comeback Kid) show a write in their state late, and a read made too soon sticks the old
+// state. So a write makes no read for LATE_READ_MS, unless the plug-in is known
+// to be on time ("normal"). Not known yet is treated as late: slow, but saved
+// right. One `write` can learn it (see slowWait).
+const LATE_READ_MS = 1500;
+// A timestamp is a few places; more differing places than this is not one.
+const MAX_NOISE = 64;
+// Places either side of a differing one that a timestamp can shift.
+const NOISE_MARGIN = 4;
+// Two normal verdicts in a row make a plug-in normal, so leave room for doubts.
+const LEARN_TRIES = 4;
+const NORMAL_VERDICTS = 2;
+// E must arrive this soon after the nudge to count as on time. SWAM is fresh
+// only after tens of ms, and its timestamp then beats the fast path's wait.
+const NORMAL_WITHIN_MS = 25;
+// What is known of the loaded plug-in. late: true, false or null (not known).
+// tries: nudges made. normals: normal verdicts in a row. zone, length: where
+// its state changes by itself (a timestamp), and how long it was, as learned.
+// clean: every verdict so far saw no such noise. Then zone is empty and length
+// is not kept (a state can change length with its values): states are compared
+// exactly. Once a verdict shows noise, zone and length are positional.
+function freshLag(plugin) {
+  return {
+    plugin,
+    late: null,
+    tries: 0,
+    normals: 0,
+    zone: null,
+    length: null,
+    clean: true,
+  };
+}
+
+let lag = freshLag(null);
+// Waits during which nothing else may read the state, or the read sticks.
+let holding = 0;
+// Counts write requests, and which one wrote each param last, so a wait only
+// sends a param back if no other request has written it since.
+let writeSeq = 0;
+const lastWriter = new Map();
+// Counts restores and replaced states, so a wait can tell one landed under it.
+let replaceCount = 0;
+// What the request's write kept, by param index: {index, old, value, steps}.
+// old: the raw value before it. steps: how many different displays the param
+// has (null: not known).
+const sentParams = new Map();
+
+function lateState() {
+  const plugin = loadedPlugin();
+
+  if (lag.plugin !== plugin) lag = freshLag(plugin);
+
+  return lag.late;
+}
+
+// The old state, a timestamp aside once the plug-in's noise zone is known.
+function sameState(a, b) {
+  return lag.zone == null ? a === b : !differsOutside(a, b, lag.zone);
+}
+
+// Moved as far as the demotion goes: by what the param shows when the write
+// knows it (a stepped param rewritten to its own step shows the same), else by
+// its raw value.
+function movedShown(entry) {
+  return entry.shown ?? moved(entry);
+}
+
+function moved({ old, value }) {
+  return !Number.isFinite(old) || Math.abs(old - value) >= 1e-4;
+}
+
+// The wait of a write to a plug-in not known to be on time: no read for
+// LATE_READ_MS, then one read (S). If a `write` moved a param and S is still the
+// old state, send the values again and wait once more. If S shows the write and
+// the plug-in is unknown, learn by nudging one param (see nudgeVerdict). F, read
+// last, is what gets saved. Never sends to another plug-in, over a restore or
+// over a param another request wrote. Never throws.
+function slowWait(before, req, entries, readAt, origin = null) {
+  const mine = origin?.mine ?? writeSeq;
+  const plugin = origin?.plugin ?? loadedPlugin();
+  const epoch = origin?.epoch ?? replaceCount;
+  const stable = () => loadedPlugin() === plugin && replaceCount === epoch;
+  const owned = () => ownedEntries(entries, mine);
+  const send = (list, key) => {
+    for (const e of list) outlet(0, e.index, e[key]);
+  };
+  // A same-value resend doesn't always refresh a stuck state; a real change
+  // does. So go through the old value to the new, but only for a param that
+  // isn't a toggle or trigger (or of unknown steps), which would fire again.
+  const sendAgain = (list) => {
+    for (const e of list) {
+      if (Number.isFinite(e.old) && moved(e) && e.steps > 2) {
+        outlet(0, e.index, e.old);
+      }
+
+      outlet(0, e.index, e.value);
+    }
+  };
+  let step = "read";
+  let dueAt = readAt;
+  let retried = false;
+  let retriedBack = false;
+  let nudge = null;
+  let nudgedAt = 0;
+  let quick = false;
+  let watch = null;
+  let s = null;
+  let e = null;
+
+  // The nudge puts the param back unless something else has taken over.
+  const putBack = (again = false) => {
+    if (stable() && lastWriter.get(nudge.index) === mine) {
+      if (again) sendAgain([nudge]);
+      else send([nudge], "value");
+    }
+  };
+
+  const readFresh = () => {
+    if (req.op !== "write" || before == null) return true;
+
+    s = readState();
+
+    if (s == null || !stable()) return true;
+
+    if (sameState(s, before)) {
+      const again = retried ? [] : owned().filter(moved);
+
+      if (again.length === 0) return true;
+
+      retried = true;
+      sendAgain(again);
+      dueAt = Date.now() + LATE_READ_MS;
+
+      return false;
+    }
+
+    // A call that retried saves what it reads and learns nothing.
+    nudge =
+      !retried && writeSeq === mine && canLearn()
+        ? pickNudge(entries, mine)
+        : null;
+
+    if (nudge == null) return true;
+
+    lag.tries++;
+    send([nudge], "old");
+    watch = changeWatcher(s);
+    nudgedAt = Date.now();
+    step = "early";
+
+    return false;
+  };
+
+  const readEarly = () => {
+    const seen = watch();
+
+    if (seen == null) return false;
+
+    e = seen.now;
+    quick = Date.now() - nudgedAt <= NORMAL_WITHIN_MS;
+    putBack();
+    step = "back";
+    dueAt = Date.now() + LATE_READ_MS;
+
+    return false;
+  };
+
+  const readBack = () => {
+    const f = readState();
+
+    // Still the old state: the plug-in is slower than LATE_READ_MS. Send again
+    // and wait once more, or the old state would be saved.
+    if (!retriedBack && f != null && sameState(f, before) && stable()) {
+      retriedBack = true;
+      putBack(true);
+      dueAt = Date.now() + LATE_READ_MS;
+
+      return false;
+    }
+
+    if (stable() && writeSeq === mine) {
+      const noise = s != null && f != null ? differAt(s, f) : null;
+
+      learn(
+        nudgeVerdict(before, s, e, f, quick),
+        noise == null ? null : noiseZone(s, noise),
+        s?.length,
       );
-    },
-    () => finish(id, result, sentChange(req, result, before, started)),
+    }
+
+    return true;
+  };
+
+  return () => {
+    try {
+      if (step === "early") return readEarly();
+      if (Date.now() < dueAt) return false;
+
+      return step === "read" ? readFresh() : readBack();
+    } catch {
+      // Not learned. Put the nudged param back if it is still out.
+      try {
+        if (step === "early") putBack();
+      } catch {
+        // The plug-in is gone: nothing to put back.
+      }
+
+      return true;
+    }
+  };
+}
+
+// Learn only when the plug-in is still unknown, and not while automation could
+// move the state.
+function canLearn() {
+  return (
+    lateState() == null &&
+    lag.tries < LEARN_TRIES &&
+    !(playing && slotOfIndex.size > 0)
   );
+}
+
+// The last param this request sent, if it is still ours, really moved and is
+// continuous or has more than 2 steps (a toggle or trigger must not be set back
+// and forth). Only the last: nudging an earlier one would send it again after
+// a later one it may reset, and leave that one out of place.
+function pickNudge(entries, mine) {
+  const last = entries[entries.length - 1];
+  const fit =
+    last != null &&
+    ownedEntries([last], mine).length === 1 &&
+    moved(last) &&
+    last.steps > 2 &&
+    Number.isFinite(last.old);
+
+  return fit ? last : null;
+}
+
+// The params this request wrote that nothing has changed since and no slot drives.
+function ownedEntries(entries, mine) {
+  return entries.filter(
+    (e) => !slotOfIndex.has(e.index) && lastWriter.get(e.index) === mine,
+  );
+}
+
+// Keep a verdict. Late is final. Normal counts, and NORMAL_VERDICTS in a row
+// make it final; a doubt starts the count again. The noise zone is kept too (a
+// state of another length starts over), for the fast path and the retry.
+function learn(late, zone, length) {
+  if (zone != null) {
+    if (zone.size === 0 && lag.clean) {
+      lag.zone = zone;
+    } else if (lag.clean || lag.length !== length || lag.zone == null) {
+      // Noise shows for the first time, or the state has another length.
+      lag.clean = false;
+      lag.normals = 0;
+      lag.zone = zone;
+      lag.length = length;
+    } else {
+      for (const place of zone) lag.zone.add(place);
+    }
+  }
+
+  if (late === true) {
+    lag.late = true;
+  } else if (late === false) {
+    if (++lag.normals >= NORMAL_VERDICTS) lag.late = false;
+  } else {
+    lag.normals = 0;
+  }
+}
+
+// The wait of a write to a plug-in learned normal: until the state differs from
+// `before` outside its noise zone on two polls in a row (to the same state),
+// at most CHANGE_MAX_MS, polling as before. A timestamp alone doesn't count. If
+// that doesn't happen (and the write moved a param), or the state's length is
+// not the learned one, the plug-in is not known after all: mark it unknown and
+// carry on with this call on the slow path, so the write is still saved right.
+// Not for another plug-in, or over a restore: then the wait just ends.
+function fastWait(before, req, entries, started) {
+  const mine = writeSeq;
+  const origin = { plugin: loadedPlugin(), epoch: replaceCount, mine };
+  const stable = () =>
+    loadedPlugin() === origin.plugin && replaceCount === origin.epoch;
+  let slow = null;
+  let seen = null; // the state of the last poll that showed a change
+
+  const demote = () => {
+    if (!stable()) return true;
+
+    lag.late = null;
+    lag.normals = 0;
+    slow = slowWait(before, req, entries, started + LATE_READ_MS, origin);
+
+    return false;
+  };
+
+  return () => {
+    if (slow != null) return slow();
+    if (!stable()) return true;
+
+    const now = readState();
+    const zone = lag.zone ?? new Set();
+
+    if (now != null && lag.length != null && now.length !== lag.length) {
+      return demote();
+    }
+
+    if (now != null && before != null && differsOutside(now, before, zone)) {
+      if (seen != null && !differsOutside(now, seen, zone)) return true;
+
+      seen = now;
+    } else {
+      seen = null;
+    }
+
+    if (Date.now() - started < CHANGE_MAX_MS) return false;
+
+    // No way to tell with no state from before: as always, save at the cap.
+    if (before != null && ownedEntries(entries, mine).some(movedShown)) {
+      return demote();
+    }
+
+    return true;
+  };
+}
+
+// The nudge: send the param's old value, read early (E), send the new one,
+// wait, read (F). S and F are both fresh for the new value, so where they
+// differ is noise (a timestamp or counter). Late: E is S outside the noise.
+// Normal: E is `before` outside it and came within NORMAL_WITHIN_MS (`quick`);
+// a fresh E that came later is late. Any other doubt is unknown: a wrong
+// "normal" loses a write.
+function nudgeVerdict(before, s, e, f, quick) {
+  if (before == null || s == null || e == null || f == null) return null;
+
+  const noise = differAt(s, f);
+
+  if (noise == null) return null;
+
+  const zone = noiseZone(s, noise);
+
+  if (!differsOutside(e, s, zone)) return true;
+
+  if (differsOutside(e, before, zone)) return null;
+
+  return !quick;
+}
+
+// Where two states differ, or null when they differ in length or too many places.
+function differAt(a, b) {
+  if (a === b) return [];
+  if (a.length !== b.length) return null;
+
+  const at = [];
+
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i] && at.push(i) > MAX_NOISE) return null;
+  }
+
+  return at;
+}
+
+// The places `at`, widened to the whole number around each digit among them
+// and by NOISE_MARGIN either side.
+function noiseZone(state, at) {
+  const zone = new Set();
+  const digit = (i) => state[i] >= "0" && state[i] <= "9";
+
+  for (const place of at) {
+    for (let i = place - NOISE_MARGIN; i <= place + NOISE_MARGIN; i++) {
+      zone.add(i);
+    }
+
+    if (!digit(place)) continue;
+
+    for (let i = place - 1; digit(i); i--) zone.add(i);
+    for (let i = place + 1; digit(i); i++) zone.add(i);
+  }
+
+  return zone;
+}
+
+// Whether two states differ anywhere outside the zone (or in length).
+function differsOutside(a, b, zone) {
+  if (a === b) return false;
+  if (a.length !== b.length) return true;
+
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i] && !zone.has(i)) return true;
+  }
+
+  return false;
 }
 
 // Whether a write request sent the plug-in a change, which makes it an edit.
@@ -190,16 +617,28 @@ function sentChange(req, result, before, sentAt) {
 }
 
 // Every intervalMs, ask done(); once it says yes, save and reply. busy stays
-// up until then.
+// up until then. holds: nothing else reads the state meanwhile (see "late").
 function finishWhen(
   intervalMs,
   id,
   result,
   done,
   save = () => finish(id, result),
+  holds = false,
 ) {
+  if (holds) holding++;
+
   const task = new Task(function () {
-    if (!done()) return;
+    let ready;
+
+    try {
+      ready = done();
+    } catch {
+      // The check failed: end the wait and save, so busy comes down.
+      ready = true;
+    }
+
+    if (!ready) return;
 
     task.cancel();
 
@@ -209,6 +648,7 @@ function finishWhen(
       reply(id, { success: false, error: String(error?.message ?? error) });
     } finally {
       busy--;
+      if (holds) holding--;
     }
   });
 
@@ -236,19 +676,24 @@ function pval(index, value, ...display) {
   }
 
   state.values[index] = { value, display: display.join(" ") };
-  showKnobValue(Number(index), value);
+  showKnobValue(Number(index), value, state.values[index].display);
+  if (BAKED) noteFollow(Number(index), Number(value));
 
   // Our own writes echo back synchronously while busy is up.
-  if (busy > 0) return;
+  if (busy > 0 || Date.now() < echoesQuietUntil) return;
   // MIDI from Live (All Notes Off on start and stop) lands on the stand-ins.
   if (isStandIn(index)) return;
   if (slotOfIndex.has(Number(index))) {
+    // Skipped by the poll's compare, even once the slot is unmapped.
+    savedParams?.wrote.add(Number(index));
     if (isSlotWrite(Number(index), value)) {
       slotWriteAt = Date.now();
+      slotWroteAt.set(Number(index), slotWriteAt);
 
       return;
     }
 
+    windowChangeAt = Date.now();
     slotEditAt = Date.now();
     slotEdited = true;
     markEdited(true);
@@ -257,6 +702,7 @@ function pval(index, value, ...display) {
   }
 
   // Anything else is an edit in the plug-in's own window.
+  notePick(Number(index));
   markEdited();
 }
 
@@ -266,11 +712,238 @@ function pval(index, value, ...display) {
 // held value. Live sends a slot's first values about 20 ms before it reports
 // that playback started (is_playing reads 0 too): a value that matches the
 // slot's dial came from it, and a ramp that has moved on is sorted out by
-// saveState when more slot writes follow.
+// saveState when more slot writes follow and Live does start. A stopped
+// preset change can match a dial too, so that alone never makes playback.
 const STOP_GRACE_MS = 1000;
+
+// Experimental: a generated device's dial follows its param when something other
+// than the dial moved it (the plug-in window, a Producer Pal write).
+// The plug-in's state is still saved too: a change (a preset load) can carry
+// data no param shows.
+//
+// Never act on an echo as it arrives: a dial reaches vst~ through its speedlim,
+// so an echo can be of a value the dial has already left, and setting the dial
+// back starts a ping-pong. Note the param, and once echoes have been quiet for
+// FOLLOW_SETTLE_MS compare the dial with the param as it is then.
+const FOLLOW_SETTLE_MS = 50; // longer than SLOT_INTERVAL_MS (speedlim)
+// param index -> its last echoed value since the last check. Once echoes are
+// quiet, the last one is the param's value: no need to ask the plug-in again
+// (about 0.7 ms a param, with its display text).
+const pendingFollow = new Map();
+const followTask = new Task(followSettled);
+const followLog = []; // experimental: what the last checks did, for the debug op
+let followChecks = 0;
+
+function logFollow(why) {
+  followLog.push(`${Date.now() % 100000} ${why}`);
+  if (followLog.length > 60) followLog.shift();
+}
+
+function debugInfo() {
+  return {
+    playing,
+    restoredAgoMs: Date.now() - restoredAt,
+    slotsReady,
+    slotOfIndexSize: slotOfIndex.size,
+    paramIndexesSize: paramIndexes?.size ?? null,
+    pending: pendingFollow.size,
+    followChecks,
+    busy,
+    followLog,
+  };
+}
+
+let checking = false; // the check's own reads echo too
+
+function noteFollow(index, value) {
+  if (checking || !slotOfIndex.has(index)) return;
+  if (pendingFollow.size === 0) logFollow("echoes start");
+
+  pendingFollow.set(index, value);
+  followTask.cancel();
+  followTask.schedule(FOLLOW_SETTLE_MS);
+}
+
+function followSettled() {
+  // A write is waiting to read the state: a read now would stick an old one.
+  if (holding > 0) {
+    followTask.schedule(FOLLOW_SETTLE_MS);
+
+    return;
+  }
+
+  const echoes = new Map(pendingFollow);
+  const indexes = [...echoes.keys()];
+
+  pendingFollow.clear();
+  followChecks++;
+  try {
+    checking = true;
+    let changes;
+
+    const compareStart = Date.now();
+
+    try {
+      changes = followChanges(echoes);
+    } finally {
+      checking = false;
+    }
+
+    if (changes.length === 0) return logFollow(`none of ${indexes.length}`);
+
+    // The state is saved first, so a preset load is two undo steps: this
+    // state write (Live keeps a Max write as its own step) and the dials.
+    // Undoing the dials' step brings their values back; the state's step
+    // brings the whole sound.
+    saveState("follow");
+    setDials(changes);
+    logFollow(`setting ${changes.length} of ${indexes.length} (compare ${Date.now() - compareStart} ms)`);
+  } catch (error) {
+    logFollow(`error ${error?.message ?? error}`);
+  }
+}
+
+// Experimental: the remote script sets the dials in one undo step, about 2000 times
+// faster than the Live API here (5-6 ms a param on Live's main thread, so a
+// big preset load froze Live for seconds). Falls back to the Live API when the
+// remote script doesn't answer.
+// The ports the remote script may be on: it takes the first free one.
+const REMOTE_SCRIPT_PORTS = [3349, 3351, 3352, 3353, 3354, 3355, 3356, 3357, 3358];
+// After a scan finds no script, use the Live API this long before scanning again.
+const REMOTE_SCRIPT_RETRY_MS = 30000;
+// How long one request may go unanswered. A round trip takes under 100 ms.
+const REMOTE_SCRIPT_TIMEOUT_MS = 1000;
+let remotePort = null; // the port that last set this device's dials
+let remoteMissingAt = 0;
+
+function setDials(changes) {
+  if (remotePort == null && Date.now() - remoteMissingAt < REMOTE_SCRIPT_RETRY_MS) {
+    setDialsByApi(changes);
+    return logFollow(`set ${changes.length} via Live API (no remote script)`);
+  }
+
+  const others = REMOTE_SCRIPT_PORTS.filter((port) => port !== remotePort);
+
+  postDials(changes, remotePort == null ? others : [remotePort, ...others], Date.now());
+}
+
+// Tries each port until one sets the dials. Another Live's script may hold a
+// port and have a device at our path, so the request carries what some of our
+// params hold now, and a script whose device doesn't match refuses.
+function postDials(changes, ports, started) {
+  const [port, ...rest] = ports;
+
+  if (port == null) {
+    remotePort = null;
+    remoteMissingAt = Date.now();
+    setDialsByApi(changes);
+    return logFollow(`set ${changes.length} via Live API (no remote script answered)`);
+  }
+
+  const xhr = new XMLHttpRequest();
+  let done = false;
+  // No answer at all: XMLHttpRequest itself is stuck (seen in a Live that had
+  // been open a long time, until it was restarted), so skip the other ports.
+  const giveUp = new Task(() => {
+    if (done) return;
+
+    done = true;
+    logFollow(`:${port} no answer in ${REMOTE_SCRIPT_TIMEOUT_MS} ms`);
+    postDials(changes, [], started);
+  });
+
+  xhr.open("POST", `http://127.0.0.1:${port}/generated-device/set-params`);
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState !== 4 || done) return;
+
+    done = true;
+    giveUp.cancel();
+    if (xhr.status !== 200) {
+      logFollow(`:${port} answered ${xhr.status} ${String(xhr.responseText).slice(0, 80)}`);
+
+      return postDials(changes, rest, started);
+    }
+
+    const { set, skipped } = JSON.parse(xhr.responseText);
+
+    remotePort = port;
+    logFollow(`set ${set} via remote script :${port} in ${Date.now() - started} ms, ${skipped} automated`);
+  };
+  xhr.send(
+    JSON.stringify({
+      device_path: new LiveAPI("this_device").unquotedpath,
+      values: changes.map(({ param, value }) => [param, value]),
+      expect: changes.slice(0, 8).map(({ param, was }) => [param, was]),
+      // Setting an automated dial overrides its automation.
+      skip_automated: true,
+    }),
+  );
+  giveUp.schedule(REMOTE_SCRIPT_TIMEOUT_MS);
+}
+
+// Through the Live API, not messages to the dials: Live gives each dial
+// message its own undo step, but merges API changes into the open step.
+function setDialsByApi(changes) {
+  new LiveAPI("live_set").call("begin_undo_step");
+  try {
+    for (const { param, value } of changes) {
+      const api = new LiveAPI(`this_device parameters ${param}`);
+
+      if (Number(api.get("automation_state")) === 0) api.set("value", value);
+    }
+  } finally {
+    new LiveAPI("live_set").call("end_undo_step");
+  }
+}
+
+// The dials that differ from their param now.
+function followChanges(echoes) {
+  // Playing: automation moves the dials. Just stopped: a speedlim may still
+  // send a held value. Restoring (load, duplicate, undo): the stored state can
+  // be older than the dials, and Live restores the dials itself.
+  if (playing || Date.now() - stoppedAt < STOP_GRACE_MS) return skip("playing");
+  if (Date.now() - restoredAt < RESTORE_SETTLE_MS) return skip("restoring");
+  // A retry may still replace what the plug-in holds, and nothing is saved
+  // meanwhile. The dials are pushed once the check ends (pushBakedDials).
+  if (restoreCheck != null) return skip("restore unconfirmed");
+
+  const changes = [];
+
+  for (const [index, value] of echoes) {
+    const n = slotOfIndex.get(index);
+    const dial = Number(this.patcher.getnamed(`slotdial${n}`)?.getvalueof());
+
+    if (!isFinite(value) || Math.abs(dial - value) < 1e-4) continue;
+
+    const param = paramIndexOf(dialName(n));
+
+    if (param != null) changes.push({ param, value, was: dial });
+  }
+
+  return changes;
+}
+
+function skip(why) {
+  logFollow(`skipped: ${why}`);
+
+  return [];
+}
 
 function isSlotWrite(index, value) {
   if (playing || Date.now() - stoppedAt < STOP_GRACE_MS) return true;
+
+  // The dial holds what a write just put there, so an echo of it matches. A
+  // plug-in that shows the write late echoes it after the write's wait, and an
+  // edit is saved, which is the only way such a state is saved. Not a slot write.
+  const own = ownDialValue.get(index);
+
+  if (
+    own != null &&
+    Date.now() - own.at < OWN_DIAL_MS &&
+    Math.abs(own.value - Number(value)) < 1e-4
+  ) {
+    return false;
+  }
 
   const dial = this.patcher.getnamed(`slotdial${slotOfIndex.get(index)}`);
 
@@ -289,6 +962,10 @@ function handle(req) {
       return { params: setParams(req.params ?? []) };
     case "write":
       return { params: writeParams(req.params ?? []) };
+    case "find":
+      return findValues(req);
+    case "lookup":
+      return lookupName(req);
     case "raw":
       return raw(req.message ?? []);
     case "map":
@@ -296,7 +973,8 @@ function handle(req) {
     case "unmap":
       return unmapSlot(req);
     case "slots":
-      return listSlots();
+      // Experimental: `slots` carries the debug info, so the tool needs no change.
+      return BAKED ? { debug: debugInfo() } : listSlots();
     default:
       throw new Error(`unknown op: ${req.op}`);
   }
@@ -345,16 +1023,7 @@ function load({ format, file, path, sub, name, siblings, ids, synth }) {
 
   state.plugin = null;
   state.names = [];
-  // A load replaces the stored state on purpose, even one that failed: a
-  // pending restore check would restore the old plug-in over it.
-  restoreCheck = null;
-  restoreFailed = false;
-  restoreCheckTask.cancel();
-  restoreSoon.cancel();
-  // Nor may the Set's first restore, if it hasn't run yet, and adoptStored
-  // mustn't take the new plug-in's state as saved before the load saves it.
-  restoreTried = true;
-  storedReplaced = true;
+  replaceStored();
 
   let result = null;
   let problem = null;
@@ -530,6 +1199,8 @@ function info() {
 function raw(message) {
   const atoms = message.map((a) => (a !== "" && !isNaN(a) ? Number(a) : a));
 
+  // A plug-in load or swap replaces the stored state, as load() does.
+  if (/^plug/.test(String(atoms[0]))) replaceStored();
   outlet(0, ...atoms);
 
   return { sent: atoms };
@@ -564,6 +1235,48 @@ function syncLatency() {
 function loadNames() {
   state.names = [];
   outlet(0, "params");
+}
+
+// Plug-ins repeat names across modules (two envelopes, each with "Attack"),
+// and a name has to reach one param. A repeat gets " (2)", " (3)" in the
+// plug-in's own order, skipping any name another param already has. Every
+// name read or matched goes through here; state.names keeps the plug-in's
+// own, for spotting stand-ins.
+let named = { from: null, names: [] };
+
+function paramNames() {
+  if (named.from !== state.names || named.names.length !== state.names.length) {
+    named = { from: state.names, names: uniqueNames(state.names) };
+  }
+
+  return named.names;
+}
+
+function uniqueNames(names) {
+  const used = new Set(names);
+  const seen = new Map();
+
+  return names.map((name) => {
+    let count = seen.get(name);
+
+    if (count == null) {
+      seen.set(name, 1);
+
+      return name;
+    }
+
+    let candidate;
+
+    do {
+      count++;
+      candidate = `${name} (${count})`;
+    } while (used.has(candidate));
+
+    seen.set(name, count);
+    used.add(candidate);
+
+    return candidate;
+  });
 }
 
 // VST3 plug-ins expose a stand-in param per MIDI CC, pitch bend and
@@ -619,7 +1332,7 @@ function readParams({ names, search, all, offset = 0, limit = DEFAULT_LIMIT }) {
   const [hideFrom, hideTo] = standInRange(state.names);
   const isStandIn = (i) => i >= hideFrom && i < hideTo;
 
-  state.names.forEach((name, i) => {
+  paramNames().forEach((name, i) => {
     if (wanted ? wanted.has(name) : all === true || !isStandIn(i)) {
       if (!needle || name.toLowerCase().includes(needle)) matches.push(i + 1);
     }
@@ -634,17 +1347,29 @@ function readParams({ names, search, all, offset = 0, limit = DEFAULT_LIMIT }) {
 }
 
 function readParam(index, name) {
-  delete state.values[index];
-  outlet(0, "get", index);
-
-  const read = state.values[index] ?? {};
+  const read = getParam(index);
 
   return {
     index,
-    name: name ?? state.names[index - 1],
+    name: name ?? paramNames()[index - 1],
     value: read.value,
     display: read.display,
   };
+}
+
+// Every param read goes through here. The plug-in answers through pval, so
+// busy is up: the answer isn't an edit, and doesn't map an armed slot.
+function getParam(index) {
+  delete state.values[index];
+  busy++;
+
+  try {
+    outlet(0, "get", index);
+  } finally {
+    busy--;
+  }
+
+  return state.values[index] ?? {};
 }
 
 // --- Saving the plug-in's state in the Set ---
@@ -661,14 +1386,20 @@ function readParam(index, name) {
 //     and other edits that send no parameter change)
 // Exception: a read request or the poll that finds the state changed only
 // because slots wrote since the last save adopts it without writing, so
-// automation adds no undo steps. The cost: an edit in the plug-in window or a
-// program change made while slots move is saved only by the next real save.
+// automation adds no undo steps. The cost: a change meanwhile that moves only
+// slots' params, or no param (a wavetable load), is saved only by the next
+// real save.
 // Nonzero while this script is talking to vst~, so its echoes aren't edits.
 let busy = 0;
 const EDIT_DEBOUNCE_MS = 300;
 const POLL_MS = 2000;
 let savedAt = 0; // when lastSaved was last written or adopted
 let lastSaved = null; // the state string we last wrote or found stored
+// The params of the state lastSaved names: {of: that state, values: index ->
+// value, wrote: indexes slots changed since}. Slots' params can differ from
+// values after a playback start carried it over. Unused once lastSaved names
+// another state.
+let savedParams = null;
 let edited = false;
 // The edit in debounce: when a window change to a param no slot drives, or a
 // knob turn, last came (0: none), and whether a slot's param changed in the
@@ -716,7 +1447,68 @@ function adoptStored() {
   // mapped, so its saved value can be older than the restored state.
   showName(pluginName());
   // Fill the knobs now: until then the panel shows the patch's blank defaults.
-  readSlots();
+  if (BAKED) adoptBaked();
+  else readSlots();
+}
+
+// Experimental: a fresh generated device loads its plug-in and sets every dial to its
+// param; one restored from a Set pushes the dials it already has.
+function adoptBaked() {
+  const fresh = loadedPlugin() == null && storedNameDict() == null;
+
+  if (!fresh) return pushBakedDials();
+
+  load(BAKED.load);
+
+  const map = readSlots();
+
+  busy++;
+  try {
+    for (const n of Object.keys(map)) {
+      const dial = Number(this.patcher.getnamed(`slotdial${n}`)?.getvalueof());
+      const param = readParam(map[n].index).value;
+
+      // Each set is an undo step, so the device bakes in the plug-in's
+      // defaults and a fresh one should need none.
+      if (Math.abs(dial - param) >= 1e-4) setDial(n, param);
+    }
+  } finally {
+    busy--;
+  }
+}
+
+// Experimental: a restored generated device pushes its dials into the plug-in: Live
+// saved them, and the plug-in's stored state can be older (see noteFollow).
+// Only once the plug-in has loaded and no restore is still being checked: a
+// retry would undo the push, and the push would read as an ignored restore.
+// Runs at adoption and each time a restore check ends.
+const bakedPushTask = new Task(pushBakedDials);
+
+function pushBakedDials() {
+  if (!BAKED || !adopted || restoreCheck != null || loadedPlugin() == null) {
+    return;
+  }
+
+  const map = readSlots();
+  let pushed = 0;
+
+  busy++;
+  try {
+    for (const n of Object.keys(map)) {
+      const dial = Number(this.patcher.getnamed(`slotdial${n}`)?.getvalueof());
+      const param = Number(readParam(map[n].index).value);
+
+      if (!isFinite(dial) || Math.abs(dial - param) < 1e-4) continue;
+      outlet(0, Number(map[n].index), dial);
+      slotWroteAt.set(Number(map[n].index), Date.now());
+      pushed++;
+    }
+  } finally {
+    busy--;
+  }
+  // Slots wrote: the next poll takes the change as saved, not as an edit.
+  if (pushed > 0) slotWriteAt = Date.now();
+  logFollow(`pushed ${pushed} dials`);
 }
 
 function stateOf() {
@@ -751,6 +1543,21 @@ let storedReplaced = false; // a load replaced the Set's stored state
 let replugged = false;
 let replugRead = null; // what currentplug read after a load by path and id
 const restoreSoon = new Task(() => restoreStored());
+
+// A plug-in load replaces the stored state on purpose, even one that failed: a
+// pending restore check would restore the old plug-in over it.
+function replaceStored() {
+  replaceCount++;
+  restoreCheck = null;
+  restoreFailed = false;
+  restoreCheckTask.cancel();
+  restoreSoon.cancel();
+  // Nor may the Set's first restore, if it hasn't run yet, and adoptStored
+  // mustn't take the new plug-in's state as saved before the load saves it.
+  restoreTried = true;
+  storedReplaced = true;
+}
+
 const replugCheck = new Task(() => {
   if (!restoreTried || replugged || !replugStored()) return;
 
@@ -875,6 +1682,8 @@ function onStoredChange() {
   ownWrite = null;
   if (own != null && stored === own) return;
 
+  replaceCount++;
+
   // lastSaved names the state Live just replaced: compare the next save with
   // the stored one instead, or a request that brings that state back isn't
   // saved. Not when vststate is now empty (an undo of the first save): with
@@ -917,16 +1726,20 @@ function restoreStored(stored = storedState()) {
 
   dict.parse(wanted);
   const before = loadedPlugin() == null ? null : readState();
+  const shown = loadedPlugin() == null ? null : paramValues();
 
   // Up, so the plug-in's echoes of the restore don't count as edits: saving
   // them would add an undo step and drop the redo.
   busy++;
+  if (BAKED) logFollow("state restored");
+  replaceCount++;
   try {
     restoreInto(dict.name);
     // Not into an empty vst~: replugCheck loads the plug-in and restores again.
     if (restoreCheck != null && loadedPlugin() != null) {
       restoreCheck.ran = true;
       restoreCheck.before = before;
+      restoreCheck.shown = shown;
     }
     // Most plug-ins take the state in the call. Check now, before slots, an
     // edit or Vital's own rewrite can change it.
@@ -934,12 +1747,94 @@ function restoreStored(stored = storedState()) {
 
     if (restoreCheck != null && holdsStored(held, restoreCheck)) {
       confirmRestore(held);
+      watchRevert(held, shown);
     }
   } finally {
     busy--;
     restoredAt = Date.now();
     restoreTried = true;
     replugCheck.schedule(0);
+  }
+}
+
+// A plug-in can take a restore and then drop it: Atoms goes back to its
+// preset's values within 20 ms, under vst~ only. So when a restore lands in
+// the call, note every param in that tick, and REVERT_CHECK_MS later set back
+// the ones that moved. The values it sets back differ a little from the stored
+// state's text, so the plug-in's state then reads as an edit and is saved.
+// Two gates keep it off a plug-in that holds its restore:
+// - The params moved in the call. If they follow the restore a moment later
+//   instead, the values noted are the ones it is about to replace.
+// - The state changed since. Unchanged, nothing was dropped.
+// A param whose slot wrote since the note is left alone: automation or a
+// dial moved it, and setting it back fights the slot.
+const REVERT_CHECK_MS = 100;
+let revert = null; // {held, values, seq, at}
+const revertTask = new Task(undoRevert);
+
+// before: every param's value just before the restore, or null with no plug-in.
+function watchRevert(held, before) {
+  revertTask.cancel();
+  revert = null;
+  if (before == null) return;
+
+  const values = paramValues();
+
+  if (![...values].some(([index, value]) => before.get(index) !== value)) return;
+
+  revert = { held, values, seq: writeSeq, at: Date.now() };
+  revertTask.schedule(REVERT_CHECK_MS);
+}
+
+function paramValue(index) {
+  return getParam(index).value;
+}
+
+// index -> value for every param but the MIDI stand-ins.
+function paramValues() {
+  if (state.names.length === 0) loadNames();
+
+  const values = new Map();
+
+  for (let index = 1; index <= state.names.length; index++) {
+    if (isStandIn(index)) continue;
+
+    const value = paramValue(index);
+
+    if (value != null) values.set(index, value);
+  }
+
+  return values;
+}
+
+function undoRevert() {
+  const noted = revert;
+
+  revert = null;
+  if (noted == null || loadedPlugin() == null) return;
+  // A request wrote since: its values are newer than the restore's.
+  if (busy > 0 || holding > 0 || writeSeq !== noted.seq) return;
+  if (readState() === noted.held) return;
+
+  let count = 0;
+
+  busy++;
+  try {
+    for (const [index, value] of noted.values) {
+      if ((slotWroteAt.get(index) ?? 0) >= noted.at) continue;
+      if (paramValue(index) === value) continue;
+      outlet(0, index, value);
+      count++;
+    }
+  } finally {
+    busy--;
+  }
+
+  if (count > 0) {
+    post(
+      `ppal-plugin-host: ${pluginName() ?? "the plug-in"} dropped its restored ` +
+        `state, so ${count} param(s) were set back\n`,
+    );
   }
 }
 
@@ -965,6 +1860,8 @@ const RESTORE_TRIES = 3;
 // A plug-in can ignore a restore made just after it loads (Pianoteq 9, one
 // load in two), and its state then reads as it did before the restore. That
 // is retried sooner and apart from RESTORE_TRIES: after 250, 500 and 1000 ms.
+// While Live plays and slots write, the state moves anyway: then the params
+// tell (see ignoredUnderSlots).
 const RESTORE_FAST_TRIES = 3;
 const RESTORE_FAST_MS = 250;
 const RESTORE_SAMPLE_MS = 50;
@@ -972,10 +1869,13 @@ const RESTORE_MIN_SAMPLES = 3;
 const RESTORE_PENDING =
   "not saved: the plug-in hasn't taken its saved state yet, so that state is " +
   "kept. Try again in a few seconds.";
-// {stored, blob, tries, ran, started, wait, samples, touched}: a restore not
-// confirmed yet. ran: the restore reached a loaded plug-in (it can wait a tick
-// for a restorer or for replugCheck). touched: a window edit that wasn't
-// saved changed the plug-in meanwhile, so a retry would undo it.
+// {stored, blob, tries, ran, started, wait, samples, touched, seenAt}: a
+// restore not confirmed yet. ran: the restore reached a loaded plug-in (it can
+// wait a tick for a restorer or for replugCheck). touched: a window edit that
+// wasn't saved, or a change a poll saw RESTORE_SETTLE_MS or more after the
+// restore, changed the plug-in meanwhile, so a retry would undo it. seenAt:
+// when lastSaved last took what the plug-in holds. before, shown: its state
+// and params just before the try. slow: this try waits the whole settle window.
 let restoreCheck = null;
 let restoreFailed = false;
 let ownWrite = null; // the state this script last wrote to vststate
@@ -990,12 +1890,18 @@ function expectRestore(stored) {
       tries: 1,
       fast: 0,
       before: null,
+      shown: null,
       ran: false,
       touched: false,
+      seenAt: 0,
     };
   }
 
   restoreFailed = false;
+  // A late restore still due was for that failure, so it goes too. This is the
+  // only way back to a failed restore, so no other site that clears the
+  // failure needs to.
+  if (lateRestore === "due") lateRestore = null;
   sampleRestore(restoreCheck);
 }
 
@@ -1003,6 +1909,7 @@ function sampleRestore(check) {
   check.started = Date.now();
   check.wait = RESTORE_SAMPLE_MS;
   check.samples = 0;
+  check.slow = false;
   restoreCheckTask.cancel();
   restoreCheckTask.schedule(RESTORE_SAMPLE_MS);
 }
@@ -1012,6 +1919,13 @@ function checkRestore() {
 
   if (check == null) return;
 
+  // A read now would stick a late plug-in's old state.
+  if (holding > 0) {
+    restoreCheckTask.schedule(RESTORE_SAMPLE_MS);
+
+    return;
+  }
+
   const now = readState();
 
   if (holdsStored(now, check)) {
@@ -1020,11 +1934,20 @@ function checkRestore() {
     return;
   }
 
-  // Unchanged since before the restore: the plug-in ignored it.
-  const ignored =
-    check.fast < RESTORE_FAST_TRIES &&
-    check.before != null &&
-    now === check.before;
+  // Unchanged since before the restore: the plug-in ignored it. While Live
+  // plays and slots wrote since, the state says nothing (a late plug-in can
+  // read unchanged with its params moved): the params read at the decision
+  // tell. Until then it runs on the fast span, so it decides at 250 ms, not
+  // 3 s. Only while playing: a stopped slot write is a dial turn, and a retry
+  // would set its param back while the dial still shows the new value.
+  const fast = check.fast < RESTORE_FAST_TRIES && check.before != null;
+  const underSlots =
+    fast &&
+    playing &&
+    !check.slow &&
+    slotWriteAt >= check.started &&
+    check.shown?.size > 0;
+  const ignored = fast && (now === check.before || underSlots);
   const span = ignored
     ? RESTORE_FAST_MS * 2 ** check.fast
     : RESTORE_SETTLE_MS * 2 ** (check.tries - 1);
@@ -1045,10 +1968,20 @@ function checkRestore() {
     return;
   }
 
+  // The params say it was taken, or an edit blocks a retry anyway: wait the
+  // settle window as before, with no second read.
+  if (underSlots && (check.touched || edited || !ignoredUnderSlots(check))) {
+    check.slow = true;
+    restoreCheckTask.schedule(RESTORE_SAMPLE_MS);
+
+    return;
+  }
+
   // Restoring again would undo an edit made in the plug-in's window meanwhile,
-  // even one still in its debounce, or what slots wrote. (A request's change
-  // ends the check.)
-  const touched = check.touched || edited || slotWriteAt > check.started;
+  // even one still in its debounce, or what slots wrote (unless the params
+  // show they moved only their own). (A request's change ends the check.)
+  const touched =
+    check.touched || edited || (!underSlots && slotWriteAt > check.started);
 
   if ((ignored || check.tries < RESTORE_TRIES) && !touched) {
     post(
@@ -1065,6 +1998,7 @@ function checkRestore() {
 
   restoreCheck = null;
   restoreFailed = true;
+  if (BAKED) bakedPushTask.schedule(0);
   if (!check.ran) lateRestore ??= "due";
   // What the plug-in holds, so a late restore shows as a change. Not with an
   // edit in its debounce: the flush would find nothing changed and drop it.
@@ -1077,6 +2011,25 @@ function checkRestore() {
   post(
     `ppal-plugin-host: ${what} (${restoreSummary(check.stored, now)}). ` +
       "Keeping it until the next edit, which is saved over it.\n",
+  );
+}
+
+// Whether a restore was ignored while slots wrote: no param moved since the
+// try but ones a slot wrote since. One read of every param, up to ~14 ms (282
+// params). A plug-in that takes restores late, with one that moves no other
+// param (an undo of a write to an automated param), looks ignored too: up to
+// RESTORE_FAST_TRIES needless restores, then the check ends as before. (One
+// that takes restores in the call is confirmed there.)
+function ignoredUnderSlots(check) {
+  if (loadedPlugin() == null) return false;
+
+  const values = readSavedParams();
+
+  return ![...values].some(
+    ([index, value]) =>
+      check.shown.has(index) &&
+      check.shown.get(index) !== value &&
+      (slotWroteAt.get(index) ?? 0) < check.started,
   );
 }
 
@@ -1102,10 +2055,15 @@ function confirmRestore(held) {
   restoreCheck = null;
   restoreCheckTask.cancel();
   restoreSoon.cancel();
-  if (adopted) lastSaved = held;
-  // The Set's restore has landed, so there is nothing left to wait for. A
-  // tick later: this can run inside the restore.
-  else if (!adopting) initTask.schedule(0);
+  if (adopted) {
+    lastSaved = held;
+  } else if (!adopting) {
+    // The Set's restore has landed, so there is nothing left to wait for. A
+    // tick later: this can run inside the restore.
+    initTask.schedule(0);
+  }
+  // A tick later too: the plug-in is still taking the restore.
+  if (BAKED) bakedPushTask.schedule(0);
 }
 
 function holdsStoredState(json, stored) {
@@ -1312,19 +2270,14 @@ function saveState(why, changed = false) {
     const kept =
       changed &&
       (storedOnce() == null || restoreCheck != null || restoreFailed);
-    // A slot's param changed just before Live reported playing, then slots
-    // wrote: playback started, and Live sent the slots' first values before
-    // saying so. Other params moving in that debounce are the plug-in's own
-    // (linked params), not an edit: saving them would add an undo step to
-    // every start. Without the playing and time checks, a stopped preset
-    // change that moves one slot's param and matches another's dial looked
-    // the same, and was lost. On a stop inside the debounce Live no longer
-    // plays, so only a debounce holding nothing but slots' params counts.
+    // Playback started, and the debounce holds nothing but slots' params: take
+    // it as saved. A change to a param no slot drives is an edit, so a plug-in
+    // that moves linked params as automation starts adds an undo step per
+    // start (none probed did).
     const playbackStart =
-      slotEdited &&
-      slotEditAt >= startedAt - PLAY_LEAD_MS &&
-      slotWriteAt >= slotEditAt &&
-      ((why === "edit" && playing) || (why === "stop" && editAt === 0));
+      slotEditStartedPlayback() &&
+      editAt === 0 &&
+      ((why === "edit" && playing) || why === "stop");
     // Before the early return: a plug-in can report a window edit's param
     // change before its state shows it, and the poll that then sees it must
     // be free to save it. An edit that ends the check saves even a state a
@@ -1335,6 +2288,8 @@ function saveState(why, changed = false) {
     if (current === lastSaved && !kept && !ended) {
       // Saved as of now: slot writes before this no longer explain a change.
       savedAt = Date.now();
+      if (restoreCheck != null) restoreCheck.seenAt = savedAt;
+      if (why === "poll") keepSavedParams(current);
 
       return settled();
     }
@@ -1345,29 +2300,58 @@ function saveState(why, changed = false) {
     // below.
     if (restoreCheck != null) {
       // A window edit still in its debounce counts too: settled() drops it.
-      if (why === "edit" || why === "stop" || edited) {
+      if (
+        why === "edit" ||
+        why === "stop" ||
+        edited ||
+        (why === "poll" && pollTouches(restoreCheck))
+      ) {
         restoreCheck.touched = true;
       }
-      if (why === "poll" || why === "edit") lastSaved = current;
+      if (why === "poll" || why === "edit") {
+        lastSaved = current;
+        restoreCheck.seenAt = Date.now();
+      }
       settled();
 
       return changed ? RESTORE_PENDING : null;
     }
 
-    // Slots wrote since the last save and nothing else changed the plug-in, or
+    // Slots wrote since the last save and no param they don't drive moved, or
     // a restore is settling (Vital changes its state on its own about a second
     // after one; Cassette echoes late and reports its old state for a while):
     // take the new state as saved without writing it, so neither adds an undo
     // step (which would also drop a redo) or overwrites the restored state.
-    // (A program change or plug-in-window edit made meanwhile is missed too.)
+    // (A change that moves no param, like a wavetable load, is missed too.)
     const quiet = why === "poll" || why === "edit";
+    const afterSlots = why === "poll" && slotWriteAt > savedAt && !settling;
+
+    // While Live plays, leave the change for the first poll after the stop to
+    // compare: a read per poll would add up over long automation.
+    if (afterSlots && playing) return settled();
+
+    // The compare's read: every param, up to ~14 ms (Diva's 282). Not after a
+    // failed restore, which never writes.
+    const params =
+      afterSlots && !restoreFailed && savedParams?.of === lastSaved
+        ? readSavedParams()
+        : null;
 
     if (
       playbackStart ||
-      (quiet && ((why === "poll" && slotWriteAt > savedAt) || settling))
+      (quiet && settling) ||
+      (afterSlots && !unslottedMoved(params))
     ) {
+      // Only slots' params changed at a start: the baseline holds for the rest.
+      if (playbackStart && savedParams?.of === lastSaved) {
+        savedParams.of = current;
+      }
       lastSaved = current;
       savedAt = Date.now();
+      if (params != null) savedParams = paramsOf(current, params);
+      if (BAKED) {
+        logFollow(`state adopted (${why}${playbackStart ? " playbackStart" : ""}${settling ? " settling" : ""})`);
+      }
 
       return settled();
     }
@@ -1376,12 +2360,14 @@ function saveState(why, changed = false) {
     // already holds it, and writing again would drop the redo.
     if (current === storedOnce() || holdsStoredState(current, storedOnce())) {
       lastSaved = current;
+      if (params != null) savedParams = paramsOf(current, params);
 
       return settled();
     }
     if (restoreFailed) {
       // Taken as seen, so the poll doesn't compare it again every 2 s.
       lastSaved = current;
+      if (BAKED) logFollow(`state matches stored (${why})`);
 
       return settled();
     }
@@ -1395,6 +2381,8 @@ function saveState(why, changed = false) {
     restoreTried = true;
     this.patcher.getnamed("vststate").message("dictionary", dict.name);
     savedAt = Date.now();
+    if (params != null) savedParams = paramsOf(current, params);
+    if (BAKED) logFollow(`state saved (${why})`);
 
     return settled();
   } catch (error) {
@@ -1407,14 +2395,77 @@ function saveState(why, changed = false) {
   }
 }
 
+// Taken by the poll that finds the state unchanged, once per state and only
+// with slots mapped, so saves without automation read nothing. Not while a
+// restore is unconfirmed or settling: a late plug-in's params can move before
+// its state does.
+function keepSavedParams(current) {
+  if (
+    slotOfIndex.size === 0 ||
+    savedParams?.of === current ||
+    restoreCheck != null ||
+    Date.now() - restoredAt < RESTORE_SETTLE_MS
+  ) {
+    return;
+  }
+
+  savedParams = paramsOf(current, readSavedParams());
+}
+
+function paramsOf(state, values) {
+  return { of: state, values, wrote: new Set() };
+}
+
+// Every param, including slots' (a slot can be unmapped before the compare).
+// The reads echo through pval: busy keeps them from being edits, checking
+// from the follow check.
+function readSavedParams() {
+  const was = checking;
+
+  checking = true;
+  try {
+    return paramValues();
+  } finally {
+    checking = was;
+  }
+}
+
+// Whether a param slots neither drive nor wrote since the baseline differs
+// from it. No params read (no baseline): false.
+function unslottedMoved(params) {
+  if (params == null) return false;
+
+  const { values, wrote } = savedParams;
+
+  return [...params].some(
+    ([index, value]) =>
+      !slotOfIndex.has(index) &&
+      !wrote.has(index) &&
+      values.has(index) &&
+      values.get(index) !== value,
+  );
+}
+
+// A stopped change to a slot's param that slots wrote after was playback's
+// first value: Live sends those up to PLAY_LEAD_MS before it reports playing.
+// Only if Live did start then: a stopped change matching a slot's dial also
+// counts as a slot write.
+function slotEditStartedPlayback() {
+  return (
+    slotEdited &&
+    slotWriteAt >= slotEditAt &&
+    startedAt >= slotEditAt &&
+    startedAt - slotEditAt <= PLAY_LEAD_MS
+  );
+}
+
 // An edit is saved even over a stored state the plug-in may not have taken: a
 // plug-in whose state shows a change late (Massive X) looks just like one that
 // ignored its restore, and every edit to it was lost. Only automatic saves
 // keep the stored state. An edit is a request that sent the plug-in a change
 // (see sentChange), or a window edit whose last change came after the settle
 // window. Not its flush time: an echo of the restore late in the window
-// flushes after it. A slot's param counts only if no slot wrote after it:
-// otherwise it was the first value of playback starting.
+// flushes after it. A slot's param counts unless it was playback's first value.
 function isEdit(why, changed) {
   if (changed) return true;
   if (!edited) {
@@ -1424,9 +2475,26 @@ function isEdit(why, changed) {
     );
   }
 
-  const slot = slotEdited && slotWriteAt < slotEditAt ? slotEditAt : 0;
+  const slot = slotEdited && !slotEditStartedPlayback() ? slotEditAt : 0;
 
   return Math.max(editAt, slot) - restoredAt >= RESTORE_SETTLE_MS;
+}
+
+// A change only a poll sees (a preset from the plug-in's own browser) would be
+// undone by a retry, so it ends the retries when:
+// - it comes RESTORE_SETTLE_MS or more after the restore: before, it is the plug-in's
+//   own rewrite (Vital, Avenger);
+// - lastSaved was read from the plug-in since the restore: otherwise it can be
+//   the stored state, which an ignored restore differs from;
+// - no slot wrote since the last save: then slots made it;
+// - the restore reached the plug-in: until then restoredAt isn't this check's.
+function pollTouches(check) {
+  return (
+    check.ran &&
+    check.seenAt >= restoredAt &&
+    Date.now() - restoredAt >= RESTORE_SETTLE_MS &&
+    slotWriteAt <= savedAt
+  );
 }
 
 // Not before the restore has reached the plug-in (it can wait a tick for a
@@ -1461,10 +2529,19 @@ function markEdited(slot = false) {
   if (!slot) editAt = Date.now();
   edited = true;
   editTask.cancel();
-  editTask.schedule(EDIT_DEBOUNCE_MS);
+  // A late plug-in's state shows the edit only after that long (see lateState).
+  editTask.schedule(lateState() === true ? LATE_READ_MS : EDIT_DEBOUNCE_MS);
 }
 
 function flushEdit() {
+  if (holding > 0) {
+    // A read now would stick a late plug-in's old state; the request's own
+    // save takes the pending edit.
+    editTask.schedule(EDIT_DEBOUNCE_MS);
+
+    return;
+  }
+
   if (edited) saveState("edit");
 }
 
@@ -1488,7 +2565,7 @@ function onTransport(args) {
   playing = Number(args[1]) === 1;
   if (!wasPlaying && playing) startedAt = Date.now();
   if (wasPlaying && !playing) stoppedAt = Date.now();
-  if (wasPlaying && !playing && edited) saveState("stop");
+  if (wasPlaying && !playing && edited && holding === 0) saveState("stop");
 }
 
 // --- Live's API ---
@@ -1558,11 +2635,18 @@ function watchDeviceName() {
 // the names are fixed and the mapping is ours. The names are zero-padded so
 // Live lists them in order. Entries for another plug-in file are ignored.
 const SLOT_COUNT = 128; // npm run plugin-host:build sets this
+// Experimental: a device generated for one plug-in sets this to
+// {load: <load request>, slots: {"<n>": {index, name, label}}, pages}. Its
+// dials are named for the plug-in's params and the mapping is fixed.
+const BAKED = null;
 const NAME_WIDTH = Math.max(2, String(SLOT_COUNT).length);
 const SLOTS_REFRESH_MS = 500;
 let slotsReady = false; // the stored mapping is readable, or a plug-in was loaded
 let slotCache = null; // {at, map}: re-read at most every SLOTS_REFRESH_MS
 let slotWriteAt = 0; // when a slot last wrote to vst~
+// param index -> when its slot last wrote. Only compared with a later time, so
+// stale entries are harmless.
+const slotWroteAt = new Map();
 const routed = {}; // slot -> what its prepend sends: a param index or "ignore"
 const slotOfIndex = new Map(); // param index -> the slot that drives it
 let stoppedAt = 0; // when Live's transport last stopped
@@ -1597,23 +2681,33 @@ function setDial(n, value) {
 }
 
 function dialName(n) {
+  if (BAKED) return BAKED.slots[n]?.name ?? "";
+
   return `Slot ${String(n).padStart(NAME_WIDTH, "0")}`;
 }
 
-// Setting a dial would override its automation, so map checks first.
+// Setting a dial would override its automation, so map checks first. A dial
+// that can't be found has none.
 function dialHasAutomation(n) {
-  const name = dialName(n);
-  const count = new LiveAPI("this_device").getcount("parameters");
+  const dial = findDial(n);
 
-  for (let i = 0; i < count; i++) {
-    const param = new LiveAPI(`this_device parameters ${i}`);
+  return dial != null && Number(dial.get("automation_state")) !== 0;
+}
 
-    if (String(param.get("name")) === name) {
-      return Number(param.get("automation_state")) !== 0;
+// The param list is fixed once the device has loaded, so look it up once.
+let paramIndexes = null;
+
+function paramIndexOf(name) {
+  if (paramIndexes == null) {
+    const count = new LiveAPI("this_device").getcount("parameters");
+
+    paramIndexes = new Map();
+    for (let i = 0; i < count; i++) {
+      paramIndexes.set(String(new LiveAPI(`this_device parameters ${i}`).get("name")), i);
     }
   }
 
-  return false;
+  return paramIndexes.get(name);
 }
 
 function slotNumber(slot) {
@@ -1629,6 +2723,7 @@ function slotNumber(slot) {
 // The slot's dial is set to the param's value, unless the slot already drives
 // this param or the dial has arrangement automation.
 function mapSlot({ slot: slotArg, name, index }) {
+  if (BAKED) throw new Error("this device's slots are fixed");
   if (!slotsReady) throw new Error("the device is still loading");
 
   const n = slotNumber(slotArg);
@@ -1659,6 +2754,7 @@ function mapSlot({ slot: slotArg, name, index }) {
 }
 
 function unmapSlot({ slot: slotArg }) {
+  if (BAKED) throw new Error("this device's slots are fixed");
   if (!slotsReady) throw new Error("the device is still loading");
 
   const n = slotNumber(slotArg);
@@ -1709,6 +2805,8 @@ function readSlots() {
 }
 
 function storedSlots() {
+  if (BAKED) return BAKED.slots;
+
   try {
     const stored = this.patcher.getnamed("vstslots")?.getvalueof();
 
@@ -1753,10 +2851,13 @@ const KNOB_COUNT = 16;
 // Echoes trail a drag by up to one speedlim interval; showing them would pull
 // the knob back under the mouse.
 const DRAG_HOLD_MS = 150;
-// A name gets two lines under its knob. Max doesn't clip a third: it draws it
-// over the row below. So a longer name is cut, which takes knowing how Max
-// wraps it: from these widths (Ableton Sans Medium, ASCII 32-126, in
-// hundredths of an em) at the label's font size.
+// The page menu's pages: {name, first, count}, `count` slots from slot `first`.
+const PAGES = BAKED?.pages ?? slotPages();
+// A name gets two lines under its knob (one in a generated device). Max
+// doesn't clip another: it draws it over the row below. So a longer name is
+// cut, which takes knowing how Max wraps it: from these widths (Ableton Sans
+// Medium, ASCII 32-126, in hundredths of an em) at the label's font size.
+const NAME_LINES = BAKED ? 1 : 2;
 const CHAR_EM = [
   23, 31, 46, 59, 59, 84, 72, 25, 40, 40, 45, 59, 31, 41, 30, 47, 59, 59, 59,
   59, 59, 59, 59, 59, 59, 59, 30, 32, 60, 59, 59, 48, 92, 65, 61, 68, 68, 57,
@@ -1766,22 +2867,119 @@ const CHAR_EM = [
 ];
 const NAME_FONT_PT = 9;
 // A knob cell's width (CELL_WIDTH in plugin-host-panel.ts) less the label's
-// 8 pt of padding, and 1 pt more because the widths leave out kerning.
-const NAME_LINE_PT = 47;
+// 8 pt of padding, and 1 pt more because the widths leave out kerning. A
+// generated device's cells are wider (MENU_LAYOUT in plugin-host-panel.ts).
+const NAME_LINE_PT = BAKED ? 55 : 47;
 // A knob's Info View text. Unmapped, it is KNOB_HELP in plugin-host-panel.ts.
 // Mapped, it gives the param's whole name, since the one under the knob may be
 // cut.
 const KNOB_HELP = "Shows and sets the plug-in parameter this slot automates.";
-const UNMAPPED_HELP = `${KNOB_HELP} Inactive until Producer Pal assigns a parameter to the slot.`;
+const UNMAPPED_HELP = `${KNOB_HELP} Inactive until a parameter is assigned to the slot, by Producer Pal or with Map.`;
 let knobPage = 0;
 let knobsShown = null; // the page and mapping the knobs last showed
 const turnedAt = {}; // knob -> when the user last turned it
 const knobValue = {}; // knob -> the value it holds: last set here or turned to
 const knobIndex = {}; // knob -> the param index it shows
 
-function knobpage(page) {
-  knobPage = Number(page) || 0;
+// --- Map mode ---
+// The Map toggle links a slot to a plug-in control by hand: click a knob's
+// cell to arm its slot, and a control moved in the plug-in's window is mapped
+// to it. vst~ reports changes, not touches, so the control has to move.
+// The slot stays armed, so moving another control maps that one instead: a
+// wrong pick is fixed without going back to the panel. Only the change that
+// starts a gesture (the first after GESTURE_GAP_MS of quiet in the window)
+// counts, so a control that moves several params maps the first, and the rest
+// of a drag maps nothing. Changes while Live plays (a plug-in's own modulation
+// moves params) and to a param a slot already drives are never picked.
+// A second click on the armed knob, arming another knob, a page change or
+// turning Map off disarms. The red X unmaps the armed slot; the dial's
+// automation stays in Live, driving nothing.
+const ARMED_TEXT = "Move a control";
+let mapMode = false;
+let armed = null; // the slot waiting for a plug-in control to move
+let picked = null; // {slot, index} waiting for pickTask
+const GESTURE_GAP_MS = 300;
+let windowChangeAt = 0; // when a param last changed in the plug-in's window
+// vst~ is mid-output when it reports a change, so the mapping, which reads
+// the param back from it, waits a tick.
+const pickTask = new Task(mapPicked);
+
+function mapmode(on) {
+  if (BAKED) return;
+
+  mapMode = Number(on) === 1;
+  armed = null;
   showKnobs(readSlots());
+}
+
+function knobclick(i) {
+  const n = knobSlot(i);
+
+  if (!mapMode || n == null) return;
+
+  armed = armed === n ? null : n;
+  showKnobs(readSlots());
+}
+
+// The slot stays armed, ready for another control.
+function knobunmap(i) {
+  const n = knobSlot(i);
+
+  if (!mapMode || n == null || n !== armed) return;
+
+  try {
+    unmapSlot({ slot: n });
+  } catch (error) {
+    post(`ppal-plugin-host: could not unmap slot ${n}: ${error}\n`);
+  }
+
+  showKnobs(readSlots());
+}
+
+function notePick(index) {
+  const now = Date.now();
+  const startsGesture = now - windowChangeAt > GESTURE_GAP_MS;
+
+  windowChangeAt = now;
+  if (armed == null || playing || !startsGesture) return;
+
+  picked = { slot: armed, index };
+  pickTask.schedule(0);
+}
+
+function mapPicked() {
+  const pick = picked;
+
+  picked = null;
+  // A click, page change or Map-off since the pick disarms it.
+  if (pick == null || !mapMode || pick.slot !== armed) return;
+
+  try {
+    mapSlot(pick);
+  } catch (error) {
+    post(`ppal-plugin-host: could not map slot ${pick.slot}: ${error}\n`);
+  }
+
+  showKnobs(readSlots());
+}
+
+// An armed knob on another page has no border, so a page change disarms.
+function knobpage(page) {
+  const next = Number(page) || 0;
+
+  if (next !== knobPage) armed = null;
+  knobPage = next;
+  showKnobs(readSlots());
+}
+
+// Keep in step with slotPages in plugin-host-device.ts
+function slotPages() {
+  return Array.from({ length: Math.ceil(SLOT_COUNT / KNOB_COUNT) }, (_, p) => {
+    const first = p * KNOB_COUNT + 1;
+    const last = Math.min(SLOT_COUNT, first + KNOB_COUNT - 1);
+
+    return { name: `Slots ${first}–${last}`, first, count: last - first + 1 };
+  });
 }
 
 // The dial's value reaches vst~ through the slot's own path. Live keeps the
@@ -1793,7 +2991,7 @@ function knobpage(page) {
 function knob(i, value) {
   const n = knobSlot(i);
 
-  if (!isFinite(value) || readSlots()[n] == null) return;
+  if (n == null || !isFinite(value) || readSlots()[n] == null) return;
   if (Math.abs(Number(value) - (knobValue[i] ?? NaN)) < 1e-6) return;
 
   knobValue[i] = Number(value);
@@ -1802,12 +3000,15 @@ function knob(i, value) {
   markEdited();
 }
 
+// The slot knob i shows, or null when the page has fewer knobs.
 function knobSlot(i) {
-  return knobPage * KNOB_COUNT + Number(i);
+  const page = PAGES[knobPage];
+
+  return page && i <= page.count ? page.first + Number(i) - 1 : null;
 }
 
 function showKnobs(map) {
-  const key = `${knobPage} ${JSON.stringify(map)}`;
+  const key = `${knobPage} ${mapMode} ${armed} ${JSON.stringify(map)}`;
 
   if (key === knobsShown) return;
 
@@ -1815,24 +3016,44 @@ function showKnobs(map) {
 
   for (let i = 1; i <= KNOB_COUNT; i++) {
     const n = knobSlot(i);
-    const entry = map[n];
+    const entry = n == null ? null : map[n];
     const knobBox = this.patcher.getnamed(`knob${i}`);
+    // Set the value first: making a knob active sends what it holds.
+    const value = entry ? shownValue(n, entry.index) : 0;
 
-    this.patcher.getnamed(`knoblabel${i}`)?.message("set", dialName(n));
+    // A generated device's knob shows the plug-in's short name above and its
+    // value text below; a slot's shows the slot above and its param below.
+    const label = BAKED ? BAKED.slots[n]?.label : dialName(n);
+    let below = BAKED ? state.values[entry?.index]?.display : entry?.name;
+
+    const isArmed = n != null && n === armed;
+
+    if (!BAKED) {
+      const border = this.patcher.getnamed(`knobarm${i}`);
+      const unmap = this.patcher.getnamed(`knobunmap${i}`);
+      const unmapX = this.patcher.getnamed(`knobunmapx${i}`);
+
+      below ??= isArmed ? ARMED_TEXT : "—";
+      if (border) border.hidden = !isArmed;
+      if (unmap) unmap.hidden = !(isArmed && entry);
+      if (unmapX) unmapX.hidden = !(isArmed && entry);
+    }
+
+    if (BAKED && knobBox) knobBox.hidden = n == null;
+    this.patcher.getnamed(`knoblabel${i}`)?.message("set", short(label));
     const nameBox = this.patcher.getnamed(`knobname${i}`);
 
     nameRects[i] ??= nameBox?.getattr("presentation_rect");
-    nameBox?.message("set", knobName(entry));
-    // Set the value first: making a knob active sends what it holds.
-    const value = entry ? shownValue(n, entry.index) : 0;
+    nameBox?.message("set", short(below));
 
     knobIndex[i] = entry ? Number(entry.index) : undefined;
     setKnob(i, value);
     knobBox?.message("active", entry ? 1 : 0);
     // "active 0" only greys a knob out: it still turns, and sends nothing, so
     // it can't be turned back. With the mouse ignored, the box behind the knob
-    // gets the hover, and shows the same Info View text.
-    knobBox?.message("ignoreclick", entry ? 0 : 1);
+    // gets the hover, and shows the same Info View text. In map mode it gets
+    // every knob's clicks, which arm the slot.
+    knobBox?.message("ignoreclick", entry && !mapMode ? 0 : 1);
 
     const help = entry
       ? `${KNOB_HELP}\n\nMapped to: ${entry.name}`
@@ -1841,7 +3062,6 @@ function showKnobs(map) {
     knobBox?.message("annotation", help);
     this.patcher.getnamed(`knobhelp${i}`)?.message("annotation", help);
   }
-
 }
 
 // A name set before the panel is first drawn (a Set opened with the device off
@@ -1870,15 +3090,15 @@ function fitNames() {
   }
 }
 
-function knobName(entry) {
-  const name = entry?.name ?? "—";
+function short(text) {
+  const name = String(text ?? "");
 
-  if (nameLines(name) <= 2) return name;
+  if (nameLines(name) <= NAME_LINES) return name;
 
   for (let end = name.length - 1; end > 0; end--) {
     const cut = `${name.slice(0, end).trimEnd()}…`;
 
-    if (nameLines(cut) <= 2) return cut;
+    if (nameLines(cut) <= NAME_LINES) return cut;
   }
 
   return "…";
@@ -1928,15 +3148,7 @@ function textWidth(text) {
 // What a slot's knob shows: the param as the plug-in reports it, or the slot's
 // dial when the plug-in doesn't answer.
 function shownValue(n, index) {
-  let value;
-
-  busy++;
-
-  try {
-    value = readParam(Number(index)).value;
-  } finally {
-    busy--;
-  }
+  const value = readParam(Number(index)).value;
 
   return isFinite(value)
     ? value
@@ -1944,11 +3156,12 @@ function shownValue(n, index) {
 }
 
 // Two slots can drive one param, so every knob showing it follows.
-function showKnobValue(index, value) {
+function showKnobValue(index, value, display) {
   if (!isFinite(value)) return;
 
   for (let i = 1; i <= KNOB_COUNT; i++) {
     if (knobIndex[i] !== index) continue;
+    if (BAKED) this.patcher.getnamed(`knobname${i}`)?.message("set", short(display));
     if (Date.now() - (turnedAt[i] ?? 0) < DRAG_HOLD_MS) continue;
 
     setKnob(i, value);
@@ -1960,6 +3173,15 @@ function setKnob(i, value) {
   this.patcher.getnamed(`knob${i}`)?.message("set", Number(value));
 }
 
+// Whether a kept param shows something else than it did, when both are known.
+function noteShown(index, before, after) {
+  const entry = sentParams.get(index);
+
+  if (entry != null && before != null && after != null) {
+    entry.shown = String(before) !== String(after);
+  }
+}
+
 function setParams(changes) {
   if (state.names.length === 0) loadNames();
 
@@ -1967,15 +3189,30 @@ function setParams(changes) {
     const index =
       change.index != null
         ? Number(change.index)
-        : state.names.indexOf(String(change.name)) + 1;
+        : paramNames().indexOf(String(change.name)) + 1;
 
     if (!Number.isInteger(index) || index < 1 || index > state.names.length) {
       throw new Error(`no param ${change.name ?? change.index}`);
     }
 
-    outlet(0, index, Number(change.value));
+    const held = readParam(index);
+    const old = Number(held.value);
 
-    return readParam(index);
+    outlet(0, index, Number(change.value));
+    sentParams.delete(index);
+    sentParams.set(index, {
+      index,
+      old,
+      value: Number(change.value),
+      steps: null,
+    });
+    lastWriter.set(index, writeSeq);
+
+    const landed = readParam(index);
+
+    noteShown(index, held.display, landed.display);
+
+    return landed;
   });
 
   return results;
@@ -1988,9 +3225,12 @@ function setParams(changes) {
 // Entry: {index | name, text?, number?, bare?}. `number` is in the units
 // Producer Pal compares in (Hz, ms). `bare` says the text had no unit, so the
 // number is in the unit the param shows now: 3 on "2.50 kHz" means 3 kHz.
-// Result per entry: {ok, index, name, value, display, scale?}, where `scale`
-// is what a bare number was multiplied by to reach the compare units.
-// | {ok: false, kind: "missing" | "ambiguous" | "nomatch", error, matches?}
+// Result per entry: {ok, index, name, value, display, scale?, floor?}, where
+// `scale` is what a bare number was multiplied by to reach the compare units,
+// and `floor` says "-inf" landed on the lowest number the param shows because
+// no value shows "-inf".
+// | {ok: false, kind: "missing" | "ambiguous" | "nomatch" | "unreadable" |
+//   "failed" | "changed", error, matches?}
 // | {superseded: <position of the entry that replaces it>, index, name}.
 const SAMPLES = 128;
 const BISECT_STEPS = 30;
@@ -2018,7 +3258,7 @@ function lastOf(targets, index) {
 }
 
 function identity(target) {
-  return { index: target.index, name: state.names[target.index - 1] };
+  return { index: target.index, name: paramNames()[target.index - 1] };
 }
 
 function failure(target) {
@@ -2043,14 +3283,7 @@ function resolveEntry(entry) {
       : { kind: "missing", error: `no param ${entry.index}` };
   }
 
-  const name = String(entry.name ?? "");
-  const exact = indexesOf((n) => n === name);
-  const loose = () => {
-    const wanted = name.trim().toLowerCase();
-
-    return indexesOf((n) => n.trim().toLowerCase() === wanted);
-  };
-  const found = exact.length > 0 ? exact : loose();
+  const found = namedIndexes(String(entry.name ?? ""));
 
   if (found.length === 1) return { index: found[0] };
   if (found.length > 1) {
@@ -2062,43 +3295,253 @@ function resolveEntry(entry) {
   return { kind: "missing", error: "no param with that name" };
 }
 
+// Which params a name reaches, as {matches: [{index, name}]}.
+function lookupName({ name }) {
+  if (loadedFile() == null) throw new Error("no plug-in loaded");
+  if (state.names.length === 0) loadNames();
+
+  return {
+    matches: namedIndexes(String(name ?? "")).map((index) => identity({ index })),
+  };
+}
+
+// The params a name reaches: the ones named exactly so, else ignoring case
+// and padding.
+function namedIndexes(name) {
+  const exact = indexesOf((n) => n === name);
+
+  if (exact.length > 0) return exact;
+
+  const wanted = name.trim().toLowerCase();
+
+  return indexesOf((n) => n.trim().toLowerCase() === wanted);
+}
+
 function indexesOf(test) {
   const found = [];
 
-  state.names.forEach((name, i) => {
+  paramNames().forEach((name, i) => {
     if (test(name)) found.push(i + 1);
   });
 
   return found;
 }
 
+// A throw answers for this entry alone, so the entries already written are
+// still reported. One after `keep()` left the param moved: kind "changed".
 function writeOne(target, entry) {
   const { index } = target;
-  const original = readParam(index);
-  const found = searchValue(index, entry, original.display);
+  let kept = false;
 
-  if (found.error) {
-    outlet(0, index, Number(original.value));
+  try {
+    const original = readOriginal(index);
 
-    return { ok: false, kind: "nomatch", error: found.error };
+    if (original == null) {
+      return { ok: false, kind: "unreadable", error: UNREADABLE };
+    }
+
+    return searching(index, original, (keep) => {
+      const samples = sampleParam(index);
+      const found = searchValue(index, entry, original.display, samples);
+
+      if (found.error) return { ok: false, kind: "nomatch", error: found.error };
+
+      outlet(0, index, found.value);
+      sentParams.delete(index);
+      sentParams.set(index, {
+        index,
+        old: original.back,
+        value: found.value,
+        steps: new Set(samples.map((sample) => sample.display)).size,
+      });
+      lastWriter.set(index, writeSeq);
+      keep();
+      kept = true;
+
+      // Before the read, which can throw: a param left moved still overrides.
+      const dials = moveSlotDials(index, found.value);
+      const landed = readParam(index);
+
+      noteShown(index, original.display, landed.display);
+
+      return {
+        ok: true,
+        ...identity(target),
+        value: landed.value,
+        display: landed.display,
+        ...dials,
+        ...(found.scale ? { scale: found.scale } : {}),
+        ...(found.floor ? { floor: true } : {}),
+      };
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      kind: kept ? "changed" : "failed",
+      error: String(error?.message ?? error),
+    };
+  }
+}
+
+// A write to a param a slot drives also moves the slot's dial, so Live
+// overrides the slot's automation instead of taking the value back. That is a
+// second undo step after the save. Through the Live API so the move can be read
+// back. A toggle or trigger is sent twice (write, then dial); a trigger can't
+// be told apart, so it still moves. Never throws: {overrode: true} when a dial
+// that had automation moved, {unmoved: [slot, ...]} for dials that didn't.
+function moveSlotDials(index, value) {
+  const unmoved = [];
+  let overrode = false;
+
+  try {
+    for (const n of slotsDriving(index)) {
+      try {
+        const dial = dialApi(n);
+        const lane = Number(dial.get("automation_state")) === 1;
+
+        // Live ignores a write of the value a param holds: nothing to override.
+        if (Math.abs(Number(dial.get("value")) - value) < 1e-6) {
+          ownDialValue.set(index, { value, at: Date.now() });
+          continue;
+        }
+
+        dial.set("value", value);
+        // A set that fails doesn't throw.
+        if (Math.abs(Number(dial.get("value")) - value) >= 1e-4) {
+          unmoved.push(Number(n));
+          continue;
+        }
+
+        // A late plug-in's echo of this value is an edit, not a slot write.
+        ownDialValue.set(index, { value, at: Date.now() });
+        if (lane) overrode = true;
+      } catch {
+        unmoved.push(Number(n));
+      }
+    }
+  } catch {
+    // The slots can't be read: none is known to drive the param.
   }
 
-  outlet(0, index, found.value);
-
-  const landed = readParam(index);
-
   return {
-    ok: true,
-    ...identity(target),
-    value: landed.value,
-    display: landed.display,
-    ...(found.scale ? { scale: found.scale } : {}),
+    ...(overrode ? { overrode } : {}),
+    ...(unmoved.length > 0 ? { unmoved } : {}),
   };
 }
 
-// Where in 0-1 does the param show this text or number? `before` is what it
-// showed before the search moved it.
-function searchValue(index, { text, number, bare }, before) {
+// param index -> {value, at}: what a write last put on a slot's dial.
+const ownDialValue = new Map();
+// A late plug-in can echo a write this long after it.
+const OWN_DIAL_MS = 10000;
+
+function slotsDriving(index) {
+  const map = readSlots();
+
+  return sortedSlots(map).filter((n) => Number(map[n].index) === index);
+}
+
+// The Live parameter of a slot's dial, found by name and checked, since the
+// cached list can be stale: a wrong index could hit "Device On". Null when the
+// device has no such parameter.
+function findDial(n) {
+  const name = dialName(n);
+
+  for (const fresh of [false, true]) {
+    if (fresh) paramIndexes = null;
+
+    const at = paramIndexOf(name);
+
+    if (at == null) continue;
+
+    const api = new LiveAPI(`this_device parameters ${at}`);
+
+    if (String(api.id) !== "0" && String(api.get("name")) === name) return api;
+  }
+
+  return null;
+}
+
+function dialApi(n) {
+  const api = findDial(n);
+
+  if (api == null) throw new Error(`no parameter ${dialName(n)}`);
+
+  return api;
+}
+
+const UNREADABLE = "the plug-in gave no value for this param, so it wasn't moved";
+
+// A param before a search moves it, with `back` (a number) to put it back to.
+// Null when the plug-in gave no value: with nothing to put back, the search
+// must not start.
+function readOriginal(index) {
+  const read = readParam(index);
+  const back = read.value == null ? NaN : Number(read.value);
+
+  return Number.isFinite(back) ? { ...read, back } : null;
+}
+
+// Runs a search that moves the param, then puts the param back where
+// `original` had it, even if the search throws. `run` calls `keep()` once it
+// has set the param to stay.
+function searching(index, original, run) {
+  let keeping = false;
+
+  try {
+    return run(() => {
+      keeping = true;
+    });
+  } finally {
+    if (!keeping) outlet(0, index, original.back);
+  }
+}
+
+// Where a param shows each text or number, without leaving it moved: the
+// search moves the param, then it goes back to where it was.
+// Request: {index | name, values: [{text?, number?, bare?}]}.
+// Result: {index, name, low, high, values}, where low and high are what the
+// param shows at 0 and 1, and each value is {value, display, outside?} or
+// {error}. `outside` says the number is past every value the param shows, so
+// `value` is the nearest end (for "-inf" with no such value: the lowest).
+function findValues({ index, name, values = [] }) {
+  if (loadedFile() == null) throw new Error("no plug-in loaded");
+  if (state.names.length === 0) loadNames();
+
+  const target = resolveEntry(index != null ? { index } : { name });
+
+  if (target.error) throw new Error(target.error);
+
+  const original = readOriginal(target.index);
+
+  if (original == null) throw new Error(UNREADABLE);
+
+  return searching(target.index, original, () => {
+    const samples = sampleParam(target.index);
+    const found = values.map((wanted) => {
+      const hit = searchValue(target.index, wanted, original.display, samples);
+
+      if (hit.error) return { error: hit.error };
+
+      outlet(0, target.index, hit.value);
+
+      return {
+        value: hit.value,
+        display: readParam(target.index).display,
+        ...(hit.outside ? { outside: true } : {}),
+      };
+    });
+
+    return {
+      ...identity(target),
+      low: samples[0].display,
+      high: samples[SAMPLES].display,
+      values: found,
+    };
+  });
+}
+
+// What the param shows at SAMPLES + 1 values across 0-1.
+function sampleParam(index) {
   const samples = [];
 
   for (let i = 0; i <= SAMPLES; i++) {
@@ -2108,10 +3551,22 @@ function searchValue(index, { text, number, bare }, before) {
     samples.push({ value, display: String(readParam(index).display ?? "") });
   }
 
+  return samples;
+}
+
+// Where in 0-1 does the param show this text or number? `before` is what it
+// showed before the search moved it.
+function searchValue(index, { text, number, bare }, before, samples = sampleParam(index)) {
   const wanted = text == null ? null : looseText(text);
-  const hit = wanted && samples.find((s) => matchesText(s.display, wanted));
+  const hit =
+    (wanted && samples.find((s) => matchesText(s.display, wanted))) ||
+    infiniteEnd(samples, text);
 
   if (hit) return { value: hit.value };
+
+  const floor = lowestEnd(samples, text);
+
+  if (floor) return floor;
   if (number == null) return { error: noMatch(samples, text) };
 
   const unitError = bare ? null : wrongUnit(samples, text);
@@ -2120,15 +3575,71 @@ function searchValue(index, { text, number, bare }, before) {
 
   // The unit the param showed before the search, not at the sample it lands on.
   const scale = bare ? bareScale(String(before ?? "")) : 1;
-  const found = bisect(index, samples, Number(number) * scale);
+  const target = Number(number) * scale;
+  const found = bisect(index, samples, target);
 
-  if (found) return scale === 1 ? found : { ...found, scale };
+  if (found) {
+    const range = found.outside ? bareRange(samples) : null;
+
+    if (range && pastBareRange(range, target)) {
+      return { error: outOfBareRange(range, text ?? String(number)) };
+    }
+
+    return scale === 1 ? found : { ...found, scale };
+  }
 
   return { error: noMatch(samples, text ?? String(number)) };
 }
 
 function looseText(text) {
   return String(text).replace(/\s+/g, "").toLowerCase();
+}
+
+// "-inf" lands on the sample that shows "-inf dB" (or "-Inf", "-∞").
+const INFINITE = /^\s*([-+−]?)\s*(inf|∞)/i;
+
+function infiniteEnd(samples, text) {
+  const asked = INFINITE.exec(String(text ?? ""));
+
+  if (!asked) return null;
+
+  const negative = isMinus(asked[1]);
+
+  return samples.find((s) => {
+    const shown = INFINITE.exec(s.display);
+
+    return shown != null && isMinus(shown[1]) === negative;
+  });
+}
+
+// A hyphen or the Unicode minus.
+function isMinus(sign) {
+  return sign === "-" || sign === "−";
+}
+
+// "-inf" with no sample showing it means the lowest number the param shows,
+// when the numbers only rise or only fall (a pan "50L" to "50R" has no lowest
+// end). A unit written after it (dB) must be one the param shows. Null for any
+// other text, or a param that doesn't fit.
+function lowestEnd(samples, text) {
+  const asked = INFINITE.exec(String(text ?? ""));
+
+  if (!asked || !isMinus(asked[1]) || !isMonotonic(samples)) return null;
+
+  const unit = /(?:inf\w*|∞)\s*(\S*)\s*$/i.exec(String(text))?.[1] ?? "";
+  const unitError = unit ? wrongUnit(samples, `0 ${unit}`) : null;
+
+  if (unitError) return { error: unitError };
+
+  let lowest = null;
+
+  for (const s of samples) {
+    const n = displayNumber(s.display);
+
+    if (n != null && (lowest == null || n < lowest.n)) lowest = { n, value: s.value };
+  }
+
+  return lowest && { value: lowest.value, outside: true, floor: true };
 }
 
 // The whole text, or a part of it that stands alone ("[-17.9dB]").
@@ -2155,14 +3666,15 @@ function displayNumber(display) {
   return parts.number * unitScale(parts.unit);
 }
 
-// 1000 for a unit shown in thousands of the compare unit (kHz, k, s), else 1.
+// 1000 for a unit shown in thousands of the compare unit (kHz, k, s, sec), else
+// 1.
 function unitScale(unit) {
-  return /^k(hz)?$/i.test(unit) || unit === "s" ? 1000 : 1;
+  return /^(k(hz)?|s|secs?|seconds?)$/i.test(unit) ? 1000 : 1;
 }
 
 // What a number with no unit is multiplied by to reach the compare units: it
 // means the unit the param shows, so 1000 for kHz, k and s, else 1. TS reads a
-// written "3 kHz" or "0.8 s" the same way (param-label-parsing.ts).
+// written "3 kHz", "0.8 s" or "0.8 sec" the same way (param-label-parsing.ts).
 function bareScale(display) {
   return unitScale(splitDisplay(display)?.unit ?? "");
 }
@@ -2170,7 +3682,7 @@ function bareScale(display) {
 // Units that are one kind once scaled; any other unit counts as unknown.
 const UNIT_KINDS = [
   ["Hz", /^k?hz$/i],
-  ["ms", /^m?s$/i],
+  ["ms", /^(m?s|secs?|seconds?)$/i],
   ["dB", /^db$/i],
   ["%", /^(%|percent)$/i],
   ["st", /^(st|semis?|semitones?)$/i],
@@ -2182,9 +3694,14 @@ function unitKind(unit) {
   return UNIT_KINDS.find(([, pattern]) => pattern.test(unit))?.[0] ?? null;
 }
 
+// A note fraction's unit as splitDisplay reads it: "1/16" gives "/16", "1/8T"
+// gives "/8T", "1/4D" gives "/4D".
+const NOTE_FRACTION = /^\/\d+[td.]?$/i;
+
 // A number written in one unit on a param that shows only another, say
 // "500 ms" on "20 Hz" to "20 kHz": say what it shows. Null when the units
-// agree, or either one is unknown.
+// agree, or either one is unknown. A display that is a bare number or a note
+// fraction names no unit, so it is skipped.
 function wrongUnit(samples, text) {
   const asked = splitDisplay(String(text ?? ""))?.unit ?? "";
   const kind = unitKind(asked);
@@ -2193,7 +3710,7 @@ function wrongUnit(samples, text) {
   for (const { display } of samples) {
     const unit = splitDisplay(display)?.unit;
 
-    if (unit == null) continue;
+    if (unit == null || unit === "" || NOTE_FRACTION.test(unit)) continue;
     if (unitKind(unit) == null || unitKind(unit) === kind) return null;
     if (!shown.includes(unit)) shown.push(unit);
   }
@@ -2209,27 +3726,15 @@ function bisect(index, samples, target) {
 
   if (numeric.length < 2) return null;
 
-  // The first neighbouring pair that brackets the target; past either end, the
-  // closest sample.
-  let pair = -1;
-
-  for (let i = 0; i < samples.length - 1; i++) {
-    const a = shown[i];
-    const b = shown[i + 1];
-
-    if (a != null && b != null && Math.min(a, b) <= target && target <= Math.max(a, b)) {
-      pair = i;
-      break;
-    }
-  }
-
+  const bracket = bracketOf(shown, target);
   let best = closest(samples, shown, target);
 
-  if (pair < 0) return { value: best.value };
+  // Past every number the param shows: the closest sample.
+  if (bracket == null) return { value: best.value, outside: best.diff > 0 };
 
-  let lo = samples[pair].value;
-  let hi = samples[pair + 1].value;
-  const loIsLow = shown[pair] <= shown[pair + 1];
+  const { from, to, loIsLow } = bracket;
+  let lo = samples[from].value;
+  let hi = samples[to].value;
 
   for (let step = 0; step < BISECT_STEPS && best.diff > 0; step++) {
     const mid = (lo + hi) / 2;
@@ -2238,7 +3743,14 @@ function bisect(index, samples, target) {
 
     const n = displayNumber(String(readParam(index).display ?? ""));
 
-    if (n == null) break;
+    // No number: past the last one, toward the end that shows none. Between
+    // two numbers it's a gap ("Off"), and the closest so far stands.
+    if (n == null) {
+      if (shown[from] == null) lo = mid;
+      else if (shown[to] == null) hi = mid;
+      else break;
+      continue;
+    }
 
     const diff = Math.abs(n - target);
 
@@ -2248,6 +3760,96 @@ function bisect(index, samples, target) {
   }
 
   return { value: best.value };
+}
+
+// The samples the target lies between, as {from, to, loIsLow}: the first two
+// numbers in a row that bracket it (samples between them showing none are
+// skipped), else an end that shows no number ("-inf dB") beside the first or
+// last number, when the target is past it. Null when it is past every number.
+function bracketOf(shown, target) {
+  const at = shown.flatMap((n, i) => (n == null ? [] : [i]));
+
+  for (let k = 0; k < at.length - 1; k++) {
+    const a = shown[at[k]];
+    const b = shown[at[k + 1]];
+
+    if (Math.min(a, b) <= target && target <= Math.max(a, b)) {
+      return { from: at[k], to: at[k + 1], loIsLow: a <= b };
+    }
+  }
+
+  const first = at[0];
+  const last = at[at.length - 1];
+  const upFirst = shown[first] <= shown[at[1]];
+  const upLast = shown[at[at.length - 2]] <= shown[last];
+
+  if (first > 0 && (upFirst ? target < shown[first] : target > shown[first])) {
+    return { from: first - 1, to: first, loIsLow: upFirst };
+  }
+
+  if (last < shown.length - 1 && (upLast ? target > shown[last] : target < shown[last])) {
+    return { from: last, to: last + 1, loIsLow: upLast };
+  }
+
+  return null;
+}
+
+// Whether the numbers a param shows only rise, or only fall, across 0-1.
+function isMonotonic(samples) {
+  const shown = samples.map((s) => displayNumber(s.display)).filter((n) => n != null);
+
+  return (
+    shown.length > 0 &&
+    (shown.every((n, i) => i === 0 || n >= shown[i - 1]) ||
+      shown.every((n, i) => i === 0 || n <= shown[i - 1]))
+  );
+}
+
+// What a param that shows plain numbers (no unit) goes from and to, as
+// {low, high, lowText, highText}; null if any number it shows has a unit.
+function bareRange(samples) {
+  let range = null;
+
+  for (const { display } of samples) {
+    const parts = splitDisplay(display);
+
+    if (parts == null) continue;
+    if (parts.unit !== "") return null;
+
+    const end = { number: parts.number, text: display.trim() };
+
+    range = range ?? { low: end, high: end };
+    if (end.number < range.low.number) range.low = end;
+    if (end.number > range.high.number) range.high = end;
+  }
+
+  return range && {
+    low: range.low.number,
+    high: range.high.number,
+    lowText: range.low.text,
+    highText: range.high.text,
+  };
+}
+
+// The display's last digit: 0.01 for "1.00", 1 for "10".
+function lastDigit(text) {
+  return 10 ** -(/\.(\d+)/.exec(text)?.[1].length ?? 0);
+}
+
+// Whether a target is past the plain numbers a param shows by more than half
+// the last digit of the end's own text, so 1.004 on a param ending at "1.00"
+// is still 1, and 10.2 on one ending at "10" is still 10.
+function pastBareRange({ low, high, lowText, highText }, target) {
+  return (
+    target < low - lastDigit(lowText) / 2 ||
+    target > high + lastDigit(highText) / 2
+  );
+}
+
+// Said instead of setting an end: a number past a unitless range most likely
+// means another scale (30 for 30%), not "as far as it goes".
+function outOfBareRange({ lowText, highText }, wanted) {
+  return `"${wanted}" is out of range; the param shows plain numbers from ${lowText} to ${highText}, with no unit`;
 }
 
 function closest(samples, shown, target) {

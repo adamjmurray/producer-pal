@@ -375,6 +375,33 @@ describe("createDevice — a browser load's cleanup", () => {
     expect(tempTrack.properties.devices).toStrictEqual([]);
   });
 
+  it("says when Producer Pal was removed from the preset it loaded", async () => {
+    const answer = vi
+      .mocked(requestNode)
+      .getMockImplementation() as typeof requestNode;
+
+    liveSet.methods.delete_track = vi.fn();
+    vi.mocked(requestNode).mockImplementation(async (route, args, wait) => {
+      const response = await answer(route, args, wait);
+
+      return route === REMOTE_SCRIPT_ROUTES.load
+        ? {
+            ...response,
+            result: { available: true, removedProducerPal: true },
+          }
+        : response;
+    });
+
+    expect(await createDevice({ preset: "Warm", path: "t0/d+" })).toStrictEqual(
+      {
+        id: "loaded-1",
+        path: "t0/d0",
+        detail:
+          "Producer Pal was removed from the preset, since a Set can only have one",
+      },
+    );
+  });
+
   it("keeps the device's entry when its name then won't take", async () => {
     onLoaded = (loaded) => failOnSet(loaded, "name");
     liveSet.methods.delete_track = vi.fn();

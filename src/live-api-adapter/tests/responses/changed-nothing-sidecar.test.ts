@@ -9,6 +9,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { reassembleChunks } from "#src/shared/mcp-responses.ts";
 import { recordWriteRun } from "#src/shared/max/v8-warning-capture.ts";
+import {
+  lastMixChange,
+  resetMixChange,
+} from "#src/tools/track/read/helpers/mix-change.ts";
 
 vi.mock(import("#src/live-api-adapter/project-context-sync.ts"), () => ({
   backupProjectContextOnEdit: vi.fn(),
@@ -103,5 +107,29 @@ describe("changedNothing sidecar", () => {
     await mcp_request("req-second", "ppal-read-track", "{}");
 
     expect(responseFor("req-second")).not.toHaveProperty("changedNothing");
+  });
+});
+
+// A listener read says when its bars predate Producer Pal's last change.
+describe("last mix change", () => {
+  it("is noted for a write that may have changed the Set, not a proven no-op", async () => {
+    resetMixChange();
+    vi.mocked(createClip).mockImplementation(() => {
+      recordWriteRun(true);
+
+      return Promise.resolve({});
+    });
+    await mcp_request("req-mix-noop", "ppal-create-clip", "{}");
+
+    expect(lastMixChange()).toBeUndefined();
+
+    vi.mocked(createClip).mockImplementation(() => {
+      recordWriteRun(false);
+
+      return Promise.resolve({});
+    });
+    await mcp_request("req-mix-change", "ppal-create-clip", "{}");
+
+    expect(lastMixChange()).toBeTypeOf("number");
   });
 });

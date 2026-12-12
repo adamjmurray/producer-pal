@@ -112,6 +112,24 @@ function splitOnDeadline(
 }
 
 /**
+ * Cut every clip in one run, then let the run say what the call cut nothing of.
+ * @param arrangementClips - The clips to cut
+ * @param splitPoints - Positions in beats to cut at
+ */
+function cutEachThenFinish(
+  arrangementClips: LiveAPI[],
+  splitPoints: number[],
+): void {
+  const run = startSplitting(splitPoints, HOLDING_AREA, ARRANGEMENT_SPLIT_MODE);
+
+  for (const clip of arrangementClips) {
+    run.cut(clip);
+  }
+
+  run.finish(arrangementClips.length);
+}
+
+/**
  * The loop stopped after clip_1, and clip_2 was never staged. It warns of
  * nothing: update-clip gives each clip left its own entry.
  * @param callState - The call-tracking state
@@ -249,17 +267,26 @@ describe("startSplitting, one clip at a time", () => {
 
   it("says what a position cut nothing of once every clip has been measured", () => {
     const { arrangementClips } = setupBatchSplitTest();
+
     // 8 falls inside clip_1 only, and 100 inside neither.
-    const run = startSplitting([8, 100], HOLDING_AREA, ARRANGEMENT_SPLIT_MODE);
-
-    for (const clip of arrangementClips) {
-      run.cut(clip);
-    }
-
-    run.finish(arrangementClips.length);
+    cutEachThenFinish(arrangementClips, [8, 100]);
 
     expect(capturedWarnings()).toStrictEqual([
       expect.stringContaining("arrangementSplit cut nothing at"),
+    ]);
+  });
+
+  it("blames only the missed position when Live refuses the clip one landed in", () => {
+    const { callState, arrangementClips } = setupBatchSplitTest();
+
+    callState.trackMock.call.mockImplementation((method: string) =>
+      method === "duplicate_clip_to_arrangement" ? ["id", "0"] : undefined,
+    );
+    // 8 falls inside clip_1, whose copy Live refuses, and 100 inside neither.
+    cutEachThenFinish(arrangementClips, [8, 100]);
+
+    expect(capturedWarnings()).toStrictEqual([
+      "arrangementSplit cut nothing at 26|1: no clip in the call spans it.",
     ]);
   });
 

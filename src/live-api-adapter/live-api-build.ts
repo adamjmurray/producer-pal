@@ -22,8 +22,8 @@
  *   - An id target is out. At mode 0 an id resolves to a path once and follows
  *     that path afterward, so after a mutation it can name a different object
  *     than a fresh lookup of the same id would. Delete depends on the
- *     difference — it re-looks-up the id to find out whether the delete landed,
- *     because the object the delete ran through still reports its old id.
+ *     difference — the object the delete ran through still reports its old id,
+ *     so it asks the list that held the object whether the delete landed.
  *
  *   - An ordinary path is out too. Tools read a path, mutate, then read the
  *     same path again to compare: copyClipToSlot reads the destination slot's
@@ -50,8 +50,8 @@
  * does a new object built there. Other targets resolve normally on it.
  *
  * So one object is built from this_device at the start of a tool call, where
- * the caller is always Producer Pal's own patch, and held: Live keeps it on its
- * device through every index shift. See dev/live-api/object-reuse.md.
+ * the caller is always Producer Pal's own patch, and held. `this_device <more>`
+ * is rewritten to start at its path. See dev/live-api/object-reuse.md.
  *
  * Repeats of anything else are fixed where they happen, by resolving once and
  * passing the object down.
@@ -65,11 +65,17 @@ import {
   recordLiveApiConstruct,
   recordLiveApiResolve,
 } from "./live-api-build-stats.ts";
-import { NONEXISTENT_ID } from "./live-api-id-or-path.ts";
+import {
+  HOST_DEVICE,
+  NONEXISTENT_ID,
+  parseHostDevicePath,
+} from "./live-api-id-or-path.ts";
+import { guardStale } from "./live-api-stale-check.ts";
 import {
   acquirePooledObject,
   heldHostDevice,
   holdHostDevice,
+  keepOutOfPool,
   memoizeObject,
   memoizedObject,
   trackLiveApiObject,
@@ -88,8 +94,6 @@ const STABLE_TARGETS = new Set([
   "live_set master_track",
   "live_set view",
 ]);
-
-const HOST_DEVICE = "this_device";
 
 /**
  * Point a pooled object at an "id N" target.
@@ -115,6 +119,22 @@ function retargetToId(api: LiveAPI, id: string): boolean {
 }
 
 /**
+ * Point a cleared object at a target.
+ * @param api - The object, its path already cleared
+ * @param target - Path or "id N" string, already normalized
+ * @returns false when an id target didn't take, see {@link retargetToId}
+ */
+function pointAt(api: LiveAPI, target: string): boolean {
+  if (target.startsWith("id ")) {
+    return retargetToId(api, target.slice(3));
+  }
+
+  api.goto(target);
+
+  return true;
+}
+
+/**
  * Point a pooled object at a target, or build one when the pool is empty.
  *
  * Construction is what registers a context in MxDCore, and nothing takes that
@@ -135,24 +155,19 @@ function acquireObject(target: string): LiveAPI {
   // free list already, and leaving it untracked too would strand what it armed.
   trackLiveApiObject(pooled);
 
-  if (!target.startsWith("id ")) {
-    pooled.goto(target);
-
-    return pooled;
-  }
-
-  if (retargetToId(pooled, target.slice(3))) {
-    return pooled;
-  }
-
-  // Only reachable if a non-cleared object reached the free list, which the
-  // release guard exists to prevent. Building is what this did before pooling
-  // covered id targets, so the fallback is just the old behavior.
-  return constructObject(target);
+  // The fallback is only reachable if a non-cleared object reached the free
+  // list, which the release guard exists to prevent.
+  return pointAt(pooled, target) ? pooled : constructObject(target);
 }
 
 /**
  * Build a brand-new object, the expensive path the pool exists to avoid.
+ *
+ * An object built in the code after an awaited plug-in wrapper request belongs
+ * to the wrapper, and stops resolving anything for good once the wrapper is
+ * deleted. Pooled, it would make later requests report existing objects as
+ * missing. So each new object is first sent to this_device to see whose it is,
+ * and one that isn't Producer Pal's is used for this request only.
  *
  * @param target - Path or "id N" string, already normalized
  * @returns A tracked object pointing at the target
@@ -160,7 +175,29 @@ function acquireObject(target: string): LiveAPI {
 function constructObject(target: string): LiveAPI {
   recordLiveApiConstruct();
 
-  return trackLiveApiObject(new LiveAPI(target));
+  const host = heldHostDevice();
+
+  if (host == null) {
+    // Nothing to compare against. Only outside a tool call, where no wrapper
+    // request is awaited.
+    return trackLiveApiObject(new LiveAPI(target));
+  }
+
+  const api = trackLiveApiObject(new LiveAPI(HOST_DEVICE));
+
+  if (api.id !== host.id) {
+    keepOutOfPool(api);
+  }
+
+  (api as unknown as { path: string }).path = "";
+
+  if (pointAt(api, target)) {
+    return api;
+  }
+
+  // Live ignored the id write, so build from the target and don't reuse it:
+  // whose it is was never checked.
+  return keepOutOfPool(trackLiveApiObject(new LiveAPI(target)));
 }
 
 /**
@@ -176,12 +213,26 @@ function constructObject(target: string): LiveAPI {
 export function buildOrReuse(target: string): LiveAPI {
   recordLiveApiResolve(target);
 
-  if (target === HOST_DEVICE) {
+  const hostPath = parseHostDevicePath(target);
+
+  if (hostPath === "") {
     return hostDeviceObject();
   }
 
+  if (hostPath != null) {
+    // A pooled object takes this_device for another device just the same, so
+    // address the path under the host's own object instead.
+    const hostObjectPath = hostDeviceObject().path;
+
+    return guardStale(
+      acquireObject(
+        hostObjectPath === "" ? target : `${hostObjectPath} ${hostPath}`,
+      ),
+    );
+  }
+
   if (!STABLE_TARGETS.has(target)) {
-    return acquireObject(target);
+    return guardStale(acquireObject(target));
   }
 
   const memoized = memoizedObject(target);
@@ -190,7 +241,8 @@ export function buildOrReuse(target: string): LiveAPI {
     return memoized;
   }
 
-  const api = acquireObject(target);
+  // The memo keeps the wrapper, so repeats hand back the very same object.
+  const api = guardStale(acquireObject(target));
 
   memoizeObject(target, api);
 

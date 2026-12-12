@@ -4,12 +4,12 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * What a result says when a write overrode a parameter's arrangement lane.
- * Live then ignores the whole lane, playback included, until Re-Enable
- * Automation.
+ * What a result says when a write overrode a parameter's automation: an
+ * arrangement lane, or a playing Session clip's envelope. Live then ignores it
+ * until Re-Enable Automation.
  */
 export const AUTOMATION_OVERRIDDEN =
-  "arrangement automation overridden — Live ignores it until Re-Enable Automation";
+  "automation overridden — Live ignores it until Re-Enable Automation";
 
 /**
  * Run a write to a parameter and tell whether it overrode the parameter's
@@ -81,7 +81,7 @@ export function overridesActivator(
 /**
  * The detail for a field of a target's entry whose lane a write overrode.
  * @param field - The field, as the call named it
- * @returns The detail, e.g. `tempo: arrangement automation overridden — ...`
+ * @returns The detail, e.g. `tempo: automation overridden — ...`
  */
 export function automationOverriddenDetail(field: string): string {
   return `${field}: ${AUTOMATION_OVERRIDDEN}`;

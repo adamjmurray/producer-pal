@@ -1,0 +1,166 @@
+# Listener Device
+
+The Live API can't hear audio. The listener is a Max for Live audio effect that
+measures what passes through it, bar by bar, so a model can give mixing advice
+from numbers: levels, stereo width, phase, and energy per frequency band.
+
+It installs into the User Library with the other companion devices
+(`PLUGIN_HOST_WRAPPERS`). Producer Pal never adds one on its own: each listener
+costs CPU, so the user picks the tracks, and the listeners come off afterwards
+with `ppal-delete`. The `mix-listening` Skill and the read's own replies teach
+models that.
+
+## Trying it
+
+Put a `PPal Listener` on each track to measure, play the bars, then
+`ppal-read-track` with `include: ["audio"]`.
+
+## How it measures
+
+`PPal Listener.amxd` is generated from `listener.genexpr` and `listener.js`
+beside it (`npm run listener:build`, part of `plugin-host:build`) and is not
+committed.
+
+- **gen~** (`listener.genexpr`) passes audio through and adds each sample into
+  running sums: power per channel, L/R correlation, the same below 150 Hz, peak,
+  clipped samples, mid power in 7 bands (sub 20-60 Hz up to air 6-20 kHz),
+  mid/side power in 3 bands, and K-weighted power per 100 ms slice (the BS.1770
+  shelf and high-pass, computed for the sample rate). When its `snap` param
+  changes it copies the sums into a buffer and restarts, in the same sample.
+- **v8** (`listener.js`) watches the song time and snaps at the first update
+  after each bar line, so each bar gets its own sums. Bars are counted in the
+  Set's current time signature, like every other tool's song bars, so a
+  signature change in the arrangement shifts the numbering. Fixing it here alone
+  would put the listener's bars out of step with the rest. Audio before the
+  transport starts is dropped, and so is a bar heard for under a quarter of its
+  length. Replaying a bar replaces it, unless the replay is that short. Each bar
+  keeps its full length too, so a read can say when bars were heard only in
+  part.
+- **Reads** go over the plug-in host bus (op `listener_read`, see
+  [plugin-hosting.md](plugin-hosting.md)): Producer Pal asks every Max audio
+  effect on the track, and only a listener answers. It sums the asked bars and
+  returns dB figures.
+
+Bands far below the loudest read high: a band picks up its neighbours' audio
+near its edges, so a band 20-50 dB down on a steep slope reads 5-15 dB high. A
+read shows a band 25+ dB below the loudest as a ceiling (`≤-52`). Steeper
+filters don't fix it (8th order gains 3 dB, since most of the leak sits just
+past the band edge), and undoing the leak at read time made other bands worse.
+An FFT would cut the typical error to 2-4 dB, at the cost of a gen~ rewrite.
+
+## What a read returns
+
+One line per range: which of its bars were measured and how many seconds they
+hold (`heard in part: 0.9 of 2 s` under 95% of their length), then peak,
+loudness, crest, correlation (all and low end), side vs mid per band (`mono`
+when there's no side, `all-side` when left and right cancel, `silent` under -100
+dB), dBFS per band (`≤` marks a ceiling), spectral tilt, and flags (`silent`,
+`clipping`, `low_end_out_of_phase`, `low_end_wide`, `overcompressed`). A range
+with nothing measured names the bars that were, and the latest run of them to
+read: bars count song time, which runs on while Session clips loop, so models
+asked for a clip's own bars. On a track that played Session clips it names the
+slots to read instead. Every reply from a track with a listener ends by asking
+for the listeners to be deleted when the user is done. A range param that
+doesn't parse is refused, and nothing is read.
+
+### Loudness
+
+RMS doesn't say how loud a track sounds: in a real session a model raised the
+brightest track in the Set because its RMS was among the lowest. So a reading
+gives `lufs`, K-weighted loudness, as its only level besides peak. RMS is still
+measured, for crest.
+
+It is gated as BS.1770 has it. gen~ keeps the K-weighted power of each 100 ms
+slice, and a read forms 400 ms windows stepped by a slice over the range's bars,
+leaves out those under -70 LUFS, then those 10 LU under the average of the rest.
+So rests don't pull a part's loudness down. With every window under the first
+gate, it is the loudness of all of them.
+
+A slice cut short by a bar line counts when half of it was heard, and windows
+run across the bars of a range as if they were played in a row. Left and right
+count equally, so a mono track reads 3 dB over its RMS at 1 kHz.
+
+### Session clips
+
+The listener also tags each bar with the Session clip slot playing on its track
+(`playing_slot_index`), so `audioRange: "s2"` reads that clip: the latest run of
+bars heard while it alone played. A bar where the slot changed mid-bar is left
+out of clip reads; a change within a tenth of a bar of a bar line belongs to the
+bar on its side, since a quantized launch lands on the line and the observer
+fires a moment before or after the playhead does. A slot read names its bars
+(`clip s2 (bars 12-15, 8.9 s)`), so a reference compares over them.
+
+Limits, by choice: a clip whose loop isn't whole bars is averaged over whole
+bars; a clip that doesn't loop stops, and the bars after it have no clip; a
+relaunch of the same clip mid-bar isn't seen; only the latest launch is read;
+and the main and return tracks have no slots, so a Session jam on them reads by
+song bars.
+
+### Before or after a change
+
+The listener stamps each bar with when it was heard, and Producer Pal keeps when
+it last changed the Set: any write tool call that may have changed something,
+except `ppal-select`, `ppal-playback` and adding a listener. A range heard
+before that change reads `before your last change` (or `partly before`), and a
+lone read asks for the bars to be played again. A compare names both sides
+(`before` / `after`), since a before/after pair is meant to straddle a change.
+The reference's timing is left out: it isn't the mix.
+
+Limits, by choice: edits made by hand in Live aren't seen; the change time is
+one for the whole Set, so a change on one track marks every reading older;
+removing a listener counts as a change; and the time is lost when the Producer
+Pal device reloads.
+
+- `audioCompare` adds a second range and the changes worth naming. A before and
+  after pair told models which track changed every time in evals; a single
+  snapshot didn't.
+- `audioReference` compares the track (normally the main track) with a reference
+  track's listener, such as a muted track holding a reference song. It names
+  each band that differs by 1.5 dB or more and the tracks behind most of it.
+  With `audioCompare` too, both are added. A band that is a ceiling on both
+  sides is left out, since its gap is mostly leakage. With one ceiling, a gap
+  away from it reads "(or more)", and a gap toward it is left out.
+
+A reference song file takes no tool of its own: a muted audio track, the file at
+the section's first bar, listeners there and on the main track. The Skills text
+alone wasn't enough in evals: models said they couldn't read the file, or left
+the reference unmuted and compared each track against it. So the
+`audioReference` description says how, and a read refuses a reference the
+compared track hears (it's the main track or a group the reference is in, and
+nothing on the way is muted), since those numbers are off. Output routing isn't
+checked. A track is a reference only by being passed as `audioReference`, so
+comparing one track with another is never flagged; it just names no
+contributors. A one-call shortcut was turned down: it would cost a param
+description on every request and still need the same steering.
+
+### Level-matching
+
+A reference is usually louder, so bands are compared after removing the
+**median** band shift. Matching on total level lets a loud band drag every other
+band with it; K- and A-weighting each hid one kind of buildup in evals. The
+median leaves the one band that's off standing out.
+
+### Contributors
+
+For a band that differs, each unmuted track with a listener that feeds the
+compared track gets a share of that band's power: every track and return for the
+main track, the tracks inside it for a group, and none for a plain track, whose
+read says to compare `mt` or a group instead. A listener sits before the fader,
+so the fader's gain is added, plus the faders of the groups between the track
+and the compared one. A track in a muted group is left out, and so is a track
+inside a group that has a listener: the group's listener already hears it.
+
+Known gaps:
+
+- **Pan and sends** aren't counted, by choice: shares are a rough guide. Live's
+  pan acts as a balance on stereo tracks, so counting it would need left and
+  right power per band. A send's audio gets its share at the return's listener,
+  not at the track that feeds it.
+- **CPU**: about 2% of a core per listener while playing, ~0 when stopped.
+
+## gen~ traps
+
+- A `History` inside a gen function is shared by every call to it, so filter
+  state lives in `Data` rows, one per biquad.
+- gen~ drops a statement whose result goes unused, `poke` included. The filter
+  setup only runs because its result feeds `inited`.

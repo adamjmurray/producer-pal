@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  connectFailureMessage,
   extractErrorMessage,
   extractResponseFailure,
   parseRetrySeconds,
@@ -129,5 +130,47 @@ describe("extractErrorMessage", () => {
     expect(extractErrorMessage({ error: { message: "rate limited" } })).toBe(
       "rate limited",
     );
+  });
+});
+
+describe("connectFailureMessage", () => {
+  it("wraps the error text with a lead and a hint", () => {
+    expect(connectFailureMessage(new Error("token denied"))).toBe(
+      "Couldn't connect: token denied. Press Talk to try again.",
+    );
+  });
+
+  it("doesn't double the period of a message that ends with one", () => {
+    expect(
+      connectFailureMessage(
+        new Error(
+          "Live connection closed before setup completed (code 1006): Abnormal closure.",
+        ),
+      ),
+    ).toBe(
+      "Couldn't connect: Live connection closed before setup completed (code 1006): Abnormal closure. Press Talk to try again.",
+    );
+  });
+
+  it("keeps a question or exclamation mark as the sentence's end", () => {
+    expect(connectFailureMessage(new Error("Failed?"))).toBe(
+      "Couldn't connect: Failed? Press Talk to try again.",
+    );
+  });
+
+  it("drops the colon when there's no detail", () => {
+    for (const value of [new Error(""), new Error("  "), undefined, null]) {
+      expect(connectFailureMessage(value)).toBe(
+        "Couldn't connect. Press Talk to try again.",
+      );
+    }
+  });
+
+  it("passes on a message that already says to press Talk", () => {
+    expect(
+      connectFailureMessage(
+        new Error("Connection lost. Press Talk to reconnect."),
+      ),
+    ).toBe("Connection lost. Press Talk to reconnect.");
   });
 });

@@ -48,7 +48,7 @@ widget panel at `/chat?view=gen` (hidden; no menu links to it).
 `ENABLE_WARP_MARKERS=true` exposes the work-in-progress warp-marker surface —
 `warpMarkers` in `ppal-read-clip`'s `warp` include, and the `warpOp` /
 `warpBeatTime` / `warpSampleTime` / `warpDistance` params on `ppal-update-clip`.
-Release builds omit both entirely. Chat UI development (`npm run ui:dev`) works
+Release builds omit all of these. Chat UI development (`npm run ui:dev`) works
 against any build: the MCP server reflects CORS for localhost origins by
 default, so a browser page on another local port can reach it. For a
 non-localhost browser origin (a remote inspector, or over the LAN with **Remote
@@ -177,6 +177,13 @@ ranges) to mitigate supply chain attacks. This is enforced at multiple levels:
 - **Dependabot** handles version updates with `versioning-strategy: increase`
   (bumps the pinned version in package.json, not just the lockfile)
 
+Dependency install scripts are opt-in. `allowScripts` in `package.json` lists
+each dependency that has one, and `.npmrc` sets `strict-allow-scripts=true`, so
+a new one fails `npm install` until it's reviewed. Deny it unless it's really
+needed (`npm install-scripts deny <pkg>`). If it is needed, approve it pinned to
+the reviewed version (`npm install-scripts approve <pkg>`). Never install with
+`--dangerously-allow-all-scripts`.
+
 Dependabot cooldowns add a waiting period before PRs are created for newly
 released versions:
 
@@ -245,20 +252,21 @@ and installs with a dev switch:
 - `npm run install:device` - copy `release/Producer_Pal.amxd` (from
   `npm run release:amxd`) into the User Library; `-- --force` replaces a newer
   one
-- `npm run install:plugin-host` - copy the plug-in hosting wrappers from
-  `max-for-live-device/plugin-host/` into the User Library (replaces any that
+- `npm run install:plugin-host` - copy the companion devices (plug-in hosting
+  wrappers from `max-for-live-device/plugin-host/`, the MPE adapter from
+  `max-for-live-device/mpe-adapter/`) into the User Library (replaces any that
   differ)
 - `npm run install:mcpb` - put `claude-desktop-extension/Producer_Pal.mcpb`
   (from `npm run build`) into Claude Desktop, replacing an installed copy in
   place; restart Claude Desktop to load it
 - `npm run install:all` - all four installs above, stopping at the first that
   fails
-- `npm run install:status` - show what's installed (including the plug-in
-  hosting wrappers), plus other `.amxd` copies
-- `npm run uninstall` - remove the device, remote script and plug-in hosting
-  wrappers (also `uninstall:device`, `uninstall:remote-script`,
-  `uninstall:plugin-host`; `uninstall:device:all` and `uninstall:all` also
-  delete other `Producer_Pal*.amxd` copies)
+- `npm run install:status` - show what's installed (including the companion
+  devices), plus other `.amxd` copies
+- `npm run uninstall` - remove the device, remote script and companion devices
+  (also `uninstall:device`, `uninstall:remote-script`, `uninstall:plugin-host`;
+  `uninstall:device:all` and `uninstall:all` also delete other
+  `Producer_Pal*.amxd` copies)
 
 The install and uninstall scripts use `ABLETON_USER_LIBRARY` from `.env`, or
 find Live's User Library if it's unset.

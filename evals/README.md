@@ -101,7 +101,7 @@ scripts/eval [options]
 | `--tools <list>`             | Tool subset, comma-separated (default: all)                  |
 | `--live-api`                 | Enable the Direct Live API tool (`ppal-live-api`)            |
 | `--thinking <spec>`          | Thinking level, for all models or `model=level`              |
-| `-o, --output-tokens <n>`    | Max output tokens per call (default 8192; 32768 for `local`) |
+| `-o, --output-tokens <n>`    | Max output tokens per call (default 8192, 131072 on `local`) |
 | `-j, --judge <model>`        | Judge model (default: `codex-code/luna`)                     |
 | `--judge-thinking <lvl>`     | Thinking level for the judge (default: none sent)            |
 | `--decider <provider/model>` | A decider judges first; `-j` decides what it escalates       |
@@ -115,7 +115,7 @@ scripts/eval [options]
 | `-u, --usage`                | Show token usage per turn                                    |
 | `--no-save`                  | Skip writing JSON result files to disk                       |
 | `-b, --base-url <url>`       | Base URL for the `local` provider                            |
-| `--context <tokens>`         | Context size for `local` models (Ollama only)                |
+| `--context <tokens>`         | Context size for `local` models (Ollama or LM Studio)        |
 | `-l, --list`                 | List available scenarios                                     |
 | `--list-tags`                | List scenario tags with their counts                         |
 
@@ -209,13 +209,19 @@ Local models (Ollama, LM Studio, etc.) need special handling:
 2. **Enable small-model mode** (`--small-model`) for the basic skills tier and
    simplified tool descriptions
 3. **Use a 64K+ context window.** Tools plus Skills take ~12–14K tokens per
-   request, so a 32K context overflows mid-scenario. On Ollama, `--context N`
-   does it for you (Ollama ignores a context size sent over its
-   OpenAI-compatible API): it makes a copy named `<model>-ctx<N>` (with a tag:
-   `<model>-ctx<N>:<tag>`) and runs against it. A size above the model's maximum
-   is refused. The copy stays in `ollama list`. Results, report filenames and
-   `--thinking` keys use the copy's name, so runs at different contexts count as
-   different models.
+   request, so a 32K context overflows mid-scenario. `--context N` sets it for
+   you on Ollama and LM Studio (it finds out which one answers at the base URL).
+   A size above the model's maximum is refused.
+   - **Ollama** ignores a context size sent over its OpenAI-compatible API, so
+     it makes a copy named `<model>-ctx<N>` (with a tag: `<model>-ctx<N>:<tag>`)
+     and runs against it. The copy stays in `ollama list`. It never downloads:
+     the model must already be installed.
+   - **LM Studio** loads the model at that size and runs against that instance.
+     If the model is loaded at another size, it is unloaded and reloaded (one
+     line says so). Passing `--context` is the consent.
+
+   Results, report filenames and `--thinking` keys use the copy's or instance's
+   name, so runs at different contexts count as different models.
 
 ```bash
 # Test a local model
@@ -224,7 +230,7 @@ scripts/eval -m local/glm-4.7-flash -t connect-to-ableton --small-model
 # Test a different local model
 scripts/eval -m local/qwen3.8 -t duplicate --small-model
 
-# Ollama: run with a 64K context
+# Ollama or LM Studio: run with a 64K context
 scripts/eval -m local/qwen3.8 -t duplicate --small-model --context 65536
 ```
 
@@ -258,7 +264,7 @@ spawning, so an exported `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` cannot silently
 turn a subscription run into a billed one. Both also run the CLI stripped down
 to Producer Pal: built-in tools off, settings and plugins off, other MCP servers
 ignored, and the eval's system instructions REPLACING the CLI's own agent prompt
-(which is also what keeps the user's memory files out of the run).
+(which also keeps the CLI's own memory files out of the run).
 
 On Codex the plugin part takes its own flag, `--disable apps`.
 `--ignore-user-config` does not reach the installed apps, and they come back as
@@ -338,6 +344,12 @@ server-side state applied before each scenario:
 | `--json`         | JSON tool-result output (default is compact, the product default) |
 | `--tools <list>` | Restrict to a tool subset (short or full names)                   |
 | `--live-api`     | Add the opt-in Direct Live API tool on top of the toolset         |
+
+Each scenario also gets its own empty scratch folder for memory, global context
+and skills (POST `/config` `scratchConfig`), so a model never reads or writes
+the user's own `~/.producer-pal`. The server goes back to the real folder after
+the scenario, or on Ctrl-C. It only works with a server on this machine, so a
+run against another machine's server refuses to start a scenario.
 
 Tests declare what they need via `requires` (e.g. the transforms DSL, bracket
 notation, a specific tool, a small-model-excluded param, a minimum Live major
@@ -755,6 +767,7 @@ Without `-i` they use the agent-CLI system prompt, not the built-in one.
 | `-f, --file <path>`              | File containing messages (one per line)                            |
 | `-u, --usage`                    | Show per-step token usage                                          |
 | `-b, --base-url <url>`           | Base URL for local provider                                        |
+| `--resume <file>`                | Continue a failed eval trial's saved conversation (below)          |
 
 ### Examples
 
@@ -776,6 +789,27 @@ scripts/chat -m claude-code/sonnet -1 -u "list tracks in the set"
 scripts/chat -m codex-code/luna -1 "list tracks in the set"
 ```
 
+### Probing a failed trial
+
+An eval run saves each failed trial's whole conversation (AI SDK providers only)
+and prints its path, under the run's `conversations/` folder. Resume it to ask
+the model about what it did, as the user, for as many turns as you need:
+
+```bash
+scripts/chat --resume evals/results/<run>/conversations/<trial>.json
+scripts/chat --resume <file> -1 "What did you expect 1|1,2,3,4 to produce?"
+```
+
+The trial's model, local server, instructions, thinking and server config
+(notation, tools) are the defaults; a flag overrides them. Each turn is saved
+back into the file, so the next `--resume` picks up from there. The chat runs in
+a scratch config folder, like an eval, and the server is reset to its defaults
+when the chat ends, on an error or Ctrl-C too. The trial's project context is
+not applied: the open Set keeps its own, and so does your Direct Live API
+setting. A scenario's tool overrides (canned tool results) apply as in the
+trial. Live has moved on since the trial, so ask why rather than asking it to
+redo anything.
+
 ## Environment variables
 
 Set these in `.env` at the project root:
@@ -788,6 +822,7 @@ Set these in `.env` at the project root:
 | `OPENROUTER_KEY`        | OpenRouter API key                                      |
 | `VERCEL_AI_GATEWAY_KEY` | Vercel AI Gateway API key                               |
 | `LOCAL_API_KEY`         | Local server API key (optional)                         |
+| `UNSLOTH_LOCAL_API_KEY` | Unsloth Studio key; sent only to `localhost:8888`       |
 | `LOCAL_BASE_URL`        | Local server URL (default: `http://localhost:11434/v1`) |
 | `MCP_URL`               | MCP server URL (default: `http://localhost:3350/mcp`)   |
 | `ABLETON_APP`           | Live to open Sets in (default: `Ableton Live 12 Suite`) |

@@ -3,6 +3,10 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import {
+  type CopiedParams,
+  copyDeviceParams,
+} from "#src/tools/device/update/helpers/params/copy-device-params.ts";
 import { refreshParamValues } from "#src/tools/device/update/helpers/params/param-read-back.ts";
 import { noteNameToMidi } from "#src/shared/pitch.ts";
 import { type ParamEntry } from "#src/tools/device/update/device-params-schema.ts";
@@ -60,6 +64,9 @@ export interface UpdatePropertyOptions {
   macroVariationIndex?: number;
   macroCount?: number;
   abCompare?: string;
+  /** Id of the device whose settings are copied onto each target, resolved by
+   * the call's parse; the argument is an id or a path */
+  copyParamsFrom?: string;
   mute?: boolean;
   solo?: boolean;
   color?: string;
@@ -88,6 +95,42 @@ export interface DeviceApplied {
   params: ParamResult[];
   /** One per action the call sent: what it did, or why it did nothing */
   actions: ActionResult[];
+  /** What `copyParamsFrom` changed, when it ran */
+  copied?: CopiedParams;
+}
+
+/** A `copyParamsFrom` copy run ahead of the rest of the target's update. */
+export interface EarlyCopy {
+  /** What the copy had to say; the target's update carries on with these */
+  notes: TargetNotes;
+  /** What the copy changed; undefined when it was refused */
+  copied?: CopiedParams;
+}
+
+/**
+ * Run the `copyParamsFrom` copy now, for a caller that sends params off before
+ * the target's own update runs (a hosted plug-in's), so the copy lands first.
+ * @param target - The device to copy onto
+ * @param options - The call's options
+ * @param landed - Told what has changed as it does, for a throw to say so
+ * @returns The copy and what it noted, for the target's update to carry on
+ *   with; undefined when the call has no copy to run
+ */
+export function copyParamsEarly(
+  target: LiveAPI,
+  options: UpdatePropertyOptions,
+  landed: (phrase: string) => void,
+): EarlyCopy | undefined {
+  const { copyParamsFrom, params } = options;
+
+  if (copyParamsFrom == null) {
+    return undefined;
+  }
+
+  const notes = newTargetNotes(landed);
+  const copied = copyDeviceParams(target, copyParamsFrom, notes, params);
+
+  return copied == null ? { notes } : { notes, copied };
 }
 
 /**
@@ -97,6 +140,7 @@ export interface DeviceApplied {
  * @param options - Update options
  * @param notes - What this device's entry has to say, added to
  * @param settled - Params already written by the caller, by entry
+ * @param early - The `copyParamsFrom` copy, when the caller already ran it
  * @returns What its params read as and what its actions did
  */
 export function updateDeviceProperties(
@@ -105,6 +149,7 @@ export function updateDeviceProperties(
   options: UpdatePropertyOptions,
   notes: TargetNotes,
   settled?: SettledParams,
+  early?: EarlyCopy,
 ): DeviceApplied {
   const {
     params,
@@ -114,6 +159,7 @@ export function updateDeviceProperties(
     macroCount,
     mappedMacros,
     abCompare,
+    copyParamsFrom,
     mute,
     solo,
     color,
@@ -128,6 +174,12 @@ export function updateDeviceProperties(
   } = options;
 
   const ignored: string[] = [];
+
+  // Before `params`, so a param the call names wins over the copy.
+  const copied =
+    early != null || copyParamsFrom == null
+      ? early?.copied
+      : copyDeviceParams(target, copyParamsFrom, notes, params);
 
   // Written first so a macroVariation "create" stores what was just set. The
   // values are read at the end instead: an A/B swap, a variation recall or a
@@ -194,7 +246,11 @@ export function updateDeviceProperties(
     (result) => result.action,
   );
 
-  return { params: paramsRead, actions: actionResults };
+  return {
+    params: paramsRead,
+    actions: actionResults,
+    ...(copied == null ? {} : { copied }),
+  };
 }
 
 /**
@@ -257,6 +313,7 @@ export function updateNonDeviceProperties(
   noteIfSet(ignored, "macroVariationIndex", options.macroVariationIndex);
   noteIfSet(ignored, "macroCount", options.macroCount);
   noteIfSet(ignored, "abCompare", options.abCompare);
+  noteIfSet(ignored, "copyParamsFrom", options.copyParamsFrom);
 
   if (options.mute != null) {
     const { mute } = options;

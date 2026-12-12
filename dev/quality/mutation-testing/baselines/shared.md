@@ -102,3 +102,72 @@ name trimming and the exactly-13-source scan; `inactiveWhen` rules; first-entry
 selection (index 0) in Wavetable and Hybrid Reverb; Compressor whitespace-only
 sidechain id; `coerceBool` trimming; and enum/int-set/boolean warnings naming
 their param.
+
+## 2026-12-12 re-run: the three scopes slipped under 94
+
+Since the baseline above, the folder grew and each scope fell under the floor.
+New tests brought each one back. Floors stay at 94. Survivors in the files
+worked on were checked by hand (apply the mutant, run the tests). Files with
+fewer survivors were left untriaged, so some real gaps may remain there.
+
+### `sharedDevice` (`device/`): 93.08% → 95.78%
+
+174 kills, mostly in the insertion-order refusals, drum-pad navigation, what a
+pad sample write reports, hosted plug-in replies, enum param matching, chain
+auto-creation, drum-pad options, recorded param units and the chain mixer. Of
+the 110 survivors left in those ten files, 109 are equivalent: guards the caller
+or Live already makes redundant, `assertDefined` labels, flags nothing reads,
+and `<` vs `<=` at a boundary no input reaches. Dead code found, not removed:
+
+- `insertion-order.ts`: `makesContainer`'s `parent != null` and
+  `container.at(-1)?.kind` can't fail; `leaving()` sets five flags no earlier
+  entry reads; the rack half of the pad exemption (`padRack`) can only match the
+  same pad.
+- `device-drumpad-navigation.ts`: `getChildAtIndex`'s NaN/negative guard repeats
+  `getChildAt`'s.
+- `drum-pads-from-chains.ts`: `shownDrumChainInfo`'s option defaults and its
+  repeated `includeDrumPads && includeChains` are unreachable.
+
+### `shared` (the rest): 92.59% → 96.35%
+
+144 kills, across the audio recreate path, inside-create cuts, arrangement spans
+and landing reports, locator and send matching, and the exact model-facing text
+of schema descriptions and warnings (pinned whole, as the catalog lesson above
+says). 57 checked survivors are equivalent: `gain-conversion`'s early returns
+give what the table walk gives anyway (its lowest real dB is -69.7, its last
+entry 24 dB at gain 1), and many values are never used or never differ. Dead
+code found, not removed:
+
+- `gain-conversion.ts`: the comment in the `v8 ignore` block is wrong. A gain in
+  (0, 0.00011) does land on the null-dB entry; only the both-null case is dead.
+  `dbToLiveGain`'s `-Infinity` / `< -70` return is redundant.
+- `define-tool.ts`: the excluded-enum filter can't run; the schema already
+  refuses those values.
+- `plans/covers.ts`: `touches`' slot checks are shadowed, since slot and lane
+  covers never share a field.
+- `recreate-clip.ts`: `target.room?.clearAhead` never needs the `?.`.
+
+### `sharedArrangementValidation` (`arrangement/`, `validation/`): 92.37% → 96.67%
+
+193 kills, across the arrangement lane view and ledger, splitting and its
+warnings, crossed notes, clip remainders, the inside-create guard, take lanes,
+list-length text, insertion planning, path helpers and the no-write refusal. Of
+the checked survivors, 71 are equivalent and 7 weak (an exact-epsilon edge that
+needs negative beats or float luck). Dead code found, not removed:
+
+- `arrangement-splitting.ts`: the `> SAME_TIME_EPSILON` trim guards can't be
+  false; `splitOffsetsInside` already keeps every cut further inside the clip.
+- `arrangement-crossed-notes.ts`: the step-sequencer early return repeats the
+  guard in `readClipNotes`.
+- `arrangement-splitting-params.ts`: `splitPoints.length === 0` never holds;
+  parsing throws on an empty list first.
+- `list-lengths.ts`: the `value.trim() === ""` guards give the same 0 as the
+  code after them.
+- `insertion-plan.ts`: `other !== "end"` in `reachFor` is redundant.
+- `follows-arrangement.ts`: the `trackIndex` / `returnTrackIndex` null checks
+  can't fail once the category matched.
+
+A wrong warning turned up too, since fixed: when Live refused the copy a split
+works from, and every other clip in the call missed all split points, the call
+warned that no split point fell inside any clip. It now warns only about the
+positions that landed nowhere.

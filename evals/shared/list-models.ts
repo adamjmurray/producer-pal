@@ -15,6 +15,7 @@ import { requireAgentCliTransport } from "#evals/chat/agent-cli/agent-cli-regist
 import { type EvalProvider } from "#evals/scenarios/types.ts";
 import {
   LOCAL_DEFAULT_BASE_URL,
+  localApiKey,
   PROVIDERS,
   PROVIDER_CONFIGS,
   validateApiKey,
@@ -205,7 +206,7 @@ async function fetchModelsForProvider(
         options.baseUrl ?? process.env.LOCAL_BASE_URL ?? LOCAL_DEFAULT_BASE_URL;
 
       return await fetchOpenAiStyleIds(`${baseUrl}/models`, {
-        Authorization: `Bearer ${validateApiKey(PROVIDER_CONFIGS.local)}`,
+        Authorization: `Bearer ${localApiKey(baseUrl)}`,
       });
     }
 

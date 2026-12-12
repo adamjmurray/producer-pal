@@ -30,25 +30,38 @@ import { type TurnResult } from "./types.ts";
 export const DEFAULT_MAX_TOKENS = 8192;
 
 /**
- * Local models (LM Studio, Ollama) can think for tens of thousands of tokens,
- * and reasoning counts against the cap, so 8192 cuts replies off mid tool call.
- * A local server has no model limit to reject on: it stops at its context
- * window. Hosted APIs reject a cap above the model's own maximum (Anthropic,
- * OpenAI, Google) or reserve credit for the whole cap (OpenRouter), so they
- * keep the lower default; use `--output-tokens` to raise it.
+ * Local models (LM Studio, Ollama, Unsloth) can think for tens of thousands of
+ * tokens, and reasoning counts against the cap: Qwen 4 spent over 32K planning
+ * a reharmonization it then finished. So the cap is high, only stopping a
+ * runaway loop. Hosted APIs reject a cap above the model's own maximum
+ * (Anthropic, OpenAI, Google) or reserve credit for the whole cap
+ * (OpenRouter), so they keep the lower default; use `--output-tokens` to raise
+ * it.
  */
-export const LOCAL_MAX_TOKENS = 32768;
+export const LOCAL_MAX_TOKENS = 131072;
 
 /**
  * The output cap to use when none was given.
  *
+ * A local model is capped at half its loaded context when that is known: a
+ * server may refuse a request whose cap plus prompt doesn't fit, and the
+ * prompt (Skills and tool schemas) takes a large share.
+ *
  * @param provider - The provider the turn runs on
+ * @param contextLength - The local model's loaded context length, if known
  * @returns The default max output tokens for that provider
  */
 export function defaultMaxOutputTokens(
   provider: EvalProvider | undefined,
+  contextLength?: number,
 ): number {
-  return provider === "local" ? LOCAL_MAX_TOKENS : DEFAULT_MAX_TOKENS;
+  if (provider !== "local") {
+    return DEFAULT_MAX_TOKENS;
+  }
+
+  return contextLength != null && contextLength > 0
+    ? Math.min(LOCAL_MAX_TOKENS, Math.max(1, Math.floor(contextLength / 2)))
+    : LOCAL_MAX_TOKENS;
 }
 
 export interface ModelTurnParams {
@@ -68,6 +81,8 @@ export interface ModelTurnParams {
   maxOutputTokens?: number | undefined;
   /** Picks the default output cap when `maxOutputTokens` is absent. */
   provider?: EvalProvider | undefined;
+  /** The local model's loaded context length, which bounds that default. */
+  contextLength?: number | undefined;
 }
 
 export interface ModelTurn {
@@ -104,7 +119,8 @@ export async function runModelTurn(
     providerOptions: params.providerOptions,
     temperature: params.temperature,
     maxOutputTokens:
-      params.maxOutputTokens ?? defaultMaxOutputTokens(params.provider),
+      params.maxOutputTokens ??
+      defaultMaxOutputTokens(params.provider, params.contextLength),
     instructions: params.instructions,
     // Errors are rendered (in red) by processCliStream via the stream's
     // "error" part; suppress the SDK's default raw dump.

@@ -9,11 +9,12 @@ import { isStalled } from "#src/tools/shared/remote-script/device-batch-route.ts
 import {
   lookUpSimplerSettings,
   writeSimplerSettings,
-} from "#src/tools/shared/remote-script/simpler-settings.ts";
+} from "#src/tools/shared/remote-script/simpler-settings/simpler-settings.ts";
 import { REMOTE_SCRIPT_REQUEST_TIMEOUT_MS } from "#src/tools/device/create/helpers/remote-script-contract.ts";
+import { REMOTE_SCRIPT_UNANSWERED } from "#src/tools/shared/remote-script/remote-script-route-contract.ts";
 import { remoteScriptExpiry } from "#src/tools/shared/remote-script/remote-script-wait.ts";
 import { REQUEST_OUT_OF_TIME } from "#src/tools/shared/validation/lists/named-targets.ts";
-import { MAX_SIMPLERS_PER_CALL } from "#src/tools/shared/remote-script/simpler-settings-contract.ts";
+import { MAX_SIMPLERS_PER_CALL } from "#src/tools/shared/remote-script/simpler-settings/simpler-settings-contract.ts";
 
 vi.mock(
   import("#src/live-api-adapter/protocols/node-request-v8-protocol.ts"),
@@ -34,6 +35,35 @@ function simplers(count: number): LiveAPI[] {
   })) as unknown as LiveAPI[];
 }
 
+describe("isStalled", () => {
+  it.each([
+    [{ unreadable: REQUEST_OUT_OF_TIME }, true],
+    [{ unreadable: REMOTE_SCRIPT_UNANSWERED }, true],
+    [{ unreadable: "'Reverb' is not a Simpler" }, false],
+    [{ pitchBendRange: 2 }, false],
+  ])("%j: %s", (answer, stalled) => {
+    expect(isStalled(answer)).toBe(stalled);
+  });
+});
+
+/**
+ * Answer the first call with no Simplers read, then every later call with this.
+ * @param later - What the remote script says from the second call on
+ */
+function answerFirstChunkThen(later: Record<string, unknown>): void {
+  let calls = 0;
+
+  vi.mocked(requestNode).mockImplementation(() => {
+    calls += 1;
+
+    return Promise.resolve({
+      success: true,
+      result:
+        calls === 1 ? { available: true, result: { simplers: [] } } : later,
+    });
+  });
+}
+
 describe("lookUpSimplerSettings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -52,6 +82,51 @@ describe("lookUpSimplerSettings", () => {
 
     expect(requestNode).toHaveBeenCalledTimes(2);
     expect(answers).toHaveLength(MAX_SIMPLERS_PER_CALL + 1);
+  });
+
+  it("says so for a Simpler the remote script gave no answer for", async () => {
+    vi.mocked(requestNode).mockResolvedValue({
+      success: true,
+      result: { available: true, result: { simplers: [] } },
+    });
+
+    expect(await lookUpSimplerSettings(simplers(2), null)).toStrictEqual([
+      { unreadable: "the remote script gave no answer for it" },
+      { unreadable: "the remote script gave no answer for it" },
+    ]);
+  });
+
+  it("keeps asking after a plain error, which the next call needn't meet", async () => {
+    vi.mocked(requestNode).mockResolvedValue({
+      success: true,
+      result: { available: true, error: "boom" },
+    });
+
+    const answers = await lookUpSimplerSettings(
+      simplers(MAX_SIMPLERS_PER_CALL + 1),
+      null,
+    );
+
+    expect(requestNode).toHaveBeenCalledTimes(2);
+    expect(answers).toHaveLength(MAX_SIMPLERS_PER_CALL + 1);
+    expect(answers?.every((answer) => !isStalled(answer))).toBe(true);
+  });
+
+  it("words a script that went out of date mid-call for a caller without ppal-manage", async () => {
+    answerFirstChunkThen({
+      available: false,
+      outdated: "update it with the tool",
+      outdatedWithoutManage: "have the user update it",
+    });
+
+    const answers = await lookUpSimplerSettings(
+      simplers(MAX_SIMPLERS_PER_CALL + 1),
+      null,
+    );
+
+    expect(answers?.at(-1)).toStrictEqual({
+      unreadable: "have the user update it",
+    });
   });
 
   it("stops asking after a lost connection, and gives every Simpler the reason", async () => {
@@ -132,12 +207,7 @@ describe("lookUpSimplerSettings", () => {
   });
 
   it("marks the rest unreadable, not stalled, when the script is gone mid-call", async () => {
-    vi.mocked(requestNode)
-      .mockResolvedValueOnce({
-        success: true,
-        result: { available: true, result: { simplers: [] } },
-      })
-      .mockResolvedValue({ success: true, result: { available: false } });
+    answerFirstChunkThen({ available: false });
 
     const answers = await lookUpSimplerSettings(
       simplers(MAX_SIMPLERS_PER_CALL + 1),

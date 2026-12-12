@@ -11,6 +11,7 @@ import {
 } from "#webui/hooks/use-preferences-settings";
 import { isRealtimeSelection } from "#webui/lib/constants/models";
 import { type UseSettingsReturn } from "#webui/types/settings";
+import { isPageOnAnotherDevice } from "#webui/utils/mcp-url";
 
 interface UseSaveSettingsHandlerArgs {
   settings: UseSettingsReturn;
@@ -91,8 +92,16 @@ export function useSaveSettingsHandler(
           );
         }
 
-        remoteConfig.postSmallModelMode(settings.smallModelMode);
         savePreferencesSettings(display);
+
+        // The device refuses its settings from another device. Small model
+        // mode and notation are this browser's own there (saved above), and
+        // the Live API toggle is read-only.
+        if (isPageOnAnotherDevice()) {
+          return;
+        }
+
+        remoteConfig.postSmallModelMode(settings.smallModelMode);
 
         if (liveApiChanged) {
           void remoteConfig

@@ -21,9 +21,10 @@ import {
 } from "#webui/lib/constants/voice-resume";
 
 /** Per-connection resumption state: server-issued handle + failed attempts.
- * `attempts` resets when a resumed session delivers its first message (real
- * traffic proves the session is alive); the cap stops a dead server from
- * driving an infinite reconnect loop. */
+ * `attempts` resets on the first message after setup (real traffic proves the
+ * session is alive; `setupComplete` alone doesn't, since a server can accept
+ * setup and then drop); the cap stops a dead server from driving an infinite
+ * reconnect loop. */
 export interface ResumeState {
   handle: string | null;
   attempts: number;
@@ -81,6 +82,9 @@ function resumeSleep(ms: number): Promise<void> {
  * a dead socket fires (and ignores a late callback from a session we've already
  * replaced) so one drop triggers exactly one resume.
  *
+ * Resolves only with a session that finished setup; any failure before that
+ * rejects, and its callbacks never start a resume.
+ *
  * @param ctx - Connection state and lifecycle callbacks
  * @returns The connected Live session
  */
@@ -89,12 +93,24 @@ export async function openResumableGeminiSession(
 ): Promise<Session> {
   let dropHandled = false;
   let receivedMessage = false;
+  // Before connect() resolves, a close/error is only recorded. The SDK fires
+  // the callback AND rejects connect() for a failure before setup completes;
+  // the rejection alone reports it, or both would act on one failure.
+  let established = false;
+  // Cast keeps TS from narrowing to null: only the callbacks assign it.
+  let earlyDrop = null as string | null;
   // Bump and capture: a late callback from this closure whose id no longer
   // matches the current generation belongs to a session that's already been
   // replaced — ignore it so it can't kick off a second concurrent resume.
   const mySessionId = ++ctx.sessionGenRef.current;
 
   const handleClose = (fallback: string): void => {
+    if (!established) {
+      earlyDrop ??= fallback;
+
+      return;
+    }
+
     if (ctx.sessionGenRef.current !== mySessionId) {
       return;
     }
@@ -107,16 +123,18 @@ export async function openResumableGeminiSession(
     void resumeOrFail(ctx, fallback);
   };
 
-  return await ctx.ai.live.connect({
+  const session = await ctx.ai.live.connect({
     model: ctx.model,
     callbacks: {
       onopen: () => {},
       onmessage: (m) => {
-        // First server message proves the session is genuinely alive. Reset the
-        // consecutive-failures counter so a long conversation that legitimately
-        // resumes every ~10 min keeps going, while a flaky session that drops
-        // before any traffic accumulates toward MAX_RESUME_ATTEMPTS.
-        if (!receivedMessage) {
+        // The first message after setup proves the session is genuinely alive.
+        // Reset the consecutive-failures counter so a long conversation that
+        // legitimately resumes every ~10 min keeps going, while a session that
+        // drops before any traffic accumulates toward MAX_RESUME_ATTEMPTS. The
+        // SDK delivers setupComplete before connect() resolves (`established`
+        // still false), so it never counts.
+        if (established && !receivedMessage) {
           receivedMessage = true;
           ctx.resumeRef.current.attempts = 0;
         }
@@ -135,17 +153,29 @@ export async function openResumableGeminiSession(
       resumeHandle: ctx.resumeRef.current.handle ?? undefined,
     }),
   });
+
+  // Dropped during connect but connect() still resolved: fail it the same way
+  // as a rejection rather than hand back a dead session.
+  if (earlyDrop != null) {
+    closeQuietly(session);
+    throw new Error(earlyDrop);
+  }
+
+  established = true;
+
+  return session;
 }
 
 /**
  * Resume the session from the stored handle, or report an unrecoverable drop.
  * Without a handle (none issued yet) there is nothing to resume, so the drop is
- * surfaced with the original message. Caps consecutive resume attempts at
- * MAX_RESUME_ATTEMPTS with linear backoff (attempt N waits N * RESUME_BACKOFF_MS)
- * so a dead server doesn't drive an infinite reconnect loop. A successful resume
- * resets the counter so a long session that legitimately drops every ~10 min
- * keeps going. A resume that races teardown closes the fresh session instead
- * of leaking it.
+ * surfaced with the original message. Each failed reconnect counts as one
+ * attempt; attempt N waits N * RESUME_BACKOFF_MS, and after MAX_RESUME_ATTEMPTS
+ * the drop is reported once. The counter resets when a resumed session gets its
+ * first message after setup, so a long session that drops every ~10 min keeps
+ * going.
+ * Stops quietly once the session is stale or intentionally closed, and closes
+ * a session that resumed after teardown instead of leaking it.
  *
  * @param ctx - Connection state and lifecycle callbacks
  * @param fallbackMessage - Drop message used when no handle is available
@@ -160,39 +190,49 @@ async function resumeOrFail(
     return;
   }
 
-  const attempt = ctx.resumeRef.current.attempts + 1;
+  const ended = (): boolean => ctx.isStale() || ctx.isIntentionalClose();
+  // The last rejection's text, so the final drop keeps the server's reason.
+  let lastError = "";
 
-  if (attempt > MAX_RESUME_ATTEMPTS) {
-    ctx.onDrop(
-      `Voice connection lost after ${MAX_RESUME_ATTEMPTS} resume attempts. Press Talk to reconnect.`,
-    );
+  for (;;) {
+    const attempt = ctx.resumeRef.current.attempts + 1;
 
-    return;
-  }
+    if (attempt > MAX_RESUME_ATTEMPTS) {
+      const reason = lastError ? ` (${lastError})` : "";
 
-  ctx.resumeRef.current.attempts = attempt;
-
-  await resumeSleep(attempt * RESUME_BACKOFF_MS);
-
-  try {
-    const session = await openResumableGeminiSession(ctx);
-
-    if (ctx.isStale() || ctx.isIntentionalClose()) {
-      closeQuietly(session);
+      ctx.onDrop(
+        `Voice connection lost after ${MAX_RESUME_ATTEMPTS} resume attempts. Press Talk to reconnect.${reason}`,
+      );
 
       return;
     }
 
-    ctx.onSession(session);
-  } catch (err) {
-    // Mirror the success-path stale/intentional check: if the user clicked Stop
-    // while live.connect() was rejecting, surfacing "Connection lost." would
-    // override the disconnect and land the UI on error instead of idle.
-    if (ctx.isStale() || ctx.isIntentionalClose()) {
+    ctx.resumeRef.current.attempts = attempt;
+
+    await resumeSleep(attempt * RESUME_BACKOFF_MS);
+
+    if (ended()) {
       return;
     }
 
-    ctx.onDrop(extractErrorMessage(err));
+    try {
+      const session = await openResumableGeminiSession(ctx);
+
+      if (ended()) {
+        closeQuietly(session);
+      } else {
+        ctx.onSession(session);
+      }
+
+      return;
+    } catch (err) {
+      // A Stop during a failing connect must leave the UI idle, not in error.
+      if (ended()) {
+        return;
+      }
+
+      lastError = extractErrorMessage(err);
+    }
   }
 }
 

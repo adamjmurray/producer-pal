@@ -3,28 +3,47 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { errorMessage } from "#src/shared/error-message.ts";
 import { formatErrorResponse } from "#src/shared/mcp-responses.ts";
 import { type McpResponse } from "../../max-api-adapter.ts";
-import { nodeInfo } from "../../node-for-max-logger.ts";
+import { nodeError, nodeInfo } from "../../node-for-max-logger.ts";
 import { markChangedNothing } from "../remote-script/forwarded/changed-nothing.ts";
 import { type RequestOverrides } from "../../helpers/request-overrides/request-overrides.ts";
 import { isWriteCall } from "./write-calls.ts";
+import { whenFinished } from "./still-running.ts";
 
+/** `usedMs` is how much of its timeout the call used before the queue. */
 type SendToolCall = (
   tool: string,
   args: object,
   overrides?: RequestOverrides,
+  usedMs?: number,
 ) => Promise<McpResponse>;
 
-/** Sends one call to V8; `queuedMs` is how much of its timeout the queue used. */
+/** Sends one call to V8; `waitedMs` is how much of its timeout is used up. */
 type SendToV8 = (
   tool: string,
   args: object,
   overrides: RequestOverrides,
-  queuedMs?: number,
+  waitedMs?: number,
 ) => Promise<McpResponse>;
 
+/**
+ * Runs once V8 is done with a write, with its answer (undefined when sending
+ * threw). A returned promise holds the next write, not the caller or the held
+ * reads, until it settles. Never runs for a timed-out write the adapter gave
+ * up on: V8 may still be running it.
+ */
+export type AfterWrite = (
+  tool: string,
+  args: object,
+  response: McpResponse | undefined,
+) => Promise<void> | undefined;
+
 type Turn = { waitedMs: number } | { notRun: string };
+
+/** What is left of a call's timeout, and the least it needs left to start. */
+type Budget = { leftMs: number; minRunMs: number };
 
 /** Least time a queued write needs left to be worth starting. */
 export const MIN_RUN_BUDGET_MS = 5_000;
@@ -41,7 +60,7 @@ type TrackedWrite = { readers: Set<HeldRead> };
 /** A read waiting on `remaining` writes; `release` sends it. */
 type HeldRead = { remaining: number; release: () => void };
 
-/** Writes that have arrived and not yet answered, oldest first. */
+/** Writes that have arrived and V8 hasn't finished, oldest first. */
 const unanswered = new Set<TrackedWrite>();
 
 /**
@@ -55,58 +74,114 @@ const unanswered = new Set<TrackedWrite>();
  * When a write answers, the reads it was holding are sent before the next
  * write starts, so V8 sees them in arrival order.
  *
- * Waiting counts toward the call's own timeout, so the caller still hears back
- * within it. A call that gets down to MIN_RUN_BUDGET_MS (or half its timeout)
- * before it can run, or whose caller goes away, never runs. A write's turn
- * passes on when it answers, a timeout included, though V8 may still be
- * finishing a timed-out write.
+ * Waiting counts toward the call's own timeout, as does any time it used
+ * before it got here, so the caller still hears back within it. A call that
+ * gets down to MIN_RUN_BUDGET_MS (or half its timeout) before it can run, or
+ * whose caller goes away, never runs. A write that times out answers its
+ * caller, but V8 may still be running it, so it keeps the turn and the reads
+ * behind it until V8 answers late or the adapter gives up.
  *
- * @param send - Sends one call to V8 with how long it queued, and resolves
- *   with its answer
+ * @param send - Sends one call to V8 with how much of its timeout is used up
+ *   (time before the queue plus time in it), and resolves with its answer
  * @param getTimeoutMs - Reads the default timeout, for calls without an override
+ * @param afterWrite - Runs after each write; see AfterWrite
  * @returns The same call, with writes queued and reads behind them
  */
 export function withWriteQueue(
   send: SendToV8,
   getTimeoutMs: () => number,
+  afterWrite: AfterWrite = () => undefined,
 ): SendToolCall {
-  return async (tool, args, overrides) => {
+  return async (tool, args, overrides, usedMs = 0) => {
     // The signal is for the queue only; V8 gets the rest.
     const { signal, ...rest } = overrides ?? {};
-    const budgetMs = rest.timeoutMs ?? getTimeoutMs();
+    const timeoutMs = rest.timeoutMs ?? getTimeoutMs();
+    const budget: Budget = {
+      leftMs: timeoutMs - usedMs,
+      minRunMs: Math.min(MIN_RUN_BUDGET_MS, timeoutMs / 2),
+    };
+    // Never reports more time used than the caller's whole limit.
+    const sendAfter: SendToV8 = (name, callArgs, callOverrides, waitedMs = 0) =>
+      send(
+        name,
+        callArgs,
+        callOverrides,
+        Math.min(timeoutMs, usedMs + waitedMs),
+      );
+
+    // The same rule as a call that waited in the queue. Time used before the
+    // queue is the device link check.
+    if (budget.leftMs < budget.minRunMs) {
+      return notRunResponse(deviceOutOfTimeText(usedMs, timeoutMs));
+    }
 
     if (!isWriteCall(tool, args)) {
       return unanswered.size === 0
-        ? await send(tool, args, rest)
-        : await holdRead(send, tool, args, rest, budgetMs, signal);
+        ? await sendAfter(tool, args, rest)
+        : await holdRead(sendAfter, tool, args, rest, budget, signal);
     }
 
     const markAnswered = trackWrite();
+    // takeTurn marks the write answered itself when it won't run.
+    const turn = await takeTurn(tool, budget, signal, markAnswered);
 
-    try {
-      const turn = await takeTurn(tool, budgetMs, signal, markAnswered);
+    if ("notRun" in turn) {
+      return notRunResponse(turn.notRun);
+    }
 
-      if ("notRun" in turn) {
-        return notRunResponse(turn.notRun);
-      }
+    // Send the held reads now; the next write also waits for afterWrite.
+    // Never throws, so the turn always passes.
+    const finish = (answer: McpResponse | undefined): void => {
+      markAnswered();
+
+      let after: Promise<void> | undefined;
 
       try {
-        return await send(tool, args, rest, turn.waitedMs);
-      } finally {
-        // Release the held reads (sending them) before the next write starts.
-        markAnswered();
-        passTurn();
+        after = afterWrite(tool, args, answer);
+      } catch (error) {
+        nodeError(`After ${tool}: ${errorMessage(error)}`);
       }
-    } finally {
-      markAnswered();
+
+      if (after == null) {
+        passTurn();
+      } else {
+        void after.then(passTurn, passTurn);
+      }
+    };
+
+    let response: McpResponse;
+
+    try {
+      response = await sendAfter(tool, args, rest, turn.waitedMs);
+    } catch (error) {
+      finish(undefined);
+      throw error;
     }
+
+    const finished = whenFinished(response);
+
+    if (finished == null) {
+      finish(response);
+    } else {
+      nodeInfo(`${tool} timed out; holding later calls until V8 finishes it`);
+      void finished.then((late) => {
+        if (late == null) {
+          markAnswered();
+          passTurn();
+        } else {
+          finish(late);
+        }
+      });
+    }
+
+    return response;
   };
 }
 
 /**
  * Hold reads that arrive from now on until this write answers.
  * @returns Marks the write answered and sends the reads waiting only on it,
- *   oldest first; does nothing the second time
+ *   oldest first; call it once
  */
 function trackWrite(): () => void {
   const write: TrackedWrite = { readers: new Set() };
@@ -114,9 +189,7 @@ function trackWrite(): () => void {
   unanswered.add(write);
 
   return () => {
-    if (!unanswered.delete(write)) {
-      return;
-    }
+    unanswered.delete(write);
 
     for (const read of write.readers) {
       read.remaining--;
@@ -131,7 +204,7 @@ function trackWrite(): () => void {
 /**
  * Wait for this write's turn, or until it runs out of time or its caller goes.
  * @param tool - Tool name, for the log
- * @param budgetMs - The call's whole timeout
+ * @param budget - What is left of the call's timeout, and the least it needs
  * @param signal - Aborts when the caller goes away
  * @param markAnswered - Marks the write answered; called as soon as it is
  *   known the write won't run
@@ -139,7 +212,7 @@ function trackWrite(): () => void {
  */
 function takeTurn(
   tool: string,
-  budgetMs: number,
+  budget: Budget,
   signal: AbortSignal | undefined,
   markAnswered: () => void,
 ): Promise<Turn> {
@@ -158,7 +231,7 @@ function takeTurn(
   nodeInfo(`Queued ${tool} behind ${waiting.length + 1} write call(s)`);
 
   const queuedAt = Date.now();
-  const minRunMs = Math.min(MIN_RUN_BUDGET_MS, budgetMs / 2);
+  const { leftMs, minRunMs } = budget;
 
   return new Promise((resolve) => {
     const leave = (turn: Turn): void => {
@@ -183,7 +256,7 @@ function takeTurn(
     const start = (): void => {
       const waitedMs = Date.now() - queuedAt;
 
-      if (budgetMs - waitedMs < minRunMs) {
+      if (leftMs - waitedMs < minRunMs) {
         leave({ notRun: outOfTimeText(waitedMs) });
         passTurn();
       } else {
@@ -194,7 +267,7 @@ function takeTurn(
     const onAbort = (): void => leave({ notRun: disconnectedText() });
     const timer = setTimeout(
       () => leave({ notRun: outOfTimeText(Date.now() - queuedAt) }),
-      budgetMs - minRunMs,
+      leftMs - minRunMs,
     );
 
     signal?.addEventListener("abort", onAbort);
@@ -210,7 +283,7 @@ function takeTurn(
  * @param tool - Tool name
  * @param args - The call's arguments
  * @param rest - The call's overrides, minus the signal
- * @param budgetMs - The call's whole timeout
+ * @param budget - What is left of the call's timeout, and the least it needs
  * @param signal - Aborts when the caller goes away
  * @returns V8's answer, or why it didn't run
  */
@@ -219,17 +292,17 @@ function holdRead(
   tool: string,
   args: object,
   rest: RequestOverrides,
-  budgetMs: number,
+  budget: Budget,
   signal: AbortSignal | undefined,
 ): Promise<McpResponse> {
   if (signal?.aborted === true) {
-    return Promise.resolve(notRunResponse(disconnectedText()));
+    return Promise.resolve(disconnectedResponse());
   }
 
   nodeInfo(`${tool} waits for ${unanswered.size} write call(s)`);
 
   const since = Date.now();
-  const minRunMs = Math.min(MIN_RUN_BUDGET_MS, budgetMs / 2);
+  const { leftMs, minRunMs } = budget;
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -255,7 +328,7 @@ function holdRead(
 
       const waitedMs = Date.now() - since;
 
-      if (budgetMs - waitedMs < minRunMs) {
+      if (leftMs - waitedMs < minRunMs) {
         resolve(notRunResponse(outOfTimeText(waitedMs)));
 
         return;
@@ -270,7 +343,7 @@ function holdRead(
 
     const onAbort = (): void => {
       if (leave()) {
-        resolve(notRunResponse(disconnectedText()));
+        resolve(disconnectedResponse());
       }
     };
 
@@ -278,7 +351,7 @@ function holdRead(
       if (leave()) {
         resolve(notRunResponse(outOfTimeText(Date.now() - since)));
       }
-    }, budgetMs - minRunMs);
+    }, leftMs - minRunMs);
 
     signal?.addEventListener("abort", onAbort);
 
@@ -314,19 +387,43 @@ function notRunResponse(text: string): McpResponse {
 }
 
 /**
- * @param waitedMs - Time spent in the queue
- * @returns The answer for a write that ran out of time waiting
+ * @param waitedMs - Time spent waiting
+ * @returns The answer for a call that ran out of time waiting
  */
 function outOfTimeText(waitedMs: number): string {
-  const seconds = Number((waitedMs / 1000).toFixed(1));
+  return outOfTime(waitedMs, "for other Producer Pal writes to finish");
+}
 
-  return (
-    `Not run: waited ${seconds}s for other Producer Pal writes to finish ` +
-    `and ran out of time. Nothing changed; retry it.`
+/**
+ * @param usedMs - Time the device's link check took
+ * @param capMs - The most it may report, for a call that arrived already
+ *   past its limit
+ * @returns The answer for a call whose link check left too little time
+ */
+function deviceOutOfTimeText(usedMs: number, capMs: number): string {
+  return outOfTime(
+    Math.min(usedMs, capMs),
+    "for Producer Pal's device to answer",
   );
 }
 
-/** @returns The answer for a write whose caller went away while it waited */
+/**
+ * @param waitedMs - Time spent waiting
+ * @param forWhat - What it waited for
+ * @returns The answer for a call that ran out of time waiting
+ */
+function outOfTime(waitedMs: number, forWhat: string): string {
+  const seconds = Number((waitedMs / 1000).toFixed(1));
+
+  return `Not run: waited ${seconds}s ${forWhat} and ran out of time. Nothing changed; retry it.`;
+}
+
+/** @returns The answer for a call whose caller went away while it waited */
+export function disconnectedResponse(): McpResponse {
+  return notRunResponse(disconnectedText());
+}
+
+/** @returns The text for a call whose caller went away while it waited */
 function disconnectedText(): string {
   return "Not run: the caller disconnected before its turn. Nothing changed.";
 }

@@ -78,6 +78,7 @@ describe("answerOfflineCall", () => {
           manageOffered: true,
           connect: noDevice,
           mcpUrl: MCP_URL,
+          replyAltered: () => Promise.resolve(false),
         },
         fakeOfflineDeps({
           installRemoteScript,
@@ -99,6 +100,7 @@ describe("answerOfflineCall", () => {
         manageOffered: true,
         connect: noDevice,
         mcpUrl: MCP_URL,
+        replyAltered: () => Promise.resolve(false),
       },
       fakeOfflineDeps(),
     );
@@ -115,6 +117,7 @@ describe("answerOfflineCall", () => {
         manageOffered: false,
         connect: noDevice,
         mcpUrl: MCP_URL,
+        replyAltered: () => Promise.resolve(false),
       },
       fakeOfflineDeps({ installRemoteScript }),
     );
@@ -131,6 +134,7 @@ describe("answerOfflineCall", () => {
         manageOffered: true,
         connect: noDevice,
         mcpUrl: MCP_URL,
+        replyAltered: () => Promise.resolve(false),
       },
       fakeOfflineDeps(),
     );

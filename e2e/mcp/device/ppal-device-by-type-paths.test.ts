@@ -5,7 +5,7 @@
 
 /**
  * E2E tests for `inst`, `mfx<n>` and `afx<n>` path segments.
- * Uses: e2e-test-set, track t2 (MIDI Effect Rack → Analog → EQ Eight →
+ * Uses: e2e-test-set, track t2 (MIDI Effect Rack → Drift → EQ Eight →
  * Compressor). See e2e/live-sets/specs/e2e-test-set-spec.md.
  *
  * Run with: npm run e2e:mcp -- ppal-device-by-type-paths
@@ -70,7 +70,7 @@ describe("device paths by type", () => {
       "t2/d3",
       "t2/d0/c0/d0",
     ]);
-    expect(devices[0]!.type).toContain("Analog");
+    expect(devices[0]!.type).toContain("Drift");
     // A rack counts as one device of its own type.
     expect(devices[1]!.type).toBe("midi-effect-rack");
     expect(devices[2]!.type).toContain("EQ Eight");
@@ -165,12 +165,12 @@ describe("device paths by type", () => {
         arguments: { path: "t2/inst", name: "Soft Morning Keys" },
       }),
     );
-    const analog = parseToolResult<DeviceEntry & { id?: unknown }>(
+    const keys = parseToolResult<DeviceEntry & { id?: unknown }>(
       await readDevices("t2/d1"),
     );
 
     expect(result.path).toBe("t2/d1");
-    expect(String(result.id)).toBe(String(analog.id));
-    expect(analog.name).toBe("Soft Morning Keys");
+    expect(String(result.id)).toBe(String(keys.id));
+    expect(keys.name).toBe("Soft Morning Keys");
   });
 });

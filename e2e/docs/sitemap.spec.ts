@@ -41,6 +41,7 @@ const ALLOWED_EXTERNAL_DOMAINS = [
   // Our own canonical site. The skills (embedded into /features) link to it
   // with absolute URLs because relative links wouldn't resolve in the chat UI.
   "producer-pal.org",
+  "unsloth.ai",
   "vercel.com",
   "en.wikipedia.org",
   "www.ableton.com",

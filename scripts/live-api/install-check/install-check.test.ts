@@ -20,6 +20,7 @@ import { type RemoteScriptPing } from "#src/mcp-server/rpc/remote-script/remote-
 import { installRemoteScript } from "#src/mcp-server/rpc/remote-script/install/remote-script-install.ts";
 import { installPluginHostWrappers } from "#src/portal/setup/plugin-host/plugin-host-install.ts";
 import { readPluginHostSource } from "#src/portal/setup/plugin-host/plugin-host-source.ts";
+import { PLUGIN_HOST_WRAPPERS } from "#src/portal/setup/plugin-host/plugin-host-wrappers.ts";
 import { addReloadRoute } from "../hot-reload/add-reload-route.ts";
 import { addProbeRoute } from "../python-probe/add-probe-route.ts";
 import setup, { type InstallCheckDeps, installCheck } from "./install-check.ts";
@@ -47,17 +48,17 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "install-check-test-"));
   repo = join(root, "repo");
   library = join(root, "library");
-  mkdirSync(join(repo, "max-for-live-device", "plugin-host"), {
-    recursive: true,
-  });
-  mkdirSync(library);
-  writeBundle('defineTool("ppal-plugin-host", {})');
 
-  for (const name of ["PPal Plug-in Effect", "PPal Plug-in Instrument"]) {
-    writeFileSync(join(wrapperDir(), `${name}.amxd`), `${name} bytes`);
+  for (const { repoDir, name, fileName } of PLUGIN_HOST_WRAPPERS) {
+    const dir = join(repo, "max-for-live-device", repoDir);
+
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, fileName), `${name} bytes`);
   }
 
-  installPluginHostWrappers(library, readPluginHostSource(wrapperDir()));
+  mkdirSync(library);
+  writeBundle('defineTool("ppal-plugin-host", {})');
+  installPluginHostWrappers(library, readPluginHostSource(repo));
 });
 
 afterEach(() => {
@@ -182,7 +183,40 @@ describe("installCheck", () => {
       scriptBuild: installedRemoteScriptBuild(path),
     });
 
-    expect(await installCheck(deps({ ping }))).toStrictEqual([]);
+    const liveRunning = vi.fn(async () => true);
+
+    expect(await installCheck(deps({ ping, liveRunning }))).toStrictEqual([]);
+    expect(liveRunning).not.toHaveBeenCalled();
+  });
+
+  it("flags a Live that is running but doesn't answer", async () => {
+    installRemoteScript(library, "");
+
+    expect(
+      await installCheck(deps({ liveRunning: async () => true })),
+    ).toStrictEqual([
+      expect.stringContaining("Live is running but its remote script didn't"),
+    ]);
+  });
+
+  it("passes when nothing answers and Live isn't running", async () => {
+    installRemoteScript(library, "");
+
+    expect(
+      await installCheck(deps({ liveRunning: async () => false })),
+    ).toStrictEqual([]);
+  });
+
+  it("flags it when it can't tell whether Live is running", async () => {
+    installRemoteScript(library, "");
+
+    const liveRunning = async (): Promise<boolean> => {
+      throw new Error("spawn pgrep ENOENT");
+    };
+
+    expect(await installCheck(deps({ liveRunning }))).toStrictEqual([
+      expect.stringContaining("Couldn't tell whether Live is running"),
+    ]);
   });
 
   it("names each wrapper that differs or is missing", async () => {
@@ -196,7 +230,7 @@ describe("installCheck", () => {
     );
 
     expect(await installCheck(deps())).toStrictEqual([
-      "Plug-in wrappers don't match this checkout: PPal Plug-in Effect (differs), PPal Plug-in Instrument (missing). Run `npm run install:plugin-host`.",
+      "Companion devices don't match this checkout: PPal Plug-in Effect (differs), PPal Plug-in Instrument (missing). Run `npm run install:plugin-host`.",
     ]);
   });
 });
@@ -224,6 +258,7 @@ function deps(overrides: Partial<InstallCheckDeps> = {}): InstallCheckDeps {
     repoRoot: repo,
     userLibrary: async () => library,
     ping: async () => NOT_RUNNING,
+    liveRunning: async () => false,
     remoteScript: true,
     ...overrides,
   };

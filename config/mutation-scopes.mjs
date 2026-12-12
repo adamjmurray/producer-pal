@@ -154,6 +154,13 @@ const V8_ADAPTER_GLOBS = [
   "!src/live-api-adapter/live-api-adapter.ts",
 ];
 
+// src/live-api-adapter runs as two scopes: as one, it doesn't finish inside a CI
+// job's 6-hour cap. Its static mutants (module-level code, run once at import)
+// each run the whole suite, and `ignoreStatic` can't skip them: most are also
+// covered by a test, so it would run them against that test alone and report
+// false survivors. `v8Adapter` is the root files; this is the rest.
+const V8_ADAPTER_SUBDIRS = "src/live-api-adapter/{color,protocols}";
+
 // Tool domains: one subdirectory each under src/tools/ (src/tools/constants.ts
 // is a plain root-level constants module, intentionally left unscoped).
 const TOOL_DOMAINS = [
@@ -178,12 +185,12 @@ const TOOL_DOMAIN_BREAKS = {
   track: 85, // triaged 2026-07-14 at 86.15% (see dev/quality/mutation-testing/baselines/track.md)
   session: 89, // triaged 2026-07-14 at 90.46% (see dev/quality/mutation-testing/baselines/session.md)
   actions: 90, // triaged 2026-07-15 at 91.79% (see dev/quality/mutation-testing/baselines/actions.md)
-  device: 90, // triaged 2026-07-15 at 91.18% (see dev/quality/mutation-testing/baselines/device.md)
-  clip: 96, // triaged 2026-07-15 at 97.48% (see dev/quality/mutation-testing/baselines/clip.md)
-  advanced: 97, // triaged 2026-07-15 at 98.60% (see dev/quality/mutation-testing/baselines/read-op-tier.md)
-  core: 99, // triaged 2026-07-15 at 100.00% (see dev/quality/mutation-testing/baselines/read-op-tier.md)
-  scene: 96, // triaged 2026-07-15 at 97.66% (see dev/quality/mutation-testing/baselines/read-op-tier.md)
-  "live-set": 98, // triaged 2026-07-15 at 99.07% (see dev/quality/mutation-testing/baselines/read-op-tier.md)
+  device: 90, // 91.18% on 2026-07-15, 88.27% on 2026-12-08 before new code was covered, then 90.93% (see dev/quality/mutation-testing/baselines/device.md)
+  clip: 96, // 97.37% on 2026-12-11, every survivor triaged (see dev/quality/mutation-testing/baselines/clip.md)
+  advanced: 97, // triaged 2026-12-11 at 99.73%, the 1 left equivalent; was 98.60% on 2026-07-15 (see dev/quality/mutation-testing/baselines/read-op-tier.md)
+  core: 97, // triaged 2026-12-07 at 98.46%, the 9 left all equivalent; was 99 from 100.00% on 2026-07-15 (see dev/quality/mutation-testing/baselines/read-op-tier.md)
+  scene: 94, // triaged 2026-12-08 at 95.36%, the 34 left unobservable; was 96 from 97.66% on 2026-07-15 (see dev/quality/mutation-testing/baselines/read-op-tier.md)
+  "live-set": 98, // triaged 2026-12-07 at 98.67% (see dev/quality/mutation-testing/baselines/read-op-tier.md)
   shared: 94, // triaged 2026-07-16 at 95.25% (see dev/quality/mutation-testing/baselines/shared.md)
 };
 
@@ -203,18 +210,14 @@ const SHARED_RUNTIME_BREAK = 94;
 // the perTest guard-attribution quirk (see dev/quality/mutation-testing/baselines/mcp-server.md).
 const MCP_SERVER_BREAK = 87;
 
-// The v8Adapter (src/live-api-adapter) break gate. Triaged 2026-07-16 at 97.97%
-// (the bundle entry point live-api-adapter.ts is excluded); the floor sits ~1
-// point below, matching notation's ratchet. This scope is unusually
-// timeout-classification-noisy: live-api-extensions.ts patches the global
-// LiveAPI at test-SETUP time, so most of its mutants are static — Stryker runs
-// the whole suite for each, and a mutant that breaks the patch breaks setup for
-// every test file, blowing the time budget and landing as Timeout (counted as
-// killed) rather than Killed. Which mutants tip over varies per run: two
-// observed runs scored 98.22% and 97.97%, so the floor is set from the lower.
-// Remaining survivors are all equivalent / log-string / thin-orchestration
-// mutants (see dev/quality/mutation-testing/baselines/v8-adapter.md).
+// The v8Adapter break gates. Each floor sits ~1 point below its scope's score on
+// 2026-12-11: 98.33% for the root files, 97.11% for color/ and protocols/. Those
+// runs count timed-out static mutants as killed, but a run that same day with a
+// 20-minute mutant timeout (98.00% as one scope) showed nearly all of them are
+// real kills. The survivors are equivalent and the one uncovered function is a
+// thin delegation (see dev/quality/mutation-testing/baselines/v8-adapter.md).
 const V8_ADAPTER_BREAK = 97;
+const V8_ADAPTER_COLOR_PROTOCOLS_BREAK = 96;
 
 export const SCOPES = {
   notation: { mutate: NOTATION_GLOBS, break: NOTATION_BREAK },
@@ -224,7 +227,20 @@ export const SCOPES = {
   },
   sharedRuntime: { mutate: SHARED_RUNTIME_GLOBS, break: SHARED_RUNTIME_BREAK },
   mcpServer: { mutate: MCP_SERVER_GLOBS, break: MCP_SERVER_BREAK },
-  v8Adapter: { mutate: V8_ADAPTER_GLOBS, break: V8_ADAPTER_BREAK },
+  v8Adapter: {
+    mutate: [...V8_ADAPTER_GLOBS, `!${V8_ADAPTER_SUBDIRS}/**`],
+    break: V8_ADAPTER_BREAK,
+  },
+  v8AdapterColorProtocols: {
+    mutate: [
+      `${V8_ADAPTER_SUBDIRS}/**/*.ts`,
+      `!${V8_ADAPTER_SUBDIRS}/**/*.test.ts`,
+      `!${V8_ADAPTER_SUBDIRS}/**/tests/**`,
+      `!${V8_ADAPTER_SUBDIRS}/**/*-test-helpers.ts`,
+      `!${V8_ADAPTER_SUBDIRS}/**/types.ts`,
+    ],
+    break: V8_ADAPTER_COLOR_PROTOCOLS_BREAK,
+  },
   ...Object.fromEntries(
     TOOL_DOMAINS.map((name) => [
       name,
@@ -254,6 +270,7 @@ export const SCOPE_GROUPS = {
     "sharedRuntime",
     "mcpServer",
     "v8Adapter",
+    "v8AdapterColorProtocols",
     ...TOOL_DOMAINS,
     ...Object.keys(SHARED_PARTS),
   ],

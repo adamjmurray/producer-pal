@@ -8,6 +8,10 @@ import { type ModelSpec } from "#evals/shared/parse-model-arg.ts";
 import { toJsonResult } from "../json-results/result-conversion.ts";
 import { type JsonEvalResult } from "../json-results/types.ts";
 import { writeJsonResult } from "../json-results/writer.ts";
+import {
+  type SavedConversation,
+  writeSavedConversation,
+} from "#evals/conversations/saved-conversation.ts";
 import { type RunEnv } from "../../run-env/run-env.ts";
 import { runScenario } from "../../run-scenario.ts";
 import { type EvalScenario, type EvalScenarioResult } from "../../types.ts";
@@ -24,6 +28,10 @@ vi.mock(import("../json-results/result-conversion.ts"), () => ({
 }));
 vi.mock(import("../json-results/writer.ts"), () => ({
   writeJsonResult: vi.fn(),
+  conversationFilePath: vi.fn(() => "/runs/r/conversations/s.json"),
+}));
+vi.mock(import("#evals/conversations/saved-conversation.ts"), () => ({
+  writeSavedConversation: vi.fn(),
 }));
 vi.mock(import("../reporting/result-printer.ts"), () => ({
   printResultBlock: vi.fn(),
@@ -47,6 +55,60 @@ describe("runTrial", () => {
     vi.mocked(runScenario).mockResolvedValue({} as EvalScenarioResult);
     vi.mocked(toJsonResult).mockClear();
     vi.mocked(writeJsonResult).mockClear();
+    vi.mocked(writeSavedConversation).mockClear();
+  });
+
+  describe("saving the conversation", () => {
+    const conversation = { version: 1 } as SavedConversation;
+
+    /**
+     * Run one trial whose JSON result is `outcome`.
+     * @param outcome - The trial's result
+     * @param save - Whether results are saved
+     */
+    async function runWith(
+      outcome: JsonEvalResult["result"],
+      save: boolean,
+    ): Promise<void> {
+      vi.mocked(runScenario).mockResolvedValue({
+        conversation,
+      } as EvalScenarioResult);
+      vi.mocked(toJsonResult).mockReturnValueOnce({
+        result: outcome,
+      } as JsonEvalResult);
+      vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+      await runTrial(
+        scenario(),
+        SPEC,
+        RUN_ENV,
+        "default",
+        ctx(1, save),
+        1,
+        false,
+      );
+    }
+
+    it("writes a failed trial's conversation", async () => {
+      await runWith("fail", true);
+
+      expect(writeSavedConversation).toHaveBeenCalledWith(
+        "/runs/r/conversations/s.json",
+        conversation,
+      );
+    });
+
+    it("skips a passing trial", async () => {
+      await runWith("pass", true);
+
+      expect(writeSavedConversation).not.toHaveBeenCalled();
+    });
+
+    it("skips it under --no-save", async () => {
+      await runWith("fail", false);
+
+      expect(writeSavedConversation).not.toHaveBeenCalled();
+    });
   });
 
   it.each([true, false])(

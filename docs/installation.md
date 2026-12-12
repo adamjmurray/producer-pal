@@ -86,9 +86,11 @@ rules. But it needs a powerful computer, it's slower, and it doesn't work as
 well as the paid options.
 [Check if your computer is powerful enough](./installation/choose-local).
 
-- **[Local AI in the Built-in Chat UI](./installation/local-ai)** — Ollama or LM
-  Studio runs the model, and you chat in Producer Pal's chat window.
-- **[Bionic / LM Studio](./installation/bionic)** — a desktop app that runs the
+- **[Local AI in the Built-in Chat UI](./installation/local-ai)** — Unsloth
+  (recommended), Ollama or Bionic / LM Studio runs the model, and you chat in
+  Producer Pal's chat window.
+- **[Unsloth](./installation/unsloth)** or
+  **[Bionic / LM Studio](./installation/bionic)** — a desktop app that runs the
   model and has its own chat window.
 
 ### Something Else?
@@ -111,11 +113,11 @@ paths, depending on your app.
   <div class="install-paths-grid">
     <div class="install-path install-path-ai">
       <h3 class="install-path-title">Path A: The AI sets it up</h3>
-      <p class="install-path-apps">Claude Desktop, Claude Code, Codex CLI, Antigravity CLI, Mistral Vibe CLI, ChatGPT app, Google Antigravity, Mistral Vibe, Bionic / LM Studio, other MCP clients</p>
+      <p class="install-path-apps">Claude Desktop, Claude Code, Codex CLI, Antigravity CLI, Mistral Vibe CLI, ChatGPT app, Google Antigravity, Mistral Vibe, Unsloth, Bionic / LM Studio, other MCP clients</p>
       <ol class="install-path-steps">
         <li>Add Producer Pal to your app</li>
         <li>Open Live and say "connect to ableton"</li>
-        <li>Restart Live, choose the Control Surface</li>
+        <li>Restart Live and set up the Producer Pal Control Surface</li>
         <li>Tell the AI you're done; it asks before adding the device</li>
       </ol>
     </div>
@@ -127,7 +129,7 @@ paths, depending on your app.
         <li>Save it to your User Library</li>
         <li>Drag it onto a MIDI track</li>
         <li>Click "Finish installation…" and install the remote script</li>
-        <li>Restart Live, choose the Control Surface</li>
+        <li>Restart Live and set up the Producer Pal Control Surface</li>
         <li>Follow your app's guide to connect it, then say "connect to ableton"</li>
       </ol>
     </div>

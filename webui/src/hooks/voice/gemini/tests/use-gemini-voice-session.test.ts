@@ -374,7 +374,10 @@ describe("useGeminiVoiceSession", () => {
     const params = h.state.connectParams!;
 
     expect(params.model).toBe("gemini-3.8-live");
-    expect(h.state.genaiOptions).toStrictEqual({ apiKey: "gem-key" });
+    expect(h.state.genaiOptions).toStrictEqual({
+      apiKey: "gem-key",
+      httpOptions: { apiVersion: "v1beta" },
+    });
   });
 
   it("uses v1alpha httpOptions for an ephemeral credential", async () => {
@@ -698,8 +701,28 @@ describe("useGeminiVoiceSession", () => {
     const { result } = await renderConnected();
 
     expect(result.current.status).toBe("error");
-    expect(result.current.error).toBe("token denied");
+    expect(result.current.error).toBe(
+      "Couldn't connect: token denied. Press Talk to try again.",
+    );
     expect(h.mcpClose).toHaveBeenCalled();
+  });
+
+  it("reports a connect that fails before setup once, with the SDK's error", async () => {
+    // @google/genai 3 fires onclose, then rejects connect().
+    h.liveConnect.mockImplementationOnce(
+      async (params: { callbacks: Record<string, () => void> }) => {
+        params.callbacks.onclose?.();
+        throw new Error("closed before setup completed");
+      },
+    );
+
+    const { result } = await renderConnected();
+
+    expect(result.current.status).toBe("error");
+    expect(result.current.error).toBe(
+      "Couldn't connect: closed before setup completed. Press Talk to try again.",
+    );
+    expect(h.mcpClose).toHaveBeenCalledTimes(1);
   });
 
   it("defaults volume to unity when none is provided", async () => {

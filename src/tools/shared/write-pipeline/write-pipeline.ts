@@ -138,7 +138,8 @@ function finish<Args, Parsed, P, Checked, E extends object, Each>(
   // paths to fix up or claims to make.
   // Nothing written and nothing noted as landed: the call changed nothing.
   const changedNothing = (): boolean =>
-    !outcomes.includes("written") && !journal.touched();
+    spec.landingsChangeSet?.(checked) === false ||
+    (!outcomes.includes("written") && !journal.touched());
   let result;
 
   try {
@@ -159,7 +160,7 @@ function finish<Args, Parsed, P, Checked, E extends object, Each>(
   const keep = outcomes.includes("written")
     ? (detail: string): void =>
         emitWarning(
-          `Final step failed: ${detail}; results may be incomplete and paths or ids out of date; read them again before relying on them.`,
+          `Final step failed: ${detail}; results may be incomplete or out of date; read them again before relying on them.`,
         )
     : undefined;
 
