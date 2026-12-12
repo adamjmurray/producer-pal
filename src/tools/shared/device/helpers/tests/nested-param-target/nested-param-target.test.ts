@@ -22,8 +22,8 @@ import {
   resolveNestedParamTarget,
   sayWhatWasLeft,
   splitForAdvice,
-} from "../nested-param-target.ts";
-import { type ParamOutcome } from "../param-reading.ts";
+} from "../../nested-param-target.ts";
+import { type ParamOutcome } from "../../param-reading.ts";
 import {
   beginWarningCapture,
   capturedWarnings,

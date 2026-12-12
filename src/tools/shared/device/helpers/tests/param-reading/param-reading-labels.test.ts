@@ -16,12 +16,12 @@ import {
   isPanLabel,
   normalizeDivisionLabel,
   normalizePan,
-} from "../param-reading.ts";
+} from "../../param-reading.ts";
 import {
   isBareThousands,
   parseLabel,
   resolveEnumIndex,
-} from "../params/param-label-parsing.ts";
+} from "../../params/param-label-parsing.ts";
 
 // One well-formed label per LABEL_PATTERNS entry.
 const UNIT_LABELS = [

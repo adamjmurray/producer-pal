@@ -28,13 +28,13 @@ import {
   fullRackChainLimit,
   refuseChainsPastLimit,
   refuseFixedChains,
-} from "../path/rack-chain-limit.ts";
+} from "../../path/rack-chain-limit.ts";
 import {
   type DryWalk,
   refuseChainAppend,
   resolveContainerWithAutoCreate,
   resolveOrCreateDrumPadChain,
-} from "../chain-auto-creation.ts";
+} from "../../chain-auto-creation.ts";
 
 const DEVICE_PATH = "live_set tracks 0 devices 0";
 

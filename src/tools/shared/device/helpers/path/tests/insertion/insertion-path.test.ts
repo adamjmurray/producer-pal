@@ -16,7 +16,7 @@ import {
   buildDrumPadPath,
   resolvePathToLiveApi,
   resolveInsertionPath,
-} from "../insertion-path.ts";
+} from "../../insertion-path.ts";
 
 interface MockLiveApiContext {
   _path?: string;

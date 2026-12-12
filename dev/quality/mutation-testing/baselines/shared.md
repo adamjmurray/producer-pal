@@ -102,3 +102,28 @@ name trimming and the exactly-13-source scan; `inactiveWhen` rules; first-entry
 selection (index 0) in Wavetable and Hybrid Reverb; Compressor whitespace-only
 sidechain id; `coerceBool` trimming; and enum/int-set/boolean warnings naming
 their param.
+
+## 2026-12-12 re-run: the three scopes slipped under 94
+
+Since the baseline above, the folder grew and each scope fell under the floor.
+New tests brought each one back. Floors stay at 94. Survivors in the files
+worked on were checked by hand (apply the mutant, run the tests). Files with
+fewer survivors were left untriaged, so some real gaps may remain there.
+
+### `sharedDevice` (`device/`): 93.08% → 95.78%
+
+174 kills, mostly in the insertion-order refusals, drum-pad navigation, what a
+pad sample write reports, hosted plug-in replies, enum param matching, chain
+auto-creation, drum-pad options, recorded param units and the chain mixer. Of
+the 110 survivors left in those ten files, 109 are equivalent: guards the caller
+or Live already makes redundant, `assertDefined` labels, flags nothing reads,
+and `<` vs `<=` at a boundary no input reaches. Dead code found, not removed:
+
+- `insertion-order.ts`: `makesContainer`'s `parent != null` and
+  `container.at(-1)?.kind` can't fail; `leaving()` sets five flags no earlier
+  entry reads; the rack half of the pad exemption (`padRack`) can only match the
+  same pad.
+- `device-drumpad-navigation.ts`: `getChildAtIndex`'s NaN/negative guard repeats
+  `getChildAt`'s.
+- `drum-pads-from-chains.ts`: `shownDrumChainInfo`'s option defaults and its
+  repeated `includeDrumPads && includeChains` are unreachable.

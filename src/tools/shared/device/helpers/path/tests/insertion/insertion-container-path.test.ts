@@ -23,7 +23,7 @@ import {
   checkInsertionPath,
   peekInsertionContainerPath,
   resolveInsertionPath,
-} from "../insertion-path.ts";
+} from "../../insertion-path.ts";
 
 describe("peekInsertionContainerPath", () => {
   it.each([

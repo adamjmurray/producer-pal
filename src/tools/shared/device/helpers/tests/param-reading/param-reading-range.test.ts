@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
-import { readParameter } from "../param-reading.ts";
+import { readParameter } from "../../param-reading.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 
 const paramPath = `${livePath.track(0).device(0)} parameters 0`;

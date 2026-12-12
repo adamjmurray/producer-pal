@@ -11,7 +11,7 @@ import {
   clearMockRegistry,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import { resolveInsertionPath } from "../insertion-path.ts";
+import { resolveInsertionPath } from "../../insertion-path.ts";
 
 const RACK_PATH = "live_set tracks 0 devices 0";
 

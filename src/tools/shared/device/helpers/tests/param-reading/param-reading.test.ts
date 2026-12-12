@@ -12,7 +12,7 @@ import {
   PARAM_STATE_MAP,
   readParameter,
   readParameterBasic,
-} from "../param-reading.ts";
+} from "../../param-reading.ts";
 
 describe("param-reading", () => {
   const mockGet = vi.fn();

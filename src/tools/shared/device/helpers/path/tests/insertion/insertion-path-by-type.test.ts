@@ -19,7 +19,7 @@ import {
 import {
   resolveInsertionPath,
   resolvePathToLiveApi,
-} from "../insertion-path.ts";
+} from "../../insertion-path.ts";
 
 /**
  * Register track 0 holding an audio effect, optionally behind an instrument.
