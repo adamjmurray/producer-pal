@@ -118,6 +118,14 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
       /^bars 1-4 \([\d.]+ s\): pk \S+ lufs -[\d.]+ cr /,
     );
 
+    // The silent half is left out of the loudness: all four bars read as loud
+    // as the two with the loop.
+    const lufs = (text: string): number =>
+      Number(/ lufs (-?[\d.]+) /.exec(text)?.[1]);
+    const loopOnly = lufs(await readAudio(mix, { audioRange: "1-2" }));
+
+    expect(Math.abs(lufs(await readAudio(mix)) - loopOnly)).toBeLessThan(1);
+
     // The silent half differs from the loop.
     const compared = await readAudio(mix, {
       audioRange: "1-2",

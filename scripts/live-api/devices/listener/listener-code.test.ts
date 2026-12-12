@@ -152,10 +152,21 @@ function oneSecond(power: number, peak: number): number[] {
   sums.splice(8, 7, ...Array.from({ length: 7 }, () => (power * n) / 7));
   sums.splice(15, 6, power * n, 0, power * n, 0, power * n, (power * n) / 100);
   sums[22] = 48000;
-  // K-weighting leaves a 1 kHz tone as it is: both channels' power.
-  sums[23] = 2 * power * n;
 
-  return sums;
+  // K-weighting leaves a 1 kHz tone as it is: both channels' power.
+  return withSlices(
+    sums,
+    Array.from({ length: 10 }, () => 2 * power),
+  );
+}
+
+/**
+ * @param sums - A stats buffer
+ * @param slices - K-weighted mean power of each 100 ms slice
+ * @returns The buffer with those slices after the stats
+ */
+function withSlices(sums: number[], slices: number[]): number[] {
+  return [...sums.slice(0, STATS).with(23, slices.length), ...slices];
 }
 
 const read = (
@@ -421,12 +432,35 @@ describe("listener.js", () => {
     return rig;
   }
 
-  it("leaves a bar far quieter than the rest out of the loudness", () => {
+  it("leaves a stretch far quieter than the rest out of the loudness", () => {
     const rig = loudThenQuiet(0.0001);
 
-    expect(read(rig, { from: 1, to: 3 }).lufs).toBe(-17.7);
+    // Bars 1-2, and the windows that run on into bar 3.
+    expect(read(rig, { from: 1, to: 3 }).lufs).toBe(-18);
     // On its own the quiet bar is the loudness.
     expect(read(rig, { from: 3, to: 3 }).lufs).toBe(-37.7);
+  });
+
+  it("reads a part that plays half of each bar near its playing loudness", () => {
+    const rig = loadListener();
+    const half = [...Array.from({ length: 5 }, () => 0.02), 0, 0, 0, 0, 0];
+
+    rig.playing(true);
+    rig.setSums(withSlices(oneSecond(0.005, 0.5), half));
+    rig.at(4);
+
+    // -17.7 while it plays; -20.7 averaged over the bar.
+    expect(read(rig).lufs).toBe(-19.2);
+  });
+
+  it("reads a bar with no whole window as one window", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(withSlices(oneSecond(0.01, 0.5), [0.02, 0.02]));
+    rig.at(4);
+
+    expect(read(rig).lufs).toBe(-17.7);
   });
 
   it("averages in a bar within 10 LU of the rest", () => {

@@ -10,7 +10,8 @@
 // stats layout: 0 n, 1 LL, 2 RR, 3 LR, 4 peak, 5-7 low (<150 Hz) LL RR LR,
 // 8-14 mid-channel power in sub bass lmid mid pres bril air,
 // 15-20 mid/side power: lo M S, mid M S, hi M S, 21 clipped samples,
-// 22 sample rate, 23 K-weighted power (L + R), for loudness in LUFS.
+// 22 sample rate, 23 how many loudness slices follow, 24 on: K-weighted mean
+// power (L + R) of each 100 ms slice.
 
 // Filter state lives in Data, one row per biquad: a History inside a gen
 // function is shared by every call to it, so it can't hold per-filter state.
@@ -81,6 +82,9 @@ setk(i, co) {
 
 Data co(52, 5);
 Data st(52, 4);
+// The running bar's loudness slices. They are copied to `stats` at a snap, so
+// a late read never sees the next bar's.
+Data kslices(512);
 History inited(0);
 
 Param snap(0);
@@ -88,7 +92,8 @@ Buffer stats("ppal-listener-unbound");
 History lastsnap(0);
 History n(0), ll(0), rr(0), lr(0), pk(0), lll(0), lrr(0), llr(0);
 History e1(0), e2(0), e3(0), e4(0), e5(0), e6(0), e7(0);
-History mlo(0), slo(0), mmid(0), smid(0), mhi(0), shi(0), clip(0), kw(0);
+History mlo(0), slo(0), mmid(0), smid(0), mhi(0), shi(0), clip(0);
+History ks(0), kc(0), si(0);
 
 // gen~ drops a statement whose result goes unused, pokes and all: `z` keeps
 // the coefficient setup alive by feeding `inited`.
@@ -115,6 +120,16 @@ out1 = l;
 out2 = r;
 
 if (snap != lastsnap) {
+	// A slice cut short by the snap counts if half of it was heard.
+	if (kc >= samplerate * 0.05 && si < 512) {
+		poke(kslices, ks / kc, si);
+		si = si + 1;
+	}
+	poke(stats, si, 23);
+	for (i = 0; i < si; i += 1) {
+		poke(stats, peek(kslices, i), 24 + i);
+	}
+	ks = 0; kc = 0; si = 0;
 	poke(stats, n, 0); poke(stats, ll, 1); poke(stats, rr, 2); poke(stats, lr, 3);
 	poke(stats, pk, 4); poke(stats, lll, 5); poke(stats, lrr, 6); poke(stats, llr, 7);
 	poke(stats, e1, 8); poke(stats, e2, 9); poke(stats, e3, 10); poke(stats, e4, 11);
@@ -123,10 +138,9 @@ if (snap != lastsnap) {
 	poke(stats, smid, 18); poke(stats, mhi, 19); poke(stats, shi, 20);
 	poke(stats, clip, 21);
 	poke(stats, samplerate, 22);
-	poke(stats, kw, 23);
 	n = 0; ll = 0; rr = 0; lr = 0; pk = 0; lll = 0; lrr = 0; llr = 0;
 	e1 = 0; e2 = 0; e3 = 0; e4 = 0; e5 = 0; e6 = 0; e7 = 0;
-	mlo = 0; slo = 0; mmid = 0; smid = 0; mhi = 0; shi = 0; clip = 0; kw = 0;
+	mlo = 0; slo = 0; mmid = 0; smid = 0; mhi = 0; shi = 0; clip = 0;
 	lastsnap = snap;
 }
 
@@ -175,4 +189,12 @@ shi = shi + sh * sh;
 
 kl = bq(bq(l, 48, co, st), 49, co, st);
 kr = bq(bq(r, 50, co, st), 51, co, st);
-kw = kw + kl * kl + kr * kr;
+ks = ks + kl * kl + kr * kr;
+kc = kc + 1;
+if (kc >= samplerate * 0.1) {
+	if (si < 512) {
+		poke(kslices, ks / kc, si);
+		si = si + 1;
+	}
+	ks = 0; kc = 0;
+}

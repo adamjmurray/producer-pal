@@ -24,9 +24,9 @@ committed.
 - **gen~** (`listener.genexpr`) passes audio through and adds each sample into
   running sums: power per channel, L/R correlation, the same below 150 Hz, peak,
   clipped samples, mid power in 7 bands (sub 20-60 Hz up to air 6-20 kHz),
-  mid/side power in 3 bands, and K-weighted power (the BS.1770 shelf and
-  high-pass, computed for the sample rate). When its `snap` param changes it
-  copies the sums into a buffer and restarts, in the same sample.
+  mid/side power in 3 bands, and K-weighted power per 100 ms slice (the BS.1770
+  shelf and high-pass, computed for the sample rate). When its `snap` param
+  changes it copies the sums into a buffer and restarts, in the same sample.
 - **v8** (`listener.js`) watches the song time and snaps at the first update
   after each bar line, so each bar gets its own sums. Bars are counted in the
   Set's current time signature, like every other tool's song bars, so a
@@ -70,12 +70,15 @@ brightest track in the Set because its RMS was among the lowest. So a reading
 gives `lufs`, K-weighted loudness, as its only level besides peak. RMS is still
 measured, for crest.
 
-It is gated by bar, not by 400 ms block as BS.1770 has it: a bar under -70 LUFS
-is left out, then any bar 10 LU under the average of the rest. That keeps rests
-from pulling a part's loudness down, with no extra work in gen~, but a part that
-plays for a small share of every bar still reads low. Left and right count
-equally, so a mono track reads 3 dB over its RMS at 1 kHz. With every bar under
-the first gate, it is the loudness of all of them.
+It is gated as BS.1770 has it. gen~ keeps the K-weighted power of each 100 ms
+slice, and a read forms 400 ms windows stepped by a slice over the range's bars,
+leaves out those under -70 LUFS, then those 10 LU under the average of the rest.
+So rests don't pull a part's loudness down. With every window under the first
+gate, it is the loudness of all of them.
+
+A slice cut short by a bar line counts when half of it was heard, and windows
+run across the bars of a range as if they were played in a row. Left and right
+count equally, so a mono track reads 3 dB over its RMS at 1 kHz.
 
 ### Session clips
 

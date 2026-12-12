@@ -18,10 +18,13 @@ const REPLY_CHANNEL = "ppal-plugin-host-res";
 const STATS = 24;
 const PEAK = 4;
 const SAMPLE_RATE = 22;
-const K_POWER = 23;
-// Loudness gates (BS.1770), applied per bar: a bar under the absolute gate, or
-// this far under the average of the rest, is left out, so rests don't pull a
-// part's loudness down.
+// How many 100 ms loudness slices follow the stats; a gating window is four.
+const SLICE_COUNT = 23;
+const MAX_SLICES = 512;
+const WINDOW_SLICES = 4;
+// Loudness gates (BS.1770): a window under the absolute gate, or this far
+// under the average of the rest, is left out, so rests don't pull a part's
+// loudness down.
 const ABSOLUTE_GATE_LUFS = -70;
 const RELATIVE_GATE_LU = 10;
 // The gen~ copies its sums on the next audio block; read after that.
@@ -39,11 +42,12 @@ const BANDS = [
 ];
 
 const host = this.patcher;
-// bar index (0-based) -> [...sums, bar samples, heard at (ms), slot]
+// bar index (0-based) -> [...sums, bar samples, heard at (ms), slot, slices]
 const buckets = new Map();
 const LENGTH = STATS;
 const HEARD_AT = STATS + 1;
 const SLOT = STATS + 2;
+const SLICES = STATS + 3;
 // A bar's slot: the Session clip slot playing on the track, NO_SLOT for none
 // (the Arrangement, or a track with no slots), MIXED when it changed mid-bar.
 const NO_SLOT = -1;
@@ -71,7 +75,7 @@ function bang() {
   if (bufferName != null) return;
 
   bufferName = `ppal-listener-${Math.floor(Math.random() * 1e9)}`;
-  host.newdefault(400, 20, "buffer~", bufferName, 2, 1);
+  host.newdefault(400, 20, "buffer~", bufferName, 20, 1);
   host.getnamed("dsp").message("stats", bufferName);
   buffer = new Buffer(bufferName);
   ownId = String(new LiveAPI("this_device").id);
@@ -180,7 +184,10 @@ function store(bar, heardSlot) {
   // The bar's full length and when it was heard ride along, so a read can
   // tell a partial bar and one heard before the mix changed.
   if (old == null || sums[0] > old[0] * MIN_SHARE) {
-    buckets.set(bar, [...sums, barSamples, Date.now(), heardSlot]);
+    const count = Math.min(sums[SLICE_COUNT], MAX_SLICES);
+    const slices = count > 0 ? [...buffer.peek(1, STATS, count)] : [];
+
+    buckets.set(bar, [...sums, barSamples, Date.now(), heardSlot, slices]);
   }
 }
 
@@ -269,23 +276,31 @@ function read({ from, to, slot: asked }) {
   };
 }
 
-// Gated K-weighted loudness of the bars, in LUFS. With every bar under the
+// K-weighted loudness of the bars in LUFS, gated as BS.1770 has it: 400 ms
+// windows stepped by a slice, leaving out those under the absolute gate and
+// then those far under the average of the rest. With every window under the
 // absolute gate, it is the loudness of them all.
 function loudness(bars) {
-  const lufs = (kept) => {
-    const power = kept.reduce((sum, b) => sum + b[K_POWER], 0);
-    const n = kept.reduce((sum, b) => sum + b[0], 0);
+  const slices = bars.flatMap((b) => b[SLICES]);
+  const mean = (xs) => xs.reduce((sum, x) => sum + x, 0) / (xs.length || 1);
+  const lufs = (powers) => {
+    const power = mean(powers);
 
-    return power > 0 ? -0.691 + 10 * Math.log10(power / n) : -200;
+    return power > 0 ? -0.691 + 10 * Math.log10(power) : -200;
   };
-  const audible = bars.filter((b) => lufs([b]) > ABSOLUTE_GATE_LUFS);
+  const windows = [];
 
-  if (audible.length === 0) return { lufs: Math.round(lufs(bars) * 10) / 10 };
+  for (let i = 0; i + WINDOW_SLICES <= slices.length; i++) {
+    windows.push(mean(slices.slice(i, i + WINDOW_SLICES)));
+  }
 
+  if (windows.length === 0) windows.push(mean(slices));
+
+  const audible = windows.filter((w) => lufs([w]) > ABSOLUTE_GATE_LUFS);
   const floor = lufs(audible) - RELATIVE_GATE_LU;
-  const kept = audible.filter((b) => lufs([b]) > floor);
+  const kept = audible.filter((w) => lufs([w]) > floor);
 
-  return { lufs: Math.round(lufs(kept) * 10) / 10 };
+  return { lufs: Math.round(lufs(kept.length > 0 ? kept : windows) * 10) / 10 };
 }
 
 // The last run of consecutive bars: one launch's worth of a clip.
