@@ -68,9 +68,11 @@ export async function createAgentCliSession(
   const instructionsFile = join(sessionDir, "instructions.md");
 
   let mcpClient: Awaited<ReturnType<typeof connectMcp>>["client"];
+  let preparedArgs: string[];
 
   try {
     await writeFile(instructionsFile, instructions, "utf8");
+    preparedArgs = (await transport.prepareArgs?.(transport, sessionDir)) ?? [];
     ({ client: mcpClient } = await connectMcp(mcpUrl));
   } catch (error) {
     await rm(sessionDir, { recursive: true, force: true });
@@ -95,6 +97,7 @@ export async function createAgentCliSession(
         instructionsFile,
         mcpUrl,
         model,
+        preparedArgs,
         ...(effort != null ? { effort } : {}),
         ...(sessionId != null ? { resumeSessionId: sessionId } : {}),
       });

@@ -270,6 +270,12 @@ On Codex the plugin part takes its own flag, `--disable apps`.
 `--ignore-user-config` does not reach the installed apps, and they come back as
 MCP tools — a second Producer Pal among them, competing with the eval's server.
 
+Codex also turns on tools per model from its model catalog: asking the user,
+sleeping, and sub-agents. No flag turns them off, and in an eval nobody answers
+the ask, so a model that sleeps waiting for an answer runs the turn into its
+timeout. Each session copies the catalog (`codex debug models`) with those tools
+off and loads the copy with `model_catalog_json`.
+
 **A big tool result fails the run on `claude-code`.** Past a size limit the
 claude CLI saves a tool result to a file and hands the model a 2KB preview
 instead. The model is what gets the preview, so the run would grade a model that

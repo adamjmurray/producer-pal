@@ -25,6 +25,7 @@ import {
 } from "../agent-cli/agent-cli-transport.ts";
 import { errorPayloadMessage } from "#src/shared/error-message.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
+import { codexModelCatalogArgs } from "./codex-model-catalog.ts";
 import { codexTruncatedConnectError } from "./codex-rollout.ts";
 
 /** Room for the connect result (about 18,000 tokens today) to grow. */
@@ -54,6 +55,7 @@ export const CODEX_CLI_TRANSPORT: AgentCliTransport = {
   parseStream: parseCodexStream,
   countSteps: countCodexSteps,
   checkTurn: codexTruncatedConnectError,
+  prepareArgs: codexModelCatalogArgs,
 };
 
 /**
@@ -194,6 +196,8 @@ function buildRestrictedArgs(input: AgentCliArgsInput): string[] {
     ...(input.effort != null
       ? ["-c", `model_reasoning_effort=${JSON.stringify(input.effort)}`]
       : []),
+    // The model catalog that turns off Codex's ask, sleep and sub-agent tools.
+    ...(input.preparedArgs ?? []),
   ];
 }
 

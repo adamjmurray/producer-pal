@@ -88,6 +88,23 @@ describe("codexTurnArgs", () => {
     },
   );
 
+  it.each(["", "thread-123"])(
+    "passes the prepared model catalog on initial and resumed turns (%s)",
+    (resumeSessionId) => {
+      const catalog = ["-c", 'model_catalog_json="/tmp/s/model-catalog.json"'];
+      const args = codexTurnArgs({
+        ...input,
+        preparedArgs: catalog,
+        ...(resumeSessionId !== "" ? { resumeSessionId } : {}),
+      });
+      const i = args.indexOf(catalog[1]!);
+
+      expect(args[i - 1]).toBe("-c");
+      // Before the positionals, where Codex still reads options.
+      expect(i).toBeLessThan(args.length - (resumeSessionId === "" ? 1 : 2));
+    },
+  );
+
   it("pins resumed turns to every restriction through config", () => {
     const args = codexTurnArgs({ ...input, resumeSessionId: "thread-123" });
 
@@ -113,6 +130,18 @@ describe("codexJudgeArgs", () => {
     expectRestrictions(args);
     expect(args.join(" ")).not.toContain("mcp_servers");
     expect(args.join(" ")).not.toContain("reasoning_effort");
+  });
+
+  it("passes the prepared model catalog", () => {
+    const args = codexJudgeArgs({
+      instructions: "You are a judge.",
+      instructionsFile: "/tmp/judge.md",
+      model: "luna",
+      preparedArgs: ["-c", 'model_catalog_json="/tmp/j/model-catalog.json"'],
+    });
+
+    expect(args).toContain('model_catalog_json="/tmp/j/model-catalog.json"');
+    expect(args.at(-1)).toBe("-");
   });
 
   it("passes the judge's reasoning effort", () => {

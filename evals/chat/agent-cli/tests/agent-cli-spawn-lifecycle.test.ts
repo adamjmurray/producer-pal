@@ -17,7 +17,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CODEX_CLI_TRANSPORT } from "../../codex/codex-cli-protocol.ts";
 import { toJsonl } from "./agent-cli-test-helpers.ts";
 
-const spawnMock = vi.fn();
+// Hoisted: the Codex transport imports node:child_process too, before this
+// file's own top-level code runs.
+const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
 
 vi.mock(import("node:child_process"), () => ({ spawn: spawnMock }));
 

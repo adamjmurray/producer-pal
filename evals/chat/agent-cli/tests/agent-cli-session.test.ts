@@ -79,6 +79,8 @@ interface TransportCase {
   finishReason?: string;
   /** How a `high` thinking level shows up on this CLI's argv. */
   highEffortArgs: string;
+  /** What the transport's `prepareArgs` adds to every call, if anything. */
+  preparedArg?: RegExp;
 }
 
 const CASES: TransportCase[] = [
@@ -89,6 +91,7 @@ const CASES: TransportCase[] = [
     // No duration reported, so the rate is 4 tokens over the stubbed wall clock.
     outputTokensPerSecond: 4,
     highEffortArgs: '-c model_reasoning_effort="high"',
+    preparedArg: /^model_catalog_json=".*model-catalog\.json"$/,
   },
   {
     transport: CLAUDE_CODE_TRANSPORT,
@@ -110,6 +113,7 @@ describe.each(CASES)(
     outputTokensPerSecond,
     finishReason,
     highEffortArgs,
+    preparedArg,
   }) => {
     let fixture: Awaited<ReturnType<typeof makeFixtureDir>>;
     let nowSpy: MockInstance<() => number>;
@@ -186,6 +190,23 @@ describe.each(CASES)(
 
       for (const { argv } of invocations) {
         expect(argv.join(" ")).toContain(highEffortArgs);
+      }
+    });
+
+    it("adds the transport's prepared args to every turn", async () => {
+      const session = await openSession();
+
+      try {
+        await session.sendMessage("Connect to Ableton Live", 1);
+        await session.sendMessage("Make a kick pattern", 2);
+      } finally {
+        await session.close();
+      }
+
+      for (const { argv } of readInvocations(fixture.recordFile)) {
+        const prepared = argv.filter((arg) => preparedArg?.test(arg) === true);
+
+        expect(prepared).toHaveLength(preparedArg == null ? 0 : 1);
       }
     });
 

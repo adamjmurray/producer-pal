@@ -41,6 +41,8 @@ export interface AgentCliArgsInput {
   /** The CLI's own reasoning-effort value (see `agentCliEffort`); absent keeps
    *  the CLI's default. */
   effort?: string;
+  /** What the transport's `prepareArgs` returned for this working directory. */
+  preparedArgs?: string[];
 }
 
 /** Inputs for one turn of an MCP-connected session. */
@@ -110,6 +112,14 @@ export interface AgentCliTransport {
    * that fails the turn, or undefined.
    */
   checkTurn?: (sessionId: string) => Promise<string | undefined>;
+  /**
+   * Set up a session's or judge call's working directory before its first
+   * call. Returns arguments every call from it adds.
+   */
+  prepareArgs?: (
+    transport: AgentCliTransport,
+    workingDir: string,
+  ) => Promise<string[]>;
 }
 
 /**
