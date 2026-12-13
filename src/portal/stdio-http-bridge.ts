@@ -43,6 +43,7 @@ interface CallToolRequest {
   params: {
     name: string;
     arguments?: Record<string, unknown>;
+    _meta?: Record<string, unknown>;
   };
 }
 
@@ -205,9 +206,14 @@ export class StdioHttpBridge {
     deadline?: number,
   ) {
     const timeout = this._timeLeft(deadline) ?? CLIENT_TOOL_TIMEOUT_MS;
+    // The caller's _meta goes along (it tells the device a call came from
+    // Codex's code mode), minus a progress token the device can't answer.
+    const { progressToken: _progressToken, ...meta } =
+      request.params._meta ?? {};
     const toolRequest = {
       name: request.params.name,
       arguments: request.params.arguments ?? {},
+      ...(Object.keys(meta).length > 0 ? { _meta: meta } : {}),
     };
 
     return await this.inFlight.run(client, (signal) =>

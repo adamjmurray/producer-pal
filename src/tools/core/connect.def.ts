@@ -14,6 +14,12 @@ export const toolDefConnect = defineTool("ppal-connect", {
     readOnlyHint: true,
     destructiveHint: false,
   },
+  _meta: {
+    // Claude Code swaps a result over its size limit for a file path the
+    // model never reads, so the Skills would never reach it. This raises the
+    // limit for this tool.
+    "anthropic/maxResultSizeChars": 500_000,
+  },
   inputSchema: {
     versionCheck: z
       .boolean()

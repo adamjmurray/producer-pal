@@ -28,6 +28,7 @@ import { withUpToDate } from "./up-to-date-inject.ts";
 export interface ConnectEnrichmentConfig {
   notation: Notation;
   smallModelMode: boolean;
+
   /** This Live Set's context blob, held by the Max device (config, not fs). */
   projectContext: string;
   /**
@@ -38,6 +39,9 @@ export interface ConnectEnrichmentConfig {
   tools?: readonly string[];
   /** The portal's version when the request came through one. */
   portalVersion?: string;
+
+  /** A tool call from Codex's code mode. See codex-code-mode.ts. */
+  codexCodeMode?: boolean;
 }
 
 /**
@@ -113,6 +117,7 @@ export function enrichConnect(
       smallModelMode: getConfig().smallModelMode,
       projectContext: getConfig().projectContext,
       tools: getConfig().tools,
+      codexCodeMode: getConfig().codexCodeMode === true,
     }),
   );
   const versionCheck = withUpToDate(

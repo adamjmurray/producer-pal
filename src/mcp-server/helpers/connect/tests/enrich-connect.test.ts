@@ -17,6 +17,7 @@ import { type RemoteScriptPing } from "#src/mcp-server/rpc/remote-script/remote-
 import { currentRemoteScriptStatus } from "#src/mcp-server/rpc/remote-script/tests/remote-script-test-helpers.ts";
 import { type RemoteScriptStatus } from "#src/mcp-server/rpc/remote-script/remote-script-status.ts";
 import { VERSION } from "#src/shared/config.ts";
+import { CODEX_CODE_MODE_NEXT_STEP } from "#src/mcp-server/helpers/connect/codex-code-mode.ts";
 import { type DeviceInstallStatus } from "#src/shared/max/device-install-status.ts";
 import { UP_TO_DATE_NEW_CHAT } from "#src/shared/version-check.ts";
 import { DEFAULT_NOTATION } from "#src/shared/notation.ts";
@@ -132,6 +133,26 @@ describe("enrichConnect", () => {
     expect(blocks[1]).toContain("portalVersion: 1.0.0");
     expect(blocks[3]).toContain("Producer Pal Skills");
     expect(blocks.at(-1)).toContain("Report the connection status");
+  });
+
+  it("ends a Codex code-mode connect by asking the user for the Codex fix", async () => {
+    const blocks = await enrichedBlocks({ codexCodeMode: true });
+
+    expect(blocks.at(-1)).toContain(CODEX_CODE_MODE_NEXT_STEP);
+    expect(blocks.at(-1)).toContain('omit_tools_from = ["code_mode"]');
+    expect(blocks.at(-1)).toContain("output_token_limit = 50000");
+    const plain = await enrichedBlocks();
+
+    expect(plain.at(-1)).not.toContain("code mode");
+  });
+
+  it("leaves the Codex fix out of a version check", async () => {
+    const blocks = await enrichedBlocks(
+      { codexCodeMode: true },
+      { versionCheck: true },
+    );
+
+    expect(blocks.some((block) => block.includes("code mode"))).toBe(false);
   });
 
   it("puts the remote script line after the portal line and before the skills", async () => {

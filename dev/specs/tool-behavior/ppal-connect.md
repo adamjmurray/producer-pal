@@ -64,6 +64,26 @@ notice uses). It reads the device copy only when a companion device is behind. A
 development device has no copy to compare, and gets the line. Small-model mode,
 which doesn't manage installs, never gets it.
 
+### The Codex next step
+
+Codex calls tools from a script cell in its code mode, and cuts that cell's
+output to about 10,000 tokens, keeping the start and end. The connect result is
+longer, so most of the Skills are lost. For such a call the next step tells the
+model to report the connection, then tell the user Codex cut the result and how
+to fix it: add `omit_tools_from = ["code_mode"]` and a higher
+`output_token_limit` for `ppal-connect` to `~/.codex/config.toml`, then restart
+Codex and start a new chat, with a link to the troubleshooting guide. It
+replaces the new-user line: the chat has to start over anyway. It is part of the
+next step because the model ignored the same text as a separate block.
+
+A call counts as code mode when its `_meta` has `x-codex-turn-metadata` and a
+`callId` starting with `exec-`. The server is stateless, so it reads the
+`tools/call` request, not `clientInfo`. The portal forwards the caller's `_meta`
+(minus any progress token) for this. Both markers are undocumented Codex
+details: if they change, the request for the fix stops. Codex calling directly
+but without the higher limit is still cut and gets no request: the server can't
+see the limit.
+
 ## Version check (`versionCheck: true`)
 
 For re-checking after an install, update or Live restart, in a chat that already

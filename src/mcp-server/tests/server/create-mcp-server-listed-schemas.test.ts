@@ -41,6 +41,18 @@ describe("tools/list schemas", () => {
     },
   );
 
+  it("raises Claude Code's result-size limit on ppal-connect", async () => {
+    // Over the default, Claude Code hands the model a file path instead of the
+    // Skills.
+    const { client } = await connectMcpClient();
+    const { tools } = await client.listTools();
+    const connect = tools.find((tool) => tool.name === "ppal-connect");
+
+    expect(connect?._meta).toStrictEqual({
+      "anthropic/maxResultSizeChars": 500_000,
+    });
+  });
+
   it("still lets an unknown argument reach the handler", async () => {
     const { client } = await connectMcpClient();
     const result = (await client.callTool({

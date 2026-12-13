@@ -23,6 +23,7 @@ import {
   type Notation,
 } from "#src/shared/notation.ts";
 import { withLiveApiTool } from "#src/shared/tool-groups.ts";
+import { isCodexCodeModeCall } from "../connect/codex-code-mode.ts";
 
 /** The device globals a request falls back to for any header it omits. */
 export interface RequestProfileDefaults {
@@ -42,6 +43,8 @@ export interface RequestProfile {
   compactOutput: boolean | undefined;
   /** The portal's version when the request came through one, else undefined. */
   portalVersion: string | undefined;
+  /** A tool call from Codex's code mode, which cuts the connect result. */
+  codexCodeMode: boolean;
 }
 
 /**
@@ -93,5 +96,6 @@ export function resolveRequestProfile(
     liveApiEnabled,
     compactOutput: resolveCompactOutput(req.get(FORMAT_HEADER)),
     portalVersion: resolvePortalVersion(req.get(PORTAL_VERSION_HEADER)),
+    codexCodeMode: isCodexCodeModeCall(req.body),
   };
 }

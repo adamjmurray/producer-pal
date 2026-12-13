@@ -13,6 +13,7 @@ import {
   fakeInnerCall,
   useTempConfigDir,
 } from "#src/mcp-server/tests/config-dir-test-helpers.ts";
+import { CODEX_CODE_MODE_NEXT_STEP } from "../codex-code-mode.ts";
 import { withNextStep, type NextStepConfig } from "../next-step-inject.ts";
 
 const getDir = useTempConfigDir();
@@ -163,6 +164,13 @@ describe("withNextStep", () => {
 
     // The connect result only states the fact; the Skill holds the procedure.
     // Both must key on the same phrase or the Skill never fires.
+    it("asks a Codex code-mode caller for the Codex fix instead of onboarding", async () => {
+      const block = await nextStep({ codexCodeMode: true });
+
+      expect(block).toContain(CODEX_CODE_MODE_NEXT_STEP);
+      expect(block).not.toContain(MARKER);
+    });
+
     it("keys the context Skill's New user paragraph on the same marker", () => {
       const paragraph = contextStandard
         .split("\n\n")

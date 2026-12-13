@@ -107,6 +107,21 @@ describe("resolveRequestProfile — portal version", () => {
     expect(profile.portalVersion).toBe("2.5.0");
   });
 
+  it("flags a tool call from Codex's code mode, off the request body", () => {
+    const req = mockReq({}) as Request & { body: unknown };
+
+    req.body = {
+      params: {
+        _meta: { "x-codex-turn-metadata": {}, callId: "exec-1" },
+      },
+    };
+
+    expect(resolveRequestProfile(req, defaults()).codexCodeMode).toBe(true);
+    expect(resolveRequestProfile(mockReq({}), defaults()).codexCodeMode).toBe(
+      false,
+    );
+  });
+
   it("has none when the header is absent", () => {
     expect(
       resolveRequestProfile(mockReq({}), defaults()).portalVersion,

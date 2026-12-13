@@ -37,6 +37,8 @@ export interface ToolOptions {
   // overrides. See modal-config.ts.
   description: ModalDescription;
   annotations?: ToolAnnotations;
+  // Published as the tool's MCP `_meta`, for client-specific hints.
+  _meta?: Record<string, unknown>;
   // True: small-model mode leaves the tool out entirely (see isOfferedInMode).
   omitInSmallModel?: boolean;
   // For a tool that isn't read-only: whether a call with these args can change
