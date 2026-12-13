@@ -6,23 +6,16 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fourCC } from "../../library-filters.ts";
 import { browserNamedPackPath } from "../../query/pack-folder-names.ts";
+import { FLDR } from "../fixtures/library-fixture.ts";
+import { openFixtureDb } from "../fixtures/open-fixture-db.ts";
 
-const { findLiveFilesDbPath } = vi.hoisted(() => ({
-  findLiveFilesDbPath: vi.fn<() => Promise<string | null>>(),
-}));
+vi.mock(import("../../live-db-path.ts"));
 
-vi.mock(import("../../live-db-path.ts"), () => ({
-  findLiveFilesDbPath,
-  findLivePluginsDbPath: vi.fn(),
-  liveDatabaseDir: vi.fn(),
-  setRunningLiveMajor: vi.fn(),
-}));
-
-const FLDR = fourCC("fldr");
+const { findLiveFilesDbPath } = vi.mocked(
+  await import("../../live-db-path.ts"),
+);
 
 const PACKS = "/Users/me/Music/Ableton/Factory Packs";
 const ANGELICALS = `${PACKS}/AAS Angelicals-1/Pad/String Machine.adg`;
@@ -40,7 +33,7 @@ let dbPath: string;
  */
 function writeDb(withPlaceNames: boolean): string {
   const path = join(dir, withPlaceNames ? "named.db" : "unnamed.db");
-  const db = new DatabaseSync(path);
+  const db = openFixtureDb(path);
 
   db.exec(`
     CREATE TABLE files (file_id INTEGER PRIMARY KEY, parent_id INTEGER,
@@ -145,7 +138,7 @@ describe("browserNamedPackPath", () => {
   });
 
   it("leaves a pack whose folder can't be traced to the root", async () => {
-    const db = new DatabaseSync(dbPath);
+    const db = openFixtureDb(dbPath);
 
     // Parent 99 isn't in the table, so the folder resolves to just "/Lost-1".
     db.prepare("INSERT INTO files VALUES (?, ?, ?, ?)").run(

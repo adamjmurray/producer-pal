@@ -13,9 +13,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findUserLibraryPath } from "../../query/user-library-path.ts";
+import { openFixtureDb } from "../fixtures/open-fixture-db.ts";
 
 const { findLiveFilesDbPath, home } = vi.hoisted(() => ({
   findLiveFilesDbPath: vi.fn<() => Promise<string | null>>(),
@@ -66,7 +66,7 @@ function folder(path: string): string {
  */
 function writeDb(target: string, places: [number, number][]): string {
   const dbPath = join(scratchDir, "Live-files-12300.db");
-  const db = new DatabaseSync(dbPath);
+  const db = openFixtureDb(dbPath);
 
   db.exec(`
     CREATE TABLE files (file_id INTEGER PRIMARY KEY, parent_id INTEGER, name TEXT);

@@ -6,13 +6,13 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { listBrowserPlugins } from "../../../../rpc/remote-script/browser/browser-plugins.ts";
 import {
   findLiveFilesDbPath,
   findLivePluginsDbPath,
 } from "../../../live-db-path.ts";
+import { openFixtureDb } from "../../fixtures/open-fixture-db.ts";
 
 // [name, vendor, enabled, dev_identifier, module path, folder on (default 1)]
 export type PluginSeed = [
@@ -39,7 +39,7 @@ export function buildPluginDb(
   withModules: boolean,
 ): string {
   const dbPath = join(dir, withModules ? "Live-plugins-1.db" : "Live-old.db");
-  const db = new DatabaseSync(dbPath);
+  const db = openFixtureDb(dbPath);
 
   db.exec(
     `CREATE TABLE plugins (name TEXT, vendor TEXT, enabled INTEGER,

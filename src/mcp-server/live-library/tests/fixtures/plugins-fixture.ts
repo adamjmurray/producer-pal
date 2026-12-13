@@ -21,7 +21,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { type DatabaseSync } from "node:sqlite";
+import { openFixtureDb } from "./open-fixture-db.ts";
 
 export interface PluginsFixture {
   dir: string;
@@ -121,7 +122,7 @@ export function createPluginsDbFixture(
 ): PluginsFixture {
   const dir = mkdtempSync(join(tmpdir(), "ppal-plugins-fixture-"));
   const dbPath = join(dir, "Live-plugins-12300.db");
-  const db = new DatabaseSync(dbPath);
+  const db = openFixtureDb(dbPath);
 
   db.exec(createPluginsTableSql(schema));
   insertPlugins(db, schema, plugins);
@@ -146,7 +147,7 @@ export function createFilesDbWithPluginsFixture(
 ): PluginsFixture {
   const dir = mkdtempSync(join(tmpdir(), "ppal-files-plugins-fixture-"));
   const dbPath = join(dir, "Live-files-11000.db");
-  const db = new DatabaseSync(dbPath);
+  const db = openFixtureDb(dbPath);
 
   // A token `files` table so it looks like a real files DB, plus the plugins
   // table inline (v1 shape — older Live predates the v2 ARA columns).
@@ -171,7 +172,7 @@ export function createFilesDbWithPluginsFixture(
 export function createFilesDbWithoutPluginsFixture(): PluginsFixture {
   const dir = mkdtempSync(join(tmpdir(), "ppal-files-noplugins-fixture-"));
   const dbPath = join(dir, "Live-files-12300.db");
-  const db = new DatabaseSync(dbPath);
+  const db = openFixtureDb(dbPath);
 
   db.exec("CREATE TABLE files (file_id INTEGER PRIMARY KEY, name TEXT);");
   db.close();

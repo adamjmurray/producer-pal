@@ -6,9 +6,9 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { encodePathForSqliteUri, openLiveDb } from "../live-db.ts";
+import { openFixtureDb } from "./fixtures/open-fixture-db.ts";
 
 let scratchDir: string;
 let dbPath: string;
@@ -19,7 +19,7 @@ let dbPath: string;
  * @param path - Filesystem path for the new DB file
  */
 function createFixtureDb(path: string): void {
-  const writable = new DatabaseSync(path);
+  const writable = openFixtureDb(path);
 
   writable.exec("CREATE TABLE files (file_id INTEGER PRIMARY KEY, name TEXT)");
   writable.prepare("INSERT INTO files VALUES (?, ?)").run(1, "kick.wav");

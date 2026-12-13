@@ -6,7 +6,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
 import { fourCC } from "../../../library-filters.ts";
 import { librarySearch } from "../../../query/library-search.ts";
@@ -14,6 +13,7 @@ import {
   createLibraryFixture,
   setupLibraryFixtureLifecycle,
 } from "../../fixtures/library-fixture.ts";
+import { openFixtureDb } from "../../fixtures/open-fixture-db.ts";
 
 vi.mock(import("../../../live-db-path.ts"), () => ({
   findLiveFilesDbPath: vi.fn(),
@@ -239,7 +239,7 @@ describe("librarySearch", () => {
 
     it("reads \\, as a comma inside a tag name", async () => {
       const fixture = createLibraryFixture();
-      const db = new DatabaseSync(fixture.dbPath);
+      const db = openFixtureDb(fixture.dbPath);
 
       try {
         db.prepare(
@@ -775,7 +775,7 @@ function createDbWithTruncatedPath(): {
 } {
   const dir = mkdtempSync(join(tmpdir(), "ppal-lib-truncated-"));
   const dbPath = join(dir, "Live-files-12300.db");
-  const db = new DatabaseSync(dbPath);
+  const db = openFixtureDb(dbPath);
 
   db.exec(`
     CREATE TABLE files (
@@ -833,7 +833,7 @@ function createDbMissingSubtypeColumn(): {
 } {
   const dir = mkdtempSync(join(tmpdir(), "ppal-lib-nosubtype-"));
   const dbPath = join(dir, "Live-files-11000.db");
-  const db = new DatabaseSync(dbPath);
+  const db = openFixtureDb(dbPath);
 
   // `files` deliberately omits `subtype`; `places` is needed for the LEFT JOIN.
   db.exec(`
