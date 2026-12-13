@@ -145,7 +145,7 @@ export function readOneTrack(
       notation: context.notation,
       sessionClipCount: args.sessionClipCount,
     }),
-    ...readTrackAudio(track, args, category),
+    ...readTrackAudio(track, args, category, context.playbackAvailable ?? true),
   };
 }
 

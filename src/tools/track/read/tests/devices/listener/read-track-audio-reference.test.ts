@@ -400,7 +400,7 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
 
     expect(compare()).toStrictEqual([
-      "No listener on reference t3: ask the user before adding one there. Then ask the user to play the reference.",
+      "No listener on reference t3: ask the user before adding one there. Then play the reference (ppal-playback play-arrangement with endTime; Session clips: ask the user).",
     ]);
   });
 
@@ -421,7 +421,7 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
 
     expect(compare()).toStrictEqual([
-      "Reference bars 1-4: nothing measured. Ask the user to play them, then read again.",
+      "Reference bars 1-4: nothing measured. Play them (ppal-playback play-arrangement with endTime; Session clips: ask the user), then read again.",
     ]);
   });
 
@@ -435,7 +435,8 @@ describe("readOneTrack include audio with audioReference", () => {
   describe("a reference the mix hears", () => {
     const UNMUTED =
       "Reference t3 isn't muted, so this track hears it too: mute it.";
-    const REPLAY = "Then ask the user to play the reference.";
+    const REPLAY =
+      "Then play the reference (ppal-playback play-arrangement with endTime; Session clips: ask the user).";
 
     it("asks to mute it when the main track hears it", () => {
       setupListenerTracks([

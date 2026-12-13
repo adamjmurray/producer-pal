@@ -275,16 +275,30 @@ function slotsHeard(
 }
 
 /**
+ * How bars get played for a listener: by the caller when it has ppal-playback,
+ * which stops at the end of a section by itself.
+ * @param canPlay - Whether the caller can use ppal-playback
+ * @param what - The bars, as the object of "play"
+ * @returns e.g. "ask the user to play them"
+ */
+export function playBars(canPlay: boolean, what = "them"): string {
+  return canPlay
+    ? `play ${what} (ppal-playback play-arrangement with endTime; Session clips: ask the user)`
+    : `ask the user to play ${what}`;
+}
+
+/**
  * What to do about a range with nothing measured. Models asked for a Session
  * clip's own bars, so when other bars were measured, point at those.
  * @param reading - A reading with no metrics
+ * @param canPlay - Whether the caller can use ppal-playback
  * @returns e.g. "bars 1-2: nothing measured (measured: 12-16). Bars count…"
  */
-export function unheard(reading: ListenerReading): string {
-  return `${barsHeard(reading)}. ${unheardNext(reading)}`;
+export function unheard(reading: ListenerReading, canPlay: boolean): string {
+  return `${barsHeard(reading)}. ${unheardNext(reading, canPlay)}`;
 }
 
-function unheardNext(reading: ListenerReading): string {
+function unheardNext(reading: ListenerReading, canPlay: boolean): string {
   const first = reading.slots?.[0];
 
   if (reading.slot != null) {
@@ -296,8 +310,16 @@ function unheardNext(reading: ListenerReading): string {
   }
 
   return reading.allBars === ""
-    ? "Ask the user to play them, then read again."
+    ? `${sentence(playBars(canPlay))}, then read again.`
     : `Bars count song time, which runs on while Session clips loop, so read audioRange "${latestRange(reading.allBars)}" now.`;
+}
+
+/**
+ * @param text - A phrase
+ * @returns It with a capital first letter
+ */
+export function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // The last run of measured bars in "1-4, 9-12": the freshest audio.

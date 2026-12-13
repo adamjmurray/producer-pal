@@ -17,6 +17,8 @@ import {
   type ListenerReading,
   parseAudioTarget,
   parseBarRange,
+  playBars,
+  sentence,
   type SideMid,
 } from "./listener-reading.ts";
 import { notInMix } from "./not-in-mix.ts";
@@ -29,16 +31,17 @@ const CLEAN_UP =
 
 // It measures what reaches it, so it goes last in the chain.
 const ADD_LISTENER =
-  'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+". Then ask them to play the bars to measure.';
+  'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+".';
 
 const NOT_LAST =
   "This listener isn't last in the chain, so it doesn't hear the devices after it: move it to the end (ppal-update-device toPath).";
 
-const REPLAY =
-  "Bars heard before your last change don't include it: ask the user to play them again, then read.";
+const REPLAY = "Bars heard before your last change don't include it";
 
 const NOTHING_MEASURED =
-  "Listener has measured nothing yet. Ask the user to play the bars to measure (it records whenever the transport runs), then read again.";
+  "Listener has measured nothing yet: it records whenever the transport runs.";
+
+const TO_MEASURE = "the bars to measure";
 
 /**
  * The `audio` field of a track read: measurements from the PPal Listener on
@@ -46,24 +49,27 @@ const NOTHING_MEASURED =
  * @param track - The track read
  * @param args - The read's params
  * @param category - "regular", "return" or "master"
+ * @param canPlay - Whether the caller can use ppal-playback, to play bars itself
  * @returns `{ audio }`, or nothing when the call didn't ask
  */
 export function readTrackAudio(
   track: LiveAPI,
   args: ReadTrackArgs,
   category: string,
+  canPlay: boolean,
 ): { audio?: string } {
   if (args.include?.includes("audio") !== true || !track.exists()) {
     return {};
   }
 
-  return { audio: audioReport(track, args, category) };
+  return { audio: audioReport(track, args, category, canPlay) };
 }
 
 function audioReport(
   track: LiveAPI,
   args: ReadTrackArgs,
   category: string,
+  canPlay: boolean,
 ): string {
   const bad = badRange(args);
 
@@ -78,12 +84,12 @@ function audioReport(
   );
 
   if (listener == null) {
-    return ADD_LISTENER;
+    return `${ADD_LISTENER} Then ${playBars(canPlay, TO_MEASURE)}.`;
   }
 
   const lines = [
     notInMix(track, category),
-    measuredReport(track, listener, args),
+    measuredReport(track, listener, args, canPlay),
     devices.at(-1)?.id === listener.id ? undefined : NOT_LAST,
     CLEAN_UP,
   ];
@@ -95,15 +101,16 @@ function measuredReport(
   track: LiveAPI,
   listener: { id: string; reading: ListenerReading },
   args: ReadTrackArgs,
+  canPlay: boolean,
 ): string {
   const mine = listener.reading;
 
   if (mine.allBars === "") {
-    return NOTHING_MEASURED;
+    return `${NOTHING_MEASURED} ${sentence(playBars(canPlay, TO_MEASURE))}, then read again.`;
   }
 
   if (mine.metrics == null) {
-    return unheard(mine);
+    return unheard(mine, canPlay);
   }
 
   const compareRange = parseAudioTarget(args.audioCompare);
@@ -124,9 +131,9 @@ function measuredReport(
       `${span(mine)} → ${span(other)} (each change shown as first value → second value): ${diff(mine.metrics, other.metrics)}`,
     );
   } else if (other != null) {
-    lines.push(unheard(other));
+    lines.push(unheard(other, canPlay));
   } else if (heardBefore(mine)) {
-    lines.push(REPLAY);
+    lines.push(`${REPLAY}: ${playBars(canPlay, "them again")}, then read.`);
   }
 
   if (args.audioReference != null) {
@@ -135,8 +142,8 @@ function measuredReport(
         track.id,
         mine.metrics,
         mine.range,
-        args.audioReference,
-        args.audioReferenceRange,
+        { path: args.audioReference, range: args.audioReferenceRange },
+        canPlay,
       ),
     );
   }

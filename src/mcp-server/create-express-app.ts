@@ -15,7 +15,11 @@ import {
   type Notation,
 } from "#src/shared/notation.ts";
 import { type ProducerPalConfig, VERSION } from "#src/shared/config.ts";
-import { manageToolOffered, withLiveApiTool } from "#src/shared/tool-groups.ts";
+import {
+  manageToolOffered,
+  playbackToolOffered,
+  withLiveApiTool,
+} from "#src/shared/tool-groups.ts";
 import { toolDefLiveApi } from "#src/tools/advanced/live-api.def.ts";
 import { TOOL_NAMES, createMcpServer } from "./create-mcp-server.ts";
 import { type WrappedCallLiveApi } from "./helpers/connect/connect-append.ts";
@@ -205,6 +209,7 @@ function buildEnrichedCall(
       const overrides: RequestOverrides = {
         notation: getNotation(),
         manageAvailable: manageToolOffered(getSmallModelMode(), getTools()),
+        playbackAvailable: playbackToolOffered(getTools()),
       };
       const compactOutput = getCompactOutput();
 

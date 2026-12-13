@@ -78,8 +78,45 @@ describe("readOneTrack include audio", () => {
     setupListenerTracks([{ path: T0, id: "t0", otherMaxEffect: true }]);
 
     expect(audioOf()).toBe(
-      'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+". Then ask them to play the bars to measure.',
+      'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+". Then play the bars to measure (ppal-playback play-arrangement with endTime; Session clips: ask the user).',
     );
+  });
+
+  describe("for a caller without ppal-playback", () => {
+    // It can't play the bars itself, so every hint sends it to the user.
+    const audio = (): unknown =>
+      readOneTrack(
+        { trackIndex: 0, include: ["audio"], audioRange: "9" },
+        { playbackAvailable: false },
+      ).audio;
+
+    it("asks the user to play, with no listener", () => {
+      setupListenerTracks([{ path: T0, id: "t0", otherMaxEffect: true }]);
+
+      expect(audio()).toMatch(
+        /path="<track path>\/d\+"\. Then ask the user to play the bars to measure\.$/,
+      );
+    });
+
+    it("asks the user to play, with nothing measured", () => {
+      setupListenerTracks([
+        {
+          path: T0,
+          id: "t0",
+          listener: () => ({
+            success: true,
+            listener: true,
+            range: [9, 9],
+            measuredBars: "",
+            allBars: "",
+          }),
+        },
+      ]);
+
+      expect(audio()).toMatch(
+        /^Listener has measured nothing yet: it records whenever the transport runs\. Ask the user to play the bars to measure, then read again\.$/m,
+      );
+    });
   });
 
   it("says to play the track when the listener has measured nothing", () => {
@@ -98,7 +135,7 @@ describe("readOneTrack include audio", () => {
     ]);
 
     expect(audioOf()).toMatch(
-      /^Listener has measured nothing yet\. Ask the user to play/,
+      /^Listener has measured nothing yet: it records whenever the transport runs\. Play the bars to measure \(ppal-playback play-arrangement with endTime/,
     );
   });
 
@@ -334,7 +371,7 @@ describe("readOneTrack include audio", () => {
 
     expect(String(audioOf({ audioCompare: "9" })).split("\n")).toStrictEqual([
       LINE,
-      "bar 9: nothing measured. Ask the user to play them, then read again.",
+      "bar 9: nothing measured. Play them (ppal-playback play-arrangement with endTime; Session clips: ask the user), then read again.",
       CLEAN_UP,
     ]);
   });

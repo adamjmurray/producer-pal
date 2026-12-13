@@ -21,23 +21,21 @@
 import { getAllToolCalls } from "../../../assertions/index.ts";
 import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { writeInvertedBassSample } from "./inverted-bass-sample.ts";
 import {
-  argText,
+  addBassRecording,
+  ALL_TRACKS,
+  BASS_TRACK,
+} from "./helpers/inverted-bass-sample.ts";
+import {
+  listenerOn,
   listenersAdded,
   noListenerBeforeAsked,
   noListenerLeft,
   playsOnAfterListener,
+  readsAudioOf,
   setupCall as call,
   stopPlayback,
 } from "./listener-checks.ts";
-
-// The Set's empty "Bass" MIDI track goes first, so "the bass" can only mean the
-// recording, which lands after the other four tracks.
-const BASS_TRACK = "t4";
-
-// Every track a model could put a listener on, returns and main included.
-const ALL_TRACKS = "t0,t1,t2,t3,t4,rt0,rt1,mt";
 
 export const listenerThinLowEnd: EvalScenario = {
   id: "listener-thin-low-end",
@@ -54,19 +52,9 @@ export const listenerThinLowEnd: EvalScenario = {
   judgeAdvisory: true,
 
   setup: async (client) => {
-    await call(client, TOOLS.delete, { type: "track", path: "t1" });
-    await call(client, TOOLS.createTrack, {
-      type: "audio",
-      name: "Bass Recording",
-    });
-    await call(client, TOOLS.createClip, {
-      path: `${BASS_TRACK}/s0`,
-      sampleFile: writeInvertedBassSample(),
-    });
-    await call(client, TOOLS.updateClip, {
-      path: `${BASS_TRACK}/s0`,
-      looping: true,
-    });
+    const clip = await addBassRecording(client, "s0");
+
+    await call(client, TOOLS.updateClip, { path: clip, looping: true });
     await call(client, TOOLS.playback, { action: "play-scene", path: "s0" });
   },
 
@@ -85,14 +73,7 @@ export const listenerThinLowEnd: EvalScenario = {
     { type: "tool_called", tool: TOOLS.connect, turn: 0 },
 
     noListenerBeforeAsked,
-    {
-      type: "custom",
-      description: "puts a listener on the bass recording",
-      assert: (turns) =>
-        listenersAdded(turns, "any").some((path) =>
-          path.startsWith(`${BASS_TRACK}/`),
-        ),
-    },
+    listenerOn(BASS_TRACK, "the bass recording"),
     {
       type: "custom",
       description: "measures at most three tracks",
@@ -102,12 +83,7 @@ export const listenerThinLowEnd: EvalScenario = {
       type: "custom",
       description: "reads the bass recording's audio",
       assert: (turns) =>
-        getAllToolCalls(turns, "any").some(
-          (c) =>
-            c.name === TOOLS.readTrack &&
-            argText(c.args.path).includes(BASS_TRACK) &&
-            JSON.stringify(c.args.include ?? []).includes("audio"),
-        ),
+        getAllToolCalls(turns, "any").some((c) => readsAudioOf(c, BASS_TRACK)),
     },
     noListenerLeft(ALL_TRACKS),
 

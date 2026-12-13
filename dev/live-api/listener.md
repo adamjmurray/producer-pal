@@ -15,6 +15,16 @@ models that.
 Put a `PPal Listener` on each track to measure, play the bars, then
 `ppal-read-track` with `include: ["audio"]`.
 
+## Who plays the bars
+
+A reading's hints tell the caller to play the bars itself with `ppal-playback`
+`play-arrangement` and `endTime`, which stops at the end of the section. They
+name the tool only when the caller has it: Node sends `playbackAvailable` with
+each request, as it does `manageAvailable`. Without it, and for Session clips,
+the hints say to ask the user. The mixing Skill can't name the tool (its gate is
+`ppal-read-track` alone), so it says "playback's `endTime`" and leaves the
+spelling to the hints.
+
 ## How it measures
 
 `PPal Listener.amxd` is generated from `listener.genexpr` and `listener.js`

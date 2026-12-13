@@ -39,6 +39,11 @@ export interface RequestOverrides {
    */
   manageAvailable?: boolean;
   /**
+   * Whether this caller can use ppal-playback. A listener reading tells the
+   * caller to play the bars itself only when it is true.
+   */
+  playbackAvailable?: boolean;
+  /**
    * Aborts when the caller goes away, so a queued write leaves without
    * running. Node-only: the write queue strips it before the call reaches V8.
    */

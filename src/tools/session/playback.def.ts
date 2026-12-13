@@ -41,9 +41,10 @@ export const toolDefPlayback = defineTool("ppal-playback", {
         "stop-session-clips",
         "stop-all-session-clips",
         "stop",
+        "wait-for-stop",
       ])
       .describe(
-        `play-arrangement: from startTime, or from wherever it already is
+        `play-arrangement: from startTime, or from wherever it already is; with endTime it stops there by itself
 update-arrangement: set startTime and/or loop, without playing
 play-scene: all clips in scene
 play-session-clips: by id(s) or path(s); a group track's slot fires the tracks inside it
@@ -51,7 +52,9 @@ play-session-clips-synced: same, but they come in at the next loop start of the 
 stop-session-clips: by id(s) or path(s); stops each slot's whole track (a group track: all inside it)
 (all three answer with clip: {id, path} per target, in order; {id|path, ok:false, detail} for one not reached)
 stop-all-session-clips: all
-stop: session and arrangement; takes startTime to park the next play`,
+stop: session and arrangement; takes startTime to park the next play
+wait-for-stop: hold until the endTime stop lands
+(a call that stops at endTime holds up to ~30s and answers autoStop: stopped, or still playing with the time left)`,
       ),
     startTime: z
       .string()
@@ -60,6 +63,13 @@ stop: session and arrangement; takes startTime to park the next play`,
         "where arrangement playback starts, and restarts from if it's already " +
           "playing. Stays put until something changes it: bar|beat in song " +
           "meter, or loc:<locator name or id> (e.g. '5|1' or 'loc:Verse')",
+      ),
+    endTime: z
+      .string()
+      .optional()
+      .describe(
+        "play-arrangement: stop here, to play one section: bar|beat or " +
+          "loc:<locator>. Needs loop:false when the loop would wrap first",
       ),
     startLocator: deprecatedParam(z.coerce.string().optional(), {
       replacedBy: "startTime",

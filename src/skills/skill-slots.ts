@@ -317,7 +317,7 @@ export const SKILL_SLOTS: Record<SkillSlotName, SkillSlotDef> = {
   "mix-listening": {
     title: "Mixing by ear",
     description:
-      "Measuring tracks with the PPal Listener for mixing advice: asking before adding listeners, having the user play the bars, comparing ranges or a reference, reading the numbers, and removing the listeners afterwards. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode.",
+      "Measuring tracks with the PPal Listener for mixing advice: asking before adding listeners, playing the bars or having the user play them, comparing ranges or a reference, reading the numbers, and removing the listeners afterwards. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode.",
     builtIn: mixListening,
   },
 

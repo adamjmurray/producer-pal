@@ -44,6 +44,48 @@ and the playhead is moving anyway once playback runs.
   Writing the start and then refusing the length would leave a loop nobody asked
   for.
 
+## Stop at `endTime`
+
+`play-arrangement` with `endTime` plays one section and stops the transport
+there, so a caller can play bars for a listener without the user. How:
+`dev/live-api/auto-stop.md`.
+
+- **The stop is armed, and lands whether or not a call is waiting for it.** A
+  watch that outlives the request stops the transport once the playhead passes
+  `endTime`, about 10 to 40 ms late.
+- **The call holds for the stop**, up to the request deadline less 5 s and never
+  more than 30 s, then answers `autoStop`: `"stopped at 9|1"`, or
+  `"playing, about 12s left; wait-for-stop holds until it stops"`. The time left
+  is beats left at the current tempo, so a tempo change makes it wrong.
+- **`wait-for-stop` holds the same way on a stop already armed** and gives the
+  same answer. With none armed it answers at once: `"no stop armed"`, with
+  `playing` read off the transport. Once a stop has ended it repeats how, until
+  another playback action runs.
+- **`playing` is read, not predicted, on these calls**: a hold outlasts Live's
+  lag.
+- **A transport stopped before the end** (by the user, or anything else) ends
+  the watch: `"stopped early at 5|3"`, to the beat.
+- **A playhead moved back cancels the stop and leaves the transport playing**:
+  `"cancelled: the playhead was moved back to 2|1"`. Waiting on would stop the
+  transport at some later pass nobody asked for.
+- **`play-arrangement` and `stop` drop an armed stop**; a `play-arrangement`
+  with `endTime` arms a new one. Every other action leaves it armed, since it
+  leaves the arrangement playing. A call still holding when that happens answers
+  `"cancelled by another playback call"`.
+- **Refused up front**: an `endTime` not after the start position, and one at or
+  past the end of a loop that is on (or that the call turns on) with playback
+  starting inside it, since the playhead would wrap first. The refusal says to
+  send `loop:false`.
+- **The stop keeps the start position**, like `stop`. It writes it back only
+  when Live moved it, which takes a stop racing the user's own.
+- **No undo step.** Playing and stopping log none, and the watch writes nothing
+  else unless it has to put the start position back.
+- **The hold goes through the write queue**, like a synced launch's wait: reads
+  and writes that arrive meanwhile wait behind it. Between calls the watch runs
+  beside other requests; a slow one can delay the stop by its own length.
+- **Reloading the device drops an armed stop** without a word, and playback runs
+  on.
+
 ## Synced launch
 
 `play-session-clips-synced` and `ppal-create-clip` `auto: "play-clip-synced"`

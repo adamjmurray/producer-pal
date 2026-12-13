@@ -24,6 +24,7 @@ const TARGET: ParamHome = {
 const PLAYBACK_PARAM_HOMES: Record<string, ParamHome> = {
   startTime: TIMELINE,
   startLocator: TIMELINE,
+  endTime: { action: ["play-arrangement"] },
   loop: TIMELINE,
   loopStart: TIMELINE,
   loopStartLocator: TIMELINE,

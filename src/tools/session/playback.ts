@@ -6,11 +6,30 @@
 import { focusSelect } from "#src/tools/session/helpers/focus-select.ts";
 import { idOrPathRequired } from "#src/tools/shared/validation/id-validation.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { blankTargetIgnores } from "#src/tools/shared/validation/lists/target-lists.ts";
 import {
-  blankTargetIgnores,
-  type TargetParams,
-} from "#src/tools/shared/validation/lists/target-lists.ts";
+  parsePlaybackCall,
+  PLAY_SCENE,
+  SESSION_CLIP_ACTIONS,
+  STOP,
+  WAIT_FOR_STOP,
+  type PlaybackArgs,
+  type PlaybackCall,
+  type PlaybackResult,
+  type PlaybackRun,
+} from "./helpers/playback/playback-call.ts";
 import { awaitLaunchWindow } from "./helpers/playback/synced-launch.ts";
+import {
+  type ArrangementEnd,
+  planArrangementEnd,
+} from "./helpers/playback/arrangement-end.ts";
+import {
+  armAutoStop,
+  autoStopReport,
+  awaitAutoStop,
+  clearAutoStop,
+  forgetEndedAutoStop,
+} from "./helpers/playback/auto-stop.ts";
 import { runWrite } from "#src/tools/shared/write-pipeline/write-pipeline.ts";
 import {
   type Call,
@@ -21,28 +40,20 @@ import {
   type WriteSpec,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import {
-  foldLocatorParams,
   handlePlayArrangement,
   planArrangementTimeline,
   PLAY_ARRANGEMENT,
   readStartTime,
   reportArrangementLoop,
   writeArrangementTimeline,
-  type ArrangementParams,
   type TimelinePlan,
   type TimelineWrites,
 } from "./helpers/playback/arrangement-playback.ts";
 import {
   handlePlayScene,
   sceneToPlay,
-  type FiredScene,
   type PlaybackState,
 } from "./helpers/playback/scene-playback.ts";
-import {
-  actionReadsTimeline,
-  refusePlaybackParamsOutsideAction,
-} from "./helpers/playback/playback-action-params.ts";
-import { resolvePlaybackTarget } from "./helpers/playback/playback-target.ts";
 import {
   CLIPS_STOPPED,
   FIRE_ACTIONS,
@@ -59,69 +70,6 @@ import {
   trackPlayCover,
 } from "./helpers/playback/session-clip-targets.ts";
 
-interface PlaybackArgs {
-  action?: string;
-  startTime?: string;
-  startLocator?: string;
-  loop?: boolean;
-  loopStart?: string;
-  loopStartLocator?: string;
-  loopEnd?: string;
-  loopEndLocator?: string;
-  sceneIndex?: number;
-  id?: string;
-  /** Hidden alias for id */
-  ids?: string;
-  path?: string;
-  /** Hidden alias for path */
-  paths?: string;
-  slots?: string;
-  focus?: boolean;
-}
-
-interface PlaybackResult {
-  /** Absent when the final step failed: the call can't say what is playing */
-  playing?: boolean;
-  startTime?: string;
-  loop?: boolean;
-  loopStart?: string;
-  loopEnd?: string;
-  scene?: FiredScene;
-  /** play-session-clips-synced: when the clips start, or why they aren't synced */
-  sync?: string;
-  /** One entry per clip slot named, in order; a lone one is unwrapped */
-  clip?: PipelineResult<ClipSlotEntry>;
-}
-
-/** What the hooks learn about the call as a whole, for the result. */
-interface PlaybackOutcome {
-  playing: boolean;
-  startTime?: string;
-  scene?: FiredScene;
-  sync?: string;
-  loop: ReturnType<typeof reportArrangementLoop>;
-}
-
-/** The call, and the place its hooks leave what the result reports. */
-interface PlaybackRun {
-  args: PlaybackArgs;
-  /** Set only once the final step finishes; until then there is nothing true to report */
-  outcome?: PlaybackOutcome;
-}
-
-/** The call, read once. */
-interface PlaybackCall {
-  run: PlaybackRun;
-  action: string;
-  /** The timeline params, with locators already folded in */
-  timeline: ArrangementParams;
-  sceneIndex: number | null;
-  clips: Array<Target<SlotPayload>>;
-  /** The target params as sent, for a blank one to be reported */
-  sent: TargetParams;
-  focus?: boolean;
-}
-
 /** What the call shares between its hooks. */
 interface PlaybackChecked extends PlaybackCall, ClipWriteState {
   liveSet: LiveAPI;
@@ -129,22 +77,11 @@ interface PlaybackChecked extends PlaybackCall, ClipWriteState {
   isPlayingBefore: boolean;
   /** The timeline, resolved before anything was written */
   plan: TimelinePlan;
+  /** Where a play-arrangement stops by itself, when it says */
+  end?: ArrangementEnd;
   writes: TimelineWrites;
   state: PlaybackState;
 }
-
-const PLAY_SCENE = "play-scene";
-const STOP = "stop";
-const SESSION_CLIP_ACTIONS = [...FIRE_ACTIONS, "stop-session-clips"];
-
-const ACTIONS = new Set([
-  PLAY_ARRANGEMENT,
-  "update-arrangement",
-  PLAY_SCENE,
-  "stop-all-session-clips",
-  STOP,
-  ...SESSION_CLIP_ACTIONS,
-]);
 
 /**
  * Unified control for all playback functionality in both Arrangement and Session views.
@@ -152,6 +89,7 @@ const ACTIONS = new Set([
  * @param args.action - Action to perform
  * @param args.startTime - Song position, bar|beat or `loc:<name>`
  * @param args.startLocator - Deprecated locator half of startTime
+ * @param args.endTime - Where play-arrangement stops by itself, bar|beat or `loc:<name>`
  * @param args.loop - Enable/disable arrangement loop
  * @param args.loopStart - Song position, bar|beat or `loc:<name>`
  * @param args.loopStartLocator - Deprecated locator half of loopStart
@@ -166,10 +104,15 @@ const ACTIONS = new Set([
  * @param args.focus - Switch to arrangement or session view based on action
  * @param ctx - Internal context object, for the request deadline
  * @returns Result with transport state; a synced launch that has to wait for
- *   its loop start answers as a promise
+ *   its loop start answers as a promise, and so does a call that holds for a
+ *   stop at endTime
  */
 export function playback(
-  args: PlaybackArgs & { action: typeof PLAY_SYNCED },
+  args: PlaybackArgs &
+    (
+      | { action: typeof PLAY_SYNCED | typeof WAIT_FOR_STOP }
+      | { endTime: string }
+    ),
   ctx?: Partial<ToolContext>,
 ): MaybePromise<PlaybackResult>;
 /**
@@ -186,8 +129,8 @@ export function playback(
 /**
  * @param args - Tool arguments
  * @param ctx - Internal context object, for the request deadline
- * @returns Result with transport state, as a promise only when a synced launch
- *   had to wait for its loop start
+ * @returns Result with transport state, as a promise only when the call had
+ *   to wait: a synced launch for its loop start, or a hold for a stop at endTime
  */
 export function playback(
   args: PlaybackArgs = {},
@@ -197,7 +140,7 @@ export function playback(
 
   const clip = runWrite(PLAYBACK_WRITE, run, ctx);
 
-  // Only a synced launch that has to wait for its loop start awaits.
+  // Only a call that has to wait awaits.
   return clip instanceof Promise
     ? clip.then((entries) => playbackResult(run, entries))
     : playbackResult(run, clip);
@@ -213,7 +156,7 @@ function playbackResult(
   clip: PipelineResult<ClipSlotEntry>,
 ): PlaybackResult {
   // Missing when the final step threw: leave out what only it can say.
-  const { playing, startTime, scene, sync, loop } = run.outcome ?? {};
+  const { playing, startTime, scene, sync, autoStop, loop } = run.outcome ?? {};
 
   return {
     ...(playing != null && { playing }),
@@ -221,6 +164,7 @@ function playbackResult(
     // Which scene fired, since a scene id or a clip in it can name it
     ...(scene && { scene }),
     ...(sync != null && { sync }),
+    ...(autoStop != null && { autoStop }),
     // One entry per clip slot the call named, in the order it named them
     ...(Array.isArray(clip) && clip.length === 0 ? {} : { clip }),
     ...loop,
@@ -236,7 +180,7 @@ const PLAYBACK_WRITE: WriteSpec<
 > = {
   tool: "ppal-playback",
   words: { rerun: "clip" },
-  parse: parsePlayback,
+  parse: parsePlaybackCall,
   targets: playbackTargets,
   check: checkPlayback,
   before: beforeTargets,
@@ -248,52 +192,6 @@ const PLAYBACK_WRITE: WriteSpec<
 };
 
 // --- Helpers below main export ---
-
-/**
- * Read the call, refusing one that is malformed before anything is written.
- * @param run - The call
- * @returns The call, with its targets and timeline resolved
- */
-function parsePlayback(run: PlaybackRun): PlaybackCall {
-  const { args } = run;
-  const { action } = args;
-
-  if (!action) {
-    throw new Error("action is required");
-  }
-
-  refusePlaybackParamsOutsideAction(action, args);
-
-  const { sceneIndex, clips } = resolvePlaybackTarget(action, args);
-
-  const timeline = foldLocatorParams(
-    actionReadsTimeline(action)
-      ? {
-          startTime: args.startTime,
-          startLocator: args.startLocator,
-          loop: args.loop,
-          loopStart: args.loopStart,
-          loopStartLocator: args.loopStartLocator,
-          loopEnd: args.loopEnd,
-          loopEndLocator: args.loopEndLocator,
-        }
-      : {},
-  );
-
-  if (!ACTIONS.has(action)) {
-    throw new Error(`unknown action "${action}"`);
-  }
-
-  return {
-    run,
-    action,
-    timeline,
-    sceneIndex,
-    clips,
-    sent: { id: args.id, ids: args.ids, path: args.path, paths: args.paths },
-    focus: args.focus,
-  };
-}
 
 /**
  * The clip slots the action acts on: none for an action that acts on the
@@ -361,13 +259,18 @@ function checkPlayback(
     sceneToPlay(call.sceneIndex);
   }
 
+  const plan = planArrangementTimeline(liveSet, call.timeline);
+
   return {
     ...call,
     liveSet,
     ...(call.action === PLAY_SYNCED && {
       launch: syncedLaunchFor(liveSet, targets, ctx.deadline),
     }),
-    plan: planArrangementTimeline(liveSet, call.timeline),
+    plan,
+    ...(call.action === PLAY_ARRANGEMENT && {
+      end: planArrangementEnd(liveSet, call.run.args.endTime, plan),
+    }),
     isPlayingBefore: false,
     writes: { wroteLoop: false },
     state: { isPlaying: false },
@@ -381,13 +284,18 @@ function checkPlayback(
  * stop sends the start position to the top, wiping one written first.
  * @param checked - The checked call
  * @param call - The call's shared state
- * @returns Nothing, as a promise only when a synced launch has to wait
+ * @returns Nothing, as a promise only when the call has to wait
  */
 function beforeTargets(
   checked: PlaybackChecked,
   call: Call,
 ): MaybePromise<void> {
-  const { action, liveSet, plan, sceneIndex, launch } = checked;
+  const { action, liveSet, plan, sceneIndex, launch, end } = checked;
+
+  // Whatever runs next, the transport has moved on from the last stop.
+  if (action !== WAIT_FOR_STOP) {
+    forgetEndedAutoStop();
+  }
 
   checked.writes =
     action === STOP
@@ -403,7 +311,16 @@ function beforeTargets(
 
   switch (action) {
     case PLAY_ARRANGEMENT:
+      // A new play replaces a stop armed by an earlier one.
+      clearAutoStop();
       checked.state = handlePlayArrangement(liveSet, call.landed);
+
+      if (end != null) {
+        armAutoStop(end.endBeats, end.fromBeats);
+
+        return awaitAutoStop(call.ctx.deadline);
+      }
+
       break;
 
     case PLAY_SCENE:
@@ -421,8 +338,12 @@ function beforeTargets(
       // The start position outlives the transport, so stopping puts it back
       // where the caller left it. A startTime this call carries is written
       // after this, and wins.
+      clearAutoStop();
       checked.state = stopTransport(liveSet, call.landed);
       break;
+
+    case WAIT_FOR_STOP:
+      return awaitAutoStop(call.ctx.deadline);
 
     case PLAY_SYNCED:
       return launch && awaitLaunchWindow(liveSet, launch);
@@ -485,11 +406,21 @@ function settlePlayback(
 
   handleFocus(action, checked.focus);
 
+  // Read after any hold, so it says how the stop stands now.
+  const waitsForStop = checked.end != null || action === WAIT_FOR_STOP;
+  const stop = waitsForStop ? autoStopReport(liveSet) : null;
+
   checked.run.outcome = {
-    playing: isPlaying,
+    // A hold outlasts Live's lag in is_playing, so it is read, not predicted.
+    playing:
+      stop?.playing ??
+      (waitsForStop
+        ? (liveSet.getProperty("is_playing") as number) > 0
+        : isPlaying),
     startTime,
     scene: checked.state.scene,
     sync: syncReport(checked),
+    autoStop: stop?.line ?? noStopLine(checked),
     loop: reportArrangementLoop(
       liveSet,
       action,
@@ -497,6 +428,21 @@ function settlePlayback(
       checked.writes.wroteLoop,
     ),
   };
+}
+
+/**
+ * @param checked - The checked call
+ * @param checked.action - Its action
+ * @param checked.end - Where it stops by itself, when it says
+ * @returns What to say when no stop is armed or has ended, if anything
+ */
+function noStopLine({ action, end }: PlaybackChecked): string | undefined {
+  if (action === WAIT_FOR_STOP) {
+    return "no stop armed";
+  }
+
+  // Only another playback call drops a stop while this one holds for it.
+  return end == null ? undefined : "cancelled by another playback call";
 }
 
 /**

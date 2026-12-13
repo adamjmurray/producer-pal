@@ -23,7 +23,7 @@ import {
 
 const T0 = String(livePath.track(0));
 const REPLAY =
-  "Bars heard before your last change don't include it: ask the user to play them again, then read.";
+  "Bars heard before your last change don't include it: play them again (ppal-playback play-arrangement with endTime; Session clips: ask the user), then read.";
 
 // The last change lands at 5000 ms.
 const CHANGE_AT = 5000;

@@ -100,6 +100,10 @@ gives you this shape.
 - Start clips in sync with what's already playing, at the next loop start and
   without restarting anything (`play-session-clips-synced`). It can wait a few
   seconds for that loop start
+- Play one section of the arrangement and stop at its end (`endTime`), so the AI
+  can play bars for itself, for example to measure them with a
+  [PPal Listener](#ppal-read-track). A long section answers while it still
+  plays; `wait-for-stop` waits for the rest
 - Set loop points and playback position
 - Jump to arrangement locators by ID or name
 - Set loop start/end using locators

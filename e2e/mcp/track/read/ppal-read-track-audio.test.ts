@@ -156,7 +156,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     const stale = await readAudio(mix, { audioRange: "1-2" });
 
     expect(stale).toMatch(/^bars 1-2 \([\d.]+ s, before your last change\): /);
-    expect(stale).toContain("ask the user to play them again");
+    expect(stale).toContain("play them again (ppal-playback");
 
     // ppal-delete takes it off, and the read asks for one again.
     await call("ppal-delete", { path: listener, type: "device" });

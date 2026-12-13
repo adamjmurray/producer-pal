@@ -29,7 +29,7 @@ import { mutedReference, referenceTrack } from "./reference-track-checks.ts";
 import {
   REFERENCE_SONG_PATH,
   writeReferenceSongSamples,
-} from "./reference-song-samples.ts";
+} from "./helpers/reference-song-samples.ts";
 
 // After the setup: Chords, Lead and 5-MIDI (empty), then Drums and Bass.
 const DRUMS_TRACK = "t3";

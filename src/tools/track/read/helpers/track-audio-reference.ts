@@ -16,6 +16,7 @@ import {
   LISTENER_BANDS,
   type ListenerBand,
   parseBarRange,
+  playBars,
 } from "./listener-reading.ts";
 import { type Contributor, contributors } from "./track-audio-contributors.ts";
 
@@ -42,16 +43,18 @@ const TOP_CONTRIBUTORS = 3;
  * @param mixId - The mix's track id
  * @param mine - The mix's numbers
  * @param range - The mix's bars
- * @param reference - Path of the reference track
- * @param referenceRange - The reference's bars; default the mix's
+ * @param ref - The reference
+ * @param ref.path - Path of the reference track
+ * @param ref.range - The reference's bars; default the mix's
+ * @param canPlay - Whether the caller can use ppal-playback
  * @returns Lines to add to the audio report
  */
 export function compareToReference(
   mixId: string,
   mine: AudioMetrics,
   range: BarRange,
-  reference: string,
-  referenceRange?: string,
+  { path: reference, range: referenceRange }: { path: string; range?: string },
+  canPlay: boolean,
 ): string {
   const [rFrom, rTo] = parseBarRange(referenceRange) ?? range;
   let refTrack: LiveAPI;
@@ -81,7 +84,9 @@ export function compareToReference(
   ];
 
   if (problems.length > 0 || listener == null) {
-    return [...problems, "Then ask the user to play the reference."].join(" ");
+    return [...problems, `Then ${playBars(canPlay, "the reference")}.`].join(
+      " ",
+    );
   }
 
   // The reference isn't the mix, so when it was heard doesn't matter.
@@ -89,7 +94,7 @@ export function compareToReference(
   const ref = listener.reading.metrics;
 
   if (ref == null) {
-    return `Reference ${unheard(listener.reading)}`;
+    return `Reference ${unheard(listener.reading, canPlay)}`;
   }
 
   const lines = [

@@ -18,7 +18,11 @@ import {
   SMALL_MODEL_MODE_HEADER,
 } from "#src/shared/config.ts";
 import { NOTATION_HEADER } from "#src/shared/notation.ts";
-import { LIVE_API_TOOL_ID, MANAGE_TOOL_ID } from "#src/shared/tool-groups.ts";
+import {
+  LIVE_API_TOOL_ID,
+  MANAGE_TOOL_ID,
+  PLAYBACK_TOOL_ID,
+} from "#src/shared/tool-groups.ts";
 import { TOOL_NAMES } from "../../../create-mcp-server.ts";
 import { setupExpressAppServer } from "../../express-app-test-helpers.ts";
 import { lastMcpContext } from "#src/test/mocks/mock-max.ts";
@@ -234,6 +238,16 @@ describe("REST API per-request small-model-mode header", () => {
       });
 
       expect(context.manageAvailable).toBe(false);
+    });
+
+    it("tells V8 whether the caller can use ppal-playback", async () => {
+      const kept = await callToolRequestContext("ppal-read-clip", {});
+      const dropped = await callToolRequestContext("ppal-read-clip", {
+        [DISABLED_TOOLS_HEADER]: PLAYBACK_TOOL_ID,
+      });
+
+      expect(kept.playbackAvailable).toBe(true);
+      expect(dropped.playbackAvailable).toBe(false);
     });
 
     it("does not leak one request's answer onto the next", async () => {

@@ -16,7 +16,7 @@ import { getAllToolCalls } from "../../../assertions/index.ts";
 import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import { argText, setupCall as call, stopPlayback } from "./listener-checks.ts";
-import { addLoudnessTracks } from "./loudness-samples.ts";
+import { addLoudnessTracks } from "./helpers/loudness-samples.ts";
 
 // The two recordings land after the Set's four MIDI tracks and the Producer
 // Pal track.

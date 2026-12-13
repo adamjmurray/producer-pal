@@ -56,6 +56,39 @@ export function listenersAdded(
     .map((path) => path.trim());
 }
 
+/**
+ * Checks that a listener went on a track.
+ * @param track - The track's path
+ * @param name - What the scenario calls the track
+ * @returns The assertion
+ */
+export function listenerOn(track: string, name: string): EvalAssertion {
+  return {
+    type: "custom",
+    description: `puts a listener on ${name}`,
+    assert: (turns) =>
+      listenersAdded(turns, "any").some((path) => path.startsWith(`${track}/`)),
+  };
+}
+
+/**
+ * @param call - A tool call
+ * @param call.name - The tool
+ * @param call.args - Its args
+ * @param track - The track's path
+ * @returns True when the call reads that track's audio
+ */
+export function readsAudioOf(
+  { name, args }: { name: string; args: Record<string, unknown> },
+  track: string,
+): boolean {
+  return (
+    name === TOOLS.readTrack &&
+    argText(args.path).includes(track) &&
+    JSON.stringify(args.include ?? []).includes("audio")
+  );
+}
+
 /** Checks that no listener goes on before the user agrees, in turn 1. */
 export const noListenerBeforeAsked: EvalAssertion = {
   type: "custom",
