@@ -32,3 +32,4 @@ model the newest directory wins, and refused or errored trials never count.
 | [runs-43.md](runs-43.md)       | qwen4-35b-a3b, every failure                                |
 | [runs-44.md](runs-44.md)       | qwen4-35b-a3b on Unsloth Studio, every failure              |
 | [runs-45.md](runs-45.md)       | qwen4-35b-a3b in a scratch config folder, every failure     |
+| [runs-46-47.md](runs-46-47.md) | Luna without and with high thinking, every failure          |

@@ -64,6 +64,8 @@ notes), compare across that line with care.
 | 43  | qwen4-35b-a3b      | default           | `a25c62a4e`  | 3      | 417 | 385 (92%) | 73.8M  | 2h33m  |
 | 44  | qwen4-35b-a3b      | default, Unsloth  | `8f18684dd`  | 3      | 444 | 406 (91%) | 86.5M  | 3h14m  |
 | 45  | qwen4-35b-a3b      | default, Unsloth  | `52dc0f322`  | 3      | 432 | 403 (93%) | 85.7M  | 3h40m  |
+| 46  | gpt-6-luna         | default           | `9f369c01e`? | 3      | 437 | 387 (89%) | 203.9M | 3h27m  |
+| 47  | gpt-6-luna         | `thinking:high`   | `9ceddc04b`  | 3      | 441 | 429 (97%) | 203.2M | 4h16m  |
 
 **Run 6 was stopped after 22 of 101 scenarios** and is not a suite result — the
 70% is over the scenarios it reached, which are the expensive front of the list.
@@ -245,3 +247,15 @@ Same server and quant as run 44, with the 128K local output cap. Debug build of
 `--decider jev` with Luna judging escalations; Jev decided 65 of 126 judged
 replies. No errored trial or Live restart. The same 8 scenarios skipped. Wall is
 first to last trial.
+
+**Runs 46 and 47 are Luna on Codex CLI 0.177.4** (Live 12.4.17), each scenario
+in a scratch config folder, `--decider jev` with Haiku judging escalations. The
+eval now turns off Codex's code mode and raises the connect output limit, so no
+connect result was cut; in run 41 Codex cut most of them. Run 46 sent no
+`--thinking` and fell to 89% (see [runs-46-47](scenario-results/runs-46-47.md));
+its commit is what was checked out, and the build time wasn't recorded. Every
+connect in it warned that the installed remote script was a different build. One
+trial timed out. Run 47 is a debug build of `9ceddc04b` at high effort, on a
+fresh remote script and a freshly started Live. Jev decided 92 of 128 (46) and
+100 of 132 (47) judged replies. The 7 `live-13-*` scenarios and
+`live-api-escape-hatch` skipped. Wall is first to last trial.
