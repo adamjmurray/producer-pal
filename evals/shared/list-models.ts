@@ -177,6 +177,7 @@ async function fetchModelsForProvider(
     case "antigravity":
     case "claude-code":
     case "codex-code":
+    case "vibe":
       // Fixed name set (no models endpoint); read from the transport so the
       // listing can't advertise a name the CLI can't resolve.
       return requireAgentCliTransport(provider).models;

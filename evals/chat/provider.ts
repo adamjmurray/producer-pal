@@ -101,6 +101,7 @@ export function createProviderModel(
     case "antigravity":
     case "claude-code":
     case "codex-code":
+    case "vibe":
       throw new Error(
         `${provider} uses a spawned agent CLI transport, not the AI SDK provider.`,
       );

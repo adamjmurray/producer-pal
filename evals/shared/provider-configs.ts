@@ -151,6 +151,14 @@ function isUnslothUrl(baseUrl: string): boolean {
   }
 }
 
+/** Mistral Vibe CLI subscription provider configuration */
+export const VIBE_CONFIG: ProviderConfig = {
+  apiKeyEnvVar: "",
+  providerName: "Mistral Vibe CLI",
+  defaultModel: "mistral-large-4",
+  apiKeyOptional: true,
+};
+
 /** All provider configs keyed by provider id (registry order) */
 export const PROVIDER_CONFIGS: Record<EvalProvider, ProviderConfig> = {
   anthropic: ANTHROPIC_CONFIG,
@@ -162,6 +170,7 @@ export const PROVIDER_CONFIGS: Record<EvalProvider, ProviderConfig> = {
   openai: OPENAI_CONFIG,
   openrouter: OPENROUTER_CONFIG,
   vercel: VERCEL_CONFIG,
+  vibe: VIBE_CONFIG,
 };
 
 /** All valid provider ids (registry order) */

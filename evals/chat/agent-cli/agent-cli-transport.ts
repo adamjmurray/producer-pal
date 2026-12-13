@@ -107,8 +107,12 @@ export interface AgentCliTransport {
   buildTurnArgs: (input: AgentCliTurnArgsInput) => string[];
   /** Build argv for an isolated judge call (no MCP, no tools). */
   buildJudgeArgs: (input: AgentCliArgsInput) => string[];
-  /** Parse one turn's JSONL stdout, throwing on a reported failure. */
-  parseStream: (stdout: string) => ParsedAgentTurn;
+  /**
+   * Parse one turn's JSONL stdout, throwing on a reported failure. The working
+   * directory is for a CLI that writes part of the turn to a file there; it is
+   * absent when only the stream is at hand.
+   */
+  parseStream: (stdout: string, workingDir?: string) => ParsedAgentTurn;
   /**
    * Count the model actions in one stream event — tool calls and replies — for
    * the turn's step budget. Read live off stdout, so it sees each event once,

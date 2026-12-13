@@ -74,6 +74,7 @@ export function buildProviderOptions(
     case "antigravity":
     case "claude-code":
     case "codex-code":
+    case "vibe":
       return undefined;
 
     default: {

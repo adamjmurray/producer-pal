@@ -120,7 +120,7 @@ export async function createAgentCliSession(
       const startedAt = performance.now();
       const stdout = await spawnTurn(transport, args, message, sessionDir);
       const elapsedMs = performance.now() - startedAt;
-      const parsed = transport.parseStream(stdout);
+      const parsed = transport.parseStream(stdout, sessionDir);
 
       await checkTurn(transport, parsed.sessionId);
       // A transport that reports its own model time wins. Otherwise fall back

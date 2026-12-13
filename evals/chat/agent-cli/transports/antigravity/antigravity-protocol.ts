@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { type TokenUsage } from "#webui/chat/sdk/types.ts";
 import {
   type AgentStreamState,
+  asRecord,
   parseAgentCliStream,
   tokenCount,
   toToolArguments,
@@ -403,14 +404,4 @@ function readSpilledOutputFile(
   } catch {
     return undefined;
   }
-}
-
-/**
- * @param value - Anything from the stream
- * @returns The value as an object, or undefined for anything else
- */
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value != null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 }

@@ -32,7 +32,8 @@ export type EvalProvider =
   | "local"
   | "openai"
   | "openrouter"
-  | "vercel";
+  | "vercel"
+  | "vibe";
 
 /** A refusal a scenario expects: the tool, and text its error must contain. */
 export interface ExpectedRefusal {

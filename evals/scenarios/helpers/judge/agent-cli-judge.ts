@@ -53,7 +53,7 @@ export async function callAgentCliJudge(
     const stdout = await spawnAgentCli(transport, args, prompt, {
       cwd: workingDir,
     });
-    const text = transport.parseStream(stdout).text.trim();
+    const text = transport.parseStream(stdout, workingDir).text.trim();
 
     printJudgeChunk(text);
     finishJudgeOutput();
