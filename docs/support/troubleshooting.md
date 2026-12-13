@@ -114,6 +114,14 @@ config instead.
 
 :::
 
+## Codex Misses Parts of the Skills
+
+In Codex (the CLI, the ChatGPT app's Codex mode, or the IDE extension), the AI
+says the connect result was truncated, or ignores how-to guidance it should
+know, such as the mixing workflow.
+
+<!--@include: ../_partials/codex-output-limit.md-->
+
 ## Tools Not Appearing
 
 - Toggle the Producer Pal device off and on in Live

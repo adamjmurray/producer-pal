@@ -83,6 +83,8 @@ args = ["-y", "producer-pal@latest", "--tools", "core,clip,track"]
 url = "http://localhost:3350/mcp"
 ```
 
+<!--@include: ../_partials/codex-output-limit.md-->
+
 ### 2. Start Codex
 
 Run `codex` in an empty folder (so it can focus on Producer Pal instead of

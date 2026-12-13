@@ -69,6 +69,8 @@ Set **Type** to **Streamable HTTP** and fill in:
 
 Save the server, then select **Restart** so ChatGPT picks it up.
 
+<!--@include: ../_partials/codex-output-limit.md-->
+
 ::: tip Shared with Codex CLI
 
 The desktop app, [Codex CLI](./codex-cli), and the Codex IDE extension share the
