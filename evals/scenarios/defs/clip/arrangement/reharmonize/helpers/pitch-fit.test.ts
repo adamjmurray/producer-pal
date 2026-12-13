@@ -84,8 +84,16 @@ describe("pitchFitProblem", () => {
 
     expect(pitchFitProblem(passing("D4"), lead, TARGET_PROGRESSION)).toBeNull();
     expect(
-      pitchFitProblem(passing("G#4"), lead, TARGET_PROGRESSION),
+      pitchFitProblem(passing("Eb4"), lead, TARGET_PROGRESSION),
     ).not.toBeNull();
+  });
+
+  it("counts G#, the leading tone, as in the key for a passing tone", () => {
+    const bass = clipNamed("Bass");
+    // A lead-in to the bar 5 root, over Cmaj7.
+    const leadIn = [...roots(TARGET_ROOTS), note("G#1", 15.5, 0.5)];
+
+    expect(pitchFitProblem(leadIn, bass, TARGET_PROGRESSION)).toBeNull();
   });
 
   it("fails a non-chord tone on a beat or a quarter note or longer", () => {
@@ -213,6 +221,57 @@ describe("voicingProblem", () => {
     expect(voicingProblem(wrong, keys, TARGET_PROGRESSION, true)).toContain(
       "bar 2 isn't Dm7: no D",
     );
+  });
+
+  it("by the loose rule, counts the bass toward the chord", () => {
+    const fAcf = voiced(VOICINGS.with(1, ["F3", "A3", "C4", "F4"]));
+    const bassLine = (
+      names: string[],
+    ): { notes: NoteEvent[]; clip: SongClip } => ({
+      notes: roots(names),
+      clip: clipNamed("Bass"),
+    });
+
+    expect(
+      voicingProblem(
+        fAcf,
+        keys,
+        TARGET_PROGRESSION,
+        true,
+        bassLine(TARGET_ROOTS),
+      ),
+    ).toBeNull();
+    expect(
+      voicingProblem(
+        fAcf,
+        keys,
+        TARGET_PROGRESSION,
+        false,
+        bassLine(TARGET_ROOTS),
+      ),
+    ).toBe("bar 2 isn't Dm7: no D");
+    expect(
+      voicingProblem(
+        fAcf,
+        keys,
+        TARGET_PROGRESSION,
+        true,
+        bassLine(TARGET_ROOTS.with(1, "F2")),
+      ),
+    ).toContain("bar 2 isn't Dm7: no D");
+  });
+
+  it("by the loose rule, counts a bass note only for the bar it mostly fills", () => {
+    const fAcf = voiced(VOICINGS.with(1, ["F3", "A3", "C4", "F4"]));
+    // F under bar 2, then a D pushed from bar 2 beat 4.5 into bar 3.
+    const bass = [note("F2", 4, 1), note("D2", 7.5, 2)];
+
+    expect(
+      voicingProblem(fAcf, keys, TARGET_PROGRESSION, true, {
+        notes: bass,
+        clip: clipNamed("Bass"),
+      }),
+    ).toContain("bar 2 isn't Dm7: no D");
   });
 
   it("passes a bar that sounds the whole chord", () => {

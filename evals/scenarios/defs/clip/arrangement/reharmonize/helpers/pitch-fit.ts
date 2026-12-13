@@ -14,11 +14,13 @@
  *   bar sounds its chord: a bar of F-A-C-F over Dm7 has only chord tones but
  *   isn't Dm7.
  * - Bass and lead: a note on a beat, or a quarter note or longer, is a chord
- *   tone. A shorter off-beat note may be any note of the key (a passing tone).
+ *   tone. A shorter off-beat note may be any note of the key, G# included (a
+ *   passing tone).
  * - Bass: the note sounding on each downbeat is the chord's root.
  *
  * The loose rule is for a request that didn't spell any of that out: a note
- * may match any chord it sounds over, and the bass needn't play roots.
+ * may match any chord it sounds over, the bass needn't play roots, and the
+ * bass counts toward the keys' chord, so F-A-C-F over a D bass is Dm7.
  */
 
 import { type NoteEvent } from "#src/notation/types.ts";
@@ -33,8 +35,8 @@ import {
 const BASS_TRACK = 1;
 const KEYS_TRACK = 2;
 
-/** A natural minor, the song's key, as pitch classes. */
-const KEY_TONES = new Set([9, 11, 0, 2, 4, 5, 7]);
+/** A minor, natural and harmonic (G#, the leading tone), as pitch classes. */
+const KEY_TONES = new Set([9, 11, 0, 2, 4, 5, 7, 8]);
 
 /** Slack for comparing times read back from Live. */
 const EPSILON = 0.01;
@@ -141,6 +143,27 @@ function chordsUnder(
   progression: Chord[],
   loose: boolean,
 ): Chord[] {
+  return barsUnder(note, clip, progression, loose).map(
+    (bar) => progression[bar] as Chord,
+  );
+}
+
+/**
+ * Like `chordsUnder`, but the song bars (0-based), since a chord object
+ * repeats in the progression.
+ *
+ * @param note - The note
+ * @param clip - The song clip it belongs to
+ * @param progression - One chord per song bar
+ * @param loose - Count every chord the note sounds over
+ * @returns The bar or bars the note is judged against
+ */
+function barsUnder(
+  note: NoteEvent,
+  clip: SongClip,
+  progression: Chord[],
+  loose: boolean,
+): number[] {
   const start = songStart(note, clip);
   const end = start + note.duration;
   const shares = progression.map((_, bar) => {
@@ -153,7 +176,7 @@ function chordsUnder(
   });
   const least = loose ? EPSILON : Math.max(...shares) - EPSILON;
 
-  return progression.filter((_, bar) => (shares[bar] ?? 0) > least);
+  return shares.flatMap((share, bar) => (share > least ? [bar] : []));
 }
 
 /**
@@ -209,6 +232,9 @@ function wrongRoots(
  * @param clip - The song clip they belong to
  * @param progression - One chord per song bar
  * @param loose - Count a note toward every chord it sounds over
+ * @param bass - The bass line, which the loose rule counts toward the chord
+ * @param bass.notes - Its notes, timed in beats from its clip's start
+ * @param bass.clip - Its song clip
  * @returns A description of the bars, or null
  */
 export function voicingProblem(
@@ -216,6 +242,7 @@ export function voicingProblem(
   clip: SongClip,
   progression: Chord[],
   loose = false,
+  bass?: { notes: NoteEvent[]; clip: SongClip },
 ): string | null {
   if (clip.track !== KEYS_TRACK) {
     return null;
@@ -231,13 +258,22 @@ export function voicingProblem(
       continue;
     }
 
-    const sounding = new Set(
-      notes
+    const under = (
+      line: NoteEvent[],
+      lineClip: SongClip,
+      anyBar: boolean,
+    ): number[] =>
+      line
         .filter((note) =>
-          chordsUnder(note, clip, progression, loose).includes(chord),
+          barsUnder(note, lineClip, progression, anyBar).includes(bar - 1),
         )
-        .map((note) => note.pitch % 12),
-    );
+        .map((note) => note.pitch % 12);
+    // A bass note counts only for the bar it mostly sounds in, so a note
+    // pushed into the next bar can't stand in for this bar's root.
+    const sounding = new Set([
+      ...under(notes, clip, loose),
+      ...(loose && bass != null ? under(bass.notes, bass.clip, false) : []),
+    ]);
     // Tones are root, third, fifth, seventh: the fifth is optional.
     const missing = [chord.tones[0], chord.tones[1], chord.tones[3]].filter(
       (tone) => tone != null && !sounding.has(tone),

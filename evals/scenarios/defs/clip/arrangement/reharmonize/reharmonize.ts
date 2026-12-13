@@ -29,9 +29,13 @@ import {
   MSG_CONNECT,
   TOOL_CONNECT,
 } from "../../helpers/clip-tool-constants.ts";
-import { assertMidiJsonNotes } from "../../helpers/midi-json-readback.ts";
+import {
+  assertMidiJsonClips,
+  assertMidiJsonNotes,
+} from "../../helpers/midi-json-readback.ts";
 import { pitchFitProblem, voicingProblem } from "./helpers/pitch-fit.ts";
 import {
+  BASS_CLIP,
   DRUM_CLIP,
   KEYS_CLIPS,
   PITCHED_CLIPS,
@@ -180,9 +184,13 @@ function finalStateAssertions(loosePitch = false): EvalAssertion[] {
 
     // Every chord tone can fit and the bar still not be the chord.
     ...KEYS_CLIPS.map((clip) =>
-      assertMidiJsonNotes(
-        reharmonizeSongPath(clip),
-        (notes) => voicingProblem(notes, clip, TARGET_PROGRESSION, loosePitch),
+      assertMidiJsonClips(
+        [reharmonizeSongPath(clip), reharmonizeSongPath(BASS_CLIP)],
+        ([notes, bass]) =>
+          voicingProblem(notes ?? [], clip, TARGET_PROGRESSION, loosePitch, {
+            notes: bass ?? [],
+            clip: BASS_CLIP,
+          }),
         `${clip.name} voices the chords`,
       ),
     ),

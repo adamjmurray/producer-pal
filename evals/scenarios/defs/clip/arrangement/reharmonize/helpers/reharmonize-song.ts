@@ -173,6 +173,9 @@ const LEAD_B: SongClip = {
 /** The drum clip, which a reharmonization must leave alone. */
 export const DRUM_CLIP = DRUMS;
 
+/** The bass clip, which the loose rule counts toward the keys' chords. */
+export const BASS_CLIP = BASS;
+
 /** The clips whose pitches follow the chords. */
 export const PITCHED_CLIPS: SongClip[] = [BASS, KEYS_A, KEYS_B, LEAD_A, LEAD_B];
 
