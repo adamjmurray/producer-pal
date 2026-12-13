@@ -20,8 +20,9 @@ import { startResumeToolOverrides } from "./resume-tool-overrides.ts";
 import { type StatelessMcpServer } from "#src/mcp-server/helpers/http/stateless-mcp.ts";
 import { type ChatOptions } from "#evals/chat/shared/types.ts";
 
-/** What `runChat` needs to continue a saved conversation. */
+/** What a chat needs to continue a saved conversation. */
 export interface ChatResume {
+  /** The AI SDK conversation; empty on an agent CLI, which keeps its own */
   messages: ModelMessage[];
   /** The MCP endpoint to use instead of the real one: the trial's tool-override
    *  proxy */
@@ -59,8 +60,12 @@ export async function resumeConversation(
 
   flags.baseUrl ??= saved.baseUrl;
   flags.instructions ??= saved.instructions;
-  flags.thinking ??= saved.thinking;
-  flags.outputTokens ??= saved.outputTokens;
+
+  // The agent-CLI chat takes neither, and would warn that it ignored them.
+  if (saved.agentSession == null) {
+    flags.thinking ??= saved.thinking;
+    flags.outputTokens ??= saved.outputTokens;
+  }
 
   return saved;
 }
@@ -98,7 +103,7 @@ export async function withTrialConfig(
     await useScratchConfig();
     proxy = await startResumeToolOverrides(saved);
     await chat({
-      messages: saved.messages,
+      messages: saved.messages ?? [],
       ...(proxy != null && { mcpUrl: proxy.url }),
       save: (messages) => writeSavedConversation(path, { ...saved, messages }),
     });

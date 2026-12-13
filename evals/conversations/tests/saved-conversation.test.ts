@@ -39,10 +39,31 @@ describe("saved conversations", () => {
     expect(await readSavedConversation(path)).toStrictEqual(saved);
   });
 
-  it("refuses a file that isn't a saved conversation", async () => {
+  it("round-trips an agent-CLI session", async () => {
+    const path = join(dir, "trial.json");
+    const saved: SavedConversation = {
+      version: 1,
+      provider: "codex-code",
+      model: "sol",
+      config: {},
+      agentSession: { sessionId: "abc", sessionDir: "/tmp/ppal-codex-x" },
+    };
+
+    await writeSavedConversation(path, saved);
+
+    expect(await readSavedConversation(path)).toStrictEqual(saved);
+  });
+
+  it.each([
+    ["a result file", { scenarioId: "s", turns: [] }],
+    [
+      "a session without its folder",
+      { version: 1, agentSession: { sessionId: "a" } },
+    ],
+  ])("refuses %s", async (_, content) => {
     const path = join(dir, "result.json");
 
-    writeFileSync(path, JSON.stringify({ scenarioId: "s", turns: [] }));
+    writeFileSync(path, JSON.stringify(content));
 
     await expect(readSavedConversation(path)).rejects.toThrow(
       /not a saved eval conversation/,

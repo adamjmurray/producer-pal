@@ -114,6 +114,7 @@ scripts/eval [options]
 | `--resume <runId>`           | Finish a stopped run (takes only `-r`, `-q`, `-u`)                                                      |
 | `-u, --usage`                | Show token usage per turn                                                                               |
 | `--no-save`                  | Skip writing JSON result files to disk                                                                  |
+| `--save-passing`             | Also save passing trials' conversations, for `scripts/chat --resume`                                    |
 | `-b, --base-url <url>`       | Base URL for the `local` provider                                                                       |
 | `--context <tokens>`         | Context size for `local` models (Ollama or LM Studio)                                                   |
 | `-l, --list`                 | List available scenarios                                                                                |
@@ -773,7 +774,7 @@ Without `-i` they use the agent-CLI system prompt, not the built-in one.
 | `-f, --file <path>`              | File containing messages (one per line)                            |
 | `-u, --usage`                    | Show per-step token usage                                          |
 | `-b, --base-url <url>`           | Base URL for local provider                                        |
-| `--resume <file>`                | Continue a failed eval trial's saved conversation (below)          |
+| `--resume <file>`                | Continue an eval trial's saved conversation (below)                |
 
 ### Examples
 
@@ -795,11 +796,13 @@ scripts/chat -m claude-code/sonnet -1 -u "list tracks in the set"
 scripts/chat -m codex-code/luna -1 "list tracks in the set"
 ```
 
-### Probing a failed trial
+### Probing a trial
 
-An eval run saves each failed trial's whole conversation (AI SDK providers only)
-and prints its path, under the run's `conversations/` folder. Resume it to ask
-the model about what it did, as the user, for as many turns as you need:
+An eval run saves each failed trial's conversation and prints its path, under
+the run's `conversations/` folder. `--save-passing` saves passing trials too, to
+ask a model how it succeeded; it is off by default because a conversation
+carries the whole Skills text. Resume it to ask the model about what it did, as
+the user, for as many turns as you need:
 
 ```bash
 scripts/chat --resume evals/results/<run>/conversations/<trial>.json
@@ -815,6 +818,12 @@ not applied: the open Set keeps its own, and so does your Direct Live API
 setting. A scenario's tool overrides (canned tool results) apply as in the
 trial. Live has moved on since the trial, so ask why rather than asking it to
 redo anything.
+
+For `claude-code` and `codex-code` the file holds the CLI's session id and the
+trial's temp folder, not the messages: the CLI keeps the conversation in its own
+session store (`~/.claude/projects/`, `~/.codex/sessions/`). The resume
+recreates the folder, since Claude Code files sessions by folder, and removes it
+afterwards.
 
 ## Environment variables
 

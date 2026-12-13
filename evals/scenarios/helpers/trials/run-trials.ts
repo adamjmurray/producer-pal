@@ -38,6 +38,8 @@ export interface TrialRunOptions {
   usage?: boolean;
   outputTokens?: number;
   save?: boolean;
+  /** Save passing trials' conversations too (`--save-passing`). */
+  savePassing?: boolean;
 }
 
 /** Shared context for a single eval run */
@@ -109,12 +111,13 @@ export async function runTrial(
 
   printResultBlock(jsonResult);
 
-  // Failed trials only: a conversation carries the whole Skills text, and the
-  // failures are what gets probed.
+  // Passing trials only on request: a conversation carries the whole Skills
+  // text, and a full run makes hundreds.
   if (
     options.save !== false &&
-    jsonResult.result === "fail" &&
-    scenarioResult.conversation != null
+    scenarioResult.conversation != null &&
+    (jsonResult.result === "fail" ||
+      (jsonResult.result === "pass" && options.savePassing === true))
   ) {
     const path = conversationFilePath(jsonResult);
 

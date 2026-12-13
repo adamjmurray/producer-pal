@@ -65,10 +65,12 @@ describe("runTrial", () => {
      * Run one trial whose JSON result is `outcome`.
      * @param outcome - The trial's result
      * @param save - Whether results are saved
+     * @param savePassing - Whether passing trials' conversations are saved
      */
     async function runWith(
       outcome: JsonEvalResult["result"],
       save: boolean,
+      savePassing?: boolean,
     ): Promise<void> {
       vi.mocked(runScenario).mockResolvedValue({
         conversation,
@@ -83,7 +85,7 @@ describe("runTrial", () => {
         SPEC,
         RUN_ENV,
         "default",
-        ctx(1, save),
+        { ...ctx(1, save), options: { save, savePassing } },
         1,
         false,
       );
@@ -100,6 +102,21 @@ describe("runTrial", () => {
 
     it("skips a passing trial", async () => {
       await runWith("pass", true);
+
+      expect(writeSavedConversation).not.toHaveBeenCalled();
+    });
+
+    it("writes a passing trial's conversation under --save-passing", async () => {
+      await runWith("pass", true, true);
+
+      expect(writeSavedConversation).toHaveBeenCalledWith(
+        "/runs/r/conversations/s.json",
+        conversation,
+      );
+    });
+
+    it("never writes a skipped trial's, even under --save-passing", async () => {
+      await runWith("skipped", true, true);
 
       expect(writeSavedConversation).not.toHaveBeenCalled();
     });

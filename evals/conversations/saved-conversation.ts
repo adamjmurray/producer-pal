@@ -8,6 +8,7 @@ import { dirname } from "node:path";
 import { type ModelMessage } from "ai";
 import { type ConfigOptions } from "#evals/shared/config.ts";
 import { type ThinkingLevel } from "#evals/chat/shared/types.ts";
+import { type AgentCliSessionRef } from "#evals/chat/agent-cli/agent-cli-session.ts";
 import { type EvalProvider } from "#evals/scenarios/types.ts";
 
 /** A trial's conversation, saved so `scripts/chat --resume` can continue it. */
@@ -18,7 +19,8 @@ export interface SavedConversation {
   /** The local server the trial used, when the provider is `local` */
   baseUrl?: string;
   /** The system instructions; "" for none, as `chat -i ""`. Absent in an old
-   *  file, which resumes on the default. */
+   *  file, or an agent-CLI trial that ran on the CLI's own prompt: either
+   *  resumes on the default. */
   instructions?: string;
   thinking?: ThinkingLevel;
   outputTokens?: number;
@@ -27,7 +29,10 @@ export interface SavedConversation {
   scenarioId?: string;
   /** Server config the trial ran with (notation, tools, small model mode) */
   config: ConfigOptions;
-  messages: ModelMessage[];
+  /** The conversation, on an AI SDK provider */
+  messages?: ModelMessage[];
+  /** The CLI's own session, on an agent CLI, which keeps the conversation */
+  agentSession?: AgentCliSessionRef;
 }
 
 /**
@@ -43,7 +48,10 @@ export async function readSavedConversation(
     await readFile(path, "utf8"),
   ) as Partial<SavedConversation> | null;
 
-  if (saved?.version !== 1 || !Array.isArray(saved.messages)) {
+  if (
+    saved?.version !== 1 ||
+    (!Array.isArray(saved.messages) && !isSessionRef(saved.agentSession))
+  ) {
     throw new Error(`${path} is not a saved eval conversation`);
   }
 
@@ -62,4 +70,10 @@ export async function writeSavedConversation(
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, `${JSON.stringify(conversation, null, 2)}\n`);
+}
+
+function isSessionRef(ref: AgentCliSessionRef | undefined): boolean {
+  return (
+    typeof ref?.sessionId === "string" && typeof ref.sessionDir === "string"
+  );
 }

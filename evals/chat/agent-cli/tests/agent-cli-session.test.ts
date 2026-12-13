@@ -13,7 +13,7 @@
  * output and still scores.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -339,6 +339,60 @@ describe.each(CASES)(
 
       expect(existsSync(cwd)).toBe(false);
       expect(closeMock).toHaveBeenCalled();
+    });
+
+    it("reports its session for saving once a turn has run", async () => {
+      const session = await openSession();
+
+      try {
+        expect(session.agentSession?.()).toBeUndefined();
+        await session.sendMessage("Connect to Ableton Live", 1);
+
+        const saved = session.agentSession?.();
+
+        expect(saved?.sessionId).toBe(SESSION_ID);
+        // The CLI sees the temp folder's real path (/private/var on macOS).
+        expect(realpathSync(saved?.sessionDir ?? "")).toBe(
+          readInvocations(fixture.recordFile)[0]?.cwd,
+        );
+      } finally {
+        await session.close();
+      }
+    });
+
+    it("resumes a saved session in its own folder, recreated and then removed", async () => {
+      const sessionDir = join(fixture.dir, "gone", "session");
+      const session = await createAgentCliSession(transport, {
+        mcpUrl: MCP_URL,
+        resume: { sessionId: "saved-id", sessionDir },
+      });
+
+      try {
+        await session.sendMessage("How did you do it?", 1);
+      } finally {
+        await session.close();
+      }
+
+      const [first] = readInvocations(fixture.recordFile);
+
+      expect(first?.argv).toContain(resumeToken);
+      expect(first?.argv).toContain("saved-id");
+      expect(first?.cwd).toBe(sessionDir);
+      expect(existsSync(join(fixture.dir, "gone"))).toBe(false);
+    });
+
+    it("leaves a resumed session's folder that was already there", async () => {
+      const sessionDir = join(fixture.dir, "kept");
+
+      await mkdir(sessionDir);
+      const session = await createAgentCliSession(transport, {
+        mcpUrl: MCP_URL,
+        resume: { sessionId: "saved-id", sessionDir },
+      });
+
+      await session.close();
+
+      expect(existsSync(sessionDir)).toBe(true);
     });
   },
 );

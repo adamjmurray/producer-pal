@@ -3,6 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { type ModelMessage } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getLiveApiEnabled,
@@ -34,6 +35,8 @@ vi.mock(import("#evals/conversations/saved-conversation.ts"), () => ({
   writeSavedConversation: vi.fn(),
 }));
 
+const MESSAGES: ModelMessage[] = [{ role: "user", content: "hi" }];
+
 const SAVED: SavedConversation = {
   version: 1,
   provider: "local",
@@ -43,7 +46,7 @@ const SAVED: SavedConversation = {
   thinking: "high",
   outputTokens: 1000,
   config: { notation: "stark" },
-  messages: [{ role: "user", content: "hi" }],
+  messages: MESSAGES,
 };
 
 describe("resumeConversation", () => {
@@ -74,6 +77,24 @@ describe("resumeConversation", () => {
       expect.objectContaining({ model: "local/other", thinking: "low" }),
     );
   });
+
+  it("fills in no thinking or output cap for an agent-CLI session", async () => {
+    vi.mocked(readSavedConversation).mockResolvedValue({
+      version: 1,
+      provider: "codex-code",
+      model: "sol",
+      thinking: "high",
+      config: {},
+      agentSession: { sessionId: "abc", sessionDir: "/tmp/x" },
+    });
+    const flags = {};
+
+    await resumeConversation("c.json", flags);
+
+    expect(flags).toHaveProperty("model", "codex-code/sol");
+    expect(flags).not.toHaveProperty("thinking");
+    expect(flags).not.toHaveProperty("outputTokens");
+  });
 });
 
 describe("withTrialConfig", () => {
@@ -85,18 +106,15 @@ describe("withTrialConfig", () => {
 
   it("runs on the trial's config in a scratch folder, saving each turn", async () => {
     await withTrialConfig("c.json", SAVED, async (resume) => {
-      expect(resume.messages).toBe(SAVED.messages);
-      await resume.save([
-        ...SAVED.messages,
-        { role: "assistant", content: "yo" },
-      ]);
+      expect(resume.messages).toBe(MESSAGES);
+      await resume.save([...MESSAGES, { role: "assistant", content: "yo" }]);
     });
 
     expect(setConfig).toHaveBeenCalledWith({ notation: "stark" });
     expect(useScratchConfig).toHaveBeenCalledOnce();
     expect(writeSavedConversation).toHaveBeenCalledWith("c.json", {
       ...SAVED,
-      messages: [...SAVED.messages, { role: "assistant", content: "yo" }],
+      messages: [...MESSAGES, { role: "assistant", content: "yo" }],
     });
     expect(resetConfig).toHaveBeenCalledOnce();
   });

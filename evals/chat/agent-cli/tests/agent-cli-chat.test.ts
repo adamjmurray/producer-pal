@@ -114,6 +114,22 @@ describe("runAgentCliChat", () => {
     });
   });
 
+  it("resumes a saved session through the trial's MCP endpoint", async () => {
+    const session = { sessionId: "abc", sessionDir: "/tmp/ppal-x" };
+
+    await runAgentCliChat("", makeOptions({ sequence: ["how?"] }), {
+      session,
+      mcpUrl: "http://localhost:9/mcp",
+    });
+
+    expect(createSessionMock.mock.calls[0]?.[1]).toStrictEqual(
+      expect.objectContaining({
+        resume: session,
+        mcpUrl: "http://localhost:9/mcp",
+      }),
+    );
+  });
+
   it("warns about the flags a spawned CLI cannot take", async () => {
     await runAgentCliChat(
       "",

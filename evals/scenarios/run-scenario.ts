@@ -366,7 +366,7 @@ async function openScenarioLiveSet(liveSetPath: string): Promise<void> {
  * @param trial.instructions - The system instructions, if any
  * @param trial.scenarioId - The scenario that ran
  * @param trial.config - The server config the trial set
- * @returns The conversation, or null on a transport that keeps its own
+ * @returns The conversation, or null when there is none to save
  */
 function trialConversation(
   session: EvalSession,
@@ -379,25 +379,31 @@ function trialConversation(
   },
 ): SavedConversation | null {
   const messages = session.history?.();
+  const agentSession = session.agentSession?.();
 
-  if (messages == null) {
+  if (messages == null && agentSession == null) {
     return null;
   }
 
   const { provider, thinking, outputTokens } = trial.options;
+  // "" = none, so a scenario without instructions doesn't resume on the
+  // default. On an agent CLI, none means the CLI's own prompt: the resume's
+  // default too.
+  const instructions =
+    agentSession == null ? (trial.instructions ?? "") : trial.instructions;
 
   return {
     version: 1,
     provider,
     model: trial.model,
     ...(provider === "local" && { baseUrl: process.env.LOCAL_BASE_URL }),
-    // "" = none, so a scenario without instructions doesn't resume on the default.
-    instructions: trial.instructions ?? "",
+    ...(instructions != null && { instructions }),
     scenarioId: trial.scenarioId,
     ...(thinking != null && { thinking }),
     ...(outputTokens != null && { outputTokens }),
     config: trial.config,
-    messages,
+    ...(messages != null && { messages }),
+    ...(agentSession != null && { agentSession }),
   };
 }
 

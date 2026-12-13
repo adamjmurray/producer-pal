@@ -17,12 +17,22 @@ import { createMessageSource } from "../shared/message-source.ts";
 import { createReadline, runChatLoop } from "../shared/readline.ts";
 import { type ChatOptions, type TurnResult } from "../shared/types.ts";
 import { requireAgentCliTransport } from "./agent-cli-registry.ts";
-import { createAgentCliSession } from "./agent-cli-session.ts";
+import {
+  type AgentCliSessionRef,
+  createAgentCliSession,
+} from "./agent-cli-session.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 
 export interface AgentCliChatOptions extends ChatOptions {
   /** Carried only so the ignored-flag warning can name it. */
   baseUrl?: string;
+}
+
+/** A saved eval session to continue. */
+export interface AgentCliChatResume {
+  session: AgentCliSessionRef;
+  /** The trial's tool-override proxy, if it had one */
+  mcpUrl?: string;
 }
 
 /** AI SDK knobs the spawned CLIs expose no equivalent for. */
@@ -38,10 +48,12 @@ const UNSUPPORTED_FLAGS: Array<[keyof AgentCliChatOptions, string]> = [
  *
  * @param initialText - Optional initial text to start the conversation
  * @param options - Chat configuration options
+ * @param resume - A saved eval session to continue, if any
  */
 export async function runAgentCliChat(
   initialText: string,
   options: AgentCliChatOptions,
+  resume?: AgentCliChatResume,
 ): Promise<void> {
   const transport = requireAgentCliTransport(options.provider);
   const session = await createAgentCliSession(transport, {
@@ -50,6 +62,8 @@ export async function runAgentCliChat(
     usage: options.usage,
     // The message source and the loop below print the preamble instead.
     logTurns: false,
+    ...(resume != null && { resume: resume.session }),
+    ...(resume?.mcpUrl != null && { mcpUrl: resume.mcpUrl }),
   });
 
   const rl = createReadline();
@@ -59,6 +73,11 @@ export async function runAgentCliChat(
   console.log(`Provider: ${options.provider}`);
   console.log(`Instructions: ${describeInstructions(options.instructions)}`);
   warnUnsupportedFlags(options);
+
+  if (resume != null) {
+    console.log(`Resuming session ${resume.session.sessionId}`);
+  }
+
   console.log("Starting conversation (type 'exit', 'quit', or 'bye' to end)\n");
 
   try {

@@ -364,7 +364,7 @@ export interface EvalScenarioResult {
   error?: string;
   /** The error is transport or provider trouble, not the model's doing. */
   infraError?: boolean;
-  /** The whole conversation, for `scripts/chat --resume`. AI SDK providers
-   *  only; not part of the JSON result. */
+  /** The conversation, for `scripts/chat --resume`. Not part of the JSON
+   *  result. */
   conversation?: SavedConversation;
 }

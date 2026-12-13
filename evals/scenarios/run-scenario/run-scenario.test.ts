@@ -148,3 +148,44 @@ describe("runScenario local model build", () => {
     expect(result.conversation?.instructions).toBeTruthy();
   });
 });
+
+describe("runScenario agent-CLI conversation", () => {
+  const AGENT_SESSION = { sessionId: "abc", sessionDir: "/tmp/ppal-codex-x" };
+
+  /**
+   * Run the scenario on a session that keeps its own conversation.
+   *
+   * @param scenario - The scenario to run
+   * @returns The scenario result
+   */
+  function runAgent(scenario: EvalScenario = SCENARIO) {
+    vi.mocked(createEvalSession).mockResolvedValue({
+      sendMessage: vi.fn().mockResolvedValue({ text: "", toolCalls: [] }),
+      agentSession: () => AGENT_SESSION,
+      close: vi.fn(),
+    } as unknown as EvalSession);
+
+    return runScenario(scenario, {
+      provider: "codex-code",
+      skipLiveSetOpen: true,
+      runEnv: {} as RunEnv,
+      envLabel: "default",
+    });
+  }
+
+  it("saves the CLI's session instead of messages", async () => {
+    const { conversation } = await runAgent();
+
+    expect(conversation?.agentSession).toStrictEqual(AGENT_SESSION);
+    expect(conversation).not.toHaveProperty("messages");
+  });
+
+  it("saves no instructions, so a resume uses the CLI's own prompt", async () => {
+    const { conversation } = await runAgent({
+      ...SCENARIO,
+      instructions: null,
+    });
+
+    expect(conversation).not.toHaveProperty("instructions");
+  });
+});

@@ -3,7 +3,7 @@
 // AI assistance: Codex (OpenAI), Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type EvalSession } from "#evals/scenarios/eval-session.ts";
@@ -42,6 +42,15 @@ export interface AgentCliSessionOptions {
    * both would echo every prompt twice.
    */
   logTurns?: boolean;
+  /** Continue this saved session instead of starting a new one. */
+  resume?: AgentCliSessionRef;
+}
+
+/** A conversation the CLI keeps on disk: its id, and the folder it ran in
+ *  (Claude Code files sessions by folder, so a resume must run there). */
+export interface AgentCliSessionRef {
+  sessionId: string;
+  sessionDir: string;
 }
 
 /**
@@ -64,7 +73,10 @@ export async function createAgentCliSession(
   const mcpUrl = options.mcpUrl ?? MCP_URL;
   const instructions = options.instructions ?? DEFAULT_AGENT_CLI_SYSTEM_PROMPT;
   const effort = resolveEffort(transport, options.thinking);
-  const sessionDir = await mkdtemp(join(tmpdir(), transport.tmpPrefix));
+  const { sessionDir, createdDir } = await openSessionDir(
+    transport,
+    options.resume,
+  );
   const instructionsFile = join(sessionDir, "instructions.md");
 
   let mcpClient: Awaited<ReturnType<typeof connectMcp>>["client"];
@@ -75,11 +87,11 @@ export async function createAgentCliSession(
     preparedArgs = (await transport.prepareArgs?.(transport, sessionDir)) ?? [];
     ({ client: mcpClient } = await connectMcp(mcpUrl));
   } catch (error) {
-    await rm(sessionDir, { recursive: true, force: true });
+    await removeDir(createdDir);
     throw error;
   }
 
-  let sessionId: string | undefined;
+  let sessionId = options.resume?.sessionId;
   let prevUsage: TokenUsage | undefined;
 
   return {
@@ -140,14 +152,49 @@ export async function createAgentCliSession(
           : {}),
       };
     },
+    agentSession: () =>
+      sessionId == null ? undefined : { sessionId, sessionDir },
     close: async () => {
       try {
         await mcpClient.close();
       } finally {
-        await rm(sessionDir, { recursive: true, force: true });
+        await removeDir(createdDir);
       }
     },
   };
+}
+
+/**
+ * Make the folder the CLI runs in: a new temp folder, or a resumed session's
+ * own folder, recreated when it's gone.
+ *
+ * @param transport - Transport describing the CLI
+ * @param resume - The session to continue, if any
+ * @returns The folder, and what this call created there (to remove on close)
+ */
+async function openSessionDir(
+  transport: AgentCliTransport,
+  resume: AgentCliSessionRef | undefined,
+): Promise<{ sessionDir: string; createdDir: string | undefined }> {
+  if (resume == null) {
+    const sessionDir = await mkdtemp(join(tmpdir(), transport.tmpPrefix));
+
+    return { sessionDir, createdDir: sessionDir };
+  }
+
+  // Never remove a folder that was already there.
+  const createdDir = await mkdir(resume.sessionDir, { recursive: true });
+
+  return { sessionDir: resume.sessionDir, createdDir };
+}
+
+/**
+ * @param dir - A folder this session created, if any
+ */
+async function removeDir(dir: string | undefined): Promise<void> {
+  if (dir != null) {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 /**

@@ -90,7 +90,7 @@ program
   )
   .option(
     "--resume <file>",
-    "Continue a failed eval trial's saved conversation (the path the eval printed); its model and settings are the defaults, and each turn is saved back",
+    "Continue an eval trial's saved conversation (the path the eval printed); its model and settings are the defaults, and each turn is saved back",
   )
   .argument("[text...]", "Initial text to start conversation")
   .action(async (textArray: string[], rawOptions: RawChatOptions) => {
@@ -151,9 +151,24 @@ program
       instructions,
     };
 
+    if (resumed != null && isAgentCli !== (resumed.agentSession != null)) {
+      program.error(
+        `--resume: this conversation needs the ${resumed.provider} provider`,
+      );
+    }
+
     if (isAgentCli) {
-      if (resumed != null) {
-        program.error("--resume works with AI SDK providers only");
+      const session = resumed?.agentSession;
+
+      if (resumed != null && session != null) {
+        await withTrialConfig(rawOptions.resume as string, resumed, (resume) =>
+          runAgentCliChat(initialText, options, {
+            session,
+            ...(resume.mcpUrl != null && { mcpUrl: resume.mcpUrl }),
+          }),
+        );
+
+        return;
       }
 
       await runAgentCliChat(initialText, options);

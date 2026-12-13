@@ -97,6 +97,8 @@ interface CliOptions {
   outputTokens?: number;
   /** Whether to write JSON result files to disk (--no-save sets false). */
   save?: boolean;
+  /** Save passing trials' conversations too, not just failed ones. */
+  savePassing?: boolean;
   baseUrl?: string;
   /** Context size in tokens for `local/...` models (Ollama or LM Studio). */
   context?: number;
@@ -228,6 +230,10 @@ program
   .option("-q, --quiet", "Suppress detailed AI and judge responses")
   .option("-u, --usage", "Show per-step token usage")
   .option("--no-save", "Skip writing JSON result files to disk")
+  .option(
+    "--save-passing",
+    "Also save passing trials' conversations, for scripts/chat --resume",
+  )
   .option("-a, --all", "Run all scenarios")
   .option(
     "--canary",
