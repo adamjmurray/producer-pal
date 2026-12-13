@@ -103,6 +103,10 @@ bar on its side, since a quantized launch lands on the line and the observer
 fires a moment before or after the playhead does. A slot read names its bars
 (`clip s2 (bars 12-15, 8.9 s)`), so a reference compares over them.
 
+It looks up its track again at every bar line and when the transport starts.
+`create-device` loads the listener onto a temp track and then moves it, so the
+track it starts on is never its own; a user can move it too.
+
 Limits, by choice: a clip whose loop isn't whole bars is averaged over whole
 bars; a clip that doesn't loop stops, and the bars after it have no clip; a
 relaunch of the same clip mid-bar isn't seen; only the latest launch is read;

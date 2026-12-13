@@ -31,14 +31,19 @@ interface Rig {
   clock: (ms: number) => void;
   /** The track's playing Session clip slot changes; -1 for none. */
   slot: (index: number) => void;
+  /** Moves the device to another track, playing the given slot. */
+  move: (trackPath: string, playingSlot: number) => void;
 }
 
 // Runs listener.js against stand-ins for Max's patcher, buffer~, Task and
-// LiveAPI. A Task runs as soon as it is scheduled.
+// LiveAPI. A Task runs as soon as it is scheduled. As in Max, watching a
+// property reports its value at once.
 function loadListener(
   song: Record<string, number> = {},
-  trackPath = "live_set tracks 0",
+  firstTrack = "live_set tracks 0",
 ): Rig {
+  let trackPath = firstTrack;
+  let playingSlot = -1;
   let sums = Array.from({ length: STATS }, () => 0);
   let now = 1000;
   const replies: unknown[] = [];
@@ -68,11 +73,12 @@ function loadListener(
     set property(name: string) {
       if (this.#watch != null) {
         observers.set(name, this.#watch);
+        this.#watch([name, this.get(name)[0]]);
       }
     }
 
     get(name: string): number[] {
-      return [state[name] ?? 0];
+      return [name === "playing_slot_index" ? playingSlot : (state[name] ?? 0)];
     }
   }
 
@@ -130,8 +136,14 @@ function loadListener(
     clock: (ms) => {
       now = ms;
     },
-    slot: (index) =>
-      observers.get("playing_slot_index")?.(["playing_slot_index", index]),
+    slot: (index) => {
+      playingSlot = index;
+      observers.get("playing_slot_index")?.(["playing_slot_index", index]);
+    },
+    move: (path, slot) => {
+      trackPath = path;
+      playingSlot = slot;
+    },
   };
 }
 
@@ -381,6 +393,39 @@ describe("listener.js", () => {
       );
       expect(read(rig, { slot: 1 })).toStrictEqual(
         expect.objectContaining({ measuredBars: "" }),
+      );
+    });
+
+    it("follows the device to its track, from create-device's temp track", () => {
+      const rig = loadListener({}, "live_set tracks 7");
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.move("live_set tracks 5", 0);
+      rig.playing(true);
+      rig.at(4);
+      rig.at(8);
+
+      expect(read(rig, { slot: 0 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "1-2", slots: [0] }),
+      );
+    });
+
+    it("picks up a track change at the next bar line", () => {
+      const rig = loadListener();
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.slot(1);
+      rig.playing(true);
+      rig.at(2);
+      rig.move("live_set tracks 3", 2);
+      rig.at(4);
+      rig.at(8);
+
+      expect(read(rig, { slot: 1 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "1", slots: [1, 2] }),
+      );
+      expect(read(rig, { slot: 2 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "2" }),
       );
     });
 

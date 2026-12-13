@@ -68,6 +68,7 @@ let playApi = null;
 // Every observing LiveAPI stays referenced here: Max stops calling back once
 // one is garbage collected.
 let slotApi = null;
+let slotTrack = null;
 let slot = NO_SLOT;
 let barSlot = NO_SLOT;
 
@@ -87,15 +88,30 @@ function bang() {
   watchSlot();
 }
 
-// Only a regular track has clip slots; main and return tracks don't.
+// Watch the playing slot of the track the device is on now. It is checked
+// again at every bar line, because the device can move: create-device loads
+// it onto a temp track, then moves it to its target and deletes the temp.
 function watchSlot() {
-  const track = new LiveAPI("this_device canonical_parent");
+  const track = String(
+    new LiveAPI("this_device canonical_parent").unquotedpath,
+  );
 
-  if (!String(track.unquotedpath).startsWith("live_set tracks ")) return;
+  if (track === slotTrack) return;
 
-  slotApi = new LiveAPI(onSlot, track.unquotedpath);
+  slotTrack = track;
+  slotApi = null;
+  slot = NO_SLOT;
 
-  slotApi.property = "playing_slot_index";
+  // Only a regular track has clip slots; main and return tracks don't.
+  if (!track.startsWith("live_set tracks ")) return;
+
+  // A replaced watch may fire until Max collects it: only the current one
+  // counts.
+  const api = new LiveAPI((args) => api === slotApi && onSlot(args), track);
+
+  slotApi = api;
+  // Max reports the current slot as soon as the property is set.
+  api.property = "playing_slot_index";
 }
 
 function onSlot(args) {
@@ -132,6 +148,7 @@ function onPlaying(args) {
   if (now && !playing) {
     snapshot(null);
     currentBar = barAt(Number(songApi.get("current_song_time")[0]));
+    watchSlot();
     barSlot = slot;
   } else if (!now && playing) {
     snapshot(currentBar, barSlot);
@@ -149,10 +166,12 @@ function onTime(args) {
   if (currentBar == null) {
     snapshot(null);
     currentBar = bar;
+    watchSlot();
     barSlot = slot;
   } else if (bar !== currentBar) {
     snapshot(currentBar, barSlot);
     currentBar = bar;
+    watchSlot();
     barSlot = slot;
   }
 }

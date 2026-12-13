@@ -282,4 +282,29 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     expect(lines[1]).toMatch(/^clip s2 \(bars \d+-\d+, [\d.]+ s\): pk /);
     expect(lines[2]).toMatch(/^clip s1 → clip s2 \(each change shown/);
   });
+
+  it("reads a Session clip that was playing before the listener was added", async () => {
+    const track = `t${AUDIO_TRACK}`;
+
+    await call("ppal-create-clip", {
+      path: `${track}/s1`,
+      sampleFile: DRUM_LOOP_FILE_REPORTED,
+    });
+    await call("ppal-playback", {
+      action: "play-session-clips",
+      path: `${track}/s1`,
+    });
+    // create-device loads it onto a temp track and then moves it here, so it
+    // has to find this track's playing clip after the move.
+    await createTestDeviceAt(ctx.client!, LISTENER, track);
+
+    await expect
+      .poll(async () => await readAudio(track, { audioRange: "s1" }), {
+        timeout: 20_000,
+        interval: 200,
+      })
+      .toMatch(/^clip s1 \(bars \d+-\d+, /);
+
+    await call("ppal-playback", { action: "stop" });
+  });
 });
