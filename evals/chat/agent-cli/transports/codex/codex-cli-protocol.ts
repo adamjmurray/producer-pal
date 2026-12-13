@@ -15,14 +15,14 @@ import {
   recordToolResult,
   tokenCount,
   toToolArguments,
-} from "../agent-cli/agent-cli-stream.ts";
+} from "../../agent-cli-stream.ts";
 import {
   type AgentCliArgsInput,
   type AgentCliTransport,
   type AgentCliTurnArgsInput,
   MCP_SERVER_NAME,
   type ParsedAgentTurn,
-} from "../agent-cli/agent-cli-transport.ts";
+} from "../../agent-cli-transport.ts";
 import { errorPayloadMessage } from "#src/shared/error-message.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import { codexModelCatalogArgs } from "./codex-model-catalog.ts";

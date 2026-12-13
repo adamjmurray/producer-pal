@@ -14,7 +14,7 @@
 import { EventEmitter } from "node:events";
 import { type ChildProcessWithoutNullStreams } from "node:child_process";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CODEX_CLI_TRANSPORT } from "../../codex/codex-cli-protocol.ts";
+import { CODEX_CLI_TRANSPORT } from "../transports/codex/codex-cli-protocol.ts";
 import { toJsonl } from "./agent-cli-test-helpers.ts";
 
 // Hoisted: the Codex transport imports node:child_process too, before this

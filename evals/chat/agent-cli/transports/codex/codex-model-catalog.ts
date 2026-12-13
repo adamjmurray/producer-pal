@@ -14,11 +14,11 @@
 import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { agentCliCommand } from "../agent-cli/agent-cli-command.ts";
+import { agentCliCommand } from "../../agent-cli-command.ts";
 import {
   type AgentCliTransport,
   scrubAgentCliEnv,
-} from "../agent-cli/agent-cli-transport.ts";
+} from "../../agent-cli-transport.ts";
 
 /** Catalogs already read, by executable: one Codex has one catalog. */
 const catalogs = new Map<string, Promise<string>>();

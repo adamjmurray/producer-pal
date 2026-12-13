@@ -27,8 +27,8 @@ import {
 } from "vitest";
 import { type McpConnection } from "#evals/chat/mcp.ts";
 import { setQuietMode } from "#evals/scenarios/helpers/quiet-mode.ts";
-import { CLAUDE_CODE_TRANSPORT } from "../../claude-code/claude-code-protocol.ts";
-import { CODEX_CLI_TRANSPORT } from "../../codex/codex-cli-protocol.ts";
+import { CLAUDE_CODE_TRANSPORT } from "../transports/claude-code/claude-code-protocol.ts";
+import { CODEX_CLI_TRANSPORT } from "../transports/codex/codex-cli-protocol.ts";
 import { createAgentCliSession } from "../agent-cli-session.ts";
 import { StoppedTurnError } from "../agent-cli-step-budget.ts";
 import { type AgentCliTransport } from "../agent-cli-transport.ts";

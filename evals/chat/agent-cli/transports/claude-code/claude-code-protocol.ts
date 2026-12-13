@@ -25,15 +25,15 @@ import {
   tokenCount,
   toToolArguments,
   turnTiming,
-} from "../agent-cli/agent-cli-stream.ts";
+} from "../../agent-cli-stream.ts";
 import {
   type AgentCliArgsInput,
   type AgentCliTransport,
   type AgentCliTurnArgsInput,
   MCP_SERVER_NAME,
   type ParsedAgentTurn,
-} from "../agent-cli/agent-cli-transport.ts";
-import { type ToolCall } from "../shared/types.ts";
+} from "../../agent-cli-transport.ts";
+import { type ToolCall } from "../../../shared/types.ts";
 
 /** Aliases the CLI resolves itself; explicit model ids also pass through. */
 export const CLAUDE_CODE_MODELS = ["fable", "haiku", "opus", "sonnet"];

@@ -7,7 +7,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FIXTURE_BIN } from "../agent-cli/tests/agent-cli-test-helpers.ts";
+import { FIXTURE_BIN } from "../../tests/agent-cli-test-helpers.ts";
 import { CODEX_CLI_TRANSPORT } from "./codex-cli-protocol.ts";
 import {
   codexModelCatalogArgs,

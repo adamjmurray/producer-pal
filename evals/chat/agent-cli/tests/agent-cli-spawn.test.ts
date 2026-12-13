@@ -12,7 +12,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CODEX_CLI_TRANSPORT } from "../../codex/codex-cli-protocol.ts";
+import { CODEX_CLI_TRANSPORT } from "../transports/codex/codex-cli-protocol.ts";
 import { spawnAgentCli } from "../agent-cli-spawn.ts";
 import { StepBudgetError } from "../agent-cli-step-budget.ts";
 import {

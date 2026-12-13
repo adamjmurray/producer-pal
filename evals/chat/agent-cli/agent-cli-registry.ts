@@ -14,8 +14,8 @@
  */
 
 import { type EvalProvider } from "#evals/scenarios/types.ts";
-import { CLAUDE_CODE_TRANSPORT } from "../claude-code/claude-code-protocol.ts";
-import { CODEX_CLI_TRANSPORT } from "../codex/codex-cli-protocol.ts";
+import { CLAUDE_CODE_TRANSPORT } from "./transports/claude-code/claude-code-protocol.ts";
+import { CODEX_CLI_TRANSPORT } from "./transports/codex/codex-cli-protocol.ts";
 import { type AgentCliTransport } from "./agent-cli-transport.ts";
 
 const AGENT_CLI_TRANSPORTS: Partial<Record<EvalProvider, AgentCliTransport>> = {

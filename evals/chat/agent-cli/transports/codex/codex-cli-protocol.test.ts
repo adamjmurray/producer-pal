@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { scrubAgentCliEnv } from "../agent-cli/agent-cli-transport.ts";
+import { scrubAgentCliEnv } from "../../agent-cli-transport.ts";
 import {
   CODEX_CLI_TRANSPORT,
   codexJudgeArgs,
