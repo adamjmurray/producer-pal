@@ -78,6 +78,8 @@ part is a file beside it.
 - [clients/rest-api.md](clients/rest-api.md) — plain-HTTP access alongside MCP.
 - [clients/desktop-extension.md](clients/desktop-extension.md) — the Claude
   Desktop bundle.
+- [clients/long-tool-results.md](clients/long-tool-results.md) — which clients
+  cut the connect result, and how to test one.
 
 ## Quality
 
