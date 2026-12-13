@@ -43,7 +43,7 @@ const PLAY_MS = Math.ceil(4 * BAR_MS) + 1500;
 
 interface TrackRead {
   audio?: string;
-  devices?: { name: string; path?: string }[];
+  devices?: { id?: string; name: string; path?: string }[];
 }
 
 describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
@@ -67,6 +67,30 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     return read.audio ?? "";
   }
 
+  // A new track comes with the machine's default track preset, and a device
+  // ahead of the listener changes what it hears: take them off.
+  async function createBareAudioTrack(args: object = {}): Promise<string> {
+    const path = (
+      await call<CreateTrackResult>("ppal-create-track", {
+        type: "audio",
+        ...args,
+      })
+    ).path!;
+    const { devices = [] } = await call<TrackRead>("ppal-read-track", {
+      path,
+      include: ["devices"],
+    });
+
+    if (devices.length > 0) {
+      await call("ppal-delete", {
+        id: devices.map((device) => device.id).join(","),
+        type: "device",
+      });
+    }
+
+    return path;
+  }
+
   // The drum loop in bars 1-2, nothing in bars 3-4.
   async function addLoop(track: string): Promise<void> {
     for (const bar of [1, 2]) {
@@ -79,9 +103,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
   it("measures a playing track, reads it, and deletes the listener", async () => {
     const mix = `t${AUDIO_TRACK}`;
-    const reference = (
-      await call<CreateTrackResult>("ppal-create-track", { type: "audio" })
-    ).path!;
+    const reference = await createBareAudioTrack();
 
     await addLoop(mix);
     await addLoop(reference);
@@ -175,19 +197,11 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
   it("credits a measured group once, and says when a bar was heard in part", async () => {
     const loop = `t${AUDIO_TRACK}`;
     // Inserted before Child, so it joins the Parent group.
-    const inner = (
-      await call<CreateTrackResult>("ppal-create-track", {
-        path: `t${CHILD_TRACK}`,
-        type: "audio",
-        name: "Inner Loop",
-      })
-    ).path!;
-    const reference = (
-      await call<CreateTrackResult>("ppal-create-track", {
-        type: "audio",
-        mute: true,
-      })
-    ).path!;
+    const inner = await createBareAudioTrack({
+      path: `t${CHILD_TRACK}`,
+      name: "Inner Loop",
+    });
+    const reference = await createBareAudioTrack({ mute: true });
 
     await addLoop(loop);
     await addLoop(inner);
