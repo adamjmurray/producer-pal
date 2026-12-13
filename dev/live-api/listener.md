@@ -190,6 +190,12 @@ Known gaps:
   pan acts as a balance on stereo tracks, so counting it would need left and
   right power per band. A send's audio gets its share at the return's listener,
   not at the track that feeds it.
+- **The bar a listener lands in while Live plays**, by choice. `create-device`
+  moves it off a silent temp track mid-bar, and it finds its new track at the
+  next bar line. When a quarter or more of that bar was heard, the bar is filed
+  with no clip, so a clip read starts a bar late. Its silent part is averaged
+  into the band levels and crest of a whole-track read: at most 1 dB over five
+  bars, 3 dB over two. Loudness, peak and tilt are unaffected.
 - **CPU**: about 2% of a core per listener while playing, ~0 when stopped.
 
 ## gen~ traps
