@@ -331,7 +331,8 @@ describe("readOneTrack include audio with audioReference", () => {
       audioReference: "t3",
     }).audio;
 
-    return String(audio).split("\n").slice(2, -1);
+    // After the not-in-the-mix line, the reading and the reference line.
+    return String(audio).split("\n").slice(3, -1);
   }
 
   it("names only the tracks inside a group mix, not the group itself", () => {

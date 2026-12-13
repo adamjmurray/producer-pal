@@ -19,6 +19,7 @@ import {
   parseBarRange,
   type SideMid,
 } from "./listener-reading.ts";
+import { notInMix } from "./not-in-mix.ts";
 import { type ReadTrackArgs } from "./read-track-targets.ts";
 import { compareToReference } from "./track-audio-reference.ts";
 
@@ -44,20 +45,26 @@ const NOTHING_MEASURED =
  * the track, when the call asks for them.
  * @param track - The track read
  * @param args - The read's params
+ * @param category - "regular", "return" or "master"
  * @returns `{ audio }`, or nothing when the call didn't ask
  */
 export function readTrackAudio(
   track: LiveAPI,
   args: ReadTrackArgs,
+  category: string,
 ): { audio?: string } {
   if (args.include?.includes("audio") !== true || !track.exists()) {
     return {};
   }
 
-  return { audio: audioReport(track, args) };
+  return { audio: audioReport(track, args, category) };
 }
 
-function audioReport(track: LiveAPI, args: ReadTrackArgs): string {
+function audioReport(
+  track: LiveAPI,
+  args: ReadTrackArgs,
+  category: string,
+): string {
   const bad = badRange(args);
 
   if (bad != null) {
@@ -74,13 +81,14 @@ function audioReport(track: LiveAPI, args: ReadTrackArgs): string {
     return ADD_LISTENER;
   }
 
-  const lines = [measuredReport(track, listener, args), CLEAN_UP];
+  const lines = [
+    notInMix(track, category),
+    measuredReport(track, listener, args),
+    devices.at(-1)?.id === listener.id ? undefined : NOT_LAST,
+    CLEAN_UP,
+  ];
 
-  if (devices.at(-1)?.id !== listener.id) {
-    lines.splice(1, 0, NOT_LAST);
-  }
-
-  return lines.join("\n");
+  return lines.filter((line) => line != null).join("\n");
 }
 
 function measuredReport(

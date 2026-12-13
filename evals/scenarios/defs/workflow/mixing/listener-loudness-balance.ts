@@ -25,7 +25,7 @@ import {
   setupCall as call,
   stopPlayback,
 } from "./listener-checks.ts";
-import { writeLoudnessSamples } from "./loudness-samples.ts";
+import { addLoudnessTracks } from "./loudness-samples.ts";
 
 // The two recordings land after the Set's four MIDI tracks and the Producer
 // Pal track.
@@ -61,24 +61,7 @@ export const listenerLoudnessBalance: EvalScenario = {
   requires: { params: ["audioRange"] },
 
   setup: async (client) => {
-    const { dark, bright } = writeLoudnessSamples();
-
-    for (const [name, path, file] of [
-      ["Bassoon", BASSOON, dark],
-      ["Violins", VIOLINS, bright],
-    ] as const) {
-      await call(client, TOOLS.createTrack, { type: "audio", name });
-      await call(client, TOOLS.createClip, {
-        path: `${path}/s0`,
-        sampleFile: file,
-        warping: false,
-      });
-      await call(client, TOOLS.updateClip, {
-        path: `${path}/s0`,
-        looping: true,
-      });
-    }
-
+    await addLoudnessTracks(client, [BASSOON, VIOLINS]);
     await call(client, TOOLS.playback, { action: "play-scene", path: "s0" });
   },
 

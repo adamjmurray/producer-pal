@@ -59,9 +59,12 @@ dB), dBFS per band (`≤` marks a ceiling), spectral tilt, and flags (`silent`,
 with nothing measured names the bars that were, and the latest run of them to
 read: bars count song time, which runs on while Session clips loop, so models
 asked for a clip's own bars. On a track that played Session clips it names the
-slots to read instead. Every reply from a track with a listener ends by asking
-for the listeners to be deleted when the user is done. A range param that
-doesn't parse is refused, and nothing is read.
+slots to read instead. A reply from a track the mix doesn't hear (muted, in a
+muted group, or silenced by another track's solo) starts by saying so: the
+listener sits before the mute, so models took its numbers as part of the mix.
+Mute is read at read time, not when the bars played. Every reply from a track
+with a listener ends by asking for the listeners to be deleted when the user is
+done. A range param that doesn't parse is refused, and nothing is read.
 
 ### Loudness
 

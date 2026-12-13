@@ -26,6 +26,8 @@ interface ListenerTrack {
   id: string;
   name?: string;
   mute?: boolean;
+  /** Silenced because another track is soloed */
+  soloedOut?: boolean;
   /** Id of the group track it sits in */
   groupId?: string;
   /** The fader's display value: dB, or "-inf" */
@@ -157,6 +159,7 @@ export function setupListenerTracks(tracks: ListenerTrack[]): WrapperMessage[] {
       properties: mockTrackProperties({
         name: track.name ?? track.id,
         mute: track.mute === true ? 1 : 0,
+        muted_via_solo: track.soloedOut === true ? 1 : 0,
         group_track: ["id", track.groupId ?? 0],
         devices: children(...devices),
       }),

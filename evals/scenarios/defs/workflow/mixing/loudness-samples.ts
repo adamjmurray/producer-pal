@@ -3,6 +3,9 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { TOOLS } from "#evals/shared/tool-names.ts";
+import { setupCall as call } from "./listener-checks.ts";
 import { type Frame, writeWav } from "./wav-file.ts";
 
 // Two bars at 120 BPM.
@@ -19,6 +22,41 @@ export function writeLoudnessSamples(): { dark: string; bright: string } {
     dark: writeWav("bassoon-take.wav", SECONDS, (t) => both(darkAt(t))),
     bright: writeWav("violins-take.wav", SECONDS, (t) => both(brightAt(t))),
   };
+}
+
+/**
+ * Add a looping "Bassoon" and a "Violins" audio track at the end of the Set,
+ * from {@link writeLoudnessSamples}.
+ * @param client - The MCP client
+ * @param paths - Where the two tracks land: Bassoon, then Violins
+ * @param listeners - Put a PPal Listener on each
+ */
+export async function addLoudnessTracks(
+  client: Client,
+  paths: [bassoon: string, violins: string],
+  listeners = false,
+): Promise<void> {
+  const { dark, bright } = writeLoudnessSamples();
+
+  for (const [name, path, file] of [
+    ["Bassoon", paths[0], dark],
+    ["Violins", paths[1], bright],
+  ] as const) {
+    await call(client, TOOLS.createTrack, { type: "audio", name });
+    await call(client, TOOLS.createClip, {
+      path: `${path}/s0`,
+      sampleFile: file,
+      warping: false,
+    });
+    await call(client, TOOLS.updateClip, { path: `${path}/s0`, looping: true });
+
+    if (listeners) {
+      await call(client, TOOLS.createDevice, {
+        deviceName: "PPal Listener",
+        path: `${path}/d+`,
+      });
+    }
+  }
 }
 
 function both(sample: number): Frame {
