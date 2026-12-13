@@ -66,17 +66,8 @@ claude mcp add producer-pal -- npx -y producer-pal@latest
 <details>
 <summary>Antigravity CLI</summary>
 
-Edit `~/.gemini/config/mcp_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "producer-pal": {
-      "command": "npx",
-      "args": ["-y", "producer-pal@latest"]
-    }
-  }
-}
+```bash
+agy mcp add producer-pal npx -y producer-pal@latest
 ```
 
 </details>

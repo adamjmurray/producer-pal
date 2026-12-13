@@ -28,12 +28,18 @@ Skills list above it is long, so collapse **Skills** or scroll past it. Click
 <img src="/img/antigravity-mcp-server-setup.png" alt="Antigravity's Customizations settings with the Open MCP Config button" width="650"/>
 
 That opens `~/.gemini/config/mcp_config.json` in an editor. Antigravity has no
-in-app editor for custom MCP servers, so this file is the only way to add one.
+in-app form for custom MCP servers, so you add them in this file.
 
-::: tip Shared with Antigravity CLI
+::: tip Have Antigravity CLI installed?
 
-[Antigravity CLI](./antigravity-cli) reads the same file, so adding Producer Pal
-here sets up both.
+[Antigravity CLI](./antigravity-cli) reads the same file and can write it for
+you. Skip the editing and run:
+
+```bash
+agy mcp add producer-pal npx -y producer-pal@latest
+```
+
+Then click **Refresh** in Customizations (see step 2).
 
 :::
 
