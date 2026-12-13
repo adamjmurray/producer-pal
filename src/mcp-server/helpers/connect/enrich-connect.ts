@@ -19,6 +19,7 @@ import { isNewUser } from "./new-user.ts";
 import { withNextStep } from "./next-step-inject.ts";
 import { withPluginHostNotice } from "./plugin-host-notice-inject.ts";
 import { withPortalVersion } from "./portal-version-inject.ts";
+import { withReadAllNotice } from "./client-cuts/read-all-notice.ts";
 import { type RemoteScriptCaller } from "./remote-script-line.ts";
 import { deviceInstallStatus } from "../../rpc/device-install/device-install-status.ts";
 import { withRemoteScriptNotice } from "./remote-script-notice-inject.ts";
@@ -40,7 +41,7 @@ export interface ConnectEnrichmentConfig {
   /** The portal's version when the request came through one. */
   portalVersion?: string;
 
-  /** A tool call from Codex's code mode. See codex-code-mode.ts. */
+  /** A tool call from Codex's code mode. See client-cuts/codex-code-mode.ts. */
   codexCodeMode?: boolean;
 }
 
@@ -51,10 +52,12 @@ export interface ConnectEnrichmentConfig {
  *
  * Order is the point of this function. Blocks land inner-to-outer, so a
  * successful connect response reads: portal version, remote script notice,
- * plug-in wrapper notice, skills, project context, global context, memory index, next step.
- * withNextStep MUST stay outermost — it reads the same context and memory the
- * blocks before it carry (to decide whether this is a user we know nothing
- * about) and its instruction only works as the final word.
+ * plug-in wrapper notice, read-all notice (long results only), skills, project
+ * context, global context, memory index, next step.
+ * withNextStep MUST stay outermost of the appends — it reads the same context
+ * and memory the blocks before it carry (to decide whether this is a user we
+ * know nothing about) and its instruction only works as the final word. The
+ * read-all notice wraps it all, since it measures the whole result.
  *
  * A `versionCheck: true` call gets only the portal, remote script and plug-in
  * wrapper lines, plus the new-chat line when all are current.
@@ -91,7 +94,7 @@ export function enrichConnect(
     wrapperReaders,
   );
 
-  const full = withNextStep(
+  const appended = withNextStep(
     withMemory(
       withGlobalContext(
         withProjectContext(
@@ -119,6 +122,10 @@ export function enrichConnect(
       tools: getConfig().tools,
       codexCodeMode: getConfig().codexCodeMode === true,
     }),
+  );
+  const full = withReadAllNotice(
+    appended,
+    () => getConfig().codexCodeMode === true,
   );
   const versionCheck = withUpToDate(
     portalVersioned,

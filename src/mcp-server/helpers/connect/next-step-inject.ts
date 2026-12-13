@@ -11,7 +11,7 @@ import {
   withConnectAppend,
   type WrappedCallLiveApi,
 } from "./connect-append.ts";
-import { CODEX_CODE_MODE_NEXT_STEP } from "./codex-code-mode.ts";
+import { CODEX_CODE_MODE_NEXT_STEP } from "./client-cuts/codex-code-mode.ts";
 import { hasContextTool, isNewUser } from "./new-user.ts";
 
 // The ppal-connect "what to do now" instruction. It is appended Node-side so it

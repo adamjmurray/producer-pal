@@ -13,7 +13,7 @@ import {
   fakeInnerCall,
   useTempConfigDir,
 } from "#src/mcp-server/tests/config-dir-test-helpers.ts";
-import { CODEX_CODE_MODE_NEXT_STEP } from "../codex-code-mode.ts";
+import { CODEX_CODE_MODE_NEXT_STEP } from "../client-cuts/codex-code-mode.ts";
 import { withNextStep, type NextStepConfig } from "../next-step-inject.ts";
 
 const getDir = useTempConfigDir();

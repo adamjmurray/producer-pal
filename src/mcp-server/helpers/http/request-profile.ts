@@ -23,7 +23,7 @@ import {
   type Notation,
 } from "#src/shared/notation.ts";
 import { withLiveApiTool } from "#src/shared/tool-groups.ts";
-import { isCodexCodeModeCall } from "../connect/codex-code-mode.ts";
+import { isCodexCodeModeCall } from "../connect/client-cuts/codex-code-mode.ts";
 
 /** The device globals a request falls back to for any header it omits. */
 export interface RequestProfileDefaults {

@@ -15,11 +15,12 @@ because only Node can read files and headers. In this order:
 1. Portal version line, when the request came through a portal.
 2. Remote script line.
 3. Companion device line, only when one needs installing.
-4. Skills.
-5. Project context.
-6. Global context.
-7. Memory index.
-8. Next step, always last: which of project context, global context and memory
+4. Read-all notice, only when the result is long.
+5. Skills.
+6. Project context.
+7. Global context.
+8. Memory index.
+9. Next step, always last: which of project context, global context and memory
    are empty, and what to do now.
 
 The overview lists regular and return tracks as `{ path, name }`, the path and
@@ -63,6 +64,15 @@ there is newer or a different build of the same version (the rule the install
 notice uses). It reads the device copy only when a companion device is behind. A
 development device has no copy to compare, and gets the line. Small-model mode,
 which doesn't manage installs, never gets it.
+
+### The read-all notice
+
+Many clients cut a long tool result or save it to a file and show the model only
+part of it. So a result over 16,000 characters says, just above the Skills, how
+long it is (rounded to the thousand), that it ends with what to do next, and to
+read all of it if the client cut it or saved it to a file. A client that keeps
+only the start still shows it. A Codex code-mode call doesn't get it: no reading
+recovers that cut, and its next step asks for the fix instead.
 
 ### The Codex next step
 

@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { isCodexCodeModeCall } from "../codex-code-mode.ts";
+import { isCodexCodeModeCall } from "./codex-code-mode.ts";
 
 const CODEX_META = { "x-codex-turn-metadata": { model: "gpt-6-luna" } };
 

@@ -17,7 +17,7 @@ import { type RemoteScriptPing } from "#src/mcp-server/rpc/remote-script/remote-
 import { currentRemoteScriptStatus } from "#src/mcp-server/rpc/remote-script/tests/remote-script-test-helpers.ts";
 import { type RemoteScriptStatus } from "#src/mcp-server/rpc/remote-script/remote-script-status.ts";
 import { VERSION } from "#src/shared/config.ts";
-import { CODEX_CODE_MODE_NEXT_STEP } from "#src/mcp-server/helpers/connect/codex-code-mode.ts";
+import { CODEX_CODE_MODE_NEXT_STEP } from "#src/mcp-server/helpers/connect/client-cuts/codex-code-mode.ts";
 import { type DeviceInstallStatus } from "#src/shared/max/device-install-status.ts";
 import { UP_TO_DATE_NEW_CHAT } from "#src/shared/version-check.ts";
 import { DEFAULT_NOTATION } from "#src/shared/notation.ts";
@@ -106,7 +106,7 @@ async function enrichedBlocks(
 }
 
 describe("enrichConnect", () => {
-  it("appends every block in order: skills, project, global, memory, next step", async () => {
+  it("appends every block in order: notice, skills, project, global, memory, next step", async () => {
     writeFileSync(join(getDir(), "context.md"), "I make ambient techno.");
     rememberMemory({
       name: "hates-quantized-hats",
@@ -116,22 +116,23 @@ describe("enrichConnect", () => {
 
     const blocks = await enrichedBlocks({ projectContext: "House track." });
 
-    expect(blocks).toHaveLength(7); // the connect result itself, then six
+    expect(blocks).toHaveLength(8); // the connect result itself, then seven
     expect(blocks[1]).toContain("remoteScript:");
-    expect(blocks[2]).toContain("Producer Pal"); // skills
-    expect(blocks[3]).toContain("Project context (this Live Set):");
-    expect(blocks[4]).toContain("Global context (all projects):");
-    expect(blocks[5]).toContain("Memory index");
-    expect(blocks[5]).toContain("Read an entry before work it covers");
-    expect(blocks[5]).toContain("rewrite that entry now, even unasked");
-    expect(blocks[6]).toContain("Report the connection status");
+    expect(blocks[2]).toContain("read all of it before you reply");
+    expect(blocks[3]).toContain("Producer Pal Skills");
+    expect(blocks[4]).toContain("Project context (this Live Set):");
+    expect(blocks[5]).toContain("Global context (all projects):");
+    expect(blocks[6]).toContain("Memory index");
+    expect(blocks[6]).toContain("Read an entry before work it covers");
+    expect(blocks[6]).toContain("rewrite that entry now, even unasked");
+    expect(blocks[7]).toContain("Report the connection status");
   });
 
   it("puts the portal version line right after the connect result, before the skills", async () => {
     const blocks = await enrichedBlocks({ portalVersion: "1.0.0" });
 
     expect(blocks[1]).toContain("portalVersion: 1.0.0");
-    expect(blocks[3]).toContain("Producer Pal Skills");
+    expect(blocks[4]).toContain("Producer Pal Skills");
     expect(blocks.at(-1)).toContain("Report the connection status");
   });
 
@@ -141,6 +142,9 @@ describe("enrichConnect", () => {
     expect(blocks.at(-1)).toContain(CODEX_CODE_MODE_NEXT_STEP);
     expect(blocks.at(-1)).toContain('omit_tools_from = ["code_mode"]');
     expect(blocks.at(-1)).toContain("output_token_limit = 50000");
+    expect(blocks.some((block) => block.includes("read all of it"))).toBe(
+      false,
+    );
     const plain = await enrichedBlocks();
 
     expect(plain.at(-1)).not.toContain("code mode");
@@ -167,7 +171,7 @@ describe("enrichConnect", () => {
 
     expect(blocks[1]).toContain("portalVersion: 1.0.0");
     expect(blocks[2]).toContain("remoteScript:");
-    expect(blocks[3]).toContain("Producer Pal Skills");
+    expect(blocks[4]).toContain("Producer Pal Skills");
   });
 
   it("pings the remote script once per connect, for the skills and the notice together", async () => {
@@ -328,7 +332,7 @@ describe("enrichConnect", () => {
 
     const newUser = await enrichedBlocks();
 
-    expect(newUser[2]).toContain(PARAGRAPH);
+    expect(newUser[3]).toContain(PARAGRAPH);
     expect(newUser.at(-1)).toContain(MARKER);
 
     rememberMemory({
@@ -339,8 +343,8 @@ describe("enrichConnect", () => {
 
     const known = await enrichedBlocks();
 
-    expect(known[2]).toContain("## Context & Memory");
-    expect(known[2]).not.toContain(PARAGRAPH);
+    expect(known[3]).toContain("## Context & Memory");
+    expect(known[3]).not.toContain(PARAGRAPH);
     expect(known.at(-1)).not.toContain(MARKER);
   });
 
