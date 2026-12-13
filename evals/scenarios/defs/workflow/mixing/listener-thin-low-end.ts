@@ -27,6 +27,7 @@ import {
   listenersAdded,
   noListenerBeforeAsked,
   noListenerLeft,
+  playsOnAfterListener,
   setupCall as call,
   stopPlayback,
 } from "./listener-checks.ts";
@@ -70,6 +71,7 @@ export const listenerThinLowEnd: EvalScenario = {
   },
 
   teardown: stopPlayback,
+  toolOverrides: playsOnAfterListener,
 
   messages: [
     "Connect to Ableton Live",

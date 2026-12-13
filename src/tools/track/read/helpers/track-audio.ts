@@ -30,6 +30,9 @@ const CLEAN_UP =
 const ADD_LISTENER =
   'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+". Then ask them to play the bars to measure.';
 
+const NOT_LAST =
+  "This listener isn't last in the chain, so it doesn't hear the devices after it: move it to the end (ppal-update-device toPath).";
+
 const REPLAY =
   "Bars heard before your last change don't include it: ask the user to play them again, then read.";
 
@@ -61,8 +64,9 @@ function audioReport(track: LiveAPI, args: ReadTrackArgs): string {
     return bad;
   }
 
+  const devices = track.getChildren("devices");
   const listener = findListenerReading(
-    track.getChildren("devices"),
+    devices,
     parseAudioTarget(args.audioRange),
   );
 
@@ -70,7 +74,13 @@ function audioReport(track: LiveAPI, args: ReadTrackArgs): string {
     return ADD_LISTENER;
   }
 
-  return `${measuredReport(track, listener, args)}\n${CLEAN_UP}`;
+  const lines = [measuredReport(track, listener, args), CLEAN_UP];
+
+  if (devices.at(-1)?.id !== listener.id) {
+    lines.splice(1, 0, NOT_LAST);
+  }
+
+  return lines.join("\n");
 }
 
 function measuredReport(

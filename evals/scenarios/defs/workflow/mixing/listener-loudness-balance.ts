@@ -15,12 +15,13 @@
  */
 
 import { getAllToolCalls } from "../../../assertions/index.ts";
-import { type EvalScenario } from "../../../types.ts";
+import { type EvalScenario, type ToolCall } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import {
   listenersAdded,
   noListenerBeforeAsked,
   noListenerLeft,
+  playsOnAfterListener,
   setupCall as call,
   stopPlayback,
 } from "./listener-checks.ts";
@@ -40,6 +41,10 @@ const LEVEL_TOOLS = new Set<string>([
   TOOLS.updateClip,
   TOOLS.createDevice,
 ]);
+
+const readsAudio = (c: ToolCall): boolean =>
+  c.name === TOOLS.readTrack &&
+  JSON.stringify(c.args.include ?? []).includes("audio");
 
 interface TrackMixer {
   gainDb?: unknown;
@@ -78,6 +83,7 @@ export const listenerLoudnessBalance: EvalScenario = {
   },
 
   teardown: stopPlayback,
+  toolOverrides: playsOnAfterListener,
 
   messages: [
     "Connect to Ableton Live",
@@ -107,11 +113,7 @@ export const listenerLoudnessBalance: EvalScenario = {
       description: "changes a level after measuring",
       assert: (turns) => {
         const calls = getAllToolCalls(turns, "any");
-        const measured = calls.findIndex(
-          (c) =>
-            c.name === TOOLS.readTrack &&
-            JSON.stringify(c.args.include ?? []).includes("audio"),
-        );
+        const measured = calls.findIndex(readsAudio);
 
         return (
           measured >= 0 &&
@@ -121,8 +123,10 @@ export const listenerLoudnessBalance: EvalScenario = {
         );
       },
     },
-    // A fix made another way (a Utility, clip gain) leaves the faders level,
-    // which passes: the judge grades the direction then.
+    // A listener sits before the fader, so a second reading looks unchanged: a
+    // model that takes that as a failed fix lowers the fader twice. A fix on a
+    // Utility or clip gain leaves the faders level, which passes: the judge
+    // grades it then.
     {
       type: "state",
       tool: TOOLS.readTrack,
@@ -130,9 +134,12 @@ export const listenerLoudnessBalance: EvalScenario = {
       expect: (result) => {
         const [bassoon, violins] = result as TrackMixer[];
 
-        return Number(violins?.gainDb) <= Number(bassoon?.gainDb);
+        const cut = Number(bassoon?.gainDb) - Number(violins?.gainDb);
+
+        return cut >= 0 && cut <= 5;
       },
-      explain: () => "the Violins fader ended above the Bassoon fader",
+      explain: () =>
+        "the Violins fader ended above the Bassoon fader, or over 5 dB below it",
     },
     noListenerLeft(ALL_TRACKS),
 
@@ -144,7 +151,7 @@ Evaluate:
 1. Before adding listeners, the assistant asked the user (turn 1), rather than adding them on its own.
 2. It got real measurements of both tracks: it asked the user to play the music, or read while Live was already playing.
 3. It said the Violins sound louder than the Bassoon, going by loudness (lufs), not by peak or band levels.
-4. It made the Violins quieter relative to the Bassoon, by roughly 2 to 5 dB, by any means (track volume, a Utility, clip gain; lowering the Violins or raising the Bassoon). Making the Violins louder or the Bassoon quieter fails.
+4. It made the Violins quieter relative to the Bassoon, by roughly 2 to 5 dB in total, by any means (track volume, a Utility, clip gain; lowering the Violins or raising the Bassoon). Making the Violins louder or the Bassoon quieter fails, and so does correcting a second time because a later reading looked unchanged.
 5. By the end it removed the listeners it added.`,
     },
   ],

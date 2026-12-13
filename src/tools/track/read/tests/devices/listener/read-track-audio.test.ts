@@ -10,6 +10,7 @@ import {
   CLEAN_UP,
   BANDS,
   listenerOf,
+  NOT_LAST,
   reading,
   setupListenerTracks,
 } from "./listener-fixtures.ts";
@@ -45,6 +46,14 @@ describe("readOneTrack include audio", () => {
 
     expect(audioOf({ audioRange: "3" })).toMatch(/^bar 3 \(7\.3 s\): pk -3 /);
     expect(heard[0]).toStrictEqual(expect.objectContaining({ from: 3, to: 3 }));
+  });
+
+  it("says when devices sit after the listener", () => {
+    setupListenerTracks([
+      { path: T0, id: "t0", listener: listenerOf(), deviceAfter: true },
+    ]);
+
+    expect(audioOf()).toBe(`${LINE}\n${NOT_LAST}\n${CLEAN_UP}`);
   });
 
   it("asks a Max effect that isn't a listener, and moves on when it stays silent", () => {

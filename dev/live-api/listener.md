@@ -133,6 +133,23 @@ comparing one track with another is never flagged; it just names no
 contributors. A one-call shortcut was turned down: it would cost a param
 description on every request and still need the same steering.
 
+### Mixing before the listener
+
+A listener sits before the track's fader, pan and mute, so a change made there
+never shows in that track's reading. A model that reads again, sees the same
+numbers and takes the change as failed makes it twice. So the Skill's workflow
+has the model change the sound on devices just before the listener (a Utility,
+EQ Eight, a compressor), read again to confirm, and keep those devices when the
+listeners come off. The fader, pan and mute stay the user's. Contributor shares
+need no change: the listener hears the Utility, and the fader is still added.
+
+Models that get the Skill follow it, so no tool result repeats it. A client that
+cuts the Skills out of the connect result doesn't get it at all: fix that at the
+client, not with notes on results.
+
+A read of a track whose listener isn't last in the chain says so, and to move it
+to the end: it measures only what reaches it.
+
 ### Level-matching
 
 A reference is usually louder, so bands are compared after removing the

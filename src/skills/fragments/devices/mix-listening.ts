@@ -9,8 +9,15 @@ export const mixListening = `### Mixing by Ear (PPal Listener)
 
 \`ppal-read-track include: ["audio"]\` reads a \`PPal Listener\` audio effect on the track: level, stereo width, phase and 7 frequency bands, bar by bar.
 
-- **Never add listeners unprompted.** Each costs CPU while Live plays. Ask the user first, add them only to the tracks the question needs, and when the user is done, delete every listener you added without waiting to be asked.
-- A listener measures what reaches it, so add it last in the chain (\`path: "t1/d+"\`). It measures only while Live plays: add it, ask the user to play the section and tell you when it's done, then read. Bars are song bars; for a Session clip, read its slot (\`audioRange: "s2"\`: its latest run of bars). Leave out \`audioRange\` to read every measured bar.
+**Workflow**, unless the user says otherwise:
+
+1. **Never add listeners unprompted:** each costs CPU while Live plays. Ask first, then add them only to the tracks the question needs, last in the chain (\`path: "t1/d+"\`): a listener measures only what reaches it.
+2. **Tell the user how you'll mix:** with devices before the listener, so you can hear each change, leaving the track's fader, pan and mute to them for fine-tuning.
+3. **Measure.** A listener measures only while Live plays: ask the user to play the section and tell you when it's done, then read. Bars are song bars; for a Session clip, read its slot (\`audioRange: "s2"\`: its latest run of bars). Leave out \`audioRange\` to read every measured bar.
+4. **Change the sound before the listener:** insert a Utility (level, pan, width; \`Output\` is its level), EQ Eight (tone) or a compressor (dynamics) just before it. Don't change the track's fader, pan or mute unless the user asks: they come after the listener, so no reading shows them.
+5. **Confirm:** have the user play it again, then read and compare.
+6. **When the user is done,** delete every listener you added without waiting to be asked. Keep the devices you mixed with.
+
 - One reading can't show subtle problems such as masking. Compare instead: two bar ranges or clips (\`audioRange\`, \`audioCompare\`) before and after a change, or the main track against a reference track (\`audioReference\`), which also names the tracks behind each band that differs.
 - **Reference song file:** create a muted audio track, put the file in it at the section's first bar (\`t5[9|1]\`; in Session, the slot of the scene the user will play), add listeners there and on the main track, have the user play the section, then read \`mt\` (not each track) with \`audioReference: "t5"\`.
 - A reading: \`pk\` peak in dBFS, \`lufs\` how loud it sounds (rests left out; balance tracks on it), \`cr\` crest (peak minus average level, dB), \`corr\` L/R correlation (below 0 means phase trouble; \`low\` is below 150 Hz), \`S/M\` side vs mid per band in dB (\`mono\`: no side, \`silent\`: nothing in the band), \`dBFS\` level per band (\`≤\`: a quiet band's ceiling), \`tilt\` dB per octave (pink noise is 0), and \`flags\`.`;

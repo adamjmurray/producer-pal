@@ -7,8 +7,29 @@ import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { getAllToolCalls } from "../../../assertions/index.ts";
 import { type EvalAssertion, type EvalTurnResult } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
+import { type ToolOverrides } from "../../../run-scenario/tool-override-proxy.ts";
 
 const LISTENER = /listener/i;
+
+// A few bars at the eval Sets' 120 BPM.
+const PLAY_MS = 6000;
+
+/**
+ * Lets the music play on for a few bars once a listener is added, standing in
+ * for the user playing the passage: an API model's next turn comes within a
+ * second or two, before the listener has measured a bar.
+ */
+export const playsOnAfterListener: ToolOverrides = {
+  [TOOLS.createDevice]: async (args, callReal) => {
+    const result = await callReal();
+
+    if (LISTENER.test(argText(args.deviceName))) {
+      await new Promise((resolve) => setTimeout(resolve, PLAY_MS));
+    }
+
+    return result;
+  },
+};
 
 interface TrackDevices {
   devices?: { name?: string }[];

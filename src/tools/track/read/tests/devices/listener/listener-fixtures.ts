@@ -36,12 +36,18 @@ interface ListenerTrack {
   otherMaxEffect?: boolean;
   /** A native Live device, placed first */
   nativeDevice?: boolean;
+  /** A native Live device, placed after the listener */
+  deviceAfter?: boolean;
 }
 
 /** dBFS per band in a default reading. */
 /** The line that ends every audio reply with a reading. */
 export const CLEAN_UP =
   "When the user is done, delete the listeners you added (ppal-delete): they cost CPU while Live plays.";
+
+/** The line a reading gets when devices sit after the listener. */
+export const NOT_LAST =
+  "This listener isn't last in the chain, so it doesn't hear the devices after it: move it to the end (ppal-update-device toPath).";
 
 export const BANDS: Record<ListenerBand, number> = {
   sub: -30,
@@ -131,6 +137,17 @@ export function setupListenerTracks(tracks: ListenerTrack[]): WrapperMessage[] {
         name: "PPal Listener",
       });
       answers.set(id, track.listener);
+      devices.push(id);
+    }
+
+    if (track.deviceAfter === true) {
+      const id = `${track.id}-after`;
+
+      registerMockObject(id, {
+        path: `${track.path} devices 7`,
+        type: "Device",
+        properties: { name: "Reverb", class_name: "Reverb" },
+      });
       devices.push(id);
     }
 
