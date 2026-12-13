@@ -27,36 +27,43 @@ import {
 import { processCliStream } from "../stream.ts";
 import { type TurnResult } from "./types.ts";
 
+/**
+ * The cap for OpenRouter and the Vercel gateway. OpenRouter reserves credit
+ * for the whole cap, so it can't be left at the model's maximum.
+ */
 export const DEFAULT_MAX_TOKENS = 8192;
 
 /**
  * Local models (LM Studio, Ollama, Unsloth) can think for tens of thousands of
  * tokens, and reasoning counts against the cap: Qwen 4 spent over 32K planning
  * a reharmonization it then finished. So the cap is high, only stopping a
- * runaway loop. Hosted APIs reject a cap above the model's own maximum
- * (Anthropic, OpenAI, Google) or reserve credit for the whole cap
- * (OpenRouter), so they keep the lower default; use `--output-tokens` to raise
- * it.
+ * runaway loop.
  */
 export const LOCAL_MAX_TOKENS = 131072;
 
 /**
  * The output cap to use when none was given.
  *
- * A local model is capped at half its loaded context when that is known: a
+ * Anthropic, OpenAI and Google get none, as in the chat UI: the API then allows
+ * the model's own maximum. A low cap ends a thinking model's turn before it
+ * acts. A local model is capped at half its loaded context when that is known: a
  * server may refuse a request whose cap plus prompt doesn't fit, and the
  * prompt (Skills and tool schemas) takes a large share.
  *
  * @param provider - The provider the turn runs on
  * @param contextLength - The local model's loaded context length, if known
- * @returns The default max output tokens for that provider
+ * @returns The default max output tokens, or undefined for the model's own
  */
 export function defaultMaxOutputTokens(
   provider: EvalProvider | undefined,
   contextLength?: number,
-): number {
-  if (provider !== "local") {
+): number | undefined {
+  if (provider === "openrouter" || provider === "vercel") {
     return DEFAULT_MAX_TOKENS;
+  }
+
+  if (provider !== "local") {
+    return undefined;
   }
 
   return contextLength != null && contextLength > 0
