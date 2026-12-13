@@ -102,6 +102,8 @@ export async function createAgentCliSession(
       const stdout = await spawnTurn(transport, args, message, sessionDir);
       const elapsedMs = performance.now() - startedAt;
       const parsed = transport.parseStream(stdout);
+
+      await checkTurn(transport, parsed.sessionId);
       // A transport that reports its own model time wins. Otherwise fall back
       // to the wall clock, which also covers CLI startup and tool execution, so
       // it reads lower than the model actually generated.
@@ -168,6 +170,28 @@ function resolveEffort(
   }
 
   return effort;
+}
+
+/**
+ * Fail the turn on a problem the transport finds after it ends.
+ *
+ * @param transport - Transport describing the CLI
+ * @param sessionId - The session id the turn reported, if any
+ * @throws Error when the transport reports a problem
+ */
+async function checkTurn(
+  transport: AgentCliTransport,
+  sessionId: string | undefined,
+): Promise<void> {
+  if (transport.checkTurn == null || sessionId == null) {
+    return;
+  }
+
+  const problem = await transport.checkTurn(sessionId);
+
+  if (problem != null) {
+    throw new Error(`${transport.label} error: ${problem}`);
+  }
 }
 
 /**

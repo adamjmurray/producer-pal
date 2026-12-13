@@ -24,6 +24,11 @@ import {
   type ParsedAgentTurn,
 } from "../agent-cli/agent-cli-transport.ts";
 import { errorPayloadMessage } from "#src/shared/error-message.ts";
+import { TOOLS } from "#evals/shared/tool-names.ts";
+import { codexTruncatedConnectError } from "./codex-rollout.ts";
+
+/** Room for the connect result (about 18,000 tokens today) to grow. */
+const CONNECT_OUTPUT_TOKEN_LIMIT = 50_000;
 
 export const CODEX_MODEL_ALIASES: Record<string, string> = {
   luna: "gpt-6-luna",
@@ -48,6 +53,7 @@ export const CODEX_CLI_TRANSPORT: AgentCliTransport = {
   buildJudgeArgs: codexJudgeArgs,
   parseStream: parseCodexStream,
   countSteps: countCodexSteps,
+  checkTurn: codexTruncatedConnectError,
 };
 
 /**
@@ -64,6 +70,13 @@ export function codexTurnArgs(input: AgentCliTurnArgsInput): string[] {
     `mcp_servers.${MCP_SERVER_NAME}.required=true`,
     "-c",
     `mcp_servers.${MCP_SERVER_NAME}.default_tools_approval_mode="approve"`,
+    // Code mode caps a script cell's output at 10,000 tokens, which cuts the
+    // Skills out of the connect result. Calling our tools directly, with a
+    // higher limit on connect, delivers it whole. Both are needed.
+    "-c",
+    `mcp_servers.${MCP_SERVER_NAME}.omit_tools_from=["code_mode"]`,
+    "-c",
+    `mcp_servers.${MCP_SERVER_NAME}.tools.${TOOLS.connect}.output_token_limit=${CONNECT_OUTPUT_TOKEN_LIMIT}`,
   ];
 
   if (input.resumeSessionId != null) {

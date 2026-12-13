@@ -105,6 +105,11 @@ export interface AgentCliTransport {
    * in order, and cannot look at anything the turn hasn't emitted yet.
    */
   countSteps: (event: Record<string, unknown>) => number;
+  /**
+   * Check, after a turn, for a failure the stream can't show. Returns an error
+   * that fails the turn, or undefined.
+   */
+  checkTurn?: (sessionId: string) => Promise<string | undefined>;
 }
 
 /**

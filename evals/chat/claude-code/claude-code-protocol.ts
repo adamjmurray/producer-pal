@@ -313,17 +313,20 @@ function handleToolResult(
 }
 
 /**
- * The stub Claude Code swaps in for a tool result too big to inline. The size
- * and path vary; the opening tag does not.
+ * The stubs Claude Code swaps in for a tool result too big to inline: a
+ * `<persisted-output>` preview, or an error naming the saved file (flagged
+ * `is_error`, so it arrives with our `ERROR: ` prefix).
  */
-const PERSISTED_OUTPUT = "<persisted-output>";
+const SPILLED_OUTPUT =
+  /^(?:ERROR: )?(?:<persisted-output>|Error: result \(.*\) exceeds maximum allowed tokens)/;
 
 /**
  * Report a tool result the CLI spilled to a file instead of returning.
  *
  * Past a size limit Claude Code replaces the result with a stub naming the file
- * it wrote, plus a 2KB preview — and that stub is what the MODEL gets, so a
- * `ppal-connect` over the limit grades a model that never received the Skills.
+ * it wrote — and that stub is what the MODEL gets, so a `ppal-connect` over the
+ * limit grades a model that never received the Skills. ppal-connect raises the
+ * limit through its `_meta`; this catches any result that still goes over.
  * The sibling of a dead MCP server, and the same silent outcome, so it gets the
  * same treatment: fail the turn rather than publish a score for a run that
  * measured something else. Reading the file back would fix the report and leave
@@ -333,15 +336,14 @@ const PERSISTED_OUTPUT = "<persisted-output>";
  * @returns Error message, or undefined when the result came back whole
  */
 function persistedOutputError(call: ToolCall): string | undefined {
-  if (call.result == null || !call.result.startsWith(PERSISTED_OUTPUT)) {
+  if (call.result == null || !SPILLED_OUTPUT.test(call.result)) {
     return undefined;
   }
 
   return (
     `${call.name} returned more than the claude CLI will inline, so it saved ` +
-    `the result to a file and gave the model a 2KB preview instead. The model ` +
-    `never saw the full result, so this run would grade something else. ` +
-    `Use a smaller toolset (--tools) or another provider.`
+    `the result to a file the model never read. The model never saw the full ` +
+    `result, so this run would grade something else.`
   );
 }
 

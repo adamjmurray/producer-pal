@@ -60,6 +60,13 @@ describe("codexTurnArgs", () => {
     expect(args).toContain(
       'mcp_servers.producer-pal.default_tools_approval_mode="approve"',
     );
+    // Without both, Codex cuts the Skills out of the connect result.
+    expect(args).toContain(
+      'mcp_servers.producer-pal.omit_tools_from=["code_mode"]',
+    );
+    expect(args).toContain(
+      "mcp_servers.producer-pal.tools.ppal-connect.output_token_limit=50000",
+    );
     expect(args.at(-1)).toBe("-");
   });
 

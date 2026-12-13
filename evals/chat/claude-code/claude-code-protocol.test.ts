@@ -410,44 +410,59 @@ describe("parseClaudeCodeStream", () => {
     );
   });
 
-  it("throws when the CLI spilled a tool result to a file", () => {
-    // The stub is what the model gets, so the run would grade a model that
-    // never received the Skills ppal-connect returns.
-    const stdout = jsonl([
-      {
-        type: "assistant",
-        message: {
-          content: [
-            {
-              type: "tool_use",
-              id: "toolu_1",
-              name: "mcp__producer-pal__ppal-connect",
-              input: {},
-            },
-          ],
+  it.each([
+    [
+      "a persisted-output preview",
+      false,
+      "<persisted-output>\nOutput too large (49.7KB). Full output " +
+        "saved to: /tmp/x.json\n\nPreview (first 2KB):\n{connected:true",
+    ],
+    [
+      "an over-the-token-limit error",
+      true,
+      "Error: result (67,837 characters across 239 lines) exceeds maximum " +
+        "allowed tokens. Output has been saved to /tmp/x.txt.",
+    ],
+  ])(
+    "throws when the CLI spilled a tool result to a file (%s)",
+    (_label, isError, content) => {
+      // The stub is what the model gets, so the run would grade a model that
+      // never received the Skills ppal-connect returns.
+      const stdout = jsonl([
+        {
+          type: "assistant",
+          message: {
+            content: [
+              {
+                type: "tool_use",
+                id: "toolu_1",
+                name: "mcp__producer-pal__ppal-connect",
+                input: {},
+              },
+            ],
+          },
         },
-      },
-      {
-        type: "user",
-        message: {
-          content: [
-            {
-              type: "tool_result",
-              tool_use_id: "toolu_1",
-              content:
-                "<persisted-output>\nOutput too large (49.7KB). Full output " +
-                "saved to: /tmp/x.json\n\nPreview (first 2KB):\n{connected:true",
-            },
-          ],
+        {
+          type: "user",
+          message: {
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "toolu_1",
+                is_error: isError,
+                content,
+              },
+            ],
+          },
         },
-      },
-      { type: "result", subtype: "success", is_error: false, result: "hi" },
-    ]);
+        { type: "result", subtype: "success", is_error: false, result: "hi" },
+      ]);
 
-    expect(() => parseClaudeCodeStream(stdout)).toThrow(
-      /ppal-connect returned more than the claude CLI will inline/,
-    );
-  });
+      expect(() => parseClaudeCodeStream(stdout)).toThrow(
+        /ppal-connect returned more than the claude CLI will inline/,
+      );
+    },
+  );
 
   it("throws when the Producer Pal MCP server did not connect", () => {
     // Claude Code has no `required=true`; without this the turn would run with

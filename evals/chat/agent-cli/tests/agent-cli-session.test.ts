@@ -14,6 +14,7 @@
  */
 
 import { existsSync, readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   afterEach,
@@ -119,6 +120,8 @@ describe.each(CASES)(
       vi.stubEnv(transport.binEnvVar, FIXTURE_BIN);
       vi.stubEnv("PPAL_FIXTURE_RECORD", fixture.recordFile);
       vi.stubEnv("PPAL_FIXTURE_STDOUT", stdout(SESSION_ID, "Connected."));
+      // Keep the Codex rollout check off the real ~/.codex.
+      vi.stubEnv("CODEX_HOME", fixture.dir);
       // A real spawn takes an unpredictable amount of time, and the wall-clock
       // fallback would then produce an unassertable rate.
       let elapsed = 0;
@@ -318,3 +321,60 @@ describe.each(CASES)(
     });
   },
 );
+
+describe("createAgentCliSession — codex rollout check", () => {
+  let fixture: Awaited<ReturnType<typeof makeFixtureDir>>;
+
+  beforeEach(async () => {
+    setQuietMode(true);
+    fixture = await makeFixtureDir();
+    vi.stubEnv(CODEX_CLI_TRANSPORT.binEnvVar, FIXTURE_BIN);
+    vi.stubEnv("PPAL_FIXTURE_RECORD", fixture.recordFile);
+    vi.stubEnv("PPAL_FIXTURE_STDOUT", codexTurnStdout(SESSION_ID, "Hi."));
+    vi.stubEnv("CODEX_HOME", fixture.dir);
+  });
+
+  afterEach(async () => {
+    setQuietMode(false);
+    vi.unstubAllEnvs();
+    await fixture.cleanup();
+  });
+
+  it("fails the turn when the model only read part of the connect result", async () => {
+    const day = join(fixture.dir, "sessions", "2026", "12", "12");
+
+    await mkdir(day, { recursive: true });
+    await writeFile(
+      join(day, `rollout-2026-12-12T16-40-14-${SESSION_ID}.jsonl`),
+      [
+        {
+          payload: {
+            type: "custom_tool_call",
+            input: "tools.mcp__producer_pal__ppal_connect({})",
+          },
+        },
+        {
+          payload: {
+            type: "custom_tool_call_output",
+            output: "Warning: truncated output (original token count: 17454)",
+          },
+        },
+      ]
+        .map((line) => JSON.stringify(line))
+        .join("\n"),
+    );
+
+    const session = await createAgentCliSession(CODEX_CLI_TRANSPORT, {
+      instructions: INSTRUCTIONS,
+      mcpUrl: MCP_URL,
+    });
+
+    try {
+      await expect(
+        session.sendMessage("Connect to Ableton Live", 1),
+      ).rejects.toThrow(/codex CLI error: .*cut the ppal-connect result/);
+    } finally {
+      await session.close();
+    }
+  });
+});
