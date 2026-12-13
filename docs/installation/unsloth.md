@@ -58,6 +58,17 @@ Close the list, click **MCP** again and check **Producer Pal**:
 
 <img src="/img/unsloth-enable-producer-pal-mcp.png" alt="Producer Pal checked in Unsloth's MCP menu" width="550"/>
 
+::: warning Important: let the Skills through
+
+Unsloth shows the AI only the first 16,000 characters of a tool result.
+Connecting loads Producer Pal's Skills, which are longer, so the AI misses most
+of them. Open Unsloth's **Settings** &rarr; **Chat** and set **Tool output
+length** to **128,000**:
+
+<img src="/img/unsloth-tool-output-length.png" alt="Tool output length set to 128,000 in Unsloth's chat settings" width="650"/>
+
+:::
+
 ::: tip Turned on Remote access or LAN access?
 
 Unsloth then won't start `npx`. Run Live with the device first, and add

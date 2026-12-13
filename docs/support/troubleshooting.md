@@ -114,6 +114,20 @@ config instead.
 
 :::
 
+## The AI Misses Parts of the Skills
+
+Connecting loads Producer Pal's Skills, about 70,000 characters. Some apps cut a
+tool result that long, or save it to a file and show the AI only part of it. The
+AI then says the connect result was truncated, or ignores how-to guidance it
+should know, such as the mixing workflow.
+
+- **Unsloth:** raise **Settings** &rarr; **Chat** &rarr; **Tool output length**
+  to 128,000.
+- **Codex:** see [below](#codex-misses-parts-of-the-skills).
+- **Google Antigravity and Mistral Vibe:** they have no setting for this.
+  Producer Pal asks the AI to read the whole result. If it doesn't, tell it:
+  "Read the whole connect result."
+
 ## Codex Misses Parts of the Skills
 
 In Codex (the CLI, the ChatGPT app's Codex mode, or the IDE extension), the AI
