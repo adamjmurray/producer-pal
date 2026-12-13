@@ -84,7 +84,11 @@ export async function createAgentCliSession(
 
   try {
     await writeFile(instructionsFile, instructions, "utf8");
-    preparedArgs = (await transport.prepareArgs?.(transport, sessionDir)) ?? [];
+    preparedArgs =
+      (await transport.prepareArgs?.(transport, sessionDir, {
+        instructions,
+        mcpUrl,
+      })) ?? [];
     ({ client: mcpClient } = await connectMcp(mcpUrl));
   } catch (error) {
     await removeDir(createdDir);

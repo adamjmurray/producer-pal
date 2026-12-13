@@ -69,6 +69,25 @@ describe("spawnAgentCli", () => {
     }
   });
 
+  it("writes the prompt the way the transport encodes it", async () => {
+    const { dir, recordFile, cleanup } = await makeFixtureDir();
+
+    useFixture({ PPAL_FIXTURE_STDOUT: "", PPAL_FIXTURE_RECORD: recordFile });
+
+    try {
+      await spawnAgentCli(
+        { ...CODEX_CLI_TRANSPORT, encodePrompt: (prompt) => `<${prompt}>` },
+        [],
+        "hello",
+        { cwd: dir },
+      );
+
+      expect(readInvocations(recordFile)[0]?.stdin).toBe("<hello>");
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("decodes a multi-byte character split across two stdout chunks", async () => {
     const { dir, cleanup } = await makeFixtureDir();
     // "café" — the é is two bytes, so flushing between them hands the parent a

@@ -29,6 +29,14 @@ export const ANTHROPIC_CONFIG: ProviderConfig = {
   defaultModel: "claude-sonnet-5-5",
 };
 
+/** Antigravity CLI subscription provider configuration */
+export const ANTIGRAVITY_CONFIG: ProviderConfig = {
+  apiKeyEnvVar: "",
+  providerName: "Antigravity CLI",
+  defaultModel: "gemini-4-hydrogen",
+  apiKeyOptional: true,
+};
+
 /** Claude Code CLI subscription provider configuration */
 export const CLAUDE_CODE_CONFIG: ProviderConfig = {
   apiKeyEnvVar: "",
@@ -146,6 +154,7 @@ function isUnslothUrl(baseUrl: string): boolean {
 /** All provider configs keyed by provider id (registry order) */
 export const PROVIDER_CONFIGS: Record<EvalProvider, ProviderConfig> = {
   anthropic: ANTHROPIC_CONFIG,
+  antigravity: ANTIGRAVITY_CONFIG,
   "claude-code": CLAUDE_CODE_CONFIG,
   "codex-code": CODEX_CODE_CONFIG,
   google: GEMINI_CONFIG,

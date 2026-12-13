@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * The chat CLI's loop for the agent-CLI providers (claude-code, codex-code).
+ * The chat CLI's loop for the agent-CLI providers (claude-code, codex-code, …).
  *
  * Same shape as runChat() in ../chat.ts, but a turn is a spawned CLI
  * subprocess instead of an AI SDK stream, so the session owns the conversation

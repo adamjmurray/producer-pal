@@ -25,6 +25,7 @@ export type { ConfigOptions };
 
 export type EvalProvider =
   | "anthropic"
+  | "antigravity"
   | "claude-code"
   | "codex-code"
   | "google"

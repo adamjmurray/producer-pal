@@ -98,6 +98,7 @@ export function createProviderModel(
       }).chatModel(model);
     }
 
+    case "antigravity":
     case "claude-code":
     case "codex-code":
       throw new Error(

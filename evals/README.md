@@ -125,22 +125,23 @@ scripts/eval [options]
 Models use `provider/model` format, or just the model name if the provider can
 be inferred from the prefix:
 
-| Format                        | Provider    |
-| ----------------------------- | ----------- |
-| `gemini-4-neon`               | google      |
-| `claude-sonnet-5-5`           | anthropic   |
-| `gpt-6.2-sol`                 | openai      |
-| `google/gemini-4-neon`        | google      |
-| `anthropic/claude-sonnet-5-5` | anthropic   |
-| `codex-code/sol`              | codex-code  |
-| `codex-code/luna`             | codex-code  |
-| `claude-code/sonnet`          | claude-code |
-| `claude-code/opus`            | claude-code |
-| `claude-code/haiku`           | claude-code |
-| `claude-code/fable`           | claude-code |
-| `openrouter/some-model`       | openrouter  |
-| `vercel/openai/gpt-6-luna`    | vercel      |
-| `local/model-name`            | local       |
+| Format                          | Provider    |
+| ------------------------------- | ----------- |
+| `gemini-4-neon`                 | google      |
+| `claude-sonnet-5-5`             | anthropic   |
+| `gpt-6.2-sol`                   | openai      |
+| `google/gemini-4-neon`          | google      |
+| `anthropic/claude-sonnet-5-5`   | anthropic   |
+| `codex-code/sol`                | codex-code  |
+| `codex-code/luna`               | codex-code  |
+| `claude-code/sonnet`            | claude-code |
+| `claude-code/opus`              | claude-code |
+| `claude-code/haiku`             | claude-code |
+| `claude-code/fable`             | claude-code |
+| `antigravity/gemini-4-hydrogen` | antigravity |
+| `openrouter/some-model`         | openrouter  |
+| `vercel/openai/gpt-6-luna`      | vercel      |
+| `local/model-name`              | local       |
 
 Only the first `/` splits provider from model, so a model name can contain
 slashes of its own: `local/qwen/qwen3.8-27b` is the `qwen/qwen3.8-27b` model on
@@ -158,9 +159,10 @@ own default. `--thinking` sets it for the model's eval turns (never the judge):
 
 Levels are the chat CLI's: `off`, `low`, `medium`, `high`, `ultra` (a plain
 number is a token budget, Gemini only). A level the model's provider can't take
-is refused before the run starts: `off` for `claude-code` and `codex-code`, and
-any level but `off` for `local`. `claude-code` passes `--effort` and
-`codex-code` passes `-c model_reasoning_effort`; `ultra` becomes `max` on both.
+is refused before the run starts: `off` for the agent CLIs (`claude-code`,
+`codex-code`, `antigravity`), and any level but `off` for `local`. `claude-code`
+and `antigravity` pass `--effort` and `codex-code` passes
+`-c model_reasoning_effort`; `ultra` becomes `max`, or `xhigh` on `antigravity`.
 API providers use the same mapping as the chat CLI. `off` follows the chat UI's
 per-model rules: Gemini 3+ gets its lowest level and 2.5 (non-Pro) a zero
 budget, OpenRouter gets effort `none` (raised to `low` for models that can't
@@ -246,11 +248,13 @@ scripts/eval -m local/qwen/qwen3.8-27b -t connect-to-ableton \
 
 ### Testing subscription CLIs
 
-`claude-code` and `codex-code` are not API providers — they drive an installed
-coding-agent CLI as a subprocess (`claude -p --output-format stream-json`,
-`codex exec --json`), so a run bills the logged-in subscription instead of a
-metered API key. The CLI owns the conversation and the MCP connection; each turn
-is a fresh process that resumes the previous turn's session id.
+`claude-code`, `codex-code` and `antigravity` are not API providers — they drive
+an installed coding-agent CLI as a subprocess
+(`claude -p --output-format stream-json`, `codex exec --json`,
+`agy --output-format stream-json`), so a run bills the logged-in subscription
+instead of a metered API key. The CLI owns the conversation and the MCP
+connection; each turn is a fresh process that resumes the previous turn's
+session id.
 
 ```bash
 # Requires `claude` on PATH and a logged-in subscription (`claude auth login`)
@@ -258,11 +262,14 @@ scripts/eval -m claude-code/sonnet -t connect-to-ableton
 
 # Requires `codex` on PATH and `codex login`
 scripts/eval -m codex-code/luna -t connect-to-ableton
+
+# Requires `agy` on PATH and `agy login`
+scripts/eval -m antigravity/gemini-4-hydrogen -t connect-to-ableton
 ```
 
-Both transports strip the vendor's API-key environment variables before
+Every transport strips the vendor's API-key environment variables before
 spawning, so an exported `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` cannot silently
-turn a subscription run into a billed one. Both also run the CLI stripped down
+turn a subscription run into a billed one. Each also runs the CLI stripped down
 to Producer Pal: built-in tools off, settings and plugins off, other MCP servers
 ignored, and the eval's system instructions REPLACING the CLI's own agent prompt
 (which also keeps the CLI's own memory files out of the run).
@@ -276,6 +283,14 @@ sleeping, and sub-agents. No flag turns them off, and in an eval nobody answers
 the ask, so a model that sleeps waiting for an answer runs the turn into its
 timeout. Each session copies the catalog (`codex debug models`) with those tools
 off and loads the copy with `model_catalog_json`.
+
+Antigravity has no flags for any of this, so each session writes a custom agent
+file: its body is the system prompt, and it lists the tools and the one MCP
+server. Antigravity calls every MCP tool through its own `call_mcp_tool`, and
+saves a big tool result (`ppal-connect`) to a file the model then reads in
+pieces. So the model keeps one built-in tool, for reading that file, and the
+transport reads the same file to record the full result. Conversations are saved
+under `~/.gemini`; no flag turns that off.
 
 **A big tool result fails the run on `claude-code`.** Past a size limit the
 claude CLI saves a tool result to a file and hands the model a 2KB preview
@@ -462,11 +477,11 @@ Note that a `{ type: "tool_called", tool: "ppal-connect", turn: 0 }` assertion
 passes trivially in a seeded scenario. `connect-to-ableton` is where "does the
 model reach for `ppal-connect`" is actually graded.
 
-The agent-CLI providers (`claude-code`, `codex-code`) are never seeded: the CLI
-resumes a session by id and owns its own history, so there is nothing to write
-into and they fall back to a real connect turn. Worth remembering when comparing
-one of those runs against any other provider — only one of them paid for that
-turn.
+The agent-CLI providers (`claude-code`, `codex-code`, `antigravity`) are never
+seeded: the CLI resumes a session by id and owns its own history, so there is
+nothing to write into and they fall back to a real connect turn. Worth
+remembering when comparing one of those runs against any other provider — only
+one of them paid for that turn.
 
 On the `anthropic` provider, and on OpenRouter for Claude and Gemini models,
 requests are prompt-cached: tools + system, the conversation tail, and the
@@ -754,11 +769,12 @@ Interactive chat for manual testing and debugging.
 scripts/chat [options] [text...]
 ```
 
-Every provider is supported. `claude-code` and `codex-code` run through an
-agent-CLI transport (a spawned `claude` / `codex` subprocess) instead of the AI
-SDK, so `-t/--thinking`, `-r/--randomness`, `-o/--output-tokens` and
-`-b/--base-url` do not reach them — passing one prints a warning and is ignored.
-Without `-i` they use the agent-CLI system prompt, not the built-in one.
+Every provider is supported. `claude-code`, `codex-code` and `antigravity` run
+through an agent-CLI transport (a spawned `claude` / `codex` / `agy` subprocess)
+instead of the AI SDK, so `-t/--thinking`, `-r/--randomness`,
+`-o/--output-tokens` and `-b/--base-url` do not reach them — passing one prints
+a warning and is ignored. Without `-i` they use the agent-CLI system prompt, not
+the built-in one.
 
 ### Options
 
@@ -791,9 +807,10 @@ scripts/chat -m local/glm-4.7-flash -1 "connect to Ableton"
 # Local model with custom server URL
 scripts/chat -m local/some-model -b http://localhost:1234/v1 -1 "list tracks"
 
-# Subscription CLIs (requires `claude` / `codex` installed and logged in)
+# Subscription CLIs (requires `claude` / `codex` / `agy` installed and logged in)
 scripts/chat -m claude-code/sonnet -1 -u "list tracks in the set"
 scripts/chat -m codex-code/luna -1 "list tracks in the set"
+scripts/chat -m antigravity/gemini-4-hydrogen -1 "list tracks in the set"
 ```
 
 ### Probing a trial
@@ -859,7 +876,8 @@ which executable is spawned (see
 - API keys configured for the providers you want to test
 - For local models: Ollama, LM Studio, or another OpenAI-compatible server
   running
-- For `claude-code` / `codex-code`: that CLI installed and logged in
+- For `claude-code` / `codex-code` / `antigravity`: that CLI installed and
+  logged in
 
 ## Adding scenarios
 

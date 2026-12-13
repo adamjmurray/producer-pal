@@ -46,7 +46,9 @@ export async function callAgentCliJudge(
       model: judgeModel,
       effort,
       preparedArgs:
-        (await transport.prepareArgs?.(transport, workingDir)) ?? [],
+        (await transport.prepareArgs?.(transport, workingDir, {
+          instructions: systemPrompt,
+        })) ?? [],
     });
     const stdout = await spawnAgentCli(transport, args, prompt, {
       cwd: workingDir,

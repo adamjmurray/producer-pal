@@ -52,6 +52,14 @@ export interface AgentCliTurnArgsInput extends AgentCliArgsInput {
   resumeSessionId?: string;
 }
 
+/** What a transport gets to set up a working directory. */
+export interface AgentCliPrepareInput {
+  /** System instructions for the session or judge call. */
+  instructions: string;
+  /** Producer Pal's MCP endpoint; absent for a judge call, which has no tools. */
+  mcpUrl?: string;
+}
+
 /** One parsed turn, in the shape the scenario runner grades. */
 export interface ParsedAgentTurn {
   text: string;
@@ -119,7 +127,12 @@ export interface AgentCliTransport {
   prepareArgs?: (
     transport: AgentCliTransport,
     workingDir: string,
+    input: AgentCliPrepareInput,
   ) => Promise<string[]>;
+  /**
+   * Wrap the user message for a CLI that doesn't read a plain prompt on stdin.
+   */
+  encodePrompt?: (prompt: string) => string;
 }
 
 /**

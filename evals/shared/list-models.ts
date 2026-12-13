@@ -174,6 +174,7 @@ async function fetchModelsForProvider(
         },
       );
 
+    case "antigravity":
     case "claude-code":
     case "codex-code":
       // Fixed name set (no models endpoint); read from the transport so the
