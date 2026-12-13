@@ -4,8 +4,10 @@
 // SPDX-License-Identifier: MIT
 
 import { type ProviderOptions } from "@ai-sdk/provider-utils";
-import { getGoogleLanguageModelEntry } from "@ai-sdk/google/internal";
-import { modelThinkingLevels } from "#webui/chat/sdk/provider/model-thinking-levels";
+import {
+  geminiLevelTable,
+  modelThinkingLevels,
+} from "#webui/chat/sdk/provider/model-thinking-levels";
 import {
   buildAnthropicProviderOptions,
   getGeminiOffThinkingConfig,
@@ -182,9 +184,7 @@ function buildGeminiOptions(
     return thinkingConfig ? { google: { thinkingConfig } } : undefined;
   }
 
-  const hasLevels =
-    getGoogleLanguageModelEntry(model).capabilities.language.reasoning
-      .efforts != null;
+  const hasLevels = geminiLevelTable(model) != null;
   const budget = GEMINI_BUDGETS[effort];
   // Default sends no level or budget, so Gemini picks its own; only the
   // thought summaries are requested.

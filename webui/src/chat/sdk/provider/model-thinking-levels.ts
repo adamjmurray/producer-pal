@@ -113,6 +113,20 @@ export function onScale(efforts: readonly string[]): ThinkingScaleEffort[] {
   return THINKING_SCALE.filter((level) => named.has(level));
 }
 
+/**
+ * The levels a Gemini model takes as `thinkingLevel`. The SDK lists levels for
+ * Gemini 2.5 too but sends it a token budget, so go by its request format.
+ * @param model - Gemini model id, without any gateway prefix
+ * @returns The SDK's level names, or undefined for a budget model
+ */
+export function geminiLevelTable(model: string): readonly string[] | undefined {
+  const entry = getGoogleLanguageModelEntry(model);
+
+  return entry.requestConfig.language.thinkingFormat === "level"
+    ? entry.capabilities.language.reasoning.efforts
+    : undefined;
+}
+
 function anthropicLevels(model: string): readonly ThinkingScaleEffort[] {
   // The SDK's ids use dashes (`claude-opus-5-5`); the gateway uses dots.
   const entry = getAnthropicLanguageModelEntry(model.replaceAll(".", "-"));
@@ -155,8 +169,7 @@ function openaiLevels(model: string): readonly ThinkingScaleEffort[] {
 }
 
 function geminiLevels(model: string): readonly ThinkingScaleEffort[] {
-  const efforts =
-    getGoogleLanguageModelEntry(model).capabilities.language.reasoning.efforts;
+  const efforts = geminiLevelTable(model);
 
   if (efforts != null) {
     // The SDK lists minimal for Gemini 4 Argon and Carbon; the API refuses it
