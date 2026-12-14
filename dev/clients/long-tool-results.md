@@ -14,7 +14,7 @@ misses the Skills still works, but badly, and it rarely says so.
 | Mistral Vibe CLI            | Saved to a file over 16,000 characters; the model sees about 8,000 (start and end of each long field) | The result comes in parts that fit, one call each                                      |
 | Unsloth Desktop             | Cut at 16,000 characters, no file                                                                     | Settings → Chat → Tool output length (or `UNSLOTH_TOOL_RESULT_MAX_CHARS`), set 128,000 |
 | LM Studio, Bionic           | The whole result                                                                                      | None needed                                                                            |
-| ChatGPT app (Work mode)     | Cut like Codex code mode: it calls from a code cell                                                   | The same Codex config; the connect result asks for it                                  |
+| ChatGPT app (Work mode)     | Cut like Codex code mode: it calls from a code cell                                                   | None found: the Codex config does not stop it there                                    |
 
 No setting for this exists in Antigravity CLI or Vibe CLI. Vibe's limit is a
 constant in its source. Antigravity has an internal `mcp_max_output_bytes`, but
@@ -25,6 +25,14 @@ effort it can stop after the first 50 to 100 lines.
 
 The connect result only asks a Codex or ChatGPT app user for the config fix
 through a portal that forwards the call's `_meta` (2.7.0 on).
+
+In the ChatGPT app (Work mode, Codex 0.177.4) that config did not help: with
+both settings in place, and the app and its background Codex server restarted,
+the model still called from a code cell and saw about 10,000 tokens. Codex's
+global `tool_output_token_limit` made no difference either. Codex CLI has code
+mode off by default, so a pass there says nothing about the app. Not yet tried
+in the app: a 2.7.0 portal, whose connect result tells a code-mode caller what
+to do.
 
 A local model also loses the Skills when its context is too small to hold the
 result. Measured in LM Studio on a 16k model, tool schemas included:
