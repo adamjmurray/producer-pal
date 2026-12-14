@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 // The caller's call _meta reaches the device: it is how the device tells a
-// Codex code-mode call apart.
+// Codex call apart.
 
 import { describe, expect, it, type Mock, vi } from "vitest";
 import {

@@ -207,7 +207,7 @@ export class StdioHttpBridge {
   ) {
     const timeout = this._timeLeft(deadline) ?? CLIENT_TOOL_TIMEOUT_MS;
     // The caller's _meta goes along (it tells the device a call came from
-    // Codex's code mode), minus a progress token the device can't answer.
+    // Codex), minus a progress token the device can't answer.
     const { progressToken: _progressToken, ...meta } =
       request.params._meta ?? {};
     const toolRequest = {

@@ -11,7 +11,6 @@ import {
   withConnectAppend,
   type WrappedCallLiveApi,
 } from "./connect-append.ts";
-import { CODEX_CODE_MODE_NEXT_STEP } from "./client-cuts/codex-code-mode.ts";
 import { hasContextTool, isNewUser } from "./new-user.ts";
 
 // The ppal-connect "what to do now" instruction. It is appended Node-side so it
@@ -43,8 +42,6 @@ export interface NextStepConfig {
    * narrowed set. Omitted ⇒ no gating.
    */
   tools?: readonly string[];
-  /** A call from Codex's code mode: the next step asks for the config fix. */
-  codexCodeMode?: boolean;
 }
 
 const BASE_NEXT_STEP =
@@ -90,17 +87,12 @@ function nextStepBlock(config: NextStepConfig): string {
 }
 
 /**
- * What to do now. A Codex code-mode call skips onboarding: the chat lacks most
- * of the Skills and has to start over once the user fixes Codex.
+ * What to do now.
  *
  * @param config - Current device settings
  * @returns The instruction line
  */
 function nextStepLine(config: NextStepConfig): string {
-  if (config.codexCodeMode === true) {
-    return CODEX_CODE_MODE_NEXT_STEP;
-  }
-
   return isNewUser(config) ? ONBOARDING_NEXT_STEP : BASE_NEXT_STEP;
 }
 

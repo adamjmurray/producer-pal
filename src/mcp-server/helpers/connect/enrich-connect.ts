@@ -19,7 +19,11 @@ import { isNewUser } from "./new-user.ts";
 import { withNextStep } from "./next-step-inject.ts";
 import { withPluginHostNotice } from "./plugin-host-notice-inject.ts";
 import { withPortalVersion } from "./portal-version-inject.ts";
-import { withPagedConnect } from "./client-cuts/paged-connect.ts";
+import { CODEX_PART_MAX_CHARS } from "./client-cuts/codex-call.ts";
+import {
+  PART_MAX_CHARS,
+  withPagedConnect,
+} from "./client-cuts/paged-connect.ts";
 import { withReadAllNotice } from "./client-cuts/read-all-notice.ts";
 import { type RemoteScriptCaller } from "./remote-script-line.ts";
 import { deviceInstallStatus } from "../../rpc/device-install/device-install-status.ts";
@@ -42,8 +46,8 @@ export interface ConnectEnrichmentConfig {
   /** The portal's version when the request came through one. */
   portalVersion?: string;
 
-  /** A tool call from Codex's code mode. See client-cuts/codex-code-mode.ts. */
-  codexCodeMode?: boolean;
+  /** A tool call from Codex. See client-cuts/codex-call.ts. */
+  codexCall?: boolean;
 
   /** A client that needs the result in parts. See client-cuts/paged-connect.ts. */
   pagedConnect?: boolean;
@@ -125,18 +129,12 @@ export function enrichConnect(
       smallModelMode: getConfig().smallModelMode,
       projectContext: getConfig().projectContext,
       tools: getConfig().tools,
-      codexCodeMode: getConfig().codexCodeMode === true,
     }),
   );
-  // No notice for a call that gets its own fix: Codex code mode, whose cut no
-  // reading recovers, and a client served in parts.
+  // No read-all notice for a caller served in parts: each part fits.
   const full = withPagedConnect(
-    withReadAllNotice(
-      appended,
-      () =>
-        getConfig().codexCodeMode === true || getConfig().pagedConnect === true,
-    ),
-    () => getConfig().pagedConnect === true,
+    withReadAllNotice(appended, () => partMaxChars(getConfig()) != null),
+    () => partMaxChars(getConfig()),
   );
   const versionCheck = withUpToDate(
     portalVersioned,
@@ -157,4 +155,18 @@ export function enrichConnect(
  */
 function isVersionCheck(args: object): boolean {
   return (args as { versionCheck?: unknown }).versionCheck === true;
+}
+
+/**
+ * The part size for a caller that gets the connect result in parts.
+ *
+ * @param config - Current device settings
+ * @returns The most characters per part, or undefined for a whole result
+ */
+function partMaxChars(config: ConnectEnrichmentConfig): number | undefined {
+  if (config.codexCall === true) {
+    return CODEX_PART_MAX_CHARS;
+  }
+
+  return config.pagedConnect === true ? PART_MAX_CHARS : undefined;
 }

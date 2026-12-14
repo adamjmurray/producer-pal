@@ -8,13 +8,13 @@ import { type CallLiveApiFunction } from "../../../create-mcp-server.ts";
 import { type McpResponse } from "../../../max-api-adapter.ts";
 import { type WrappedCallLiveApi } from "../connect-append.ts";
 
-// Mistral Vibe saves any tool result over 16,000 characters to a file and
-// shows the model about 8,000 of them. It has no setting for that, and its
-// model doesn't read the file. So a Vibe call gets the connect result in parts
-// that each fit, one call per part.
+// Some callers cut a long tool result and can't be told to read the rest:
+// Mistral Vibe saves anything over 16,000 characters to a file its model
+// doesn't read, and Codex keeps about 10,000 tokens of a tool result. Those
+// calls get the connect result in parts that each fit, one call per part.
 
 /**
- * The most text one part carries. Vibe counts the whole tool output, JSON
+ * The most text one part carries for Vibe. Vibe counts the whole tool output, JSON
  * escaping included, so this leaves room for that and for the last part's
  * overview and next step.
  */
@@ -53,12 +53,13 @@ export function isPagedConnectClient(
  * reports the connection and stops. Compose it OUTERMOST.
  *
  * @param inner - The underlying callLiveApi to wrap
- * @param getPaged - True when the caller needs parts
+ * @param getPartMax - The most characters a part may hold for this caller, or
+ *   undefined for a caller that gets the result whole
  * @returns A callLiveApi that serves a long ppal-connect result in parts
  */
 export function withPagedConnect(
   inner: CallLiveApiFunction,
-  getPaged: () => boolean,
+  getPartMax: () => number | undefined,
 ): WrappedCallLiveApi {
   return async (tool, args, overrides) => {
     const { page, ...rest } = args as { page?: number };
@@ -69,10 +70,10 @@ export function withPagedConnect(
       connect ? rest : args,
       overrides,
     )) as McpResponse;
-    const paged = connect && getPaged();
+    const partMax = connect ? getPartMax() : undefined;
 
-    if (paged && !result.isError) {
-      result.content = connectPart(result.content, page ?? 1);
+    if (partMax != null && !result.isError) {
+      result.content = connectPart(result.content, page ?? 1, partMax);
     }
 
     return result;
@@ -84,11 +85,13 @@ export function withPagedConnect(
  *
  * @param content - The whole result's blocks
  * @param page - The part asked for, from 1; past the end gives the last
+ * @param partMax - The most characters a part may hold
  * @returns That part's blocks, or the whole result when it fits in one
  */
 function connectPart(
   content: McpResponse["content"],
   page: number,
+  partMax: number,
 ): McpResponse["content"] {
   const skillsIndex = content.findIndex((c) =>
     c.text.startsWith(SKILLS_HEADER),
@@ -106,7 +109,7 @@ function connectPart(
     .slice(skillsIndex, -1)
     .map((c) => c.text)
     .join("\n\n");
-  const parts = splitIntoParts(body, PART_MAX_CHARS);
+  const parts = splitIntoParts(body, partMax);
 
   if (parts.length < 2) {
     return content;

@@ -107,7 +107,7 @@ describe("resolveRequestProfile — portal version", () => {
     expect(profile.portalVersion).toBe("2.5.0");
   });
 
-  it("flags a tool call from Codex's code mode, off the request body", () => {
+  it("flags a tool call from Codex, off the request body", () => {
     const req = mockReq({}) as Request & { body: unknown };
 
     req.body = {
@@ -116,8 +116,8 @@ describe("resolveRequestProfile — portal version", () => {
       },
     };
 
-    expect(resolveRequestProfile(req, defaults()).codexCodeMode).toBe(true);
-    expect(resolveRequestProfile(mockReq({}), defaults()).codexCodeMode).toBe(
+    expect(resolveRequestProfile(req, defaults()).codexCall).toBe(true);
+    expect(resolveRequestProfile(mockReq({}), defaults()).codexCall).toBe(
       false,
     );
   });

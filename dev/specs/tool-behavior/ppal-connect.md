@@ -71,15 +71,22 @@ Many clients cut a long tool result or save it to a file and show the model only
 part of it. So a result over 16,000 characters says, just above the Skills, how
 long it is (rounded to the thousand), that it ends with what to do next, and to
 read all of it if the client cut it or saved it to a file. A client that keeps
-only the start still shows it. A Codex code-mode call doesn't get it: no reading
-recovers that cut, and its next step asks for the fix instead. Nor does a call
-served in parts.
+only the start still shows it. A call served in parts doesn't get it: each part
+fits.
 
-### Parts, for Mistral Vibe
+### Parts, for Mistral Vibe and Codex
 
-Vibe saves a result over 16,000 characters to a file, shows the model about
-8,000 of them, and has no setting for it. So a call from Vibe gets the result in
-parts of at most 12,000 characters, one call each:
+Two clients cut a long result and can't be told to read the rest:
+
+- **Mistral Vibe** saves a result over 16,000 characters to a file, shows the
+  model about 8,000 of them, and has no setting for it.
+- **Codex** (the CLI and the ChatGPT app) keeps about 10,000 tokens of a tool
+  result, from a code-mode script cell and from a direct call alike. Its config
+  can raise that for a direct call, but not in the ChatGPT app, which runs every
+  tool from a cell.
+
+So a call from either gets the result in parts, one call each: at most 12,000
+characters for Vibe and 24,000 for Codex.
 
 - Every part but the last holds the next stretch of the Skills and context
   blocks, headed `(Connecting: part N of M)`, and ends
@@ -90,31 +97,18 @@ parts of at most 12,000 characters, one call each:
 The overview waits for the last part on purpose: with it in part 1, the model
 reports the connection and stops. Parts break before a heading where one fits.
 `page` is accepted from any caller but never published in the schema; a page
-past the end gives the last part. A result that fits in one part comes whole.
+past the end gives the last part. A result that fits in one part comes whole. A
+version check is never served in parts.
 
 Vibe is known by its User-Agent (`MistralAI-Vibe…`) on a direct connection, and
 through a portal by the MCP client name (`mistral-vibe`) the portal forwards in
-`x-producer-pal-client-name`. A version check is never served in parts.
+`x-producer-pal-client-name`.
 
-### The Codex next step
-
-Codex calls tools from a script cell in its code mode, and cuts that cell's
-output to about 10,000 tokens, keeping the start and end. The connect result is
-longer, so most of the Skills are lost. For such a call the next step tells the
-model to report the connection, then tell the user Codex cut the result and how
-to fix it: add `omit_tools_from = ["code_mode"]` and a higher
-`output_token_limit` for `ppal-connect` to `~/.codex/config.toml`, then restart
-Codex and start a new chat, with a link to the troubleshooting guide. It
-replaces the new-user line: the chat has to start over anyway. It is part of the
-next step because the model ignored the same text as a separate block.
-
-A call counts as code mode when its `_meta` has `x-codex-turn-metadata` and a
-`callId` starting with `exec-`. The server is stateless, so it reads the
-`tools/call` request, not `clientInfo`. The portal forwards the caller's `_meta`
-(minus any progress token) for this. Both markers are undocumented Codex
-details: if they change, the request for the fix stops. Codex calling directly
-but without the higher limit is still cut and gets no request: the server can't
-see the limit.
+Codex is known by `x-codex-turn-metadata` in the call's `_meta`. The server is
+stateless, so it reads the `tools/call` request, not `clientInfo`. The portal
+forwards the caller's `_meta` (minus any progress token) for this, from 2.7.0
+on. The marker is undocumented: if Codex drops it, the result comes whole again
+and is cut as before.
 
 ## Version check (`versionCheck: true`)
 

@@ -43,7 +43,7 @@ function connectResult(sections: number): McpResponse {
  * @param response - What the inner call returns
  * @param options - The call
  * @param options.tool - The tool called
- * @param options.paged - What getPaged returns
+ * @param options.paged - Whether the caller gets parts
  * @param options.args - The call's args
  * @returns The texts of the result's blocks
  */
@@ -51,10 +51,9 @@ async function run(
   response: McpResponse,
   { tool = "ppal-connect", paged = true, args = {} as object } = {},
 ): Promise<string[]> {
-  const result = await withPagedConnect(fakeInnerCall(response), () => paged)(
-    tool,
-    args,
-  );
+  const result = await withPagedConnect(fakeInnerCall(response), () =>
+    paged ? PART_MAX_CHARS : undefined,
+  )(tool, args);
 
   return result.content.map((c) => c.text);
 }
@@ -135,10 +134,33 @@ describe("withPagedConnect", () => {
     ).toHaveLength(1);
   });
 
+  it("cuts fewer, longer parts for a caller with more room", async () => {
+    const response = connectResult(6);
+    const small = await withPagedConnect(
+      fakeInnerCall(response),
+      () => PART_MAX_CHARS,
+    )("ppal-connect", {});
+    const large = await withPagedConnect(
+      fakeInnerCall(connectResult(6)),
+      () => PART_MAX_CHARS * 2,
+    )("ppal-connect", {});
+    const count = (text: string | undefined): number =>
+      Number(/part 1 of (\d+)/.exec(text ?? "")?.[1]);
+
+    expect(count(large.content[0]?.text)).toBeLessThan(
+      count(small.content[0]?.text),
+    );
+    expect(large.content[0]?.text.length).toBeLessThanOrEqual(
+      PART_MAX_CHARS * 2 + 40,
+    );
+  });
+
   it("keeps page away from the inner call", async () => {
     const inner = vi.fn(fakeInnerCall(connectResult(6)));
 
-    await withPagedConnect(inner, () => true)("ppal-connect", { page: 2 });
+    await withPagedConnect(inner, () => PART_MAX_CHARS)("ppal-connect", {
+      page: 2,
+    });
 
     expect(inner).toHaveBeenCalledWith("ppal-connect", {}, undefined);
   });

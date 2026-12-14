@@ -17,7 +17,7 @@ import { type RemoteScriptPing } from "#src/mcp-server/rpc/remote-script/remote-
 import { currentRemoteScriptStatus } from "#src/mcp-server/rpc/remote-script/tests/remote-script-test-helpers.ts";
 import { type RemoteScriptStatus } from "#src/mcp-server/rpc/remote-script/remote-script-status.ts";
 import { VERSION } from "#src/shared/config.ts";
-import { CODEX_CODE_MODE_NEXT_STEP } from "#src/mcp-server/helpers/connect/client-cuts/codex-code-mode.ts";
+import { CODEX_PART_MAX_CHARS } from "#src/mcp-server/helpers/connect/client-cuts/codex-call.ts";
 import { type DeviceInstallStatus } from "#src/shared/max/device-install-status.ts";
 import { UP_TO_DATE_NEW_CHAT } from "#src/shared/version-check.ts";
 import { DEFAULT_NOTATION } from "#src/shared/notation.ts";
@@ -136,18 +136,18 @@ describe("enrichConnect", () => {
     expect(blocks.at(-1)).toContain("Report the connection status");
   });
 
-  it("ends a Codex code-mode connect by asking the user for the Codex fix", async () => {
-    const blocks = await enrichedBlocks({ codexCodeMode: true });
+  it("serves a Codex call in parts that fit under its cut", async () => {
+    const first = await enrichedBlocks({ codexCall: true });
 
-    expect(blocks.at(-1)).toContain(CODEX_CODE_MODE_NEXT_STEP);
-    expect(blocks.at(-1)).toContain('omit_tools_from = ["code_mode"]');
-    expect(blocks.at(-1)).toContain("output_token_limit = 50000");
-    expect(blocks.some((block) => block.includes("read all of it"))).toBe(
-      false,
-    );
-    const plain = await enrichedBlocks();
+    expect(first[0]).toContain("(Connecting: part 1 of");
+    expect(first[0]?.length).toBeLessThanOrEqual(CODEX_PART_MAX_CHARS + 40);
+    expect(first.at(-1)).toContain('call ppal-connect with {"page": 2}');
+    expect(first.some((block) => block.includes("read all of it"))).toBe(false);
 
-    expect(plain.at(-1)).not.toContain("code mode");
+    const last = await enrichedBlocks({ codexCall: true }, { page: 99 });
+
+    expect(last.at(-1)).toContain("Report the connection status");
+    expect(last.at(-1)).not.toContain("config.toml");
   });
 
   it("serves a client that needs parts the Skills first, with no overview or notice", async () => {
@@ -164,13 +164,15 @@ describe("enrichConnect", () => {
     expect(last.some((block) => block.includes("read all of it"))).toBe(false);
   });
 
-  it("leaves the Codex fix out of a version check", async () => {
+  it("answers a Codex version check whole", async () => {
     const blocks = await enrichedBlocks(
-      { codexCodeMode: true },
+      { codexCall: true },
       { versionCheck: true },
     );
 
-    expect(blocks.some((block) => block.includes("code mode"))).toBe(false);
+    expect(blocks.some((block) => block.includes("Connecting: part"))).toBe(
+      false,
+    );
   });
 
   it("puts the remote script line after the portal line and before the skills", async () => {
