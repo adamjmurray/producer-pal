@@ -269,6 +269,10 @@ delete both first. Then, in the draft GitHub release, delete the old files and
 upload the new ones. Push the tag before publishing, or GitHub creates an
 unsigned one.
 
+Anyone who already installed the first `X.Y.Z` build (you included) has to
+reinstall by hand: both builds carry the same version, so the installer can't
+tell the old one is behind and won't prompt.
+
 Once the release PR is merged, the version is spent and the fix is a patch
 release: see [Urgent fix after a release](#urgent-fix-after-a-release).
 
