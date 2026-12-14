@@ -128,7 +128,7 @@ function connectPart(
     {
       type: "text",
       text:
-        `Connecting: part ${index} of ${count} loaded. Not connected yet. ` +
+        `Connecting: part ${index} of ${count} loaded. Connecting is not finished yet. ` +
         `Next: call ppal-connect with {"page": ${index + 1}}, in a call of its own.`,
     },
   ];

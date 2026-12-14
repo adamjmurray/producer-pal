@@ -84,7 +84,7 @@ describe("withPagedConnect", () => {
       texts[0]?.startsWith(`(Connecting: part 1 of 3)\n\n${SKILLS_HEADER}`),
     ).toBe(true);
     expect(texts[1]).toBe(
-      "Connecting: part 1 of 3 loaded. Not connected yet. " +
+      "Connecting: part 1 of 3 loaded. Connecting is not finished yet. " +
         'Next: call ppal-connect with {"page": 2}, in a call of its own.',
     );
     expect(texts.join("")).not.toContain(OVERVIEW);

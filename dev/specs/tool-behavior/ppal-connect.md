@@ -90,7 +90,7 @@ characters for Vibe and 24,000 for Codex.
 
 - Every part but the last holds the next stretch of the Skills and context
   blocks, headed `(Connecting: part N of M)`, and ends
-  `Connecting: part N of M loaded. Not connected yet. Next: call ppal-connect with {"page": N+1}, in a call of its own.`
+  `Connecting: part N of M loaded. Connecting is not finished yet. Next: call ppal-connect with {"page": N+1}, in a call of its own.`
 - The last part ends with the blocks that come before the Skills (the overview,
   the version lines) and the next step.
 
