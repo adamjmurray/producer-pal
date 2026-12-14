@@ -167,6 +167,81 @@ export function deviceLabel(text: string): Box {
 }
 
 /**
+ * A saved on/off Live parameter, shown on the device face. A script reads it
+ * by the box's varname, e.g. `patcher.getnamed(varname).getvalueof()`.
+ *
+ * @param varname - The box's id and varname
+ * @param name - The parameter's name in Live
+ * @param initial - Its value on a new device
+ * @param position - Where it sits in the patcher
+ * @param presentation - Where it sits on the device face
+ * @returns A live.toggle box
+ */
+export function parameterToggle(
+  varname: string,
+  name: string,
+  initial: boolean,
+  position: [number, number],
+  presentation: [number, number],
+): Box {
+  const [x, y] = position;
+  const [px, py] = presentation;
+
+  return {
+    id: varname,
+    maxclass: "live.toggle",
+    varname,
+    numinlets: 1,
+    numoutlets: 1,
+    outlettype: [""],
+    parameter_enable: 1,
+    patching_rect: [x, y, 15, 15],
+    presentation: 1,
+    presentation_rect: [px, py, 15, 15],
+    saved_attribute_attributes: {
+      valueof: {
+        parameter_longname: name,
+        parameter_shortname: name,
+        parameter_type: 2,
+        parameter_mmax: 1,
+        parameter_enum: ["off", "on"],
+        // Without an initial value, inserting the device adds an undo step.
+        parameter_initial_enable: 1,
+        parameter_initial: [initial ? 1 : 0],
+      },
+    },
+  };
+}
+
+/**
+ * @param id - The box id
+ * @param text - The words
+ * @param position - Where it sits in the patcher
+ * @param presentation - Where it sits on the device face
+ * @returns A comment shown in presentation mode
+ */
+export function presentationLabel(
+  id: string,
+  text: string,
+  position: [number, number],
+  presentation: [number, number],
+): Box {
+  const [x, y] = position;
+  const [px, py] = presentation;
+
+  return {
+    id,
+    maxclass: "comment",
+    text,
+    numinlets: 1,
+    numoutlets: 0,
+    patching_rect: [x, y, 80, 20],
+    presentation: 1,
+    presentation_rect: [px, py, 70, 20],
+  };
+}
+
+/**
  * @param from - Source box id
  * @param to - Destination box id
  * @param outlet - Source outlet

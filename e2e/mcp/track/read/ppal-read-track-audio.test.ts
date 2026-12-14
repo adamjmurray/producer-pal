@@ -6,7 +6,8 @@
 /**
  * E2E test for ppal-read-track's `audio` include: a PPal Listener measures a
  * drum loop while the arrangement plays, the read reports it (a range, a
- * compare, a reference), and ppal-delete takes the listener off again.
+ * compare, a reference), and ppal-delete takes the listener off again. A
+ * listener keeps itself last: devices added with `d+` land before it.
  * Needs the companion devices installed and the remote script, which loads
  * the listener by its browser name.
  *
@@ -16,6 +17,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { sleep } from "#evals/shared/sleep.ts";
+import { resolveRemoteScriptPort } from "#src/mcp-server/rpc/remote-script/remote-script-client.ts";
 import {
   AUDIO_TRACK,
   CHILD_TRACK,
@@ -320,5 +322,77 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
       .toMatch(/^clip s1 \(bars \d+-\d+, /);
 
     await call("ppal-playback", { action: "stop" });
+  });
+
+  it("keeps the listener last, in Producer Pal's writes and on its own", async () => {
+    const track = `t${AUDIO_TRACK}`;
+    // Each device by id, a listener as LISTENER: a read leaves a device's name
+    // out when it matches its type.
+    const order = async (): Promise<string[]> =>
+      (
+        (
+          await call<TrackRead>("ppal-read-track", {
+            path: track,
+            include: ["devices"],
+          })
+        ).devices ?? []
+      ).map((device) =>
+        device.name === LISTENER ? LISTENER : (device.id ?? "?"),
+      );
+    const create = async (deviceName: string, path: string) =>
+      await call<{ id: string; path?: string }>("ppal-create-device", {
+        deviceName,
+        path,
+      });
+
+    const listener = await createTestDeviceAt(ctx.client!, LISTENER, track);
+    const utility = await create("Utility", `${track}/d+`);
+
+    // d+ would be after the listener; the result says where it landed.
+    expect(utility.path).toBe(`${track}/d${listener.split("/d")[1]}`);
+    expect((await order()).slice(-2)).toStrictEqual([utility.id, LISTENER]);
+
+    const first = await create("EQ Eight", `${track}/d0`);
+
+    expect((await order())[0]).toBe(first.id);
+
+    // A second listener goes last, after the first.
+    const second = await createTestDeviceAt(ctx.client!, LISTENER, track);
+
+    expect(second).toBe(`${track}/d${(await order()).length - 1}`);
+
+    // A move from the front to d+ stops before the listeners.
+    await call("ppal-update-device", {
+      id: first.id,
+      toPath: `${track}/d+`,
+    });
+
+    expect((await order()).slice(-4)).toStrictEqual([
+      utility.id,
+      first.id,
+      LISTENER,
+      LISTENER,
+    ]);
+
+    // A device added outside Producer Pal: both listeners, placed through a
+    // temp track, still follow their chain and move back to the end.
+    const count = (await order()).length;
+    const loaded = await fetch(
+      `http://127.0.0.1:${String(await resolveRemoteScriptPort())}/load`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          type: "audio-effect",
+          name: "Compressor",
+          track_index: AUDIO_TRACK,
+        }),
+      },
+    );
+
+    expect(loaded.ok).toBe(true);
+    await expect
+      .poll(async () => (await order()).slice(-2), { timeout: 10_000 })
+      .toStrictEqual([LISTENER, LISTENER]);
+    expect(await order()).toHaveLength(count + 1);
   });
 });

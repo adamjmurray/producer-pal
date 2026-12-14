@@ -3,149 +3,13 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import vm from "node:vm";
 import { describe, expect, it } from "vitest";
-
-const code = readFileSync(
-  join(
-    import.meta.dirname,
-    "../../../../max-for-live-device/listener/listener.js",
-  ),
-  "utf8",
-);
-
-const DEVICE_ID = "42";
-const STATS = 24;
-
-interface Rig {
-  /** Sends a request over the bus; returns the reply, or null for none. */
-  ask: (request: Record<string, unknown>, raw?: string) => unknown;
-  /** What gen~ would copy into the stats buffer at the next snap. */
-  setSums: (sums: number[]) => void;
-  playing: (on: boolean) => void;
-  /** Moves the playhead to a song time in beats. */
-  at: (beats: number) => void;
-  /** Sets the clock Date.now() reads, in ms. */
-  clock: (ms: number) => void;
-  /** The track's playing Session clip slot changes; -1 for none. */
-  slot: (index: number) => void;
-  /** Moves the device to another track, playing the given slot. */
-  move: (trackPath: string, playingSlot: number) => void;
-}
-
-// Runs listener.js against stand-ins for Max's patcher, buffer~, Task and
-// LiveAPI. A Task runs as soon as it is scheduled. As in Max, watching a
-// property reports its value at once.
-function loadListener(
-  song: Record<string, number> = {},
-  firstTrack = "live_set tracks 0",
-): Rig {
-  let trackPath = firstTrack;
-  let playingSlot = -1;
-  let sums = Array.from({ length: STATS }, () => 0);
-  let now = 1000;
-  const replies: unknown[] = [];
-  const observers = new Map<string, (args: unknown[]) => void>();
-  const state: Record<string, number> = {
-    signature_numerator: 4,
-    signature_denominator: 4,
-    tempo: 120,
-    current_song_time: 0,
-    ...song,
-  };
-
-  class LiveAPI {
-    id: string;
-    unquotedpath: string;
-    #watch: ((args: unknown[]) => void) | null;
-
-    constructor(...args: unknown[]) {
-      const path = String(args.at(-1));
-
-      this.#watch = typeof args[0] === "function" ? (args[0] as never) : null;
-      this.id = path === "this_device" ? DEVICE_ID : "1";
-      this.unquotedpath =
-        path === "this_device canonical_parent" ? trackPath : path;
-    }
-
-    set property(name: string) {
-      if (this.#watch != null) {
-        observers.set(name, this.#watch);
-        this.#watch([name, this.get(name)[0]]);
-      }
-    }
-
-    get(name: string): number[] {
-      return [name === "playing_slot_index" ? playingSlot : (state[name] ?? 0)];
-    }
-  }
-
-  const sandbox = {
-    patcher: {
-      newdefault: () => ({}),
-      getnamed: () => ({ message: () => {} }),
-    },
-    Buffer: class {
-      peek(_channel: number, start: number, count: number): number[] {
-        return sums.slice(start, start + count);
-      }
-    },
-    Task: class {
-      #fn: () => void;
-
-      constructor(fn: () => void) {
-        this.#fn = fn;
-      }
-
-      schedule(): void {
-        this.#fn();
-      }
-    },
-    LiveAPI,
-    messnamed: (_channel: string, _op: string, _id: string, json: string) => {
-      replies.push(JSON.parse(json));
-    },
-    post: () => {},
-    Date: { now: () => now },
-  };
-  const context = vm.createContext(sandbox) as unknown as {
-    bang: () => void;
-    request: (id: string, json: string) => void;
-  };
-
-  vm.runInContext(code, context);
-  context.bang();
-
-  return {
-    ask: (request, raw) => {
-      replies.length = 0;
-      context.request("1", raw ?? JSON.stringify(request));
-
-      return replies[0] ?? null;
-    },
-    setSums: (next) => {
-      sums = next;
-    },
-    playing: (on) => observers.get("is_playing")?.(["is_playing", on ? 1 : 0]),
-    at: (beats) => {
-      state.current_song_time = beats;
-      observers.get("current_song_time")?.(["current_song_time", beats]);
-    },
-    clock: (ms) => {
-      now = ms;
-    },
-    slot: (index) => {
-      playingSlot = index;
-      observers.get("playing_slot_index")?.(["playing_slot_index", index]);
-    },
-    move: (path, slot) => {
-      trackPath = path;
-      playingSlot = slot;
-    },
-  };
-}
+import {
+  DEVICE_ID,
+  type Rig,
+  STATS,
+  loadListener,
+} from "./listener-rig-test-helpers.ts";
 
 /**
  * One second of stereo at 48 kHz: both channels at the same level, no side.
@@ -223,10 +87,11 @@ describe("listener.js", () => {
     });
   });
 
-  it("answers only its own device, only for listener_read", () => {
+  it("answers only its own device, only for listener_read and listener_info", () => {
     const rig = loadListener();
 
     expect(rig.ask({ deviceId: "7", op: "listener_read" })).toBeNull();
+    expect(rig.ask({ deviceId: "7", op: "listener_info" })).toBeNull();
     expect(rig.ask({ deviceId: DEVICE_ID, op: "info" })).toBeNull();
     expect(rig.ask({}, "not json")).toBeNull();
     expect(read(rig)).toStrictEqual({

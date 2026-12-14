@@ -11,10 +11,10 @@ export const mixListening = `### Mixing by Ear (PPal Listener)
 
 **Workflow**, unless the user says otherwise:
 
-1. **Never add listeners unprompted:** each costs CPU while Live plays. Ask first, then add them only to the tracks the question needs, last in the chain (\`path: "t1/d+"\`): a listener measures only what reaches it.
+1. **Never add listeners unprompted:** each costs CPU while Live plays. Ask first, then add them only to the tracks the question needs (\`path: "t1/d+"\`): a listener measures only what reaches it, so it keeps itself last.
 2. **Tell the user how you'll mix:** with devices before the listener, so you can hear each change, leaving the track's fader, pan and mute to them for fine-tuning.
 3. **Measure.** A listener measures only while Live plays. Play an Arrangement section yourself when you can stop it at its end (playback's \`endTime\`; a bar or two later when a reverb or delay tail matters). Otherwise ask the user to play it and tell you when it's done. Then read. Bars are song bars; for a Session clip, read its slot (\`audioRange: "s2"\`: its latest run of bars). Leave out \`audioRange\` to read every measured bar.
-4. **Change the sound before the listener:** insert a Utility (level, pan, width; \`Output\` is its level), EQ Eight (tone) or a compressor (dynamics) just before it. Don't change the track's fader, pan or mute unless the user asks: they come after the listener, so no reading shows them.
+4. **Change the sound before the listener:** add a Utility (level, pan, width; \`Output\` is its level), EQ Eight (tone) or a compressor (dynamics) with \`d+\`, which lands just before the listener unless its Keep Last is off (check the result path). Don't change the track's fader, pan or mute unless the user asks: they come after the listener, so no reading shows them.
 5. **Confirm:** play it again the same way, then read and compare.
 6. **When the user is done,** delete every listener you added without waiting to be asked. Keep the devices you mixed with.
 

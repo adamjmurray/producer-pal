@@ -1,0 +1,301 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+// Every tool that places a device runs its index through one rule: never past
+// a PPal Listener whose Keep Last is on. One case per route.
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
+import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { children } from "#src/test/mocks/mock-live-api.ts";
+import {
+  type RegisteredMockObject,
+  registerMockObject,
+} from "#src/test/mocks/mock-registry.ts";
+import { copyDeviceInPlace } from "#src/tools/actions/duplicate/helpers/device/remote-script-copy/in-place-device-copy.ts";
+import { newTargetNotes } from "#src/tools/shared/helpers/target-notes.ts";
+import { createDevice } from "#src/tools/device/create/create-device.ts";
+import { REMOTE_SCRIPT_ROUTES } from "#src/tools/device/create/helpers/remote-script-contract.ts";
+import {
+  registerTargetTrack,
+  registerTempTrack,
+  TEMP_TRACK,
+} from "#src/tools/device/create/tests/browser/temp-track-test-helpers.ts";
+import {
+  mockWorkingDeviceMoves,
+  updateDevice,
+} from "#src/tools/device/update/tests/update-device-test-helpers.ts";
+import { registerWrapperDevice } from "./helpers/plugin-host-wrapper-fixtures.ts";
+import {
+  installListeners,
+  registerChainWith,
+} from "./helpers/keep-last-listener-fixtures.ts";
+
+vi.mock(
+  import("#src/live-api-adapter/protocols/node-request-v8-protocol.ts"),
+  () => ({
+    requestNode: vi.fn(),
+    handleNodeResponse: vi.fn(),
+  }),
+);
+
+// t0 holds [fx, listener]: the listener sits at index 1, and "d+" is index 2.
+const CHAIN = ["plain-fx", "listener"];
+
+describe("placing a device before a Keep Last listener", () => {
+  beforeEach(() => {
+    installListeners({ listener: true });
+  });
+
+  describe("create-device, native", () => {
+    let track: RegisteredMockObject;
+
+    beforeEach(() => {
+      track = registerChainWith(CHAIN);
+    });
+
+    it.each(["t0/d+", "t0/d2", "t0/d1", "t0"])(
+      "puts %s before the listener",
+      async (path) => {
+        // The path reports where it landed, not where it was asked to.
+        expect(await createDevice({ device: "Utility", path })).toStrictEqual({
+          id: "inserted",
+          path: "t0/d1",
+        });
+        expect(track.call).toHaveBeenCalledWith("insert_device", "Utility", 1);
+      },
+    );
+
+    it("leaves an index before the listener alone", async () => {
+      await createDevice({ device: "Utility", path: "t0/d0" });
+
+      expect(track.call).toHaveBeenCalledWith("insert_device", "Utility", 0);
+    });
+
+    it("places as asked with Keep Last off", async () => {
+      installListeners({ listener: false });
+      await createDevice({ device: "Utility", path: "t0/d+" });
+
+      expect(track.call).toHaveBeenCalledWith("insert_device", "Utility");
+    });
+
+    it("places as asked beside a listener built before Keep Last", async () => {
+      installListeners({});
+      await createDevice({ device: "Utility", path: "t0/d+" });
+
+      expect(track.call).toHaveBeenCalledWith("insert_device", "Utility");
+    });
+  });
+
+  describe("create-device, loaded from Live's browser", () => {
+    let liveSet: RegisteredMockObject;
+
+    // Answers the remote script: a resolved item, and a device that arrives on
+    // the temp track.
+    function answerRemoteScript(name: string): void {
+      const { tempTrack } = registerTempTrack(liveSet);
+
+      registerMockObject("loaded", { path: TEMP_TRACK.device(0) });
+      vi.mocked(requestNode).mockImplementation(async (route) => {
+        if (route === REMOTE_SCRIPT_ROUTES.resolve) {
+          return {
+            success: true,
+            result: {
+              available: true,
+              item: { type: "mfl-device", path: name, name },
+            },
+          };
+        }
+
+        tempTrack.properties.devices = children("loaded");
+
+        return { success: true, result: { available: true } };
+      });
+    }
+
+    beforeEach(() => {
+      ({ liveSet } = registerTargetTrack());
+      // t0 is [existing]; make its device the listener.
+      registerChainWith(CHAIN);
+      liveSet.methods.delete_track = vi.fn();
+    });
+
+    it("puts a plug-in before the listener", async () => {
+      answerRemoteScript("Pro-Q 4");
+      await createDevice({ device: "Pro-Q 4", path: "t0/d+" });
+
+      expect(liveSet.call).toHaveBeenCalledWith(
+        "move_device",
+        "id loaded",
+        "id track-0",
+        1,
+      );
+    });
+
+    it("tells a listener it was placed, so it looks at its new chain", async () => {
+      const heard = installListeners({ listener: true, loaded: true });
+
+      answerRemoteScript("PPal Listener");
+      registerWrapperDevice({
+        id: "loaded",
+        path: String(TEMP_TRACK.device(0)),
+      });
+      await createDevice({ device: "PPal Listener", path: "t0/d+" });
+
+      expect(heard).toContainEqual({ deviceId: "loaded", op: "listener_info" });
+    });
+
+    it("puts a second listener last", async () => {
+      answerRemoteScript("PPal Listener");
+      await createDevice({ device: "PPal Listener", path: "t0/d+" });
+
+      expect(liveSet.call).toHaveBeenCalledWith(
+        "move_device",
+        "id loaded",
+        "id track-0",
+        2,
+      );
+    });
+  });
+
+  describe("update-device", () => {
+    let liveSet: RegisteredMockObject;
+
+    beforeEach(() => {
+      liveSet = mockWorkingDeviceMoves();
+      registerChainWith(CHAIN);
+      registerMockObject("mover", {
+        path: livePath.track(1).device(0),
+        properties: { type: 2 },
+      });
+      registerMockObject("track-1", {
+        path: livePath.track(1),
+        type: "Track",
+        properties: { devices: children("mover") },
+      });
+    });
+
+    it("moves a device from another track before the listener", () => {
+      updateDevice({ ids: "mover", toPath: "t0/d+" });
+
+      expect(liveSet.call).toHaveBeenCalledWith(
+        "move_device",
+        "id mover",
+        "id track-0",
+        1,
+      );
+    });
+
+    // Moves plain-fx to d+ in a chain of the given devices: where Live is told
+    // to put it, and the order it leaves.
+    it.each([
+      ["already in the chain before the listener", CHAIN, 1],
+      ["from after the listener", ["listener", "plain-fx"], 0],
+    ])("moves a device %s to just before it", (_name, ids, index) => {
+      const track = registerChainWith(ids);
+
+      updateDevice({ ids: "plain-fx", toPath: "t0/d+" });
+
+      expect(track.properties.devices).toStrictEqual(
+        children("plain-fx", "listener"),
+      );
+      expect(liveSet.call).toHaveBeenCalledWith(
+        "move_device",
+        "id plain-fx",
+        "id track-0",
+        index,
+      );
+    });
+
+    it("moves the listener itself to the end", () => {
+      registerChainWith(["listener", "plain-fx"]);
+      updateDevice({ ids: "listener", toPath: "t0/d+" });
+
+      expect(liveSet.call).toHaveBeenCalledWith(
+        "move_device",
+        "id listener",
+        "id track-0",
+        2,
+      );
+    });
+
+    it("moves as asked with Keep Last off", () => {
+      installListeners({ listener: false });
+      updateDevice({ ids: "mover", toPath: "t0/d+" });
+
+      expect(liveSet.call).toHaveBeenCalledWith(
+        "move_device",
+        "id mover",
+        "id track-0",
+        2,
+      );
+    });
+  });
+
+  describe("update-device, wrapInRack", () => {
+    it("puts the rack before the listener", () => {
+      mockWorkingDeviceMoves();
+      const track = registerChainWith(CHAIN);
+
+      registerMockObject("mover", {
+        path: livePath.track(1).device(0),
+        type: "RackDevice",
+        properties: { type: 2 },
+      });
+      registerMockObject("new-rack", {
+        path: "new-rack",
+        type: "RackDevice",
+        properties: { chains: children("chain-0") },
+      });
+      track.methods.insert_device = () => ["id", "new-rack"];
+
+      updateDevice({ ids: "mover", wrapInRack: true, toPath: "t0/d+" });
+
+      expect(track.call).toHaveBeenCalledWith(
+        "insert_device",
+        "Audio Effect Rack",
+        1,
+      );
+    });
+  });
+
+  describe("update-device, wrapInRack, around a listener", () => {
+    it("tells a wrapped listener it moved", () => {
+      mockWorkingDeviceMoves();
+      registerChainWith(CHAIN).methods.insert_device = () => ["id", "new-rack"];
+      registerMockObject("new-rack", {
+        path: "new-rack",
+        type: "RackDevice",
+        properties: { chains: children("chain-0") },
+      });
+      registerWrapperDevice({
+        id: "mover",
+        path: String(livePath.track(1).device(0)),
+      });
+      const heard = installListeners({ listener: true, mover: true });
+
+      updateDevice({ ids: "mover", wrapInRack: true });
+
+      expect(heard).toContainEqual({ deviceId: "mover", op: "listener_info" });
+    });
+  });
+
+  describe("duplicate", () => {
+    it("leaves a copy that would land after the listener to the route that moves it", async () => {
+      registerChainWith(["listener", "plain-fx"]);
+
+      expect(
+        await copyDeviceInPlace(
+          LiveAPI.from("plain-fx"),
+          undefined,
+          undefined,
+          "t0/d1",
+          newTargetNotes(),
+        ),
+      ).toBeNull();
+      expect(requestNode).not.toHaveBeenCalled();
+    });
+  });
+});

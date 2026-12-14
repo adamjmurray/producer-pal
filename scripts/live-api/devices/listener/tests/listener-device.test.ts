@@ -4,13 +4,17 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { buildListenerDevice } from "./listener-device.ts";
+import { buildListenerDevice, KEEP_LAST_VARNAME } from "../listener-device.ts";
 
 interface Box {
   id: string;
   maxclass: string;
   text?: string;
   code?: string;
+  varname?: string;
+  parameter_enable?: number;
+  presentation?: number;
+  saved_attribute_attributes?: { valueof: Record<string, unknown> };
   patcher?: Patcher;
 }
 
@@ -95,5 +99,26 @@ describe("buildListenerDevice", () => {
     expect(cords(patcher)).toStrictEqual(
       expect.arrayContaining(["thisdevice:0->code:0", "req:0->code:0"]),
     );
+  });
+
+  it("has a saved Keep Last toggle on the device face, on by default", () => {
+    const toggle = box(patcher, KEEP_LAST_VARNAME);
+
+    expect(toggle).toStrictEqual(
+      expect.objectContaining({
+        maxclass: "live.toggle",
+        varname: KEEP_LAST_VARNAME,
+        parameter_enable: 1,
+        presentation: 1,
+      }),
+    );
+    expect(toggle.saved_attribute_attributes?.valueof).toStrictEqual(
+      expect.objectContaining({
+        parameter_longname: "Keep Last",
+        parameter_initial_enable: 1,
+        parameter_initial: [1],
+      }),
+    );
+    expect(box(patcher, "keeplastlabel").text).toBe("Keep Last");
   });
 });

@@ -37,7 +37,8 @@ export type PluginHostOp =
   | "map"
   | "unmap"
   | "slots"
-  | "listener_read";
+  | "listener_read"
+  | "listener_info";
 
 export interface PluginHostResponse {
   success: boolean;

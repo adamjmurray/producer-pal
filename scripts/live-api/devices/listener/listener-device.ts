@@ -9,16 +9,22 @@ import {
   deviceLabel,
   MAX_VERSION,
   newObject,
+  parameterToggle,
   patchCord,
+  presentationLabel,
   v8CodeBox,
 } from "../generated-device.ts";
+
+/** The Keep Last toggle's varname, which listener.js reads it by. */
+export const KEEP_LAST_VARNAME = "keeplast";
 
 /** The device's file name, which is also the name Live's browser shows. */
 export const LISTENER_FILE = "PPal Listener.amxd";
 
 /**
  * Build the listener audio effect: gen~ measures the audio, and the v8 code
- * files it by bar and answers Producer Pal's requests. Audio passes through
+ * files it by bar, answers Producer Pal's requests and, with the Keep Last
+ * toggle on, keeps the device last in its chain. Audio passes through
  * unchanged.
  *
  * @param genCode - listener.genexpr, the gen~ codebox's DSP
@@ -47,6 +53,15 @@ export function buildListenerDevice(genCode: string, code: string): Buffer {
       newObject("req", "r ppal-plugin-host-req", 0, 1, [520, 20]),
       v8CodeBox("code", code, [300, 60]),
       deviceLabel("Producer Pal Listener"),
+      presentationLabel("keeplastlabel", "Keep Last", [20, 280], [8, 34]),
+      // listener.js reads it by this varname.
+      parameterToggle(
+        KEEP_LAST_VARNAME,
+        "Keep Last",
+        true,
+        [100, 280],
+        [78, 37],
+      ),
     ],
     lines: [
       patchCord("in", "dsp"),

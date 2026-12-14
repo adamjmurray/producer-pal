@@ -6,8 +6,12 @@
 // Listener device script, embedded in the device's v8.codebox. Whenever the
 // transport runs, it files the gen~ sums under the bar they were measured in.
 // Producer Pal reads a bar range over the plug-in host bus with op
-// `listener_read`. Only the addressed device answers, and it ignores every
-// other op, so nothing mistakes it for a plug-in host wrapper.
+// `listener_read`, and asks for the Keep Last setting with `listener_info`.
+// Only the addressed device answers, and it ignores every other op, so nothing
+// mistakes it for a plug-in host wrapper.
+//
+// With Keep Last on, the device moves itself to the end of its chain whenever a
+// device is added after it, so it hears the whole chain.
 
 autowatch = 0;
 inlets = 1;
@@ -71,6 +75,24 @@ let slotApi = null;
 let slotTrack = null;
 let slot = NO_SLOT;
 let barSlot = NO_SLOT;
+// Scheduled reads, held until they run: Max never runs a Task that is garbage
+// collected first.
+const pendingStores = new Set();
+
+// Keep Last: the toggle's varname on the device face, and a Global shared by
+// every listener holding their device ids, so each can tell the others from
+// other devices even after a rename.
+const KEEP_LAST = "keeplast";
+const REGISTRY = "ppal-listener-ids";
+const MAX_AUDIO_EFFECT = "MxDeviceAudioEffect";
+let devicesApi = null;
+// The id of the chain being watched. An id, not a path: a path changes when
+// tracks shift, which would restart the watch and drop the next add.
+let devicesParent = null;
+// How many devices the parent held at the last report; null until the first.
+let deviceCount = null;
+let moveTask = null;
+let localIds = [];
 
 function bang() {
   if (bufferName != null) return;
@@ -86,6 +108,8 @@ function bang() {
   timeApi = new LiveAPI(onTime, "live_set");
   timeApi.property = "current_song_time";
   watchSlot();
+  register();
+  watchDevices();
 }
 
 // Watch the playing slot of the track the device is on now. It is checked
@@ -129,6 +153,142 @@ function onSlot(args) {
   else if (into <= 1 - EDGE) barSlot = MIXED;
 }
 
+// Watch the devices of the chain the device is in. Like the slot watch, it
+// follows the device when it moves: create-device loads it onto a temp track,
+// and the chain it left may never report again (the temp track is deleted), so
+// it is checked from other events too, not only from the old watch. A new
+// watch sets the count as it starts, so only a later add moves the device.
+// Returns true when it started watching another chain.
+function watchDevices() {
+  const parentApi = new LiveAPI("this_device canonical_parent");
+  const parent = String(parentApi.id);
+
+  // A device being deleted has no chain to watch.
+  if (parent === devicesParent || parent === "0") return false;
+
+  devicesParent = parent;
+  deviceCount = null;
+
+  // A replaced watch may fire until Max collects it: only the current one
+  // counts. Watched by id, so it follows the chain when tracks shift.
+  const api = new LiveAPI(
+    (args) => api === devicesApi && onDevices(args),
+    `id ${parent}`,
+  );
+
+  devicesApi = api;
+  // Max reports the current devices as soon as the property is set.
+  api.property = "devices";
+
+  return true;
+}
+
+// Move to the end only when the device count rose since the last report, and
+// never on the first report after loading or watching a chain, which only
+// sets that count. Undoing the move reloads the device, so a device that moved
+// on every report would put itself back after each undo, and undo would never
+// get past it.
+function onDevices(args) {
+  if (args[0] !== "devices") return;
+
+  // The first report of a new watch comes from inside this call.
+  if (watchDevices()) return;
+
+  const ids = args
+    .slice(1)
+    .filter((x) => x !== "id")
+    .map(String);
+  const rose = deviceCount != null && ids.length > deviceCount;
+
+  deviceCount = ids.length;
+
+  if (!rose || !keepLast() || !deviceAfter(ids)) return;
+
+  // Live refuses changes made inside an observer callback.
+  moveTask = new Task(moveToEnd);
+  moveTask.schedule(0);
+}
+
+// Whether a device other than a listener sits after this one.
+function deviceAfter(ids) {
+  const at = ids.indexOf(ownId);
+
+  if (at < 0) return false;
+
+  const listeners = listenerIds();
+
+  return ids.slice(at + 1).some((id) => !listeners.includes(id));
+}
+
+function moveToEnd() {
+  moveTask = null;
+
+  if (!keepLast()) return;
+
+  const parent = new LiveAPI("this_device canonical_parent");
+  const ids = parent
+    .get("devices")
+    .filter((x) => x !== "id")
+    .map(String);
+
+  if (!deviceAfter(ids)) return;
+
+  new LiveAPI("live_set").call(
+    "move_device",
+    `id ${ownId}`,
+    `id ${parent.id}`,
+    ids.length,
+  );
+  watchDevices();
+}
+
+// The Keep Last toggle; on when it can't be read, as it starts.
+function keepLast() {
+  const value = host.getnamed(KEEP_LAST)?.getvalueof();
+  const on = Number(Array.isArray(value) ? value[0] : value);
+
+  return value == null || Number.isNaN(on) || on !== 0;
+}
+
+// The device ids of the listeners that still exist. A saved Set's ids can
+// come back as other devices, so each must be a Max audio effect.
+function listenerIds() {
+  const live = readIds().filter((id) => {
+    const api = new LiveAPI(`id ${id}`);
+
+    return (
+      String(api.id) === id && api.get("class_name")[0] === MAX_AUDIO_EFFECT
+    );
+  });
+
+  writeIds(live);
+
+  return live;
+}
+
+function register() {
+  writeIds([...new Set([...listenerIds(), ownId])]);
+}
+
+// Max calls this when the device is freed: leave the shared list.
+function notifydeleted() {
+  if (ownId != null) writeIds(readIds().filter((id) => id !== ownId));
+}
+
+function readIds() {
+  const shared =
+    typeof Global === "function" ? new Global(REGISTRY).ids : localIds;
+
+  return String(shared ?? "")
+    .split(",")
+    .filter((id) => id !== "");
+}
+
+function writeIds(ids) {
+  if (typeof Global === "function") new Global(REGISTRY).ids = ids.join(",");
+  else localIds = ids;
+}
+
 function beatsPerBar() {
   const num = Number(songApi.get("signature_numerator")[0]) || 4;
   const den = Number(songApi.get("signature_denominator")[0]) || 4;
@@ -149,6 +309,7 @@ function onPlaying(args) {
     snapshot(null);
     currentBar = barAt(Number(songApi.get("current_song_time")[0]));
     watchSlot();
+    watchDevices();
     barSlot = slot;
   } else if (!now && playing) {
     snapshot(currentBar, barSlot);
@@ -167,11 +328,13 @@ function onTime(args) {
     snapshot(null);
     currentBar = bar;
     watchSlot();
+    watchDevices();
     barSlot = slot;
   } else if (bar !== currentBar) {
     snapshot(currentBar, barSlot);
     currentBar = bar;
     watchSlot();
+    watchDevices();
     barSlot = slot;
   }
 }
@@ -182,8 +345,12 @@ function snapshot(bar, barSlotNow = NO_SLOT) {
   snapCount++;
   host.getnamed("dsp").message("snap", snapCount);
 
-  const task = new Task(() => store(bar, barSlotNow));
+  const task = new Task(() => {
+    pendingStores.delete(task);
+    store(bar, barSlotNow);
+  });
 
+  pendingStores.add(task);
   task.schedule(READ_DELAY_MS);
 }
 
@@ -219,13 +386,20 @@ function request(id, json) {
     return;
   }
 
-  if (req.op !== "listener_read") return;
+  // Never start up from here: a request can reach a just-loaded device before
+  // live.thisdevice says the Live API is ready, and a start-up then fails for
+  // good. Until then it doesn't answer.
+  if (ownId == null || String(req.deviceId) !== ownId) return;
+  if (req.op !== "listener_read" && req.op !== "listener_info") return;
 
-  bang();
-
-  if (String(req.deviceId) !== ownId) return;
-
-  reply(id, read(req));
+  // Producer Pal asks right after placing a listener: the chance to follow it.
+  watchDevices();
+  reply(
+    id,
+    req.op === "listener_info"
+      ? { success: true, listener: true, keepLast: keepLast() }
+      : read(req),
+  );
 }
 
 function reply(id, payload) {

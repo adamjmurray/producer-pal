@@ -29,6 +29,7 @@ import {
 } from "#src/tools/shared/remote-script/outdated-remote-script.ts";
 import { manageOffered } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 import { errorWithChainsLeft } from "#src/tools/shared/device/helpers/path/chains-left.ts";
+import { isListenerItem } from "#src/tools/device/placement/keep-last-listener.ts";
 import { moveDeviceIntoContainer } from "#src/tools/device/update/helpers/move-device.ts";
 import {
   remoteScriptExpiry,
@@ -259,7 +260,13 @@ async function loadAndMove(
         options,
       );
 
-      moveIntoPlace(device, target, deviceName, path);
+      moveIntoPlace(
+        device,
+        target,
+        deviceName,
+        path,
+        isListenerItem(item.name),
+      );
 
       const placed: CreatedDevice = {
         device,
@@ -552,19 +559,22 @@ function loadFailure(
  * @param target - Where it goes
  * @param deviceName - The device as the call named it
  * @param path - The path as the call wrote it
+ * @param listener - Whether the item is the PPal Listener, which can't be
+ *   asked yet
  */
 function moveIntoPlace(
   device: LiveAPI,
   target: CreationTarget,
   deviceName: string,
   path: string,
+  listener: boolean,
 ): void {
   const { position } = insertionPosition(target);
   // No source chain: the device comes off a temp track, so there is no chain
   // mixer to carry or leave behind.
   const move = moveDeviceIntoContainer(
     device,
-    { container: target.container, position },
+    { container: target.container, position, listener },
     null,
     path,
   );

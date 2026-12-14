@@ -278,6 +278,8 @@ export function applyMockMove(reg: MockRegistryAccess, args: unknown[]): void {
 /**
  * Move a device, and everything under it, into another container. The devices
  * after it close up where it was and the ones at its new place move down one.
+ * The index is read as Live reads it: against the container as it is, with the
+ * moving device still in it.
  * @param reg - The registry
  * @param deviceArg - "id N" or the bare id of the device
  * @param containerArg - "id N" or the bare id of the track or chain it goes to
@@ -300,6 +302,12 @@ function moveDevice(
 
   const [, fromParent = "", fromDigits = ""] = from;
   const fromPath = device.path;
+  // Live reads the index against the container as it is, with the moving
+  // device still in it: it goes in before the device now at that index.
+  const asked = Math.min(
+    index ?? Infinity,
+    collectionSize(reg, container, "devices"),
+  );
   const moving = reg
     .all()
     .filter(
@@ -312,10 +320,9 @@ function moveDevice(
   shiftSiblings(reg, fromParent, "devices", Number(fromDigits) + 1, -1);
   editChildList(reg, fromParent, "devices", Number(fromDigits), "remove");
 
-  const at = Math.min(
-    index ?? Infinity,
-    collectionSize(reg, container, "devices"),
-  );
+  // Moved within its own container, the places after it have closed up.
+  const at =
+    fromParent === container && asked > Number(fromDigits) ? asked - 1 : asked;
 
   shiftSiblings(reg, container, "devices", at, 1);
   owner.properties.devices ??= [];

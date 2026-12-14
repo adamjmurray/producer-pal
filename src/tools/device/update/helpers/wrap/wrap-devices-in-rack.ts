@@ -114,7 +114,12 @@ function wrapEffectsInRack(
   const { container, position } =
     destination ??
     getDeviceInsertionPoint(assertDefined(devices[0], "first device").device);
-  const rack = insertRack(container, position, rackType);
+  const rack = insertRack(
+    container,
+    position,
+    rackType,
+    devices.map(({ device }) => device),
+  );
 
   // Nothing removes the rack, so a throw from here on still changed the Set.
   markSetChanged();

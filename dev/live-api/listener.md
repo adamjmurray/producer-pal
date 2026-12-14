@@ -12,8 +12,8 @@ models that.
 
 ## Trying it
 
-Put a `PPal Listener` on each track to measure, play the bars, then
-`ppal-read-track` with `include: ["audio"]`.
+Put a `PPal Listener` on each track to measure (it keeps itself last: see
+below), play the bars, then `ppal-read-track` with `include: ["audio"]`.
 
 ## Who plays the bars
 
@@ -49,7 +49,8 @@ committed.
 - **Reads** go over the plug-in host bus (op `listener_read`, see
   [plugin-hosting.md](plugin-hosting.md)): Producer Pal asks every Max audio
   effect on the track, and only a listener answers. It sums the asked bars and
-  returns dB figures.
+  returns dB figures. Op `listener_info` is the light ask: it answers
+  `{listener: true, keepLast}` and nothing else, and every other op is ignored.
 
 Bands far below the loudest read high: a band picks up its neighbours' audio
 near its edges, so a band 20-50 dB down on a steep slope reads 5-15 dB high. A
@@ -165,7 +166,53 @@ cuts the Skills out of the connect result doesn't get it at all: fix that at the
 client, not with notes on results.
 
 A read of a track whose listener isn't last in the chain says so, and to move it
-to the end: it measures only what reaches it.
+to the end: it measures only what reaches it. The note doesn't depend on Keep
+Last, so it also shows for a listener followed only by other listeners.
+
+### Keeping last
+
+A listener hears only what reaches it, so it keeps itself last. Its **Keep
+Last** toggle (a saved Live parameter on the device face, on by default) makes
+it move itself to the end of its chain when a device is added after it. It
+ignores other listeners after it, so two of them stay put.
+
+- **It moves only when the chain's device count rises.** The first `devices`
+  report after the device loads, or after it starts watching another chain, only
+  sets the count. This is load-bearing: undoing the automatic move **reloads the
+  device**, so its script starts over. A device that moved on every report would
+  move again straight after each undo, and undo would never get past it. With
+  the baseline and the rise rule, undo and redo both work.
+- **The move is deferred** (`Task.schedule(0)`). Live refuses a change made
+  inside an observer callback ("Changes cannot be triggered by notifications").
+  The device keeps its id and script state across the move. The setting is read
+  again when the move runs.
+- **It follows its chain.** `create-device` loads the listener onto a temp track
+  and moves it, and a user can move it. The chain's `devices` watch is replaced
+  whenever the parent changes. The chain it left may never report again (a
+  deleted temp track), so the parent is also checked on each report, after each
+  move, at bar lines and transport starts, and on every request. Producer Pal
+  sends `listener_info` to a listener it has just placed, so it re-watches right
+  away. The parent is compared by id (a path changes when tracks shift) and the
+  watch is on that id. A new watch sets its count as it starts, so only a later
+  add moves the device.
+- **Telling other listeners** takes no name, since a name can be changed. Every
+  listener keeps its device id in a Max `Global` shared by all listeners, and an
+  id counts only while it is still a Max audio effect. A listener also drops its
+  id when Max frees it (`notifydeleted`). Without `Global`, a listener knows
+  only itself, and the rise rule still keeps two of them from chasing each
+  other.
+- **Turning Keep Last on moves nothing**: it acts on the next device added.
+
+**Producer Pal's writes agree with it.** Every tool that places a device puts it
+just before a listener whose Keep Last is on, instead of after it: `d+` and any
+index past the listener. The listener would only move itself back, and the
+result would name a path that's gone. Producer Pal asks each Max audio effect in
+the container for `listener_info` over the plug-in host bus
+(`{listener: true, keepLast}`), only when the index could land past one. A
+listener built before Keep Last doesn't answer, so it reads as off. A listener
+being placed is not held back (listeners ignore each other), and moving a
+listener to `d+` puts it last. The rule is in `keep-last-listener.ts`, shared by
+every placement route; see the object-paths catalog in the tool-behavior specs.
 
 ### Level-matching
 
