@@ -369,7 +369,8 @@ has, so every name is distinct. Reads list those names and writes, slots and the
 panel's knobs match them, so each param can be reached by name. The first keeps
 the plain name, so "Attack" means the first. An Audio Unit also puts its params
 in groups ("ENV1"), which would make a better name, but `vst~` doesn't report
-them.
+them. Reading them takes native code (a Node addon or a helper program), which
+we decided not to ship, so numbered names are the design.
 
 `lookup` answers which params a name reaches, matched as a write matches one.
 Clip envelopes use it for a target that names a hosted param (`t3/d0/Cutoff`).
