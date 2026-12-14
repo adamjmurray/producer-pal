@@ -30,9 +30,11 @@ In the ChatGPT app (Work mode, Codex 0.177.4) that config did not help: with
 both settings in place, and the app and its background Codex server restarted,
 the model still called from a code cell and saw about 10,000 tokens. Codex's
 global `tool_output_token_limit` made no difference either. Codex CLI has code
-mode off by default, so a pass there says nothing about the app. Not yet tried
-in the app: a 2.7.0 portal, whose connect result tells a code-mode caller what
-to do.
+mode off by default, so a pass there says nothing about the app.
+
+Through a 2.7.0 portal the app's call is recognized as code mode, so the model
+tells the user to add that same config, which does not help there. Nothing that
+works in the app has been found.
 
 A local model also loses the Skills when its context is too small to hold the
 result. Measured in LM Studio on a 16k model, tool schemas included:
