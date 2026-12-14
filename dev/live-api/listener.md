@@ -161,9 +161,25 @@ EQ Eight, a compressor), read again to confirm, and keep those devices when the
 listeners come off. The fader, pan and mute stay the user's. Contributor shares
 need no change: the listener hears the Utility, and the fader is still added.
 
-Models that get the Skill follow it, so no tool result repeats it. A client that
-cuts the Skills out of the connect result doesn't get it at all: fix that at the
-client, not with notes on results.
+Models that get the Skill follow it, but evals showed about half still set the
+fader. Two notes cover it, the second where the model decides:
+
+- A read with a listener ends, before the delete reminder, with: "To change what
+  a listener measures, use a device before it (a Utility for level or pan): the
+  track's fader, pan and mute come after it." It shows on every audio reading
+  that has a listener, like the reminder, once per track read. An earlier
+  wording on update-track alone came too late: the model had already set the
+  fader.
+- An update-track call that writes `gainDb`, `pan`, `leftPan`, `rightPan` or
+  `mute` on a track holding a listener says so on that track's entry: "the PPal
+  Listener at t6/d0 can't hear gainDb, so this change won't show in its
+  readings". It states the fact and gives no instruction, because a model that
+  read "put a Utility before it" added one on top of the fader move. The write
+  still happens. Each device on the track is asked whether it is a listener (a
+  renamed one counts), and only when the call writes one of those params.
+
+A client that cuts the Skills out of the connect result doesn't get the workflow
+at all: fix that at the client.
 
 A read of a track whose listener isn't last in the chain says so, and to move it
 to the end: it measures only what reaches it. The note doesn't depend on Keep

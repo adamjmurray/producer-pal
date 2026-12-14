@@ -10,7 +10,7 @@ import {
   keepsParamValue,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import { updateTrack } from "../update-track.ts";
+import { updateTrack } from "../../update-track.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 
 const CHANGED_GAIN = "gainDb read back as shown, not as sent";

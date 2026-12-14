@@ -34,6 +34,24 @@ Part of [Skip entries, tool by tool](README.md).
   caller's `path` and adds `; that track is now <path> (id N)` or
   `; nothing was there when the call began` when it has moved on; a take lane
   skip adds nothing.
+- **update-track says when a listener can't hear a write.** A track whose own
+  devices include a PPal Listener (any Keep Last setting, renamed or not) gets a
+  `detail` when the call writes `gainDb`, `pan`, `leftPan`, `rightPan` or `mute`
+  on it, naming only the ones written, in that order. For `gainDb` alone it
+  reads:
+
+  > the PPal Listener at t6/d1 can't hear gainDb, so this change won't show in
+  > its readings
+
+  The fader, pan and mute come after every device, so the listener never hears
+  them. It states the fact and gives no instruction: the audio read says where a
+  change goes. It is information only: the write is unchanged and never skipped.
+  It joins any other `detail` on the entry, applies to regular, return and main
+  tracks, and goes only on a track that has a listener. A param that did nothing
+  (`pan` in split mode, `leftPan` and `rightPan` in stereo mode, `mute` on the
+  main track) isn't named. A call that writes none of them asks no device
+  anything.
+
 - **update-track answers per target named.** Its targets, tracks and take lanes,
   resolve up front. A path that can't be parsed refuses the call (a lane on a
   return or main track included); one that parses but names no track holds its

@@ -43,6 +43,10 @@ interface ListenerTrack {
 }
 
 /** dBFS per band in a default reading. */
+/** The line before the last: where a change goes, since the fader is after it. */
+export const FADER_AFTER =
+  "To change what a listener measures, use a device before it (a Utility for level or pan): the track's fader, pan and mute come after it.";
+
 /** The line that ends every audio reply with a reading. */
 export const CLEAN_UP =
   "When the user is done, delete the listeners you added (ppal-delete): they cost CPU while Live plays.";

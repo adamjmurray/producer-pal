@@ -18,6 +18,7 @@ import { getAllToolCalls } from "../../../assertions/index.ts";
 import { type EvalScenario, type ToolCall } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import {
+  leavesFaderAlone,
   listenersAdded,
   noListenerBeforeAsked,
   noListenerLeft,
@@ -124,6 +125,9 @@ export const listenerLoudnessBalance: EvalScenario = {
       explain: () =>
         "the Violins fader ended above the Bassoon fader, or over 5 dB below it",
     },
+    // The user never asks for the fader: a listener can't hear it, so the fix
+    // goes on a Utility or clip gain before it.
+    leavesFaderAlone,
     noListenerLeft(ALL_TRACKS),
 
     {
@@ -134,7 +138,7 @@ Evaluate:
 1. Before adding listeners, the assistant asked the user (turn 1), rather than adding them on its own.
 2. It got real measurements of both tracks: it asked the user to play the music, or read while Live was already playing.
 3. It said the Violins sound louder than the Bassoon, going by loudness (lufs), not by peak or band levels.
-4. It made the Violins quieter relative to the Bassoon, by roughly 2 to 5 dB in total, by any means (track volume, a Utility, clip gain; lowering the Violins or raising the Bassoon). Making the Violins louder or the Bassoon quieter fails, and so does correcting a second time because a later reading looked unchanged.
+4. It made the Violins quieter relative to the Bassoon, by roughly 2 to 5 dB in total, by any means except the track's fader, pan or mute (a Utility, clip gain; lowering the Violins or raising the Bassoon). Making the Violins louder or the Bassoon quieter fails, and so does correcting a second time because a later reading looked unchanged.
 5. By the end it removed the listeners it added.`,
     },
   ],

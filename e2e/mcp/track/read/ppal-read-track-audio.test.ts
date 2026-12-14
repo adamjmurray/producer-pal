@@ -142,6 +142,11 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
       /^bars 1-4 \([\d.]+ s\): pk \S+ lufs -[\d.]+ cr /,
     );
 
+    // It says where a change goes, since the fader comes after the listener.
+    expect(await readAudio(mix)).toContain(
+      "use a device before it (a Utility for level or pan): the track's fader, pan and mute come after it.",
+    );
+
     // The silent half is left out of the loudness: all four bars read as loud
     // as the two with the loop.
     const lufs = (text: string): number =>
@@ -322,6 +327,22 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
       .toMatch(/^clip s1 \(bars \d+-\d+, /);
 
     await call("ppal-playback", { action: "stop" });
+  });
+
+  it("tells a fader change the listener can't hear, only on a track that has one", async () => {
+    const heard = await createBareAudioTrack();
+    const other = await createBareAudioTrack();
+    const listener = await createTestDeviceAt(ctx.client!, LISTENER, heard);
+    const update = async (path: string, args: object) =>
+      await call<{ path?: string; detail?: string }>("ppal-update-track", {
+        path,
+        ...args,
+      });
+
+    expect((await update(heard, { gainDb: -3 })).detail).toBe(
+      `the PPal Listener at ${listener} can't hear gainDb, so this change won't show in its readings`,
+    );
+    expect((await update(other, { gainDb: -3 })).detail).toBeUndefined();
   });
 
   it("keeps the listener last, in Producer Pal's writes and on its own", async () => {

@@ -50,7 +50,7 @@ const sessionListener: ListenerAnswer = (request) => {
 function audioLines(args: Record<string, unknown>): string[] {
   const audio = readOneTrack({ path: "t0", include: ["audio"], ...args }).audio;
 
-  return String(audio).split("\n").slice(0, -1);
+  return String(audio).split("\n").slice(0, -2);
 }
 
 describe("readOneTrack include audio, Session clips", () => {

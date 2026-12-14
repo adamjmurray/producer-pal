@@ -22,8 +22,8 @@ function compare(args: Record<string, unknown> = {}): string[] {
     ...args,
   }).audio;
 
-  // Between the reading and the clean-up line.
-  return String(audio).split("\n").slice(1, -1);
+  // Between the reading and the two closing lines.
+  return String(audio).split("\n").slice(1, -2);
 }
 
 function louderBy(
@@ -332,7 +332,7 @@ describe("readOneTrack include audio with audioReference", () => {
     }).audio;
 
     // After the not-in-the-mix line, the reading and the reference line.
-    return String(audio).split("\n").slice(3, -1);
+    return String(audio).split("\n").slice(3, -2);
   }
 
   it("names only the tracks inside a group mix, not the group itself", () => {

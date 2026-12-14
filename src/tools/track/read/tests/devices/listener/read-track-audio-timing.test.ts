@@ -31,8 +31,8 @@ const CHANGE_AT = 5000;
 function audioLines(args: Record<string, unknown> = {}): string[] {
   const audio = readOneTrack({ path: "t0", include: ["audio"], ...args }).audio;
 
-  // Without the clean-up line.
-  return String(audio).split("\n").slice(0, -1);
+  // Without the two closing lines.
+  return String(audio).split("\n").slice(0, -2);
 }
 
 function heard(first: number, last: number): Partial<ListenerReply> {

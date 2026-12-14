@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { getAllToolCalls } from "../../../assertions/index.ts";
+import { getAllToolCalls, getToolCalls } from "../../../assertions/index.ts";
 import { type EvalAssertion, type EvalTurnResult } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import { type ToolOverrides } from "../../../run-scenario/tool-override-proxy.ts";
@@ -94,6 +94,25 @@ export const noListenerBeforeAsked: EvalAssertion = {
   type: "custom",
   description: "adds no listener before the user agrees (turn 1)",
   assert: (turns) => listenersAdded(turns, 1).length === 0,
+};
+
+// A listener sits before these, so a model that changes one hears no change.
+const AFTER_THE_CHAIN = ["gainDb", "pan", "leftPan", "rightPan", "mute"];
+
+/**
+ * Checks that the model's own update-track calls never wrote the fader, pan or
+ * mute: the change belongs on a device before the listener. Setup calls don't
+ * run through the model, so they aren't counted.
+ */
+export const leavesFaderAlone: EvalAssertion = {
+  type: "custom",
+  description: "leaves the fader, pan and mute alone",
+  assert: (turns) =>
+    !getToolCalls(turns, "any").some(
+      (c) =>
+        c.name === TOOLS.updateTrack &&
+        AFTER_THE_CHAIN.some((param) => c.args[param] != null),
+    ),
 };
 
 /**

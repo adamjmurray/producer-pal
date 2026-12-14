@@ -36,6 +36,10 @@ const ADD_LISTENER =
 const NOT_LAST =
   "This listener isn't last in the chain, so it doesn't hear the devices after it: move it to the end (ppal-update-device toPath).";
 
+// The fader comes after the listener, so a model that turns it sees no change.
+const FADER_AFTER =
+  "To change what a listener measures, use a device before it (a Utility for level or pan): the track's fader, pan and mute come after it.";
+
 const REPLAY = "Bars heard before your last change don't include it";
 
 const NOTHING_MEASURED =
@@ -91,6 +95,7 @@ function audioReport(
     notInMix(track, category),
     measuredReport(track, listener, args, canPlay),
     devices.at(-1)?.id === listener.id ? undefined : NOT_LAST,
+    FADER_AFTER,
     CLEAN_UP,
   ];
 

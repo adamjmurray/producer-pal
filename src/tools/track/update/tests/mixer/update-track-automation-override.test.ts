@@ -11,8 +11,8 @@ import {
   automatedParam,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import { updateTrack } from "../update-track.ts";
-import { registerReturnTracks } from "./sends/send-return-fixtures.ts";
+import { updateTrack } from "../../update-track.ts";
+import { registerReturnTracks } from "../sends/send-return-fixtures.ts";
 import {
   NOT_OVERRIDING_CASES,
   OVERRIDDEN,

@@ -31,6 +31,7 @@ import {
   type TrackMixerApplied,
   applyMixerProperties,
 } from "../track-mixer-updates.ts";
+import { noteListenerCantHear } from "../listener-cant-hear.ts";
 import { applyMonitoringState } from "../track-monitoring-updates.ts";
 import {
   type RoutingParams,
@@ -145,6 +146,8 @@ function writeTrackProperties(
 
   const colorLanded = color == null ? {} : landedColor(track, color);
   const mixer = trackMixer(track, args, notes);
+
+  noteListenerCantHear(track, args, notes);
   const routing = checked.routingAt(index);
 
   applyRoutingProperties(track, routing, notes, checked.routingNames);

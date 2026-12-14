@@ -8,6 +8,7 @@ import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { readOneTrack } from "../../../read-track.ts";
 import {
   CLEAN_UP,
+  FADER_AFTER,
   BANDS,
   listenerOf,
   NOT_LAST,
@@ -33,7 +34,7 @@ describe("readOneTrack include audio", () => {
       { path: T0, id: "t0", listener: listenerOf() },
     ]);
 
-    expect(audioOf()).toBe(`${LINE}\n${CLEAN_UP}`);
+    expect(audioOf()).toBe(`${LINE}\n${FADER_AFTER}\n${CLEAN_UP}`);
     expect(heard).toStrictEqual([
       { deviceId: "t0-listener", op: "listener_read" },
     ]);
@@ -53,7 +54,7 @@ describe("readOneTrack include audio", () => {
       { path: T0, id: "t0", listener: listenerOf(), deviceAfter: true },
     ]);
 
-    expect(audioOf()).toBe(`${LINE}\n${NOT_LAST}\n${CLEAN_UP}`);
+    expect(audioOf()).toBe(`${LINE}\n${NOT_LAST}\n${FADER_AFTER}\n${CLEAN_UP}`);
   });
 
   it("asks a Max effect that isn't a listener, and moves on when it stays silent", () => {
@@ -67,7 +68,7 @@ describe("readOneTrack include audio", () => {
       },
     ]);
 
-    expect(audioOf()).toBe(`${LINE}\n${CLEAN_UP}`);
+    expect(audioOf()).toBe(`${LINE}\n${FADER_AFTER}\n${CLEAN_UP}`);
     expect(heard.map((request) => request.deviceId)).toStrictEqual([
       "t0-other",
       "t0-listener",
@@ -180,7 +181,7 @@ describe("readOneTrack include audio", () => {
     ]);
 
     expect(audioOf({ audioRange: "5-6" })).toBe(
-      `bars 5-6: nothing measured (measured: ${all}). ${songBars(latest)}\n${CLEAN_UP}`,
+      `bars 5-6: nothing measured (measured: ${all}). ${songBars(latest)}\n${FADER_AFTER}\n${CLEAN_UP}`,
     );
   });
 
@@ -264,6 +265,7 @@ describe("readOneTrack include audio", () => {
       LINE,
       expect.stringMatching(/^bars 5-8 \(7\.3 s\): pk -3 lufs -12\.5 cr 12 /),
       "bars 1-4 → bars 5-8 (each change shown as first value → second value): lufs -16→-12.5, crest 15→12, S/M mid -10→-6, lmid dBFS -26→-22, tilt -3→-2",
+      FADER_AFTER,
       CLEAN_UP,
     ]);
   });
@@ -335,6 +337,7 @@ describe("readOneTrack include audio", () => {
     expect(String(audioOf({ audioCompare: "9" })).split("\n")).toStrictEqual([
       LINE,
       `bar 9: nothing measured (measured: 1). ${songBars("1")}`,
+      FADER_AFTER,
       CLEAN_UP,
     ]);
   });
@@ -372,6 +375,7 @@ describe("readOneTrack include audio", () => {
     expect(String(audioOf({ audioCompare: "9" })).split("\n")).toStrictEqual([
       LINE,
       "bar 9: nothing measured. Play them (ppal-playback play-arrangement with endTime; Session clips: ask the user), then read again.",
+      FADER_AFTER,
       CLEAN_UP,
     ]);
   });
@@ -392,7 +396,7 @@ describe("readOneTrack include audio", () => {
     ]);
 
     expect(audioOf({ audioRange: "5", audioCompare: "1" })).toBe(
-      `bar 5: nothing measured (measured: 1). ${songBars("1")}\n${CLEAN_UP}`,
+      `bar 5: nothing measured (measured: 1). ${songBars("1")}\n${FADER_AFTER}\n${CLEAN_UP}`,
     );
     expect(heard).toHaveLength(1);
   });
