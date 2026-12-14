@@ -1,8 +1,8 @@
 Unsloth's **Auto** context fits the model into the memory you have free, which
-is right for most setups. Producer Pal needs at least 16k (16000), or 32k or
-more without small model mode. If Auto gives less (the meter at the top right of
-Unsloth's chat shows it, like `1.6k / 13.1k`), click the gear (**Load
-settings**) next to the model in the model picker:
+is right for most setups. Producer Pal needs 16k (16000) in small model mode, or
+48k or more without it on a powerful computer. If Auto gives less (the meter at
+the top right of Unsloth's chat shows it, like `1.6k / 13.1k`), click the gear
+(**Load settings**) next to the model in the model picker:
 
 <img src="/img/unsloth-model-load-settings.png" alt="Load settings for a model in Unsloth's model picker" width="450"/>
 

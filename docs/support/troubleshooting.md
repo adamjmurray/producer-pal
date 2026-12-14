@@ -124,9 +124,11 @@ should know, such as the mixing workflow.
 - **Unsloth:** raise **Settings** &rarr; **Chat** &rarr; **Tool output length**
   to 128,000.
 - **Codex:** see [below](#codex-misses-parts-of-the-skills).
-- **Google Antigravity and Mistral Vibe:** they have no setting for this.
-  Producer Pal asks the AI to read the whole result. If it doesn't, tell it:
-  "Read the whole connect result."
+- **Mistral Vibe CLI:** it has no setting for this, so Producer Pal hands it the
+  Skills in several smaller results. Connecting takes a few calls.
+- **Google Antigravity:** it has no setting for this. Producer Pal asks the AI
+  to read the whole result. If it doesn't, tell it: "Read the whole connect
+  result."
 
 ## Codex Misses Parts of the Skills
 

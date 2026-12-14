@@ -80,6 +80,7 @@ export {
   contextWriteLayerProject,
 } from "./context/context-write-layers.ts";
 export { contextWritePreserves } from "./context/context-write-preserve.ts";
+export { connectSkillsReceived } from "./workflow/connect/connect-skills-received.ts";
 export { connectToAbleton } from "./workflow/connect/connect-to-ableton.ts";
 export { deleteTargets } from "./workflow/delete-targets.ts";
 export {

@@ -5,6 +5,7 @@
 
 import { type Request } from "express";
 import {
+  CLIENT_NAME_HEADER,
   DISABLED_TOOLS_HEADER,
   FORMAT_HEADER,
   isBooleanHeaderSet,
@@ -24,6 +25,7 @@ import {
 } from "#src/shared/notation.ts";
 import { withLiveApiTool } from "#src/shared/tool-groups.ts";
 import { isCodexCodeModeCall } from "../connect/client-cuts/codex-code-mode.ts";
+import { isPagedConnectClient } from "../connect/client-cuts/paged-connect.ts";
 
 /** The device globals a request falls back to for any header it omits. */
 export interface RequestProfileDefaults {
@@ -45,6 +47,8 @@ export interface RequestProfile {
   portalVersion: string | undefined;
   /** A tool call from Codex's code mode, which cuts the connect result. */
   codexCodeMode: boolean;
+  /** A client that needs the connect result in parts. */
+  pagedConnect: boolean;
 }
 
 /**
@@ -97,5 +101,9 @@ export function resolveRequestProfile(
     compactOutput: resolveCompactOutput(req.get(FORMAT_HEADER)),
     portalVersion: resolvePortalVersion(req.get(PORTAL_VERSION_HEADER)),
     codexCodeMode: isCodexCodeModeCall(req.body),
+    pagedConnect: isPagedConnectClient(
+      req.get("user-agent"),
+      req.get(CLIENT_NAME_HEADER),
+    ),
   };
 }

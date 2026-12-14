@@ -19,6 +19,7 @@ import { isNewUser } from "./new-user.ts";
 import { withNextStep } from "./next-step-inject.ts";
 import { withPluginHostNotice } from "./plugin-host-notice-inject.ts";
 import { withPortalVersion } from "./portal-version-inject.ts";
+import { withPagedConnect } from "./client-cuts/paged-connect.ts";
 import { withReadAllNotice } from "./client-cuts/read-all-notice.ts";
 import { type RemoteScriptCaller } from "./remote-script-line.ts";
 import { deviceInstallStatus } from "../../rpc/device-install/device-install-status.ts";
@@ -43,6 +44,9 @@ export interface ConnectEnrichmentConfig {
 
   /** A tool call from Codex's code mode. See client-cuts/codex-code-mode.ts. */
   codexCodeMode?: boolean;
+
+  /** A client that needs the result in parts. See client-cuts/paged-connect.ts. */
+  pagedConnect?: boolean;
 }
 
 /**
@@ -57,7 +61,8 @@ export interface ConnectEnrichmentConfig {
  * withNextStep MUST stay outermost of the appends — it reads the same context
  * and memory the blocks before it carry (to decide whether this is a user we
  * know nothing about) and its instruction only works as the final word. The
- * read-all notice wraps it all, since it measures the whole result.
+ * read-all notice wraps it all, since it measures the whole result. Paging
+ * goes outside that: it serves the finished result in parts.
  *
  * A `versionCheck: true` call gets only the portal, remote script and plug-in
  * wrapper lines, plus the new-chat line when all are current.
@@ -123,9 +128,15 @@ export function enrichConnect(
       codexCodeMode: getConfig().codexCodeMode === true,
     }),
   );
-  const full = withReadAllNotice(
-    appended,
-    () => getConfig().codexCodeMode === true,
+  // No notice for a call that gets its own fix: Codex code mode, whose cut no
+  // reading recovers, and a client served in parts.
+  const full = withPagedConnect(
+    withReadAllNotice(
+      appended,
+      () =>
+        getConfig().codexCodeMode === true || getConfig().pagedConnect === true,
+    ),
+    () => getConfig().pagedConnect === true,
   );
   const versionCheck = withUpToDate(
     portalVersioned,

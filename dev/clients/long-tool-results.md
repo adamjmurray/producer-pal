@@ -11,14 +11,40 @@ misses the Skills still works, but badly, and it rarely says so.
 | Claude Code, Claude Desktop | The whole result                                                                                      | None needed                                                                            |
 | Codex (code mode)           | Cut to about 10,000 tokens                                                                            | Config: `omit_tools_from` and `output_token_limit`; the connect result asks for it     |
 | Antigravity CLI             | A note that the result was saved to a file; the model reads the first 200 lines                       | The read-all notice: the model then reads the file to the end                          |
-| Mistral Vibe CLI            | Saved to a file over 16,000 characters; the model sees about 8,000 (start and end of each long field) | None yet                                                                               |
+| Mistral Vibe CLI            | Saved to a file over 16,000 characters; the model sees about 8,000 (start and end of each long field) | The result comes in parts that fit, one call each                                      |
 | Unsloth Desktop             | Cut at 16,000 characters, no file                                                                     | Settings → Chat → Tool output length (or `UNSLOTH_TOOL_RESULT_MAX_CHARS`), set 128,000 |
+| LM Studio, Bionic           | The whole result                                                                                      | None needed                                                                            |
+| ChatGPT app (Work mode)     | Cut like Codex code mode: it calls from a code cell                                                   | The same Codex config; the connect result asks for it                                  |
 
-No setting for this was found in Antigravity CLI or Vibe CLI
-(`vibe config schema` has none).
+No setting for this exists in Antigravity CLI or Vibe CLI. Vibe's limit is a
+constant in its source. Antigravity has an internal `mcp_max_output_bytes`, but
+`--settings` refuses it and every likely spelling as an unknown setting.
 
-Not yet tested: LM Studio (and Bionic on top of it), the Antigravity app, the
-Vibe app and web app, the ChatGPT app and web, Mistral Le Chat, Claude web.
+Antigravity CLI reads the whole file at its default reasoning effort, but at low
+effort it can stop after the first 50 to 100 lines.
+
+The connect result only asks a Codex or ChatGPT app user for the config fix
+through a portal that forwards the call's `_meta` (2.7.0 on).
+
+A local model also loses the Skills when its context is too small to hold the
+result. Measured in LM Studio on a 16k model, tool schemas included:
+
+| Mode                                          | After connecting | One request added |
+| --------------------------------------------- | ---------------- | ----------------- |
+| Standard                                      | about 31,000     | not measured      |
+| Small-model, every tool                       | about 10,000     | about 3,400       |
+| Small-model, stark, `--tools core,clip,track` | about 6,200      | about 5,300       |
+
+The request was one drum beat plus one bassline, one run each, so the last
+column mostly shows how much the model thought.
+
+The install pages ask for 48k in standard mode and 16k in small-model mode.
+
+In Bionic the model sometimes makes its first connect a `versionCheck`, which
+carries no Skills at all. That is the model's choice, not a cut.
+
+Not yet tested: the Antigravity app, the Vibe app and web app, ChatGPT web,
+Mistral Le Chat, Claude web.
 
 ## What Producer Pal does about it
 
@@ -30,9 +56,16 @@ Vibe app and web app, the ChatGPT app and web, Mistral Le Chat, Claude web.
 - **User docs.** The Unsloth and Codex install pages and the troubleshooting
   page say which setting to change.
 
-Vibe's model treats an instruction inside tool data as untrusted and ignores it,
-so no wording in the result fixes Vibe. The likely fix is to page the Skills
-into chunks under about 14,000 characters, each read with its own call.
+- **Parts for Vibe.** Vibe's model ignores an instruction to read the saved
+  file, and a "next page" cue too once it has the Live Set overview: it reports
+  the connection and stops. So a call from Vibe gets the Skills first, in parts
+  that fit, and the overview only with the last one. The page number is a param
+  the schema doesn't publish, so no other client pays for it. See
+  `client-cuts/paged-connect.ts` and the connect spec.
+
+A client we can't tell apart from the others gets no fix this way. The device
+sees a User-Agent on a direct connection, and the MCP client name through a
+portal.
 
 ## How to test a client
 
@@ -43,7 +76,12 @@ Connect, then in the same conversation ask, without allowing more tool calls:
 
 Device Paths sits in the middle of the Skills, so a cut or a partial read misses
 it. The expected answer starts "Slash-separated segments". Run it three times:
-the result varies between runs.
+the result varies between runs. Small-model mode's Skills have no Device Paths
+section, so test with it off.
+
+The `connect-skills-received` eval scenario asks this of any model or agent CLI
+(`scripts/eval -t connect-skills-received -m vibe/mistral-large-4 -r 3`), and
+`e2e/webui/skills-received.spec.ts` asks it in the built-in chat.
 
 To try a change to the result without rebuilding the device, point the client at
 a small stand-in MCP server that serves a saved connect result under the same

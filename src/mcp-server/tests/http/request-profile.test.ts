@@ -122,6 +122,19 @@ describe("resolveRequestProfile — portal version", () => {
     );
   });
 
+  it("flags a client that needs the connect result in parts", () => {
+    const direct = mockReq({ "User-Agent": "MistralAI-VibeCLI/3.2.3" });
+    const viaPortal = mockReq({ "x-producer-pal-client-name": "mistral-vibe" });
+
+    expect(resolveRequestProfile(direct, defaults()).pagedConnect).toBe(true);
+    expect(resolveRequestProfile(viaPortal, defaults()).pagedConnect).toBe(
+      true,
+    );
+    expect(resolveRequestProfile(mockReq({}), defaults()).pagedConnect).toBe(
+      false,
+    );
+  });
+
   it("has none when the header is absent", () => {
     expect(
       resolveRequestProfile(mockReq({}), defaults()).portalVersion,

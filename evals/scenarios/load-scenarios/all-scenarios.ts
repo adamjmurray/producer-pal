@@ -34,6 +34,7 @@ import {
   barBeatTriplets,
   barBeatVelocityAccent,
   barBeatZipStreams,
+  connectSkillsReceived,
   connectToAbleton,
   contextFollowGlobal,
   contextFollowProject,
@@ -164,6 +165,7 @@ import { type EvalScenario } from "../types.ts";
  */
 export const allScenarios: EvalScenario[] = [
   connectToAbleton,
+  connectSkillsReceived,
   createAndEditClip,
   swingAndQuantize,
   whereTransforms,

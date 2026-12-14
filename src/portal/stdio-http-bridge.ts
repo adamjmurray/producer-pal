@@ -268,7 +268,10 @@ export class StdioHttpBridge {
     try {
       const { client, transport: httpTransport } = createDeviceClient(
         url,
-        this.options,
+        {
+          ...this.options,
+          clientName: this.mcpServer?.getClientVersion()?.name,
+        },
         () => this.replyProbe.altered(),
       );
 

@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import { defineTool } from "#src/tools/shared/tool-framework/define-tool.ts";
+import { unlistedParam } from "#src/tools/shared/tool-framework/hidden-param.ts";
 
 export const toolDefConnect = defineTool("ppal-connect", {
   title: "Connect",
@@ -27,5 +28,7 @@ export const toolDefConnect = defineTool("ppal-connect", {
       .describe(
         "only re-check versions after an install, update, or Live restart in a chat that already connected. Never for the first connect in a chat",
       ),
+    // Only a result served in parts asks for this: see paged-connect.ts.
+    page: unlistedParam(z.coerce.number().int().min(1).optional()),
   },
 });

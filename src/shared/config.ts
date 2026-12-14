@@ -383,6 +383,12 @@ export function resolveCompactOutput(
  */
 export const PORTAL_VERSION_HEADER = "x-producer-pal-portal-version";
 
+/**
+ * The MCP client's name (`clientInfo.name`), forwarded by a portal: the device
+ * only sees the portal otherwise, and some clients need their own handling.
+ */
+export const CLIENT_NAME_HEADER = "x-producer-pal-client-name";
+
 /** Where users get the portal, for telling them how to update it. */
 export const PORTAL_SOURCES =
   "the npx producer-pal package or the Claude Desktop extension";

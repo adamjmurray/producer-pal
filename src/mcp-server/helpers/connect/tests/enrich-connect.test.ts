@@ -150,6 +150,20 @@ describe("enrichConnect", () => {
     expect(plain.at(-1)).not.toContain("code mode");
   });
 
+  it("serves a client that needs parts the Skills first, with no overview or notice", async () => {
+    const first = await enrichedBlocks({ pagedConnect: true });
+
+    expect(first[0]).toContain("(Connecting: part 1 of");
+    expect(first[0]).toContain("Producer Pal Skills");
+    expect(first.at(-1)).toContain('call ppal-connect with {"page": 2}');
+    expect(first.some((block) => block.includes("read all of it"))).toBe(false);
+
+    const last = await enrichedBlocks({ pagedConnect: true }, { page: 99 });
+
+    expect(last.at(-1)).toContain("Report the connection status");
+    expect(last.some((block) => block.includes("read all of it"))).toBe(false);
+  });
+
   it("leaves the Codex fix out of a version check", async () => {
     const blocks = await enrichedBlocks(
       { codexCodeMode: true },

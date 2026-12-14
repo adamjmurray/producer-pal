@@ -107,6 +107,8 @@ Pal tools when Antigravity asks:
 
 <!--@include: ../_partials/check-it-works.md-->
 
+<!--@include: ../_partials/antigravity-read-all.md-->
+
 ## Troubleshooting
 
 If it doesn't work, see the [Troubleshooting Guide](/support/troubleshooting).

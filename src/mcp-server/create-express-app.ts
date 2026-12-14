@@ -192,8 +192,8 @@ function applyLiveApiEnabled(next: boolean): void {
  *   device's own setting alone
  * @param getPortalVersion - Reads the portal's version when the request came
  *   through one, so ppal-connect can flag a version mismatch
- * @param getCodexCodeMode - Reads whether the request is a Codex code-mode call,
- *   so ppal-connect can ask for the Codex fix
+ * @param getCodexCodeMode - Reads whether this is a Codex code-mode call
+ * @param getPagedConnect - Reads whether the caller needs the result in parts
  * @returns A callLiveApi whose ppal-connect results carry every block
  */
 function buildEnrichedCall(
@@ -203,6 +203,7 @@ function buildEnrichedCall(
   getCompactOutput: () => boolean | undefined = () => undefined,
   getPortalVersion: () => string | undefined = () => undefined,
   getCodexCodeMode: () => boolean = () => false,
+  getPagedConnect: () => boolean = () => false,
 ): WrappedCallLiveApi {
   const enriched = enrichConnect(
     withDefaultOverrides(callLiveApi, () => {
@@ -228,6 +229,7 @@ function buildEnrichedCall(
       tools: getTools(),
       portalVersion: getPortalVersion(),
       codexCodeMode: getCodexCodeMode(),
+      pagedConnect: getPagedConnect(),
     }),
   );
 
@@ -322,6 +324,7 @@ export function createExpressApp(): Express {
           () => profile.compactOutput,
           () => profile.portalVersion,
           () => profile.codexCodeMode,
+          () => profile.pagedConnect,
         ),
         {
           smallModelMode: profile.smallModelMode,

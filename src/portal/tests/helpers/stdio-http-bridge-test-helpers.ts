@@ -35,6 +35,7 @@ export const mockServer = {
   connect: vi.fn(),
   close: vi.fn(),
   sendToolListChanged: vi.fn(),
+  getClientVersion: vi.fn(),
 };
 
 export const mockTransport = {};

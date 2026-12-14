@@ -111,6 +111,8 @@ Pal tools when Antigravity tries to use them.
 
 <!--@include: ../_partials/check-it-works.md-->
 
+<!--@include: ../_partials/antigravity-read-all.md-->
+
 ## Troubleshooting
 
 If it doesn't work, see the [Troubleshooting Guide](/support/troubleshooting).

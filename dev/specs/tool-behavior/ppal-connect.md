@@ -72,7 +72,29 @@ part of it. So a result over 16,000 characters says, just above the Skills, how
 long it is (rounded to the thousand), that it ends with what to do next, and to
 read all of it if the client cut it or saved it to a file. A client that keeps
 only the start still shows it. A Codex code-mode call doesn't get it: no reading
-recovers that cut, and its next step asks for the fix instead.
+recovers that cut, and its next step asks for the fix instead. Nor does a call
+served in parts.
+
+### Parts, for Mistral Vibe
+
+Vibe saves a result over 16,000 characters to a file, shows the model about
+8,000 of them, and has no setting for it. So a call from Vibe gets the result in
+parts of at most 12,000 characters, one call each:
+
+- Every part but the last holds the next stretch of the Skills and context
+  blocks, headed `(Connecting: part N of M)`, and ends
+  `Connecting: part N of M loaded. Not connected yet. Next: call ppal-connect with {"page": N+1}, in a call of its own.`
+- The last part ends with the blocks that come before the Skills (the overview,
+  the version lines) and the next step.
+
+The overview waits for the last part on purpose: with it in part 1, the model
+reports the connection and stops. Parts break before a heading where one fits.
+`page` is accepted from any caller but never published in the schema; a page
+past the end gives the last part. A result that fits in one part comes whole.
+
+Vibe is known by its User-Agent (`MistralAI-Vibe…`) on a direct connection, and
+through a portal by the MCP client name (`mistral-vibe`) the portal forwards in
+`x-producer-pal-client-name`. A version check is never served in parts.
 
 ### The Codex next step
 
