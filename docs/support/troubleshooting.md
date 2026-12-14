@@ -123,7 +123,9 @@ should know, such as the mixing workflow.
 
 - **Unsloth:** raise **Settings** &rarr; **Chat** &rarr; **Tool output length**
   to 128,000.
-- **Codex:** see [below](#codex-misses-parts-of-the-skills).
+- **Codex and the ChatGPT app:** Producer Pal hands them the Skills in several
+  smaller results. See [below](#codex-misses-parts-of-the-skills) if it still
+  happens.
 - **Mistral Vibe CLI:** it has no setting for this, so Producer Pal hands it the
   Skills in several smaller results. Connecting takes a few calls.
 - **Google Antigravity:** it has no setting for this. Producer Pal asks the AI
@@ -136,7 +138,13 @@ In Codex (the CLI, the ChatGPT app's Codex mode, or the IDE extension), the AI
 says the connect result was truncated, or ignores how-to guidance it should
 know, such as the mixing workflow.
 
-<!--@include: ../_partials/codex-output-limit.md-->
+Codex cuts long tool results to about 10,000 tokens. Producer Pal 2.7.0 and
+later hand Codex the Skills in several smaller results instead, so connecting
+takes a few calls and needs no Codex settings. If you still see this:
+
+- Update the Producer Pal device in Live to 2.7.0 or later.
+- If your Codex config runs Producer Pal with `npx`, make sure it says
+  `producer-pal@latest`, then restart Codex and start a new chat.
 
 ## Tools Not Appearing
 
