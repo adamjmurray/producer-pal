@@ -848,11 +848,11 @@ setting. A scenario's tool overrides (canned tool results) apply as in the
 trial. Live has moved on since the trial, so ask why rather than asking it to
 redo anything.
 
-For `claude-code` and `codex-code` the file holds the CLI's session id and the
-trial's temp folder, not the messages: the CLI keeps the conversation in its own
-session store (`~/.claude/projects/`, `~/.codex/sessions/`). The resume
-recreates the folder, since Claude Code files sessions by folder, and removes it
-afterwards.
+For the agent CLIs the file holds the CLI's session id and the trial's temp
+folder, not the messages: the CLI keeps the conversation in its own session
+store (`~/.claude/projects/`, `~/.codex/sessions/`,
+`~/.gemini/antigravity-cli/`, `~/.vibe/`). The resume recreates the folder,
+since Claude Code files sessions by folder, and removes it afterwards.
 
 ## Environment variables
 
