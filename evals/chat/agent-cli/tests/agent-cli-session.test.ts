@@ -224,7 +224,12 @@ describe.each(CASES)(
 
         expect(result.text).toBe("Connected.");
         expect(result.toolCalls).toStrictEqual([
-          { name: "ppal-connect", args: {}, result: "connected" },
+          {
+            name: "ppal-connect",
+            args: {},
+            result: "connected",
+            isError: false,
+          },
         ]);
         expect(result.stepUsages).toStrictEqual([
           { inputTokens: 10, outputTokens: 4 },
@@ -255,6 +260,7 @@ describe.each(CASES)(
           name: "ppal-connect",
           args: {},
           result: "connected",
+          isError: false,
         });
       } finally {
         await session.close();

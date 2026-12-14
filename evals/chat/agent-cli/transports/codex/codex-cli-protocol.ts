@@ -284,13 +284,17 @@ function collectMcpCall(
     recordToolResult(call, item.result);
   }
 
-  // Only stamp true — a status Codex never reports as failed says nothing about
-  // success, so leave `isError` unset there and let grading fall back.
+  // Codex reports an MCP error result as `failed`, so `completed` is a success.
+  // Stamp it: a success whose payload is prose (the paged Skills from
+  // ppal-connect) would otherwise grade as a failed call. Any other status says
+  // nothing, so `isError` stays unset and grading falls back.
   if (item.status === "failed") {
     const message = getErrorMessage(item);
 
     call.isError = true;
     call.result ??= `ERROR: ${message}`;
+  } else if (item.status === "completed") {
+    call.isError ??= false;
   }
 
   // Stop tracking once the call is done, so a later call to the same tool

@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { toolCallFailed } from "#evals/scenarios/assertions/helpers/turn-tool-calls.ts";
 import { scrubAgentCliEnv } from "../../agent-cli-transport.ts";
 import {
   CODEX_CLI_TRANSPORT,
@@ -231,7 +232,7 @@ describe("parseCodexStream", () => {
     // The MCP envelope is unwrapped to its text block, matching what the AI SDK
     // path records — this string reaches the console, reports, and judge prompt.
     expect(parsed.toolCalls).toStrictEqual([
-      { name: "ppal-connect", args: {}, result: "connected" },
+      { name: "ppal-connect", args: {}, result: "connected", isError: false },
     ]);
     expect(parsed.usage).toStrictEqual({
       inputTokens: 100,
@@ -297,7 +298,12 @@ describe("parseCodexStream", () => {
       .join("\n");
 
     expect(parseCodexStream(stdout).toolCalls).toStrictEqual([
-      { name: "ppal-create-clip", args: { trackIndex: 0 }, result: "created" },
+      {
+        name: "ppal-create-clip",
+        args: { trackIndex: 0 },
+        result: "created",
+        isError: false,
+      },
     ]);
   });
 
@@ -326,8 +332,8 @@ describe("parseCodexStream", () => {
       .join("\n");
 
     expect(parseCodexStream(stdout).toolCalls).toStrictEqual([
-      { name: "ppal-create-clip", args: { sceneIndex: "1" } },
-      { name: "ppal-create-clip", args: { sceneIndex: "2" } },
+      { name: "ppal-create-clip", args: { sceneIndex: "1" }, isError: false },
+      { name: "ppal-create-clip", args: { sceneIndex: "2" }, isError: false },
     ]);
   });
 
@@ -358,7 +364,7 @@ describe("parseCodexStream", () => {
       .join("\n");
 
     expect(parseCodexStream(stdout).toolCalls).toStrictEqual([
-      { name: "ppal-update-clip", args: { ids: "1/1" } },
+      { name: "ppal-update-clip", args: { ids: "1/1" }, isError: false },
     ]);
   });
 
@@ -411,8 +417,31 @@ describe("parseCodexStream", () => {
         args: {},
         result: '{"id":"device1"}',
         warnings: ['WARNING: move target at path "t9/d0" does not exist'],
+        isError: false,
       },
     ]);
+  });
+
+  // A paged ppal-connect answers in prose, which grading would read as an error
+  // without the flag. Codex reports an error result as `failed`.
+  it("records a completed call as a success, prose result and all", () => {
+    const stdout = JSON.stringify({
+      type: "item.completed",
+      item: {
+        id: "call-1",
+        type: "mcp_tool_call",
+        tool: "ppal-connect",
+        arguments: { page: 2 },
+        status: "completed",
+        result: {
+          content: [{ type: "text", text: "(Connecting: part 2 of 4)" }],
+        },
+      },
+    });
+    const [call] = parseCodexStream(stdout).toolCalls;
+
+    expect(call?.isError).toBe(false);
+    expect(call != null && toolCallFailed(call)).toBe(false);
   });
 
   it("records a failed MCP result without failing the whole turn", () => {
@@ -495,6 +524,7 @@ describe("parseCodexStream", () => {
       args: { path: "t0/s0" },
       result: "[]",
       warnings: ["WARNING: Failed to update clip 285"],
+      isError: false,
     });
   });
 

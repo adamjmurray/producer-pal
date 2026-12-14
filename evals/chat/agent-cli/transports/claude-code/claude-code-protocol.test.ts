@@ -376,6 +376,49 @@ describe("parseClaudeCodeStream", () => {
     });
   });
 
+  // A paged ppal-connect answers in prose, which grading would read as an error
+  // without the flag. A missing flag still says nothing.
+  it.each([
+    [false, { isError: false }],
+    [undefined, {}],
+  ])("records is_error %s on a prose result as given", (isError, flag) => {
+    const stdout = jsonl([
+      {
+        type: "assistant",
+        message: {
+          content: [
+            {
+              type: "tool_use",
+              id: "toolu_1",
+              name: "mcp__producer-pal__ppal-connect",
+              input: { page: 2 },
+            },
+          ],
+        },
+      },
+      {
+        type: "user",
+        message: {
+          content: [
+            {
+              type: "tool_result",
+              tool_use_id: "toolu_1",
+              content: "(Connecting: part 2 of 4)",
+              ...(isError != null && { is_error: isError }),
+            },
+          ],
+        },
+      },
+    ]);
+
+    expect(parseClaudeCodeStream(stdout).toolCalls[0]).toStrictEqual({
+      name: "ppal-connect",
+      args: { page: 2 },
+      result: "(Connecting: part 2 of 4)",
+      ...flag,
+    });
+  });
+
   it("falls back to JSON for a result carrying no text block", () => {
     const stdout = jsonl([
       {

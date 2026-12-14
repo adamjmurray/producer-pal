@@ -299,12 +299,15 @@ function handleToolResult(
 
   recordToolResult(call, block.content);
 
-  // Only stamp true: a `tool_result` block flagged this way is the one failure
-  // shape we're sure of. Anything else leaves `isError` unset, so grading falls
-  // back to reading the result's shape rather than calling a real error a pass.
+  // Trust only an explicit flag. A missing one leaves `isError` unset, so
+  // grading falls back to reading the result's shape rather than calling a real
+  // error a pass. An explicit false counts, or a success whose payload is prose
+  // (the paged Skills from ppal-connect) would grade as a failed call.
   if (block.is_error === true) {
     call.isError = true;
     call.result = `ERROR: ${call.result ?? ""}`;
+  } else if (block.is_error === false) {
+    call.isError ??= false;
   }
 
   state.error ??= persistedOutputError(call);
