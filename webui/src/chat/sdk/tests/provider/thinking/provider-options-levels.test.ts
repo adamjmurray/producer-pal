@@ -187,6 +187,12 @@ describe("buildProviderOptions for OpenAI ids", () => {
 });
 
 describe("buildProviderOptions with no levels", () => {
+  it("sends nothing for Off to an OpenAI model that doesn't reason", () => {
+    expect(
+      buildProviderOptions("openai", "Off", "gpt-5-chat-latest"),
+    ).toBeUndefined();
+  });
+
   it("sends nothing to a model with no thinking setting", () => {
     expect(
       buildProviderOptions("custom", "Default", "my-model"),

@@ -6,7 +6,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { fireEvent, render, screen } from "@testing-library/preact";
+import { act, fireEvent, render, screen } from "@testing-library/preact";
 import { describe, expect, it, vi } from "vitest";
 import {
   ThinkingMenu,
@@ -94,10 +94,32 @@ describe("ThinkingMenu", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
+  it("stays open on a click inside the menu", () => {
+    renderMenu("Default");
+
+    fireEvent.click(screen.getByRole("button"));
+    fireEvent.mouseDown(screen.getByRole("menu"));
+    expect(screen.queryByRole("menu")).not.toBeNull();
+  });
+
   it("renders nothing for a model with no levels", () => {
     renderMenu("Default", []);
 
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("renders nothing when the model loses its levels as the menu opens", async () => {
+    const props = { thinking: "Default", onThinkingChange: vi.fn() };
+    const { rerender } = render(<ThinkingMenu {...props} levels={LEVELS} />);
+    const button = screen.getByRole("button");
+
+    await act(() => {
+      button.click();
+      rerender(<ThinkingMenu {...props} levels={[]} />);
+    });
+
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });
 
