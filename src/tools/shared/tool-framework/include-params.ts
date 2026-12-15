@@ -23,12 +23,15 @@ const CLIPS = "clips";
 const MIXER = "mixer";
 const LOCATORS = "locators";
 
+/** The read tools that take `include`, by what they read. */
+type IncludeToolType = "song" | "track" | "scene" | "clip";
+
 /**
  * All available include options mapped by tool type. Each read tool's `.def.ts`
  * publishes exactly its own list plus '*' — see the meta test that holds them
  * in step.
  */
-export const ALL_INCLUDE_OPTIONS: Record<string, string[]> = {
+export const ALL_INCLUDE_OPTIONS: Record<IncludeToolType, string[]> = {
   song: ["scenes", "routings", TRACKS, COLOR, MIXER, LOCATORS],
   track: [
     SESSION_CLIPS,
@@ -52,7 +55,9 @@ export const ALL_INCLUDE_OPTIONS: Record<string, string[]> = {
  * Options a read tool publishes that '*' never turns on, because they cost more
  * than a Live read: the caller has to ask for them by name.
  */
-export const OPT_IN_ONLY_INCLUDE_OPTIONS: Record<string, string[]> = {
+export const OPT_IN_ONLY_INCLUDE_OPTIONS: Partial<
+  Record<IncludeToolType, string[]>
+> = {
   clip: [ENVELOPES],
   // Every track would answer, mostly "add a listener first".
   track: ["audio"],
@@ -291,7 +296,7 @@ export function expandWildcardIncludes(
   }
 
   // Determine tool type from defaults structure to get appropriate options
-  let toolType: string;
+  let toolType: IncludeToolType;
 
   if (defaults.includeTracks !== undefined) {
     toolType = "song";
@@ -305,7 +310,7 @@ export function expandWildcardIncludes(
     toolType = "song"; // fallback
   }
 
-  const allOptions = ALL_INCLUDE_OPTIONS[toolType] ?? [];
+  const allOptions = ALL_INCLUDE_OPTIONS[toolType];
 
   // Create set with all non-'*' options plus all available options
   const expandedSet = new Set(includeArray.filter((option) => option !== "*"));

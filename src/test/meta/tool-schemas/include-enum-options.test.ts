@@ -20,7 +20,10 @@ import { toolDefReadTrack } from "#src/tools/track/read/read-track.def.ts";
 // to), and OPT_IN_ONLY_INCLUDE_OPTIONS (published, but never by '*'). When they
 // drift, an option is reachable by wildcard and rejected by name — which is
 // exactly what `warp` did on read-track.
-const CASES: [toolType: string, def: ToolDefFunction][] = [
+const CASES: [
+  toolType: keyof typeof ALL_INCLUDE_OPTIONS,
+  def: ToolDefFunction,
+][] = [
   ["song", toolDefReadLiveSet],
   ["track", toolDefReadTrack],
   ["scene", toolDefReadScene],
@@ -31,7 +34,7 @@ describe("read tool include enums", () => {
   it.each(CASES)(
     "%s publishes exactly its option list plus '*'",
     (toolType, def) => {
-      const options = ALL_INCLUDE_OPTIONS[toolType] ?? [];
+      const options = ALL_INCLUDE_OPTIONS[toolType];
       const optIn = OPT_IN_ONLY_INCLUDE_OPTIONS[toolType] ?? [];
 
       expect(options.length).toBeGreaterThan(0);
@@ -42,10 +45,10 @@ describe("read tool include enums", () => {
   );
 
   it("leaves an opt-in-only option out of what '*' expands to", () => {
-    for (const [toolType, optIn] of Object.entries(
-      OPT_IN_ONLY_INCLUDE_OPTIONS,
-    )) {
-      expect(ALL_INCLUDE_OPTIONS[toolType]).not.toContain(optIn[0]);
+    for (const [toolType] of CASES) {
+      for (const option of OPT_IN_ONLY_INCLUDE_OPTIONS[toolType] ?? []) {
+        expect(ALL_INCLUDE_OPTIONS[toolType]).not.toContain(option);
+      }
     }
   });
 });

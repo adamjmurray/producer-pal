@@ -342,15 +342,13 @@ function holdRead(
     };
 
     const onAbort = (): void => {
-      if (leave()) {
-        resolve(disconnectedResponse());
-      }
+      leave();
+      resolve(disconnectedResponse());
     };
 
     const timer = setTimeout(() => {
-      if (leave()) {
-        resolve(notRunResponse(outOfTimeText(Date.now() - since)));
-      }
+      leave();
+      resolve(notRunResponse(outOfTimeText(Date.now() - since)));
     }, leftMs - minRunMs);
 
     signal?.addEventListener("abort", onAbort);

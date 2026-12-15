@@ -121,8 +121,8 @@ function focusLastWritten(done: ClipDone, focus: boolean): void {
   }
 
   // A skip names a target, not a clip, so there is nothing there to select.
-  for (const index of done.entries.map((_, at) => at).toReversed()) {
-    const last = [done.entries[index], ...(done.pieces[index] ?? [])]
+  for (const [index, pieces] of [...done.pieces.entries()].toReversed()) {
+    const last = [done.entries[index], ...pieces]
       .toReversed()
       .find((entry) => (entry as Partial<ClipResult>).id != null) as
       | ClipResult
@@ -162,10 +162,7 @@ function reportClearedInPlace(run: ClipRun, done: ClipDone): void {
       continue;
     }
 
-    const by = writtenOverBy(
-      target.data.span ?? undefined,
-      run.landings.written,
-    );
+    const by = writtenOverBy(target.data.span, run.landings.written);
     const entry = entries[index] as Partial<ClipResult>;
 
     delete entry.id;
