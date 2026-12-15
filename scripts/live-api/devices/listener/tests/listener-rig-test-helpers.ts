@@ -29,6 +29,10 @@ export interface Rig {
   ask: (request: Record<string, unknown>, raw?: string) => unknown;
   /** What gen~ would copy into the stats buffer at the next snap. */
   setSums: (sums: number[]) => void;
+  /** From now on, a Task scheduled with a delay waits for elapse(). */
+  holdReads: () => void;
+  /** Runs the delayed Tasks held so far, and any they schedule. */
+  elapse: () => void;
   playing: (on: boolean) => void;
   /** Moves the playhead to a song time in beats. */
   at: (beats: number) => void;
@@ -71,6 +75,10 @@ interface World {
   trackPath: string;
   playingSlot: number;
   sums: number[];
+  /** What the last snap copied: the stats buffer */
+  buffer: number[];
+  /** Delayed Tasks waiting for elapse(); null runs them at once */
+  held: (() => void)[] | null;
   now: number;
   keepLastOn: boolean;
   /** The ids of the devices in the chain the device is in */
@@ -91,9 +99,10 @@ interface World {
 
 /**
  * Run listener.js against stand-ins for Max's patcher, buffer~, Task and
- * LiveAPI. A Task scheduled with a delay runs as soon as it is scheduled; one
- * for the next tick waits for flush(). As in Max, watching a property reports
- * its value at once.
+ * LiveAPI. A snap copies the sums into the stats buffer. A Task scheduled with
+ * a delay runs as soon as it is scheduled, until holdReads(); one for the next
+ * tick waits for flush(). As in Max, watching a property reports its value at
+ * once.
  * @param song - Song properties that differ from 4/4 at 120 BPM
  * @param firstTrack - The Live path of the track the device starts on
  * @param firstChain - The ids of the devices in the device's chain, its own
@@ -111,6 +120,8 @@ export function loadListener(
     trackPath: firstTrack,
     playingSlot: -1,
     sums: Array.from({ length: STATS }, () => 0),
+    buffer: Array.from({ length: STATS }, () => 0),
+    held: null,
     now: 1000,
     keepLastOn: true,
     chain: firstChain,
@@ -152,6 +163,14 @@ export function loadListener(
     },
     setSums: (next) => {
       world.sums = next;
+    },
+    holdReads: () => {
+      world.held = [];
+    },
+    elapse: () => {
+      while (world.held != null && world.held.length > 0) {
+        world.held.shift()?.();
+      }
     },
     playing: (on) =>
       world.observers.get("is_playing")?.(["is_playing", on ? 1 : 0]),
@@ -274,13 +293,17 @@ function sandboxFor(world: World): object {
     patcher: {
       newdefault: () => ({}),
       getnamed: (name: string) => ({
-        message: () => {},
+        message: (selector: string) => {
+          if (name === "dsp" && selector === "snap") {
+            world.buffer = [...world.sums];
+          }
+        },
         getvalueof: () => (name === KEEP_LAST_VARNAME ? world.keepLastOn : 0),
       }),
     },
     Buffer: class {
       peek(_channel: number, start: number, count: number): number[] {
-        return world.sums.slice(start, start + count);
+        return world.buffer.slice(start, start + count);
       }
     },
     Task: class {
@@ -293,6 +316,8 @@ function sandboxFor(world: World): object {
       schedule(delay = 0): void {
         if (delay === 0) {
           world.queued.push(this.#fn);
+        } else if (world.held != null) {
+          world.held.push(this.#fn);
         } else {
           this.#fn();
         }

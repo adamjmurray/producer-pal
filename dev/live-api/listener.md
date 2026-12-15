@@ -45,7 +45,9 @@ committed.
   transport starts is dropped, and so is a bar heard for under a quarter of its
   length. Replaying a bar replaces it, unless the replay is that short. Each bar
   keeps its full length too, so a read can say when bars were heard only in
-  part.
+  part. gen~ has one stats buffer, read 30 ms after a snap, so a snap waits
+  until the last one is read: a stop at `endTime` snaps a few ms after the bar
+  line does, and used to overwrite the last bar's sums.
 - **Reads** go over the plug-in host bus (op `listener_read`, see
   [plugin-hosting.md](plugin-hosting.md)): Producer Pal asks every Max audio
   effect on the track, and only a listener answers. It sums the asked bars and

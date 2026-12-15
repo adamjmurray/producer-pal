@@ -75,9 +75,10 @@ let slotApi = null;
 let slotTrack = null;
 let slot = NO_SLOT;
 let barSlot = NO_SLOT;
-// Scheduled reads, held until they run: Max never runs a Task that is garbage
-// collected first.
-const pendingStores = new Set();
+// The scheduled read of the last snap, held until it runs: Max never runs a
+// Task that is garbage collected first. While it waits, new snaps queue.
+let pendingStore = null;
+const queuedSnaps = [];
 
 // Keep Last: the toggle's varname on the device face, and a Global shared by
 // every listener holding their device ids, so each can tell the others from
@@ -341,17 +342,27 @@ function onTime(args) {
 
 // Close the running sums. A null bar discards them (audio from before the
 // transport started, or from no known bar).
+//
+// gen~ has one stats buffer, so a snap waits until the last one is read: a
+// second snap would overwrite its sums first. A stop at endTime snaps a few ms
+// after the bar line's snap, and that lost the last bar.
 function snapshot(bar, barSlotNow = NO_SLOT) {
+  if (pendingStore != null) {
+    queuedSnaps.push([bar, barSlotNow]);
+    return;
+  }
+
   snapCount++;
   host.getnamed("dsp").message("snap", snapCount);
-
-  const task = new Task(() => {
-    pendingStores.delete(task);
+  pendingStore = new Task(() => {
+    pendingStore = null;
     store(bar, barSlotNow);
-  });
 
-  pendingStores.add(task);
-  task.schedule(READ_DELAY_MS);
+    const next = queuedSnaps.shift();
+
+    if (next != null) snapshot(...next);
+  });
+  pendingStore.schedule(READ_DELAY_MS);
 }
 
 // A bar heard for less than this share of it (a stop, start or jump just past

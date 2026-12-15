@@ -181,6 +181,24 @@ describe("listener.js", () => {
     expect(read(rig).allBars).toBe("3");
   });
 
+  it("files a bar whose stop snaps before the bar line's snap is read", () => {
+    const rig = loadListener();
+
+    rig.holdReads();
+    rig.playing(true);
+    rig.elapse();
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+    // A stop at endTime lands a few ms into the next bar.
+    rig.setSums(oneSecond(0.01, 0.5).with(0, 480));
+    rig.playing(false);
+    rig.elapse();
+
+    expect(read(rig)).toStrictEqual(
+      expect.objectContaining({ allBars: "1", seconds: 1 }),
+    );
+  });
+
   it("says when the oldest and newest of the bars read were heard", () => {
     const rig = loadListener();
 
