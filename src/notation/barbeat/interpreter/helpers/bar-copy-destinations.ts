@@ -10,7 +10,7 @@ import {
   type BufferState,
   type BarCopyResult,
 } from "./interpreter-buffer-state.ts";
-import { copyBarToBar, copyNoteToDestination } from "./copy-bar.ts";
+import { copyBarToBar, copyNotesToBar } from "./copy-bar.ts";
 
 export interface BarCopyElement {
   destination: { bar?: number; range?: [number, number] };
@@ -162,10 +162,7 @@ function handleMultiBarSourceRangeCopy(
 
   // Tile source range across destination
   const sourceCount = sourceEnd - sourceStart + 1;
-  const barDuration =
-    timeSigDenominator != null
-      ? beatsPerBar * (4 / timeSigDenominator)
-      : beatsPerBar;
+  const barDuration = barDurationInBeats(beatsPerBar, timeSigDenominator);
 
   let destBar = destStart;
   let sourceOffset = 0;
@@ -194,18 +191,7 @@ function handleMultiBarSourceRangeCopy(
       continue;
     }
 
-    // Copy and shift notes
-    const destinationBarStart = (destBar - 1) * barDuration;
-
-    for (const sourceNote of sourceNotes) {
-      copyNoteToDestination(
-        sourceNote,
-        destBar,
-        destinationBarStart,
-        events,
-        notesByBar,
-      );
-    }
+    copyNotesToBar(sourceNotes, destBar, barDuration, events, notesByBar);
 
     copiedAny = true;
     destBar++;
@@ -320,10 +306,7 @@ export function handleBarCopyRangeDestination(
   }
 
   // Copy to each destination bar
-  const barDuration =
-    timeSigDenominator != null
-      ? beatsPerBar * (4 / timeSigDenominator)
-      : beatsPerBar;
+  const barDuration = barDurationInBeats(beatsPerBar, timeSigDenominator);
 
   let copiedAny = false;
 
@@ -334,18 +317,7 @@ export function handleBarCopyRangeDestination(
       continue;
     }
 
-    // Copy and shift notes
-    const destinationBarStart = (destBar - 1) * barDuration;
-
-    for (const sourceNote of sourceNotes) {
-      copyNoteToDestination(
-        sourceNote,
-        destBar,
-        destinationBarStart,
-        events,
-        notesByBar,
-      );
-    }
+    copyNotesToBar(sourceNotes, destBar, barDuration, events, notesByBar);
 
     copiedAny = true;
   }
@@ -390,10 +362,7 @@ export function handleBarCopySingleDestination(
   const destBar = element.destination.bar as number;
 
   // Copy notes from source bar(s) to destination
-  const barDuration =
-    timeSigDenominator != null
-      ? beatsPerBar * (4 / timeSigDenominator)
-      : beatsPerBar;
+  const barDuration = barDurationInBeats(beatsPerBar, timeSigDenominator);
 
   let destinationBar = destBar;
   let copiedAny = false;
@@ -450,4 +419,13 @@ function warnSelfCopies(bars: number[]): void {
       `Skipping copy of bars ${bars[0]}-${bars.at(-1)} to themselves`,
     );
   }
+}
+
+function barDurationInBeats(
+  beatsPerBar: number,
+  timeSigDenominator: number | undefined,
+): number {
+  return timeSigDenominator != null
+    ? beatsPerBar * (4 / timeSigDenominator)
+    : beatsPerBar;
 }
