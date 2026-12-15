@@ -66,19 +66,26 @@ remote script. A line it can't write is a `detail` on that clip's entry
   curve amount (`~rand(-0.5, 0.5)`), rolls one per point at write time, so each
   clip in a broadcast gets its own. The connector before a repeat arrives at
   each of its points; a repeat that starts the line holds. A malformed repeat or
-  `rand()` refuses the whole call before anything is written. A repeat is at
-  most 1000 points. A `rand()` range with a raw end outside the parameter's
-  range is that line's refusal, whatever it would have rolled:
-  `not written: rand() end -1 is outside the parameter's range 0..1`. An end can
-  be a display value, `rand((200 Hz), (2 kHz))`, converted like a point's (one
-  past the range is clamped and noted); the roll is even in raw values. On an
-  option list it rolls a whole option from one end to the other, each as likely
-  as the next, and the ends can be labels: `rand((Low-pass), (Notch))`. Between
-  fractional raw ends it rolls only the options inside them (`rand(0.5, 2.5)`
-  rolls 1 or 2), or the one nearest their middle when none is. A hosted
-  plug-in's param always takes 0 to 1, so that is the range its raw ends must
-  fit. It can't be asked whether it is an option list, so there an option list
-  rolls fractions.
+  `rand()` refuses the whole call before anything is written. A repeat counts up
+  to 1000 points, but a line must also fit one Max message, which long values,
+  triplet steps or jumps can fill from about 580 points. A line too large is
+  that line's refusal, decided before anything changes (a hosted param's slot is
+  not mapped):
+  `not written: N points are too many to send in one write (about M fit)`. A
+  `rand()` range with a raw end outside the parameter's range is that line's
+  refusal, whatever it would have rolled:
+  `not written: rand() end 1.5 is outside the parameter's range 0..1`. A bare
+  `rand()` is -1 to 1 and says so:
+  `not written: rand() is -1 to 1, outside the parameter's range 0..1; give a range: rand(min, max)`.
+  An end can be a display value, `rand((200 Hz), (2 kHz))`, converted like a
+  point's (one past the range is clamped and noted); the roll is even in raw
+  values. On an option list it rolls a whole option from one end to the other,
+  each as likely as the next, and the ends can be labels:
+  `rand((Low-pass), (Notch))`. Between fractional raw ends it rolls only the
+  options inside them (`rand(0.5, 2.5)` rolls 1 or 2), or the one nearest their
+  middle when none is. A hosted plug-in's param always takes 0 to 1, so that is
+  the range its raw ends must fit. It can't be asked whether it is an option
+  list, so there an option list rolls fractions.
 
 - **Times are read in each clip's meter.** Only the syntax (points, values,
   curves, connectors) is checked before anything is written. Points that run

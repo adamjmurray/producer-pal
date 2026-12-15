@@ -46,7 +46,8 @@ describe("updateClip - an envelope line too large to send", () => {
       envelopes: `volume: ${DENSE}\npan: 1|1 0 / 2|1 1`,
     });
 
-    expect(requestNode).toHaveBeenCalledTimes(2);
+    // Only the line that fits is sent.
+    expect(requestNode).toHaveBeenCalledTimes(1);
     expect(result).toStrictEqual(
       expect.objectContaining({
         envelopes: 1,
@@ -59,18 +60,29 @@ describe("updateClip - an envelope line too large to send", () => {
 
   it("says the most points that fit with the rest of the request", async () => {
     // Bars 300-1199: every point spells its time in 4 digits, so all are one size.
-    const even = Array.from(
-      { length: 900 },
-      (_, index) => `${index + 300}|1 0.1234567891`,
-    ).join(" / ");
+    const half = (from: number) =>
+      Array.from(
+        { length: 450 },
+        (_, index) => `${index + from}|1 0.1234567891`,
+      ).join(" / ");
 
     const result = await updateClip({
       id: "123",
-      envelopes: `volume: ${even}`,
+      envelopes: `volume: ${half(300)} / ${half(750)}`,
     });
     const fit = Number(/about (\d+) fit/.exec(JSON.stringify(result))?.[1]);
-    const [route, args] = vi.mocked(requestNode).mock.calls[0] ?? [];
-    const { points } = args as { points: unknown[] };
+
+    // Nothing was sent. Two halves that do fit give the points as sent.
+    expect(requestNode).not.toHaveBeenCalled();
+
+    await updateClip({ id: "123", envelopes: `volume: ${half(300)}` });
+    await updateClip({ id: "123", envelopes: `volume: ${half(750)}` });
+
+    const [[route, args], [, more]] = vi.mocked(requestNode).mock.calls as [
+      [string, { points: unknown[] }],
+      [string, { points: unknown[] }],
+    ];
+    const points = [...args.points, ...more.points];
     const fits = (count: number): boolean =>
       JSON.stringify({
         route,
@@ -79,5 +91,28 @@ describe("updateClip - an envelope line too large to send", () => {
 
     expect(fits(fit)).toBe(true);
     expect(fits(fit + 1)).toBe(false);
+  });
+
+  it("still says too many when the send itself turns a line away", async () => {
+    // The up-front size is an estimate; the send has the last word.
+    vi.mocked(requestNode).mockResolvedValue({
+      success: false,
+      error: "too large",
+      tooLarge: true,
+    });
+
+    const result = await updateClip({
+      id: "123",
+      envelopes: "volume: 1|1 0 / 2|1 1",
+    });
+
+    expect(result).toStrictEqual(
+      expect.objectContaining({
+        envelopes: 0,
+        detail: expect.stringMatching(
+          /^envelope "volume": not written: 2 points are too many to send in one write \(about 1 fit\)$/,
+        ),
+      }),
+    );
   });
 });

@@ -27,6 +27,8 @@ export type EnvelopeRandEnd = number | { display: string };
 export interface EnvelopeRand<End = EnvelopeRandEnd> {
   min: End;
   max: End;
+  /** Written as a bare `rand()`, so the refusal can say what it stands for */
+  bare?: true;
 }
 
 /**
@@ -58,7 +60,7 @@ export function readEnvelopeRand(value: string): EnvelopeRand | undefined {
   }
 
   if (first == null) {
-    return { min: -1, max: 1 };
+    return { min: -1, max: 1, bare: true };
   }
 
   return second == null ? { min: 0, max: first } : { min: first, max: second };

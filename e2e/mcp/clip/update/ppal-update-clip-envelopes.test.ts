@@ -280,7 +280,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
         expect.objectContaining({
           envelopes: 0,
           detail: expect.stringContaining(
-            "rand() end -1 is outside the parameter's range 0..1",
+            "rand() is -1 to 1, outside the parameter's range 0..1",
           ) as string,
         }),
       );

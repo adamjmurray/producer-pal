@@ -144,7 +144,7 @@ describe("envelope rand()", () => {
     ).map((point) => "rand" in point && point.rand);
 
     expect(ranges).toStrictEqual([
-      { min: -1, max: 1 },
+      { min: -1, max: 1, bare: true },
       { min: 0, max: 4 },
       { min: 2, max: 3 },
     ]);

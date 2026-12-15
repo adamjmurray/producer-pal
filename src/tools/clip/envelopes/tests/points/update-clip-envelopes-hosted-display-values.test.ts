@@ -214,16 +214,18 @@ describe("updateClip - display values on a hosted plug-in's param", () => {
   });
 
   it.each([
-    ["rand()", -1],
-    ["rand(0, 1.5)", 1.5],
+    [
+      "rand()",
+      "not written: rand() is -1 to 1, outside the parameter's range 0..1; give a range: rand(min, max)",
+    ],
+    [
+      "rand(0, 1.5)",
+      "not written: rand() end 1.5 is outside the parameter's range 0..1",
+    ],
   ])(
     "refuses %s, whose end is past a hosted param's 0..1",
-    async (value, end) => {
-      await expectRefused(
-        wrapper,
-        `1|1x4@n/4 ${value}`,
-        `not written: rand() end ${end} is outside the parameter's range 0..1`,
-      );
+    async (value, why) => {
+      await expectRefused(wrapper, `1|1x4@n/4 ${value}`, why);
     },
   );
 

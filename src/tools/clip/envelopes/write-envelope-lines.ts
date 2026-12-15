@@ -13,7 +13,6 @@ import {
 } from "#src/notation/barbeat/envelope/envelope-notation.ts";
 import { abletonBeatsToBarBeat } from "#src/notation/barbeat/time/barbeat-time.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
-import { MAX_SINGLE_MESSAGE_BYTES } from "#src/shared/mcp-responses.ts";
 import { type ClipResult } from "#src/tools/clip/helpers/clip-results.ts";
 import {
   appendDetail,
@@ -28,6 +27,7 @@ import {
   rawPointValues,
 } from "./points/display-point-values.ts";
 import { envelopeWritePoints } from "./points/envelope-write-points.ts";
+import { sizeRefusal, tooManyPoints } from "./points/envelope-write-size.ts";
 import { envelopeChange, type RouteOutcome } from "./envelope-route.ts";
 import { narrowRangeNote } from "./points/narrow-range-note.ts";
 import {
@@ -37,6 +37,7 @@ import {
 } from "./points/random-point-values.ts";
 import { type EnvelopeTrack, trackText } from "./envelope-track.ts";
 import {
+  type EnvelopeTarget,
   findSameParameter,
   resolveEnvelopeLines,
   type ResolvedEnvelopeLine,
@@ -281,8 +282,9 @@ async function writeOneLine(
   }
 
   const { line } = resolved;
-  // Refuse and parse before placing: placing a hosted param maps a slot, which
-  // changes the Set, so it waits until the line is sure to be written.
+  // Refuse, parse and size the line before placing: placing a hosted param maps
+  // a slot, which changes the Set, so it waits until the line is sure to be
+  // written.
   const refusal = refusalFor(line, address);
 
   if (refusal != null) {
@@ -296,6 +298,21 @@ async function writeOneLine(
   }
 
   const { points, converted, clamped } = read;
+  const written =
+    points == null
+      ? undefined
+      : { points, writePoints: envelopeWritePoints(points) };
+  const tooMany =
+    written == null
+      ? undefined
+      : sizeRefusal(
+          writeRequest(address, sizedTarget(resolved, call.slots)),
+          written.writePoints,
+        );
+
+  if (tooMany != null) {
+    return { ok: false, reason: tooMany, available: true };
+  }
 
   let placed;
 
@@ -328,17 +345,13 @@ async function writeOneLine(
     };
   }
 
-  const request = {
-    track: trackText(address.track),
-    slot: address.slot,
-    ...placed.target,
-  };
+  const request = writeRequest(address, placed.target);
   const outcome =
-    points == null
+    written == null
       ? await clearEnvelope(request, call)
       : await writeEnvelope(
           request,
-          { points, address, converted, clamped },
+          { ...written, address, converted, clamped },
           call,
         );
 
@@ -418,6 +431,41 @@ function refusalFor(
 }
 
 /**
+ * @param address - The clip it writes to
+ * @param target - The parameter it reaches
+ * @returns What a write sends besides its points
+ */
+function writeRequest(
+  address: ClipAddress,
+  target: EnvelopeTarget | undefined,
+): object {
+  return { track: trackText(address.track), slot: address.slot, ...target };
+}
+
+/**
+ * The parameter a line's write will reach, for measuring it before anything is
+ * changed. A hosted param's slot isn't chosen yet, so the highest index its
+ * wrapper's slots have stands in.
+ * @param resolved - The line, with the parameter it reaches
+ * @param slots - Finds or makes the slots hosted params are automated through
+ * @returns The parameter, or undefined when a hosted param can't be placed
+ */
+function sizedTarget(
+  resolved: Exclude<ResolvedEnvelopeLine, { error: string }>,
+  slots: HostedSlots,
+): EnvelopeTarget | undefined {
+  if (!("hosted" in resolved)) {
+    return resolved.target;
+  }
+
+  const parameter = slots.parameterIndex(resolved.hosted);
+
+  return parameter == null
+    ? undefined
+    : { device: resolved.hosted.remotePath, parameter };
+}
+
+/**
  * Say that a hosted param was mapped to a slot on the way to its line, whether
  * the line then landed or not.
  * @param outcome - What the line came to
@@ -460,6 +508,7 @@ async function clearEnvelope(
  * @param request - Which clip and parameter
  * @param what - The points, and the clip they are spelled for
  * @param what.points - The parsed points
+ * @param what.writePoints - The points as the remote script takes them
  * @param what.address - The clip it writes to, and its meter
  * @param what.converted - Whether any value came from a display value
  * @param what.clamped - Which display values were clamped to the range
@@ -470,14 +519,14 @@ async function writeEnvelope(
   request: object,
   what: {
     points: EnvelopeNotationPoint[];
+    writePoints: EnvelopeWritePoint[];
     address: ClipAddress;
     converted: boolean;
     clamped?: string;
   },
   call: LineCall,
 ): Promise<RouteOutcome<unknown> & { note?: string }> {
-  const { points, address, converted, clamped } = what;
-  const writePoints = envelopeWritePoints(points);
+  const { points, writePoints, address, converted, clamped } = what;
   const outcome = await envelopeChange<EnvelopeWriteResult>(
     ENVELOPE_ROUTES.write,
     { ...request, points: writePoints },
@@ -503,31 +552,6 @@ async function writeEnvelope(
         ]),
       }
     : outcome;
-}
-
-/**
- * Why a line too large for one Max message wasn't sent.
- * @param request - The rest of what the write sends
- * @param points - The points that didn't fit
- * @returns The reason, with a rough count of how many would fit
- */
-function tooManyPoints(
-  request: object,
-  points: readonly EnvelopeWritePoint[],
-): string {
-  // Room left once the route, the clip and the longest expiry are in.
-  const room =
-    MAX_SINGLE_MESSAGE_BYTES -
-    JSON.stringify({
-      route: ENVELOPE_ROUTES.write,
-      args: { ...request, points: [], expiresInMs: Number.MAX_SAFE_INTEGER },
-    }).length;
-  const fit = Math.min(
-    points.length - 1,
-    Math.floor((points.length * room) / JSON.stringify(points).length),
-  );
-
-  return `not written: ${points.length} points are too many to send in one write (about ${fit} fit)`;
 }
 
 /**

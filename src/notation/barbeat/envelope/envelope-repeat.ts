@@ -12,7 +12,11 @@ import { durationToAbletonBeats } from "#src/notation/barbeat/time/barbeat-time.
 /** The count and step after the `x`. */
 const COUNT_AND_STEP = /^(\d+)@(\S+)$/;
 
-/** The most points the remote script takes in one envelope write. */
+/**
+ * The most points a repeat may ask for. A line must also fit one Max message,
+ * which long values, triplet steps or jumps can fill from about 580 points; the
+ * write is then refused, saying how many fit.
+ */
 const MAX_REPEAT_COUNT = 1000;
 
 /** A point's time as written: where it starts, and how it repeats. */

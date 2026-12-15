@@ -467,7 +467,7 @@ describe("updateClip - envelope points written as display values", () => {
   it.each([
     [
       "volume: 1|1 0.5 / 2|1x4@n/4 rand()",
-      "not written: rand() end -1 is outside the parameter's range 0..1",
+      "not written: rand() is -1 to 1, outside the parameter's range 0..1; give a range: rand(min, max)",
     ],
     [
       "pan: 1|1 rand(-1, 1.2)",

@@ -61,27 +61,29 @@ is the cubic Bezier Live stores on the event that starts the segment
 
 ```
 1|1x128@n/16 rand(0.5, 1)
-1|1 0 / 1|2x7@n/4 rand()
+1|1 0 / 1|2x7@n/4 rand(0.2, 0.8)
 ```
 
 - **Repeat**: `bar|beat x count @ step` writes `count` points, `step` apart,
   each with the point's value. The step is a note-value duration as in the notes
   grammar's [repeat patterns](barbeat/repeat-patterns.md) (`@n/16`, `@1bar`,
   `@1bar+n/4`) and is always written: an envelope has no duration to default to.
-  The count is 1 to 1000, the most points one write takes. A step that is zero
-  or less in the clip's meter is an error.
+  The count is 1 to 1000, but a line must also fit one Max message. Long values,
+  triplet steps or jumps (a repeat that starts the line) can fill it from about
+  580 points; the tool then refuses the line and says how many fit. A step that
+  is zero or less in the clip's meter is an error.
 - **Connector**: the connector before a repeat arrives at every one of its
   points. A repeat that starts the line has none, so its points hold (`_`): flat
   steps.
 - **`rand(min, max)`** in place of a value is a random raw value, rolled once
   per point when the envelope is written, so each point of a repeat gets its
-  own. As in transforms, `rand(max)` is 0 to max, `rand()` is -1 to 1, and
-  `random` is accepted. An end can be a display value in parentheses,
-  `rand((200 Hz), (2 kHz))`, which is converted to raw first, so the roll is
-  even in raw values; a display end needs both ends written. The parser only
-  passes the range on: the tool rolls once it knows the parameter, and on an
-  option list it rolls a whole option. A rolled value keeps 6 significant
-  digits. There is no seed.
+  own. As in transforms, `rand(max)` is 0 to max, `rand()` is -1 to 1 (so it
+  needs a range on a 0..1 parameter), and `random` is accepted. An end can be a
+  display value in parentheses, `rand((200 Hz), (2 kHz))`, which is converted to
+  raw first, so the roll is even in raw values; a display end needs both ends
+  written. The parser only passes the range on: the tool rolls once it knows the
+  parameter, and on an option list it rolls a whole option. A rolled value keeps
+  6 significant digits. There is no seed.
 - **`~rand(min, max)`** rolls the curve amount, once per point the connector
   arrives at. Its ends are plain numbers inside -1..1.
 - A read never prints any of these: it lists every point.

@@ -135,6 +135,28 @@ describe("randomPointValues", () => {
     ).toThrow("rand() end -0.5 is outside");
   });
 
+  it("says what a bare rand() stands for when it is outside the range", () => {
+    expect(() =>
+      randomPointValues(
+        [
+          { time: 0, rand: { min: -1, max: 1, bare: true } },
+        ] as WrittenEnvelopePoint[],
+        toRaw,
+        () => LIMITS,
+      ),
+    ).toThrow(
+      "not written: rand() is -1 to 1, outside the parameter's range 0..1; give a range: rand(min, max)",
+    );
+    // Spelled out, it is an end like any other.
+    expect(() =>
+      randomPointValues(
+        [{ time: 0, rand: { min: -1, max: 1 } }] as WrittenEnvelopePoint[],
+        toRaw,
+        () => LIMITS,
+      ),
+    ).toThrow("rand() end -1 is outside");
+  });
+
   it("takes display ends as they come, whatever the range", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
 

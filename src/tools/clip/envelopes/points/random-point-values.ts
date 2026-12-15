@@ -183,8 +183,12 @@ function checkRanges(
       .find((end) => end < limits.min || end > limits.max);
 
     if (past != null) {
+      const bounds = `${limits.min}..${limits.max}`;
+
       throw new Error(
-        `not written: rand() end ${String(past)} is outside the parameter's range ${limits.min}..${limits.max}`,
+        range.bare === true
+          ? `not written: rand() is -1 to 1, outside the parameter's range ${bounds}; give a range: rand(min, max)`
+          : `not written: rand() end ${String(past)} is outside the parameter's range ${bounds}`,
       );
     }
   }
