@@ -34,20 +34,33 @@ export async function createArrangementClip(
   position: string,
   args: { name: string; length?: string; laneSuffix?: string },
 ): Promise<CreateClipResult> {
+  return createClipAndSettle(client, {
+    path: `t${trackIndex}${args.laneSuffix ?? ""}[${position}]`,
+    name: args.name,
+    notes: "C3 D3 E3 F3 1|1",
+    length: args.length ?? "1bar",
+  });
+}
+
+/**
+ * Create a clip with the given ppal-create-clip arguments and let Live settle.
+ * Warnings are tolerated: creating on a take lane always warns that the lane is
+ * hidden until the track's arrow is expanded.
+ * @param client - The connected MCP client
+ * @param args - The ppal-create-clip arguments
+ * @returns The created clip
+ */
+export async function createClipAndSettle(
+  client: Client,
+  args: Record<string, unknown>,
+): Promise<CreateClipResult> {
   const result = await client.callTool({
     name: "ppal-create-clip",
-    arguments: {
-      path: `t${trackIndex}${args.laneSuffix ?? ""}[${position}]`,
-      name: args.name,
-      notes: "C3 D3 E3 F3 1|1",
-      length: args.length ?? "1bar",
-    },
+    arguments: args,
   });
 
   await sleep(100);
 
-  // Warnings are tolerated: creating on a take lane always warns that the lane
-  // is hidden until the track's arrow is expanded.
   return parseToolResultWithWarnings<CreateClipResult>(result).data;
 }
 

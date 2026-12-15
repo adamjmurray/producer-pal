@@ -19,7 +19,6 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  type CreateClipResult,
   DRUM_LOOP_FILE,
   parseToolResultWithWarnings,
   setupMcpTestContext,
@@ -27,6 +26,7 @@ import {
 } from "../../mcp-test-helpers.ts";
 import {
   arrangementClipAt,
+  createClipAndSettle,
   expectRefusedUpdate,
   moveOffTakeLane,
   readClipFully,
@@ -38,7 +38,7 @@ const ctx = setupMcpTestContext({ once: true });
 
 describe("arrangement clip moved into a session slot", () => {
   it("re-creates the clip in the slot and clears the arrangement", async () => {
-    const source = await createClip({
+    const source = await createClipAndSettle(ctx.client!, {
       path: `t${EMPTY_MIDI_TRACK}[5|1]`,
       name: "Move Home",
       color: "#FF0000",
@@ -79,7 +79,7 @@ describe("arrangement clip moved into a session slot", () => {
   // or snaps them in any other. A non-looping clip whose region starts partway
   // in is the case that catches a wrong order.
   it("carries a non-looping clip's start marker and length", async () => {
-    const source = await createClip({
+    const source = await createClipAndSettle(ctx.client!, {
       path: `t${EMPTY_MIDI_TRACK}[9|1]`,
       name: "Region",
       notes: "C3 1|1 D3 1|3 E3 2|1",
@@ -105,7 +105,7 @@ describe("arrangement clip moved into a session slot", () => {
   });
 
   it("keeps a clip's time signature", async () => {
-    const source = await createClip({
+    const source = await createClipAndSettle(ctx.client!, {
       path: `t${EMPTY_MIDI_TRACK}[13|1]`,
       name: "Waltz",
       timeSignature: "3/4",
@@ -123,7 +123,7 @@ describe("arrangement clip moved into a session slot", () => {
   });
 
   it("re-creates an audio clip from its sample", async () => {
-    const source = await createClip({
+    const source = await createClipAndSettle(ctx.client!, {
       path: `t${AUDIO_TRACK}[5|1]`,
       sampleFile: DRUM_LOOP_FILE,
       name: "Loop Home",
@@ -151,12 +151,12 @@ describe("arrangement clip moved into a session slot", () => {
   });
 
   it("says on the moved clip's entry that it overwrote the one there", async () => {
-    const occupant = await createClip({
+    const occupant = await createClipAndSettle(ctx.client!, {
       path: `t${EMPTY_MIDI_TRACK}/s4`,
       name: "In The Way",
       notes: "G3 1|1",
     });
-    const source = await createClip({
+    const source = await createClipAndSettle(ctx.client!, {
       path: `t${EMPTY_MIDI_TRACK}[17|1]`,
       name: "Takes Over",
       notes: "C3 1|1",
@@ -179,7 +179,7 @@ describe("arrangement clip moved into a session slot", () => {
   });
 
   it("moves a take-lane source into a slot, leaving an emptied clip behind", async () => {
-    const source = await createClip({
+    const source = await createClipAndSettle(ctx.client!, {
       path: `t${EMPTY_MIDI_TRACK}/l0[21|1]`,
       name: "On A Lane",
       notes: "C3 1|1",
@@ -205,7 +205,7 @@ describe("arrangement clip moved into a session slot", () => {
   });
 
   it("refuses a MIDI clip aimed at an audio track", async () => {
-    const source = await createClip({
+    const source = await createClipAndSettle(ctx.client!, {
       path: `t${EMPTY_MIDI_TRACK}[25|1]`,
       name: "Wrong Track",
       notes: "C3 1|1",
@@ -231,7 +231,7 @@ describe("arrangement clip moved into a session slot", () => {
 // ppal-duplicate re-creates the same way, but leaves the original in place.
 describe("arrangement clip duplicated into a session slot", () => {
   it("re-creates the copy in the slot and keeps the original", async () => {
-    const source = await createClip({
+    const source = await createClipAndSettle(ctx.client!, {
       path: `t${EMPTY_MIDI_TRACK}[29|1]`,
       name: "Copy Home",
       notes: "C3 D3 E3 1|1",
@@ -272,23 +272,3 @@ describe("arrangement clip duplicated into a session slot", () => {
     ).toBe(source.id);
   });
 });
-
-/**
- * Create a clip and wait for Live to settle.
- * @param args - ppal-create-clip arguments
- * @returns The created clip
- */
-async function createClip(
-  args: Record<string, unknown>,
-): Promise<CreateClipResult> {
-  const result = await ctx.client!.callTool({
-    name: "ppal-create-clip",
-    arguments: args,
-  });
-
-  await sleep(100);
-
-  // Warnings are tolerated: creating on a take lane always warns that the lane
-  // is hidden until the track's arrow is expanded.
-  return parseToolResultWithWarnings<CreateClipResult>(result).data;
-}

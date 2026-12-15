@@ -30,14 +30,11 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
   requireRemoteScript();
 
   const ctx = setupMcpTestContext();
-  const { call, hostOnNewTrack, readDevice, duplicateTrack } =
+  const { call, hostOnNewTrack, listPlugins, readParam, readParamOnCopy } =
     hostedPluginHelpers(ctx);
 
   beforeEach(async ({ skip }) => {
-    const { plugins } = await call<{ plugins: { name: string }[] }>(
-      "ppal-library",
-      { action: "list-plugins", query: "AUDelay", format: "AU" },
-    );
+    const plugins = await listPlugins("AUDelay", "AU");
 
     skip(
       !plugins.some((plugin) => plugin.name === "AUDelay"),
@@ -69,16 +66,8 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
 
     await call("ppal-update-device", { path, params: [{ name, value: "25" }] });
 
-    const read = async (devicePath: string) =>
-      (await readDevice(devicePath, name)).parameters?.find(
-        (param) => param.name === name,
-      )?.value;
-
-    expect(await read(path)).toBe("25");
-
-    const copy = await duplicateTrack(track);
-
-    expect(await read(`${copy}/${path.split("/").at(-1)}`)).toBe("25");
+    expect(await readParam(path, name)).toBe("25");
+    expect(await readParamOnCopy(track, path, name)).toBe("25");
   });
 
   // The param shows a bare 0-100, so 150 can't be a value it takes. It used to
@@ -86,11 +75,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
   it("refuses a number past a param that shows plain numbers", async () => {
     const { path } = await hostOnNewTrack("AUDelay");
     const name = "Dry/Wet Mix";
-    const read = async () =>
-      (await readDevice(path, name)).parameters?.find(
-        (param) => param.name === name,
-      )?.value;
-    const before = await read();
+    const before = await readParam(path, name);
     const result = await ctx.client!.callTool({
       name: "ppal-update-device",
       arguments: { path, params: [{ name, value: "150" }] },
@@ -99,7 +84,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
     expect(JSON.stringify(result)).toMatch(
       /not set: \\"150\\" is out of range; the param shows plain numbers from \S+ to \S+, with no unit/,
     );
-    expect(await read()).toBe(before);
+    expect(await readParam(path, name)).toBe(before);
 
     // In range, so a percent sign still sets it.
     await call("ppal-update-device", {
@@ -107,6 +92,6 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
       params: [{ name, value: "30%" }],
     });
 
-    expect(await read()).toBe("30");
+    expect(await readParam(path, name)).toBe("30");
   });
 });

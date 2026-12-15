@@ -40,7 +40,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
     requireRemoteScript();
 
     const ctx = setupMcpTestContext();
-    const { call, hostOnNewTrack, readDevice } = hostedPluginHelpers(ctx);
+    const { call, hostWithClip, readDevice } = hostedPluginHelpers(ctx);
 
     /**
      * Host Serum 2 on a new track, with a clip whose envelopes map Decay and
@@ -53,19 +53,14 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
       decay: string,
       release: string,
     ): Promise<{ path: string; clipId: string }> {
-      const { track, path } = await hostOnNewTrack("Serum 2");
-      const clip = await call<{ id: string }>("ppal-create-clip", {
-        path: `t${track}/s0`,
-        notes: "C3 1|1",
-        length: "4bar",
-      });
+      const { path, clipId } = await hostWithClip("Serum 2");
 
       await call("ppal-update-clip", {
-        id: clip.id,
+        id: clipId,
         envelopes: `${path}/${DECAY}: 1|1 (${decay})\n${path}/${RELEASE}: 1|1 (${release})`,
       });
 
-      return { path, clipId: clip.id };
+      return { path, clipId };
     }
 
     /**

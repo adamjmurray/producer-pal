@@ -32,22 +32,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
     requireRemoteScript();
 
     const ctx = setupMcpTestContext();
-    const { call, hostOnNewTrack, readDevice } = hostedPluginHelpers(ctx);
-
-    /**
-     * Host Serum 2 on a new track with a four-bar clip.
-     * @returns The device's path and the clip's id
-     */
-    async function hostWithClip(): Promise<{ path: string; clipId: string }> {
-      const { track, path } = await hostOnNewTrack("Serum 2");
-      const clip = await call<{ id: string }>("ppal-create-clip", {
-        path: `t${track}/s0`,
-        notes: "C3 1|1",
-        length: "4bar",
-      });
-
-      return { path, clipId: clip.id };
-    }
+    const { call, hostWithClip, readDevice } = hostedPluginHelpers(ctx);
 
     /**
      * Read what the plug-in shows for the decay.
@@ -61,7 +46,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
     }
 
     it("writes a named param in the plug-in's units, and plays it", async () => {
-      const { path, clipId } = await hostWithClip();
+      const { path, clipId } = await hostWithClip("Serum 2");
       const before = await shownDecay(path);
       const target = `${path}/${DECAY.toLowerCase()}`;
 
@@ -108,7 +93,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
     }, 60_000);
 
     it("writes the nearest end for a value past the range", async () => {
-      const { path, clipId } = await hostWithClip();
+      const { path, clipId } = await hostWithClip("Serum 2");
       const target = `${path}/${DECAY}`;
       const result = await call<{ envelopes: number; detail?: string }>(
         "ppal-update-clip",
