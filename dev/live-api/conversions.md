@@ -162,6 +162,9 @@ Probed on Live 12.4.16 through the tools, for all three device conversions:
   the remote script do merge with a conversion, in the same call or the one
   before, so the only way to one step is to make the call's other writes from
   the remote script too.
+- A track conversion that makes Live remove the source (it had no clips) gets
+  one more write after it: `update-track` writes the call's values again on the
+  new track. How Live groups that write with the conversion isn't probed.
 - Undo doesn't restore which track was selected or armed.
 
 Live 12.3 (the minimum) may lack `Live.Conversions` or some of its functions;

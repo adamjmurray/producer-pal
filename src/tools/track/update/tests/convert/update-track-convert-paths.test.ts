@@ -15,6 +15,7 @@ import { children } from "#src/test/mocks/mock-live-api.ts";
 import {
   clearMockRegistry,
   deleteMockObject,
+  lookupMockObject,
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
@@ -33,29 +34,54 @@ vi.mock(
   }),
 );
 
+const LANE_IGNORES_CONVERT = "convert ignored: a take lane takes only name";
+
 /** The tracks' ids in Live's order; the track at an index is its path. */
 let order: string[];
 
 /** The one take lane a track has, by the track's id. */
 let lanes: Map<string, string>;
 
+/** The tracks that made a lane when asked to (`l+`), by id. */
+let madeLanes: Set<string>;
+
+/**
+ * What a track does when asked for a lane: it makes one, and the Set keeps it.
+ * @param id - The track's id
+ * @returns The method
+ */
+function makesLane(id: string): () => unknown {
+  return () => {
+    madeLanes.add(id);
+    place();
+
+    return ["id", `new-${id}`];
+  };
+}
+
 /** Put every track in the Set, and its take lane, at the place it holds now. */
 function place(): void {
   for (const [index, id] of order.entries()) {
-    const laneId = lanes.get(id);
+    const laneIds = [lanes.get(id), madeLanes.has(id) ? `new-${id}` : undefined]
+      .filter((laneId) => laneId != null)
+      .map(String);
 
     registerMockObject(id, {
       path: livePath.track(index),
-      properties: {
-        name: id,
-        ...(laneId == null ? {} : { take_lanes: children(laneId) }),
-      },
+      properties: { name: id, take_lanes: children(...laneIds) },
+      methods: { create_take_lane: makesLane(id) },
     });
 
-    if (laneId != null) {
-      registerMockObject(laneId, {
-        path: livePath.track(index).takeLane(0),
+    for (const [laneIndex, laneId] of laneIds.entries()) {
+      const lane = registerMockObject(laneId, {
+        path: livePath.track(index).takeLane(laneIndex),
+        type: "TakeLane",
         properties: { name: "Lane" },
+      });
+
+      // Live keeps a lane's name.
+      lane.set.mockImplementation((property: string, value: unknown) => {
+        lane.properties[property] = value;
       });
     }
   }
@@ -68,10 +94,10 @@ function place(): void {
 function goneFromLive(id: string): void {
   deleteMockObject(id);
 
-  const laneId = lanes.get(id);
-
-  if (laneId != null) {
-    deleteMockObject(laneId);
+  for (const laneId of [lanes.get(id), `new-${id}`]) {
+    if (laneId != null) {
+      deleteMockObject(laneId);
+    }
   }
 }
 
@@ -124,6 +150,7 @@ describe("updateTrack - convert, paths after the call", () => {
     clearMockRegistry();
     order = ["a", "b", "c", "d"];
     lanes = new Map();
+    madeLanes = new Set();
     place();
   });
 
@@ -326,5 +353,88 @@ describe("updateTrack - convert, paths after the call", () => {
       }),
     );
     expect(entry).not.toHaveProperty("path");
+  });
+
+  describe("a take lane target after a conversion", () => {
+    beforeEach(() => {
+      lanes.set("b", "lane-b");
+      lanes.set("c", "lane-c");
+      place();
+    });
+
+    it.each([
+      ["a path", { paths: "t0,t2/l0" }],
+      ["its id", { ids: "a,lane-c" }],
+    ])(
+      "writes a lane named by %s on the track it named, not the one that took its index",
+      async (_how, target) => {
+        converting(false);
+
+        // Converting a puts kit-a at t1, so c moves from t2 to t3 and b to t2.
+        expect(
+          await updateTrack({
+            ...target,
+            name: "X,LANE",
+            convert: "drum-rack",
+          }),
+        ).toStrictEqual([
+          expect.objectContaining({ id: "a", path: "t0" }),
+          { id: "lane-c", path: "t3/l0", detail: LANE_IGNORES_CONVERT },
+        ]);
+        expect(lookupMockObject("lane-c")?.set).toHaveBeenCalledWith(
+          "name",
+          "LANE",
+        );
+        expect(lookupMockObject("lane-b")?.set).not.toHaveBeenCalled();
+      },
+    );
+
+    it("adds a lane to the track it named", async () => {
+      lanes.delete("c");
+      place();
+      converting(false);
+
+      expect(
+        await updateTrack({
+          paths: "t0,t2/l+",
+          name: "X,LANE",
+          convert: "drum-rack",
+        }),
+      ).toStrictEqual([
+        expect.objectContaining({ id: "a", path: "t0" }),
+        {
+          id: "new-c",
+          path: "t3/l0",
+          created: "l0",
+          detail: LANE_IGNORES_CONVERT,
+        },
+      ]);
+      expect(madeLanes).toStrictEqual(new Set(["c"]));
+    });
+
+    it("skips a lane whose track an earlier conversion removed", async () => {
+      lanes.set("a", "lane-a");
+      place();
+      converting(true);
+
+      // kit-a now sits at t0, so the path must not land on it.
+      expect(
+        await updateTrack({
+          path: "t0,t0/l0",
+          name: "X,LANE",
+          convert: "drum-rack",
+        }),
+      ).toStrictEqual([
+        expect.objectContaining({
+          id: "a",
+          converted: expect.objectContaining({ sourceRemoved: true }),
+        }),
+        {
+          path: "t0/l0",
+          ok: false,
+          detail: 'the track at path "t0/l0" was removed earlier in this call',
+        },
+      ]);
+    });
   });
 });

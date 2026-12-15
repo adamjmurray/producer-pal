@@ -5,7 +5,7 @@
 
 import { refreshPath } from "#src/tools/shared/validation/object-path-for-api.ts";
 import { trackIdAtPath } from "#src/tools/shared/validation/path-target-lookup.ts";
-import { objectIsGone } from "#src/tools/shared/write-pipeline/object-is-gone.ts";
+import { idIsGone } from "#src/tools/shared/write-pipeline/object-is-gone.ts";
 import { whereObjectIs } from "#src/tools/shared/write-pipeline/where-object-is.ts";
 import { blankTargetIgnores } from "#src/tools/shared/validation/lists/target-lists.ts";
 import { runWrite } from "#src/tools/shared/write-pipeline/write-pipeline.ts";
@@ -174,7 +174,7 @@ function refreshPaths(
 
     const { converted } = written;
 
-    if (converted?.sourceRemoved === true || isGone(written.id)) {
+    if (converted?.sourceRemoved === true || idIsGone(written.id)) {
       delete written.path;
     } else {
       refreshPath(written, written.id);
@@ -184,15 +184,4 @@ function refreshPaths(
       refreshPath(converted.track, converted.track.id);
     }
   }
-}
-
-/**
- * Whether an id names nothing now. A fresh look-up of a dead id reads id 0.
- * @param id - The object's id
- * @returns True when it is gone
- */
-function isGone(id: string): boolean {
-  const object = LiveAPI.from(id);
-
-  return !object.exists() || objectIsGone(object);
 }

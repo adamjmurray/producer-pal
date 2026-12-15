@@ -18,7 +18,12 @@ Part of [Skip entries, tool by tool](README.md).
   (the new track's `id`, `path` and `name`). Live deletes a source track that
   has no clips: the entry then says so in `detail`, has
   `converted.sourceRemoved: true`, and drops its own `path`, which names another
-  track by then. A conversion that didn't happen is a `detail`
+  track by then. The values the call wrote to the source went with it, so they
+  are written again on the new track (name, color, mixer, sends, routing, mute,
+  solo, arm, monitoring) and the entry reports what that track kept. A value the
+  new track won't take is a `detail` that names it and what landed before it
+  (`; already changed: …`); the conversion still reports as landed. A kept
+  source keeps its values. A conversion that didn't happen is a `detail`
   (`not converted: …`): a return or main track, a track holding the Producer Pal
   device (directly or inside a rack or pad: it would move or be deleted), a
   group track, a track with no devices, a clip-less track that is its group's
@@ -44,24 +49,30 @@ Part of [Skip entries, tool by tool](README.md).
   > its readings
 
   The fader, pan and mute come after every device, so the listener never hears
-  them. It states the fact and gives no instruction: the audio read says where a
-  change goes. It is information only: the write is unchanged and never skipped.
-  It joins any other `detail` on the entry, applies to regular, return and main
-  tracks, and goes only on a track that has a listener. A param that did nothing
-  (`pan` in split mode, `leftPan` and `rightPan` in stereo mode, `mute` on the
-  main track) isn't named. A call that writes none of them asks no device
-  anything.
+  them. With `convert`, it is said after the conversion, so it names the
+  listener where it sits then; a track Live removed has none, since its devices
+  are inside the new Drum Rack. It states the fact and gives no instruction: the
+  audio read says where a change goes. It is information only: the write is
+  unchanged and never skipped. It joins any other `detail` on the entry, applies
+  to regular, return and main tracks, and goes only on a track that has a
+  listener. A param that did nothing (`pan` in split mode, `leftPan` and
+  `rightPan` in stereo mode, `mute` on the main track) isn't named. A call that
+  writes none of them asks no device anything.
 
 - **update-track answers per target named.** Its targets, tracks and take lanes,
-  resolve up front. A path that can't be parsed refuses the call (a lane on a
-  return or main track included); one that parses but names no track holds its
-  slot as a skip. The `name`, `color`, routing and (deprecated) `sendReturn`
-  lists pair by the target's place, so a skip doesn't slide them. A track named
-  twice (id and path, or an id repeated) and a take lane named twice (by id and
-  by path) are written as their last mention asks: the earlier keeps
-  `{ id | path, detail }` with no `ok`, and becomes `ok: false` when the last
-  one lands nothing. Two `l+` entries are two new lanes, not one. A throw after
-  part of a target landed keeps its normal entry plus
+  resolve up front: a lane is held by the id of its track, so a conversion
+  earlier in the call that shifts track indices doesn't move it. A path that
+  can't be parsed refuses the call (a lane on a return or main track included);
+  one that parses but names no track holds its slot as a skip. A lane whose
+  track an earlier conversion removed is a skip too
+  (`the track at path "t0/l0" was removed earlier in this call`). The `name`,
+  `color`, routing and (deprecated) `sendReturn` lists pair by the target's
+  place, so a skip doesn't slide them. A track named twice (id and path, or an
+  id repeated) and a take lane named twice (by id and by path) are written as
+  their last mention asks: the earlier keeps `{ id | path, detail }` with no
+  `ok`, and becomes `ok: false` when the last one lands nothing. Two `l+`
+  entries are two new lanes, not one. A throw after part of a target landed
+  keeps its normal entry plus
   `<error>; already changed: name, color, gainDb, send A-Reverb, take lane l0 made`;
   later targets still run, and the deadline skips the ones it never reached. A
   `sends` entry a later one replaced is `{ return, returnId, detail }` with no

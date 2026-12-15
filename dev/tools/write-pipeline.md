@@ -191,7 +191,9 @@ Producer Pal.
 One exception: a call that converts devices (a track's devices to a Drum Rack, a
 drum pad to a track, a Simpler's slices to a Drum Rack) and also changes
 something else is two steps, the other changes and then the conversion. Live
-won't merge them; see [Undo](../live-api/conversions.md#undo).
+won't merge them; see [Undo](../live-api/conversions.md#undo). A track
+conversion that makes Live remove the source also writes the call's values again
+on the new track, after the conversion; how Live groups that write isn't probed.
 
 A call that changes nothing gets no end, because an end also clears the undo
 guard that `ppal-manage` keeps (see

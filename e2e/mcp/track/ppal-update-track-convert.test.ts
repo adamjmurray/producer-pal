@@ -40,6 +40,9 @@ interface Entry {
 interface PathRead {
   id: string;
   path: string;
+  name?: string;
+  gainDb?: number;
+  pan?: number;
 }
 
 interface DeviceRead {
@@ -202,6 +205,71 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("update-track convert", () => {
     await sleep(150);
 
     expect(await deviceType(`t${index}/d0`)).toContain("drum-rack");
+  });
+
+  it("puts the call's mixer values on the new track when Live removed the source", async () => {
+    const index = await createMidiTrack(ctx.client!);
+
+    await createTestDevice(ctx.client!, "Operator", `t${index}`);
+
+    const entry = parseToolResult<Entry>(
+      await update({
+        path: `t${index}`,
+        gainDb: -6,
+        pan: -0.5,
+        convert: "drum-rack",
+      }),
+    );
+
+    expect(entry.converted?.sourceRemoved).toBe(true);
+
+    await sleep(150);
+
+    const kit = parseToolResult<PathRead>(
+      await ctx.client!.callTool({
+        name: "ppal-read-track",
+        arguments: { id: entry.converted!.track.id, include: ["mixer"] },
+      }),
+    );
+
+    expect(kit.gainDb).toBeCloseTo(-6, 1);
+    expect(kit.pan).toBeCloseTo(-0.5, 2);
+  });
+
+  it("writes a take lane named after a converting track on the lane's own track", async () => {
+    // x is converted and kept (it has a clip), so the new track shifts y, which
+    // holds the lane, from y to y + 1; the track now at y must stay untouched.
+    const x = await createMidiTrack(ctx.client!);
+    const y = await createMidiTrack(ctx.client!);
+
+    await createTestDeviceAt(ctx.client!, "Operator", `t${x}`);
+    await ctx.client!.callTool({
+      name: "ppal-create-clip",
+      arguments: { path: `t${x}/s0`, notes: "C3 1|1" },
+    });
+    await update({ path: `t${y}/l+`, name: "Before" });
+
+    const entries = parseToolResult<Array<Entry & { name?: string }>>(
+      await update({
+        path: `t${x},t${y}/l0`,
+        name: "Kit,After",
+        convert: "drum-rack",
+      }),
+    );
+
+    await sleep(150);
+
+    expect(entries[1]?.path).toBe(`t${y + 1}/l0`);
+
+    const lane = parseToolResult<PathRead>(
+      await ctx.client!.callTool({
+        name: "ppal-read-track",
+        arguments: { id: entries[1]!.id },
+      }),
+    );
+
+    expect(lane.path).toBe(`t${y + 1}/l0`);
+    expect(lane.name).toBe("After");
   });
 
   it("names every track and new track where it sits when several are converted", async () => {

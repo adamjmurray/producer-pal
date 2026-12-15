@@ -3,6 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { errorMessage } from "#src/shared/error-message.ts";
 import { returnTrackRename } from "#src/tools/track/helpers/return-track-rename.ts";
 import { joinDetails } from "#src/tools/shared/helpers/entry-details.ts";
 import { landedColor } from "#src/tools/shared/helpers/landed-color.ts";
@@ -10,6 +11,8 @@ import {
   type TargetNotes,
   newTargetNotes,
   noteLanded,
+  isParamSent,
+  noteTarget,
   refuseIfNoneLanded,
   reportTargetNotes,
 } from "#src/tools/shared/helpers/target-notes.ts";
@@ -116,6 +119,13 @@ export function writeTrack(
 
 // --- Helpers below main export ---
 
+/** What the call asked of one track, as this target's place in it reads. */
+interface TrackAsk {
+  name: string | undefined;
+  color: string | undefined;
+  routing: RoutingParams;
+}
+
 /**
  * Write every property the call asked of one track.
  * @param track - The track
@@ -130,9 +140,160 @@ function writeTrackProperties(
   const { checked, index } = step;
   const { args } = checked;
   const address = { id: track.id, ...pathField(track) };
-  const notes = newTargetNotes((phrase) => step.landed(phrase, address));
-  const name = getNameForIndex(args.name, index, checked.parsedNames);
-  const color = getColorForIndex(args.color, index, checked.parsedColors);
+  const landed = (phrase: string): void => step.landed(phrase, address);
+  const ask: TrackAsk = {
+    name: getNameForIndex(args.name, index, checked.parsedNames),
+    color: getColorForIndex(args.color, index, checked.parsedColors),
+    routing: checked.routingAt(index),
+  };
+  const asked = trackWorkAsked(args, ask);
+  const notes = newTargetNotes(landed);
+  const fields = writeTrackValues(track, step, ask, notes);
+
+  if (args.convert == null) {
+    noteListenerCantHear(track, args, notes);
+
+    return reportTargetNotes({ ...address, ...fields }, notes, asked);
+  }
+
+  // Last: it adds a track, and Live may delete this one.
+  const conversionNotes = newTargetNotes(landed);
+
+  return trackToDrumRack(track, conversionNotes, checked.conversion).then(
+    (converted) => {
+      if (converted?.sourceRemoved === true) {
+        return reportRemovedSource(address.id, converted, {
+          step,
+          ask,
+          asked,
+          notes: conversionNotes,
+        });
+      }
+
+      // The values stayed on this track. Said now, so a listener is named where
+      // it sits after the conversion. The conversion already landed: a failure
+      // here only loses the note.
+      try {
+        noteListenerCantHear(track, args, notes);
+      } catch {
+        // Nothing to say about a track that has changed under us.
+      }
+
+      return reportTargetNotes(
+        { ...address, ...fields, ...(converted == null ? {} : { converted }) },
+        joinNotes(notes, conversionNotes),
+        asked,
+      );
+    },
+  );
+}
+
+/**
+ * The entry for a conversion after which Live deleted the source, and with it
+ * what the call wrote there: write the values again, on the new track.
+ * @param id - The source track's id
+ * @param converted - What the conversion made
+ * @param again - What the second write needs
+ * @param again.step - The call's state for this target
+ * @param again.ask - What the call asked of this target
+ * @param again.asked - The work asked, for the notes
+ * @param again.notes - What the conversion had to say
+ * @returns The entry, which describes the new track
+ */
+function reportRemovedSource(
+  id: string,
+  converted: TrackConverted,
+  again: {
+    step: Step<TrackChecked>;
+    ask: TrackAsk;
+    asked: object;
+    notes: TargetNotes;
+  },
+): UpdateTrackResult {
+  const { step, ask, asked, notes } = again;
+  const made = LiveAPI.from(converted.track.id);
+  const landed: string[] = [];
+  const movedNotes = newTargetNotes((phrase) => {
+    landed.push(phrase);
+    step.landed(phrase, { id });
+  });
+  let fields: Omit<UpdateTrackResult, "id" | "path"> = {};
+
+  // The conversion already landed: a value the new track won't take is a
+  // detail, not a failed target.
+  try {
+    fields = writeTrackValues(made, step, ask, movedNotes);
+  } catch (error) {
+    const failed = firstUnwritten(asked, landed);
+    const done =
+      landed.length === 0 ? "" : `; already changed: ${landed.join(", ")}`;
+
+    noteTarget(
+      movedNotes,
+      `the new track didn't take ${failed ?? "all of the values"}: ${errorMessage(error)}${done}`,
+    );
+  }
+
+  // The source's path names another track now.
+  return reportTargetNotes(
+    { id, ...fields, converted },
+    joinNotes(movedNotes, notes),
+    asked,
+  );
+}
+
+/** The params a track write takes, in the order it writes them. */
+const WRITE_ORDER = [
+  "name",
+  "color",
+  "mute",
+  "solo",
+  "arm",
+  "gainDb",
+  "panningMode",
+  "pan",
+  "leftPan",
+  "rightPan",
+  "inputRoutingType",
+  "inputRoutingChannel",
+  "outputRoutingType",
+  "outputRoutingChannel",
+  "monitoringState",
+  "sends",
+];
+
+/**
+ * The first param a write that threw hadn't landed yet, which is the one it
+ * threw on: the params are written in {@link WRITE_ORDER}.
+ * @param asked - What the call asked of the track
+ * @param landed - What landed before the throw, as the notes were told
+ * @returns The param, or undefined when the write asked for none of them
+ */
+function firstUnwritten(asked: object, landed: string[]): string | undefined {
+  const sent = asked as Record<string, unknown>;
+
+  return WRITE_ORDER.find(
+    (param) => isParamSent(sent[param]) && !landed.includes(param),
+  );
+}
+
+/**
+ * Write the values the call asked of one track, but not its conversion.
+ * @param track - The track
+ * @param step - The call's state for this target
+ * @param ask - What the call asked of this target
+ * @param notes - What the track's entry has to say, added to
+ * @returns What the writes landed, read back off the track
+ */
+function writeTrackValues(
+  track: LiveAPI,
+  step: Step<TrackChecked>,
+  ask: TrackAsk,
+  notes: TargetNotes,
+): Omit<UpdateTrackResult, "id" | "path"> {
+  const { checked, index } = step;
+  const { args } = checked;
+  const { name, color, routing } = ask;
   const rename = returnTrackRename(track.path, name);
 
   track.setAll({ name: rename.write, color }, (property) =>
@@ -146,9 +307,6 @@ function writeTrackProperties(
 
   const colorLanded = color == null ? {} : landedColor(track, color);
   const mixer = trackMixer(track, args, notes);
-
-  noteListenerCantHear(track, args, notes);
-  const routing = checked.routingAt(index);
 
   applyRoutingProperties(track, routing, notes, checked.routingNames);
   applyMonitoringState(track, args.monitoringState, notes);
@@ -164,33 +322,30 @@ function writeTrackProperties(
     mixer.detail,
   ]);
 
-  const result: UpdateTrackResult = {
-    ...address,
+  return {
     ...rename.landed,
     ...colorLanded,
     ...mixer,
     ...(detail == null ? {} : { detail }),
     ...(sends.length > 0 ? { sends } : {}),
   };
+}
 
-  const asked = trackWorkAsked(args, name, color, routing);
-
-  if (args.convert == null) {
-    return reportTargetNotes(result, notes, asked);
-  }
-
-  // Last: it adds a track, and Live may delete this one.
-  return trackToDrumRack(track, notes, checked.conversion).then((converted) => {
-    if (converted == null) {
-      return reportTargetNotes(result, notes, asked);
-    }
-
-    // A removed track's path names another track now.
-    const { path, ...rest } = result;
-    const kept = converted.sourceRemoved === true ? rest : { path, ...rest };
-
-    return reportTargetNotes({ ...kept, converted }, notes, asked);
-  });
+/**
+ * Two parts of one target's turn, said as one.
+ * @param first - What the first part had to say
+ * @param then - What the part after it had to say
+ * @returns Both, first part first
+ */
+function joinNotes(first: TargetNotes, then: TargetNotes): TargetNotes {
+  return {
+    said: [...first.said, ...then.said],
+    refused: [...first.refused, ...then.refused],
+    unlanded: [...first.unlanded, ...then.unlanded],
+    ...(first.altered === true || then.altered === true
+      ? { altered: true as const }
+      : {}),
+  };
 }
 
 /**
@@ -251,18 +406,16 @@ function writeSends(
  * routing aliases are left out: only work decides whether a refusal leaves the
  * track with nothing, and an alias would count its own refused param twice.
  * @param args - The call's parameters
- * @param name - The name this target takes from the list
- * @param color - The color this target takes from the list
- * @param routing - The routing values, under their current param names
+ * @param ask - The name, color and routing this target takes from the lists
  * @returns The work asked, keyed by param name
  */
-function trackWorkAsked(
-  args: UpdateTrackArgs,
-  name: string | undefined,
-  color: string | undefined,
-  routing: RoutingParams,
-): object {
+function trackWorkAsked(args: UpdateTrackArgs, ask: TrackAsk): object {
   const work = Object.entries(args).filter(([key]) => !NOT_TRACK_WORK.has(key));
 
-  return { ...Object.fromEntries(work), name, color, ...routing };
+  return {
+    ...Object.fromEntries(work),
+    name: ask.name,
+    color: ask.color,
+    ...ask.routing,
+  };
 }
