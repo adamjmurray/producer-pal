@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { loadWrapper } from "../wrapper-test-helpers.ts";
+import { loadParamRig } from "./param-rig-test-helpers.ts";
 
 interface Found {
   index: number;
@@ -32,18 +33,12 @@ function find(
   plugin: string | null = "Plug",
   display: (value: number) => string = decibels,
 ): { found: Found; current: () => number; gets: () => number } {
-  let current = START;
-  let gets = 0;
-  const rig = loadWrapper(plugin, (...args) => {
-    if (args[1] === "get") {
-      gets++;
-      rig.run(`pval(1, ${current}, ${JSON.stringify(display(current))})`);
-    } else if (typeof args[2] === "number") {
-      current = args[2];
-    }
-  });
-
-  rig.run('pname("P")');
+  const { rig, current, gets } = loadParamRig(
+    display,
+    START,
+    undefined,
+    plugin,
+  );
 
   // Through JSON, as a reply goes: the result is from another realm.
   const found = JSON.parse(
@@ -52,7 +47,7 @@ function find(
     ) as string,
   ) as Found;
 
-  return { found, current: () => current, gets: () => gets };
+  return { found, current, gets };
 }
 
 describe("wrapper find", () => {
@@ -196,51 +191,25 @@ describe("wrapper find", () => {
   });
 
   it("puts the param back when the search fails partway", () => {
-    let current = START;
-    let gets = 0;
-    const rig = loadWrapper("Plug", (...args) => {
-      if (args[1] === "get") {
-        if (++gets === 50) {
-          throw new Error("vst~ gone");
-        }
-
-        rig.run(`pval(1, ${current}, ${JSON.stringify(decibels(current))})`);
-      } else if (typeof args[2] === "number") {
-        current = args[2];
-      }
-    });
-
-    rig.run('pname("P")');
+    const { rig, current } = loadParamRig(decibels, START, (n) =>
+      n === 50 ? "throw" : true,
+    );
 
     expect(() =>
       rig.run('findValues({ index: 1, values: [{ text: "-6 dB" }] })'),
     ).toThrow("vst~ gone");
-    expect(current).toBe(START);
+    expect(current()).toBe(START);
   });
 
   it("refuses before moving anything when the first read gets no answer", () => {
-    let current = START;
-    let gets = 0;
-    const sent: unknown[] = [];
-    const rig = loadWrapper("Plug", (...args) => {
-      if (args[1] === "get") {
-        // The read before the search gets no answer.
-        if (++gets > 1) {
-          rig.run(`pval(1, ${current}, ${JSON.stringify(decibels(current))})`);
-        }
-      } else if (args[1] === 1) {
-        sent.push(args[2]);
-        current = args[2] as number;
-      }
-    });
-
-    rig.run('pname("P")');
+    // The read before the search gets no answer.
+    const { rig, sent, current } = loadParamRig(decibels, START, (n) => n > 1);
 
     expect(() =>
       rig.run('findValues({ index: 1, values: [{ text: "-6 dB" }] })'),
     ).toThrow("gave no value");
     expect(sent).toStrictEqual([]);
-    expect(current).toBe(START);
+    expect(current()).toBe(START);
   });
 
   it("puts the param back when no value matches", () => {
@@ -262,29 +231,17 @@ describe("wrapper find", () => {
   });
 
   it("puts the param back when a read throws while finding a later value", () => {
-    let current = START;
-    let gets = 0;
-    const rig = loadWrapper("Plug", (...args) => {
-      if (args[1] === "get") {
-        // After the original read and 129 samples: during the second value.
-        if (++gets === 135) {
-          throw new Error("vst~ gone");
-        }
-
-        rig.run(`pval(1, ${current}, ${JSON.stringify(decibels(current))})`);
-      } else if (typeof args[2] === "number") {
-        current = args[2];
-      }
-    });
-
-    rig.run('pname("P")');
+    // After the original read and 129 samples: during the second value.
+    const { rig, current } = loadParamRig(decibels, START, (n) =>
+      n === 135 ? "throw" : true,
+    );
 
     expect(() =>
       rig.run(
         'findValues({ index: 1, values: [{ text: "-6 dB" }, { text: "-5.5 dB", number: -5.5 }] })',
       ),
     ).toThrow("vst~ gone");
-    expect(current).toBe(START);
+    expect(current()).toBe(START);
   });
 
   it("refuses a param the plug-in doesn't have", () => {

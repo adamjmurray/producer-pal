@@ -68,11 +68,26 @@ export function buildGeneratedDevice(device: GeneratedDevice): Buffer {
     parameters: { parameterbanks: {}, inherited_shortname: 1 },
   };
   const body = Buffer.from(`${JSON.stringify({ patcher }, null, 2)}\n\0`);
-  const header = Buffer.alloc(32);
+
+  return amxdFile(device.type, body);
+}
+
+/** Size of the .amxd file header, in bytes. */
+export const HEADER_SIZE = 32;
+
+/**
+ * Wrap a patcher in the .amxd file header.
+ *
+ * @param typeCode - The four-letter device type code
+ * @param body - The patcher JSON, null-terminated
+ * @returns The device file
+ */
+export function amxdFile(typeCode: string, body: Buffer): Buffer {
+  const header = Buffer.alloc(HEADER_SIZE);
 
   header.write("ampf", 0, "latin1");
   header.writeUInt32LE(4, 4);
-  header.write(device.type, 8, "latin1");
+  header.write(typeCode, 8, "latin1");
   header.write("meta", 12, "latin1");
   header.writeUInt32LE(4, 16);
   header.write("ptch", 24, "latin1");

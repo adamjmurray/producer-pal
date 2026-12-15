@@ -75,10 +75,7 @@ describe("wrapper slot routing", () => {
     const rig = loadWrapper();
 
     rig.run("lastSaved = '{}'; savedAt = 1");
-    rig.run('routeSlots({ "3": { index: 206 } })');
-    rig.run('pval(206, 0.5, "718")');
-    rig.run('onTransport(["is_playing", 1])');
-    rig.run('pval(206, 0.6, "800")');
+    slotChangeThenPlay(rig);
     rig.run('saveState("edit")');
 
     expect(rig.writes).toHaveLength(0);
@@ -107,11 +104,7 @@ describe("wrapper slot routing", () => {
     const rig = loadWrapper();
 
     rig.run("lastSaved = '{}'; savedAt = 1");
-    rig.run('routeSlots({ "3": { index: 206 } })');
-    // Live's first slot value lands before it reports playing.
-    rig.run('pval(206, 0.5, "718")');
-    rig.run('onTransport(["is_playing", 1])');
-    rig.run('pval(206, 0.6, "800")');
+    slotChangeThenPlay(rig);
     rig.run('pval(207, 0.5, "1")');
     rig.run("flushEdit()");
 
@@ -136,10 +129,7 @@ describe("wrapper slot routing", () => {
     const rig = loadWrapper();
 
     rig.run("lastSaved = stateOf(); savedAt = 1");
-    rig.run('routeSlots({ "3": { index: 206 } })');
-    rig.run('pval(206, 0.5, "718")');
-    rig.run('onTransport(["is_playing", 1])');
-    rig.run('pval(206, 0.6, "800")');
+    slotChangeThenPlay(rig);
     // The start's flush finds nothing changed.
     rig.run('saveState("edit")');
     rig.mirror.state = '{"snapshot":{"a":2}}';
@@ -197,6 +187,14 @@ describe("wrapper slot routing", () => {
     expect(rig.run("edited")).toBe(false);
   });
 });
+
+/** Live's first slot value lands before it reports playing. */
+function slotChangeThenPlay(rig: Rig): void {
+  rig.run('routeSlots({ "3": { index: 206 } })');
+  rig.run('pval(206, 0.5, "718")');
+  rig.run('onTransport(["is_playing", 1])');
+  rig.run('pval(206, 0.6, "800")');
+}
 
 /**
  * A stopped wrapper whose plug-in reported a preset change: slot 3's param

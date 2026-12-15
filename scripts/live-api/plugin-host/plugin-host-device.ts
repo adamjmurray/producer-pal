@@ -3,6 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { amxdFile, HEADER_SIZE } from "../devices/generated-device.ts";
 import {
   isPanelBox,
   panelBoxes,
@@ -19,7 +20,6 @@ import {
 const SLOTS = 128;
 const COLUMNS = 8;
 const KNOBS = 16; // keep in step with KNOBS in plugin-host-panel.ts
-const HEADER_SIZE = 32;
 const CODE_BOX = "v8.codebox";
 const SLOT_BOX = /^slot(dial|lim|prep)\d+$/;
 // Live sends a moving slot about 670 values a second (one per audio block).
@@ -167,18 +167,7 @@ export function extractTemplate(amxd: Buffer): string {
  * @returns An unbuilt device file
  */
 export function templateDevice(template: string, type: DeviceType): Buffer {
-  const body = Buffer.from(`${template}\0`);
-  const header = Buffer.alloc(HEADER_SIZE);
-
-  header.write("ampf", 0, "latin1");
-  header.writeUInt32LE(4, 4);
-  header.write(TYPE_CODES[type], 8, "latin1");
-  header.write("meta", 12, "latin1");
-  header.writeUInt32LE(4, 16);
-  header.write("ptch", 24, "latin1");
-  header.writeUInt32LE(body.length, 28);
-
-  return Buffer.concat([header, body]);
+  return amxdFile(TYPE_CODES[type], Buffer.from(`${template}\0`));
 }
 
 /**

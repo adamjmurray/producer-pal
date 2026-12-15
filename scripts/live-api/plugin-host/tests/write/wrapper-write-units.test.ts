@@ -4,7 +4,8 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { loadWrapper } from "../wrapper-test-helpers.ts";
+import { type Rig } from "../wrapper-test-helpers.ts";
+import { loadParamRig, type ParamRig } from "./param-rig-test-helpers.ts";
 
 interface Landed {
   ok: boolean;
@@ -24,16 +25,7 @@ function writeTo(
   entry: object,
   rest: { at?: number } = {},
 ): Landed {
-  let current = start;
-  const rig = loadWrapper("Plug", (...args) => {
-    if (args[1] === "get") {
-      rig.run(`pval(1, ${current}, ${JSON.stringify(display(current))})`);
-    } else if (typeof args[2] === "number") {
-      current = args[2];
-    }
-  });
-
-  rig.run('pname("P")');
+  const { rig, current } = loadParamRig(display, start);
 
   // Through JSON, as a reply goes: the result is from another realm.
   const [result] = JSON.parse(
@@ -42,7 +34,7 @@ function writeTo(
     ) as string,
   ) as Landed[];
 
-  rest.at = current;
+  rest.at = current();
 
   return result as Landed;
 }
@@ -209,16 +201,7 @@ describe("wrapper write of a number with a unit", () => {
   });
 
   it("refuses a unit the param doesn't show, leaving it as it was", () => {
-    let current = 0.3;
-    const rig = loadWrapper("Plug", (...args) => {
-      if (args[1] === "get") {
-        rig.run(`pval(1, ${current}, ${JSON.stringify(hzOrKhz(current))})`);
-      } else if (typeof args[2] === "number") {
-        current = args[2];
-      }
-    });
-
-    rig.run('pname("P")');
+    const { rig, current } = loadParamRig(hzOrKhz, 0.3);
 
     // Through JSON, as a reply goes: the result is from another realm.
     const [landed] = JSON.parse(
@@ -232,7 +215,7 @@ describe("wrapper write of a number with a unit", () => {
       kind: "nomatch",
       error: "wrong unit: the param shows Hz/kHz, not ms",
     });
-    expect(current).toBe(0.3);
+    expect(current()).toBe(0.3);
   });
 
   it("finds a number between the last one shown and an end showing none", () => {
@@ -554,38 +537,16 @@ describe("wrapper write of -inf", () => {
 });
 
 describe("wrapper write that can't read the param", () => {
-  interface Rig2 {
-    run: (code: string) => unknown;
-    sent: unknown[];
-    current: () => number;
-  }
-
   // One param "P" at 0.3. `answer` says whether the nth `get` is answered.
-  function rigWith(answer: (n: number) => boolean | "throw"): Rig2 {
-    let current = 0.3;
-    let gets = 0;
-    const sent: unknown[] = [];
-    const rig = loadWrapper("Plug", (...args) => {
-      if (args[1] === "get") {
-        const reply = answer(++gets);
+  const rigWith = (
+    answer: (n: number) => boolean | "throw",
+  ): ParamRig & {
+    run: Rig["run"];
+  } => {
+    const param = loadParamRig(decibels, 0.3, answer);
 
-        if (reply === "throw") {
-          throw new Error("vst~ gone");
-        }
-
-        if (reply) {
-          rig.run(`pval(1, ${current}, ${JSON.stringify(decibels(current))})`);
-        }
-      } else if (args[1] === 1) {
-        sent.push(args[2]);
-        current = args[2] as number;
-      }
-    });
-
-    rig.run('pname("P")');
-
-    return { run: rig.run, sent, current: () => current };
-  }
+    return { ...param, run: param.rig.run };
+  };
 
   const write = (text: string, number?: number): string =>
     `JSON.stringify(writeParams([{ name: "P", text: ${JSON.stringify(text)}, number: ${number} }]))`;
