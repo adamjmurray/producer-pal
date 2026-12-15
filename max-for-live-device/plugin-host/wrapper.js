@@ -816,31 +816,55 @@ const REMOTE_SCRIPT_PORTS = [3349, 3351, 3352, 3353, 3354, 3355, 3356, 3357, 335
 const REMOTE_SCRIPT_RETRY_MS = 30000;
 // How long one request may go unanswered. A round trip takes under 100 ms.
 const REMOTE_SCRIPT_TIMEOUT_MS = 1000;
-let remotePort = null; // the port that last set this device's dials
+let remotePort = null; // the port the remote script last answered on
 let remoteMissingAt = 0;
 
 function setDials(changes) {
+  const started = Date.now();
+
+  askRemoteScript(
+    "/generated-device/set-params",
+    {
+      values: changes.map(({ param, value }) => [param, value]),
+      expect: changes.slice(0, 8).map(({ param, was }) => [param, was]),
+      // Setting an automated dial overrides its automation.
+      skip_automated: true,
+    },
+    ({ set, skipped }, port) =>
+      logFollow(`set ${set} via remote script :${port} in ${Date.now() - started} ms, ${skipped} automated`),
+    (why) => {
+      setDialsByApi(changes);
+      logFollow(`set ${changes.length} via Live API (${why})`);
+    },
+  );
+}
+
+// Sends `body`, with this device's path, to the remote script's `route`:
+// onAnswer(result, port) on a 200, else onNone(why). Tries the port that
+// answered last, then the rest. Another Live's script may hold a port and have
+// a device at our path, so `body.expect` carries what some of our params hold
+// now, and a script whose device doesn't match refuses.
+function askRemoteScript(route, body, onAnswer, onNone) {
   if (remotePort == null && Date.now() - remoteMissingAt < REMOTE_SCRIPT_RETRY_MS) {
-    setDialsByApi(changes);
-    return logFollow(`set ${changes.length} via Live API (no remote script)`);
+    return onNone("no remote script");
   }
 
   const others = REMOTE_SCRIPT_PORTS.filter((port) => port !== remotePort);
+  const sent = JSON.stringify({
+    device_path: new LiveAPI("this_device").unquotedpath,
+    ...body,
+  });
 
-  postDials(changes, remotePort == null ? others : [remotePort, ...others], Date.now());
+  askPorts(route, sent, remotePort == null ? others : [remotePort, ...others], onAnswer, onNone);
 }
 
-// Tries each port until one sets the dials. Another Live's script may hold a
-// port and have a device at our path, so the request carries what some of our
-// params hold now, and a script whose device doesn't match refuses.
-function postDials(changes, ports, started) {
+function askPorts(route, sent, ports, onAnswer, onNone) {
   const [port, ...rest] = ports;
 
   if (port == null) {
     remotePort = null;
     remoteMissingAt = Date.now();
-    setDialsByApi(changes);
-    return logFollow(`set ${changes.length} via Live API (no remote script answered)`);
+    return onNone("no remote script answered");
   }
 
   const xhr = new XMLHttpRequest();
@@ -852,10 +876,10 @@ function postDials(changes, ports, started) {
 
     done = true;
     logFollow(`:${port} no answer in ${REMOTE_SCRIPT_TIMEOUT_MS} ms`);
-    postDials(changes, [], started);
+    askPorts(route, sent, [], onAnswer, onNone);
   });
 
-  xhr.open("POST", `http://127.0.0.1:${port}/generated-device/set-params`);
+  xhr.open("POST", `http://127.0.0.1:${port}${route}`);
   xhr.onreadystatechange = function () {
     if (xhr.readyState !== 4 || done) return;
 
@@ -864,23 +888,13 @@ function postDials(changes, ports, started) {
     if (xhr.status !== 200) {
       logFollow(`:${port} answered ${xhr.status} ${String(xhr.responseText).slice(0, 80)}`);
 
-      return postDials(changes, rest, started);
+      return askPorts(route, sent, rest, onAnswer, onNone);
     }
 
-    const { set, skipped } = JSON.parse(xhr.responseText);
-
     remotePort = port;
-    logFollow(`set ${set} via remote script :${port} in ${Date.now() - started} ms, ${skipped} automated`);
+    onAnswer(JSON.parse(xhr.responseText), port);
   };
-  xhr.send(
-    JSON.stringify({
-      device_path: new LiveAPI("this_device").unquotedpath,
-      values: changes.map(({ param, value }) => [param, value]),
-      expect: changes.slice(0, 8).map(({ param, was }) => [param, was]),
-      // Setting an automated dial overrides its automation.
-      skip_automated: true,
-    }),
-  );
+  xhr.send(sent);
   giveUp.schedule(REMOTE_SCRIPT_TIMEOUT_MS);
 }
 
@@ -2649,6 +2663,10 @@ const SLOT_COUNT = 128; // npm run plugin-host:build sets this
 const BAKED = null;
 const NAME_WIDTH = Math.max(2, String(SLOT_COUNT).length);
 const SLOTS_REFRESH_MS = 500;
+// Unmapped slots whose automation now drives nothing, until mapped again. Not
+// saved: a reopened Set shows them as plain unmapped slots.
+const inactiveSlots = new Set();
+
 let slotsReady = false; // the stored mapping is readable, or a plug-in was loaded
 let slotCache = null; // {at, map}: re-read at most every SLOTS_REFRESH_MS
 let slotWriteAt = 0; // when a slot last wrote to vst~
@@ -2757,6 +2775,7 @@ function mapSlot({ slot: slotArg, name, index }) {
   map[n] = { index: target.index, name: read.name, file };
   if (dialSet) setDial(n, read.value);
   saveSlots(map);
+  inactiveSlots.delete(Number(n));
 
   return { ...slotEntry(n, map[n]), dialSet };
 }
@@ -2883,6 +2902,8 @@ const NAME_LINE_PT = BAKED ? 55 : 47;
 // cut.
 const KNOB_HELP = "Shows and sets the plug-in parameter this slot automates.";
 const UNMAPPED_HELP = `${KNOB_HELP} Inactive until a parameter is assigned to the slot, by Producer Pal or with Map.`;
+const INACTIVE_TEXT = "Automation inactive";
+const INACTIVE_HELP = `${KNOB_HELP} This slot's automation does nothing until a parameter is assigned to the slot again, by Producer Pal or with Map.`;
 let knobPage = 0;
 let knobsShown = null; // the page and mapping the knobs last showed
 const turnedAt = {}; // knob -> when the user last turned it
@@ -2936,12 +2957,45 @@ function knobunmap(i) {
   if (!mapMode || n == null || n !== armed) return;
 
   try {
-    unmapSlot({ slot: n });
+    // Read before unmapping: the check needs the slot's dial.
+    const automated = dialHasAutomation(n);
+
+    if (unmapSlot({ slot: n }).unmapped) noteInactive(n, automated);
   } catch (error) {
     post(`ppal-plugin-host: could not unmap slot ${n}: ${error}\n`);
   }
 
   showKnobs(readSlots());
+}
+
+// Arrangement automation shows on the dial (but not while the track plays from
+// Session). Max can't see a Session clip's envelope, so ask the remote script;
+// without it, only arrangement automation is caught.
+function noteInactive(n, automated) {
+  if (automated) {
+    inactiveSlots.add(n);
+
+    return;
+  }
+
+  const param = paramIndexOf(dialName(n));
+
+  if (param == null) return;
+
+  const dial = Number(this.patcher.getnamed(`slotdial${n}`)?.getvalueof());
+
+  askRemoteScript(
+    "/plugin-host/slot-automation",
+    { parameter_index: param, expect: [[param, dial]] },
+    ({ session_clips: clips }) => {
+      // Mapped again while the answer was on its way: nothing to warn about.
+      if (clips > 0 && readSlots()[n] == null) {
+        inactiveSlots.add(n);
+        showKnobs(readSlots());
+      }
+    },
+    () => {},
+  );
 }
 
 function notePick(index) {
@@ -3016,7 +3070,7 @@ function knobSlot(i) {
 }
 
 function showKnobs(map) {
-  const key = `${knobPage} ${mapMode} ${armed} ${JSON.stringify(map)}`;
+  const key = `${knobPage} ${mapMode} ${armed} ${JSON.stringify(map)} ${[...inactiveSlots]}`;
 
   if (key === knobsShown) return;
 
@@ -3035,13 +3089,14 @@ function showKnobs(map) {
     let below = BAKED ? state.values[entry?.index]?.display : entry?.name;
 
     const isArmed = n != null && n === armed;
+    const inactive = !entry && inactiveSlots.has(n);
 
     if (!BAKED) {
       const border = this.patcher.getnamed(`knobarm${i}`);
       const unmap = this.patcher.getnamed(`knobunmap${i}`);
       const unmapX = this.patcher.getnamed(`knobunmapx${i}`);
 
-      below ??= isArmed ? ARMED_TEXT : "—";
+      below ??= inactive ? INACTIVE_TEXT : isArmed ? ARMED_TEXT : "—";
       if (border) border.hidden = !isArmed;
       if (unmap) unmap.hidden = !(isArmed && entry);
       if (unmapX) unmapX.hidden = !(isArmed && entry);
@@ -3063,9 +3118,9 @@ function showKnobs(map) {
     // every knob's clicks, which arm the slot.
     knobBox?.message("ignoreclick", entry && !mapMode ? 0 : 1);
 
-    const help = entry
-      ? `${KNOB_HELP}\n\nMapped to: ${entry.name}`
-      : UNMAPPED_HELP;
+    let help = inactive ? INACTIVE_HELP : UNMAPPED_HELP;
+
+    if (entry) help = `${KNOB_HELP}\n\nMapped to: ${entry.name}`;
 
     knobBox?.message("annotation", help);
     this.patcher.getnamed(`knobhelp${i}`)?.message("annotation", help);

@@ -21,19 +21,10 @@ def set_params(bridge, params):
     """Set `values` ([[param index, value], ...]) on `device_path`.
 
     With `skip_automated`, leaves params that have automation alone: setting
-    one would override it.
-
-    Another Live's script may be on the port the wrapper tried, with a device at
-    the same path. `expect` (a non-empty [[param index, value], ...] of what the
-    wrapper's params hold now) must match, or nothing is set and the wrapper
-    tries the next port: that is a 409, also for an index the device doesn't
-    have. A malformed `expect`, or any bad entry in `values`, is a 400. Both
-    are checked before anything is set.
+    one would override it. The device is checked (`wrapper_device`) and any bad
+    entry in `values` is a 400, both before anything is set.
     """
-    expect = _non_empty_list(params.get("expect"), "expect")
-    expect = _parse_pairs(expect, "expect", None)
-    device = _device_at(bridge.song, params)
-    _check_expected(device, expect)
+    device = wrapper_device(bridge.song, params)
     values = params.get("values")
     values = _parse_values([] if values is None else values, device)
 
@@ -58,6 +49,21 @@ def set_params(bridge, params):
             song.end_undo_step()
 
     return {"set": len(values) - skipped, "skipped": skipped, "ms": round((time.perf_counter() - started) * 1000, 2)}
+
+
+def wrapper_device(song, params):
+    """The device at `device_path`, if it is the asking wrapper's.
+
+    Another Live's script may be on the port the wrapper tried, with a device at
+    the same path. `expect` (a non-empty [[param index, value], ...] of what the
+    wrapper's params hold now) must match, or this is a 409 and the wrapper
+    tries the next port, also for an index the device doesn't have. A malformed
+    `expect` is a 400.
+    """
+    expect = _parse_pairs(_non_empty_list(params.get("expect"), "expect"), "expect", None)
+    device = _device_at(song, params)
+    _check_expected(device, expect)
+    return device
 
 
 def _non_empty_list(value, name):

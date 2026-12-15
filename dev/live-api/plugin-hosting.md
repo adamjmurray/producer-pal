@@ -109,7 +109,14 @@ it.
   - An armed, mapped knob shows a red X in its corner (`knobunmapx<n>`, a hidden
     comment under a `ubutton`, `knobunmap<n>`). Clicking it unmaps the slot,
     which stays armed. The dial's automation stays in Live and drives nothing
-    until the slot is mapped again.
+    until the slot is mapped again, so a slot that had some shows "Automation
+    inactive" on its name line (and says why in its Info View text) until then.
+    Not saved: a reopened Set shows a plain unmapped slot. Arrangement
+    automation is read from the dial's `automation_state` (0 while the track
+    plays from Session); Max can't see a Session clip's envelope, so the wrapper
+    asks the remote script (`/plugin-host/slot-automation`, over the same
+    channel follow uses). Without the remote script, only arrangement automation
+    is caught.
   - An armed knob shows a border, and "Move a control" while it is unmapped.
     There is no timeout and no Esc.
 - **Name row**: the `pluginname` comment, between the buttons and the tabs. The
