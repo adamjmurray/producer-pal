@@ -21,7 +21,7 @@ import { warpedFileEndBeats } from "#src/tools/clip/helpers/warped-file-end.ts";
 import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 
 /** Why a clip that should have grown stopped short, with nothing in its way. */
-export const LIVE_STOPPED_IT = "Live stopped the clip there";
+const LIVE_STOPPED_IT = "Live stopped the clip there";
 
 /** An unlooped audio clip can only show what its file holds. */
 const NO_MORE_CONTENT = "the audio file has no more content to show";
@@ -85,25 +85,18 @@ export function handleUnloopedLengthening({
 
     clip.set("loop_end", loopStart + arrangementLengthBeats);
 
-    // Clearing leaves nothing to stop it, so this is Live refusing the span.
     const landed = (clip.getProperty("end_time") as number) - clipStartTime;
 
     // A clip that didn't grow isn't reported as resized, as with audio.
-    if (landed <= currentArrangementLength + SAME_TIME_EPSILON) {
-      refuseClipWork(
-        reasons,
-        clip.id,
-        `arrangementLength unchanged: ${LIVE_STOPPED_IT}`,
-      );
-
-      return [];
-    }
-
-    if (landed < arrangementLengthBeats - SAME_TIME_EPSILON) {
-      noteLandedShort(reasons, clip.id, landed, LIVE_STOPPED_IT);
-    }
-
-    return [{ id: clip.id }];
+    return checkClearedGrowth(
+      reasons,
+      clip.id,
+      landed,
+      currentArrangementLength,
+      arrangementLengthBeats,
+    )
+      ? [{ id: clip.id }]
+      : [];
   }
 
   // Audio: the clip can only grow as far as its file reaches.
@@ -304,6 +297,40 @@ function noteNothingToShow(reasons: ClipReasons, clipId: string): void {
     clipId,
     `arrangementLength unchanged: ${NO_MORE_CONTENT}`,
   );
+}
+
+/**
+ * Check a clip that grew with its lane cleared ahead. Nothing else could stop
+ * it, so a clip that stayed put or fell short is Live refusing the span.
+ * @param reasons - What each clip has to say, added to
+ * @param clipId - The clip that was lengthened
+ * @param landedBeats - The arrangement length it reached, in beats
+ * @param currentBeats - The arrangement length it had before, in beats
+ * @param targetBeats - The arrangement length asked for, in beats
+ * @returns Whether the clip grew
+ */
+export function checkClearedGrowth(
+  reasons: ClipReasons,
+  clipId: string,
+  landedBeats: number,
+  currentBeats: number,
+  targetBeats: number,
+): boolean {
+  if (landedBeats <= currentBeats + SAME_TIME_EPSILON) {
+    refuseClipWork(
+      reasons,
+      clipId,
+      `arrangementLength unchanged: ${LIVE_STOPPED_IT}`,
+    );
+
+    return false;
+  }
+
+  if (landedBeats < targetBeats - SAME_TIME_EPSILON) {
+    noteLandedShort(reasons, clipId, landedBeats, LIVE_STOPPED_IT);
+  }
+
+  return true;
 }
 
 /**
