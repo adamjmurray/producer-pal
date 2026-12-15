@@ -17,6 +17,7 @@ import {
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
+import { expectNewHeldHostDevice } from "./helpers/host-device-test-helpers.ts";
 import * as maxConsole from "#src/shared/max/v8-max-console.ts";
 import { inRequestScope } from "./in-request-scope.ts";
 
@@ -250,9 +251,7 @@ describe("the Producer Pal device's object", () => {
       surrenderHostDevice(held);
 
       // A new one is held straight away, so no later lookup has to build it.
-      expect(heldHostDevice()).not.toBe(held);
-      expect(LiveAPI.from("this_device")).toBe(heldHostDevice());
-      expect(LiveAPI.from("this_device").path).toBe("this_device");
+      expectNewHeldHostDevice(held);
     });
 
     expect(held?.path).toBe("");

@@ -14,6 +14,7 @@ import {
   duplicatingTrackMethods,
   setupArrangementClip,
   setupClip,
+  setupCuttableTrack,
   setupTrack,
 } from "#src/tools/shared/arrangement/tests/helpers/arrangement-mock-objects.ts";
 import { registerTakeLaneTrack } from "#src/tools/shared/arrangement/tests/helpers/take-lane-test-helpers.ts";
@@ -105,37 +106,8 @@ function registerCuttableTrack(
     path: livePath.track(0).clipSlot(0),
     methods: { create_audio_clip: () => null },
   });
-  const head = { is_arrangement_clip: 1, start_time: 0, end_time: 16 };
-  const existing = setupArrangementClip("200", 0, head);
 
-  setupClip("400", {
-    properties: { is_arrangement_clip: 1, start_time: 116, end_time: 132 },
-  });
-  setupClip("500", {
-    properties: { is_arrangement_clip: 1, start_time: 4, end_time: 16 },
-  });
-  const trackProps: Record<string, unknown> = {
-    arrangement_clips: ["id", existing.id],
-    has_midi_input: hasMidiInput,
-  };
-  const methods = duplicatingTrackMethods();
-
-  return setupTrack(0, {
-    properties: trackProps,
-    methods: {
-      ...methods,
-      duplicate_clip_to_arrangement: (...args: unknown[]) => {
-        const result = methods.duplicate_clip_to_arrangement?.(...args);
-
-        if (args[1] === 4) {
-          head.end_time = 4;
-          trackProps.arrangement_clips = ["id", "200", "id", "500"];
-        }
-
-        return result;
-      },
-    },
-  });
+  return setupCuttableTrack(0, { has_midi_input: hasMidiInput });
 }
 
 /**

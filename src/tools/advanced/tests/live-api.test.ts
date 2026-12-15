@@ -12,6 +12,7 @@ import {
   resetLiveApiTracking,
 } from "#src/live-api-adapter/live-api-release.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { expectNewHeldHostDevice } from "#src/live-api-adapter/tests/objects/helpers/host-device-test-helpers.ts";
 import {
   clearMockRegistry,
   registerMockObject,
@@ -330,9 +331,7 @@ describe("liveApi", () => {
         ],
       });
 
-      expect(heldHostDevice()).not.toBe(held);
-      expect(LiveAPI.from("this_device")).toBe(heldHostDevice());
-      expect(LiveAPI.from("this_device").path).toBe("this_device");
+      expectNewHeldHostDevice(held);
 
       endLiveApiScope();
       vi.unstubAllEnvs();

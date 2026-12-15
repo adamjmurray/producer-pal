@@ -6,6 +6,8 @@
 // What the hosted copyParamsFrom suites share: a source wrapper (101), targets
 // of the same plug-in, and a wrapper bus that answers for them.
 
+import { expect, vi } from "vitest";
+import { installCapturingTask } from "#src/live-api-adapter/protocols/tests/v8-protocol-test-helpers.ts";
 import {
   type WrapperMessage,
   infoReply,
@@ -130,4 +132,28 @@ export async function update(
   ctx?: Parameters<typeof updateDevice>[1],
 ): Promise<unknown> {
   return await Promise.resolve().then(() => updateDevice(args, ctx));
+}
+
+/**
+ * Run a call the wrapper never answers the write of, firing the wait's timeout
+ * once it has started.
+ * @param args - The update-device args
+ * @returns What the call answered
+ */
+export async function updateWriteTimingOut(
+  args: Parameters<typeof updateDevice>[0],
+): Promise<unknown> {
+  const callbacks: Array<() => void> = [];
+  const restore = installCapturingTask(callbacks);
+
+  try {
+    const pending = update(args);
+
+    await vi.waitFor(() => expect(callbacks.length).toBeGreaterThan(0));
+    callbacks.at(-1)?.();
+
+    return await pending;
+  } finally {
+    restore();
+  }
 }

@@ -8,8 +8,7 @@
 // after the call's own write, whatever the order. The target's slots are read
 // once, by the copy's own check, and not at all when the copy is refused.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { installCapturingTask } from "#src/live-api-adapter/protocols/tests/v8-protocol-test-helpers.ts";
+import { beforeEach, describe, expect, it } from "vitest";
 import { clearMockRegistry } from "#src/test/mocks/mock-registry.ts";
 import { installWrapper } from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
 import {
@@ -31,6 +30,7 @@ import {
   registerTarget,
   serum,
   update,
+  updateWriteTimingOut,
 } from "./update-device-hosted-copy-test-helpers.ts";
 
 /** What a call that names `params` and copies from 101 onto 102 says of the copy. */
@@ -126,8 +126,6 @@ describe("updateDevice hosted plug-in, copy leaves the slots of named params", (
   it("leaves the slot too when the write is never sent and the copy runs in its usual place", async () => {
     const first = registerTarget("102", 1);
     const second = registerTarget("103", 2);
-    const callbacks: Array<() => void> = [];
-    const restore = installCapturingTask(callbacks);
 
     // The wrapper never answers the first target's write, so the second is
     // not tried: its params are refused before anything is sent.
@@ -136,27 +134,20 @@ describe("updateDevice hosted plug-in, copy leaves the slots of named params", (
       write: undefined,
     });
 
-    try {
-      const pending = update({
+    expect(
+      await updateWriteTimingOut({
         id: "102,103",
         copyParamsFrom: "101",
         params: MIX_90,
-      });
-
-      await vi.waitFor(() => expect(callbacks.length).toBeGreaterThan(0));
-      callbacks.at(-1)?.();
-
-      expect(await pending).toStrictEqual([
-        expect.objectContaining({ id: "102", copied: COPIED_BUT_MIX_ENTRY }),
-        expect.objectContaining({
-          id: "103",
-          copied: COPIED_BUT_MIX_ENTRY,
-          params: [{ name: "Mix", ok: false, detail: expect.any(String) }],
-        }),
-      ]);
-    } finally {
-      restore();
-    }
+      }),
+    ).toStrictEqual([
+      expect.objectContaining({ id: "102", copied: COPIED_BUT_MIX_ENTRY }),
+      expect.objectContaining({
+        id: "103",
+        copied: COPIED_BUT_MIX_ENTRY,
+        params: [{ name: "Mix", ok: false, detail: expect.any(String) }],
+      }),
+    ]);
 
     expect(valuesOf(second)).toStrictEqual(COPIED_BUT_MIX);
   });

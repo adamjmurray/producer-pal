@@ -7,7 +7,6 @@
 // sent to the wrapper, so a param the call names wins over the copy.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { installCapturingTask } from "#src/live-api-adapter/protocols/tests/v8-protocol-test-helpers.ts";
 import { clearMockRegistry } from "#src/test/mocks/mock-registry.ts";
 import {
   infoReply,
@@ -27,6 +26,7 @@ import {
   registerTarget,
   serum,
   update,
+  updateWriteTimingOut,
 } from "./update-device-hosted-copy-test-helpers.ts";
 
 describe("updateDevice hosted plug-in, copyParamsFrom with params", () => {
@@ -155,38 +155,29 @@ describe("updateDevice hosted plug-in, copyParamsFrom with params", () => {
 
   it("reports the copy and a write that may have changed when the wrapper never answers", async () => {
     const target = registerTarget();
-    const callbacks: Array<() => void> = [];
-    const restore = installCapturingTask(callbacks);
 
     // Answers everything but the write.
     installWrapper({ ...serum({}), write: undefined });
 
-    try {
-      const pending = update({
+    expect(
+      await updateWriteTimingOut({
         id: "102",
         copyParamsFrom: "101",
         params: MIX_90,
-      });
-
-      await vi.waitFor(() => expect(callbacks.length).toBeGreaterThan(0));
-      callbacks.at(-1)?.();
-
-      expect(await pending).toStrictEqual({
-        id: "102",
-        path: "t0/d1",
-        copied: COPIED_BUT_MIX_ENTRY,
-        params: [
-          {
-            name: "Mix",
-            ok: false,
-            detail:
-              "may have changed: the hosted plug-in didn't answer; read the device to check",
-          },
-        ],
-      });
-    } finally {
-      restore();
-    }
+      }),
+    ).toStrictEqual({
+      id: "102",
+      path: "t0/d1",
+      copied: COPIED_BUT_MIX_ENTRY,
+      params: [
+        {
+          name: "Mix",
+          ok: false,
+          detail:
+            "may have changed: the hosted plug-in didn't answer; read the device to check",
+        },
+      ],
+    });
 
     expect(valuesOf(target)).toStrictEqual(COPIED_BUT_MIX);
   });

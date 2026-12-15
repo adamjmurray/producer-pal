@@ -25,6 +25,8 @@ import {
   setMainLane,
   setTakeLane,
   TAKE,
+  listedAndRead,
+  viewWithClipBGone,
 } from "./lane-view-fixtures.ts";
 
 /**
@@ -136,19 +138,12 @@ describe("LaneView boundaries", () => {
     });
 
     it("never reads a clip that is gone, even under a reported stretch", () => {
-      const track = setMainLane([
-        { id: "a", start: 0, end: 8 },
-        { id: "b", start: 8, end: 16 },
-      ]);
-      const view = new LaneView();
+      const view = viewWithClipBGone();
 
-      view.clips(MAIN);
-      track.properties.arrangement_clips = children("a");
       view.wrote(MAIN, { start: 8, end: 16 });
       clearReads();
 
-      expect(view.clips(MAIN).map(({ id }) => id)).toStrictEqual(["a"]);
-      expect(readOf(["a", "b"])).toStrictEqual([]);
+      expect(listedAndRead(view)).toStrictEqual({ listed: ["a"], read: [] });
     });
   });
 

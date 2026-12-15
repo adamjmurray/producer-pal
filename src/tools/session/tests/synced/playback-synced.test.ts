@@ -152,6 +152,12 @@ describe("playback play-session-clips-synced", () => {
       ],
     };
 
+    const DRIFTING_CLIPS = [
+      { id: "clip-1-0", path: "t1/s0" },
+      { id: "clip-2-0", path: "t2/s0" },
+      { id: "clip-3-0", path: "t3/s0" },
+    ];
+
     it("aims every clip at the same loop start", async () => {
       const { log } = world({ ...DRIFTING, driftPerFire: 0.02 });
 
@@ -168,11 +174,7 @@ describe("playback play-session-clips-synced", () => {
         ]),
       );
       expect(result.sync).toBe("starts in 0.2s, when t0/s0 loops");
-      expect(result.clip).toStrictEqual([
-        { id: "clip-1-0", path: "t1/s0" },
-        { id: "clip-2-0", path: "t2/s0" },
-        { id: "clip-3-0", path: "t3/s0" },
-      ]);
+      expect(result.clip).toStrictEqual(DRIFTING_CLIPS);
     });
 
     it("fires a clip plainly, and says so, once the loop start has passed", async () => {
@@ -194,9 +196,8 @@ describe("playback play-session-clips-synced", () => {
       ]);
       expect(result.sync).toBe("starts in 0.2s, when t0/s0 loops");
       expect(result.clip).toStrictEqual([
-        { id: "clip-1-0", path: "t1/s0" },
-        { id: "clip-2-0", path: "t2/s0" },
-        { id: "clip-3-0", path: "t3/s0", detail: "fired without sync" },
+        ...DRIFTING_CLIPS.slice(0, 2),
+        { ...DRIFTING_CLIPS[2], detail: "fired without sync" },
       ]);
     });
   });

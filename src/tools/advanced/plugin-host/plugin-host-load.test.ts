@@ -74,6 +74,25 @@ function resolvesTo(
   });
 }
 
+/**
+ * Load a plug-in into device 9, check what the wrapper is sent, and let it
+ * succeed.
+ *
+ * @param plugin - Plug-in name to load
+ * @param payload - The payload the wrapper should receive
+ */
+async function expectLoadSends(
+  plugin: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  const pending = pluginHost({ deviceId: "9", action: "load", plugin });
+
+  await vi.waitFor(() => expect(globalThis.messnamed).toHaveBeenCalled());
+  expect(sent().payload).toStrictEqual(payload);
+  plugin_host_response(sent().requestId, '{"success":true}');
+  await pending;
+}
+
 describe("ppal-plugin-host load", () => {
   beforeEach(() => {
     vi.mocked(protocolMock.requestNode).mockReset();
@@ -153,14 +172,7 @@ describe("ppal-plugin-host load", () => {
       false,
     );
 
-    const pending = pluginHost({
-      deviceId: "9",
-      action: "load",
-      plugin: "Pro-Q 4",
-    });
-
-    await vi.waitFor(() => expect(globalThis.messnamed).toHaveBeenCalled());
-    expect(sent().payload).toStrictEqual({
+    await expectLoadSends("Pro-Q 4", {
       deviceId: "9",
       op: "load",
       format: "VST3",
@@ -169,8 +181,6 @@ describe("ppal-plugin-host load", () => {
       name: "Pro-Q 4",
       synth: false,
     });
-    plugin_host_response(sent().requestId, '{"success":true}');
-    await pending;
   });
 
   it("loads an AU by its name, with no sub", async () => {
@@ -183,14 +193,7 @@ describe("ppal-plugin-host load", () => {
       "AU",
     );
 
-    const pending = pluginHost({
-      deviceId: "9",
-      action: "load",
-      plugin: "AUDelay",
-    });
-
-    await vi.waitFor(() => expect(globalThis.messnamed).toHaveBeenCalled());
-    expect(sent().payload).toStrictEqual({
+    await expectLoadSends("AUDelay", {
       deviceId: "9",
       op: "load",
       format: "AU",
@@ -198,8 +201,6 @@ describe("ppal-plugin-host load", () => {
       name: "AUDelay",
       synth: false,
     });
-    plugin_host_response(sent().requestId, '{"success":true}');
-    await pending;
   });
 
   it("loads a VST2 by its bundle name without .vst, as VST2", async () => {
@@ -212,14 +213,7 @@ describe("ppal-plugin-host load", () => {
       "VST",
     );
 
-    const pending = pluginHost({
-      deviceId: "9",
-      action: "load",
-      plugin: "Kaivo",
-    });
-
-    await vi.waitFor(() => expect(globalThis.messnamed).toHaveBeenCalled());
-    expect(sent().payload).toStrictEqual({
+    await expectLoadSends("Kaivo", {
       deviceId: "9",
       op: "load",
       format: "VST2",
@@ -228,8 +222,6 @@ describe("ppal-plugin-host load", () => {
       name: "Kaivo",
       synth: true,
     });
-    plugin_host_response(sent().requestId, '{"success":true}');
-    await pending;
   });
 
   it("loads a Windows VST2 without .dll, and sends its path with / separators", async () => {
@@ -242,14 +234,7 @@ describe("ppal-plugin-host load", () => {
       "VST",
     );
 
-    const pending = pluginHost({
-      deviceId: "9",
-      action: "load",
-      plugin: "Aalto_x64",
-    });
-
-    await vi.waitFor(() => expect(globalThis.messnamed).toHaveBeenCalled());
-    expect(sent().payload).toStrictEqual({
+    await expectLoadSends("Aalto_x64", {
       deviceId: "9",
       op: "load",
       format: "VST2",
@@ -258,8 +243,6 @@ describe("ppal-plugin-host load", () => {
       name: "Aalto_x64",
       synth: true,
     });
-    plugin_host_response(sent().requestId, '{"success":true}');
-    await pending;
   });
 
   it("passes the resolver's error through without messaging the wrapper", async () => {

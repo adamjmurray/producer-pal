@@ -44,6 +44,22 @@ const noop = (): null => null;
 const track0 = livePath.track(0);
 const rackPath = String(track0.device(0));
 
+/** Registers the rack, a chain holding one device, and that device. */
+function registerDeviceInChain(
+  chainPath: string,
+  devicePath: string,
+  refuse: boolean,
+): void {
+  registerMockObject("rack", { path: rackPath, type: "RackDevice" });
+  registerMockObject("chain_0", {
+    path: chainPath,
+    type: "Chain",
+    properties: { devices: children("device_0") },
+    methods: refuse ? { delete_device: noop } : {},
+  });
+  registerMockObject("device_0", { path: devicePath, type: "Device" });
+}
+
 const CASES: DeleteCase[] = [
   {
     name: "track",
@@ -164,17 +180,11 @@ const CASES: DeleteCase[] = [
     survivor:
       "device t0/d0/c0/d0 (id device_0) still exists, so Live did not delete it",
     setup: (refuse) => {
-      registerMockObject("rack", { path: rackPath, type: "RackDevice" });
-      registerMockObject("chain_0", {
-        path: String(track0.device(0).chain(0)),
-        type: "Chain",
-        properties: { devices: children("device_0") },
-        methods: refuse ? { delete_device: noop } : {},
-      });
-      registerMockObject("device_0", {
-        path: String(track0.device(0).chain(0).device(0)),
-        type: "Device",
-      });
+      registerDeviceInChain(
+        String(track0.device(0).chain(0)),
+        String(track0.device(0).chain(0).device(0)),
+        refuse,
+      );
     },
   },
   {
@@ -250,17 +260,11 @@ const CASES: DeleteCase[] = [
     id: "device_0",
     survivor: "still exists, so Live did not delete it",
     setup: (refuse) => {
-      registerMockObject("rack", { path: rackPath, type: "RackDevice" });
-      registerMockObject("chain_0", {
-        path: String(track0.device(0).returnChain(0)),
-        type: "Chain",
-        properties: { devices: children("device_0") },
-        methods: refuse ? { delete_device: noop } : {},
-      });
-      registerMockObject("device_0", {
-        path: String(track0.device(0).returnChain(0).device(0)),
-        type: "Device",
-      });
+      registerDeviceInChain(
+        String(track0.device(0).returnChain(0)),
+        String(track0.device(0).returnChain(0).device(0)),
+        refuse,
+      );
     },
   },
   {

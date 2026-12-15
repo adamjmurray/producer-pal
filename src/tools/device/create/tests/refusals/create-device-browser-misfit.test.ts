@@ -21,6 +21,7 @@ import {
   registerTempTrack,
   TEMP_TRACK,
 } from "../browser/temp-track-test-helpers.ts";
+import { registerDrumRackReturnChain } from "./rack-test-helpers.ts";
 
 vi.mock(
   import("#src/live-api-adapter/protocols/node-request-v8-protocol.ts"),
@@ -132,22 +133,7 @@ describe("createDevice — a browser device a rack's return chain can't take", (
   beforeEach(() => {
     liveSet = mockWorkingDeviceMoves();
     liveSet.methods.delete_track = vi.fn();
-    registerMockObject("t0", { path: livePath.track(0), type: "Track" });
-    registerMockObject("rack", {
-      path: livePath.track(0).device(0),
-      type: "RackDevice",
-      properties: {
-        type: 1,
-        can_have_chains: 1,
-        can_have_drum_pads: 1,
-        return_chains: children("rc0"),
-      },
-    });
-    registerMockObject("rc0", {
-      path: livePath.track(0).device(0).returnChain(0),
-      type: "Chain",
-      properties: { devices: [] },
-    });
+    registerDrumRackReturnChain();
     ({ tempTrack } = registerTempTrack(liveSet));
   });
 

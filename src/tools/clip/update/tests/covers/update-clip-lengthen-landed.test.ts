@@ -34,6 +34,16 @@ function envelopesThrowFor(id: string): void {
   });
 }
 
+/** A lane with clips 100 (beats 0-16) and 101 (beats 20-28), both resizing like Live. */
+function setUpResizingLane(): void {
+  setUpLane([
+    { id: "100", start: 0, length: 16 },
+    { id: "101", start: 20, length: 8 },
+  ]);
+  resizesLikeLiveClip(lookupMockObject("100") as RegisteredMockObject);
+  resizesLikeLiveClip(lookupMockObject("101") as RegisteredMockObject);
+}
+
 describe("a resize in place", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -98,12 +108,7 @@ describe("a resize in place", () => {
   });
 
   it("still replaces the clip it covers when a later step throws", async () => {
-    setUpLane([
-      { id: "100", start: 0, length: 16 },
-      { id: "101", start: 20, length: 8 },
-    ]);
-    resizesLikeLiveClip(lookupMockObject("100") as RegisteredMockObject);
-    resizesLikeLiveClip(lookupMockObject("101") as RegisteredMockObject);
+    setUpResizingLane();
     envelopesThrowFor("100");
 
     const result = (await updateClip({
@@ -118,12 +123,7 @@ describe("a resize in place", () => {
 
   // The slot is ignored beside a length, so the clip is resized where it is.
   it("replaces the clip it covers when a slot rides along with the length", async () => {
-    setUpLane([
-      { id: "100", start: 0, length: 16 },
-      { id: "101", start: 20, length: 8 },
-    ]);
-    resizesLikeLiveClip(lookupMockObject("100") as RegisteredMockObject);
-    resizesLikeLiveClip(lookupMockObject("101") as RegisteredMockObject);
+    setUpResizingLane();
 
     const result = (await updateClip({
       id: "101,100",
