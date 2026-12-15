@@ -41,6 +41,19 @@ describe("export-audio on Windows", () => {
     expect(script).toContain("Join-Path 'C:\\Temp\\ppal-render-x'");
   });
 
+  it("doubles curly quotes, which PowerShell also ends a string at", async () => {
+    powerShellReturns("ok\r\n");
+
+    await windowsExport({
+      ...OPTIONS,
+      track: "x\u2019; Start-Process calc; #\u2018\u201A\u201B",
+    });
+
+    expect(lastPowerShellScript()).toContain(
+      "$track = 'x\u2019\u2019; Start-Process calc; #\u2018\u2018\u201A\u201A\u201B\u201B'",
+    );
+  });
+
   it("passes on what went wrong in the dialog", async () => {
     powerShellReturns("error: Rendered Track has no 'Nope'. It offers: Main");
 

@@ -200,12 +200,13 @@ function firstLine(text) {
 }
 
 /**
- * Quote a value as a PowerShell literal string.
+ * Quote a value as a PowerShell literal string. PowerShell also ends one at a
+ * curly single quote (U+2018 to U+201B), so those are doubled too.
  * @param {string} value - The raw value.
  * @returns {string} The value in single quotes.
  */
 function psString(value) {
-  return `'${value.replaceAll("'", "''")}'`;
+  return `'${value.replaceAll(/['\u2018-\u201B]/g, "$&$&")}'`;
 }
 
 /**
