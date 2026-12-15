@@ -109,12 +109,20 @@ restarting nothing. How: `dev/live-api/launch-quantization.md`.
 - **A loop start further off than the call can wait for is refused the same
   way**, but only when a wait is needed: the limit is the request deadline less
   5 s, or 30 s with no deadline. A fire that lands now goes ahead even with a
-  deadline inside that margin.
+  deadline inside that margin. The wait checked is the time until a grid fits;
+  with the arrangement loop on and song time due to wrap before the loop start
+  (a wrap changes which grids fit), it is the whole time to the loop start, so
+  some calls that would have synced sooner are refused.
 - **A loop start on no usable launch grid fires plainly and says so**: `sync:`
   text in playback, a warning in create-clip. Grids no longer than the 0.15 s
-  guard are not usable.
+  guard are not usable. A grid fits when song time plus the beats to the loop
+  start is on it, as of the fire. With the arrangement loop on a wrap changes
+  that sum, so the wait re-checks at every poll; no grid fitting on two polls in
+  a row (one can be a skewed read) ends the wait and fires plainly.
 - **A call that has to wait answers late, once the clips are fired.** The wait
-  ends as soon as a grid fits, when the transport stops, or at the limit above.
+  ends as soon as a grid fits, when the transport stops, when the reference clip
+  stops, or at the limit above. Time to the loop start is the reference clip's
+  own, so an arrangement loop wrapping song time doesn't change it.
 - **A call with no clip on a regular track to sync plans nothing.** All targets
   skipped: no `sync`, no wait, no refusal. Only group or return slots: they fire
   plainly with no wait, no per-slot `detail`, and
@@ -127,9 +135,11 @@ restarting nothing. How: `dev/live-api/launch-quantization.md`.
 - **A slot that can't reach it fires plainly**: `detail: "fired without sync"`
   on its entry, and, when none synced, `sync: "nothing fired in sync"`.
   create-clip warns `auto: the loop start was missed; fired without sync`. That
-  is a stopped transport, a wait that ran out, or, for a later clip, a start
-  less than 30 ms ahead or a full grid length or more ahead (song time jumped
-  back). The 0.15 s guard applies to the first clip only.
+  is a stopped transport, a reference that stopped playing or looping, a wait
+  that ran out, or, for a later clip, a start less than 30 ms ahead, already
+  passed (the reference loop restarted) or off its grid as of that clip's own
+  fire (a wrap or a locate since the first). The 0.15 s guard applies to the
+  first clip only.
 - **Success says when**: `sync: "starts in 2.2s, when t7/s1 loops"`, the time to
   the one loop start as of the first fire.
 - **A synced launch restarts the transport for two or more clips only when it

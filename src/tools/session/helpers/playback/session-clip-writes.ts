@@ -116,7 +116,7 @@ export function syncReport(checked: ClipWriteState): string | undefined {
     return `starts in ${startsIn}s, when ${launch.reference} loops`;
   }
 
-  if (launch.startBeat != null) {
+  if (launch.clipPath != null) {
     return "nothing fired in sync";
   }
 
@@ -175,7 +175,7 @@ function fireSlot(
 ): string | undefined {
   const { checked } = step;
   const { launch } = checked;
-  const wantsSync = launch?.startBeat != null;
+  const wantsSync = launch?.clipPath != null;
   let startsIn: number | null = null;
 
   if (launch != null && wantsSync && syncable) {

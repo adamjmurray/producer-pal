@@ -10,6 +10,8 @@ import { type MaybePromise } from "#src/tools/shared/write-pipeline/write-pipeli
 
 /** Beats two positions may differ by and still count as the same one */
 const EPSILON = 0.02;
+/** Beats under which a start a grid away counts as exactly one */
+const TIE = 1e-6;
 /** A loop start nearer than this is aimed past: the fire might land after it */
 const GUARD_SECONDS = 0.15;
 /**
@@ -33,18 +35,32 @@ interface Grid {
 interface PlayingLoop {
   trackIndex: number;
   path: string;
+  /** The clip's Live API path */
+  clipPath: string;
   /** Loop length in beats */
   length: number;
-  /** Song time of its next loop start, in beats */
-  restartsAt: number;
+  /** Beats until its next loop start */
+  restartsIn: number;
+}
+
+/** A playing clip's loop, as of now */
+interface LoopReading {
+  /** Loop length in beats */
+  length: number;
+  /** Beats until the loop's next start */
+  restartsIn: number;
+  /** The playhead */
+  position: number;
 }
 
 /** Where clips fired in sync are to start. */
 export interface SyncedLaunch {
-  /** Song time of a loop start to land on. Absent: nothing to sync to */
-  startBeat?: number;
-  /** The loop's length: every `loopBeats` after `startBeat` is a loop start too */
-  loopBeats?: number;
+  /**
+   * Live API path of the playing clip whose loop starts are to be landed on.
+   * Absent: nothing to sync to. Its playhead is the clock: it keeps running
+   * when song time wraps at an arrangement loop.
+   */
+  clipPath?: string;
   /** The loop synced to, "t0/s1" */
   reference?: string;
   /** Why the clips fire without sync, when something is looping */
@@ -60,23 +76,30 @@ export interface SyncedLaunch {
 
 /** The loop start a call's clips all aim at */
 interface Aim {
-  startBeat: number;
   /** The grid that lands a fire on it. Absent: fire without sync */
   grid?: Grid;
   /** Seconds to it, as of the first fire */
   startsIn: number;
+  /** The reference's playhead at the first fire: a lower one is a restart */
+  position: number;
+  /** Loop starts between the first fire and the one aimed at */
+  loopsAhead: number;
 }
 
 /** When to fire, as of now. */
 interface Timing {
-  /** The loop start being aimed at */
-  startBeat: number;
-  /** Beats until it */
+  /** Beats until the loop start being aimed at */
   remaining: number;
+  /** The reference's playhead */
+  position: number;
+  /** Loop starts between now and the one aimed at */
+  loopsAhead: number;
   /** The grid a fire right now lands on it with, when there is one */
   grid?: Grid;
   /** Milliseconds until there is one */
   waitMs: number;
+  /** No usable grid has a line on the loop start, as of now */
+  noGrid: boolean;
   tempo: number;
 }
 
@@ -87,6 +110,9 @@ interface Timing {
  * A launch lands on Live's quantization grid, which counts from the top of the
  * song and not from a playing clip. So the clips are fired with a quantization
  * of their own, one whose grid has a line on the loop start and none before it.
+ * Time to the loop start comes from the playing clip's playhead, not song time,
+ * and is read again at every poll: an arrangement loop wraps song time and
+ * leaves the playhead alone, so the grid that fits can change during a wait.
  * @param liveSet - The live_set object
  * @param targetTracks - Indices of the tracks about to be fired
  * @param deadline - When the request must finish, if it says
@@ -123,7 +149,7 @@ export function syncedLaunch(
   // has to divide the longest as well.
   const stray = references.find(
     (loop) =>
-      isOffGrid(longest.restartsAt - loop.restartsAt, loop.length) ||
+      isOffGrid(longest.restartsIn - loop.restartsIn, loop.length) ||
       isOffGrid(longest.length, loop.length),
   );
 
@@ -134,14 +160,10 @@ export function syncedLaunch(
     );
   }
 
-  const launch = {
-    startBeat: longest.restartsAt,
-    loopBeats: longest.length,
-    reference: longest.path,
-  };
+  const launch = { clipPath: longest.clipPath, reference: longest.path };
   const timing = launchTiming(liveSet, launch);
 
-  if (timing == null) {
+  if (timing == null || timing.noGrid) {
     return {
       unsynced: `${longest.path} doesn't loop on Live's launch grid, so nothing can start exactly with it`,
     };
@@ -152,8 +174,15 @@ export function syncedLaunch(
       ? DEFAULT_MAX_WAIT_MS
       : deadline - Date.now() - DEADLINE_MARGIN_MS;
 
+  // A wrap of the arrangement loop before the start changes which grids fit, so
+  // the wait to the largest one is no bound: only the time to the start is.
+  const waitMs =
+    timing.waitMs > 0 && wrapsWithin(liveSet, timing.remaining)
+      ? (timing.remaining * MS_PER_MINUTE) / timing.tempo
+      : timing.waitMs;
+
   // A launch that needs no wait goes ahead however little time is left.
-  if (timing.waitMs > 0 && timing.waitMs > maxWaitMs) {
+  if (waitMs > 0 && waitMs > maxWaitMs) {
     throw new Error(
       `${longest.path} next loops in ${seconds(timing.remaining, timing.tempo)}s, ` +
         `too long for this call to wait; ${PLAIN_HINT}`,
@@ -176,20 +205,39 @@ export function awaitLaunchWindow(
 ): MaybePromise<void> {
   const timing = launchTiming(liveSet, launch);
 
-  if (timing == null || timing.waitMs <= 0) {
+  // The wait lasts until a grid is picked: the same test the fire then makes
+  if (timing == null || timing.noGrid || timing.grid != null) {
     return;
   }
 
   const pollingInterval = 20;
   const waitEndsAt = launch.waitEndsAt ?? Date.now() + DEFAULT_MAX_WAIT_MS;
+  // One object for the whole wait: it is a request's, not held past it
+  const clip = LiveAPI.from(launch.clipPath as string);
+
+  let noGridPolls = 0;
 
   // A stopped transport ends the wait: nothing is left to sync to. So does
-  // running out of time, which a tempo drop mid-wait can cause.
+  // running out of time, which a tempo drop mid-wait can cause, and a reference
+  // that stopped. Song time and the playhead are two reads, so one poll with no
+  // grid might be skew: it takes two in a row.
   return waitUntil(
-    () =>
-      !((liveSet.getProperty("is_playing") as number) > 0) ||
-      !((launchTiming(liveSet, launch)?.waitMs ?? 0) > 0) ||
-      Date.now() >= waitEndsAt,
+    () => {
+      if (!((liveSet.getProperty("is_playing") as number) > 0)) {
+        return true;
+      }
+
+      const now = launchTiming(liveSet, launch, clip);
+
+      noGridPolls = now?.noGrid === true ? noGridPolls + 1 : 0;
+
+      return (
+        now == null ||
+        noGridPolls >= 2 ||
+        now.grid != null ||
+        Date.now() >= waitEndsAt
+      );
+    },
     {
       pollingInterval,
       maxRetries: Math.ceil((waitEndsAt - Date.now()) / pollingInterval) + 10,
@@ -228,7 +276,7 @@ export function fireSynced(
 
   const { aim } = launch;
 
-  if (aim?.grid == null || !stillAhead(liveSet, aim.startBeat, aim.grid)) {
+  if (aim?.grid == null || !stillAhead(liveSet, launch, aim, aim.grid)) {
     slot.call("fire");
 
     return null;
@@ -257,7 +305,6 @@ export function fireSynced(
  * @returns Each loop, with when it next starts over
  */
 function playingLoops(liveSet: LiveAPI): PlayingLoop[] {
-  const now = liveSet.getProperty("current_song_time") as number;
   const trackCount = liveSet.getChildIds("tracks").length;
   const loops: PlayingLoop[] = [];
 
@@ -269,25 +316,17 @@ function playingLoops(liveSet: LiveAPI): PlayingLoop[] {
       continue;
     }
 
-    const clip = LiveAPI.from(
-      livePath.track(trackIndex).clipSlot(sceneIndex).clip(),
-    );
+    const clipPath = livePath.track(trackIndex).clipSlot(sceneIndex).clip();
+    const clip = LiveAPI.from(clipPath);
+    const loop = readLoop(clip);
 
-    if (!clip.exists() || !clip.getProperty("looping")) {
-      continue;
-    }
-
-    const loopEnd = clip.getProperty("loop_end") as number;
-    const length = loopEnd - (clip.getProperty("loop_start") as number);
-    const position = clip.getProperty("playing_position") as number;
-
-    // A playhead past the loop's end runs on to the clip's end: not looping.
-    if (length > 0 && position <= loopEnd) {
+    if (loop != null) {
       loops.push({
         trackIndex,
         path: `t${trackIndex}/s${sceneIndex}`,
-        length,
-        restartsAt: now + (loopEnd - position),
+        clipPath,
+        length: loop.length,
+        restartsIn: loop.restartsIn,
       });
     }
   }
@@ -296,26 +335,75 @@ function playingLoops(liveSet: LiveAPI): PlayingLoop[] {
 }
 
 /**
+ * @param clip - A session clip
+ * @returns Its loop, or null when it isn't playing and looping
+ */
+function readLoop(clip: LiveAPI): LoopReading | null {
+  if (
+    !clip.exists() ||
+    !clip.getProperty("looping") ||
+    !clip.getProperty("is_playing")
+  ) {
+    return null;
+  }
+
+  const loopEnd = clip.getProperty("loop_end") as number;
+  const length = loopEnd - (clip.getProperty("loop_start") as number);
+  const position = clip.getProperty("playing_position") as number;
+
+  // A playhead past the loop's end runs on to the clip's end: not looping.
+  return length > 0 && position <= loopEnd
+    ? { length, restartsIn: loopEnd - position, position }
+    : null;
+}
+
+/**
  * Whether the call's loop start is still safely ahead of a fire. Not when the
- * transport has stopped or the start is too near to hit, nor when song time
- * jumped back (a loop wrap or a locate): a line of the grid before it would
- * then be the one the launch latches to.
+ * transport has stopped, the reference no longer loops, or the loop start is
+ * too near to hit, already passed (the playhead is back near the loop's start)
+ * or off the grid as of now: a later line of the grid would then be the one the
+ * launch latches to.
  * @param liveSet - The live_set object
- * @param startBeat - The call's loop start
+ * @param launch - Where the clips are to start
+ * @param aim - The loop start the call fixed
  * @param grid - The grid the clips are fired with
  * @returns True when a fire now lands on the loop start
  */
-function stillAhead(liveSet: LiveAPI, startBeat: number, grid: Grid): boolean {
+function stillAhead(
+  liveSet: LiveAPI,
+  launch: SyncedLaunch,
+  aim: Aim,
+  grid: Grid,
+): boolean {
   if (!((liveSet.getProperty("is_playing") as number) > 0)) {
     return false;
   }
 
-  const remaining =
-    startBeat - (liveSet.getProperty("current_song_time") as number);
+  const loop = readLoop(LiveAPI.from(launch.clipPath as string));
+
+  if (loop == null) {
+    return false;
+  }
+
+  const loopsAhead = aim.loopsAhead - (loop.position < aim.position ? 1 : 0);
+
+  if (loopsAhead < 0) {
+    return false;
+  }
+
+  const remaining = loop.restartsIn + loopsAhead * loop.length;
   const margin =
     ((liveSet.getProperty("tempo") as number) / 60) * LATER_CLIP_MARGIN_SECONDS;
+  const startBeat =
+    (liveSet.getProperty("current_song_time") as number) + remaining;
 
-  return remaining >= margin && remaining < grid.beats;
+  // Live takes the grid's next line from song time as of this fire, so a wrap
+  // or a locate since the first fire can leave the loop start off the grid.
+  return (
+    remaining >= margin &&
+    remaining < grid.beats &&
+    !isOffGrid(startBeat, grid.beats)
+  );
 }
 
 /**
@@ -326,34 +414,52 @@ function stillAhead(liveSet: LiveAPI, startBeat: number, grid: Grid): boolean {
 function chooseAim(liveSet: LiveAPI, launch: SyncedLaunch): Aim | null {
   const timing = launchTiming(liveSet, launch);
 
-  return timing == null
+  return timing == null || timing.noGrid
     ? null
     : {
-        startBeat: timing.startBeat,
         grid: timing.grid,
         startsIn: seconds(timing.remaining, timing.tempo),
+        position: timing.position,
+        loopsAhead: timing.loopsAhead,
       };
 }
 
 /**
- * When to fire for the next loop start that is still far enough off to hit.
+ * When to fire for the next loop start that is still far enough off to hit. A
+ * grid lands a fire there when song time now plus the beats to it is on the
+ * grid (Live takes the grid's next line in song time as of the fire, whatever
+ * wraps come before the clip starts) and no line comes before it.
  * @param liveSet - The live_set object
  * @param launch - Where the clips are to start
- * @returns The timing, or null when no grid has a line on the loop start
+ * @param clip - The reference clip, when the caller keeps one for repeated calls
+ * @returns The timing, or null when the reference isn't looping any more
  */
-function launchTiming(liveSet: LiveAPI, launch: SyncedLaunch): Timing | null {
-  if (launch.startBeat == null || launch.loopBeats == null) {
+function launchTiming(
+  liveSet: LiveAPI,
+  launch: SyncedLaunch,
+  clip?: LiveAPI,
+): Timing | null {
+  if (launch.clipPath == null) {
+    return null;
+  }
+
+  const reference = clip ?? LiveAPI.from(launch.clipPath);
+  const loop = readLoop(reference);
+
+  if (loop == null) {
     return null;
   }
 
   const now = liveSet.getProperty("current_song_time") as number;
   const tempo = liveSet.getProperty("tempo") as number;
   const guard = (tempo / 60) * GUARD_SECONDS;
-  const behind = now + guard - launch.startBeat;
-  const startBeat =
-    launch.startBeat +
-    Math.max(0, Math.ceil(behind / launch.loopBeats)) * launch.loopBeats;
-  const remaining = startBeat - now;
+  // Loops to skip so the start is past the guard: a loop shorter than it takes more
+  const loopsAhead = Math.max(
+    0,
+    Math.ceil((guard - loop.restartsIn) / loop.length),
+  );
+  const remaining = loop.restartsIn + loopsAhead * loop.length;
+  const startBeat = now + remaining;
   // Largest first. A grid no longer than the guard never gets its turn: the
   // loop start is aimed past before the grid's last line is.
   const aligned = launchGrids(liveSet).filter(
@@ -361,21 +467,42 @@ function launchTiming(liveSet: LiveAPI, launch: SyncedLaunch): Timing | null {
   );
   const [largest] = aligned;
 
-  if (largest == null) {
-    return null;
-  }
-
-  // The smallest grid with no line before the loop start
-  const grid = aligned.findLast((candidate) => candidate.beats > remaining);
-  const waitBeats = remaining - largest.beats;
+  // The smallest grid with no line before the loop start. With the start a grid
+  // away the fire is on a line itself, and Live may take that one: poll on.
+  const grid = aligned.findLast(
+    (candidate) => candidate.beats > remaining + TIE,
+  );
+  const waitBeats = remaining - (largest?.beats ?? 0);
 
   return {
-    startBeat,
     remaining,
+    position: loop.position,
+    loopsAhead,
     grid,
     waitMs: grid == null ? (waitBeats * MS_PER_MINUTE) / tempo : 0,
+    noGrid: largest == null,
     tempo,
   };
+}
+
+/**
+ * @param liveSet - The live_set object
+ * @param beats - How far ahead to look
+ * @returns True when the arrangement loop is on and song time reaches its end
+ *   within `beats`, so it wraps
+ */
+function wrapsWithin(liveSet: LiveAPI, beats: number): boolean {
+  if (!liveSet.getProperty("loop")) {
+    return false;
+  }
+
+  const loopEnd =
+    (liveSet.getProperty("loop_start") as number) +
+    (liveSet.getProperty("loop_length") as number);
+  const now = liveSet.getProperty("current_song_time") as number;
+
+  // Past the loop's end the transport runs on without wrapping
+  return now < loopEnd && now + beats >= loopEnd;
 }
 
 /**

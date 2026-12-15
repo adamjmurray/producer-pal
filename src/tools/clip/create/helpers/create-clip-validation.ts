@@ -195,13 +195,14 @@ function launchInSync(
         launch,
       );
 
-      unsynced ||= startsIn == null && launch.startBeat != null;
+      unsynced ||= startsIn == null && launch.clipPath != null;
     }
 
     if (launch.unsynced != null) {
       emitWarning(`auto: ${launch.unsynced}; fired without sync`);
     } else if (unsynced) {
-      // The transport stopped, or the wait ran out of time
+      // The transport stopped, the reference stopped, no grid fit after a wrap, or
+      // the wait ran out of time
       emitWarning("auto: the loop start was missed; fired without sync");
     }
   };

@@ -104,8 +104,7 @@ describe("syncedLaunch", () => {
         [1],
       ),
     ).toStrictEqual({
-      startBeat: 8,
-      loopBeats: 8,
+      clipPath: "live_set tracks 0 clip_slots 2 clip",
       reference: "t0/s2",
       // No deadline: the default wait of 30 s
       waitEndsAt: Date.now() + 30_000,
@@ -126,8 +125,7 @@ describe("syncedLaunch", () => {
     );
 
     expect(launch).toStrictEqual({
-      startBeat: 16,
-      loopBeats: 16,
+      clipPath: "live_set tracks 1 clip_slots 0 clip",
       reference: "t1/s0",
       waitEndsAt: Date.now() + 30_000,
     });
@@ -205,8 +203,7 @@ describe("syncedLaunch", () => {
     );
 
     expect(launch).toStrictEqual({
-      startBeat: 8,
-      loopBeats: 8,
+      clipPath: "live_set tracks 0 clip_slots 0 clip",
       reference: "t0/s0",
       waitEndsAt: Date.now() + 30_000,
     });
@@ -244,7 +241,7 @@ describe("syncedLaunch", () => {
       [1],
     );
 
-    expect(launch.startBeat).toBe(8.5);
+    expect(launch.reference).toBe("t0/s0");
     expect(launch.unsynced).toBeUndefined();
   });
 
@@ -384,9 +381,32 @@ describe("fireSynced", () => {
 
     // 0.2 beats is 0.1 s: the fire could land after it. So it is the start
     // after that one, 8.2 beats away on a 4 bar line.
-    expect(launch.startBeat).toBe(8);
     expect(world.log[0]).toBe("quant 3");
     expect(startsIn).toBe(4.1);
+  });
+
+  // 0.15 s is 0.435 beats at 174 BPM: the loop (0.25 beats) restarts more than
+  // once inside the guard, so several loop starts are skipped.
+  it("aims past every loop start inside the guard of a very short loop", () => {
+    const world = setupSyncedWorld({
+      tempo: 174,
+      songTime: 7.4,
+      loops: [{ track: 0, length: 0.25, position: 0.15 }],
+      fires: FIRE_T1,
+    });
+    const startsIn = fireT1();
+
+    // The loop start 0.1 beats off, then 0.35, are inside the guard: 0.6 is
+    // the third, on a 1 beat grid
+    expect(world.log[0]).toBe("quant 8");
+    expect(startsIn).toBe(0.2);
+    // On a loop start: the playhead is at 0 or about to be
+    expect(
+      Math.min(
+        world.playheadAtStart("t1/s0"),
+        0.25 - world.playheadAtStart("t1/s0"),
+      ),
+    ).toBeLessThan(1e-6);
   });
 
   it("puts the quantization back even when the fire throws", () => {
@@ -495,6 +515,49 @@ describe("awaitLaunchWindow", () => {
     expect(world.log[0]).toBe("quant 6");
   });
 
+  /**
+   * Wait with song time moved by `locate(tick)` beats at each poll, as skewed
+   * reads of song time and the playhead would.
+   * @param locate - How far song time moves at a poll, by its number from 1
+   * @returns The world, the launch, and how many polls the wait took
+   */
+  async function waitWithLocates(locate: (tick: number) => number): Promise<{
+    world: ReturnType<typeof setupSyncedWorld>;
+    launch: SyncedLaunch;
+    ticks: number;
+  }> {
+    const world = setupSyncedWorld(LOOP_AT_START);
+    const liveSet = LiveAPI.from(livePath.liveSet);
+    const launch = syncedLaunch(liveSet, [1]);
+    let ticks = 0;
+
+    world.onTick(() => world.locate(locate(++ticks)));
+    await awaitLaunchWindow(liveSet, launch);
+
+    return { world, launch, ticks };
+  }
+
+  it("keeps waiting through one poll with no grid that fits, then syncs", async () => {
+    // Song time reads 0.1 beats off for the third poll only
+    const { world, launch } = await waitWithLocates((tick) =>
+      tick === 3 ? 0.1 : tick === 4 ? -0.1 : 0,
+    );
+
+    expect(world.songTime()).toBeGreaterThanOrEqual(8);
+    expect(fireT1(launch)).not.toBeNull();
+    expect(world.log[0]).toBe("quant 6");
+  });
+
+  it("gives up after two polls in a row with no grid that fits", async () => {
+    const { world, launch, ticks } = await waitWithLocates((tick) =>
+      tick === 3 ? 0.1 : 0,
+    );
+
+    expect(ticks).toBe(4);
+    expect(fireT1(launch)).toBeNull();
+    expect(world.log).toStrictEqual(["fire t1/s0"]);
+  });
+
   it("stops waiting when the transport stops, and the fire goes plain", async () => {
     const world = setupSyncedWorld(LOOP_AT_START);
     const liveSet = LiveAPI.from(livePath.liveSet);
@@ -515,7 +578,7 @@ describe("awaitLaunchWindow", () => {
     const launch = syncedLaunch(liveSet, [1]);
 
     world.onTick(() => {
-      delete launch.startBeat;
+      delete launch.clipPath;
     });
 
     await awaitLaunchWindow(liveSet, launch);

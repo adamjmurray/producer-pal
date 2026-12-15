@@ -27,12 +27,6 @@ const DRIFTING: WorldOptions = {
     { track: 2, scene: 0 },
   ],
 };
-// Loop start 28 is exactly 0.5 beats off, so the 1/4 grid (1 beat) fits it
-const EXACT: WorldOptions = {
-  songTime: 27.5,
-  loops: [{ track: 0, length: 4, position: 3.5 }],
-  fires: DRIFTING.fires,
-};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -67,6 +61,18 @@ function setup(world: WorldOptions): {
   };
 }
 
+/**
+ * @param world - The world
+ * @param launch - The call's launch
+ */
+function expectSecondPlain(
+  world: ReturnType<typeof setupSyncedWorld>,
+  launch: SyncedLaunch,
+): void {
+  expect(fireTrack(2, launch)).toBeNull();
+  expect(world.log.slice(3)).toStrictEqual(["fire t2/s0"]);
+}
+
 describe("fireSynced across the slots of one call", () => {
   it("fires every slot on the same loop start, and reports one time", () => {
     const { world, launch } = setup({ ...DRIFTING, driftPerFire: 0.02 });
@@ -90,8 +96,7 @@ describe("fireSynced across the slots of one call", () => {
     const { world, launch } = setup({ ...DRIFTING, driftPerFire: 0.5 });
 
     expect(fireTrack(1, launch)).toBe(0.2);
-    expect(fireTrack(2, launch)).toBeNull();
-    expect(world.log.slice(3)).toStrictEqual(["fire t2/s0"]);
+    expectSecondPlain(world, launch);
   });
 
   it("fires plainly when the loop start is nearer than the margin", () => {
@@ -99,26 +104,73 @@ describe("fireSynced across the slots of one call", () => {
     const { world, launch } = setup({ ...DRIFTING, driftPerFire: 0.26 });
 
     expect(fireTrack(1, launch)).toBe(0.2);
-    expect(fireTrack(2, launch)).toBeNull();
-    expect(world.log.slice(3)).toStrictEqual(["fire t2/s0"]);
+    expectSecondPlain(world, launch);
   });
 
-  it("fires plainly when song time jumped back a whole grid line", () => {
-    // Back to 27.0, 1 beat off: the grid's line at 27 would latch first
-    const { world, launch } = setup({ ...EXACT, driftPerFire: -0.5 });
+  it("fires plainly once the reference has restarted, even with song time wrapped", () => {
+    const { world, launch } = setup({
+      ...DRIFTING,
+      arrangementLoop: { length: 28 },
+      driftPerFire: 0.5,
+    });
 
-    expect(fireTrack(1, launch)).not.toBeNull();
-    expect(fireTrack(2, launch)).toBeNull();
-    expect(world.log.slice(3)).toStrictEqual(["fire t2/s0"]);
+    expect(fireTrack(1, launch)).toBe(0.2);
+    expectSecondPlain(world, launch);
   });
 
-  it("still fires in sync when song time only jumped back within the grid line", () => {
-    // Back to 27.25, 0.75 beats off: the line at 27 is already behind it
-    const { world, launch } = setup({ ...EXACT, driftPerFire: -0.25 });
+  it("fires plainly when the reference stopped playing since the first fire", () => {
+    const { world, launch } = setup(DRIFTING);
 
-    expect(fireTrack(1, launch)).not.toBeNull();
-    expect(fireTrack(2, launch)).not.toBeNull();
-    expect(world.log.filter((entry) => entry === "quant 8")).toHaveLength(2);
+    expect(fireTrack(1, launch)).toBe(0.2);
+    world.stopLoop(0);
+    expectSecondPlain(world, launch);
+  });
+
+  // The reference has restarted by the second fire, but song time plus the
+  // beats to its next start is on the grid again (the loop is a whole grid
+  // long): only the restart tells it the aimed start was missed.
+  it("fires plainly when the reference restarted since the first fire", () => {
+    const { world, launch } = setup({
+      ...DRIFTING,
+      songTime: 6,
+      loops: [{ track: 0, length: 4, position: 2 }],
+      driftPerFire: 2.1,
+    });
+
+    expect(fireTrack(1, launch)).toBe(1);
+    expectSecondPlain(world, launch);
+  });
+
+  it("fires plainly when song time was moved since the first fire", () => {
+    // Loop start 28, 0.5 beats off, on the 1/4 grid. A locate of 0.25 beats
+    // leaves it off the grid: Live would land 0.25 beats late.
+    const { world, launch } = setup({
+      songTime: 27.5,
+      loops: [{ track: 0, length: 4, position: 3.5 }],
+      fires: DRIFTING.fires,
+      locatePerFire: -0.25,
+    });
+
+    expect(fireTrack(1, launch)).toBe(0.3);
+    expectSecondPlain(world, launch);
+  });
+
+  it("counts a loop start passed during the call against a start aimed past the guard", () => {
+    // 0.2 beats off is inside the 0.3 beat guard: aimed at the start after it,
+    // 4.2 beats away. Once the reference restarts, that one is 0.2 beats off
+    // again and a later clip can still hit it.
+    const { world, launch } = setup({
+      ...DRIFTING,
+      songTime: 27.8,
+      loops: [{ track: 0, length: 4, position: 3.8 }],
+      driftPerFire: 0.3,
+    });
+
+    expect(fireTrack(1, launch)).toBe(2.1);
+    expect(fireTrack(2, launch)).toBe(2.1);
+    expect(world.log.filter((entry) => entry.startsWith("quant"))).toHaveLength(
+      4,
+    );
   });
 
   it("keeps firing plainly when the first found no grid, even if one would fit later", () => {
@@ -167,7 +219,7 @@ describe("fireSynced across the slots of one call", () => {
     expect(fireTrack(1, launch)).toBeNull();
     expect(launch.aim).toBeUndefined();
     expect(fireTrack(2, launch)).toBe(0.2);
-    expect(launch.aim?.startBeat).toBe(28);
+    expect(launch.aim?.grid?.value).toBe(10);
     expect(world.log).toStrictEqual([
       "fire t1/s0",
       "quant 10",

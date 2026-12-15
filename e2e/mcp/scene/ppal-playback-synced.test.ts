@@ -16,6 +16,9 @@
  * launch_quantization writes); one that fired plainly is none. Those cases need
  * the remote script.
  *
+ * With the arrangement loop on, song time wraps while a session clip's playhead
+ * runs on, and Live's launch grid keeps counting elapsed beats.
+ *
  * Run with: npm run e2e:mcp -- scene/ppal-playback-synced
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -262,5 +265,74 @@ describe("ppal-playback play-session-clips-synced", () => {
       await undoOnce();
       expect(await readTrackName()).toBe(original);
     });
+  });
+});
+
+describe("ppal-playback play-session-clips-synced with the arrangement loop on", () => {
+  const ARRANGEMENT_LOOP = ["loop", "loop_start", "loop_length"];
+  let saved: number[] = [];
+
+  beforeEach(async () => {
+    await setConfig({ liveApiEnabled: true });
+    globalQuantization = await calls.readGlobalQuantization();
+    saved = (await calls.liveApi(
+      ARRANGEMENT_LOOP.map((property) => ({ type: "get-property", property })),
+    )) as number[];
+    await calls.makeLoop(REFERENCE, "8bars");
+    await calls.makeLoop(FIRED, "2bars");
+  });
+
+  afterEach(async () => {
+    await calls.stopAll();
+    // Length first: the start can't pass the end
+    await calls.liveApi([
+      { type: "set-property", property: "loop_length", value: saved[2] },
+      { type: "set-property", property: "loop_start", value: saved[1] },
+      { type: "set-property", property: "loop", value: saved[0] },
+    ]);
+
+    if (globalQuantization != null) {
+      await calls.setGlobalQuantization(globalQuantization);
+    }
+  });
+
+  it("syncs to the reference's loop start after the arrangement loop has wrapped", async () => {
+    await calls.setGlobalQuantization(ONE_BAR);
+    await calls.startLoop(REFERENCE);
+    await calls.liveApi([
+      { type: "set-property", property: "loop_start", value: 0 },
+      { type: "set-property", property: "loop_length", value: 12 },
+      { type: "set-property", property: "loop", value: 1 },
+    ]);
+    // Song time has wrapped once the playhead runs 12 beats ahead of it. Stay
+    // early in the loop, so the start is still reachable.
+    await calls.waitFor(async () => {
+      const { songTime, positions } = await calls.snapshot([REFERENCE]);
+
+      return positions[0]! - songTime > 11.9 && positions[0]! < 20;
+    }, 20_000);
+
+    const quantization = await calls.clipValue(FIRED, "launch_quantization");
+    const started = Date.now();
+    const result = parseToolResult<SyncedResult>(
+      await calls.playbackSynced(FIRED),
+    );
+
+    // With song time wrapped, the 2 bar grid fits at the next wrap, when the
+    // playhead is at 24: 4 to 12 beats on from the wait above, 2.2 to 6.7 s
+    expect(Date.now() - started).toBeLessThan(9000);
+    expect(result.sync).toMatch(/^starts in \d+(\.\d)?s, when t8\/s3 loops$/);
+    await calls.waitFor(() => calls.isClipPlaying(FIRED), 20_000);
+
+    const after = await calls.snapshot([REFERENCE, FIRED]);
+
+    // The fired clip began with the reference's loop (its playhead is near 0)
+    expect(after.positions[0]).toBeLessThan(2);
+    expect(
+      loopDistance(after.positions[0]!, after.positions[1]!, LENGTH),
+    ).toBeLessThan(IN_SYNC);
+    expect(await calls.clipValue(FIRED, "launch_quantization")).toBe(
+      quantization,
+    );
   });
 });
