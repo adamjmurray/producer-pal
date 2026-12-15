@@ -7,17 +7,18 @@ import { useEffect } from "preact/hooks";
 
 /**
  * Route browser back/forward (hashchange) to the matching conversation, or to a
- * new one when the hash clears; the manager's own hash writes are skipped by a
- * ref flag. Back/Forward tears the conversation down as the sidebar does, which
- * stops a streaming turn — so it asks `confirmLeave` and puts the hash back.
+ * new one when the hash clears. If `programmaticHashRef` is given, the
+ * manager's own hash writes are skipped by that flag. If `confirmLeave` is
+ * given, it is asked before the conversation is torn down (which stops a
+ * streaming turn), and the hash is put back when it says no.
  * @param params - Navigation dependencies (see the parameter type)
  */
 export function useHashNavigation(params: {
-  programmaticHashRef: { current: boolean };
+  programmaticHashRef?: { current: boolean };
   activeId: () => string | null;
   switchConversation: (id: string) => Promise<void>;
   startNewConversation: () => void;
-  confirmLeave: () => boolean;
+  confirmLeave?: () => boolean;
 }): void {
   const {
     programmaticHashRef,
@@ -29,7 +30,7 @@ export function useHashNavigation(params: {
 
   useEffect(() => {
     const handler = () => {
-      if (programmaticHashRef.current) {
+      if (programmaticHashRef?.current) {
         programmaticHashRef.current = false;
 
         return;
@@ -41,11 +42,11 @@ export function useHashNavigation(params: {
         return;
       }
 
-      if (!confirmLeave()) {
+      if (confirmLeave && !confirmLeave()) {
         // The browser already moved; put the id back on the entry we landed on.
         // replaceState rather than assigning the hash: no new history entry, and
         // no second hashchange to re-enter this handler.
-        restoreHash(activeId());
+        replaceLocationHash(activeId());
 
         return;
       }
@@ -100,7 +101,7 @@ export function setLocationHash(id: string | null): void {
  * Rewrite the current history entry's hash without firing a hashchange.
  * @param id - Conversation id to put back, or null to clear the hash
  */
-function restoreHash(id: string | null): void {
+export function replaceLocationHash(id: string | null): void {
   const base = window.location.pathname + window.location.search;
 
   history.replaceState(null, "", id ? `${base}#${id}` : base);
