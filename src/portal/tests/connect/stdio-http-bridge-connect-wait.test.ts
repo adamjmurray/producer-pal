@@ -13,10 +13,12 @@ import { type ReplyCheck } from "../../device/check-reply.ts";
 import { CONNECT_WAITS } from "../../device/connect-waits.ts";
 import { StdioHttpBridge } from "../../stdio-http-bridge.ts";
 import {
+  dropQueuedClientCalls,
   hangUntilClosed,
   holdNextConnect,
   mockClient,
   mockTransport,
+  resetClientToConnect,
   type TestBridge,
 } from "../helpers/stdio-http-bridge-test-helpers.ts";
 
@@ -76,17 +78,12 @@ describe("StdioHttpBridge connect wait", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.clearAllMocks();
-    mockClient.connect.mockReset();
-    mockClient.close.mockReset();
-    mockClient.connect.mockResolvedValue(undefined);
-    mockClient.close.mockResolvedValue(undefined);
+    resetClientToConnect();
     bridge = bridgeAt("http://localhost:3350/mcp");
   });
 
   afterEach(() => {
-    mockClient.connect.mockReset();
-    mockClient.close.mockReset();
+    dropQueuedClientCalls();
     vi.useRealTimers();
   });
 

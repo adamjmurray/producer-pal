@@ -68,6 +68,25 @@ function queueTwoWrites(overrides?: RequestOverrides): ReturnType<
 }
 
 /**
+ * Expects the held read and second write to go out after the first write, then
+ * answers them.
+ * @param sent - The calls that reached V8
+ * @param read - The held read's answer
+ * @param second - The held second write's answer
+ */
+async function finishReadAndSecondWrite(
+  sent: Sent[],
+  read: Promise<McpResponse>,
+  second: Promise<McpResponse>,
+): Promise<void> {
+  expect(sent.map((s) => s.tool)).toStrictEqual([WRITE, READ, WRITE]);
+
+  sent[1]?.answer();
+  sent[2]?.answer();
+  await Promise.all([read, second]);
+}
+
+/**
  * Expects the queue, with one write sent so far, to take the next one at once.
  * @param call - The queued call function
  * @param sent - The calls that reached V8
@@ -246,11 +265,7 @@ describe("withWriteQueue", () => {
 
     finishLate(null);
     await settle();
-    expect(sent.map((s) => s.tool)).toStrictEqual([WRITE, READ, WRITE]);
-
-    sent[1]?.answer();
-    sent[2]?.answer();
-    await Promise.all([read, second]);
+    await finishReadAndSecondWrite(sent, read, second);
   });
 
   it("frees the queue when a timed-out write finishes with no one waiting", async () => {
@@ -465,11 +480,7 @@ describe("withWriteQueue afterWrite", () => {
 
     endStep();
     await settle();
-    expect(sent.map((s) => s.tool)).toStrictEqual([WRITE, READ, WRITE]);
-
-    sent[1]?.answer();
-    sent[2]?.answer();
-    await Promise.all([read, second]);
+    await finishReadAndSecondWrite(sent, read, second);
     await settle();
     // Free the queue for the tests after this one.
     endStep();

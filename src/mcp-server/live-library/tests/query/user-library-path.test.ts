@@ -231,31 +231,25 @@ describe("findUserLibraryPath from Live's preferences", () => {
     expect(await findUserLibraryPath()).toBe(library);
   });
 
-  it("skips a Library.cfg without a User Library entry", async () => {
-    const library = folder(join(scratchDir, "Lib", "User Library"));
-
-    writeCfg(macCfg("12.3"), join(scratchDir, "Lib"), 1000);
-    folder(dirname(macCfg("12.4")));
-    writeFileSync(macCfg("12.4"), "<Ableton />");
-
-    expect(await findUserLibraryPath()).toBe(library);
-  });
-
-  it.each([
-    ["has no ProjectPath", ""],
-    ["has an empty ProjectPath", '<ProjectPath Value="" />'],
-  ])("skips a Library.cfg whose entry %s", async (_, pathTag) => {
-    const library = folder(join(scratchDir, "Lib", "User Library"));
-
-    writeCfg(macCfg("12.3"), join(scratchDir, "Lib"), 1000);
-    folder(dirname(macCfg("12.4")));
-    writeFileSync(
-      macCfg("12.4"),
-      `<Ableton><ContentLibrary><UserLibrary><LibraryProject Id="0">
+  const userLibraryEntry = (pathTag: string): string =>
+    `<Ableton><ContentLibrary><UserLibrary><LibraryProject Id="0">
         <ProjectName Value="User Library" />
         ${pathTag}
-      </LibraryProject></UserLibrary></ContentLibrary></Ableton>`,
-    );
+      </LibraryProject></UserLibrary></ContentLibrary></Ableton>`;
+
+  it.each([
+    ["without a User Library entry", "<Ableton />"],
+    ["whose entry has no ProjectPath", userLibraryEntry("")],
+    [
+      "whose entry has an empty ProjectPath",
+      userLibraryEntry('<ProjectPath Value="" />'),
+    ],
+  ])("skips a Library.cfg %s", async (_, cfg) => {
+    const library = folder(join(scratchDir, "Lib", "User Library"));
+
+    writeCfg(macCfg("12.3"), join(scratchDir, "Lib"), 1000);
+    folder(dirname(macCfg("12.4")));
+    writeFileSync(macCfg("12.4"), cfg);
 
     expect(await findUserLibraryPath()).toBe(library);
   });

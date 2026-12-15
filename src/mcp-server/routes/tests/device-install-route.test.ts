@@ -38,7 +38,10 @@ import {
 } from "../../tests/config-dir-test-helpers.ts";
 import { registerDeviceInstallRoutes } from "../device-install-route.ts";
 import { findUserLibraryPath } from "../../live-library/query/user-library-path.ts";
-import { expectBlankUserLibraryRejected } from "./user-library-route-test-helpers.ts";
+import {
+  expectBadUserLibraryRejected,
+  expectBlankUserLibraryRejected,
+} from "./user-library-route-test-helpers.ts";
 
 // The real lookup reads Live's browser database off the developer's machine.
 vi.mock(import("../../live-library/query/user-library-path.ts"), () => ({
@@ -362,13 +365,7 @@ describe("device-install routes", () => {
 
       runFromDownloads(frozenDevice(VERSION));
 
-      const missing = await postInstall({ userLibrary: join(library, "nope") });
-      const relative = await postInstall({ userLibrary: "User Library" });
-
-      expect(missing.status).toBe(400);
-      expect(await errorOf(missing)).toMatch(/^Not a folder/);
-      expect(relative.status).toBe(400);
-      expect(await errorOf(relative)).toMatch(/^Not an absolute path/);
+      await expectBadUserLibraryRejected(postInstall, library);
     });
 
     it("rejects a foreign browser origin", async () => {
@@ -553,15 +550,7 @@ describe("device-install routes", () => {
 
       await expectBlankUserLibraryRejected(postWrappers);
 
-      const missing = await postWrappers({
-        userLibrary: join(library, "nope"),
-      });
-      const relative = await postWrappers({ userLibrary: "User Library" });
-
-      expect(missing.status).toBe(400);
-      expect(await errorOf(missing)).toMatch(/^Not a folder/);
-      expect(relative.status).toBe(400);
-      expect(await errorOf(relative)).toMatch(/^Not an absolute path/);
+      await expectBadUserLibraryRejected(postWrappers, library);
       expect(existsSync(pluginHostPath(library, PLUGIN_HOST_WRAPPERS[0]))).toBe(
         false,
       );

@@ -11,10 +11,12 @@ import { partialModule } from "../helpers/partial-module-test-helpers.ts";
 import { CONNECT_WAITS } from "../../device/connect-waits.ts";
 import { StdioHttpBridge } from "../../stdio-http-bridge.ts";
 import {
+  dropQueuedClientCalls,
   hangUntilClosed,
   holdNextConnect,
   mockClient,
   mockTransport,
+  resetClientToConnect,
   type TestBridge,
 } from "../helpers/stdio-http-bridge-test-helpers.ts";
 
@@ -39,11 +41,7 @@ describe("StdioHttpBridge connect time limit", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.clearAllMocks();
-    mockClient.connect.mockReset();
-    mockClient.close.mockReset();
-    mockClient.connect.mockResolvedValue(undefined);
-    mockClient.close.mockResolvedValue(undefined);
+    resetClientToConnect();
     bridge = new StdioHttpBridge(
       "http://localhost:3350/mcp",
     ) as unknown as TestBridge;
@@ -51,8 +49,7 @@ describe("StdioHttpBridge connect time limit", () => {
 
   afterEach(() => {
     // Drop anything a failed test left queued
-    mockClient.connect.mockReset();
-    mockClient.close.mockReset();
+    dropQueuedClientCalls();
     vi.useRealTimers();
   });
 

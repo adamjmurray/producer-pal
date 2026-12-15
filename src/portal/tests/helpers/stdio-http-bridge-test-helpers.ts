@@ -88,6 +88,20 @@ export interface TestBridge {
   _ensureHttpConnection: (timeoutMs?: number) => Promise<void>;
 }
 
+/** Clears the stand-in client so its connect and close both succeed. */
+export function resetClientToConnect(): void {
+  vi.clearAllMocks();
+  dropQueuedClientCalls();
+  mockClient.connect.mockResolvedValue(undefined);
+  mockClient.close.mockResolvedValue(undefined);
+}
+
+/** Drops any connect or close behavior a test left queued on the client. */
+export function dropQueuedClientCalls(): void {
+  mockClient.connect.mockReset();
+  mockClient.close.mockReset();
+}
+
 /**
  * The next connect never answers until the client is closed.
  * @param closeFails - Whether every close rejects as well (the timer's and the

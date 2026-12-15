@@ -390,44 +390,29 @@ describe("code-exec-v8-protocol executeNoteCodeWithData", () => {
     });
   });
 
-  it("warns when code returns a tiny duration or a non-numeric deviation", async () => {
-    const capture = beginWarningCapture();
-    const promise = executeNoteCodeWithData("return notes;", [], CONTEXT);
-
-    handleCodeExecResult(
-      latestRequestId(),
-      JSON.stringify({
-        success: true,
-        result: [
-          { pitch: 60, start: 0, duration: 0.0001, velocityDeviation: "loud" },
-        ],
-      }),
-    );
-
-    await promise;
-
-    expect(endWarningCapture(capture)).toStrictEqual([
+  it.each([
+    [
+      "warns when code returns a tiny duration or a non-numeric deviation",
+      [{ pitch: 60, start: 0, duration: 0.0001, velocityDeviation: "loud" }],
       "clamped 2 out-of-range code values: non-numeric velocityDeviation set to 0, duration below 0.001",
-    ]);
-  });
-
-  it("warns when code returns a non-numeric duration or velocity", async () => {
+    ],
+    [
+      "warns when code returns a non-numeric duration or velocity",
+      [{ pitch: 60, start: 0, duration: "2", velocity: "loud" }],
+      "clamped 2 out-of-range code values: non-numeric velocity set to 100, non-numeric duration set to 1",
+    ],
+  ])("%s", async (_, result, warning) => {
     const capture = beginWarningCapture();
     const promise = executeNoteCodeWithData("return notes;", [], CONTEXT);
 
     handleCodeExecResult(
       latestRequestId(),
-      JSON.stringify({
-        success: true,
-        result: [{ pitch: 60, start: 0, duration: "2", velocity: "loud" }],
-      }),
+      JSON.stringify({ success: true, result }),
     );
 
     await promise;
 
-    expect(endWarningCapture(capture)).toStrictEqual([
-      "clamped 2 out-of-range code values: non-numeric velocity set to 100, non-numeric duration set to 1",
-    ]);
+    expect(endWarningCapture(capture)).toStrictEqual([warning]);
   });
 
   it("warns on the calling request about dropped notes and clamped values", async () => {

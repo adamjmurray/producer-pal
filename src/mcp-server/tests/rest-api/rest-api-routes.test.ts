@@ -31,6 +31,17 @@ type ToolCallBody = {
 describe("REST API Routes", () => {
   const appState = setupExpressAppServer();
 
+  async function duplicateTool(): Promise<{
+    inputSchema: { properties: object; required: string[] };
+  }> {
+    const response = await fetch(`${appState.baseUrl}/api/tools`);
+    const body = await response.json();
+
+    return body.tools.find(
+      (t: { name: string }) => t.name === "ppal-duplicate",
+    );
+  }
+
   async function setEnabledTools(tools: string[]): Promise<void> {
     await fetch(`${appState.baseUrl}/config`, {
       method: "POST",
@@ -165,11 +176,7 @@ describe("REST API Routes", () => {
     it("hides deprecated params, the same as the MCP catalog", async () => {
       // The catalog is how an agent discovers the tool surface, so serving a
       // retired param here teaches the model the name MCP is hiding.
-      const response = await fetch(`${appState.baseUrl}/api/tools`);
-      const body = await response.json();
-      const duplicate = body.tools.find(
-        (t: { name: string }) => t.name === "ppal-duplicate",
-      );
+      const duplicate = await duplicateTool();
       const params = Object.keys(duplicate.inputSchema.properties);
 
       expect(params).toContain("toPath");
@@ -179,11 +186,7 @@ describe("REST API Routes", () => {
     it("describes what a caller sends, the same as the MCP catalog", async () => {
       // A param with a default is optional to send. Described as parsed
       // output, it would be listed as required.
-      const response = await fetch(`${appState.baseUrl}/api/tools`);
-      const body = await response.json();
-      const duplicate = body.tools.find(
-        (t: { name: string }) => t.name === "ppal-duplicate",
-      );
+      const duplicate = await duplicateTool();
 
       expect(duplicate.inputSchema.properties).toHaveProperty("count");
       expect(duplicate.inputSchema.required).toStrictEqual(["type"]);
