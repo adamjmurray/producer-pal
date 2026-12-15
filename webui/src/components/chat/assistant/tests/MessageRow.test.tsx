@@ -37,6 +37,32 @@ vi.mock(
 import { MessageRow } from "#webui/components/chat/assistant/MessageRow";
 
 /**
+ * Render the last message of a conversation, with token usage shown.
+ * @param messages - The conversation; the last one is rendered
+ * @returns The render result
+ */
+function renderLastRow(messages: UIMessage[]) {
+  const last = messages.length - 1;
+
+  return render(
+    <MessageRow
+      message={messages[last]!}
+      originalIdx={last}
+      messages={messages}
+      isAssistantResponding={false}
+      showTimestamps={false}
+      showTokenUsage={true}
+      handleRetry={vi.fn()}
+      handleEdit={vi.fn()}
+      editingIndex={null}
+      setEditingIndex={vi.fn()}
+      editText=""
+      setEditText={vi.fn()}
+    />,
+  );
+}
+
+/**
  * Render a single assistant MessageRow whose usage drives the TokenUsageLabel.
  * @param usage - Token usage for the assistant message
  * @param timing - Generation speed for the message's last step
@@ -57,22 +83,7 @@ function renderAssistant(
     timing,
   };
 
-  return render(
-    <MessageRow
-      message={message}
-      originalIdx={earlier.length}
-      messages={[...earlier, message]}
-      isAssistantResponding={false}
-      showTimestamps={false}
-      showTokenUsage={true}
-      handleRetry={vi.fn()}
-      handleEdit={vi.fn()}
-      editingIndex={null}
-      setEditingIndex={vi.fn()}
-      editText=""
-      setEditText={vi.fn()}
-    />,
-  );
+  return renderLastRow([...earlier, message]);
 }
 
 /**
@@ -278,26 +289,8 @@ describe("MessageRow cut-history warning", () => {
     timestamp: 0,
   });
 
-  function renderLast(messages: UIMessage[]): string {
-    const last = messages.length - 1;
-
-    return render(
-      <MessageRow
-        message={messages[last]!}
-        originalIdx={last}
-        messages={messages}
-        isAssistantResponding={false}
-        showTimestamps={false}
-        showTokenUsage={true}
-        handleRetry={vi.fn()}
-        handleEdit={vi.fn()}
-        editingIndex={null}
-        setEditingIndex={vi.fn()}
-        editText=""
-        setEditText={vi.fn()}
-      />,
-    ).container.textContent;
-  }
+  const renderLast = (messages: UIMessage[]): string =>
+    renderLastRow(messages).container.textContent;
 
   it("warns when a turn starts with less input than the last one", () => {
     const text = renderLast([

@@ -40,13 +40,30 @@ describe("useDeviceInstall", () => {
     return rendered;
   }
 
+  type HookResult = Awaited<ReturnType<typeof renderPastMountRead>>["result"];
+
+  /**
+   * Install the wrappers, then wait for the hook to reach a state.
+   * @param result - The rendered hook's result
+   * @param expectation - Assertions that hold once the install has settled
+   */
+  async function installWrappersUntil(
+    result: HookResult,
+    expectation: () => void,
+  ): Promise<void> {
+    await act(() => {
+      result.current.installWrappers(USER_LIBRARY);
+    });
+    await waitForHookState(expectation);
+  }
+
   /**
    * Run an install and wait for it to fail.
    * @param result - The rendered hook's result
    * @param message - The expected install error
    */
   async function expectInstallError(
-    result: Awaited<ReturnType<typeof renderPastMountRead>>["result"],
+    result: HookResult,
     message: string,
   ): Promise<void> {
     await act(() => {
@@ -150,10 +167,7 @@ describe("useDeviceInstall", () => {
         }),
       );
       fetchMock.mockResolvedValueOnce(jsonResponse(deviceStatusBody()));
-      await act(() => {
-        result.current.installWrappers(USER_LIBRARY);
-      });
-      await waitForHookState(() => {
+      await installWrappersUntil(result, () => {
         expect(result.current.installResult).not.toBeNull();
       });
 
@@ -183,10 +197,7 @@ describe("useDeviceInstall", () => {
         }),
       );
       fetchMock.mockResolvedValueOnce(jsonResponse(deviceStatusBody()));
-      await act(() => {
-        result.current.installWrappers(USER_LIBRARY);
-      });
-      await waitForHookState(() => {
+      await installWrappersUntil(result, () => {
         expect(result.current.installResult?.failed).toBe(true);
       });
     });
@@ -199,10 +210,7 @@ describe("useDeviceInstall", () => {
       const { result } = await renderPastMountRead();
 
       fetchMock.mockResolvedValueOnce(jsonResponse(body));
-      await act(() => {
-        result.current.installWrappers(USER_LIBRARY);
-      });
-      await waitForHookState(() => {
+      await installWrappersUntil(result, () => {
         expect(result.current.installError).toBe(
           "Install failed: the server didn't say what it did",
         );
@@ -219,18 +227,12 @@ describe("useDeviceInstall", () => {
           headers: { "Content-Type": "application/json" },
         }),
       );
-      await act(() => {
-        result.current.installWrappers(USER_LIBRARY);
-      });
-      await waitForHookState(() => {
+      await installWrappersUntil(result, () => {
         expect(result.current.installError).toBe("Not a folder: /x");
       });
 
       fetchMock.mockRejectedValueOnce(new Error("Failed to fetch"));
-      await act(() => {
-        result.current.installWrappers(USER_LIBRARY);
-      });
-      await waitForHookState(() => {
+      await installWrappersUntil(result, () => {
         expect(result.current.installError).toBe("Failed to fetch");
       });
     });

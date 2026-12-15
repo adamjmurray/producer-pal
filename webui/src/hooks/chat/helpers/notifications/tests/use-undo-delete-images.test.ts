@@ -16,14 +16,13 @@ import {
   loadConversation,
   saveConversation,
 } from "#webui/lib/conversation-db";
-import {
-  getImageDb,
-  resetImageDbCache,
-} from "#webui/lib/conversations/image-db";
+import { resetImageDbCache } from "#webui/lib/conversations/image-db";
 import {
   PNG_IMAGE,
+  ageImages,
   failImageDbOpens,
   resetConversationDatabases,
+  storedImageCount,
 } from "#webui/test-utils/conversation-image-test-helpers";
 import { createTestRecord } from "#webui/test-utils/conversation-test-helpers";
 
@@ -41,24 +40,6 @@ async function saveThenBreakImages(): Promise<ReturnType<typeof vi.spyOn>> {
   await resetImageDbCache();
 
   return failImageDbOpens();
-}
-
-/**
- * Make a sweep's age check pass, so an unused image may be deleted.
- */
-async function ageImages(): Promise<void> {
-  const db = await getImageDb();
-
-  await db.clear("touched");
-}
-
-/**
- * @returns How many image blobs are stored
- */
-async function storedImageCount(): Promise<number> {
-  const db = await getImageDb();
-
-  return await db.count("images");
 }
 
 /**

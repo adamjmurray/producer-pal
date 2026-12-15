@@ -29,6 +29,14 @@ const chat = (
     lookupContextLength,
   });
 
+const sayTracks = async (
+  lookup: () => Promise<number | undefined>,
+): Promise<ReturnType<typeof assistantTurns>> => {
+  stubProviderFetch([F.CALL, F.ANSWER_AFTER_TOOL]);
+
+  return assistantTurns(await say(await chat(lookup), "Tracks?"));
+};
+
 beforeEach(() => {
   collectSdkWarnings();
 });
@@ -45,9 +53,7 @@ describe("local model context length on step usage", () => {
       .mockResolvedValueOnce(8192)
       .mockResolvedValue(16384);
 
-    stubProviderFetch([F.CALL, F.ANSWER_AFTER_TOOL]);
-
-    const turns = assistantTurns(await say(await chat(lookup), "Tracks?"));
+    const turns = await sayTracks(lookup);
 
     expect(turns.map((t) => t.usage?.contextLength)).toStrictEqual([
       8192, 16384,
@@ -97,9 +103,7 @@ describe("local model context length on step usage", () => {
       })
       .mockResolvedValue(32768);
 
-    stubProviderFetch([F.CALL, F.ANSWER_AFTER_TOOL]);
-
-    const turns = assistantTurns(await say(await chat(lookup), "Tracks?"));
+    const turns = await sayTracks(lookup);
 
     expect(turns.map((t) => t.usage?.contextLength)).toStrictEqual([
       undefined,
