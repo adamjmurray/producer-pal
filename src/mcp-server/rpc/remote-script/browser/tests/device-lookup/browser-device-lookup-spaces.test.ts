@@ -206,6 +206,25 @@ describe("lookUpBrowserDevice with a name that differs by spaces", () => {
     });
   });
 
+  it("suggests from the name's own search when the connection drops during the whole listing", async () => {
+    const items = [{ name: "PPal Diva", path: "VST3/Acme/PPal Diva" }];
+
+    fake = await startFakeRemoteScript(({ query }) =>
+      query.q == null
+        ? { drop: true }
+        : { body: { items: query.type === "plugin" ? items : [] } },
+    );
+
+    expect(
+      await lookUpBrowserDevice("Diva", Date.now() + 60_000),
+    ).toStrictEqual({
+      available: true,
+      error:
+        'invalid device "Diva": no native device, plug-in, or Max for Live device has that name. Similar names, none loaded; pass one as deviceName: "Plug-Ins/VST3/Acme/PPal Diva"',
+      notFound: true,
+    });
+  });
+
   it("times out, not suggests, when the whole listing runs out of time with a containing name there", async () => {
     await expect(
       lookUpIn({ plugin: ["VST3/Acme/PPal Diva"] }, "Diva", 504),

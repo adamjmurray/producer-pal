@@ -503,4 +503,19 @@ describe("reportDevice (the device.report request)", () => {
       );
     });
   });
+
+  it("stays quiet when Node takes the report", async () => {
+    setPatcher({ filepath: "/a/Producer_Pal.amxd" });
+
+    reportDevice();
+    handleNodeResponse(
+      latestRequestId(),
+      JSON.stringify({ success: true, result: {} }),
+    );
+
+    // Let the detached request see the answer.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(emitWarning).not.toHaveBeenCalled();
+  });
 });

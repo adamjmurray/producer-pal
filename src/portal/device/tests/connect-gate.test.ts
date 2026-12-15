@@ -115,3 +115,38 @@ describe("ConnectGate, replacing a background connect", () => {
     expect(connect).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("ConnectGate, when a connect ends", () => {
+  it("leaves a newer connect in place", async () => {
+    // A hook that asks the gate for a connect while its own is being made, so
+    // a second connect takes the slot first.
+    const ends: Array<() => void> = [];
+    const connect = vi.fn(() => {
+      if (connect.mock.calls.length === 1) {
+        void gate.run().catch(() => {});
+      }
+
+      return new Promise<void>((resolve) => ends.push(resolve));
+    });
+    const gate: ConnectGate = new ConnectGate({
+      connected: () => false,
+      connect,
+      closeClient: () => Promise.resolve(),
+      callWaitMs: () => 1000,
+      backgroundMs: 45_000,
+    });
+    const first = gate.run();
+
+    expect(connect).toHaveBeenCalledTimes(2);
+
+    ends[0]?.();
+    await Promise.resolve();
+
+    const later = gate.run();
+
+    expect(connect).toHaveBeenCalledTimes(2);
+
+    ends[1]?.();
+    await Promise.all([first, later]);
+  });
+});

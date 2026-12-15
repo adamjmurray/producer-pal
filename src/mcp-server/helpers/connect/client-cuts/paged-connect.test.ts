@@ -187,4 +187,10 @@ describe("splitIntoParts", () => {
       "c".repeat(30),
     ]);
   });
+
+  it("drops a last part that is only whitespace", () => {
+    expect(splitIntoParts(`${"a".repeat(60)}\n`, 60)).toStrictEqual([
+      "a".repeat(60),
+    ]);
+  });
 });

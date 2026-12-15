@@ -246,6 +246,15 @@ describe("stark interpreter — absolute octaves on note tokens", () => {
     );
   });
 
+  it("names the slash bass and a single skipped note of a chord symbol", () => {
+    const notes = interpretNotation("chords: Em/B''''''");
+
+    expect(notes.map((n) => n.pitch)).toStrictEqual([119, 124, 127]);
+    expect(capturedWarnings()).toContainEqual(
+      `Stark: chord "Em/B''''''" has 1 note out of MIDI range — skipping`,
+    );
+  });
+
   it("re-spells the down marks that pushed a note out of range", () => {
     const notes = interpretNotation("melody: C,,,,,, D");
 

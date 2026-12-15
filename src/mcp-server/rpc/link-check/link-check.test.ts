@@ -7,7 +7,12 @@ import Max from "max-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LINK_CHECK_ROUTE } from "#src/shared/max/contracts/link-check-contract.ts";
 import { dispatchNodeRoute } from "../../tests/config-dir-test-helpers.ts";
-import { linkCheck, registerLinkCheckRoute } from "./link-check.ts";
+import {
+  isLinkDown,
+  linkCheck,
+  registerLinkCheckRoute,
+  startupLinkCheck,
+} from "./link-check.ts";
 import { clearNodeRoutes } from "../node-request-protocol.ts";
 
 describe("linkCheck", () => {
@@ -79,5 +84,20 @@ describe("linkCheck", () => {
   it("doesn't ask when its signal already aborted", async () => {
     await expect(linkCheck(1000, AbortSignal.abort())).resolves.toBe(false);
     expect(Max.outlet).not.toHaveBeenCalled();
+  });
+
+  it("clears a startup failure when a later startup check is answered", async () => {
+    const missed = startupLinkCheck(1000);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(missed).resolves.toBe(false);
+    expect(isLinkDown()).toBe(true);
+
+    const check = startupLinkCheck(1000);
+
+    await answer();
+
+    await expect(check).resolves.toBe(true);
+    expect(isLinkDown()).toBe(false);
   });
 });

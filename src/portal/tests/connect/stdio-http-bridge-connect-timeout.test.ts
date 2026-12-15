@@ -136,4 +136,45 @@ describe("StdioHttpBridge connect time limit", () => {
     expect(mockClient.connect).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  /** A tool call gives up waiting; its connect goes on in the background. */
+  async function leaveConnectInBackground(): Promise<void> {
+    const toolCall = bridge._ensureHttpConnection().catch((e: unknown) => e);
+
+    await vi.advanceTimersByTimeAsync(CONNECT_WAITS.localMs);
+    expect(String(await toolCall)).toContain("Timed out");
+  }
+
+  it("takes over a background connect that finishes while it is being replaced", async () => {
+    const finish = holdNextConnect();
+
+    await leaveConnectInBackground();
+
+    const setupCall = bridge._ensureHttpConnection(5000);
+
+    // The old connect ends in the middle of the abort.
+    await vi.advanceTimersByTimeAsync(0);
+    finish();
+    await setupCall;
+
+    expect(bridge.isConnected).toBe(true);
+    expect(mockClient.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't count a client that is still connecting as connected when it can't be closed", async () => {
+    holdNextConnect();
+    mockClient.close.mockReturnValue(new Promise(() => {}));
+
+    await leaveConnectInBackground();
+
+    const setupCall = bridge
+      ._ensureHttpConnection(3000)
+      .catch((e: unknown) => e);
+
+    // The abort takes the whole limit; the joined connect gets 1 ms more.
+    await vi.advanceTimersByTimeAsync(3001);
+
+    expect(String(await setupCall)).toContain("Timed out");
+    expect(bridge.isConnected).toBe(false);
+  });
 });

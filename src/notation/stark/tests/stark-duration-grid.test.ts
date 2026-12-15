@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   durationEntry,
+  exactDurationBefore,
   restNoteValues,
 } from "#src/notation/stark/helpers/stark-duration-grid.ts";
 import { interpretNotation } from "#src/notation/stark/stark-interpreter.ts";
@@ -90,5 +91,18 @@ describe("stark duration grid — restNoteValues", () => {
     for (const [i, start] of starts.entries()) {
       expect(back[i]!.start_time).toBeCloseTo(start, 9);
     }
+  });
+});
+
+describe("stark duration grid — exactDurationBefore", () => {
+  it("picks the value that leaves a spellable rest before the next onset", () => {
+    // A third of a beat to the next hit: a 16th would leave an unspellable
+    // 1/12, so the eighth triplet, which fills it, wins.
+    expect(exactDurationBefore(0.25, 1 / 3)?.token).toBe("8t");
+  });
+
+  it("gives up when the next onset is off the grid", () => {
+    // Just past a quarter: snapped to the grid it would read as exact.
+    expect(exactDurationBefore(1, 1.01)).toBeNull();
   });
 });
