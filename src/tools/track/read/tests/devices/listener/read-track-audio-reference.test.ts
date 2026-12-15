@@ -138,6 +138,30 @@ describe("readOneTrack include audio with audioReference", () => {
     );
   });
 
+  it("counts a track whose group isn't among the tracks, on its own fader", () => {
+    setupLmidMix([
+      {
+        path: String(livePath.track(0)),
+        id: "kick",
+        name: "Kick",
+        groupId: "gone",
+        volume: 3,
+        listener: listenerOf(),
+      },
+      {
+        path: String(livePath.track(1)),
+        id: "keys",
+        name: "Keys",
+        listener: listenerOf(),
+      },
+    ]);
+
+    // Kick is 3 dB up on its own fader: twice Keys' power.
+    expect(compare()[1]).toMatch(
+      /contributors in the mix: Kick 67%, Keys 33%\.$/,
+    );
+  });
+
   it("adds the faders of the groups a track is in, and skips a muted group's tracks", () => {
     setupLmidMix([
       { path: String(livePath.track(0)), id: "outer", volume: 3 },

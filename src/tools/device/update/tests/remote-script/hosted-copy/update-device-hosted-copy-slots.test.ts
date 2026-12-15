@@ -100,6 +100,12 @@ describe("updateDevice hosted plug-in, copy leaves the slots of named params", (
     });
   });
 
+  it("copies every slot when the target maps none", async () => {
+    installWrapper(serum({ "102": registerTarget() }, undefined, () => []));
+
+    expect(await copiedBy(MIX_90)).toStrictEqual({ params: 3 });
+  });
+
   it("leaves the slot, and says so truly, when the named param is refused", async () => {
     const target = registerTarget();
 

@@ -136,6 +136,17 @@ describe("updateClip - envelopes on a hosted param named by path and name", () =
     );
   });
 
+  it("leaves a name to the wrapper's own params when the answer lists no matches", async () => {
+    wrapper.lookup = () => ({ success: true });
+
+    expect(await write("t0/d0/Slot 001")).toStrictEqual(
+      expect.objectContaining({ envelopes: 1 }),
+    );
+    expect(routeArgs(ENVELOPE_ROUTES.write)).toStrictEqual(
+      expect.objectContaining({ parameter: 1 }),
+    );
+  });
+
   it.each([
     ["missing", "Enstriate", PLUGIN_NOT_LOADED],
     ["bare", undefined, NO_PLUGIN_LOADED],

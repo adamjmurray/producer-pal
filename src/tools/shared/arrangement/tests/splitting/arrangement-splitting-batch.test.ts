@@ -299,4 +299,13 @@ describe("startSplitting, one clip at a time", () => {
 
     expect(capturedWarnings()).toStrictEqual([]);
   });
+
+  it("says nothing of the call when it has no clips to cut", () => {
+    setupBatchSplitTest();
+
+    // No clip was cut, so no position can be blamed for cutting nothing.
+    cutEachThenFinish([], [8]);
+
+    expect(capturedWarnings()).toStrictEqual([]);
+  });
 });

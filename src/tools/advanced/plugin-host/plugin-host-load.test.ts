@@ -50,6 +50,7 @@ function useWrapper(type: number): void {
  * @param file - Bundle path
  * @param shared - Whether the bundle holds other plug-ins
  * @param format - The format the resolver picked
+ * @param extra - Other fields the resolver answers with
  */
 function resolvesTo(
   name: string,
@@ -57,6 +58,7 @@ function resolvesTo(
   file: string,
   shared = true,
   format = "VST3",
+  extra: Record<string, unknown> = {},
 ): void {
   const siblings = shared && format === "VST3" ? ["Serum 2"] : undefined;
 
@@ -70,6 +72,7 @@ function resolvesTo(
       file,
       shared,
       ...(siblings && { siblings }),
+      ...extra,
     },
   });
 }
@@ -161,6 +164,31 @@ describe("ppal-plugin-host load", () => {
     );
     plugin_host_response(sent().requestId, '{"success":true}');
     await pending;
+  });
+
+  it("sends the ids the resolver found for a bundle that holds several", async () => {
+    useWrapper(AUDIO_EFFECT);
+    resolvesTo(
+      "Serum 2 FX",
+      "audiofx",
+      "/Library/Audio/Plug-Ins/VST3/Serum2.vst3",
+      true,
+      "VST3",
+      { ids: [1, 2] },
+    );
+
+    await expectLoadSends("serum 2 fx", {
+      deviceId: "9",
+      op: "load",
+      format: "VST3",
+      file: "Serum2",
+      path: "/Library/Audio/Plug-Ins/VST3/Serum2.vst3",
+      sub: "Serum 2 FX",
+      siblings: ["Serum 2"],
+      ids: [1, 2],
+      name: "Serum 2 FX",
+      synth: false,
+    });
   });
 
   it("sends no sub for a bundle that holds one plug-in", async () => {
