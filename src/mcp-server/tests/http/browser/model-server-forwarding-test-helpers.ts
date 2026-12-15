@@ -11,8 +11,9 @@ import {
   createServer,
 } from "node:http";
 import { type AddressInfo } from "node:net";
-import { type Express } from "express";
+import express, { type Express } from "express";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { registerLocalAiRelayRoute } from "../../../helpers/http/browser/local-ai-relay-route.ts";
 import {
   type HttpListeners,
   startHttpListeners,
@@ -170,6 +171,25 @@ export function useListeningApp(build: () => Express): () => number {
   });
 
   return () => port;
+}
+
+/**
+ * Serve the local AI relay, with all three servers pointed at the fake one.
+ *
+ * @param fake - The fake model server behind the relay
+ * @returns The port the relay's app listens on
+ */
+export function useRelayApp(fake: FakeModelServer): () => number {
+  return useListeningApp(() => {
+    const app = express();
+    const target = `http://127.0.0.1:${fake.port()}`;
+
+    registerLocalAiRelayRoute(app, {
+      targets: { ollama: target, lmstudio: target, unsloth: target },
+    });
+
+    return app;
+  });
 }
 
 /**

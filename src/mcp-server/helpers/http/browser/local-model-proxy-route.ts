@@ -92,6 +92,8 @@ export function registerLocalModelProxyRoute(app: Express): void {
 
     forwardToModelServer(req, res, target, {
       serverName: `the local model server at ${target.origin}`,
+      // A big model can take minutes to load and read a long prompt.
+      answerTimeoutMs: "none",
     });
   });
 }

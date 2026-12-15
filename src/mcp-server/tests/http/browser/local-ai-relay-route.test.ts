@@ -165,14 +165,18 @@ describe("/local-ai relay", () => {
       );
     });
 
-    it("gives up on a server that never answers", async () => {
+    it("gives up on a checked call the server never answers", async () => {
       fake.answerWith(() => undefined);
 
-      const sent = await send("/local-ai/ollama/v1/models");
+      const sent = await send("/local-ai/lmstudio/api/v1/models/unload", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: '{"instance_id":"qwen:2"}',
+      });
 
       expect(sent.status).toBe(504);
       expect(message(sent)).toBe(
-        `${ollamaName()} didn't start answering in time.`,
+        `Bionic / LM Studio on the computer running Live (127.0.0.1:${fake.port()}) didn't start answering in time.`,
       );
     });
 

@@ -122,9 +122,12 @@ so the server can't know them. The server side is
   pages included), or the Vite dev origin in a dev build. No loopback check:
   anyone who can reach Producer Pal may use the local AI, as they can use Live.
 - Forwarding is shared with the proxy (`model-server-forwarding.ts`): same
-  headers, streaming and disconnect handling, a 504 when the server doesn't
-  start answering within 5 minutes, and an SSE error event when a streamed reply
-  drops midway.
+  headers, streaming and disconnect handling, and an SSE error event when a
+  streamed reply drops midway. The relay's checked calls (create, load, unload)
+  answer 504 when the server doesn't start answering within 5 minutes; chat
+  through the proxy or the relay has no such limit, since a big model can take
+  longer to load. A browser that leaves during a checked call's lookups aborts
+  them, and nothing is forwarded.
 
 **Context size (LM Studio and Ollama):** Settings → Connection has a size box
 and **Apply** (`ContextSizeControl`). `planContextSize` reads the server and

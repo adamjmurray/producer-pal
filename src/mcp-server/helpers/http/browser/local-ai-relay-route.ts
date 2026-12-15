@@ -52,8 +52,8 @@ const SERVER_NAMES: Record<LocalAiServer, string> = {
 export interface LocalAiRelayOptions {
   /** Where each server listens. Tests point these at fake servers. */
   targets?: Record<LocalAiServer, string>;
-  /** How long a server may take to start answering. */
-  answerTimeoutMs?: ForwardOptions["answerTimeoutMs"];
+  /** How long a server may take to answer a checked call (create, load, unload). */
+  answerTimeoutMs?: number;
 }
 
 /**
@@ -139,7 +139,11 @@ export function registerLocalAiRelayRoute(
       return;
     }
 
-    forwardToModelServer(req, res, new URL(route.path, base), forward);
+    // Chat and the rest wait as long as the model needs, like the proxy.
+    forwardToModelServer(req, res, new URL(route.path, base), {
+      ...forward,
+      answerTimeoutMs: "none",
+    });
   });
 }
 

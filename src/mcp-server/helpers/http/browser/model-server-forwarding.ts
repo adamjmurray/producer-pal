@@ -28,15 +28,17 @@ const FORWARDED_HEADERS = [
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
-// Generous: a local server loads the model before it answers, which can take
-// minutes for a big one. Only a server that never answers hits it.
+// Default for the relay's checked calls (create, load, unload), which answer
+// quickly. Chat calls (the proxy, and the relay's pass-through) opt out with
+// "none": a big model can take longer than this to load and read a long prompt
+// before its first byte.
 const ANSWER_TIMEOUT_MS = 5 * 60 * 1000;
 
 export interface ForwardOptions {
   /** Names the server in errors, e.g. "the local model server at http://localhost:1234". */
   serverName: string;
-  /** How long the server may take to start answering. */
-  answerTimeoutMs?: number;
+  /** How long the server may take to start answering, or "none" to wait for as long as it takes. */
+  answerTimeoutMs?: number | "none";
   /** Send this instead of the request's own body, which isn't read. */
   body?: string;
 }
@@ -60,6 +62,11 @@ export function forwardToModelServer(
   target: URL,
   options: ForwardOptions,
 ): void {
+  // The browser is already gone: don't start work nobody will read.
+  if (res.destroyed || res.writableEnded) {
+    return;
+  }
+
   const { serverName, answerTimeoutMs = ANSWER_TIMEOUT_MS, body } = options;
   const send = target.protocol === "https:" ? httpsRequest : httpRequest;
   // `redirect` has no option here: node:http never follows one.
@@ -76,15 +83,18 @@ export function forwardToModelServer(
   });
 
   let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    upstream.destroy();
-    refuseProxyRequest(
-      res,
-      504,
-      `${capitalize(serverName)} didn't start answering in time.`,
-    );
-  }, answerTimeoutMs);
+  const timer =
+    answerTimeoutMs === "none"
+      ? undefined
+      : setTimeout(() => {
+          timedOut = true;
+          upstream.destroy();
+          refuseProxyRequest(
+            res,
+            504,
+            `${capitalize(serverName)} didn't start answering in time.`,
+          );
+        }, answerTimeoutMs);
 
   upstream.on("response", (upstreamRes) => {
     clearTimeout(timer);
@@ -130,8 +140,32 @@ export function forwardToModelServer(
 }
 
 /**
+ * A signal that aborts when the browser goes away before the answer is done,
+ * for work done on its behalf before the forward (lookups).
+ *
+ * @param res - Express response
+ * @returns The signal
+ */
+export function browserGoneSignal(res: Response): AbortSignal {
+  if (res.destroyed) {
+    return AbortSignal.abort();
+  }
+
+  const controller = new AbortController();
+
+  res.on("close", () => {
+    if (!res.writableFinished) {
+      controller.abort();
+    }
+  });
+
+  return controller.signal;
+}
+
+/**
  * Answer with the proxy's own error, marked so the chat UI can tell it from
- * the model server's. Only before the answer has started.
+ * the model server's. Only before the answer has started. Does nothing for a
+ * response that is already gone or finished.
  *
  * @param res - Express response
  * @param status - HTTP status
@@ -142,6 +176,10 @@ export function refuseProxyRequest(
   status: number,
   message: string,
 ): void {
+  if (res.destroyed || res.writableEnded) {
+    return;
+  }
+
   res
     .status(status)
     .set(LOCAL_MODEL_PROXY_ERROR_HEADER, "true")

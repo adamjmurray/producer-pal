@@ -11,6 +11,7 @@
 
 import { type Request, type Response } from "express";
 import {
+  browserGoneSignal,
   type ForwardOptions,
   forwardToModelServer,
   refuseProxyRequest,
@@ -74,8 +75,10 @@ async function forwardCheckedCreate(
     return;
   }
 
+  const gone = browserGoneSignal(res);
+
   try {
-    const tags = await upstreamJson(base, "/api/tags");
+    const tags = await upstreamJson(base, "/api/tags", gone);
     const installed = ((tags.models ?? []) as { name?: unknown }[]).flatMap(
       (m) => (typeof m.name === "string" ? [m.name] : []),
     );
@@ -101,7 +104,7 @@ async function forwardCheckedCreate(
 
     const max =
       showMaxContext(
-        await upstreamJson(base, "/api/show", { model: create.from }),
+        await upstreamJson(base, "/api/show", gone, { model: create.from }),
       ) ?? MAX_UNKNOWN_CONTEXT;
 
     if (create.numCtx > max) {
@@ -150,8 +153,10 @@ async function forwardCheckedLoad(
     return;
   }
 
+  const gone = browserGoneSignal(res);
+
   try {
-    const listed = await upstreamJson(base, "/api/v1/models");
+    const listed = await upstreamJson(base, "/api/v1/models", gone);
     const refusal = refuseLmStudioLoad(
       load,
       (listed.models ?? []) as unknown[],
@@ -249,10 +254,11 @@ function refuseUnreadable(res: Response, forward: ForwardOptions): void {
 async function upstreamJson(
   base: URL,
   path: string,
+  gone: AbortSignal,
   body?: unknown,
 ): Promise<Record<string, unknown>> {
   const response = await fetch(new URL(path, base), {
-    signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    signal: AbortSignal.any([AbortSignal.timeout(LOOKUP_TIMEOUT_MS), gone]),
     redirect: "error",
     ...(body !== undefined && {
       method: "POST",
