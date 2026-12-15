@@ -24,6 +24,21 @@ describe("modelThinkingLevels", () => {
     ["openai", "gpt-6.2-sol", CLAUDE],
     ["openai", "gpt-6-luna", ["off", ...CLAUDE]],
     ["openai", "gpt-5", ["minimal", "low", "medium", "high"]],
+    // Not in the SDK's table: only some GPT-6 ids take "none".
+    ["openai", "gpt-6.3-astra", ["low", "medium", "high", "xhigh", "max"]],
+    ["openai", "gpt-6.3-astra-2026-09-01", CLAUDE],
+    // A dated snapshot takes its base model's entry.
+    ["openai", "gpt-5-2025-08-07", ["minimal", "low", "medium", "high"]],
+    ["openai", "gpt-5.1-2025-11-13", ["off", "low", "medium", "high"]],
+    ["openai", "gpt-6-luna-2026-09-01", ["off", ...CLAUDE]],
+    ["openai", "gpt-5.7", ["low", "medium", "high", "xhigh"]],
+    [
+      "openai",
+      "gpt-5.1-codex-max-2026-01-01",
+      ["low", "medium", "high", "xhigh"],
+    ],
+    ["openai", "gpt-5.1-foo", ["low", "medium", "high"]],
+    ["openai", "o3-pro", ["low", "medium", "high"]],
     ["openai", "gpt-4o", []],
     ["openai", "o3-mini", ["low", "medium", "high"]],
     ["openai", "gpt-realtime-2.1", ["minimal", "low", "medium", "high"]],
@@ -40,10 +55,11 @@ describe("modelThinkingLevels", () => {
     ["mistral", "codestral-latest", []],
     // Vercel: the upstream's own levels; other upstreams get none.
     ["vercel", "anthropic/claude-opus-5.5", CLAUDE],
+    ["vercel", "openai/gpt-6.3-astra", CLAUDE],
     ["vercel", "google/gemini-4-carbon", ["low", "medium", "high"]],
     ["vercel", "xai/grok-5", []],
     ["openrouter", "anything/at-all", ALL],
-    ["custom", "my-model", ALL],
+    ["custom", "my-model", ["low", "medium", "high"]],
     ["lmstudio", "qwen/qwen3.8-27b", ALL],
     ["ollama", "qwen3.8", ["off", "low", "medium", "high"]],
   ])("%s %s", (provider, model, levels) => {

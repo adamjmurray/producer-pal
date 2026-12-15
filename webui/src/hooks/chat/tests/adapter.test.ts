@@ -308,12 +308,10 @@ describe("chatAdapter", () => {
       });
     });
 
-    it("asks for the lowest effort and no summary when Off on a model that can't stop reasoning", () => {
+    it("sends nothing for Off on a model that can't stop reasoning and isn't in the SDK table", () => {
       const config = buildForProvider("openai", "Off", "o3-mini");
 
-      expect(config.providerOptions).toStrictEqual({
-        openai: { reasoningEffort: "low", reasoningSummary: null },
-      });
+      expect(config.providerOptions).toBeUndefined();
     });
 
     it("sets reasoning for openrouter provider with Max thinking", () => {

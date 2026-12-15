@@ -9,10 +9,10 @@ import { openaiModelCatalog } from "@ai-sdk/openai/internal";
 import {
   getGeminiOffThinkingConfig,
   getThinkingOffType,
-  isO1O3Model,
-  isOpenAIReasoningModel,
+  unlistedOpenAILevels,
 } from "#webui/chat/sdk/provider/thinking-effort";
 import {
+  CUSTOM_THINKING,
   THINKING_SCALE,
   type ThinkingScaleEffort,
 } from "#webui/chat/sdk/provider/thinking-levels";
@@ -94,9 +94,10 @@ export function modelThinkingLevels(
       return localLevels ?? OPENAI_LIKE;
     case "ollama":
       return localLevels ?? OLLAMA_THINKING;
+    case "custom":
+      return CUSTOM_THINKING;
     case "openrouter":
     case "unsloth":
-    case "custom":
       return OPENAI_LIKE;
     default:
       return [];
@@ -149,23 +150,31 @@ function anthropicLevels(model: string): readonly ThinkingScaleEffort[] {
 }
 
 function openaiLevels(model: string): readonly ThinkingScaleEffort[] {
-  const entry = (openaiModelCatalog as Record<string, OpenAIEntry | undefined>)[
-    model
-  ];
+  const entry = openaiCatalogEntry(model);
 
-  // Not in the SDK's table: guess from the id, so a non-reasoning model
-  // isn't sent an effort it would refuse.
   if (entry == null) {
-    if (isO1O3Model(model)) {
-      return ["low", "medium", "high"];
-    }
-
-    return isOpenAIReasoningModel(model) ? OPENAI_LIKE : [];
+    return unlistedOpenAILevels(model);
   }
 
   const reasoning = entry.capabilities?.language?.reasoning;
 
   return reasoning?.support === true ? onScale(reasoning.efforts ?? []) : [];
+}
+
+/**
+ * @param model - OpenAI model id, without any gateway prefix
+ * @returns True if the SDK's table lists it, or the base model of a dated
+ * snapshot (`gpt-5.2-2025-12-11`). Ids it doesn't are guessed from the id.
+ */
+export function isListedOpenAIModel(model: string): boolean {
+  return openaiCatalogEntry(model) != null;
+}
+
+// A dated snapshot takes its base model's entry.
+function openaiCatalogEntry(model: string): OpenAIEntry | undefined {
+  const catalog = openaiModelCatalog as Record<string, OpenAIEntry | undefined>;
+
+  return catalog[model] ?? catalog[model.replace(/-\d{4}-\d{2}-\d{2}$/, "")];
 }
 
 function geminiLevels(model: string): readonly ThinkingScaleEffort[] {

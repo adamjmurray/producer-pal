@@ -6,12 +6,14 @@
 import { type ProviderOptions } from "@ai-sdk/provider-utils";
 import {
   geminiLevelTable,
+  isListedOpenAIModel,
   modelThinkingLevels,
 } from "#webui/chat/sdk/provider/model-thinking-levels";
 import {
   buildAnthropicProviderOptions,
   getGeminiOffThinkingConfig,
   isOpenAIReasoningModel,
+  mapThinkingToReasoningEffort,
   type ReasoningEffort,
   type ThinkingEffort,
 } from "#webui/chat/sdk/provider/thinking-effort";
@@ -47,6 +49,13 @@ export function buildProviderOptions(
   localLevels?: readonly ThinkingScaleEffort[],
 ): ProviderOptions | undefined {
   const asked = toThinkingEffort(thinking);
+
+  // Decided here from the setting itself, not from the fitted level, so Off or
+  // Max can never become Low or High on the wire.
+  if (provider === "custom") {
+    return buildCustomOptions(asked);
+  }
+
   const effort = fitThinkingEffort(
     asked,
     modelThinkingLevels(provider, model, localLevels),
@@ -85,7 +94,6 @@ export function buildProviderOptions(
     case "lmstudio":
     case "ollama":
     case "unsloth":
-    case "custom":
       // LM Studio takes any level: a model that can't reason, or can't stop,
       // ignores it. Ollama refuses one from a model that can't think, which
       // its request rewrite (ollama-thinking) takes back off.
@@ -95,6 +103,20 @@ export function buildProviderOptions(
     default:
       return undefined;
   }
+}
+
+/**
+ * Custom servers get Low, Medium and High as set; every other setting sends
+ * nothing, as it has no level on the server's scale.
+ * @param asked - The level the user picked
+ * @returns Custom provider options or undefined
+ */
+function buildCustomOptions(
+  asked: ThinkingEffort,
+): ProviderOptions | undefined {
+  return asked === "low" || asked === "medium" || asked === "high"
+    ? { custom: { reasoningEffort: asked } }
+    : undefined;
 }
 
 /**
@@ -135,6 +157,17 @@ function buildOpenAIOptions(
   direct = false,
 ): ProviderOptions | undefined {
   if (!isOpenAIReasoningModel(model)) {
+    return undefined;
+  }
+
+  // An id the SDK's table doesn't list that has no "none" and falls below
+  // GPT-6 gets no effort for Off: the model keeps its own default.
+  if (
+    asked === "off" &&
+    effort !== "off" &&
+    !isListedOpenAIModel(model) &&
+    mapThinkingToReasoningEffort("off", model) == null
+  ) {
     return undefined;
   }
 

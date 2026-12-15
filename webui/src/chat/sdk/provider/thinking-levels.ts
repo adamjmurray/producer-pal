@@ -18,6 +18,17 @@ export const THINKING_SCALE: readonly ThinkingScaleEffort[] = [
   "max",
 ];
 
+/**
+ * What a custom server takes. A setting outside this list is Default, not the
+ * nearest level. The menu shows it that way by this array's identity; what is
+ * sent is decided from the provider (buildProviderOptions), not from it.
+ */
+export const CUSTOM_THINKING: readonly ThinkingScaleEffort[] = [
+  "low",
+  "medium",
+  "high",
+];
+
 export const DEFAULT_THINKING = "Default";
 
 // The stored setting is the label. Default, Max and Off predate the rest, so
@@ -50,7 +61,7 @@ export function toThinkingEffort(label: string): ThinkingEffort {
  * Fit a level to what a model accepts. Off and Max fall to the model's
  * weakest and strongest levels; anything else to the nearest, rounding up.
  * Only Off may turn thinking off: with no other level to fall to, the rest
- * get "auto", which sends none.
+ * get "auto", which sends none. Custom's list is exact (display only).
  * @param effort - The level asked for
  * @param supported - The model's levels, weakest first
  * @returns A level the model accepts, or "auto"
@@ -61,6 +72,10 @@ export function fitThinkingEffort(
 ): ThinkingEffort {
   if (effort === "auto" || supported.includes(effort)) {
     return effort;
+  }
+
+  if (supported === CUSTOM_THINKING) {
+    return "auto";
   }
 
   const candidates = supported.filter((level) => level !== "off");

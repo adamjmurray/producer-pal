@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  CUSTOM_THINKING,
   fitThinkingEffort,
   fittedThinkingLabel,
   THINKING_LEVELS,
@@ -55,6 +56,27 @@ describe("fitThinkingEffort", () => {
 
   it("sends nothing to a model with no levels", () => {
     expect(fitThinkingEffort("high", [])).toBe("auto");
+  });
+});
+
+describe("Custom's levels", () => {
+  it("keep low, medium and high, and make the rest Default", () => {
+    expect(fitThinkingEffort("medium", CUSTOM_THINKING)).toBe("medium");
+
+    for (const effort of ["off", "minimal", "xhigh", "max"] as const) {
+      expect(fitThinkingEffort(effort, CUSTOM_THINKING)).toBe("auto");
+    }
+  });
+
+  it("show a saved level outside the list as Default", () => {
+    expect(fittedThinkingLabel("Max", CUSTOM_THINKING)).toBe("Default");
+    expect(fittedThinkingLabel("Off", CUSTOM_THINKING)).toBe("Default");
+    expect(thinkingOptions(CUSTOM_THINKING)).toStrictEqual([
+      "Default",
+      "Low",
+      "Medium",
+      "High",
+    ]);
   });
 });
 

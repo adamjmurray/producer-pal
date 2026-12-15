@@ -93,13 +93,47 @@ function supportsXHigh(model: string): boolean {
 }
 
 /**
- * Maps a thinking setting to OpenAI reasoning_effort based on model. Auto
- * sends none, so the model reasons at its own default.
+ * The levels to offer an OpenAI id the AI SDK's model table doesn't list, weakest
+ * first, guessed from the id so a model isn't sent an effort it would refuse.
+ * Only some GPT-6 ids take "none"; nothing before 6 does. No levels: the model
+ * takes no reasoning_effort (o-series other than o1/o3 and gpt-5 before 5.1).
  * - o1/o3: low, medium, high
  * - gpt-5.1+: low, medium, high (xhigh for 5.2+ or codex-max)
- * - gpt-6+: none, low, medium, high, xhigh, max. Off must send an explicit
- *   effort: omitting it reasons at the default (medium).
- * - Other models: undefined (no reasoning_effort sent)
+ * - gpt-6+: low, medium, high, xhigh, max (and none, where accepted)
+ * @param model - Model identifier, without any gateway prefix
+ * @returns The levels, "off" being "none"
+ */
+export function unlistedOpenAILevels(
+  model: string,
+): readonly Exclude<ThinkingEffort, "auto">[] {
+  if (isO1O3Model(model)) {
+    return ["low", "medium", "high"];
+  }
+
+  const version = extractGptVersion(model);
+
+  if (version == null || version < 5.1) {
+    return [];
+  }
+
+  if (version >= 6) {
+    return GPT6_ACCEPTS_NONE.test(model)
+      ? ["off", "low", "medium", "high", "xhigh", "max"]
+      : ["low", "medium", "high", "xhigh", "max"];
+  }
+
+  return supportsXHigh(model)
+    ? ["low", "medium", "high", "xhigh"]
+    : ["low", "medium", "high"];
+}
+
+/**
+ * Maps a thinking setting to OpenAI reasoning_effort for an id the AI SDK's
+ * table doesn't list, from unlistedOpenAILevels. A level the model lacks falls
+ * to its weakest (Minimal) or strongest (Max, Extra high). Auto sends none, so
+ * the model reasons at its own default. Off sends "none" where accepted; on
+ * GPT-6 without it, the weakest level (omitting it reasons at the default);
+ * before GPT-6, nothing.
  * @param level - Thinking setting
  * @param model - Model identifier, without any gateway prefix
  * @returns reasoning_effort value or undefined
@@ -108,35 +142,29 @@ export function mapThinkingToReasoningEffort(
   level: ThinkingEffort,
   model: string,
 ): ReasoningEffort | undefined {
-  const gptVersion = extractGptVersion(model);
-  const isO1O3 = isO1O3Model(model);
+  const levels = unlistedOpenAILevels(model);
+  const efforts = levels.filter(
+    (candidate): candidate is Exclude<typeof candidate, "off"> =>
+      candidate !== "off",
+  );
 
-  // Only o1/o3 and gpt-5.1+ support reasoning_effort
-  if (!isO1O3 && (gptVersion === null || gptVersion < 5.1)) {
+  if (level === "auto" || levels.length === 0) {
     return undefined;
   }
 
   if (level === "off") {
-    if (gptVersion == null || gptVersion < 6) {
-      return undefined;
+    if (levels.includes("off")) {
+      return "none";
     }
 
-    return GPT6_ACCEPTS_NONE.test(model) ? "none" : "low";
+    return (extractGptVersion(model) ?? 0) >= 6 ? efforts[0] : undefined;
   }
 
-  if (level === "max") {
-    if (isO1O3) {
-      return "high";
-    }
-
-    if (gptVersion != null && gptVersion >= 6) {
-      return "max";
-    }
-
-    return supportsXHigh(model) ? "xhigh" : "high";
+  if (efforts.includes(level)) {
+    return level;
   }
 
-  return level === "auto" ? undefined : level;
+  return level === "minimal" ? efforts[0] : efforts.at(-1);
 }
 
 /**

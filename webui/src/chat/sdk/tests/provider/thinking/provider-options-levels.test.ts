@@ -4,7 +4,9 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { modelThinkingLevels } from "#webui/chat/sdk/provider/model-thinking-levels";
 import { buildProviderOptions } from "#webui/chat/sdk/provider/provider-options";
+import { CUSTOM_THINKING } from "#webui/chat/sdk/provider/thinking-levels";
 import { type Provider } from "#webui/types/settings";
 
 // Each level reaches the wire in the provider's own spelling, fitted to the
@@ -87,6 +89,7 @@ describe("buildProviderOptions with every level", () => {
       { ollama: { reasoningEffort: "high" } },
     ],
     ["custom", "High", "my-model", { custom: { reasoningEffort: "high" } }],
+    ["custom", "Low", "my-model", { custom: { reasoningEffort: "low" } }],
     [
       "openrouter",
       "Max",
@@ -97,6 +100,93 @@ describe("buildProviderOptions with every level", () => {
     expect(buildProviderOptions(provider, level, model)).toStrictEqual(options);
   });
 
+  // Off, Minimal, Extra high and Max map to a level Custom doesn't take.
+  it.each(["Off", "Minimal", "Extra high", "Max", "Legacy"])(
+    "sends nothing to Custom for %s",
+    (level) => {
+      expect(buildProviderOptions("custom", level, "my-model")).toBeUndefined();
+    },
+  );
+
+  it("sends nothing to Custom for Off or Max, whatever levels array it gets", () => {
+    const copy = [...CUSTOM_THINKING];
+
+    for (const level of ["Off", "Max"]) {
+      expect(
+        buildProviderOptions("custom", level, "my-model", copy),
+      ).toBeUndefined();
+    }
+  });
+});
+
+// What each level reaches the wire as for OpenAI ids: [offered, Off, Minimal,
+// Max], each send as `reasoningEffort`, or undefined for nothing at all.
+// Dated snapshots take their base model's table entry; ids the table doesn't
+// list are guessed from the id. Only some GPT-6 ids take "none"; the others
+// 400, and nothing before GPT-6 does.
+describe("buildProviderOptions for OpenAI ids", () => {
+  const LOW_TO_XHIGH = ["low", "medium", "high", "xhigh"];
+  const LOW_TO_MAX = [...LOW_TO_XHIGH, "max"];
+
+  it.each<[string, string[], string | undefined, string, string]>([
+    // In the table, by date suffix: gpt-5.2 takes "none".
+    ["gpt-5.2-2025-12-11", ["off", ...LOW_TO_XHIGH], "none", "low", "xhigh"],
+    // gpt-5 takes minimal as its lowest.
+    [
+      "gpt-5-2025-08-07",
+      ["minimal", "low", "medium", "high"],
+      "minimal",
+      "minimal",
+      "high",
+    ],
+    // Not in the table.
+    ["gpt-5.7", LOW_TO_XHIGH, undefined, "low", "xhigh"],
+    ["gpt-5.1-codex-max", LOW_TO_XHIGH, undefined, "low", "xhigh"],
+    ["o3-pro", ["low", "medium", "high"], undefined, "low", "high"],
+    ["gpt-6.3-astra", LOW_TO_MAX, "low", "low", "max"],
+    ["gpt-6.3-astra-2026-09-01", LOW_TO_MAX, "low", "low", "max"],
+    ["gpt-6-luna-2026-09-01", ["off", ...LOW_TO_MAX], "none", "low", "max"],
+  ])("%s", (model, offered, off, minimal, max) => {
+    expect(modelThinkingLevels("openai", model)).toStrictEqual(offered);
+
+    const direct = (level: string) =>
+      buildProviderOptions("openai", level, model)?.openai;
+
+    expect(direct("Off")).toStrictEqual(
+      off == null
+        ? undefined
+        : { reasoningEffort: off, reasoningSummary: null },
+    );
+    expect(direct("Minimal")).toStrictEqual({
+      reasoningEffort: minimal,
+      reasoningSummary: "auto",
+    });
+    expect(direct("Max")).toStrictEqual({
+      reasoningEffort: max,
+      reasoningSummary: "auto",
+    });
+  });
+
+  it("sends the same through the gateway, without the summary override", () => {
+    const gateway = (level: string) =>
+      buildProviderOptions("vercel", level, "openai/gpt-6.3-astra")?.openai;
+
+    expect(gateway("Off")).toStrictEqual({ reasoningEffort: "low" });
+    expect(gateway("Minimal")).toStrictEqual({
+      reasoningEffort: "low",
+      reasoningSummary: "auto",
+    });
+    expect(gateway("Max")).toStrictEqual({
+      reasoningEffort: "max",
+      reasoningSummary: "auto",
+    });
+    expect(
+      buildProviderOptions("vercel", "Off", "openai/gpt-5.7")?.openai,
+    ).toBeUndefined();
+  });
+});
+
+describe("buildProviderOptions with no levels", () => {
   it("sends nothing to a model with no thinking setting", () => {
     expect(
       buildProviderOptions("custom", "Default", "my-model"),

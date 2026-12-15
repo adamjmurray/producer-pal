@@ -160,7 +160,9 @@ answers. Click it to pick a level:
 The menu lists only the levels the current model takes. Bars after the brain
 show the level; none means Default, and a grey brain means Off. If a saved level
 isn't one the model takes, the nearest one it does take is used. The button is
-hidden for models with no thinking setting.
+hidden for models with no thinking setting. The Custom (OpenAI-compatible)
+provider offers only Default, Low, Medium and High; any other saved level counts
+as Default.
 
 The default thinking level for new conversations is set in
 [Connection settings](#connection). The menu in the message input area overrides

@@ -45,6 +45,11 @@ describe("mapThinkingToReasoningEffort", () => {
     ).toBeUndefined();
   });
 
+  it("sends Minimal as low, the weakest level, where minimal isn't taken", () => {
+    expect(mapThinkingToReasoningEffort("minimal", "gpt-5.2-foo")).toBe("low");
+    expect(mapThinkingToReasoningEffort("minimal", "o3-pro")).toBe("low");
+  });
+
   describe("o1/o3 models", () => {
     it("should map max to high", () => {
       expect(mapThinkingToReasoningEffort("max", "o1")).toBe("high");
