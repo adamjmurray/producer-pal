@@ -110,9 +110,11 @@ parameter, and then you can edit its lane by hand.
 - **Ask in the plug-in's units**, like "ramp the cutoff from 500 Hz to 2 kHz".
   To find where those values sit, Producer Pal moves the parameter for an
   instant and puts it back, which you may hear if the Set is playing.
-- **Slots don't follow the plug-in's window.** Turning an automated knob there
-  moves the panel's knob but not its slot in Live, so Live shows the slot's old
-  value until automation, the panel or Producer Pal moves it.
+- **Slots follow the plug-in's window.** Turn a knob or load a preset there and
+  its slot in Live moves too, once you stop. Undoing that takes two steps: the
+  first puts the slots and the plug-in back, and the second may seem to do
+  nothing (it restores the plug-in's saved state). A slot with automation keeps
+  its automation, and an edit made while Live plays isn't copied to its slot.
 - **While Live plays**, an edit in the plug-in's window to an automated
   parameter, or a program change while automation is moving, may not save with
   the Set until you make another edit with Live stopped.

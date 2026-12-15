@@ -3,7 +3,8 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-// A generated device's dials follow the plug-in's window.
+// Slot dials follow the plug-in's window, on a generated device and a plug-in
+// host alike.
 
 import { beforeEach, describe, expect, it } from "vitest";
 import { bakedRig, type BakedRig } from "./baked-rig.ts";
@@ -27,17 +28,17 @@ describe("wrapper dials following the plug-in", () => {
   });
 
   describe("noting echoes", () => {
-    it("waits 50 ms of quiet, and starts the wait again on each echo", () => {
+    it("waits 300 ms of quiet, and starts the wait again on each echo", () => {
       echo();
 
-      expect(b.rig.run("followTask.scheduledWith")).toBe(50);
+      expect(b.rig.run("followTask.scheduledWith")).toBe(300);
 
       // A later echo cancels the wait and starts it again.
       b.rig.run("followTask.scheduledWith = 20");
       echo(11, 0.3);
       echo(11, 0.4);
 
-      expect(b.rig.run("followTask.scheduledWith")).toBe(50);
+      expect(b.rig.run("followTask.scheduledWith")).toBe(300);
 
       expect(b.rig.run("pendingFollow.size")).toBe(2);
       expect(b.rig.run("pendingFollow.get(11)")).toBe(0.4);
@@ -58,12 +59,38 @@ describe("wrapper dials following the plug-in", () => {
       expect(b.rig.run("pendingFollow.size")).toBe(0);
     });
 
-    it("does nothing for a plug-in host device", () => {
+    it("waits as long as an edit does on a late plug-in", () => {
+      b.rig.run("lag = { plugin: loadedPlugin(), late: true, tries: 0 }");
+      echo();
+
+      expect(b.rig.run("followTask.scheduledWith")).toBe(1500);
+    });
+
+    // It runs inside vst~'s output: reading vst~ there on every automation
+    // echo stopped a relaunched clip's envelope from moving its param.
+    it("doesn't read vst~ for an automation echo", () => {
+      b.rig.run("playing = true");
+      b.rig.run(`
+        const vst = this.patcher.getnamed("vst");
+        const read = vst.getattr;
+        globalThis.vstReads = 0;
+        vst.getattr = (...args) => { vstReads++; return read(...args); };
+      `);
+      echo();
+
+      expect(b.rig.run("vstReads")).toBe(0);
+    });
+
+    it("sets a plug-in host's slot dial, found by the slot's name", () => {
       const host = bakedRig(null);
 
-      host.rig.run('routeSlots({ "1": { index: 10 } }); pval(10, 0.8, "x")');
+      host.live.params = ["Device On", "Slot 001", "Slot 002"];
+      host.rig.dials.slotdial2 = 0.2;
+      host.rig.run('routeSlots({ "2": { index: 10 } }); pval(10, 0.8, "x")');
+      host.rig.run("followSettled()");
 
-      expect(host.rig.run("pendingFollow.size")).toBe(0);
+      expect(host.rig.writes).toHaveLength(1);
+      expect(host.requests[0]?.body.values).toStrictEqual([[2, 0.8]]);
     });
   });
 
@@ -91,7 +118,7 @@ describe("wrapper dials following the plug-in", () => {
       expect(b.rig.writes).toHaveLength(0);
       expect(b.requests).toHaveLength(0);
       expect(b.rig.run("pendingFollow.size")).toBe(1);
-      expect(b.rig.run("followTask.scheduledWith")).toBe(50);
+      expect(b.rig.run("followTask.scheduledWith")).toBe(300);
 
       b.rig.run("holding = 0");
       settle();

@@ -79,9 +79,11 @@ duplicate doesn't get its contents).
 ## The follow design, and why each part exists
 
 - **Settle first.** Echoes from the plug-in are noted, then checked once they've
-  been quiet for 50 ms. Slot writes pass `speedlim 20`, so an echo can arrive 20
-  ms stale. Following each echo right away ping-ponged stale values against the
-  dials and looped undo.
+  been quiet as long as an edit waits to be saved (300 ms; 1.5 s for a late
+  plug-in). Slot writes pass `speedlim 20`, so an echo can arrive 20 ms stale.
+  Following each echo right away ping-ponged stale values against the dials and
+  looped undo, and a wait shorter than the save adds undo steps. The plug-in
+  host wrappers' slots follow the same way.
 - **Compare with the echoed values**, not fresh reads. Once echoes are quiet,
   the last one per param is its value. Asking the plug-in again costs about 0.7
   ms a param (it formats the display text too): 394 ms for Serum's 543.

@@ -926,20 +926,44 @@ together.
   held value) and at playback start. Live sends a slot's first values about 20
   ms before it reports that playback started, and `is_playing` still reads 0
   then. So a stopped echo that matches the slot's dial is a slot write (a window
-  edit doesn't move the dial), and one that doesn't (a ramp already moved on) is
-  adopted without saving if slot writes follow and Live reports playing (see "An
-  edit is always saved"). Edge: a flat envelope on a stepped param, whose value
-  doesn't match the dial, can add one undo step at playback start.
-- **Slots don't follow the plug-in window**: an edit there never sets the slot's
-  dial. Setting it would override the slot's automation (Re-Enable Automation
-  lights) and add an undo step, as touching an automated native knob does, and
-  during playback the wrapper can't tell such an edit from automation anyway.
-  The plug-in's own value is still saved while stopped; the dial shows its old
-  value until automation or `map` moves it.
+  edit moves the dial only later, when followed), and one that doesn't (a ramp
+  already moved on) is adopted without saving if slot writes follow and Live
+  reports playing (see "An edit is always saved"). Edge: a flat envelope on a
+  stepped param, whose value doesn't match the dial, can add one undo step at
+  playback start.
+- **Slots follow the plug-in window**, so Live's lanes and Push don't show a
+  stale value. Once the plug-in's echoes of slotted params have been quiet as
+  long as an edit waits to be saved (300 ms; 1.5 s for a late plug-in), the
+  wrapper saves the state and sets each dial that differs, in one undo step,
+  through the remote script (Live API if it doesn't answer). The design is the
+  generated devices' (`generated-plugin-devices.md`).
+  - Such an edit is two undo steps, the state then the dials. The first undo
+    puts the dials back and the plug-in follows them.
+  - A shorter wait adds steps: at 50 ms, a drag with 0.4 s pauses followed 4
+    times. Matched to the save, a drag makes twice the steps it did unfollowed.
+  - A dial with automation is skipped: setting it overrides the automation. No
+    follow while playing, for 1 s after a stop, or 3 s after a restore, since
+    those echoes are automation or the restore. A window edit then leaves its
+    dial behind until the param's next stopped edit.
+  - Plug-in and dial can disagree for one step of undo/redo: redoing the state
+    step puts the plug-in ahead of its dials until their step is redone, and a
+    restored state can be older than a dial-only undo made since (probed on
+    Diva: after undoing a preset load, the plug-in sat at a value the dial had
+    left).
 - **After load**: the restored plug-in state wins. The wrapper doesn't send the
-  dials' values to the plug-in: a dial is only synced by `map` and a `write`, so
-  a value set later in the plug-in window would be overwritten by the dial's
-  older one. An automated param catches up when its automation next moves.
+  dials' values to the plug-in. It once did, and that reverted later window
+  edits and writes, because nothing kept the dials current then. An automated
+  param catches up when its automation next moves.
+- **Considered, deferred: dials own their params.** An edit that moves only
+  slotted params would set the dials and skip the state save, one undo step
+  instead of two, and every restore (load, duplicate, undo, redo) would push the
+  dials into the plug-in after it, which also ends the one-step disagreements
+  above. Now that slots follow, a dial is stale only after an edit during
+  playback or to an automated param. Deferred because it flips the rule above
+  and lives inside the restore check, the wrapper's most fragile code: the push
+  must add no undo step, keep redo, and not read as a plug-in ignoring its
+  restore. A preset load stays two steps either way: its other changes need the
+  state save.
 - **`map`** sets the dial to the param's current value, so dial and plug-in
   agree. It leaves the dial alone when the slot already drives that param (it
   changes nothing and saves nothing) or when the dial has arrangement automation

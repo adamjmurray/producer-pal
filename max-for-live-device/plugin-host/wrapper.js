@@ -677,7 +677,7 @@ function pval(index, value, ...display) {
 
   state.values[index] = { value, display: display.join(" ") };
   showKnobValue(Number(index), value, state.values[index].display);
-  if (BAKED) noteFollow(Number(index), Number(value));
+  noteFollow(Number(index), Number(value));
 
   // Our own writes echo back synchronously while busy is up.
   if (busy > 0 || Date.now() < echoesQuietUntil) return;
@@ -716,16 +716,16 @@ function pval(index, value, ...display) {
 // preset change can match a dial too, so that alone never makes playback.
 const STOP_GRACE_MS = 1000;
 
-// Experimental: a generated device's dial follows its param when something other
-// than the dial moved it (the plug-in window, a Producer Pal write).
-// The plug-in's state is still saved too: a change (a preset load) can carry
-// data no param shows.
+// A slot's dial follows its param when something other than the dial moved it
+// (the plug-in window, a preset load), so Live's lanes and Push don't show a
+// stale value. The plug-in's state is saved too: a change can carry data no
+// param shows. So such an edit is two undo steps, the state and the dials.
 //
 // Never act on an echo as it arrives: a dial reaches vst~ through its speedlim,
 // so an echo can be of a value the dial has already left, and setting the dial
-// back starts a ping-pong. Note the param, and once echoes have been quiet for
-// FOLLOW_SETTLE_MS compare the dial with the param as it is then.
-const FOLLOW_SETTLE_MS = 50; // longer than SLOT_INTERVAL_MS (speedlim)
+// back starts a ping-pong. Note the param, and once echoes have been quiet as
+// long as an edit waits to be saved (editDelay), compare. A shorter wait adds
+// undo steps: a drag with pauses would follow more often than it saves.
 // param index -> its last echoed value since the last check. Once echoes are
 // quiet, the last one is the param's value: no need to ask the plug-in again
 // (about 0.7 ms a param, with its display text).
@@ -761,13 +761,16 @@ function noteFollow(index, value) {
 
   pendingFollow.set(index, value);
   followTask.cancel();
-  followTask.schedule(FOLLOW_SETTLE_MS);
+  // lag.late, not lateState(): this runs inside vst~'s output, and reading vst~
+  // from there on every automation echo stopped a relaunched clip's envelope
+  // from moving its param (Serum 2).
+  followTask.schedule(editDelay(lag.late));
 }
 
 function followSettled() {
   // A write is waiting to read the state: a read now would stick an old one.
   if (holding > 0) {
-    followTask.schedule(FOLLOW_SETTLE_MS);
+    followTask.schedule(editDelay());
 
     return;
   }
@@ -803,10 +806,10 @@ function followSettled() {
   }
 }
 
-// Experimental: the remote script sets the dials in one undo step, about 2000 times
-// faster than the Live API here (5-6 ms a param on Live's main thread, so a
-// big preset load froze Live for seconds). Falls back to the Live API when the
-// remote script doesn't answer.
+// The remote script sets the dials in one undo step, about 2000 times faster
+// than the Live API here (5-6 ms a param on Live's main thread, so a big preset
+// load on a generated device froze Live for seconds). Falls back to the Live API
+// when the remote script doesn't answer.
 // The ports the remote script may be on: it takes the first free one.
 const REMOTE_SCRIPT_PORTS = [3349, 3351, 3352, 3353, 3354, 3355, 3356, 3357, 3358];
 // After a scan finds no script, use the Live API this long before scanning again.
@@ -2529,8 +2532,13 @@ function markEdited(slot = false) {
   if (!slot) editAt = Date.now();
   edited = true;
   editTask.cancel();
-  // A late plug-in's state shows the edit only after that long (see lateState).
-  editTask.schedule(lateState() === true ? LATE_READ_MS : EDIT_DEBOUNCE_MS);
+  editTask.schedule(editDelay());
+}
+
+// How long an edit waits to be saved. A late plug-in's state shows the edit only
+// after LATE_READ_MS (see lateState).
+function editDelay(late = lateState()) {
+  return late === true ? LATE_READ_MS : EDIT_DEBOUNCE_MS;
 }
 
 function flushEdit() {
