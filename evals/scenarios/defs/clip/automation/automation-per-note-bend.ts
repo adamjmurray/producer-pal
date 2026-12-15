@@ -18,16 +18,12 @@ import {
   assertLeadEnvelopes,
   envelopeValues,
   MIN_RAMP_SHARE,
-  parameterNames,
+  onlyLeadDeviceEnvelope,
   rampShareOfRise,
-  sortEnvelopes,
   TOOL_READ_CLIP,
   TOOL_UPDATE_CLIP,
 } from "./helpers/clip-envelope-readback.ts";
 import { ON_BARE_LEAD_CLIP } from "./helpers/seed-clip-envelopes.ts";
-
-/** A device anywhere on the Lead track. */
-const ON_LEAD_TRACK = /^t3\//;
 
 /** Semitones asked for, and how far off the envelope's end may land. */
 const BEND = 2;
@@ -53,18 +49,11 @@ export const automationPerNoteBend: EvalScenario = {
     assertEnvelopeWriteLanded(),
 
     assertLeadEnvelopes((envelopes) => {
-      const [only] = sortEnvelopes(envelopes).devices;
-
-      if (envelopes.length !== 1 || only == null) {
-        return `expected one device envelope, got ${parameterNames(envelopes)}`;
-      }
-
       // Only the MPE adapter has this parameter, so finding it proves one was added.
-      if (
-        !/^E3 Bend$/i.test(only.parameter) ||
-        !ON_LEAD_TRACK.test(only.device ?? "")
-      ) {
-        return `expected E3 Bend on a Lead device, got ${only.parameter} on ${only.device ?? "?"}`;
+      const only = onlyLeadDeviceEnvelope(envelopes, /^E3 Bend$/i, "E3 Bend");
+
+      if (typeof only === "string") {
+        return only;
       }
 
       const values = envelopeValues(only.events);

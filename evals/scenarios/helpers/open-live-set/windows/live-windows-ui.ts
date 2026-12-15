@@ -12,9 +12,10 @@
  * Text and the choices as Buttons. A separate dialog window is checked too.
  */
 
-import { execFile, execFileSync, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { win32 } from "node:path";
 import { type OsascriptResult } from "../open-live-set-dialogs.ts";
+import { readMajorVersion } from "./read-major-version.ts";
 
 const POWERSHELL_TIMEOUT_MS = 15_000;
 
@@ -199,20 +200,12 @@ export async function windowsWindowTitles(app: string): Promise<string[]> {
  * @returns The major version, or null when it can't be read
  */
 export function windowsLiveMajorVersion(app: string): number | null {
-  try {
-    const version = execFileSync(
-      "powershell.exe",
-      powerShellArgs(
-        `(Get-Item -LiteralPath ${psString(liveExePath(app))}).VersionInfo.ProductVersion`,
-      ),
-      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-    );
-    const major = /^\d+/.exec(version.trim())?.[0];
-
-    return major == null ? null : Number(major);
-  } catch {
-    return null;
-  }
+  return readMajorVersion(
+    "powershell.exe",
+    powerShellArgs(
+      `(Get-Item -LiteralPath ${psString(liveExePath(app))}).VersionInfo.ProductVersion`,
+    ),
+  );
 }
 
 /**

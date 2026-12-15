@@ -10,8 +10,8 @@
 import { styleText } from "node:util";
 import { type EvalSession } from "../eval-session.ts";
 import { type EvalAssertionResult, type EvalTurnResult } from "../types.ts";
+import { toEvalTurn } from "../run-scenario/message-turns.ts";
 import { isQuietMode } from "./quiet-mode.ts";
-import { reasoningFields } from "#evals/chat/shared/reasoning-fields.ts";
 
 /** Assertion types that trigger self-reflection on failure */
 const REFLECTABLE_TYPES = new Set(["tool_called", "custom", "state"]);
@@ -58,16 +58,12 @@ export async function maybeInjectReflection(
   const turnStart = Date.now();
   const turnResult = await session.sendMessage(prompt, turns.length + 1);
 
-  const reflectionTurn: EvalTurnResult = {
-    turnIndex: turns.length,
-    userMessage: prompt,
-    assistantResponse: turnResult.text,
-    toolCalls: turnResult.toolCalls,
-    durationMs: Date.now() - turnStart,
-    stepUsages: turnResult.stepUsages,
-    stepTimings: turnResult.stepTimings,
-    ...reasoningFields(turnResult),
-  };
+  const reflectionTurn = toEvalTurn(
+    turns.length,
+    prompt,
+    turnResult,
+    turnStart,
+  );
 
   turns.push(reflectionTurn);
 
