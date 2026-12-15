@@ -185,6 +185,27 @@ describe("readOneTrack include audio", () => {
     );
   });
 
+  it("points at the latest bars the listener names, not the highest numbers", () => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: (request) => ({
+          success: true,
+          listener: true,
+          range: [request.from, request.to],
+          measuredBars: "",
+          allBars: "1-2, 9-12",
+          latestBars: "1-2",
+        }),
+      },
+    ]);
+
+    expect(audioOf({ audioRange: "5-6" })).toBe(
+      `bars 5-6: nothing measured (measured: 1-2, 9-12). ${songBars("1-2")}\n${FADER_AFTER}\n${CLEAN_UP}`,
+    );
+  });
+
   it("calls a band with no side signal mono", () => {
     setupListenerTracks([
       {

@@ -52,6 +52,8 @@ export interface ListenerReading {
   measuredBars: string;
   /** Every bar it has numbers for, e.g. "1-8"; empty before it hears any */
   allBars: string;
+  /** The bars of its latest launch, e.g. "1-2"; absent from older listeners */
+  latestBars?: string;
   /** Absent when it measured none of the range */
   metrics?: AudioMetrics;
   /** When its oldest and newest bars were heard, in ms; absent from older listeners */
@@ -143,6 +145,7 @@ export function askListener(
     range: answer.range,
     measuredBars: answer.measuredBars,
     allBars: answer.allBars,
+    ...(answer.latestBars != null && { latestBars: answer.latestBars }),
     ...(answer.slot != null && { slot: answer.slot }),
     ...(answer.slots != null && { slots: answer.slots }),
     ...(answer.lufs != null && { metrics: answer as AudioMetrics }),
@@ -311,7 +314,7 @@ function unheardNext(reading: ListenerReading, canPlay: boolean): string {
 
   return reading.allBars === ""
     ? `${sentence(playBars(canPlay))}, then read again.`
-    : `Bars count song time, which runs on while Session clips loop, so read audioRange "${latestRange(reading.allBars)}" now.`;
+    : `Bars count song time, which runs on while Session clips loop, so read audioRange "${reading.latestBars ?? latestRange(reading.allBars)}" now.`;
 }
 
 /**
@@ -322,7 +325,7 @@ export function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-// The last run of measured bars in "1-4, 9-12": the freshest audio.
+// For listeners that don't say: the highest run of measured bars in "1-4, 9-12".
 function latestRange(allBars: string): string {
   return allBars.slice(allBars.lastIndexOf(",") + 1).trim();
 }

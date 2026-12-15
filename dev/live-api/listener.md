@@ -38,16 +38,19 @@ committed.
   shelf and high-pass, computed for the sample rate). When its `snap` param
   changes it copies the sums into a buffer and restarts, in the same sample.
 - **v8** (`listener.js`) watches the song time and snaps at the first update
-  after each bar line, so each bar gets its own sums. Bars are counted in the
-  Set's current time signature, like every other tool's song bars, so a
-  signature change in the arrangement shifts the numbering. Fixing it here alone
-  would put the listener's bars out of step with the rest. Audio before the
-  transport starts is dropped, and so is a bar heard for under a quarter of its
-  length. Replaying a bar replaces it, unless the replay is that short. Each bar
-  keeps its full length too, so a read can say when bars were heard only in
-  part. gen~ has one stats buffer, read 30 ms after a snap, so a snap waits
-  until the last one is read: a stop at `endTime` snaps a few ms after the bar
-  line does, and used to overwrite the last bar's sums.
+  after each bar line, so each bar gets its own sums. A jump back of 0.1 beats
+  or more inside the same bar (a loop of one bar or less) ends that pass too: it
+  is filed like a replayed bar and the next one starts, so such a loop is
+  readable while it plays and each pass is stamped when it ended. Bars are
+  counted in the Set's current time signature, like every other tool's song
+  bars, so a signature change in the arrangement shifts the numbering. Fixing it
+  here alone would put the listener's bars out of step with the rest. Audio
+  before the transport starts is dropped, and so is a bar heard for under a
+  quarter of its length. Replaying a bar replaces it, unless the replay is that
+  short. Each bar keeps its full length too, so a read can say when bars were
+  heard only in part. gen~ has one stats buffer, read 30 ms after a snap, so a
+  snap waits until the last one is read: a stop at `endTime` snaps a few ms
+  after the bar line does, and used to overwrite the last bar's sums.
 - **Reads** go over the plug-in host bus (op `listener_read`, see
   [plugin-hosting.md](plugin-hosting.md)): Producer Pal asks every Max audio
   effect on the track, and only a listener answers. It sums the asked bars and
@@ -71,13 +74,14 @@ dB), dBFS per band (`≤` marks a ceiling), spectral tilt, and flags (`silent`,
 `clipping`, `low_end_out_of_phase`, `low_end_wide`, `overcompressed`). A range
 with nothing measured names the bars that were, and the latest run of them to
 read: bars count song time, which runs on while Session clips loop, so models
-asked for a clip's own bars. On a track that played Session clips it names the
-slots to read instead. A reply from a track the mix doesn't hear (muted, in a
-muted group, or silenced by another track's solo) starts by saying so: the
-listener sits before the mute, so models took its numbers as part of the mix.
-Mute is read at read time, not when the bars played. Every reply from a track
-with a listener ends by asking for the listeners to be deleted when the user is
-done. A range param that doesn't parse is refused, and nothing is read.
+asked for a clip's own bars. The listener names that run (`latestBars`): the
+bars of its latest launch, as below. On a track that played Session clips it
+names the slots to read instead. A reply from a track the mix doesn't hear
+(muted, in a muted group, or silenced by another track's solo) starts by saying
+so: the listener sits before the mute, so models took its numbers as part of the
+mix. Mute is read at read time, not when the bars played. Every reply from a
+track with a listener ends by asking for the listeners to be deleted when the
+user is done. A range param that doesn't parse is refused, and nothing is read.
 
 ### Loudness
 
@@ -100,15 +104,30 @@ count equally, so a mono track reads 3 dB over its RMS at 1 kHz.
 
 The listener also tags each bar with the Session clip slot playing on its track
 (`playing_slot_index`), so `audioRange: "s2"` reads that clip: the latest run of
-bars heard while it alone played. A bar where the slot changed mid-bar is left
-out of clip reads; a change within a tenth of a bar of a bar line belongs to the
-bar on its side, since a quantized launch lands on the line and the observer
-fires a moment before or after the playhead does. A slot read names its bars
+bars heard while it alone played. Each bar is tagged with the transport start it
+was heard in. The latest run is the last run of consecutive bar numbers among
+the bars from the most recent start that has any of them, with no time
+threshold. A loop is one start, so its bars stay one run however often it wraps.
+After a stop and restart from bar 1, a clip read gives the new bars 1-2, not the
+old, higher-numbered 10-13. A bar where the slot changed mid-bar is left out of
+clip reads; a change within a tenth of a bar of a bar line belongs to the bar on
+its side, since a quantized launch lands on the line and the observer fires a
+moment before or after the playhead does. A slot read names its bars
 (`clip s2 (bars 12-15, 8.9 s)`), so a reference compares over them.
 
 It looks up its track again at every bar line and when the transport starts.
 `create-device` loads the listener onto a temp track and then moves it, so the
 track it starts on is never its own; a user can move it too.
+
+Consequences of the run rule:
+
+- Stopping and resuming from the same place starts a new run, so a slot read
+  after a resume gives only the bars since the resume.
+- Stopping a looping bar partway through a pass leaves that partial pass as the
+  bar when it is over a quarter of the earlier one; the read shows its shorter
+  length.
+- A loop shorter than a quarter of a bar isn't measured: each pass is under the
+  minimum share.
 
 Limits, by choice: a clip whose loop isn't whole bars is averaged over whole
 bars; a clip that doesn't loop stops, and the bars after it have no clip; a

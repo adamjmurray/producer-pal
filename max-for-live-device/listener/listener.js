@@ -46,12 +46,14 @@ const BANDS = [
 ];
 
 const host = this.patcher;
-// bar index (0-based) -> [...sums, bar samples, heard at (ms), slot, slices]
+// bar index (0-based) -> [...sums, bar samples, heard at (ms), slot, slices,
+// transport run]
 const buckets = new Map();
 const LENGTH = STATS;
 const HEARD_AT = STATS + 1;
 const SLOT = STATS + 2;
 const SLICES = STATS + 3;
+const RUN = STATS + 4;
 // A bar's slot: the Session clip slot playing on the track, NO_SLOT for none
 // (the Arrangement, or a track with no slots), MIXED when it changed mid-bar.
 const NO_SLOT = -1;
@@ -66,6 +68,12 @@ let ownId = null;
 let snapCount = 0;
 let playing = false;
 let currentBar = null;
+// The song time (beats) at the last update; a jump back is a loop wrap.
+let lastBeats = 0;
+// A jump back under this is jitter, not a loop wrap: no loop is that short.
+const MIN_WRAP_BEATS = 0.1;
+// Counts transport starts: which start a bar was heard in.
+let transportRun = 0;
 let songApi = null;
 let timeApi = null;
 let playApi = null;
@@ -308,7 +316,9 @@ function onPlaying(args) {
 
   if (now && !playing) {
     snapshot(null);
-    currentBar = barAt(Number(songApi.get("current_song_time")[0]));
+    transportRun++;
+    lastBeats = Number(songApi.get("current_song_time")[0]);
+    currentBar = barAt(lastBeats);
     watchSlot();
     watchDevices();
     barSlot = slot;
@@ -323,21 +333,20 @@ function onPlaying(args) {
 function onTime(args) {
   if (args[0] !== "current_song_time" || !playing) return;
 
-  const bar = barAt(Number(args[1]));
+  const beats = Number(args[1]);
+  const bar = barAt(beats);
+  // A jump back inside the bar is a loop wrap: the end of that pass.
+  const wrapped = bar === currentBar && beats < lastBeats - MIN_WRAP_BEATS;
 
-  if (currentBar == null) {
-    snapshot(null);
-    currentBar = bar;
-    watchSlot();
-    watchDevices();
-    barSlot = slot;
-  } else if (bar !== currentBar) {
-    snapshot(currentBar, barSlot);
-    currentBar = bar;
-    watchSlot();
-    watchDevices();
-    barSlot = slot;
-  }
+  lastBeats = beats;
+
+  if (currentBar != null && bar === currentBar && !wrapped) return;
+
+  snapshot(currentBar, barSlot);
+  currentBar = bar;
+  watchSlot();
+  watchDevices();
+  barSlot = slot;
 }
 
 // Close the running sums. A null bar discards them (audio from before the
@@ -346,9 +355,9 @@ function onTime(args) {
 // gen~ has one stats buffer, so a snap waits until the last one is read: a
 // second snap would overwrite its sums first. A stop at endTime snaps a few ms
 // after the bar line's snap, and that lost the last bar.
-function snapshot(bar, barSlotNow = NO_SLOT) {
+function snapshot(bar, barSlotNow = NO_SLOT, run = transportRun) {
   if (pendingStore != null) {
-    queuedSnaps.push([bar, barSlotNow]);
+    queuedSnaps.push([bar, barSlotNow, run]);
     return;
   }
 
@@ -356,7 +365,7 @@ function snapshot(bar, barSlotNow = NO_SLOT) {
   host.getnamed("dsp").message("snap", snapCount);
   pendingStore = new Task(() => {
     pendingStore = null;
-    store(bar, barSlotNow);
+    store(bar, barSlotNow, run);
 
     const next = queuedSnaps.shift();
 
@@ -369,7 +378,7 @@ function snapshot(bar, barSlotNow = NO_SLOT) {
 // a bar line) isn't filed, and a replay this short doesn't replace one.
 const MIN_SHARE = 0.25;
 
-function store(bar, heardSlot) {
+function store(bar, heardSlot, run) {
   if (bar == null || buffer == null) return;
 
   const sums = buffer.peek(1, 0, STATS);
@@ -384,7 +393,7 @@ function store(bar, heardSlot) {
     const count = Math.min(sums[SLICE_COUNT], MAX_SLICES);
     const slices = count > 0 ? [...buffer.peek(1, STATS, count)] : [];
 
-    buckets.set(bar, [...sums, barSamples, Date.now(), heardSlot, slices]);
+    buckets.set(bar, [...sums, barSamples, Date.now(), heardSlot, slices, run]);
   }
 }
 
@@ -465,6 +474,8 @@ function read({ from, to, slot: asked }) {
     range: [first, last],
     measuredBars: ranges(measured),
     allBars: ranges(all),
+    // The bars of the latest launch, which aren't always the highest numbers.
+    ...(all.length > 0 && { latestBars: ranges(latestRun(all)) }),
     slots,
     ...(asked != null && { slot: Number(asked) }),
   };
@@ -507,13 +518,18 @@ function loudness(bars) {
   return { lufs: Math.round(lufs(kept.length > 0 ? kept : windows) * 10) / 10 };
 }
 
-// The last run of consecutive bars: one launch's worth of a clip.
+// One launch's worth of bars: of the bars heard in the latest transport start
+// that has any of them, the last run of consecutive bar numbers. Bars heard in
+// one start overwrite each other, so a loop is one run however often it wraps.
 function latestRun(bars) {
-  let start = bars.length - 1;
+  const runOf = (bar) => buckets.get(bar - 1)[RUN];
+  const newest = Math.max(0, ...bars.map(runOf));
+  const latest = bars.filter((bar) => runOf(bar) === newest);
+  let start = latest.length - 1;
 
-  while (start > 0 && bars[start - 1] === bars[start] - 1) start--;
+  while (start > 0 && latest[start - 1] === latest[start] - 1) start--;
 
-  return bars.slice(Math.max(start, 0));
+  return latest.slice(Math.max(start, 0));
 }
 
 function metrics(t) {

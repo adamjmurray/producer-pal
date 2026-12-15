@@ -24,6 +24,50 @@ export const STATS = 24;
  * the next number. */
 export const FIRST_CHAIN_ID = 7;
 
+/**
+ * One second of stereo at 48 kHz: both channels at the same level, no side.
+ * @param power - Mean square of each channel
+ * @param peak - The biggest sample
+ * @returns The stats buffer
+ */
+export function oneSecond(power: number, peak: number): number[] {
+  const n = 48000;
+  const sums = Array.from({ length: STATS }, () => 0);
+
+  sums[0] = n;
+  sums.splice(1, 3, power * n, power * n, power * n);
+  sums[4] = peak;
+  sums.splice(5, 3, power * n, power * n, power * n);
+  sums.splice(8, 7, ...Array.from({ length: 7 }, () => (power * n) / 7));
+  sums.splice(15, 6, power * n, 0, power * n, 0, power * n, (power * n) / 100);
+  sums[22] = 48000;
+
+  // K-weighting leaves a 1 kHz tone as it is: both channels' power.
+  return withSlices(
+    sums,
+    Array.from({ length: 10 }, () => 2 * power),
+  );
+}
+
+/**
+ * @param sums - A stats buffer
+ * @param slices - K-weighted mean power of each 100 ms slice
+ * @returns The buffer with those slices after the stats
+ */
+export function withSlices(sums: number[], slices: number[]): number[] {
+  return [...sums.slice(0, STATS).with(23, slices.length), ...slices];
+}
+
+/** Asks the listener for a read. */
+export const read = (
+  rig: Rig,
+  args: Record<string, unknown> = {},
+): Record<string, unknown> =>
+  rig.ask({ deviceId: DEVICE_ID, op: "listener_read", ...args }) as Record<
+    string,
+    unknown
+  >;
+
 export interface Rig {
   /** Sends a request over the bus; returns the reply, or null for none. */
   ask: (request: Record<string, unknown>, raw?: string) => unknown;
