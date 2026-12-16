@@ -50,7 +50,8 @@ gives you this shape.
 - Call it first when a model is driving Producer Pal. That's how the AI learns
   the notation and conventions. A plain REST script can skip it.
 - Re-check versions after an install or update with `versionCheck`, without
-  re-sending the Skills and context
+  re-sending the Skills and context (not in
+  [small model mode](/features#small-model-mode))
 
 <!--@include: ../_generated/ppal-connect-schema.md-->
 

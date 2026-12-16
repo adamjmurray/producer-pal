@@ -131,6 +131,11 @@ sent. `false` or no `versionCheck` is a full connect. It is a strict boolean:
 over MCP a string such as `"true"` is refused by schema validation, like every
 other boolean param.
 
+Small-model mode doesn't offer it: version management is left out there, and a
+small model that picks it for its first connect never gets the Skills. Sent over
+MCP anyway, it is dropped with the unexpected-argument warning and the call is a
+full connect. REST still accepts it, as it does every param a mode hides.
+
 ### The new-chat line
 
 > Everything is up to date. If this chat only connected and updated Producer

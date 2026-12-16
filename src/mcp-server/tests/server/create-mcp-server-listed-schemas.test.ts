@@ -53,6 +53,38 @@ describe("tools/list schemas", () => {
     });
   });
 
+  it("offers ppal-connect versionCheck, except in small-model mode", async () => {
+    const connectParams = async (profile: Profile): Promise<string[]> => {
+      const { client } = await connectMcpClient(profile);
+      const { tools } = await client.listTools();
+      const connect = tools.find((tool) => tool.name === "ppal-connect");
+
+      return Object.keys(connect?.inputSchema.properties ?? {});
+    };
+
+    expect(await connectParams({})).toStrictEqual(["versionCheck"]);
+    expect(await connectParams({ smallModelMode: true })).toStrictEqual([]);
+  });
+
+  it("answers a small model's versionCheck with a full connect", async () => {
+    const { client, callLiveApi } = await connectMcpClient({
+      smallModelMode: true,
+    });
+    const result = (await client.callTool({
+      name: "ppal-connect",
+      arguments: { versionCheck: true },
+    })) as CallToolResult;
+
+    expect(callLiveApi).toHaveBeenCalledWith(
+      "ppal-connect",
+      {},
+      expect.anything(),
+    );
+    expect(JSON.stringify(result.content)).toContain(
+      "ignored unexpected argument(s): versionCheck",
+    );
+  });
+
   it("still lets an unknown argument reach the handler", async () => {
     const { client } = await connectMcpClient();
     const result = (await client.callTool({

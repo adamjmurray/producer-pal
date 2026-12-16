@@ -48,7 +48,8 @@ column mostly shows how much the model thought.
 The install pages ask for 48k in standard mode and 16k in small-model mode.
 
 In Bionic the model sometimes makes its first connect a `versionCheck`, which
-carries no Skills at all. That is the model's choice, not a cut.
+carries no Skills at all. That is the model's choice, not a cut. Small-model
+mode doesn't offer the param, so it can only happen in standard mode.
 
 Not yet tested: the Antigravity app, the Vibe app and web app, ChatGPT web,
 Mistral Le Chat, Claude web.
