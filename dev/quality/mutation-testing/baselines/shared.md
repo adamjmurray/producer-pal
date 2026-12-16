@@ -1,8 +1,8 @@
 # Mutation baseline — 2026-07-16, `shared` — `src/tools/shared/`
 
 This baseline is from when `src/tools/shared/` was one scope. It now runs as
-three, `sharedDevice`, `sharedArrangementValidation` and `shared` (the rest),
-all at the old floor of 94.
+four, `sharedDevice`, `sharedDeviceSpecialized`, `sharedArrangementValidation`
+and `shared` (the rest), all at the old floor of 94.
 
 The largest tool domain: 50 mutated files / ~9,400 source LOC of cross-cutting
 infrastructure (the tool framework, validation, arrangement helpers, the device
@@ -111,6 +111,9 @@ worked on were checked by hand (apply the mutant, run the tests). Files with
 fewer survivors were left untriaged, so some real gaps may remain there.
 
 ### `sharedDevice` (`device/`): 93.08% → 95.78%
+
+Measured before `specialized/` became its own scope. A 2026-12-16 CI run, also
+95.78%, splits into 96.92% for `specialized/` and 95.34% for the rest.
 
 174 kills, mostly in the insertion-order refusals, drum-pad navigation, what a
 pad sample write reports, hosted plug-in replies, enum param matching, chain

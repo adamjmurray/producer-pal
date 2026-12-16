@@ -47,19 +47,26 @@ function toolDomain(name) {
   ];
 }
 
-// src/tools/shared runs as three scopes: as one, it doesn't finish inside a CI
-// job's 6-hour cap. Each part here is its own scope; `shared` is the rest.
+// src/tools/shared runs as four scopes: as one, it doesn't finish inside a CI
+// job's 6-hour cap. Each part here is its own scope, minus any part nested
+// inside it; `shared` is the rest.
 const SHARED_PARTS = {
   sharedDevice: ["device"],
+  sharedDeviceSpecialized: ["device/specialized"],
   sharedArrangementValidation: ["arrangement", "validation"],
 };
 
-const SHARED_REST_GLOBS = [
-  ...toolDomain("shared"),
-  ...Object.values(SHARED_PARTS)
-    .flat()
-    .map((dir) => `!src/tools/shared/${dir}/**`),
-];
+// Globs for one directory under src/tools/, minus the SHARED_PARTS inside it.
+function withoutSharedParts(name) {
+  return [
+    ...toolDomain(name),
+    ...Object.values(SHARED_PARTS)
+      .flat()
+      .map((dir) => `shared/${dir}`)
+      .filter((part) => part.startsWith(`${name}/`))
+      .map((part) => `!src/tools/${part}/**`),
+  ];
+}
 
 // src/notation runs as two scopes: as one, it came within minutes of a CI
 // job's 6-hour cap. `notationTransform` is src/notation/transform; `notation`
@@ -247,14 +254,17 @@ export const SCOPES = {
       { mutate: toolDomain(name), break: TOOL_DOMAIN_BREAKS[name] ?? null },
     ]),
   ),
-  // All three shared scopes inherit the floor shared had as one scope until
-  // each has a score of its own.
-  shared: { mutate: SHARED_REST_GLOBS, break: TOOL_DOMAIN_BREAKS.shared },
+  // Every shared scope inherits the floor shared had as one scope until each has
+  // a score of its own.
+  shared: {
+    mutate: withoutSharedParts("shared"),
+    break: TOOL_DOMAIN_BREAKS.shared,
+  },
   ...Object.fromEntries(
     Object.entries(SHARED_PARTS).map(([name, dirs]) => [
       name,
       {
-        mutate: dirs.flatMap((dir) => toolDomain(`shared/${dir}`)),
+        mutate: dirs.flatMap((dir) => withoutSharedParts(`shared/${dir}`)),
         break: TOOL_DOMAIN_BREAKS.shared,
       },
     ]),
