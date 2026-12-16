@@ -5,6 +5,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { children } from "#src/test/mocks/mock-live-api.ts";
 import {
   type RegisteredMockObject,
   clearMockRegistry,
@@ -18,6 +19,12 @@ import {
   updateHighlightedClipSlot,
   updateTrackSelection,
 } from "#src/tools/session/helpers/selection-updates.ts";
+import { select } from "#src/tools/session/select.ts";
+import {
+  resetSelectTestState,
+  setupAppViewMock,
+  setupSongViewMock,
+} from "./select-test-helpers.ts";
 
 /**
  * Register the song view backing mock and return both it (for `set` spy
@@ -172,5 +179,72 @@ describe("selection-updates", () => {
         expect.anything(),
       );
     });
+  });
+});
+
+/** A rack on t1 with a device in its chain, and a device on rt0 and on mt. */
+function setupSet(): RegisteredMockObject {
+  resetSelectTestState();
+  setupAppViewMock();
+
+  const track = livePath.track(1);
+  const objects = [
+    ["track_1", track, "Track", { devices: children("rack") }],
+    ["return_0", livePath.returnTrack(0), "Track", {}],
+    ["main", livePath.masterTrack(), "Track", {}],
+    ["rack", track.device(0), "Device", { chains: children("chain") }],
+    ["chain", track.device(0).chain(0), "Chain", {}],
+    ["nested", track.device(0).chain(0).device(0), "Device", {}],
+    ["return_device", livePath.returnTrack(0).device(0), "Device", {}],
+    ["main_device", livePath.masterTrack().device(0), "Device", {}],
+    ["arrangement_clip", track.arrangementClip(0), "Clip", {}],
+  ] as const;
+
+  for (const [id, path, type, properties] of objects) {
+    registerMockObject(id, { path, type, properties });
+  }
+
+  return setupSongViewMock();
+}
+
+// Live's select_device and detail_clip don't reliably show the track their
+// target is on, so select has to select that track itself.
+describe("select shows the track a target is on", () => {
+  let songView: RegisteredMockObject;
+
+  beforeEach(() => {
+    songView = setupSet();
+  });
+
+  it.each([
+    ["a device by path", { path: "t1/d0" }, "track_1", "rack"],
+    ["a device by id", { id: "rack" }, "track_1", "rack"],
+    ["a device in a rack", { path: "t1/d0/c0/d0" }, "track_1", "nested"],
+    ["a return's device", { path: "rt0/d0" }, "return_0", "return_device"],
+    ["the main track's device", { path: "mt/d0" }, "main", "main_device"],
+    ["a rack chain", { path: "t1/d0/c0" }, "track_1", "rack"],
+  ])("for %s, before selecting it", (_what, args, trackId, deviceId) => {
+    select(args);
+
+    expect(songView.set).toHaveBeenCalledWith(
+      "selected_track",
+      `id ${trackId}`,
+    );
+    expect(songView.call).toHaveBeenCalledWith(
+      "select_device",
+      `id ${deviceId}`,
+    );
+    expect(songView.set.mock.invocationCallOrder[0]).toBeLessThan(
+      songView.call.mock.invocationCallOrder[0] as number,
+    );
+  });
+
+  it("for an arrangement clip by id, before opening it", () => {
+    select({ id: "arrangement_clip" });
+
+    expect(songView.set.mock.calls).toStrictEqual([
+      ["selected_track", "id track_1"],
+      ["detail_clip", "id arrangement_clip"],
+    ]);
   });
 });

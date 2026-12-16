@@ -20,7 +20,7 @@ import {
   pathError,
   splitPathEntries,
 } from "#src/tools/shared/validation/helpers/object-path-lexer.ts";
-import { buildTrackPath } from "./selection-updates.ts";
+import { ownerTrackPath } from "./selection-updates.ts";
 import { rackOfTarget } from "./rack-selection.ts";
 
 export type DetectedType =
@@ -310,7 +310,7 @@ function assertIdsAgree(filled: FilledSlots): void {
     const child = filled[slot];
 
     if (trackId != null && child != null) {
-      assertSameObject(trackId.id, ownerTrackPath(child.id), () =>
+      assertSameObject(trackId.id, ownerTrackPath(LiveAPI.from(child.id)), () =>
         idConflict(trackId, child, "tracks"),
       );
     }
@@ -355,7 +355,7 @@ function assertChildrenShareATrack(filled: FilledSlots): void {
 
   const first = assertDefined(children[0], "first child on a track");
   const rest = children.slice(1);
-  const firstTrack = ownerTrackPath(first.id);
+  const firstTrack = ownerTrackPath(LiveAPI.from(first.id));
 
   if (firstTrack == null) {
     return;
@@ -364,25 +364,10 @@ function assertChildrenShareATrack(filled: FilledSlots): void {
   const trackId = LiveAPI.from(firstTrack).id;
 
   for (const other of rest) {
-    assertSameObject(trackId, ownerTrackPath(other.id), () =>
+    assertSameObject(trackId, ownerTrackPath(LiveAPI.from(other.id)), () =>
       idConflict(first, other, "tracks"),
     );
   }
-}
-
-/**
- * Where an object's track lives, the way `buildTrackPath` spells it.
- * @param id - A clip, device, or rack-target id
- * @returns The track's path, or null when the object names none
- */
-function ownerTrackPath(id: string): PathLike | null {
-  const object = LiveAPI.from(id);
-  const category = object.category;
-
-  return buildTrackPath(
-    category,
-    category === "return" ? object.returnTrackIndex : object.trackIndex,
-  );
 }
 
 /**
