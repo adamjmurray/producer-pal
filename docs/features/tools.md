@@ -282,6 +282,10 @@ be copied when the Producer Pal remote script is running.
 - View mixer properties: gain, pan, panning mode, and send levels
 - See which mixer fields have arrangement automation. Left out, with a reason,
   while the track plays from Session
+- With a PPal Listener on the track, see how it sounds while Live plays: level,
+  stereo width, phase and frequency balance. On the main track or a group, also
+  see left vs right per band, and which tracks make up each band after their
+  faders and pans
 
 <!--@include: ../_generated/ppal-read-track-schema.md-->
 

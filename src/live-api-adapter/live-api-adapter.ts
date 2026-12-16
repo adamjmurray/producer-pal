@@ -61,7 +61,7 @@ import { library } from "#src/tools/session/library.ts";
 import { playback } from "#src/tools/session/playback.ts";
 import { select } from "#src/tools/session/select.ts";
 import { createTrack } from "#src/tools/track/create/create-track.ts";
-import { noteMixChange } from "#src/tools/track/read/helpers/mix-change.ts";
+import { noteMixChange } from "#src/tools/track/read/helpers/audio/mix-change.ts";
 import { readTrack } from "#src/tools/track/read/read-track.ts";
 import { updateTrack } from "#src/tools/track/update/update-track.ts";
 import { handleCodeExecResult } from "./protocols/code-exec-v8-protocol.ts";

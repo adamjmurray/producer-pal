@@ -46,7 +46,7 @@ import {
   stripRedundantClipType,
 } from "./helpers/track-clips.ts";
 import { getInstrumentName } from "./helpers/instrument-name.ts";
-import { readTrackAudio } from "./helpers/track-audio.ts";
+import { readTrackAudio } from "./helpers/audio/track-audio.ts";
 import {
   addOptionalBooleanProperties,
   addProducerPalHostInfo,

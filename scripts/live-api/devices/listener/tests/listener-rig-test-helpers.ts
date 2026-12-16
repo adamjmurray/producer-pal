@@ -18,7 +18,7 @@ export const code = readFileSync(
 
 export const DEVICE_ID = "42";
 
-export const STATS = 24;
+export const STATS = 38;
 
 /** The id of the first chain a device is in; the next chain it moves to gets
  * the next number. */

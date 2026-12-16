@@ -21,9 +21,12 @@ import {
   sentence,
   type SideMid,
 } from "./listener-reading.ts";
+import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
 import { notInMix } from "./not-in-mix.ts";
-import { type ReadTrackArgs } from "./read-track-targets.ts";
+import { type ReadTrackArgs } from "../read-track-targets.ts";
 import { compareToReference } from "./track-audio-reference.ts";
+import { bandShares } from "./track-audio-shares.ts";
+import { sideChanges, sidesLine } from "./track-audio-sides.ts";
 
 // Models left listeners on in evals even with the Skill saying to remove them.
 const CLEAN_UP =
@@ -93,7 +96,7 @@ function audioReport(
 
   const lines = [
     notInMix(track, category),
-    measuredReport(track, listener, args, canPlay),
+    measuredReport(track, listener, args, canPlay, category),
     devices.at(-1)?.id === listener.id ? undefined : NOT_LAST,
     FADER_AFTER,
     CLEAN_UP,
@@ -107,8 +110,12 @@ function measuredReport(
   listener: { id: string; reading: ListenerReading },
   args: ReadTrackArgs,
   canPlay: boolean,
+  category: string,
 ): string {
   const mine = listener.reading;
+  // Others feed it, so its listener hears their pans: left vs right means
+  // something. A plain track's listener sits before its own pan.
+  const mix = category === "master" || isGroupTrack(track);
 
   if (mine.allBars === "") {
     return `${NOTHING_MEASURED} ${sentence(playBars(canPlay, TO_MEASURE))}, then read again.`;
@@ -128,17 +135,27 @@ function measuredReport(
     other?.metrics != null && [mine, other].some(heardBefore)
       ? "all"
       : "before";
-  const lines = [describe(mine, mine.metrics, timing)];
+  const lines = [describe(mine, mine.metrics, timing, mix)];
 
   if (other?.metrics != null) {
     lines.push(
-      describe(other, other.metrics, timing),
-      `${span(mine)} → ${span(other)} (each change shown as first value → second value): ${diff(mine.metrics, other.metrics)}`,
+      describe(other, other.metrics, timing, mix),
+      `${span(mine)} → ${span(other)} (each change shown as first value → second value): ${diff(mine.metrics, other.metrics, mix)}`,
     );
   } else if (other != null) {
     lines.push(unheard(other, canPlay));
   } else if (heardBefore(mine)) {
     lines.push(`${REPLAY}: ${playBars(canPlay, "them again")}, then read.`);
+  }
+
+  // A reference compare names the tracks behind each band it flags instead.
+  const shares =
+    mix && args.audioReference == null
+      ? bandShares(track.id, mine.metrics, mine.range)
+      : undefined;
+
+  if (shares != null) {
+    lines.push(shares);
   }
 
   if (args.audioReference != null) {
@@ -194,6 +211,7 @@ function describe(
   reading: ListenerReading,
   m: AudioMetrics,
   timing: "before" | "all",
+  mix: boolean,
 ): string {
   const sideMid = Object.entries(m.width)
     .map(([band, db]) => `${band} ${sideMidLabel(db)}`)
@@ -208,9 +226,12 @@ function describe(
     `corr ${m.corr} low ${m.lowCorr}`,
     `S/M ${sideMid}`,
     `dBFS ${dbfs}`,
+    mix ? sidesLine(m) : undefined,
     `tilt ${m.tilt}`,
     `flags ${flags}`,
-  ].join(" | ");
+  ]
+    .filter((part) => part != null)
+    .join(" | ");
 }
 
 // No side reads as mono; no mid (L and R cancel) reads 100+ dB over the floor.
@@ -250,7 +271,7 @@ function flagsOf(m: AudioMetrics): string[] {
   return flags;
 }
 
-function diff(a: AudioMetrics, b: AudioMetrics): string {
+function diff(a: AudioMetrics, b: AudioMetrics, mix: boolean): string {
   const out: string[] = [];
 
   const add = (
@@ -288,6 +309,10 @@ function diff(a: AudioMetrics, b: AudioMetrics): string {
         [bandLevel(a, band, a[key]), bandLevel(b, band, b[key])],
       );
     }
+  }
+
+  if (mix) {
+    out.push(...sideChanges(a, b));
   }
 
   add("tilt", a.tilt, b.tilt, 0.5);

@@ -19,7 +19,7 @@ outlets = 1;
 
 const REPLY_CHANNEL = "ppal-plugin-host-res";
 // The gen~ stats buffer: see the layout in listener.genexpr.
-const STATS = 24;
+const STATS = 38;
 const PEAK = 4;
 const SAMPLE_RATE = 22;
 // How many 100 ms loudness slices follow the stats; a gating window is four.
@@ -548,6 +548,7 @@ function metrics(t) {
   const peak = db(t[PEAK] * t[PEAK]);
   const rms = db((t[1] + t[2]) / (2 * n));
   const bandPow = t.slice(8, 15);
+  const side = sideBands(t, n);
   const totalBand = bandPow.reduce((a, b) => a + b, 0);
   const abs = {};
   const rel = {};
@@ -573,9 +574,35 @@ function metrics(t) {
     },
     absBands: abs,
     bands: rel,
+    ...side,
     tilt: round(tilt(bandPow)),
     clipped: t[21],
   };
+}
+
+// Each band's left and right level (dBFS) and their correlation. Left is mid +
+// side and right is mid - side, so L = M + S + 2X and R = M + S - 2X, with X
+// the band's mid x side sum.
+function sideBands(t, n) {
+  const db = (p) => (p > 0 ? 10 * Math.log10(p) : -200);
+  const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
+  const bandsL = {};
+  const bandsR = {};
+  const bandCorr = {};
+
+  BANDS.forEach(([name], i) => {
+    const m = t[8 + i];
+    const s = t[24 + i];
+    const x = t[31 + i];
+    const l = m + s + 2 * x;
+    const r = m + s - 2 * x;
+
+    bandsL[name] = round(db(l / n));
+    bandsR[name] = round(db(r / n));
+    bandCorr[name] = l * r > 0 ? round((m - s) / Math.sqrt(l * r), 2) : 1;
+  });
+
+  return { bandsL, bandsR, bandCorr };
 }
 
 // Slope of band power per octave, dB per octave. Pink noise is 0.

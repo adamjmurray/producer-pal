@@ -254,6 +254,15 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     expect(referenced).toMatch(/contributors in the mix: .*Parent/);
     expect(referenced).not.toContain("Inner Loop");
 
+    // With no reference, mt gives its balance and the tracks behind every band.
+    const plain = await readAudio("mt", { audioRange: "1-2" });
+
+    expect(plain).toMatch(/ \| L-R \w+ /);
+    expect(plain).toMatch(
+      /^Tracks behind each band \(after fader and pan\): .*Parent/m,
+    );
+    expect(plain).not.toContain("Inner Loop");
+
     // The bar it stopped in is filed a moment after the stop.
     await expect
       .poll(async () => await readAudio(loop, { audioRange: "3" }), {

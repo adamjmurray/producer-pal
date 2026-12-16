@@ -13,8 +13,8 @@ import {
   lastMixChange,
   noteMixChange,
   resetMixChange,
-} from "../../../helpers/mix-change.ts";
-import { type ListenerReply } from "../../../helpers/listener-reading.ts";
+} from "../../../helpers/audio/mix-change.ts";
+import { type ListenerReply } from "../../../helpers/audio/listener-reading.ts";
 import {
   listenerOf,
   reading,

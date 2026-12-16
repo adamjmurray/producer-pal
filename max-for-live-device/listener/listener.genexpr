@@ -10,8 +10,10 @@
 // stats layout: 0 n, 1 LL, 2 RR, 3 LR, 4 peak, 5-7 low (<150 Hz) LL RR LR,
 // 8-14 mid-channel power in sub bass lmid mid pres bril air,
 // 15-20 mid/side power: lo M S, mid M S, hi M S, 21 clipped samples,
-// 22 sample rate, 23 how many loudness slices follow, 24 on: K-weighted mean
-// power (L + R) of each 100 ms slice.
+// 22 sample rate, 23 how many loudness slices follow, 24-30 side-channel power
+// in the same 7 bands, 31-37 mid x side in them (with mid and side, that gives
+// each band's left and right power), 38 on: K-weighted mean power (L + R) of
+// each 100 ms slice.
 
 // Filter state lives in Data, one row per biquad: a History inside a gen
 // function is shared by every call to it, so it can't hold per-filter state.
@@ -80,8 +82,8 @@ setk(i, co) {
 	return 0;
 }
 
-Data co(52, 5);
-Data st(52, 4);
+Data co(80, 5);
+Data st(80, 4);
 // The running bar's loudness slices. They are copied to `stats` at a snap, so
 // a late read never sees the next bar's.
 Data kslices(512);
@@ -94,6 +96,8 @@ History n(0), ll(0), rr(0), lr(0), pk(0), lll(0), lrr(0), llr(0);
 History e1(0), e2(0), e3(0), e4(0), e5(0), e6(0), e7(0);
 History mlo(0), slo(0), mmid(0), smid(0), mhi(0), shi(0), clip(0);
 History ks(0), kc(0), si(0);
+History q1(0), q2(0), q3(0), q4(0), q5(0), q6(0), q7(0);
+History c1(0), c2(0), c3(0), c4(0), c5(0), c6(0), c7(0);
 
 // gen~ drops a statement whose result goes unused, pokes and all: `z` keeps
 // the coefficient setup alive by feeding `inited`.
@@ -111,6 +115,13 @@ if (inited != samplerate) {
 	z = z + set4(40, 1, 150, co) + set4(42, 0, 5000, co);
 	z = z + set4(44, 1, 5000, co) + set4(46, 1, 5000, co);
 	z = z + setk(48, co) + setk(50, co);
+	z = z + set4(52, 1, 20, co) + set4(54, 0, 60, co);
+	z = z + set4(56, 1, 60, co) + set4(58, 0, 250, co);
+	z = z + set4(60, 1, 250, co) + set4(62, 0, 500, co);
+	z = z + set4(64, 1, 500, co) + set4(66, 0, 2000, co);
+	z = z + set4(68, 1, 2000, co) + set4(70, 0, 4000, co);
+	z = z + set4(72, 1, 4000, co) + set4(74, 0, 6000, co);
+	z = z + set4(76, 1, 6000, co) + set4(78, 0, 20000, co);
 	inited = samplerate + z * 0;
 }
 
@@ -127,7 +138,7 @@ if (snap != lastsnap) {
 	}
 	poke(stats, si, 23);
 	for (i = 0; i < si; i += 1) {
-		poke(stats, peek(kslices, i), 24 + i);
+		poke(stats, peek(kslices, i), 38 + i);
 	}
 	ks = 0; kc = 0; si = 0;
 	poke(stats, n, 0); poke(stats, ll, 1); poke(stats, rr, 2); poke(stats, lr, 3);
@@ -138,9 +149,15 @@ if (snap != lastsnap) {
 	poke(stats, smid, 18); poke(stats, mhi, 19); poke(stats, shi, 20);
 	poke(stats, clip, 21);
 	poke(stats, samplerate, 22);
+	poke(stats, q1, 24); poke(stats, q2, 25); poke(stats, q3, 26); poke(stats, q4, 27);
+	poke(stats, q5, 28); poke(stats, q6, 29); poke(stats, q7, 30);
+	poke(stats, c1, 31); poke(stats, c2, 32); poke(stats, c3, 33); poke(stats, c4, 34);
+	poke(stats, c5, 35); poke(stats, c6, 36); poke(stats, c7, 37);
 	n = 0; ll = 0; rr = 0; lr = 0; pk = 0; lll = 0; lrr = 0; llr = 0;
 	e1 = 0; e2 = 0; e3 = 0; e4 = 0; e5 = 0; e6 = 0; e7 = 0;
 	mlo = 0; slo = 0; mmid = 0; smid = 0; mhi = 0; shi = 0; clip = 0;
+	q1 = 0; q2 = 0; q3 = 0; q4 = 0; q5 = 0; q6 = 0; q7 = 0;
+	c1 = 0; c2 = 0; c3 = 0; c4 = 0; c5 = 0; c6 = 0; c7 = 0;
 	lastsnap = snap;
 }
 
@@ -173,6 +190,30 @@ e4 = e4 + v4 * v4;
 e5 = e5 + v5 * v5;
 e6 = e6 + v6 * v6;
 e7 = e7 + v7 * v7;
+
+// The side channel through the same bands. Left is mid + side and right is
+// mid - side, so mid, side and mid x side give each band's L and R power.
+w1 = f4(f4(s, 52, co, st), 54, co, st);
+w2 = f4(f4(s, 56, co, st), 58, co, st);
+w3 = f4(f4(s, 60, co, st), 62, co, st);
+w4 = f4(f4(s, 64, co, st), 66, co, st);
+w5 = f4(f4(s, 68, co, st), 70, co, st);
+w6 = f4(f4(s, 72, co, st), 74, co, st);
+w7 = f4(f4(s, 76, co, st), 78, co, st);
+q1 = q1 + w1 * w1;
+q2 = q2 + w2 * w2;
+q3 = q3 + w3 * w3;
+q4 = q4 + w4 * w4;
+q5 = q5 + w5 * w5;
+q6 = q6 + w6 * w6;
+q7 = q7 + w7 * w7;
+c1 = c1 + v1 * w1;
+c2 = c2 + v2 * w2;
+c3 = c3 + v3 * w3;
+c4 = c4 + v4 * w4;
+c5 = c5 + v5 * w5;
+c6 = c6 + v6 * w6;
+c7 = c7 + v7 * w7;
 
 ml = f4(m, 32, co, st);
 sl = f4(s, 34, co, st);

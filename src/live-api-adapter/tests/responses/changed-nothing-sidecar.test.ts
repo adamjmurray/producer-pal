@@ -12,7 +12,7 @@ import { recordWriteRun } from "#src/shared/max/v8-warning-capture.ts";
 import {
   lastMixChange,
   resetMixChange,
-} from "#src/tools/track/read/helpers/mix-change.ts";
+} from "#src/tools/track/read/helpers/audio/mix-change.ts";
 
 vi.mock(import("#src/live-api-adapter/project-context-sync.ts"), () => ({
   backupProjectContextOnEdit: vi.fn(),

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import { readOneTrack } from "../../../read-track.ts";
-import { type ListenerBand } from "../../../helpers/listener-reading.ts";
+import { type ListenerBand } from "../../../helpers/audio/listener-reading.ts";
 import { BANDS, listenerOf, setupListenerTracks } from "./listener-fixtures.ts";
 
 const MAIN = String(livePath.masterTrack());

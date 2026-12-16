@@ -33,10 +33,12 @@ committed.
 
 - **gen~** (`listener.genexpr`) passes audio through and adds each sample into
   running sums: power per channel, L/R correlation, the same below 150 Hz, peak,
-  clipped samples, mid power in 7 bands (sub 20-60 Hz up to air 6-20 kHz),
-  mid/side power in 3 bands, and K-weighted power per 100 ms slice (the BS.1770
-  shelf and high-pass, computed for the sample rate). When its `snap` param
-  changes it copies the sums into a buffer and restarts, in the same sample.
+  clipped samples, mid power in 7 bands (sub 20-60 Hz up to air 6-20 kHz), side
+  power and mid x side in the same 7 (with mid, each band's left and right
+  power), mid/side power in 3 bands, and K-weighted power per 100 ms slice (the
+  BS.1770 shelf and high-pass, computed for the sample rate). When its `snap`
+  param changes it copies the sums into a buffer and restarts, in the same
+  sample.
 - **v8** (`listener.js`) watches the song time and snaps at the first update
   after each bar line, so each bar gets its own sums. A jump back of 0.1 beats
   or more inside the same bar (a loop of one bar or less) ends that pass too: it
@@ -70,18 +72,24 @@ One line per range: which of its bars were measured and how many seconds they
 hold (`heard in part: 0.9 of 2 s` under 95% of their length), then peak,
 loudness, crest, correlation (all and low end), side vs mid per band (`mono`
 when there's no side, `all-side` when left and right cancel, `silent` under -100
-dB), dBFS per band (`≤` marks a ceiling), spectral tilt, and flags (`silent`,
-`clipping`, `low_end_out_of_phase`, `low_end_wide`, `overcompressed`). A range
-with nothing measured names the bars that were, and the latest run of them to
-read: bars count song time, which runs on while Session clips loop, so models
-asked for a clip's own bars. The listener names that run (`latestBars`): the
-bars of its latest launch, as below. On a track that played Session clips it
-names the slots to read instead. A reply from a track the mix doesn't hear
-(muted, in a muted group, or silenced by another track's solo) starts by saying
-so: the listener sits before the mute, so models took its numbers as part of the
-mix. Mute is read at read time, not when the bars played. Every reply from a
-track with a listener ends by asking for the listeners to be deleted when the
-user is done. A range param that doesn't parse is refused, and nothing is read.
+dB), dBFS per band (`≤` marks a ceiling), left minus right per band on the main
+track and groups (`L-R`, ceilings left out, `L only` past 40 dB), spectral tilt,
+and flags (`silent`, `clipping`, `low_end_out_of_phase`, `low_end_wide`,
+`overcompressed`). A plain track gets no `L-R`: its listener sits before its own
+pan, so it would call a part balanced that the pan puts on one side. A read of
+the main track or a group also names the tracks behind each band (see
+[Contributors](#contributors)), unless it compares with a reference, which names
+them for the bands that differ. A range with nothing measured names the bars
+that were, and the latest run of them to read: bars count song time, which runs
+on while Session clips loop, so models asked for a clip's own bars. The listener
+names that run (`latestBars`): the bars of its latest launch, as below. On a
+track that played Session clips it names the slots to read instead. A reply from
+a track the mix doesn't hear (muted, in a muted group, or silenced by another
+track's solo) starts by saying so: the listener sits before the mute, so models
+took its numbers as part of the mix. Mute is read at read time, not when the
+bars played. Every reply from a track with a listener ends by asking for the
+listeners to be deleted when the user is done. A range param that doesn't parse
+is refused, and nothing is read.
 
 ### Loudness
 
@@ -260,27 +268,49 @@ median leaves the one band that's off standing out.
 
 ### Contributors
 
-For a band that differs, each unmuted track with a listener that feeds the
-compared track gets a share of that band's power: every track and return for the
-main track, the tracks inside it for a group, and none for a plain track, whose
-read says to compare `mt` or a group instead. A listener sits before the fader,
-so the fader's gain is added, plus the faders of the groups between the track
-and the compared one. A track in a muted group is left out, and so is a track
-inside a group that has a listener: the group's listener already hears it.
+Each unmuted track with a listener that feeds the mix gets a share of each
+band's power: every track and return for the main track, the tracks inside it
+for a group, and none for a plain track, whose reference read says to compare
+`mt` or a group instead. A listener sits before the mixer, so each band's left
+and right power goes through the track's pan and fader, then those of the groups
+between the track and the mix. A track in a muted group is left out, and so is a
+track inside a group that has a listener: the group's listener already hears it.
+A track that sends out audio but has no reading is named as not counted; a MIDI
+track with no instrument sends none.
+
+Why it's on every read of `mt`: a part that plays where nothing else does stands
+out by ear while adding little to the mix's level. Violins I sounded like a big
+jump at their entrance, yet raised Main's loudness by 0.6 LU, and their own
+track read 10 LU under the clarinet, so a model comparing tracks turned them up.
+They were 60% of Main's 4-6 kHz (72% of the left side's), and the fix by ear was
+-10 dB. A band whose sides differ by 3 dB or more also names the louder side's
+top track, when it's another track or a share 10 points bigger.
+
+**Live's pan law**, measured in Live 12 by soloing a track and reading Main per
+side: constant power. Stereo mode is a balance: left × √2·cos θ and right ×
+√2·sin θ, with θ = (pan + 1)·π/4, so unity at the centre and +3 dB on the near
+side at full pan. Split mode pans each input channel on its own by cos θ and sin
+θ, unity at full pan; both channels centred sums them in phase. A track's left x
+right term (from each band's L/R correlation) carries the split case exactly.
+The main track's own pan comes after its listener, so it isn't applied.
 
 Known gaps:
 
-- **Pan and sends** aren't counted, by choice: shares are a rough guide. Live's
-  pan acts as a balance on stereo tracks, so counting it would need left and
-  right power per band. A send's audio gets its share at the return's listener,
-  not at the track that feeds it.
+- **Sends** aren't counted, by choice: a send's audio gets its share at the
+  return's listener, not at the track that feeds it. A return with no listener
+  is named as not counted.
+- **Tracks add as power**, by choice: two tracks playing the same part in phase
+  add more than their shares say.
+- A listener from before per-side bands gives only mid levels: when one does,
+  every share is by mid after faders, with no pan and no side.
 - **The bar a listener lands in while Live plays**, by choice. `create-device`
   moves it off a silent temp track mid-bar, and it finds its new track at the
   next bar line. When a quarter or more of that bar was heard, the bar is filed
   with no clip, so a clip read starts a bar late. Its silent part is averaged
   into the band levels and crest of a whole-track read: at most 1 dB over five
   bars, 3 dB over two. Loudness, peak and tilt are unaffected.
-- **CPU**: about 2% of a core per listener while playing, ~0 when stopped.
+- **CPU**: about 2% of a core per listener while playing before the per-side
+  bands, which add half again to the filter work; ~0 when stopped.
 
 ## gen~ traps
 

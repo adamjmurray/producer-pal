@@ -110,7 +110,7 @@ export function compareToReference(
     return lines.join("\n");
   }
 
-  const parts = contributors(range, mixId, refTrack.id);
+  const parts = contributors(range, mixId, refTrack.id)?.parts;
 
   for (const [band, diff, atLeast] of flagged) {
     const sign = diff > 0 ? "+" : "";

@@ -13,6 +13,14 @@ import {
   withSlices,
 } from "./listener-rig-test-helpers.ts";
 
+const everyBand = (value: number): Record<string, number> =>
+  Object.fromEntries(
+    ["sub", "bass", "lmid", "mid", "pres", "bril", "air"].map((b) => [
+      b,
+      value,
+    ]),
+  );
+
 describe("listener.js", () => {
   it("reads a band whose L and R cancel far above any real side/mid", () => {
     const rig = loadListener();
@@ -27,6 +35,35 @@ describe("listener.js", () => {
     const width = read(rig).width as Record<string, number | null>;
 
     expect(width.lo).toBeGreaterThan(100);
+  });
+
+  it("splits a band into left and right from its mid, side and mid x side", () => {
+    const rig = loadListener();
+    const sums = oneSecond(0.01, 0.5);
+    const p = (0.01 * 48000) / 7;
+
+    // Presence: left only, so mid = side = mid x side = a quarter of left.
+    sums.splice(12, 1, p / 4);
+    sums.splice(28, 1, p / 4);
+    sums.splice(35, 1, p / 4);
+    // Brilliance: as loud on both sides, half correlated.
+    sums.splice(13, 1, (p * 3) / 4);
+    sums.splice(29, 1, p / 4);
+    rig.playing(true);
+    rig.setSums(sums);
+    rig.at(4);
+
+    const answer = read(rig);
+
+    expect(answer.bandsL).toStrictEqual(
+      expect.objectContaining({ pres: -28.5, bril: -28.5 }),
+    );
+    expect(answer.bandsR).toStrictEqual(
+      expect.objectContaining({ pres: -200, bril: -28.5 }),
+    );
+    expect(answer.bandCorr).toStrictEqual(
+      expect.objectContaining({ pres: 1, bril: 0.5 }),
+    );
   });
 
   it("calls a band with nothing in it silent, not mono", () => {
@@ -107,6 +144,9 @@ describe("listener.js", () => {
         bril: -8.5,
         air: -8.5,
       },
+      bandsL: everyBand(-28.5),
+      bandsR: everyBand(-28.5),
+      bandCorr: everyBand(1),
       tilt: expect.any(Number),
       clipped: 0,
     });

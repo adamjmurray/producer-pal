@@ -14,7 +14,7 @@ import {
 import {
   type ListenerBand,
   type ListenerReply,
-} from "../../../helpers/listener-reading.ts";
+} from "../../../helpers/audio/listener-reading.ts";
 import { mockTrackProperties } from "../../helpers/read-track-test-helpers.ts";
 
 /** Answers a `listener_read` request, or null to stay silent. */
@@ -32,6 +32,14 @@ interface ListenerTrack {
   groupId?: string;
   /** The fader's display value: dB, or "-inf" */
   volume?: number | string;
+  /** Stereo pan, -1 to 1 */
+  pan?: number;
+  /** Split-stereo pans of the left and right channels */
+  split?: [number, number];
+  /** A MIDI track with no instrument: it sends out no audio */
+  noAudio?: boolean;
+  /** A group track */
+  group?: boolean;
   /** What its listener answers; leave out for a track with no listener */
   listener?: ListenerAnswer;
   /** A Max audio effect that isn't a listener, placed before the listener */
@@ -166,13 +174,11 @@ export function setupListenerTracks(tracks: ListenerTrack[]): WrapperMessage[] {
         muted_via_solo: track.soloedOut === true ? 1 : 0,
         group_track: ["id", track.groupId ?? 0],
         devices: children(...devices),
+        has_audio_output: track.noAudio === true ? 0 : 1,
+        is_foldable: track.group === true ? 1 : 0,
       }),
     });
-    registerMockObject(`${track.id}-volume`, {
-      path: `${track.path} mixer_device volume`,
-      type: "DeviceParameter",
-      properties: { display_value: track.volume ?? 0 },
-    });
+    registerMixer(track);
   }
 
   const inSet = (prefix: string): string[] =>
@@ -192,6 +198,29 @@ export function setupListenerTracks(tracks: ListenerTrack[]): WrapperMessage[] {
     listener_read: (request) =>
       answers.get(String(request.deviceId))?.(request) as WrapperMessage,
   });
+}
+
+// The track's fader and pan.
+function registerMixer(track: ListenerTrack): void {
+  const mixer = `${track.path} mixer_device`;
+
+  const param = (name: string, properties: Record<string, unknown>): void => {
+    registerMockObject(`${track.id}-${name}`, {
+      path: `${mixer} ${name}`,
+      type: "DeviceParameter",
+      properties,
+    });
+  };
+
+  registerMockObject(`${track.id}-mixer`, {
+    path: mixer,
+    type: "MixerDevice",
+    properties: { panning_mode: track.split == null ? 0 : 1 },
+  });
+  param("volume", { display_value: track.volume ?? 0 });
+  param("panning", { value: track.pan ?? 0 });
+  param("left_split_stereo", { value: track.split?.[0] ?? -1 });
+  param("right_split_stereo", { value: track.split?.[1] ?? 1 });
 }
 
 /**

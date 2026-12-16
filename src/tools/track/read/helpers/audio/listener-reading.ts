@@ -42,6 +42,11 @@ export interface AudioMetrics {
   bands: Record<ListenerBand, number>;
   tilt: number;
   clipped: number;
+  /** dBFS per band, left and right; absent from listeners built before them */
+  bandsL?: Record<ListenerBand, number>;
+  bandsR?: Record<ListenerBand, number>;
+  /** L/R correlation per band; absent from listeners built before it */
+  bandCorr?: Record<ListenerBand, number>;
 }
 
 /** What a PPal Listener answers for a bar range. */
