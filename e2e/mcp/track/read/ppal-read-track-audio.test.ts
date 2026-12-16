@@ -7,7 +7,8 @@
  * E2E test for ppal-read-track's `audio` include: a PPal Listener measures a
  * drum loop while the arrangement plays, the read reports it (a range, a
  * compare, a reference), and ppal-delete takes the listener off again. A
- * listener keeps itself last: devices added with `d+` land before it.
+ * listener keeps itself last: devices added with `d+` land before it. Moved to
+ * another track, it leaves its old track's bars behind.
  * Needs the companion devices installed and the remote script, which loads
  * the listener by its browser name.
  *
@@ -336,6 +337,52 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
       .toMatch(/^clip s1 \(bars \d+-\d+, /);
 
     await call("ppal-playback", { action: "stop" });
+  });
+
+  it("reads none of its old track's bars after a move", async () => {
+    // A track in the test Set is soloed, so each read of a new track opens with
+    // a line saying it isn't in the mix.
+    const from = await createBareAudioTrack();
+    const to = await createBareAudioTrack();
+
+    await addLoop(from);
+    await addLoop(to);
+
+    const listener = await createTestDeviceAt(ctx.client!, LISTENER, from);
+
+    await expect
+      .poll(async () => await readAudio(from), { timeout: 10_000 })
+      .toMatch(/^Listener has measured nothing yet/m);
+
+    // Moved while playing, once bars 1-2 are filed for the first track.
+    await call("ppal-playback", {
+      action: "play-arrangement",
+      startTime: "1|1",
+      loop: false,
+    });
+    await expect
+      .poll(async () => await readAudio(from), {
+        timeout: 15_000,
+        interval: 100,
+      })
+      .toMatch(/^bars 1-2 /m);
+    await call("ppal-update-device", { path: listener, toPath: `${to}/d+` });
+
+    expect(await readAudio(to)).toMatch(
+      /^Listener has measured nothing since it moved here/m,
+    );
+
+    await expect
+      .poll(async () => await readAudio(to), {
+        timeout: 15_000,
+        interval: 100,
+      })
+      .toMatch(/^bars? \d/m);
+    await call("ppal-playback", { action: "stop" });
+
+    expect(await readAudio(to, { audioRange: "1-2" })).toMatch(
+      /^bars 1-2: nothing measured \(measured: [3-9]/m,
+    );
   });
 
   it("tells a fader change the listener can't hear, only on a track that has one", async () => {

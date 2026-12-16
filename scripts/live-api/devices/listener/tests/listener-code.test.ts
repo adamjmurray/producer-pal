@@ -305,7 +305,7 @@ describe("listener.js", () => {
       rig.at(8);
 
       expect(read(rig, { slot: 1 })).toStrictEqual(
-        expect.objectContaining({ measuredBars: "1", slots: [1, 2] }),
+        expect.objectContaining({ measuredBars: "", slots: [2] }),
       );
       expect(read(rig, { slot: 2 })).toStrictEqual(
         expect.objectContaining({ measuredBars: "2" }),

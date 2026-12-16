@@ -140,6 +140,27 @@ describe("readOneTrack include audio", () => {
     );
   });
 
+  it("says the listener moved when every bar it has is another track's", () => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: () => ({
+          success: true,
+          listener: true,
+          range: [1, 1],
+          measuredBars: "",
+          allBars: "",
+          moved: true,
+        }),
+      },
+    ]);
+
+    expect(audioOf()).toMatch(
+      /^Listener has measured nothing since it moved here: it records whenever the transport runs\. Play the bars to measure/,
+    );
+  });
+
   it("names the bars it has numbers for when they don't cover the range", () => {
     setupListenerTracks([
       { path: T0, id: "t0", listener: listenerOf({ measuredBars: "1-2" }) },

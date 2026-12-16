@@ -45,8 +45,7 @@ const FADER_AFTER =
 
 const REPLAY = "Bars heard before your last change don't include it";
 
-const NOTHING_MEASURED =
-  "Listener has measured nothing yet: it records whenever the transport runs.";
+const RECORDS = "it records whenever the transport runs.";
 
 const TO_MEASURE = "the bars to measure";
 
@@ -118,7 +117,9 @@ function measuredReport(
   const mix = category === "master" || isGroupTrack(track);
 
   if (mine.allBars === "") {
-    return `${NOTHING_MEASURED} ${sentence(playBars(canPlay, TO_MEASURE))}, then read again.`;
+    const since = mine.moved ? "since it moved here" : "yet";
+
+    return `Listener has measured nothing ${since}: ${RECORDS} ${sentence(playBars(canPlay, TO_MEASURE))}, then read again.`;
   }
 
   if (mine.metrics == null) {

@@ -127,6 +127,16 @@ It looks up its track again at every bar line and when the transport starts.
 `create-device` loads the listener onto a temp track and then moves it, so the
 track it starts on is never its own; a user can move it too.
 
+### Moved listeners
+
+Each bar is tagged with the id of the chain it was heard on (the track, or a
+rack chain), and a read gives only the bars from the chain the listener is on
+now. Bars from elsewhere read as unmeasured, so a moved listener never reports
+its old track as its new one. With nothing measured since the move, the read
+says "measured nothing since it moved here". The bar it moved in isn't filed at
+all, since it is part one track and part another. Moved back, it reads its old
+bars again, except those another track has since replaced.
+
 Consequences of the run rule:
 
 - Stopping and resuming from the same place starts a new run, so a slot read
@@ -303,12 +313,6 @@ Known gaps:
   add more than their shares say.
 - A listener from before per-side bands gives only mid levels: when one does,
   every share is by mid after faders, with no pan and no side.
-- **The bar a listener lands in while Live plays**, by choice. `create-device`
-  moves it off a silent temp track mid-bar, and it finds its new track at the
-  next bar line. When a quarter or more of that bar was heard, the bar is filed
-  with no clip, so a clip read starts a bar late. Its silent part is averaged
-  into the band levels and crest of a whole-track read: at most 1 dB over five
-  bars, 3 dB over two. Loudness, peak and tilt are unaffected.
 - **CPU**: about 2% of a core per listener while playing before the per-side
   bands, which add half again to the filter work; ~0 when stopped.
 

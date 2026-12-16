@@ -67,6 +67,8 @@ export interface ListenerReading {
   slot?: number;
   /** Every Session clip slot it heard; absent from older listeners */
   slots?: number[];
+  /** It holds bars heard on another track, left out of this reading */
+  moved?: true;
 }
 
 /** What a listener sends: its reading, with the metrics laid flat. */
@@ -153,6 +155,7 @@ export function askListener(
     ...(answer.latestBars != null && { latestBars: answer.latestBars }),
     ...(answer.slot != null && { slot: answer.slot }),
     ...(answer.slots != null && { slots: answer.slots }),
+    ...(answer.moved && { moved: answer.moved }),
     ...(answer.lufs != null && { metrics: answer as AudioMetrics }),
     ...(answer.firstHeardAt != null &&
       answer.lastHeardAt != null && {

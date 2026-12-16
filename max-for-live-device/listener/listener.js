@@ -47,13 +47,14 @@ const BANDS = [
 
 const host = this.patcher;
 // bar index (0-based) -> [...sums, bar samples, heard at (ms), slot, slices,
-// transport run]
+// transport run, chain id]
 const buckets = new Map();
 const LENGTH = STATS;
 const HEARD_AT = STATS + 1;
 const SLOT = STATS + 2;
 const SLICES = STATS + 3;
 const RUN = STATS + 4;
+const CHAIN = STATS + 5;
 // A bar's slot: the Session clip slot playing on the track, NO_SLOT for none
 // (the Arrangement, or a track with no slots), MIXED when it changed mid-bar.
 const NO_SLOT = -1;
@@ -98,6 +99,8 @@ let devicesApi = null;
 // The id of the chain being watched. An id, not a path: a path changes when
 // tracks shift, which would restart the watch and drop the next add.
 let devicesParent = null;
+// Whether the device changed chains during the bar being heard.
+let barMoved = false;
 // How many devices the parent held at the last report; null until the first.
 let deviceCount = null;
 let moveTask = null;
@@ -177,6 +180,7 @@ function watchDevices() {
 
   devicesParent = parent;
   deviceCount = null;
+  barMoved = true;
 
   // A replaced watch may fire until Max collects it: only the current one
   // counts. Watched by id, so it follows the chain when tracks shift.
@@ -321,9 +325,10 @@ function onPlaying(args) {
     currentBar = barAt(lastBeats);
     watchSlot();
     watchDevices();
+    barMoved = false;
     barSlot = slot;
   } else if (!now && playing) {
-    snapshot(currentBar, barSlot);
+    closeBar();
     currentBar = null;
   }
 
@@ -342,11 +347,18 @@ function onTime(args) {
 
   if (currentBar != null && bar === currentBar && !wrapped) return;
 
-  snapshot(currentBar, barSlot);
+  closeBar();
   currentBar = bar;
   watchSlot();
-  watchDevices();
   barSlot = slot;
+}
+
+// File the bar just heard, unless the device changed chains during it: that bar
+// is part one track, part another.
+function closeBar() {
+  watchDevices();
+  snapshot(barMoved ? null : currentBar, barSlot);
+  barMoved = false;
 }
 
 // Close the running sums. A null bar discards them (audio from before the
@@ -355,9 +367,14 @@ function onTime(args) {
 // gen~ has one stats buffer, so a snap waits until the last one is read: a
 // second snap would overwrite its sums first. A stop at endTime snaps a few ms
 // after the bar line's snap, and that lost the last bar.
-function snapshot(bar, barSlotNow = NO_SLOT, run = transportRun) {
+function snapshot(
+  bar,
+  barSlotNow = NO_SLOT,
+  run = transportRun,
+  chain = devicesParent,
+) {
   if (pendingStore != null) {
-    queuedSnaps.push([bar, barSlotNow, run]);
+    queuedSnaps.push([bar, barSlotNow, run, chain]);
     return;
   }
 
@@ -365,7 +382,7 @@ function snapshot(bar, barSlotNow = NO_SLOT, run = transportRun) {
   host.getnamed("dsp").message("snap", snapCount);
   pendingStore = new Task(() => {
     pendingStore = null;
-    store(bar, barSlotNow, run);
+    store(bar, barSlotNow, run, chain);
 
     const next = queuedSnaps.shift();
 
@@ -375,25 +392,35 @@ function snapshot(bar, barSlotNow = NO_SLOT, run = transportRun) {
 }
 
 // A bar heard for less than this share of it (a stop, start or jump just past
-// a bar line) isn't filed, and a replay this short doesn't replace one.
+// a bar line) isn't filed, and a replay this short doesn't replace one heard on
+// the same chain.
 const MIN_SHARE = 0.25;
 
-function store(bar, heardSlot, run) {
+function store(bar, heardSlot, run, chain) {
   if (bar == null || buffer == null) return;
 
   const sums = buffer.peek(1, 0, STATS);
   const tempo = Number(songApi.get("tempo")[0]) || 120;
   const barSamples = ((beatsPerBar() * 60) / tempo) * sums[SAMPLE_RATE];
   const old = buckets.get(bar);
+  const replaces = old == null || old[CHAIN] !== chain;
 
   if (!(sums[0] >= barSamples * MIN_SHARE)) return;
   // The bar's full length and when it was heard ride along, so a read can
   // tell a partial bar and one heard before the mix changed.
-  if (old == null || sums[0] > old[0] * MIN_SHARE) {
+  if (replaces || sums[0] > old[0] * MIN_SHARE) {
     const count = Math.min(sums[SLICE_COUNT], MAX_SLICES);
     const slices = count > 0 ? [...buffer.peek(1, STATS, count)] : [];
 
-    buckets.set(bar, [...sums, barSamples, Date.now(), heardSlot, slices, run]);
+    buckets.set(bar, [
+      ...sums,
+      barSamples,
+      Date.now(),
+      heardSlot,
+      slices,
+      run,
+      chain,
+    ]);
   }
 }
 
@@ -428,9 +455,14 @@ function reply(id, payload) {
 
 // Bars are 1-based like Live's display, and `to` is inclusive. With no `to`,
 // it reads through the last measured bar. A `slot` reads that Session clip:
-// the latest run of bars heard while it alone played.
+// the latest run of bars heard while it alone played. Bars heard on another
+// chain, before the device was moved, aren't this track's: they read as
+// unmeasured.
 function read({ from, to, slot: asked }) {
-  const all = [...buckets.keys()].sort((a, b) => a - b).map((b) => b + 1);
+  const all = [...buckets.keys()]
+    .filter((b) => buckets.get(b)[CHAIN] === devicesParent)
+    .sort((a, b) => a - b)
+    .map((b) => b + 1);
   const slotOf = (bar) => buckets.get(bar - 1)[SLOT];
   const slots = [...new Set(all.map(slotOf))]
     .filter((s) => s >= 0)
@@ -477,6 +509,7 @@ function read({ from, to, slot: asked }) {
     // The bars of the latest launch, which aren't always the highest numbers.
     ...(all.length > 0 && { latestBars: ranges(latestRun(all)) }),
     slots,
+    ...(all.length < buckets.size && { moved: true }),
     ...(asked != null && { slot: Number(asked) }),
   };
 
