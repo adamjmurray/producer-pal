@@ -9,7 +9,8 @@
  * Drift's own list at run time, since editions ship different ones.
  *
  * Uses: e2e-test-set
- * See: e2e/live-sets/specs/e2e-test-set-spec.md
+ * See: e2e/live-sets/specs/e2e-test-set-spec.md,
+ * e2e/live-sets/specs/ppal-drum-pad-spec.md
  *
  * Run with: npm run e2e:mcp -- device/create/ppal-create-device-preset
  */
@@ -26,18 +27,22 @@ import {
 import {
   type DeviceRead,
   type Preset,
-  type StagedPreset,
+  type StagedPresets,
+  PPAL_CHAIN_PRESETS,
   REMOTE_SCRIPT_E2E,
+  expectOnlyPpalRemoved,
   packDrumKitOrSkip,
   listPresets,
   presetEndingIn,
   presetName,
   readDevice,
   requireRemoteScript,
-  stagePpalPreset,
+  stagePpalPresets,
+  trackDeviceIds,
   vibraphoneFilesOrSkip,
   wastedSpaceTransmissionOrSkip,
 } from "../helpers/remote-script-test-helpers";
+import { PPAL_TRACK } from "../../e2e-test-set.ts";
 import {
   LIBRARY_NEEDS,
   skipTestBeforeLive,
@@ -55,10 +60,10 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-create-device — presets", () => {
   const ctx = setupMcpTestContext();
   let adv: Preset;
   let adg: Preset;
-  let holdingPal: StagedPreset | undefined;
+  let holdingPal: StagedPresets | undefined;
 
   beforeAll(async () => {
-    holdingPal = await stagePpalPreset();
+    holdingPal = await stagePpalPresets();
 
     const presets = await listPresets("instrument", "Drift");
 
@@ -507,10 +512,20 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-create-device — presets", () => {
     expect(getToolErrorMessage(result)).toContain("for Operator");
   });
 
-  it("creates a rack from a preset holding Producer Pal, without it", async () => {
+  /**
+   * Create a rack from a preset holding Producer Pal, and check the entry says
+   * it was removed and the Set's own Producer Pal is untouched.
+   * @param preset - The staged preset's path
+   * @param kept - The native MIDI effects that were beside Producer Pal
+   */
+  async function expectCreatedWithoutPpal(
+    preset: string,
+    kept: readonly string[],
+  ): Promise<void> {
+    const palIds = await trackDeviceIds(ctx.client!, `t${PPAL_TRACK}`);
     const track = await createMidiTrack(ctx.client!);
     const created = parseToolResult<{ id: string; path: string }>(
-      await create({ preset: holdingPal!.path, path: `t${track}/d+` }),
+      await create({ preset, path: `t${track}/d+` }),
     );
 
     expect(created).toStrictEqual({
@@ -519,15 +534,22 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-create-device — presets", () => {
       detail:
         "Producer Pal was removed from the preset, since a Set can only have one",
     });
-    expect(
-      JSON.stringify(
-        await callToolAndSettle(ctx.client!, "ppal-read-device", {
-          path: created.path,
-          include: ["chains", "drum-pads"],
-        }),
-      ),
-    ).not.toMatch(/Producer.Pal/i);
+    await expectOnlyPpalRemoved(ctx.client!, created.path, kept);
+    expect(await trackDeviceIds(ctx.client!, `t${PPAL_TRACK}`)).toStrictEqual(
+      palIds,
+    );
+  }
+
+  it("creates a rack from a preset holding Producer Pal, without it", async () => {
+    await expectCreatedWithoutPpal(holdingPal!.drumPad, []);
   });
+
+  it.each(PPAL_CHAIN_PRESETS)(
+    "removes only Producer Pal from a preset holding it in $where",
+    async ({ preset, kept }) => {
+      await expectCreatedWithoutPpal(holdingPal![preset], kept);
+    },
+  );
 
   it("refuses a name no preset has", async () => {
     const result = await create({

@@ -7,6 +7,8 @@
  * E2E tests for copying a drum pad's chain to a new MIDI track
  * (`toPath: "t+"`). It needs the Producer Pal remote script.
  *
+ * Uses: e2e-test-set, and racks-test, whose last tracks are a group
+ *
  * Run with: npm run e2e:mcp -- operations/duplicate/ppal-duplicate-pad-to-track
  */
 import { describe, expect, it } from "vitest";
@@ -18,6 +20,8 @@ import {
   sleep,
   trackIndexFromPath,
 } from "../../mcp-test-helpers.ts";
+import { RACKS_TEST_PATH } from "../../e2e-test-set.ts";
+import { KIT } from "../../device/helpers/racks-test-helpers.ts";
 import {
   REMOTE_SCRIPT_E2E,
   requireRemoteScript,
@@ -28,7 +32,7 @@ interface Entry {
   path: string;
 }
 
-/** The test Set's Drum Rack: pads on C1, D1, D#1 and F#1. */
+/** e2e-test-set's Drum Rack: pads on C1, D1, D#1 and F#1. */
 const RACK = "t0/d0";
 
 describe.skipIf(!REMOTE_SCRIPT_E2E)("duplicate a drum pad to a track", () => {
@@ -136,3 +140,61 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("duplicate a drum pad to a track", () => {
     expect(await trackCount()).toBe(before);
   });
 });
+
+// Live puts the new track inside a group when the selected track is in one, so
+// a Set that ends with a group is where appending can go wrong.
+describe.skipIf(!REMOTE_SCRIPT_E2E)(
+  "duplicate a drum pad to a track, in a Set ending with a group",
+  () => {
+    requireRemoteScript();
+
+    const ctx = setupMcpTestContext({
+      once: true,
+      liveSetPath: RACKS_TEST_PATH,
+    });
+
+    /**
+     * Read the Set's regular tracks.
+     * @returns Each track, in order
+     */
+    async function readTracks(): Promise<TrackSummary[]> {
+      return parseToolResult<{ tracks: TrackSummary[] }>(
+        await ctx.client!.callTool({
+          name: "ppal-read-live-set",
+          arguments: { include: ["tracks"] },
+        }),
+      ).tracks;
+    }
+
+    it("puts the new track last, outside the group", async () => {
+      const before = await readTracks();
+
+      expect(before.at(-1)?.isGroupMember).toBe(true);
+
+      const entry = parseToolResult<Entry>(
+        await ctx.client!.callTool({
+          name: "ppal-duplicate",
+          arguments: { type: "drum-pad", path: `${KIT}/pE1`, toPath: "t+" },
+        }),
+      );
+
+      expect(entry.path).toBe(`t${before.length}`);
+
+      await sleep(150);
+
+      const after = await readTracks();
+
+      expect(after.map(({ id }) => id)).toStrictEqual([
+        ...before.map(({ id }) => id),
+        entry.id,
+      ]);
+      expect(after.at(-1)?.isGroupMember).toBeUndefined();
+      expect(after.at(-2)?.isGroupMember).toBe(true);
+    });
+  },
+);
+
+interface TrackSummary {
+  id: string;
+  isGroupMember?: boolean;
+}
