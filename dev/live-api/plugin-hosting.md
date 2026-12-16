@@ -83,9 +83,10 @@ it.
   through `prepend openeditor` to the code box, which sends `open` to `vst~`
   (`wclose` closes the window).
 - **Map** (`mapmode`, a `live.text` toggle, a Hidden Live parameter like the
-  tabs, so map mode isn't saved; without parameter mode the toggle never lit in
-  Live and couldn't be turned off): links a slot to a plug-in control by hand,
-  like Live's Configure. A generated device has none; its slots are fixed.
+  tabs, so map mode isn't saved and comes back off after a Set reload or a
+  device duplicate; without parameter mode the toggle never lit in Live and
+  couldn't be turned off): links a slot to a plug-in control by hand, like
+  Live's Configure. A generated device has none; its slots are fixed.
   - In map mode every knob gets `ignoreclick 1`, so a click anywhere in a cell
     reaches the `ubutton` behind it, which sends `knobclick <n>` to the code
     box. The click arms the knob's slot: a border (`knobarm<n>`, a hidden
@@ -1177,6 +1178,4 @@ applies to all three; user-facing text calls them "companion devices".
   arrow-key turns were tested. Open: a mouse drag (does the echo pull the knob
   back?), an edit in the plug-in window moving the knob, and knobs during
   automation playback.
-- Map mode with an AU (a VST3 was checked by hand), and whether the Map toggle
-  comes back off after a Set reload and a device duplicate.
 - Opening a shared Set without Max for Live.

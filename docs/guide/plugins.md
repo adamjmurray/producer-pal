@@ -20,9 +20,9 @@ Ask for it when you add a plug-in, like "add Serum 2 to the bass track with full
 control". The AI also uses it on its own when you ask it to set or automate a
 plug-in's parameters.
 
-The trade-off is in automation: only the AI can assign a parameter to an
-automation lane, and Live shows the lanes as "Slot 001" and so on instead of the
-parameter's name. See [Automation](#automation) below.
+The trade-off is in automation: a parameter needs one of the wrapper's slots
+before it can be automated, and Live shows the lanes as "Slot 001" and so on
+instead of the parameter's name. See [Automation](#automation) below.
 
 ## What You Need
 
@@ -94,8 +94,9 @@ parameter's name. See [Automation](#automation) below.
 Ask Producer Pal to automate a parameter by name, like "sweep the cutoff up
 across the clip". Live can only automate its own parameters, so the wrapper has
 128 automation slots, and Producer Pal assigns one to each parameter you
-automate. You can't assign a slot yourself: ask the AI to automate the
-parameter, and then you can edit its lane by hand.
+automate. You can also
+[assign a slot yourself](#assign-a-slot-yourself-with-map). Either way, you can
+edit its lane by hand.
 
 - **Live shows slot names**, like "Slot 002", in the automation chooser, lane
   headers, the clip envelope editor, and on Push. To draw automation by hand,
@@ -122,3 +123,21 @@ parameter, and then you can edit its lane by hand.
 This automation follows the same rules as any other
 [clip automation](/guide/automation). The wrapper must be on the clip's own
 track.
+
+### Assign a Slot Yourself With Map
+
+1. Stop playback, and click **Open Plug-in** to open the plug-in's window.
+2. Turn on **Map** in the wrapper's panel.
+3. Click a knob in the panel. A border shows it's waiting for a control.
+4. Move a control in the plug-in's window. The knob takes that parameter.
+
+The knob keeps waiting, so if you picked the wrong control, just move another
+one. When you're done, click another knob to assign the next slot, or turn
+**Map** off. Loading a preset while a knob is waiting can change its parameter
+too.
+
+To free a slot, click its knob with **Map** on, then click the red **X**. Its
+automation stays in Live, but does nothing until you assign the slot again.
+
+A control that already has a slot isn't picked again. The panel's knobs can't be
+turned while **Map** is on.
