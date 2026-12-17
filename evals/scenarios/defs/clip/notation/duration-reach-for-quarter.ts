@@ -37,6 +37,10 @@ import {
   TOOL_UPDATE_CLIP,
 } from "../helpers/clip-tool-constants.ts";
 import { getLastTransforms } from "../helpers/clip-turn-readers.ts";
+import {
+  durationTransforms,
+  durationValue,
+} from "../helpers/duration-transforms.ts";
 
 const LIVE_SET = "basic-with-drum-and-lead-clips";
 
@@ -62,15 +66,17 @@ function classifyDurationReach(
 
   // A direct rewrite (`notes` + `preTransforms: "delete"`) sets the duration
   // inline instead of through a transform. Same reach, different spelling.
-  const assignMatch = written.inline
+  // Either spelling counts: `duration = n/4` or the shorthand `n/4`.
+  const durationLine = written.inline
     ? null
-    : /duration\s*(?:\+=|=)\s*([^\n]+)/i.exec(written.text);
+    : durationTransforms(written.text)[0];
 
-  if (!written.inline && !assignMatch) {
+  if (!written.inline && durationLine == null) {
     return { reach: "unrecognized", evidence: written.text.slice(0, 100) };
   }
 
-  const rhs = (assignMatch?.[1] ?? written.text).trim();
+  const rhs =
+    durationLine == null ? written.text.trim() : durationValue(durationLine);
 
   if (/\bn1?\/4\b/.test(rhs)) {
     return { reach: "n-absolute", evidence: rhs };

@@ -46,17 +46,20 @@ export function mutedReference(turns: EvalTurnResult[]): boolean {
       c.isError !== true &&
       c.args.mute === true &&
       (c.name === TOOLS.createTrack
-        ? createdPaths(c).includes(track)
+        ? resultPaths(c).includes(track)
         : c.name === TOOLS.updateTrack &&
-          argText(c.args.path)
-            .split(",")
-            .map((path) => path.trim())
-            .includes(track)),
+          // A call by `id` names the path only in its result.
+          [
+            ...argText(c.args.path)
+              .split(",")
+              .map((path) => path.trim()),
+            ...resultPaths(c),
+          ].includes(track)),
   );
 }
 
-// Where a createTrack call put its tracks: one result entry, or a list.
-function createdPaths(call: ToolCall): string[] {
+// The tracks a call's result names: one result entry, or a list.
+function resultPaths(call: ToolCall): string[] {
   if (call.result == null) {
     return [];
   }

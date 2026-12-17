@@ -4,8 +4,8 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { type EvalTurnResult, type ToolCall } from "../../../types.ts";
-import { getLastTransforms, getTransforms } from "./clip-turn-readers.ts";
+import { type EvalTurnResult, type ToolCall } from "../../../../types.ts";
+import { getLastTransforms, getTransforms } from "../clip-turn-readers.ts";
 
 const TOOL = "ppal-update-clip";
 

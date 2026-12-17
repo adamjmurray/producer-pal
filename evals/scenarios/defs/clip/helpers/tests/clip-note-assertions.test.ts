@@ -4,8 +4,8 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { type EvalTurnResult, type ToolCall } from "../../../types.ts";
-import { assertNotesRead } from "./clip-note-assertions.ts";
+import { type EvalTurnResult, type ToolCall } from "../../../../types.ts";
+import { assertNotesRead } from "../clip-note-assertions.ts";
 
 const turn = (...toolCalls: ToolCall[]): EvalTurnResult[] => [
   {

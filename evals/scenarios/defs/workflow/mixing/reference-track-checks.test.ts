@@ -92,6 +92,20 @@ describe("mutedReference", () => {
     expect(mutedReference(turns)).toBe(true);
   });
 
+  it("passes a reference track muted afterward by id", () => {
+    const turns = turnsOf(
+      createTrack({ path: "t+", type: "audio" }, { id: "164", path: "t5" }),
+      loadReference("t5/s0"),
+      {
+        name: TOOLS.updateTrack,
+        args: { id: "164", mute: true },
+        result: JSON.stringify({ id: "164", path: "t5" }),
+      },
+    );
+
+    expect(mutedReference(turns)).toBe(true);
+  });
+
   it("fails when only another track was muted afterward", () => {
     const turns = turnsOf(
       createTrack({ path: "t+", type: "audio" }, { path: "t5" }),

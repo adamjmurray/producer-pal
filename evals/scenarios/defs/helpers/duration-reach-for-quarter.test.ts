@@ -37,6 +37,12 @@ describe("duration-reach-for-quarter classification", () => {
     expect(reach.assert(turns)).toBe(true);
   });
 
+  it("passes the shorthand duration transform", () => {
+    const turns = turnsWith(update({ transforms: "A2: n/4" }));
+
+    expect(reach.assert(turns)).toBe(true);
+  });
+
   it("passes a direct rewrite of the notes with n/4 durations", () => {
     const turns = turnsWith(
       update({
