@@ -247,8 +247,10 @@ and installs with a dev switch:
 
 - `npm run remote-script:test` - Python unit tests (also part of
   `npm run check`)
-- `npm run install:remote-script -- --probe --reload` - install, reload in the
-  running Live, and verify
+- `npm run install:remote-script` - install the plain copy, which e2e and eval
+  runs require (restart Live after)
+- `npm run install:remote-script -- --probe --reload` - install the dev copy,
+  reload in the running Live, and verify
 - `npm run install:device` - copy `release/Producer_Pal.amxd` (from
   `npm run release:amxd`) into the User Library; `-- --force` replaces a newer
   one

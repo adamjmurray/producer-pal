@@ -4,9 +4,9 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * The MCP e2e suite's global setup: before any test runs, check that what Live
- * will load came from this checkout. A mismatch fails tests that look like
- * real bugs, or passes them against code that doesn't ship.
+ * Before an MCP e2e or eval run: check that what Live will load came from this
+ * checkout. A mismatch fails tests that look like real bugs, or passes them
+ * against code that doesn't ship.
  *
  * Checks the User Library's remote script and companion devices match this
  * checkout, as does the remote script a running Live loaded. A Live that is
@@ -14,8 +14,14 @@
  * device is only checked to be a debug build, not a current one. The test Sets
  * load the repo's own device, so the User Library's device copy doesn't matter.
  *
- * Skip with E2E_INSTALL_CHECK=false, to test a different build on purpose.
- * Skipped when MCP_URL names another machine: nothing here is what it loads.
+ * The remote script must be the plain copy, not the dev one with /probe and
+ * /reload: `ppal-manage install-producer-pal` always writes the plain copy, so
+ * a model that runs it over a dev copy leaves Live running a different build,
+ * and every later connect tells the model to restart Live.
+ *
+ * Skip with E2E_INSTALL_CHECK=false (EVAL_INSTALL_CHECK=false for evals), to
+ * test a different build on purpose. Skipped when MCP_URL names another
+ * machine: nothing here is what it loads.
  */
 
 import {
@@ -43,9 +49,7 @@ import { pluginHostStatus } from "#src/portal/setup/plugin-host/plugin-host-inst
 import { readPluginHostSource } from "#src/portal/setup/plugin-host/plugin-host-source.ts";
 import { isLoopbackHost } from "#src/shared/config.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
-import { addReloadRoute } from "../hot-reload/add-reload-route.ts";
 import { resolveInstallLibrary } from "../install/helpers/install-library.ts";
-import { addProbeRoute } from "../python-probe/add-probe-route.ts";
 import { isLiveRunning } from "./live-process.ts";
 
 const REPO_ROOT = join(import.meta.dirname, "../../..");
@@ -54,7 +58,10 @@ const SCRIPT_SOURCE = join(REPO_ROOT, "remote-script", "Producer_Pal");
 /** Only a debug build carries this tool, and the hosted plug-in tests use it. */
 const DEBUG_ONLY_TOOL = '"ppal-plugin-host"';
 
-const FIX_SCRIPT = "npm run install:remote-script -- --probe --reload";
+const FIX_SCRIPT = "npm run install:remote-script";
+
+/** Only the dev copy, installed with `--probe`, has this file. */
+const DEV_PROBE_FILE = "probe.py";
 
 /** What the check reads, replaced in tests. */
 export interface InstallCheckDeps {
@@ -102,21 +109,37 @@ export async function installCheck(
  * Vitest global setup: throw when anything is off, so no test runs.
  */
 export default async function setup(): Promise<void> {
-  if (process.env.E2E_INSTALL_CHECK === "false" || isRemoteMcp()) {
-    return;
+  const mismatch = await installMismatch("E2E_INSTALL_CHECK");
+
+  if (mismatch != null) {
+    throw new Error(mismatch);
+  }
+}
+
+/**
+ * Run the check unless the run turned it off or talks to another machine.
+ *
+ * @param skipVar - The env var that turns the check off when "false"
+ * @param deps - What to read; defaults to the real repo, library and Live
+ * @returns What's off and how to fix it, or null when all matches
+ */
+export async function installMismatch(
+  skipVar: string,
+  deps: InstallCheckDeps = defaultDeps(),
+): Promise<string | null> {
+  if (process.env[skipVar] === "false" || isRemoteMcp()) {
+    return null;
   }
 
-  const problems = await installCheck();
+  const problems = await installCheck(deps);
 
-  if (problems.length > 0) {
-    throw new Error(
-      [
+  return problems.length === 0
+    ? null
+    : [
         "What Live will load doesn't match this checkout:",
         ...problems.map((problem) => `- ${problem}`),
-        "To test a different build on purpose, set E2E_INSTALL_CHECK=false.",
-      ].join("\n"),
-    );
-  }
+        `To test a different build on purpose, set ${skipVar}=false.`,
+      ].join("\n");
 }
 
 /**
@@ -162,8 +185,8 @@ function deviceProblems(repoRoot: string): string[] {
 }
 
 /**
- * Compare the installed remote script with what the dev installer would write
- * now, and the one a running Live loaded with the installed one.
+ * Compare the installed remote script with what the installer would write now,
+ * and the one a running Live loaded with the installed one.
  *
  * @param userLibrary - The User Library Live uses
  * @param deps - Asks the running Live's script, and whether Live is running
@@ -182,16 +205,21 @@ async function remoteScriptProblems(
     return [`No remote script in ${userLibrary}. Run \`${FIX_SCRIPT}\`.`];
   }
 
-  const expected = expectedRemoteScriptBuild({
-    probe: existsSync(join(installedPath, "probe.py")),
-    genUi: GEN_UI_REMOTE_SCRIPT_FILES.some((name) =>
+  if (existsSync(join(installedPath, DEV_PROBE_FILE))) {
+    return [
+      `The remote script in ${installedPath} is the dev copy with /probe and /reload. Run \`${FIX_SCRIPT}\`, then restart Live if it's running.`,
+    ];
+  }
+
+  const expected = expectedRemoteScriptBuild(
+    GEN_UI_REMOTE_SCRIPT_FILES.some((name) =>
       existsSync(join(installedPath, name)),
     ),
-  });
+  );
 
   if (installed !== expected) {
     return [
-      `The remote script in ${installedPath} doesn't match this checkout. Run \`${FIX_SCRIPT}\`.`,
+      `The remote script in ${installedPath} doesn't match this checkout. Run \`${FIX_SCRIPT}\`, then restart Live if it's running.`,
     ];
   }
 
@@ -203,7 +231,7 @@ async function remoteScriptProblems(
 
   if (running.scriptBuild !== installed) {
     return [
-      `Live is running a different copy of the remote script than the one installed. Run \`${FIX_SCRIPT}\`, or restart Live.`,
+      "Live is running a different copy of the remote script than the one installed. Restart Live.",
     ];
   }
 
@@ -238,19 +266,15 @@ async function silentLiveProblems(
 }
 
 /**
- * The build ID the dev installer would produce from this checkout, found by
- * installing into a throwaway User Library. Probe routes and gen-UI files
- * follow the installed copy, since install flags choose them.
+ * The build ID the installer would produce from this checkout, found by
+ * installing into a throwaway User Library. Gen-UI files follow the installed
+ * copy, since an install flag chooses them.
  *
- * @param options - What the installed copy has
- * @param options.probe - The dev-only /probe and /reload routes
- * @param options.genUi - The experimental generative UI's files
+ * @param genUi - Whether the installed copy has the experimental generative
+ *   UI's files
  * @returns The build ID
  */
-function expectedRemoteScriptBuild(options: {
-  probe: boolean;
-  genUi: boolean;
-}): string | null {
+function expectedRemoteScriptBuild(genUi: boolean): string | null {
   const library = mkdtempSync(join(tmpdir(), "ppal-install-check-"));
 
   try {
@@ -260,14 +284,9 @@ function expectedRemoteScriptBuild(options: {
     for (const name of GEN_UI_REMOTE_SCRIPT_FILES) {
       rmSync(join(path, name), { force: true });
 
-      if (options.genUi) {
+      if (genUi) {
         writeFileSync(join(path, name), source[name] ?? "");
       }
-    }
-
-    if (options.probe) {
-      addProbeRoute(path);
-      addReloadRoute(path);
     }
 
     return installedRemoteScriptBuild(path);

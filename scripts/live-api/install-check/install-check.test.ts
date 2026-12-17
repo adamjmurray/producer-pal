@@ -23,7 +23,11 @@ import { readPluginHostSource } from "#src/portal/setup/plugin-host/plugin-host-
 import { PLUGIN_HOST_WRAPPERS } from "#src/portal/setup/plugin-host/plugin-host-wrappers.ts";
 import { addReloadRoute } from "../hot-reload/add-reload-route.ts";
 import { addProbeRoute } from "../python-probe/add-probe-route.ts";
-import setup, { type InstallCheckDeps, installCheck } from "./install-check.ts";
+import setup, {
+  type InstallCheckDeps,
+  installCheck,
+  installMismatch,
+} from "./install-check.ts";
 
 const SCRIPT_SOURCE = join(
   import.meta.dirname,
@@ -73,13 +77,15 @@ describe("installCheck", () => {
     expect(await installCheck(deps())).toStrictEqual([]);
   });
 
-  it("accepts a dev install with the probe routes", async () => {
+  it("refuses the dev copy with the probe routes", async () => {
     const { path } = installRemoteScript(library, "1a2b3c4");
 
     addProbeRoute(path);
     addReloadRoute(path);
 
-    expect(await installCheck(deps())).toStrictEqual([]);
+    expect(await installCheck(deps())).toStrictEqual([
+      expect.stringContaining("is the dev copy with /probe and /reload"),
+    ]);
   });
 
   it("accepts an install with the gen-UI files", async () => {
@@ -232,6 +238,32 @@ describe("installCheck", () => {
     expect(await installCheck(deps())).toStrictEqual([
       "Companion devices don't match this checkout: PPal Plug-in Effect (differs), PPal Plug-in Instrument (missing). Run `npm run install:plugin-host`.",
     ]);
+  });
+});
+
+describe("installMismatch", () => {
+  it("lists the problems and names the variable that skips the check", async () => {
+    expect(await installMismatch("EVAL_INSTALL_CHECK", deps())).toBe(
+      [
+        "What Live will load doesn't match this checkout:",
+        "- No remote script in " +
+          library +
+          ". Run `npm run install:remote-script`.",
+        "To test a different build on purpose, set EVAL_INSTALL_CHECK=false.",
+      ].join("\n"),
+    );
+  });
+
+  it("is null when every piece matches", async () => {
+    installRemoteScript(library, "");
+
+    expect(await installMismatch("EVAL_INSTALL_CHECK", deps())).toBeNull();
+  });
+
+  it("checks nothing when its variable is false", async () => {
+    vi.stubEnv("EVAL_INSTALL_CHECK", "false");
+
+    expect(await installMismatch("EVAL_INSTALL_CHECK", deps())).toBeNull();
   });
 });
 

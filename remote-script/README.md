@@ -314,6 +314,9 @@ Still needs a Live restart:
 - A change to a bootstrap file.
 - Code in a subfolder.
 
+E2E and eval runs refuse the `--probe` copy. Before one, install the plain copy
+(`npm run install:remote-script`) and restart Live.
+
 To check what's running, `/ping` returns `source_hash`, a hash of the reloadable
 files as last loaded. `/reload` returns the same `hash`.
 

@@ -51,6 +51,7 @@ import {
 import { parseTagArgs } from "./load-scenarios/scenario-tags.ts";
 import { buildRunEnv, envLabel, type RunEnv } from "./run-env/run-env.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
+import { installMismatch } from "../../scripts/live-api/install-check/install-check.ts";
 
 collapseStdoutNewlines();
 
@@ -340,6 +341,14 @@ async function runEvaluation(
     runEnv = buildRunEnv(options);
   } catch (error) {
     program.error(errorMessage(error));
+
+    return;
+  }
+
+  const mismatch = await installMismatch("EVAL_INSTALL_CHECK");
+
+  if (mismatch != null) {
+    program.error(mismatch);
 
     return;
   }

@@ -881,6 +881,11 @@ which executable is spawned (see
 ## Prerequisites
 
 - Ableton Live running with the Producer Pal Max for Live device
+- What Live loads must match this checkout: a debug build of the device, the
+  plain remote script (not the `--probe` dev copy), and current companion
+  devices. A run checks this first and stops with the fix, the same check as the
+  [MCP e2e suite](../e2e/mcp/README.md#install-check). Set
+  `EVAL_INSTALL_CHECK=false` to run against a different build on purpose.
 - The MCP server must be responsive (eval auto-opens Live Sets and waits for the
   server)
 - **Nothing you care about open in Live.** A run opens Live Sets without saving
