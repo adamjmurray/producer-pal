@@ -14,6 +14,8 @@ on:
       - "scripts/build-and-release/tool-reference/**"
       - "scripts/build-and-release/generate-docs-markdown.ts"
       - "scripts/build-and-release/generate-skill-downloads.ts"
+      - "scripts/build-and-release/desktop-extension/build-codex-plugin.ts"
+      - "scripts/build-and-release/helpers/zip-archive.ts"
       - ".github/workflows/deploy-docs.yml"
 
   # Allow manual deployment from Actions tab
