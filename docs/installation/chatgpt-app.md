@@ -40,7 +40,20 @@ similar, but it's no longer officially supported — the new app is recommended.
 
 <!--@include: ../_partials/setup-by-ai.md-->
 
-### 1. Add Producer Pal to ChatGPT
+### 1. Install the Producer Pal plugin
+
+1. Download
+   <a href="/downloads/producer-pal-codex.zip" download>producer-pal-codex.zip</a>
+   and leave it zipped.
+2. In **Codex** mode, open **Plugins** and choose **Upload plugin archive**.
+3. Select the ZIP and confirm installation.
+
+The plugin runs `npx -y producer-pal@latest` and reconnects when Live restarts.
+If you already added Producer Pal as a custom MCP server, remove that entry
+before using the plugin. A disabled entry with the same server name overrides
+the plugin's server.
+
+::: details Manual setup if archive upload is unavailable
 
 In the ChatGPT app, go to Settings &rarr; Plugins &rarr; MCPs and click "+ Add
 server":
@@ -69,7 +82,7 @@ Set **Type** to **Streamable HTTP** and fill in:
 
 Save the server, then select **Restart** so ChatGPT picks it up.
 
-::: tip Shared with Codex CLI
+**Shared with Codex CLI**
 
 The desktop app, [Codex CLI](./codex-cli), and the Codex IDE extension share the
 same MCP configuration (`~/.codex/config.toml`), so adding Producer Pal in one
