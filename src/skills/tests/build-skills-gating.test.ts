@@ -592,6 +592,12 @@ describe("buildSkills - undo and redo gating", () => {
     );
   });
 
+  it("counts a write to a slotted hosted plug-in param as two steps", () => {
+    expect(buildSkills({ tools: [...TOOL_NAMES] })).toContain(
+      "a call that set a hosted plug-in param that has automation or a slot is two",
+    );
+  });
+
   it("counts a call that converted devices and changed more as two steps", () => {
     expect(buildSkills({ tools: [...TOOL_NAMES] })).toContain(
       "(a track to a Drum Rack, a pad to `t+`, `sliceToDrumRack`) and changed anything else is two per converted target",

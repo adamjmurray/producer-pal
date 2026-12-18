@@ -286,7 +286,10 @@ target skipped, refused up front, or not run) makes no step. A call that
 converts devices (`ppal-update-track` `convert`, `ppal-duplicate` of a pad to
 `t+`, `ppal-update-device` `sliceToDrumRack`) and changes anything else is two
 steps for each converted target: Live won't merge a conversion with other
-changes (see [Undo](../../live-api/conversions.md#undo)).
+changes (see [Undo](../../live-api/conversions.md#undo)). A `ppal-update-device`
+call that writes a hosted plug-in param a slot drives is two steps, however many
+params it writes: the plug-in's state, then the slots' dials (see
+[plug-in hosting](../../live-api/plugin-hosting.md)).
 
 - **`steps`:** how many steps, a whole number from 1 to 50, default 1. Above 50
   (or below 1, or not whole) is refused, never cut down: the caller would think
