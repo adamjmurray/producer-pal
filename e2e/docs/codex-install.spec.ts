@@ -51,7 +51,10 @@ test("Codex installs the download and registers its MCP server", async ({
 
     const error: NodeJS.ErrnoException | undefined = result.error;
 
-    test.skip(error?.code === "ENOENT", "Codex CLI is not installed");
+    test.skip(
+      !process.env.CI && error?.code === "ENOENT",
+      "Codex CLI is not installed",
+    );
     expect(result.status, error?.message ?? result.stderr).toBe(0);
 
     return result.stdout;
