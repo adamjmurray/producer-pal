@@ -5,6 +5,7 @@
 
 import { getAnthropicLanguageModelEntry } from "@ai-sdk/anthropic/internal";
 import { getGoogleLanguageModelEntry } from "@ai-sdk/google/internal";
+import { mistralModelCapabilities } from "@ai-sdk/mistral";
 import { openaiModelCatalog } from "@ai-sdk/openai/internal";
 import {
   getGeminiOffThinkingConfig,
@@ -198,9 +199,17 @@ function geminiLevels(model: string): readonly ThinkingScaleEffort[] {
     : ["off", ...GEMINI_BUDGET];
 }
 
-// From @ai-sdk/mistral's model table, which it doesn't export. Probed: a level
-// a model doesn't list is a 400.
+// Probed: a level a model doesn't list is a 400. The SDK skips models Mistral
+// leaves undocumented (Large 4), so those fall back to rules copied from its
+// table.
 function mistralLevels(model: string): readonly ThinkingScaleEffort[] {
+  const reasoning =
+    mistralModelCapabilities(model)?.endpoints.chat?.capabilities.reasoning;
+
+  if (reasoning != null) {
+    return reasoning.support === true ? onScale(reasoning.efforts) : [];
+  }
+
   if (/^(codestral|ministral)/.test(model)) {
     return [];
   }

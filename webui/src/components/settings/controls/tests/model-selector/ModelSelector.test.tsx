@@ -33,7 +33,7 @@ function renderModelSelector(
   const result = render(
     <ModelSelector
       provider={props.provider ?? "gemini"}
-      model={props.model ?? "gemini-4-hydrogen"}
+      model={props.model ?? "gemini-helium"}
       setModel={setModel}
     />,
   );
@@ -50,7 +50,7 @@ describe("ModelSelector", () => {
   it("renders with correct selected model", () => {
     renderModelSelector();
     expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe(
-      "gemini-4-hydrogen",
+      "gemini-helium",
     );
   });
 
@@ -70,7 +70,7 @@ describe("ModelSelector", () => {
 
     expect(options[0]!.value).toBe("gemini-4-neon");
     expect(options[1]!.value).toBe("gemini-4-carbon");
-    expect(options[2]!.value).toBe("gemini-4-hydrogen");
+    expect(options[2]!.value).toBe("gemini-helium");
   });
 
   it("triggers setModel callback on change", () => {
@@ -124,7 +124,7 @@ describe("ModelSelector", () => {
         screen.getByRole("option", { name: /Mistral Large/ }),
       ).toBeDefined();
       expect(
-        screen.getByRole("option", { name: /Mistral Medium/ }),
+        screen.getByRole("option", { name: /Mistral 5 Flash/ }),
       ).toBeDefined();
     });
 
@@ -134,7 +134,7 @@ describe("ModelSelector", () => {
         model: "mistral-large-4",
       });
 
-      expectModelSelected("devstral-latest", setModel);
+      expectModelSelected("mistral-5-nano", setModel);
     });
   });
 
@@ -146,7 +146,7 @@ describe("ModelSelector", () => {
       });
       expect(
         screen.getByRole("option", {
-          name: /\[Paid] Moonshot AI Kimi K3/,
+          name: /\[Paid] Moonshot AI Kimi K3\.1 Pro/,
         }),
       ).toBeDefined();
       expect(
@@ -160,7 +160,7 @@ describe("ModelSelector", () => {
         model: "google/gemma-4-31b-it:free",
       });
 
-      expectModelSelected("moonshotai/kimi-k3", setModel);
+      expectModelSelected("moonshotai/kimi-k3.1-pro", setModel);
     });
   });
 

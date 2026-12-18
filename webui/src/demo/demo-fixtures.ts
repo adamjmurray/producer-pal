@@ -219,7 +219,7 @@ export const demoMessages: UIMessage[] = [
       },
     ],
     // Differs from DemoMode's requestedModel, so the "responded as" badge shows
-    responseModel: "gemini-4-hydrogen",
+    responseModel: "gemini-helium",
     usage: { inputTokens: 9496, outputTokens: 178 },
   }),
 

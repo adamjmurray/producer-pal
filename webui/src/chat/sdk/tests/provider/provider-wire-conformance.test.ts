@@ -35,10 +35,10 @@ const OPENROUTER_LIST = {
     { id: "anthropic/claude-sonnet-5.5", reasoning: { mandatory: true } },
     { id: "google/gemini-3.8-flash", reasoning: { mandatory: true } },
     {
-      id: "deepseek/deepseek-v4.1-flash-1017",
+      id: "deepseek/deepseek-v4.1-flash-1214",
       reasoning: { mandatory: false },
     },
-    { id: "moonshotai/kimi-k3", reasoning: { mandatory: false } },
+    { id: "moonshotai/kimi-k3.1-pro", reasoning: { mandatory: false } },
     { id: "qwen/qwen3.8-max-prime", reasoning: { mandatory: true } },
   ],
 };
@@ -278,8 +278,8 @@ describe("provider wire conformance", () => {
   });
 
   describe.each([
-    ["deepseek/deepseek-v4.1-flash-1017", "none"],
-    ["moonshotai/kimi-k3", "none"],
+    ["deepseek/deepseek-v4.1-flash-1214", "none"],
+    ["moonshotai/kimi-k3.1-pro", "none"],
     ["anthropic/claude-sonnet-5.5", "low"],
     ["google/gemini-3.8-flash", "low"],
     ["qwen/qwen3.8-max-prime", "low"],

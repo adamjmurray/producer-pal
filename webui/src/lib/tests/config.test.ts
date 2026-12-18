@@ -1,5 +1,6 @@
 // Producer Pal
 // Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -42,8 +43,8 @@ describe("config", () => {
       expect(getModelName("gemini-4-carbon")).toBe("Gemini 4 Carbon");
     });
 
-    it("returns display name for gemini-4-hydrogen", () => {
-      expect(getModelName("gemini-4-hydrogen")).toBe("Gemini 4 Hydrogen");
+    it("returns display name for gemini-helium", () => {
+      expect(getModelName("gemini-helium")).toBe("Gemini Helium");
     });
 
     it("returns display name for Anthropic models", () => {

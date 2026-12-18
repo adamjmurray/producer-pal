@@ -70,6 +70,12 @@ describe("buildProviderOptions with every level", () => {
       { mistral: { reasoningEffort: "high" } },
     ],
     [
+      "mistral",
+      "Max",
+      "mistral-5-flash",
+      { mistral: { reasoningEffort: "max" } },
+    ],
+    [
       "lmstudio",
       "Minimal",
       "qwen/qwen3.8-27b",

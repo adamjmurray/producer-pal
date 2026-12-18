@@ -45,14 +45,20 @@ describe("modelThinkingLevels", () => {
     // Gemini: levels where the SDK lists them, else a budget.
     ["gemini", "gemini-4-neon", ["low", "medium", "high", "xhigh"]],
     ["gemini", "gemini-4-carbon", ["low", "medium", "high"]],
+    ["gemini", "gemini-helium", ["minimal", "low", "medium", "high", "xhigh"]],
     ["gemini", "gemini-3.6-flash", ["minimal", "low", "medium", "high"]],
     ["gemini", "gemini-2.5-flash", ["off", "low", "medium", "high", "max"]],
     ["gemini", "gemini-2.5-pro", ["low", "medium", "high", "max"]],
     ["gemini", "gemini-2.0-flash", []],
     ["gemini", "gemini-4-live", []],
+    // Mistral: the SDK's levels, else rules for models it leaves out.
+    ["mistral", "mistral-5-flash", ["low", "high", "max"]],
+    ["mistral", "mistral-5-nano", ["low", "high", "max"]],
     ["mistral", "mistral-medium-latest", ["off", "high"]],
+    ["mistral", "ministral-8b-latest", []],
     ["mistral", "mistral-large-4", ["low", "medium", "high"]],
     ["mistral", "codestral-latest", []],
+    ["mistral", "mistral-next-9", ["off", "high"]],
     // Vercel: the upstream's own levels; other upstreams get none.
     ["vercel", "anthropic/claude-opus-5.5", CLAUDE],
     ["vercel", "openai/gpt-6.3-astra", CLAUDE],

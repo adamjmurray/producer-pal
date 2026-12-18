@@ -120,7 +120,7 @@ describe("buildProviderOptions for the Vercel gateway", () => {
   });
 
   it("sends only caching for other upstreams", () => {
-    expect(buildProviderOptions("vercel", "Max", "zai/glm-5.3")).toStrictEqual(
+    expect(buildProviderOptions("vercel", "Max", "zai/glm-5.4")).toStrictEqual(
       caching,
     );
   });
