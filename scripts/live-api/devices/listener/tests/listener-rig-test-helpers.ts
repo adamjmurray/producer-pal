@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
 import { KEEP_LAST_VARNAME } from "../listener-device.ts";
+import { LiveObjectCount } from "../../tests/live-object-count.ts";
 import {
   DEVICE_ID,
   type World,
@@ -158,8 +159,7 @@ export function loadListener(
     observers: new Map(),
     deviceWatches: [],
     chainIds: new Map(),
-    built: 0,
-    objects: [],
+    objects: new LiveObjectCount(),
     queued: [],
     moves: [],
     shared: new Map(),
@@ -225,8 +225,8 @@ export function loadListener(
       world.chainIds.set(path, chainIdOf(world, world.trackPath));
       world.trackPath = path;
     },
-    built: () => world.built,
-    pointing: () => world.objects.filter((api) => api.path !== "").length,
+    built: () => world.objects.built,
+    pointing: () => world.objects.pointing(),
     ...chainControls(world),
   };
 }

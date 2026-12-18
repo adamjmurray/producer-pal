@@ -42,19 +42,18 @@ function paramList(automation: Record<number, number> = {}): Param[] {
 function rigWith(device: Device): ReturnType<typeof loadWrapper> {
   class FakeLiveApi {
     id = "1";
-    private readonly param?: Param;
+    path = "";
+    private param?: Param;
     constructor(path?: unknown) {
-      const at = /^this_device parameters (\d+)$/.exec(String(path))?.[1];
+      this.goto(String(path));
+    }
 
-      if (at == null) {
-        return;
-      }
+    goto(path: string): void {
+      const at = /^this_device parameters (\d+)$/.exec(path)?.[1];
 
-      this.param = device.params[Number(at)];
-
-      if (this.param == null) {
-        this.id = "0";
-      }
+      this.path = path;
+      this.param = at == null ? undefined : device.params[Number(at)];
+      this.id = at != null && this.param == null ? "0" : "1";
     }
 
     getcount = (): number => {
@@ -101,7 +100,9 @@ describe("wrapper dialHasAutomation", () => {
 
     expect(rig.run("dialHasAutomation(5)")).toBe(false);
     expect(rig.run("dialHasAutomation(3)")).toBe(true);
-    expect(() => rig.run("dialApi(5)")).toThrow("no parameter Slot 005");
+    expect(() => rig.run("withDial(5, () => {})")).toThrow(
+      "no parameter Slot 005",
+    );
   });
 
   it("scans the params once, then reads a constant few per call", () => {

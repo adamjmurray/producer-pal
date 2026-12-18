@@ -38,9 +38,13 @@ No sockets or ports: named Max `send`/`receive` inside Live's one Max instance.
   `messnamed("ppal-plugin-host-req", "request", id, json)`. Every wrapper hears
   it.
 - Addressing: the JSON carries a Live `deviceId`. A wrapper answers only when
-  that matches its own (`new LiveAPI("this_device").id`, read per request). A
-  device keeps its id when moved within a session, so no persisted UUID is
-  needed; ids change on Set reload, which Producer Pal re-reads anyway.
+  that matches its own (`this_device`'s id, read once and kept, never a 0 read
+  before Live's API is up). A device keeps its id when moved within a session,
+  so no persisted UUID is needed; ids change on Set reload, which Producer Pal
+  re-reads anyway, and the wrapper's script reloads with it.
+- Live API objects: every wrapper hears every request, so none may build a
+  `LiveAPI` per request. Each lookup re-points one held object and clears its
+  path after; only the transport and name watches stay pointed.
 - Reply: the wrapper sends `plugin_host_response id chunk1 … chunkN` on
   `ppal-plugin-host-res`; the Producer Pal patch routes that channel into its
   v8. Max cuts a symbol at ~32,767 UTF-8 bytes, so replies are split into

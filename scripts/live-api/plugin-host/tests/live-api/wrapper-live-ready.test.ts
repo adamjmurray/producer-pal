@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { type Rig, loadWrapper } from "./wrapper-test-helpers.ts";
+import { type Rig, loadWrapper } from "../wrapper-test-helpers.ts";
 
 // A LiveAPI call made before Live's API is up reads as nothing, and an observer
 // made then never fires (seen in Live). The wrapper waits for live.thisdevice.

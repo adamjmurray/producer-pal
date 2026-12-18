@@ -54,12 +54,17 @@ function fakeLive(
   };
 
   class LiveAPI {
-    id: string;
-    constructor(readonly path?: unknown) {
-      // Live answers id 0 for a path that holds nothing.
-      const at = /parameters (\d+)$/.exec(String(path))?.[1];
+    constructor(public path?: unknown) {}
 
-      this.id = at != null && live.dials[Number(at)] == null ? "0" : "1";
+    goto(path: string): void {
+      this.path = path;
+    }
+
+    // Live answers id 0 for a path that holds nothing.
+    get id(): string {
+      const at = /parameters (\d+)$/.exec(String(this.path))?.[1];
+
+      return at != null && live.dials[Number(at)] == null ? "0" : "1";
     }
 
     getcount(): number {

@@ -851,7 +851,7 @@ function askRemoteScript(route, body, onAnswer, onNone) {
 
   const others = REMOTE_SCRIPT_PORTS.filter((port) => port !== remotePort);
   const sent = JSON.stringify({
-    device_path: new LiveAPI("this_device").unquotedpath,
+    device_path: lookUp("this_device", (api) => api.unquotedpath),
     ...body,
   });
 
@@ -901,15 +901,15 @@ function askPorts(route, sent, ports, onAnswer, onNone) {
 // Through the Live API, not messages to the dials: Live gives each dial
 // message its own undo step, but merges API changes into the open step.
 function setDialsByApi(changes) {
-  new LiveAPI("live_set").call("begin_undo_step");
+  lookUp("live_set", (song) => song.call("begin_undo_step"));
   try {
     for (const { param, value } of changes) {
-      const api = new LiveAPI(`this_device parameters ${param}`);
-
-      if (Number(api.get("automation_state")) === 0) api.set("value", value);
+      lookUp(`this_device parameters ${param}`, (api) => {
+        if (Number(api.get("automation_state")) === 0) api.set("value", value);
+      });
     }
   } finally {
-    new LiveAPI("live_set").call("end_undo_step");
+    lookUp("live_set", (song) => song.call("end_undo_step"));
   }
 }
 
@@ -2623,9 +2623,48 @@ liveReadyCheck.schedule(LIVE_READY_CHECK_MS);
 
 function liveApiUp() {
   try {
-    return Number(new LiveAPI("this_device").id) > 0;
+    return Number(lookUp("this_device", (api) => api.id)) > 0;
   } catch {
     return false;
+  }
+}
+
+// The one object every lookup points afresh and clears after. A LiveAPI left
+// on a path keeps a Live listener armed, and each one built costs Live until
+// the device reloads; every host hears every request, so they would pile up.
+// One built before Live's API is up may never work, so until then each lookup
+// builds its own.
+let probe = null;
+let probeAt = null; // the path the probe holds while a lookup uses it
+
+// Point the probe at a path, return use(probe), and clear it.
+function lookUp(path, use) {
+  if (probe == null) {
+    const api = new LiveAPI(path);
+
+    if (!liveReady) {
+      try {
+        return use(api);
+      } finally {
+        api.path = "";
+      }
+    }
+
+    probe = api;
+  } else {
+    probe.goto(path);
+  }
+
+  const outer = probeAt;
+
+  probeAt = path;
+  try {
+    return use(probe);
+  } finally {
+    probeAt = outer;
+    // A lookup inside another's use (an observer a set fired) puts it back.
+    if (outer == null) probe.path = "";
+    else probe.goto(outer);
   }
 }
 
@@ -2715,9 +2754,7 @@ function dialName(n) {
 // Setting a dial would override its automation, so map checks first. A dial
 // that can't be found has none.
 function dialHasAutomation(n) {
-  const dial = findDial(n);
-
-  return dial != null && Number(dial.get("automation_state")) !== 0;
+  return findDial(n, (dial) => Number(dial.get("automation_state")) !== 0) === true;
 }
 
 // The param list is fixed once the device has loaded, so look it up once.
@@ -2725,11 +2762,11 @@ let paramIndexes = null;
 
 function paramIndexOf(name) {
   if (paramIndexes == null) {
-    const count = new LiveAPI("this_device").getcount("parameters");
+    const count = lookUp("this_device", (api) => api.getcount("parameters"));
 
     paramIndexes = new Map();
     for (let i = 0; i < count; i++) {
-      paramIndexes.set(String(new LiveAPI(`this_device parameters ${i}`).get("name")), i);
+      paramIndexes.set(lookUp(`this_device parameters ${i}`, (api) => String(api.get("name"))), i);
     }
   }
 
@@ -3459,25 +3496,25 @@ function moveSlotDials(index, value) {
   try {
     for (const n of slotsDriving(index)) {
       try {
-        const dial = dialApi(n);
-        const lane = Number(dial.get("automation_state")) === 1;
+        // Whether a lane's automation was overridden.
+        const laneMoved = withDial(n, (dial) => {
+          const lane = Number(dial.get("automation_state")) === 1;
 
-        // Live ignores a write of the value a param holds: nothing to override.
-        if (Math.abs(Number(dial.get("value")) - value) < 1e-6) {
-          ownDialValue.set(index, { value, at: Date.now() });
-          continue;
-        }
+          // Live ignores a write of the value a param holds: nothing to override.
+          if (Math.abs(Number(dial.get("value")) - value) < 1e-6) return false;
 
-        dial.set("value", value);
-        // A set that fails doesn't throw.
-        if (Math.abs(Number(dial.get("value")) - value) >= 1e-4) {
-          unmoved.push(Number(n));
-          continue;
-        }
+          dial.set("value", value);
+          // A set that fails doesn't throw, so check and count it unmoved.
+          if (Math.abs(Number(dial.get("value")) - value) >= 1e-4) {
+            throw new Error("unmoved");
+          }
+
+          return lane;
+        });
 
         // A late plug-in's echo of this value is an edit, not a slot write.
         ownDialValue.set(index, { value, at: Date.now() });
-        if (lane) overrode = true;
+        if (laneMoved) overrode = true;
       } catch {
         unmoved.push(Number(n));
       }
@@ -3503,10 +3540,12 @@ function slotsDriving(index) {
   return sortedSlots(map).filter((n) => Number(map[n].index) === index);
 }
 
-// The Live parameter of a slot's dial, found by name and checked, since the
-// cached list can be stale: a wrong index could hit "Device On". Null when the
-// device has no such parameter.
-function findDial(n) {
+// Runs use() on the Live parameter of a slot's dial, found by name and checked,
+// since the cached list can be stale: a wrong index could hit "Device On".
+// Returns use's answer, or NO_DIAL when the device has no such parameter.
+const NO_DIAL = Symbol("no dial");
+
+function findDial(n, use) {
   const name = dialName(n);
 
   for (const fresh of [false, true]) {
@@ -3516,20 +3555,22 @@ function findDial(n) {
 
     if (at == null) continue;
 
-    const api = new LiveAPI(`this_device parameters ${at}`);
+    const answer = lookUp(`this_device parameters ${at}`, (api) =>
+      String(api.id) !== "0" && String(api.get("name")) === name ? use(api) : NO_DIAL,
+    );
 
-    if (String(api.id) !== "0" && String(api.get("name")) === name) return api;
+    if (answer !== NO_DIAL) return answer;
   }
 
-  return null;
+  return NO_DIAL;
 }
 
-function dialApi(n) {
-  const api = findDial(n);
+function withDial(n, use) {
+  const answer = findDial(n, use);
 
-  if (api == null) throw new Error(`no parameter ${dialName(n)}`);
+  if (answer === NO_DIAL) throw new Error(`no parameter ${dialName(n)}`);
 
-  return api;
+  return answer;
 }
 
 const UNREADABLE = "the plug-in gave no value for this param, so it wasn't moved";
@@ -3949,7 +3990,7 @@ let nameWatcher = null; // observes this device's name
 // The name counts as the plug-in's only while it still fits the file vst~
 // reports, so a name the user typed over it doesn't pass for the plug-in.
 function nameDevice(label) {
-  new LiveAPI("this_device").set("name", label);
+  lookUp("this_device", (api) => api.set("name", label));
 }
 
 // The device was renamed (also called once when observing starts).
@@ -3963,7 +4004,7 @@ function deviceName() {
   if (!liveReady) return null;
 
   try {
-    return String(new LiveAPI("this_device").get("name")[0]);
+    return lookUp("this_device", (api) => String(api.get("name")[0]));
   } catch {
     return null; // unknown: the name row then shows
   }
@@ -4064,8 +4105,19 @@ function loadedPlugin() {
   return name ? String(name) : null;
 }
 
+// Read once: a device keeps its id when moved, to another track too, and a
+// reload or duplicate runs a new script. An id read before Live's API is up is
+// 0, so only a real one is kept.
+let ownId = null;
+
 function ownDeviceId() {
-  return String(new LiveAPI("this_device").id);
+  if (ownId != null) return ownId;
+
+  const id = String(lookUp("this_device", (api) => api.id));
+
+  if (Number(id) > 0) ownId = id;
+
+  return id;
 }
 
 // Max cuts a symbol at ~32,767 UTF-8 bytes. A UTF-16 unit is at most 3 bytes,

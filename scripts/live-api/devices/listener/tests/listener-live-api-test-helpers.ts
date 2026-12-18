@@ -5,6 +5,8 @@
 
 // The LiveAPI stand-in the listener rig gives listener.js.
 
+import { type LiveObjectCount } from "../../tests/live-object-count.ts";
+
 export const DEVICE_ID = "42";
 
 /** The id of the first chain a device is in; the next chain it moves to gets
@@ -31,9 +33,8 @@ export interface World {
   deviceWatches: { chain: string; fn: (args: unknown[]) => void }[];
   /** Live id of each chain by the path it was reached by */
   chainIds: Map<string, string>;
-  built: number;
   /** Every Live API object made, whether it still points somewhere */
-  objects: { path: string }[];
+  objects: LiveObjectCount;
   queued: (() => void)[];
   moves: string[][];
   shared: Map<string, unknown>;
@@ -84,8 +85,7 @@ export function liveApiFor(world: World): unknown {
     #property: string | null = null;
 
     constructor(...args: unknown[]) {
-      world.built++;
-      world.objects.push(this);
+      world.objects.add(this);
       this.#watch = typeof args[0] === "function" ? (args[0] as never) : null;
       this.#point(String(args.at(-1)));
     }

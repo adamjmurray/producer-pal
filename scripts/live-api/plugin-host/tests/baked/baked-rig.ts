@@ -9,6 +9,7 @@
 // Date, and its Tasks are stubs. So the rig has a clock a test moves by hand
 // (`advance`), and a Task fires when a test calls its `fn`.
 
+import { LiveObjectCount } from "../../../devices/tests/live-object-count.ts";
 import { loadWrapper, type Rig } from "../wrapper-test-helpers.ts";
 
 /** What a generated device bakes in: three dials on two pages */
@@ -44,6 +45,8 @@ export interface FakeLive {
   failSet: boolean;
   /** Make getcount() throw */
   failCount: boolean;
+  /** Every LiveAPI object the wrapper built */
+  objects: LiveObjectCount;
 }
 
 /** One request the wrapper made with XMLHttpRequest */
@@ -95,6 +98,7 @@ export function bakedRig(baked: unknown = BAKED): BakedRig {
     devicePath: "live_set tracks 0 devices 1",
     failSet: false,
     failCount: false,
+    objects: new LiveObjectCount(),
   };
   const requests: FakeRequest[] = [];
   const plugin: BakedRig["plugin"] = {};
@@ -143,7 +147,13 @@ export function bakedRig(baked: unknown = BAKED): BakedRig {
 function liveApi(live: FakeLive): new (path?: unknown) => object {
   return class {
     id = "1";
-    constructor(readonly path?: unknown) {}
+    constructor(public path?: unknown) {
+      live.objects.add(this);
+    }
+
+    goto(path: string): void {
+      this.path = path;
+    }
 
     get unquotedpath(): string {
       return live.devicePath;

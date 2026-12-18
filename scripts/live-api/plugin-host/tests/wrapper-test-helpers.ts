@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
+import { LiveObjectCount } from "../../devices/tests/live-object-count.ts";
 
 const wrapperPath = join(
   import.meta.dirname,
@@ -28,12 +29,15 @@ export interface Rig {
   sent: unknown[][];
   /** A panel box's place in the panel, by box name, when a test moves it */
   rects: Record<string, number[]>;
-  /** The Live device's name, as `this_device` reports it (null: unreadable) */
-  device: { name: string | null };
+  /** The Live device's name, as `this_device` reports it (null: unreadable),
+   * and its id */
+  device: { name: string | null; id: string };
   /** The panel's name row: its text and hidden flag */
   nameRow: { text: string | null; hidden: number | null };
   /** LiveAPI objects made with a callback, to observe a property */
   observers: { callback: unknown; path: unknown; api: { property: unknown } }[];
+  /** Every LiveAPI object the wrapper built */
+  liveObjects: LiveObjectCount;
   /** Whether vst~ takes a restored state (off: the plug-in ignores it) */
   restores: { take: boolean };
   /** What the wrapper posted to the Max console */
@@ -81,9 +85,10 @@ export function loadWrapper(
   const dials: Record<string, number> = {};
   const sent: unknown[][] = [];
   const rects: Record<string, number[]> = {};
-  const device: { name: string | null } = { name: "Plug" };
+  const device: Rig["device"] = { name: "Plug", id: "1" };
   const nameRow: Rig["nameRow"] = { text: null, hidden: null };
   const observers: Rig["observers"] = [];
+  const liveObjects = new LiveObjectCount();
   const restores = { take: true };
   const posts: string[] = [];
   const plug: Rig["plug"] = { current: plugin };
@@ -135,7 +140,7 @@ export function loadWrapper(
     Task,
     Dict,
     MaxobjListener: listenerStub(listeners),
-    LiveAPI: liveApiStub(device, observers),
+    LiveAPI: liveApiStub(device, observers, liveObjects),
     post: (text: string) => posts.push(text),
     outlet,
     patcher: {
@@ -179,6 +184,7 @@ export function loadWrapper(
     device,
     nameRow,
     observers,
+    liveObjects,
     restores,
     posts,
     plug,
@@ -264,22 +270,37 @@ function withBaked(baked: unknown): string {
 }
 
 /**
- * A LiveAPI that reads the device's name and records observers.
- * @param device - The Live device's name (null: unreadable)
+ * A LiveAPI that reads the device's name and id, and records observers.
+ * @param device - The Live device's name (null: unreadable) and id
  * @param observers - Where LiveAPI objects made with a callback go
+ * @param built - Where every LiveAPI object made goes
  * @returns The LiveAPI class
  */
 function liveApiStub(
   device: Rig["device"],
   observers: Rig["observers"],
-): new (callback?: unknown, path?: unknown) => object {
+  built: LiveObjectCount,
+): new (...args: unknown[]) => object {
   return class {
-    id = "1";
     property: unknown;
-    constructor(callback?: unknown, path?: unknown) {
+    path: unknown;
+    constructor(...args: unknown[]) {
+      const [callback] = args;
+
+      this.path = args.at(-1);
+      built.add(this);
+
       if (typeof callback === "function") {
-        observers.push({ callback, path, api: this });
+        observers.push({ callback, path: this.path, api: this });
       }
+    }
+
+    get id(): string {
+      return this.path === "" ? "0" : device.id;
+    }
+
+    goto(path: string): void {
+      this.path = path;
     }
 
     getcount = () => 0;
