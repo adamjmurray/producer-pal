@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
-import { groupIdOf } from "#src/tools/shared/arrangement/tracks/get-host-track-index.ts";
 import { trackApiAtPath } from "#src/tools/shared/validation/path-target-lookup.ts";
 import {
   type AudioMetrics,
@@ -18,6 +17,7 @@ import {
   parseBarRange,
   playBars,
 } from "./listener-reading.ts";
+import { groupsOf, mixMuteOf, muteReason } from "./not-in-mix.ts";
 import { type Contributor, contributors } from "./track-audio-contributors.ts";
 
 const BAND_RANGES: Record<ListenerBand, string> = {
@@ -130,29 +130,24 @@ export function compareToReference(
 }
 
 // Whether the mix hears the reference: the mix is the main track or a group
-// the reference is in, and nothing on the way is muted. Output routing isn't
-// checked.
+// the reference is in, and nothing on the way is muted or silenced by a solo.
+// Output routing isn't checked.
 function mixHearsReference(mixId: string, refTrack: LiveAPI): boolean {
-  const mainId = LiveAPI.from(livePath.masterTrack()).id;
-  let track = refTrack;
+  const chain = groupsOf(refTrack);
+  const mixAt = chain.findIndex((group) => group.id === mixId);
 
-  for (;;) {
-    if (Number(track.getProperty("mute")) === 1) {
-      return false;
-    }
-
-    const groupId = groupIdOf(track);
-
-    if (groupId === mixId) {
-      return true;
-    }
-
-    if (groupId === "0") {
-      return mixId === mainId;
-    }
-
-    track = LiveAPI.from(`id ${groupId}`);
+  if (mixAt < 0 && mixId !== LiveAPI.from(livePath.masterTrack()).id) {
+    return false;
   }
+
+  const between = mixAt < 0 ? chain : chain.slice(0, mixAt);
+
+  return (
+    muteReason(
+      mixMuteOf(refTrack),
+      between.map((group) => mixMuteOf(group)),
+    ) == null
+  );
 }
 
 // Bands that differ after level-matching. Matching by the median band shift
@@ -192,7 +187,7 @@ function differingBands(
 
 function shares(parts: Contributor[], band: ListenerBand): string {
   if (parts.length === 0) {
-    return "No other track has a listener to say which tracks.";
+    return "No track the mix hears has a listener to say which tracks.";
   }
 
   const powers = parts.map(

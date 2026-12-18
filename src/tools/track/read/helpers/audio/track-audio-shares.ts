@@ -29,7 +29,7 @@ const LOPSIDED_DB = 3;
  * @param mixId - The mix's track id
  * @param m - The mix's numbers
  * @param range - The bars read
- * @returns The line, or undefined for a plain track or a mix with no measured part
+ * @returns The line, or undefined for a plain track or a mix with nothing to name
  */
 export function bandShares(
   mixId: string,
@@ -38,8 +38,17 @@ export function bandShares(
 ): string | undefined {
   const mix = contributors(range, mixId, "");
 
-  if (mix == null || mix.parts.length === 0) {
+  if (mix == null) {
     return undefined;
+  }
+
+  const unheard =
+    mix.unheard.length === 0
+      ? ""
+      : `Not counted (nothing measured): ${mix.unheard.join(", ")}.`;
+
+  if (mix.parts.length === 0) {
+    return unheard === "" ? undefined : unheard;
   }
 
   const lr = leftMinusRight(m);
@@ -56,12 +65,9 @@ export function bandShares(
       return `${band} ${shareText(mix.parts, band, side)}`;
     },
   );
-  const unheard =
-    mix.unheard.length === 0
-      ? ""
-      : ` Not counted (nothing measured): ${mix.unheard.join(", ")}.`;
+  const tail = unheard === "" ? "" : ` ${unheard}`;
 
-  return `Tracks behind each band (after fader and pan): ${bands.join(" | ")}.${unheard}`;
+  return `Tracks behind each band (after fader and pan): ${bands.join(" | ")}.${tail}`;
 }
 
 // e.g. "Violins I 60%, Violas 15%; L Violins I 75%"

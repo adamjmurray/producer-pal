@@ -18,6 +18,7 @@ import {
   LISTENER_BANDS,
   type ListenerBand,
 } from "./listener-reading.ts";
+import { type MixMute, mixMuteOf, muteReason } from "./not-in-mix.ts";
 
 /** A track's part in the mix, as its listener heard it. */
 export interface Contributor {
@@ -31,15 +32,13 @@ export interface Contributor {
 /** The tracks that feed a mix. */
 export interface MixParts {
   parts: Contributor[];
-  /** Unmuted tracks feeding it whose part wasn't measured */
+  /** Tracks it hears whose part wasn't measured */
   unheard: string[];
 }
 
-interface MixTrack {
-  name: string;
+interface MixTrack extends MixMute {
   /** "0" when not in a group */
   groupId: string;
-  mute: boolean;
   /** Whether it sends out audio (a MIDI track with no instrument doesn't) */
   audio: boolean;
   /** Fader gain in dB */
@@ -50,11 +49,13 @@ interface MixTrack {
 }
 
 /**
- * The unmuted tracks with a listener that feed the mix: every track and return
- * for the main track, the tracks inside it for a group. A listener sits before
- * the mixer, so the track's fader and pan are applied, then those of the
- * groups between it and the mix. A track inside a measured group is left out:
- * the group's listener already hears it. Sends are not counted.
+ * The tracks with a listener that the mix hears: every track and return for
+ * the main track, the tracks inside it for a group. One muted or silenced by a
+ * solo, itself or a group between it and the mix, is left out. A listener sits
+ * before the mixer, so the track's fader and pan are applied, then those of
+ * the groups between it and the mix. A track inside a measured group is left
+ * out: the group's listener already hears it. A group with no listener is
+ * counted through its members. Sends are not counted.
  * @param range - The bars to read
  * @param mixId - The mix's track id
  * @param refId - A reference's id, left out
@@ -66,13 +67,14 @@ export function contributors(
   refId: string,
 ): MixParts | null {
   const tracks = mixTracks(range);
+  const groupIds = new Set([...tracks.values()].map((t) => t.groupId));
   const isMain = mixId === LiveAPI.from(livePath.masterTrack()).id;
   const out: Contributor[] = [];
   const unheard: string[] = [];
   let fed = isMain;
 
   for (const [id, track] of tracks) {
-    const chain = groupsOf(track, tracks);
+    const chain = mixGroupsOf(track, tracks);
     const mixAt = chain.findIndex((g) => g.id === mixId);
 
     if (id === refId || (!isMain && mixAt < 0)) {
@@ -83,17 +85,18 @@ export function contributors(
 
     // Groups past the mix don't change what its listener hears.
     const groups = isMain ? chain : chain.slice(0, mixAt);
-    const silent = track.mute || groups.some((g) => g.mute);
+    const silent = muteReason(track, groups) != null;
     const heldByGroup = groups.some((g) => g.metrics != null);
 
     if (silent || heldByGroup || !track.audio) {
       continue;
     }
 
-    if (track.metrics == null) {
-      unheard.push(track.name);
-    } else {
+    if (track.metrics != null) {
       out.push(throughMixers(track.name, track.metrics, [track, ...groups]));
+    } else if (!groupIds.has(id)) {
+      // An unmeasured group's members are counted or named on their own.
+      unheard.push(track.name);
     }
   }
 
@@ -163,9 +166,8 @@ function mixTracks(range: BarRange): Map<string, MixTrack> {
       ?.reading.metrics;
 
     out.set(track.id, {
-      name: track.getName(),
+      ...mixMuteOf(track),
       groupId: groupIdOf(track),
-      mute: Number(track.getProperty("mute")) === 1,
       // Unknown counts as audio: only a MIDI track with no instrument says 0.
       audio: Number(track.getProperty("has_audio_output")) !== 0,
       fader: Number.isFinite(gain) ? gain : -200,
@@ -178,7 +180,7 @@ function mixTracks(range: BarRange): Map<string, MixTrack> {
 }
 
 // The groups a track sits in, innermost first.
-function groupsOf(
+function mixGroupsOf(
   track: MixTrack,
   tracks: Map<string, MixTrack>,
 ): (MixTrack & { id: string })[] {

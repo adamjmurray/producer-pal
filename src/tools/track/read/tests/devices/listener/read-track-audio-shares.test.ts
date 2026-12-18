@@ -228,13 +228,31 @@ describe("readOneTrack include audio, left vs right and band shares", () => {
     );
   });
 
-  it("gives no shares when nothing feeding the mix has a listener", () => {
+  it("names only what it couldn't count when no track the mix hears has a listener", () => {
     setupListenerTracks([
       { path: MAIN, id: "main", listener: listenerOf(sided(0)) },
-      { path: T0, id: "pad", name: "Pad" },
+      { path: T0, id: "vox", name: "Vox" },
+      {
+        path: T1,
+        id: "bass",
+        name: "Bass",
+        soloedOut: true,
+        listener: listenerOf(sided(0)),
+      },
     ]);
 
-    expect(audioOf("mt")).not.toContain("Tracks behind");
+    expect(audioOf("mt").split("\n")[1]).toBe(
+      "Not counted (nothing measured): Vox.",
+    );
+  });
+
+  it("gives no shares line when nothing the mix hears is left to name", () => {
+    setupListenerTracks([
+      { path: MAIN, id: "main", listener: listenerOf(sided(0)) },
+      { path: T0, id: "midi", noAudio: true },
+    ]);
+
+    expect(audioOf("mt")).not.toMatch(/Tracks behind|Not counted/);
   });
 
   it("reads a group's balance and the tracks inside it", () => {

@@ -206,13 +206,13 @@ describe("readOneTrack include audio with audioReference", () => {
       "a gap away from a ceiling, as a minimum",
       { air: -60 },
       { air: -36 },
-      ["6-20 kHz: -24 dB (or more) vs reference (level-matched). No other"],
+      ["6-20 kHz: -24 dB (or more) vs reference (level-matched). No track"],
     ],
     [
       "a gap away from the reference's ceiling",
       { air: -36 },
       { air: -60 },
-      ["6-20 kHz: +24 dB (or more) vs reference (level-matched). No other"],
+      ["6-20 kHz: +24 dB (or more) vs reference (level-matched). No track"],
     ],
     [
       "nothing for a band that is a ceiling on both sides",
@@ -225,7 +225,7 @@ describe("readOneTrack include audio with audioReference", () => {
       "nothing for a gap toward a ceiling",
       { bass: 0, air: -36 },
       { air: -45 },
-      ["60-250 Hz: +24 dB vs reference (level-matched). No other"],
+      ["60-250 Hz: +24 dB vs reference (level-matched). No track"],
     ],
   ])("reports %s", (_, mix, ref, starts) => {
     setupListenerTracks([
@@ -372,18 +372,33 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
   });
 
-  it("says so when no other track has a listener", () => {
+  it.each([
+    ["no other track has a listener", []],
+    [
+      "every listened track is silenced",
+      [
+        { path: String(livePath.track(0)), id: "vox", name: "Vox" },
+        {
+          path: String(livePath.track(1)),
+          id: "bass",
+          soloedOut: true,
+          listener: listenerOf(),
+        },
+      ],
+    ],
+  ])("says so when %s", (_, parts) => {
     setupListenerTracks([
       {
         path: MAIN,
         id: "main",
         listener: listenerOf({ absBands: louderBy(0, "sub") }),
       },
+      ...parts,
       { path: REF, id: "ref", mute: true, listener: listenerOf() },
     ]);
 
     expect(compare()[1]).toBe(
-      "20-60 Hz: +3 dB vs reference (level-matched). No other track has a listener to say which tracks.",
+      "20-60 Hz: +3 dB vs reference (level-matched). No track the mix hears has a listener to say which tracks.",
     );
   });
 
@@ -521,5 +536,27 @@ describe("readOneTrack include audio with audioReference", () => {
 
       expect(String(audio)).toContain("vs reference t3 bars 1-4");
     });
+
+    it.each([
+      ["it", { soloedOut: true }, {}],
+      ["its group", {}, { soloedOut: true }],
+    ])(
+      "compares as usual when another track's solo silences %s",
+      (_, ref, bus) => {
+        setupListenerTracks([
+          { path: MAIN, id: "main", listener: listenerOf() },
+          { path: String(livePath.track(0)), id: "bus", ...bus },
+          {
+            path: REF,
+            id: "ref",
+            groupId: "bus",
+            listener: listenerOf(),
+            ...ref,
+          },
+        ]);
+
+        expect(compare()[0]).toMatch(/^vs reference t3 bars 1-4/);
+      },
+    );
   });
 });

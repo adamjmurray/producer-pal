@@ -204,6 +204,10 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
   it("credits a measured group once, and says when a bar was heard in part", async () => {
     const loop = `t${AUDIO_TRACK}`;
+
+    // Its solo in the test Set would keep Parent out of the mix.
+    await call("ppal-update-track", { path: loop, solo: false });
+
     // Inserted before Child, so it joins the Parent group.
     const inner = await createBareAudioTrack({
       path: `t${CHILD_TRACK}`,
@@ -270,6 +274,50 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
         timeout: 5_000,
       })
       .toMatch(/^bar 3 \(heard in part: [\d.]+ of [\d.]+ s\): pk /);
+  });
+
+  it("leaves a track silenced by another track's solo out of the main track's shares", async () => {
+    const soloed = `t${AUDIO_TRACK}`;
+    const silenced = await createBareAudioTrack({ name: "Solo Silenced" });
+
+    // Soloed already in the test Set; said here so the test doesn't lean on it.
+    await call("ppal-update-track", { path: soloed, solo: true });
+    await addLoop(soloed);
+    await addLoop(silenced);
+
+    for (const path of ["mt", soloed, silenced]) {
+      await createTestDeviceAt(ctx.client!, LISTENER, path);
+    }
+
+    await expect
+      .poll(async () => await readAudio(silenced), { timeout: 10_000 })
+      .toMatch(/^Listener has measured nothing yet/m);
+    await call("ppal-playback", {
+      action: "play-arrangement",
+      startTime: "1|1",
+      loop: false,
+    });
+    await expect
+      .poll(async () => await readAudio(silenced), {
+        timeout: 15_000,
+        interval: 100,
+      })
+      .toMatch(/^bars 1-2 /m);
+    // Into bar 3, so mt's listener has filed bar 2 too.
+    await sleep(BAR_MS / 2);
+    await call("ppal-playback", { action: "stop" });
+
+    // Its listener heard the loop, but the mix didn't.
+    expect(await readAudio(silenced, { audioRange: "1-2" })).toMatch(
+      /^Not in the mix right now: another track is soloed\./,
+    );
+
+    const shares = await readAudio("mt", { audioRange: "1-2" });
+
+    expect(shares).toMatch(
+      /^Tracks behind each band \(after fader and pan\): \w+ Audio 2 100%/m,
+    );
+    expect(shares).not.toContain("Solo Silenced");
   });
 
   it("measures two Session clips and compares them", async () => {
