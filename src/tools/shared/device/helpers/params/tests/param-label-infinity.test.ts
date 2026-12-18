@@ -42,3 +42,13 @@ describe("isNegativeInfinity", () => {
     expect(parseLabel("-inf dB")).toStrictEqual({ value: -70, unit: "dB" });
   });
 });
+
+describe("parseLabel on a positive infinity", () => {
+  // No number at all: never the -70 stand-in.
+  it.each(["inf dB", "Inf dB", "+inf dB", "inf"])(
+    "reads %s as no value",
+    (text) => {
+      expect(parseLabel(text)).toStrictEqual({ value: null, unit: null });
+    },
+  );
+});

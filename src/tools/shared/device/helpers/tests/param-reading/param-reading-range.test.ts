@@ -67,6 +67,40 @@ describe("readParameter on a range ending in a word", () => {
     expect(readRelease(6).value).toBe("A");
   });
 
+  it("reads a top of inf dB as a word, not as -70", () => {
+    registerMockObject("param-1", {
+      path: paramPath,
+      type: "DeviceParameter",
+      properties: {
+        name: "Gain",
+        original_name: "Gain",
+        is_quantized: 0,
+        is_enabled: 1,
+        state: 0,
+        automation_state: 0,
+        value: 1,
+        min: 0,
+        max: 1,
+      },
+      methods: {
+        str_for_value: (v: unknown) =>
+          Number(v) >= 1 ? "inf dB" : `${(-36 + Number(v) * 42).toFixed(1)} dB`,
+      },
+    });
+
+    const result = readParameter(LiveAPI.from(paramPath));
+
+    expect(result).toStrictEqual({
+      id: "param-1",
+      name: "Gain",
+      value: "inf dB",
+      min: -36,
+      max: 6,
+      unit: "dB",
+      alsoAccepts: "inf dB",
+    });
+  });
+
   it("says nothing extra for an ordinary range", () => {
     registerMockObject("param-1", {
       path: paramPath,

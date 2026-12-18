@@ -72,7 +72,9 @@ const LABEL_PATTERNS: LabelPattern[] = [
   },
   // Signed units take a "+": models write a boost as "+3 dB".
   { regex: /^([+-]?[\d.]+)\s*db$/i, unit: "dB" },
-  { regex: /^(-?inf)\s*db$/i, unit: "dB", fixedValue: -70 },
+  // Only the minus spelling stands in as -70. "inf dB" is the other end of a
+  // range, and reading it as -70 sends a write for the top to the bottom.
+  { regex: /^(-inf)\s*db$/i, unit: "dB", fixedValue: -70 },
   { regex: /^([+-]?[\d.]+)\s*(?:%|percent)$/i, unit: "%" },
   {
     regex: /^([+-]?[\d.]+)\s*(?:°|deg|degrees?)$/i,

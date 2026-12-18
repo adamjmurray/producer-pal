@@ -80,11 +80,6 @@ describe("parseLabel optional whitespace", () => {
 });
 
 describe("parseLabel optional sign and multi-digit tokens", () => {
-  it("parses an unsigned 'inf dB' as the -inf floor", () => {
-    // The sign is optional (`-?inf`), so a bare "inf dB" still maps to -70.
-    expect(parseLabel("inf dB")).toStrictEqual({ value: -70, unit: "dB" });
-  });
-
   it.each([
     ["+3 dB", 3, "dB"],
     ["+25 %", 25, "%"],

@@ -268,3 +268,31 @@ describe("updateDevice - writing -inf to a native param", () => {
     expect(param.set).not.toHaveBeenCalled();
   });
 });
+
+describe("updateDevice - writing a positive inf to a native param", () => {
+  // Never the -inf stand-in: a write for the top must not land on the bottom.
+  it.each(["inf dB", "Inf dB", "+inf dB", "inf"])(
+    "refuses %s when the param has no inf end",
+    (value) => {
+      const param = registerGain(-35, true);
+
+      expect(() =>
+        updateDevice({ id: "dev1", params: [{ name: "Gain", value }] }),
+      ).toThrow(`could not interpret "${value}" as a value`);
+      expect(param.set).not.toHaveBeenCalled();
+    },
+  );
+
+  // The top reads "inf dB", a word the numbers stop short of, so it is reached
+  // by its label or its leading word, as any such end is.
+  it.each(["inf dB", "Inf dB", "inf"])(
+    "lands %s on a top that reads inf dB",
+    (value) => {
+      const param = registerLabels((raw) =>
+        raw >= 0.95 ? "inf dB" : `${(-36 + raw * 42).toFixed(1)} dB`,
+      );
+
+      expect(write(param, value).raw).toBe(1);
+    },
+  );
+});
