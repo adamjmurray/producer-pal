@@ -17,9 +17,10 @@ standard setup. It adds:
   Arrangement clips can be written, not read back. Writing it needs Live 12.4 or
   later. See [Clip Automation](/guide/automation).
 - **Undo and redo**: each request is one undo step in Live, so Cmd+Z / Ctrl+Z
-  reverts just that request. The AI can also undo and redo with the
-  [Manage](/features/tools#ppal-manage) tool. Live's history includes your own
-  edits, so an undo can revert something you did.
+  reverts just that request
+  ([a few take two](/support/known-issues#undo-redo-behavior)). The AI can also
+  undo and redo with the [Manage](/features/tools#ppal-manage) tool. Live's
+  history includes your own edits, so an undo can revert something you did.
 - **Plug-ins and Max for Live devices**: load VST/AU plug-ins and Max for Live
   devices by name, like "add Pro-Q 4 to the bass track". The AI finds them with
   the [Library](/features/tools#ppal-library) tool. Without the script,

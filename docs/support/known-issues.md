@@ -18,12 +18,20 @@ The AI can undo and redo for you too (the [Manage](/features/tools#ppal-manage)
 tool). That uses Live's own history, which also holds your edits in Live, so an
 undo can revert something you did.
 
-Without it, Live groups all Live API changes into a single undo step until you
-interact with Live's UI (clicking, typing, etc.). So if you make multiple
-requests to Producer Pal without clicking in Live between them, Cmd+Z / Ctrl+Z
-may undo everything at once. On the other hand, heavier operations can get split
-across multiple undo steps, so you might need to press undo several times. This
-comes from Live's own undo model as exposed through the Live API.
+A few requests are two undo steps, because Live won't merge the changes:
+
+- Converting a track or drum pad (to a Drum Rack, to its own track, or a Simpler
+  sliced to a Drum Rack) in a request that also changes something else, like a
+  name. That's two steps for each thing converted.
+- Changing a parameter of a [hosted plug-in](/guide/plugins) that has one of the
+  wrapper's automation slots.
+
+Without the remote script, Live groups all Live API changes into a single undo
+step until you interact with Live's UI (clicking, typing, etc.). So if you make
+multiple requests to Producer Pal without clicking in Live between them, Cmd+Z /
+Ctrl+Z may undo everything at once. On the other hand, heavier operations can
+get split across multiple undo steps, so you might need to press undo several
+times. This comes from Live's own undo model as exposed through the Live API.
 
 **Workaround:** Install the remote script. Without it, save your Live Set before
 big changes, and click somewhere in Live's UI between requests if you want
