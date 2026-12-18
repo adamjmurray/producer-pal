@@ -142,9 +142,11 @@ restarting nothing. How: `dev/live-api/launch-quantization.md`.
   first clip only.
 - **Success says when**: `sync: "starts in 2.2s, when t7/s1 loops"`, the time to
   the one loop start as of the first fire.
-- **A synced launch restarts the transport for two or more clips only when it
-  was stopped before the call**, as `play-session-clips` always does. It never
-  restarts a transport that was playing.
+- **`play-session-clips-synced` restarts the transport for two or more clips
+  only when it was stopped before the call**, as `play-session-clips` always
+  does. It never restarts a transport that was playing. `ppal-create-clip` never
+  restarts it: its new clips start together from a stopped transport as they are
+  (probed on Live 12.4.17).
 - **The clip's `launch_quantization` is back as it was** when the call ends,
   even when the fire threw.
 - **A synced launch that fired a clip in sync is a write call that changed the
