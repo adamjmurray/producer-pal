@@ -13,12 +13,31 @@ import { type WrappedCallLiveApi } from "../connect-append.ts";
 // doesn't read, and Codex keeps about 10,000 tokens of a tool result. Those
 // calls get the connect result in parts that each fit, one call per part.
 
+/** How much of the connect result one part carries for a client. */
+export interface PartLimits {
+  /** The most characters of Skills and context in a part. */
+  skills: number;
+  /**
+   * The most bytes a part's result holds as JSON (`totalSize`): the client's
+   * cut less room for the part's own header and next-step line.
+   */
+  fit: number;
+}
+
 /**
- * The most text one part carries for Vibe. Vibe counts the whole tool output, JSON
- * escaping included, so this leaves room for that and for the last part's
- * overview and next step.
+ * Vibe moves a tool output over 16,000 characters to a file; `fit` is 1,000
+ * bytes under that.
  */
-export const PART_MAX_CHARS = 12_000;
+export const VIBE_PART_LIMITS: PartLimits = { skills: 12_000, fit: 15_000 };
+
+/** Ends a part that stops partway through a block, in practice the overview. */
+export const CONTINUES = "The text above continues in the next part.";
+
+/** JSON around a result's blocks: `{"content":[]}`. */
+const RESULT_JSON = 14;
+
+/** JSON around one block: `{"type":"text","text":""},`. */
+const BLOCK_JSON = 26;
 
 /** MCP client names (`clientInfo.name`) that get the result in parts. */
 const PAGED_CLIENT_NAMES = new Set(["mistral-vibe"]);
@@ -48,18 +67,19 @@ export function isPagedConnectClient(
 /**
  * Wrap a callLiveApi so a ppal-connect result too long for the client comes in
  * parts: the Skills and context first, one part per call (`page`), and the
- * Live Set overview and next step with the last one. Holding the overview back
- * is what makes the model keep calling: with it in part 1, Vibe's model
- * reports the connection and stops. Compose it OUTERMOST.
+ * Live Set overview and next step last, in a part of their own if they don't
+ * fit with the end of the Skills. Holding the overview back is what makes the
+ * model keep calling: with it in part 1, Vibe's model reports the connection
+ * and stops. Compose it OUTERMOST.
  *
  * @param inner - The underlying callLiveApi to wrap
- * @param getPartMax - The most characters a part may hold for this caller, or
- *   undefined for a caller that gets the result whole
+ * @param getLimits - How much a part carries for this caller, or undefined for
+ *   a caller that gets the result whole
  * @returns A callLiveApi that serves a long ppal-connect result in parts
  */
 export function withPagedConnect(
   inner: CallLiveApiFunction,
-  getPartMax: () => number | undefined,
+  getLimits: () => PartLimits | undefined,
 ): WrappedCallLiveApi {
   return async (tool, args, overrides) => {
     const { page, ...rest } = args as { page?: number };
@@ -70,10 +90,10 @@ export function withPagedConnect(
       connect ? rest : args,
       overrides,
     )) as McpResponse;
-    const partMax = connect ? getPartMax() : undefined;
+    const limits = connect ? getLimits() : undefined;
 
-    if (partMax != null && !result.isError) {
-      result.content = connectPart(result.content, page ?? 1, partMax);
+    if (limits != null && !result.isError) {
+      result.content = connectPart(result.content, page ?? 1, limits);
     }
 
     return result;
@@ -85,13 +105,13 @@ export function withPagedConnect(
  *
  * @param content - The whole result's blocks
  * @param page - The part asked for, from 1; past the end gives the last
- * @param partMax - The most characters a part may hold
+ * @param limits - How much a part carries
  * @returns That part's blocks, or the whole result when it fits in one
  */
 function connectPart(
   content: McpResponse["content"],
   page: number,
-  partMax: number,
+  limits: PartLimits,
 ): McpResponse["content"] {
   const skillsIndex = content.findIndex((c) =>
     c.text.startsWith(SKILLS_HEADER),
@@ -102,102 +122,215 @@ function connectPart(
   }
 
   // Everything before the Skills (the overview) and the last block (the next
-  // step) wait for the last part.
-  const overview = content.slice(0, skillsIndex);
-  const nextStep = content.slice(-1);
+  // step) come after the Skills, in the last parts.
   const body = content
     .slice(skillsIndex, -1)
     .map((c) => c.text)
     .join("\n\n");
-  const parts = splitIntoParts(body, partMax);
+  const tail = [...content.slice(0, skillsIndex), ...content.slice(-1)];
+  const parts = packTail(
+    splitIntoParts(body, limits.skills, limits.fit - totalSize([""])).map(
+      (text) => [text],
+    ),
+    tail.map((c) => c.text),
+    limits.fit,
+  );
 
-  if (parts.length < 2) {
+  if (totalSize(content.map((c) => c.text)) <= limits.fit || parts.length < 2) {
     return content;
   }
 
+  // The count is worked out again on every call, so it can change if the Set,
+  // the version lines or the remote script do between calls. Each part still
+  // says which page comes next.
   const count = parts.length;
   const index = Math.min(Math.max(Math.trunc(page), 1), count);
-  const text = `(Connecting: part ${index} of ${count})\n\n${parts[index - 1]}`;
+  const texts = parts
+    .slice(index - 1, index)
+    .flat()
+    .map((text, i) =>
+      i === 0 ? `(Connecting: part ${index} of ${count})\n\n${text}` : text,
+    );
 
-  if (index === count) {
-    return [{ type: "text", text }, ...overview, ...nextStep];
+  if (index < count) {
+    texts.push(
+      `Connecting: part ${index} of ${count} loaded. Connecting is not finished yet. ` +
+        `Next: call ppal-connect with {"page": ${index + 1}}, in a call of its own.`,
+    );
   }
 
-  return [
-    { type: "text", text },
-    {
-      type: "text",
-      text:
-        `Connecting: part ${index} of ${count} loaded. Connecting is not finished yet. ` +
-        `Next: call ppal-connect with {"page": ${index + 1}}, in a call of its own.`,
-    },
-  ];
+  return texts.map((text) => ({ type: "text", text }));
 }
 
 /**
- * Split text into parts no longer than `max`, breaking before a markdown
- * heading where one fits, else between paragraphs, else between lines.
+ * Add the tail blocks after the Skills parts, in order, each joining the last
+ * part while it fits. A block too big for a part of its own is split between
+ * entries, nothing dropped, and each part it stops partway through says so.
  *
- * @param text - The text to split
- * @param max - The most characters a part may hold
- * @returns The parts, in order
+ * @param parts - The Skills parts' block texts
+ * @param tail - The blocks that come after them, the next step last
+ * @param fit - The most bytes a part's result holds as JSON
+ * @returns Each part's block texts
  */
-export function splitIntoParts(text: string, max: number): string[] {
-  const parts: string[] = [];
-  let current = "";
+function packTail(parts: string[][], tail: string[], fit: number): string[][] {
+  for (const block of tail) {
+    // A piece and CONTINUES fill a part, so the next piece never joins it.
+    const pieces =
+      totalSize([block]) <= fit
+        ? [block]
+        : splitBlock(block, fit - totalSize(["", CONTINUES]));
 
-  for (const piece of piecesWithin(text, max, [
-    /\n(?=#{1,3} )/,
-    /\n\n/,
-    /\n/,
-  ])) {
-    if (current !== "" && current.length + piece.length > max) {
-      parts.push(current.trimEnd());
-      current = "";
+    for (const [i, piece] of pieces.entries()) {
+      const texts = i < pieces.length - 1 ? [piece, CONTINUES] : [piece];
+      const last = parts.at(-1);
+
+      if (last != null && totalSize([...last, ...texts]) <= fit) {
+        last.push(...texts);
+      } else {
+        parts.push(texts);
+      }
     }
-
-    current += piece;
-  }
-
-  if (current.trim() !== "") {
-    parts.push(current.trimEnd());
   }
 
   return parts;
 }
 
+/** A measure and the most of it a piece may hold. */
+interface SizeCap {
+  size: (text: string) => number;
+  max: number;
+}
+
+/**
+ * Split text into parts no longer than `max` characters (and `maxBytes`, as
+ * `clientSize` counts them), breaking before a markdown heading where one
+ * fits, else between paragraphs, else between lines.
+ *
+ * @param text - The text to split
+ * @param max - The most characters a part may hold
+ * @param maxBytes - The most bytes a part may hold
+ * @returns The parts, in order
+ */
+export function splitIntoParts(
+  text: string,
+  max: number,
+  maxBytes = Infinity,
+): string[] {
+  const caps = [
+    { size: (piece: string) => piece.length, max },
+    { size: clientSize, max: maxBytes },
+  ];
+  const pieces = piecesWithin(text, caps, [/\n(?=#{1,3} )/, /\n\n/, /\n/]);
+
+  return groupPieces(pieces, caps)
+    .map((part) => part.trimEnd())
+    .filter((part) => part !== "");
+}
+
+/**
+ * Split a block too big for one part, keeping every character, breaking
+ * between lines, then after a list entry, then after a comma.
+ *
+ * @param text - The block's text
+ * @param maxBytes - The most bytes a piece may hold, as `clientSize` counts them
+ * @returns The pieces, which join back into the text
+ */
+export function splitBlock(text: string, maxBytes: number): string[] {
+  const caps = [{ size: clientSize, max: maxBytes }];
+
+  return groupPieces(
+    piecesWithin(text, caps, [/\n\n/, /\n/, /\},/, /,/]),
+    caps,
+  );
+}
+
+/**
+ * The size a client counts for text in a tool result: JSON-escaped, in UTF-8
+ * bytes (a client that counts characters counts no more).
+ *
+ * @param text - The text
+ * @returns Its size
+ */
+export function clientSize(text: string): number {
+  return Buffer.byteLength(JSON.stringify(text)) - 2;
+}
+
+/**
+ * @param texts - A result's block texts
+ * @returns The result's size as JSON, in bytes
+ */
+function totalSize(texts: string[]): number {
+  return texts.reduce(
+    (sum, text) => sum + clientSize(text) + BLOCK_JSON,
+    RESULT_JSON,
+  );
+}
+
+/**
+ * Join pieces in order into groups within every cap.
+ *
+ * @param pieces - The pieces, each within the caps
+ * @param caps - What a group may hold
+ * @returns The groups, none empty
+ */
+function groupPieces(pieces: string[], caps: SizeCap[]): string[] {
+  const groups: string[] = [];
+  const tally = caps.map((cap) => ({ cap, used: 0 }));
+  let current = "";
+
+  for (const piece of pieces) {
+    const fits = tally.every((t) => t.used + t.cap.size(piece) <= t.cap.max);
+
+    if (current !== "" && !fits) {
+      groups.push(current);
+      current = "";
+
+      for (const t of tally) {
+        t.used = 0;
+      }
+    }
+
+    current += piece;
+
+    for (const t of tally) {
+      t.used += t.cap.size(piece);
+    }
+  }
+
+  if (current !== "") {
+    groups.push(current);
+  }
+
+  return groups;
+}
+
 /**
  * Cut text into pieces that each fit, keeping every character, trying each
- * separator in turn on a piece that is still too long.
+ * separator in turn on a piece that is still too big.
  *
  * @param text - The text to cut
- * @param max - The most characters a piece may hold
+ * @param caps - What a piece may hold
  * @param separators - Where to cut, most preferred first
  * @returns The pieces, which join back into the text
  */
 function piecesWithin(
   text: string,
-  max: number,
+  caps: SizeCap[],
   separators: RegExp[],
 ): string[] {
   const [separator, ...finer] = separators;
 
-  if (text.length <= max) {
+  if (caps.every((cap) => cap.size(text) <= cap.max)) {
     return [text];
   }
 
+  // By code point, so a cut never splits a surrogate pair.
   if (separator == null) {
-    const pieces: string[] = [];
-
-    for (let i = 0; i < text.length; i += max) {
-      pieces.push(text.slice(i, i + max));
-    }
-
-    return pieces;
+    return groupPieces(Array.from(text), caps);
   }
 
   // The lookbehind split keeps each separator on the end of its piece.
   const keep = new RegExp(`(?<=${separator.source})`);
 
-  return text.split(keep).flatMap((piece) => piecesWithin(piece, max, finer));
+  return text.split(keep).flatMap((piece) => piecesWithin(piece, caps, finer));
 }

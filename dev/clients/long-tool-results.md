@@ -65,10 +65,10 @@ Mistral Le Chat, Claude web.
 - **Parts for Vibe and Codex.** Vibe's model ignores an instruction to read the
   saved file, and a "next page" cue too once it has the Live Set overview: it
   reports the connection and stops. So a call from Vibe gets the Skills first,
-  in parts that fit, and the overview only with the last one. The page number is
-  a param the schema doesn't publish, so no other client pays for it. See
-  `client-cuts/paged-connect.ts` and the connect spec. Codex gets the same, in
-  larger parts, on any call it tags as its own.
+  in parts that fit, and the overview only after them, split across parts too if
+  it's that long. The page number is a param the schema doesn't publish, so no
+  other client pays for it. See `client-cuts/paged-connect.ts` and the connect
+  spec. Codex gets the same, in larger parts, on any call it tags as its own.
 
 A client we can't tell apart from the others gets no fix this way. The device
 sees a User-Agent on a direct connection, and through a portal the MCP client

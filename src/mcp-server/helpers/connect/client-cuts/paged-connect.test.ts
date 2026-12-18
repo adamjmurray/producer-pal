@@ -7,12 +7,19 @@ import { describe, expect, it, vi } from "vitest";
 import { type McpResponse } from "#src/mcp-server/max-api-adapter.ts";
 import { fakeInnerCall } from "#src/mcp-server/tests/config-dir-test-helpers.ts";
 import { SKILLS_HEADER } from "#src/skills/drivers.ts";
+import { CODEX_PART_LIMITS } from "./codex-call.ts";
 import {
-  PART_MAX_CHARS,
+  CONTINUES,
+  type PartLimits,
+  VIBE_PART_LIMITS,
+  clientSize,
   isPagedConnectClient,
+  splitBlock,
   splitIntoParts,
   withPagedConnect,
 } from "./paged-connect.ts";
+
+const SKILLS_MAX = VIBE_PART_LIMITS.skills;
 
 const OVERVIEW = "{connected:true}";
 const NEXT_STEP = "Report the connection status.";
@@ -20,9 +27,10 @@ const NEXT_STEP = "Report the connection status.";
 /**
  * A connect-shaped result: overview, Skills made of sections, context, next step.
  * @param sections - How many 5,000-character Skills sections
+ * @param overview - The overview block
  * @returns A fresh McpResponse
  */
-function connectResult(sections: number): McpResponse {
+function connectResult(sections: number, overview = OVERVIEW): McpResponse {
   const skills = Array.from(
     { length: sections },
     (_, i) => `## Section ${i + 1}\n\n${"x".repeat(5000)}`,
@@ -30,7 +38,7 @@ function connectResult(sections: number): McpResponse {
 
   return {
     content: [
-      { type: "text", text: OVERVIEW },
+      { type: "text", text: overview },
       { type: "text", text: `${SKILLS_HEADER}\n\n${skills}` },
       { type: "text", text: "# Project Context\n\nnotes" },
       { type: "text", text: NEXT_STEP },
@@ -52,11 +60,44 @@ async function run(
   { tool = "ppal-connect", paged = true, args = {} as object } = {},
 ): Promise<string[]> {
   const result = await withPagedConnect(fakeInnerCall(response), () =>
-    paged ? PART_MAX_CHARS : undefined,
+    paged ? VIBE_PART_LIMITS : undefined,
   )(tool, args);
 
   return result.content.map((c) => c.text);
 }
+
+/**
+ * The JSON size of every part of a result, as served one call at a time.
+ * @param content - The whole result's blocks
+ * @param limits - How much a part carries
+ * @returns Each part's `JSON.stringify(result)` size, in UTF-8 bytes
+ */
+async function partBytes(
+  content: McpResponse["content"],
+  limits: PartLimits,
+): Promise<number[]> {
+  const sizes: number[] = [];
+  let count = 1;
+
+  for (let page = 1; page <= count; page++) {
+    const result = await withPagedConnect(
+      fakeInnerCall({ content: structuredClone(content) }),
+      () => limits,
+    )("ppal-connect", { page });
+
+    count = Number(
+      /part \d+ of (\d+)/.exec(result.content[0]?.text ?? "")?.[1],
+    );
+    sizes.push(Buffer.byteLength(JSON.stringify(result)));
+  }
+
+  return sizes;
+}
+
+const CLIENT_CUTS = [
+  { client: "Vibe", limits: VIBE_PART_LIMITS, cut: 16_000 },
+  { client: "Codex", limits: CODEX_PART_LIMITS, cut: 40_000 },
+];
 
 describe("isPagedConnectClient", () => {
   it("knows Mistral Vibe by its User-Agent", () => {
@@ -111,13 +152,109 @@ describe("withPagedConnect", () => {
     for (const page of [1, 2, 3]) {
       const [part] = await run(connectResult(6), { args: { page } });
 
-      expect(part?.length).toBeLessThanOrEqual(PART_MAX_CHARS + 40);
+      expect(part?.length).toBeLessThanOrEqual(SKILLS_MAX + 40);
       sections.push(...(part?.match(/## Section \d+/g) ?? []));
     }
 
     expect(sections).toHaveLength(6);
     expect(whole.content[1]?.text).toContain(sections[5]);
   });
+
+  it("gives the overview and next step a part of their own when they don't fit with the end of the Skills", async () => {
+    const overview = `{tracks:[${'{path:"t0",name:"Bass"},'.repeat(300)}]}`;
+    const before = await run(connectResult(6, overview), { args: { page: 3 } });
+    const last = await run(connectResult(6, overview), { args: { page: 99 } });
+
+    expect(before[0]).toContain("(Connecting: part 3 of 4)");
+    expect(before.at(-1)).toContain('call ppal-connect with {"page": 4}');
+    expect(before.join("")).not.toContain("{tracks:");
+    expect(last).toStrictEqual([
+      `(Connecting: part 4 of 4)\n\n${overview}`,
+      NEXT_STEP,
+    ]);
+  });
+
+  it("splits an overview too long for one part between entries, saying it continues", async () => {
+    const overview = `{tracks:[${Array.from(
+      { length: 600 },
+      (_, i) => `{path:"t${i}",name:"Track ${i}"}`,
+    ).join(",")}]}`;
+    const parts: string[][] = [];
+
+    for (let page = 1; page <= 3; page++) {
+      parts.push(await run(connectResult(1, overview), { args: { page } }));
+    }
+
+    const texts = parts
+      .flat()
+      .map((t) => t.replace(/^\(Connecting: part \d+ of 3\)\n\n/, ""));
+
+    for (const part of parts) {
+      expect(clientSize(part.join(""))).toBeLessThanOrEqual(
+        VIBE_PART_LIMITS.fit + 200,
+      );
+    }
+
+    expect(parts[1]?.[0]).toMatch(/^\(Connecting: part 2 of 3\)\n\n\{tracks:/);
+    expect(parts[1]?.at(-2)).toBe(CONTINUES);
+    expect(
+      texts
+        .filter((t) => !t.startsWith("Connecting:") && t !== CONTINUES)
+        .join(""),
+    ).toContain(overview);
+    expect(texts.at(-1)).toBe(NEXT_STEP);
+  });
+
+  it("returns a result under the client's cut whole, though its Skills run past a part", async () => {
+    const skills = Array.from(
+      { length: 3 },
+      (_, i) => `## Section ${i + 1}\n\n${"x".repeat(4300)}`,
+    ).join("\n\n");
+    const response: McpResponse = {
+      content: [
+        { type: "text", text: OVERVIEW },
+        { type: "text", text: `${SKILLS_HEADER}\n\n${skills}` },
+        { type: "text", text: NEXT_STEP },
+      ],
+    };
+
+    expect(skills.length).toBeGreaterThan(SKILLS_MAX);
+    expect(await run(response)).toStrictEqual(
+      response.content.map((c) => c.text),
+    );
+  });
+
+  it.each(CLIENT_CUTS)(
+    "keeps every $client part under its cut with many small blocks",
+    async ({ limits, cut }) => {
+      const warnings = Array.from({ length: 200 }, (_, i) => ({
+        type: "text" as const,
+        text: `WARNING: ${i} ${"w".repeat(220)}`,
+      }));
+      const { content } = connectResult(12);
+      const sizes = await partBytes([...warnings, ...content], limits);
+
+      expect(sizes.length).toBeGreaterThan(1);
+      expect(Math.max(...sizes)).toBeLessThanOrEqual(cut);
+    },
+  );
+
+  it.each(CLIENT_CUTS)(
+    "keeps every $client part under its cut with an escape-heavy context",
+    async ({ limits, cut }) => {
+      const { content } = connectResult(2);
+
+      content.splice(-1, 0, {
+        type: "text",
+        text: '"'.repeat(limits.skills),
+      });
+
+      const sizes = await partBytes(content, limits);
+
+      expect(sizes.length).toBeGreaterThan(1);
+      expect(Math.max(...sizes)).toBeLessThanOrEqual(cut);
+    },
+  );
 
   it("returns a result that fits in one part whole", async () => {
     expect(await run(connectResult(1))).toHaveLength(4);
@@ -138,11 +275,11 @@ describe("withPagedConnect", () => {
     const response = connectResult(6);
     const small = await withPagedConnect(
       fakeInnerCall(response),
-      () => PART_MAX_CHARS,
+      () => VIBE_PART_LIMITS,
     )("ppal-connect", {});
     const large = await withPagedConnect(
       fakeInnerCall(connectResult(6)),
-      () => PART_MAX_CHARS * 2,
+      () => ({ skills: SKILLS_MAX * 2, fit: 30_000 }),
     )("ppal-connect", {});
     const count = (text: string | undefined): number =>
       Number(/part 1 of (\d+)/.exec(text ?? "")?.[1]);
@@ -151,14 +288,14 @@ describe("withPagedConnect", () => {
       count(small.content[0]?.text),
     );
     expect(large.content[0]?.text.length).toBeLessThanOrEqual(
-      PART_MAX_CHARS * 2 + 40,
+      SKILLS_MAX * 2 + 40,
     );
   });
 
   it("keeps page away from the inner call", async () => {
     const inner = vi.fn(fakeInnerCall(connectResult(6)));
 
-    await withPagedConnect(inner, () => PART_MAX_CHARS)("ppal-connect", {
+    await withPagedConnect(inner, () => VIBE_PART_LIMITS)("ppal-connect", {
       page: 2,
     });
 
@@ -188,9 +325,42 @@ describe("splitIntoParts", () => {
     ]);
   });
 
+  it("gives no parts for empty text", () => {
+    expect(splitIntoParts("", 60)).toStrictEqual([]);
+  });
+
   it("drops a last part that is only whitespace", () => {
     expect(splitIntoParts(`${"a".repeat(60)}\n`, 60)).toStrictEqual([
       "a".repeat(60),
     ]);
+  });
+});
+
+describe("splitBlock", () => {
+  it("counts JSON escaping and UTF-8 bytes, never cutting inside a character", () => {
+    expect(splitBlock('"'.repeat(50), 60)).toStrictEqual([
+      '"'.repeat(30),
+      '"'.repeat(20),
+    ]);
+    expect(splitBlock("😀".repeat(20), 30)).toStrictEqual([
+      "😀".repeat(7),
+      "😀".repeat(7),
+      "😀".repeat(6),
+    ]);
+  });
+
+  it("breaks after an entry, then after a comma, in a line too long", () => {
+    expect(splitBlock(`{a:1},{b:2,c:${"3".repeat(10)}}`, 10)).toStrictEqual([
+      "{a:1},",
+      "{b:2,",
+      `c:${"3".repeat(8)}`,
+      "33}",
+    ]);
+  });
+
+  it("keeps every character, spaces at a cut included", () => {
+    const text = `{name:"${"x ".repeat(3000)}"}`;
+
+    expect(splitBlock(text, 1000).join("")).toBe(text);
   });
 });

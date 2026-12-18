@@ -19,9 +19,10 @@ import { isNewUser } from "./new-user.ts";
 import { withNextStep } from "./next-step-inject.ts";
 import { withPluginHostNotice } from "./plugin-host-notice-inject.ts";
 import { withPortalVersion } from "./portal-version-inject.ts";
-import { CODEX_PART_MAX_CHARS } from "./client-cuts/codex-call.ts";
+import { CODEX_PART_LIMITS } from "./client-cuts/codex-call.ts";
 import {
-  PART_MAX_CHARS,
+  type PartLimits,
+  VIBE_PART_LIMITS,
   withPagedConnect,
 } from "./client-cuts/paged-connect.ts";
 import { withReadAllNotice } from "./client-cuts/read-all-notice.ts";
@@ -133,8 +134,8 @@ export function enrichConnect(
   );
   // No read-all notice for a caller served in parts: each part fits.
   const full = withPagedConnect(
-    withReadAllNotice(appended, () => partMaxChars(getConfig()) != null),
-    () => partMaxChars(getConfig()),
+    withReadAllNotice(appended, () => partLimits(getConfig()) != null),
+    () => partLimits(getConfig()),
   );
   const versionCheck = withUpToDate(
     portalVersioned,
@@ -161,12 +162,12 @@ function isVersionCheck(args: object): boolean {
  * The part size for a caller that gets the connect result in parts.
  *
  * @param config - Current device settings
- * @returns The most characters per part, or undefined for a whole result
+ * @returns How much a part carries, or undefined for a whole result
  */
-function partMaxChars(config: ConnectEnrichmentConfig): number | undefined {
+function partLimits(config: ConnectEnrichmentConfig): PartLimits | undefined {
   if (config.codexCall === true) {
-    return CODEX_PART_MAX_CHARS;
+    return CODEX_PART_LIMITS;
   }
 
-  return config.pagedConnect === true ? PART_MAX_CHARS : undefined;
+  return config.pagedConnect === true ? VIBE_PART_LIMITS : undefined;
 }

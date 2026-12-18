@@ -3,6 +3,8 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { type PartLimits } from "./paged-connect.ts";
+
 /**
  * Whether a POST /mcp body is a tool call from Codex, which cuts a tool result
  * to about 10,000 tokens and so most of the Skills out of the connect result.
@@ -26,8 +28,8 @@ export function isCodexCall(body: unknown): boolean {
 }
 
 /**
- * The most text one part of the connect result carries for a Codex call (see
- * paged-connect.ts). The Skills run about 4 characters a token, so this
- * stays well under the cut with the cell's own wrapping added.
+ * How much of the connect result one part carries for a Codex call (see
+ * paged-connect.ts). Codex counts UTF-8 bytes at 4 a token, so its
+ * 10,000-token cut is 40,000 bytes; the rest is room for the cell's wrapping.
  */
-export const CODEX_PART_MAX_CHARS = 24_000;
+export const CODEX_PART_LIMITS: PartLimits = { skills: 24_000, fit: 38_000 };

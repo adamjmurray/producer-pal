@@ -85,20 +85,29 @@ Two clients cut a long result and can't be told to read the rest:
   can raise that for a direct call, but not in the ChatGPT app, which runs every
   tool from a cell.
 
-So a call from either gets the result in parts, one call each: at most 12,000
-characters for Vibe and 24,000 for Codex.
+A call from either whose result is over 15,000 bytes (Vibe) or 38,000 (Codex)
+gets it in parts, one call each; a smaller one comes whole. Bytes here are the
+result's JSON in UTF-8, as a client might count them; each limit is a little
+under the client's cut, leaving room for a part's own header and next-step line.
+Every part's blocks stay within that limit, and a part holds at most 12,000
+characters of Skills and context for Vibe, 24,000 for Codex.
 
-- Every part but the last holds the next stretch of the Skills and context
-  blocks, headed `(Connecting: part N of M)`, and ends
+- Each part holds the next stretch of the result, headed
+  `(Connecting: part N of M)`. Every part but the last ends
   `Connecting: part N of M loaded. Connecting is not finished yet. Next: call ppal-connect with {"page": N+1}, in a call of its own.`
-- The last part ends with the blocks that come before the Skills (the overview,
-  the version lines) and the next step.
+- The blocks that come before the Skills (the overview, the version lines) and
+  the next step come last: with the end of the Skills where they fit, else in a
+  part of their own. A block over the byte limit (in practice the overview) is
+  split between its entries, nothing left out, and a part that stops partway
+  through it says `The text above continues in the next part.`
 
-The overview waits for the last part on purpose: with it in part 1, the model
-reports the connection and stops. Parts break before a heading where one fits.
-`page` is accepted from any caller but never published in the schema; a page
-past the end gives the last part. A result that fits in one part comes whole. A
-version check is never served in parts.
+The overview waits until after the Skills on purpose: with it in part 1, the
+model reports the connection and stops. Parts break before a heading where one
+fits. `page` is accepted from any caller but never published in the schema; a
+page past the end gives the last part. Each call works the parts out afresh, so
+if the Set, the version lines or the remote script (which shapes the Skills)
+change between calls, the part count can change; every part still names the next
+page. A version check is never served in parts.
 
 Vibe is known by its User-Agent (`MistralAI-Vibe…`) on a direct connection, and
 through a portal by the MCP client name (`mistral-vibe`) the portal forwards in
