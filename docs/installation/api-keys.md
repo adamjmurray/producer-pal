@@ -57,7 +57,7 @@ AI models made in France.
 1. [Get a Mistral API key](https://console.mistral.ai/home?workspace_dialog=apiKeys)
 2. Settings to use in step 3:
    - Provider: **Mistral**
-   - Model: e.g., `mistral-large-4`
+   - Model: e.g., `mistral-5-flash`
 
 ### Other Services {#custom-providers}
 
