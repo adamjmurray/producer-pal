@@ -151,9 +151,12 @@ Probed on Live 12.4.16 through the tools, for all three device conversions:
 - A tool call that only converts is one undo step. Undo takes back the new track
   (or puts the Simpler back) and brings back a source track Live removed; redo
   converts again.
-- A call that also changes something else is two steps: the other changes, then
-  the conversion. Renaming and converting a track in one call needed two undos,
-  and so did setting slice settings and converting a Simpler.
+- A call that also changes something else is two steps for each converted
+  target: its other changes and its conversion, in the order the tool makes
+  them. Renaming and converting a track in one call needed two undos, and so did
+  setting slice settings and converting a Simpler, and copying a pad to a named
+  new track. Renaming and converting two tracks in one call needed four (probed
+  on Live 12.4.17).
 - Why: a conversion only shares a step with changes that no `begin_undo_step` or
   `end_undo_step` has touched. Any begin or end before or after it puts it in a
   step of its own, and writes made through Max behave as if each is wrapped in
@@ -164,7 +167,8 @@ Probed on Live 12.4.16 through the tools, for all three device conversions:
   the remote script too.
 - A track conversion that makes Live remove the source (it had no clips) gets
   one more write after it: `update-track` writes the call's values again on the
-  new track. How Live groups that write with the conversion isn't probed.
+  new track. Live puts that write in the conversion's step: such a call is still
+  two steps (probed on Live 12.4.17).
 - Undo doesn't restore which track was selected or armed.
 
 Live 12.3 (the minimum) may lack `Live.Conversions` or some of its functions;

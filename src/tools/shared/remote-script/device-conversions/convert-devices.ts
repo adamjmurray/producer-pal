@@ -47,7 +47,7 @@ export function convertTrackToDrumRack(
 }
 
 /**
- * Copy a drum pad's chain onto a new MIDI track, right after the rack's track.
+ * Copy a drum pad's chain onto a new MIDI track, after the last track.
  * Never throws. The pad keeps its chain.
  * @param request - The Drum Rack's Live path and the pad's note
  * @param deadline - The request deadline from ToolContext, if any

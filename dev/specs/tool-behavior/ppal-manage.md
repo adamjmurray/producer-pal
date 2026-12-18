@@ -282,7 +282,11 @@ Step Live's own history, through the remote script's `/undo/undo` and
 Pal's, so an undo can revert something the user did; the tool description says
 so. One step is one write call that changed something, parallel calls included,
 since each is closed as its own undo step. A call that changed nothing (every
-target skipped, refused up front, or not run) makes no step.
+target skipped, refused up front, or not run) makes no step. A call that
+converts devices (`ppal-update-track` `convert`, `ppal-duplicate` of a pad to
+`t+`, `ppal-update-device` `sliceToDrumRack`) and changes anything else is two
+steps for each converted target: Live won't merge a conversion with other
+changes (see [Undo](../../live-api/conversions.md#undo)).
 
 - **`steps`:** how many steps, a whole number from 1 to 50, default 1. Above 50
   (or below 1, or not whole) is refused, never cut down: the caller would think

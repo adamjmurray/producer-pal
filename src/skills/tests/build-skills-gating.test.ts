@@ -592,6 +592,12 @@ describe("buildSkills - undo and redo gating", () => {
     );
   });
 
+  it("counts a call that converted devices and changed more as two steps", () => {
+    expect(buildSkills({ tools: [...TOOL_NAMES] })).toContain(
+      "(a track to a Drum Rack, a pad to `t+`, `sliceToDrumRack`) and changed anything else is two per converted target",
+    );
+  });
+
   it("sends the user to install-producer-pal for the remote script, not the retired name", () => {
     const skills = buildSkills({ tools: [...TOOL_NAMES] });
 
