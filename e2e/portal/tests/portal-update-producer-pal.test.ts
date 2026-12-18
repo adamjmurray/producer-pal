@@ -18,7 +18,12 @@ import {
   stopAfterEach,
   tempFolders,
 } from "../portal-test-helpers";
-import { createStubDevice, MANAGE_TOOL_REPLY } from "../stub-device";
+import {
+  createStubDevice,
+  DEVICE_TOOL,
+  DEVICE_TOOL_REPLY,
+  MANAGE_TOOL_REPLY,
+} from "../stub-device";
 import {
   createStubRemoteScript,
   type RouteHandler,
@@ -55,6 +60,8 @@ const UPDATE = { action: "update-producer-pal" };
  * @param options.portalArgs - Flags for the portal
  * @param options.deviceSmallModelMode - What the device's GET /config reports
  * @param options.initializeSmallModelMode - What its initialize result reports
+ * @param options.initializeDelayMs - How long the device takes to answer
+ *   initialize
  * @returns The pieces a test looks at
  */
 async function setup(
@@ -67,6 +74,7 @@ async function setup(
     deviceSmallModelMode?: boolean;
     initializeSmallModelMode?: boolean;
     hostDevice?: { path: string; name: string };
+    initializeDelayMs?: number;
   } = {},
 ) {
   const library = newLibrary();
@@ -80,6 +88,7 @@ async function setup(
       smallModelMode: options.deviceSmallModelMode,
       initializeSmallModelMode: options.initializeSmallModelMode,
       hostDevice: options.hostDevice,
+      initializeDelayMs: options.initializeDelayMs,
     }),
   );
   const script = track(
@@ -180,6 +189,24 @@ describe("ppal-manage update-producer-pal", () => {
     expect(text).toContain("Nothing to update");
     expect(script.requests.map((r) => r.route)).toStrictEqual([]);
     expect(existsSync(join(library, "Presets"))).toBe(false);
+  });
+
+  it("shares the connect a tool call is waiting on instead of cutting it off", async () => {
+    const { portal } = await setup(PORTAL_VERSION, undefined, {
+      initializeDelayMs: 1000,
+    });
+
+    const toolCall = callToolText(portal, DEVICE_TOOL);
+
+    await new Promise((resolve) => setTimeout(resolve, 250));
+
+    const update = await callToolText(portal, "ppal-manage", UPDATE);
+
+    expect(update.text).toContain("Nothing to update");
+    expect(await toolCall).toStrictEqual({
+      text: DEVICE_TOOL_REPLY,
+      isError: undefined,
+    });
   });
 
   it("refuses a device newer than the portal, and says to update the portal", async () => {
