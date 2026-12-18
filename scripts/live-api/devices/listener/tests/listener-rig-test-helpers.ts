@@ -7,6 +7,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
 import { KEEP_LAST_VARNAME } from "../listener-device.ts";
+import {
+  DEVICE_ID,
+  type World,
+  chainIdOf,
+  liveApiFor,
+  reportDevices,
+} from "./listener-live-api-test-helpers.ts";
+
+export { DEVICE_ID };
 
 export const code = readFileSync(
   join(
@@ -16,13 +25,7 @@ export const code = readFileSync(
   "utf8",
 );
 
-export const DEVICE_ID = "42";
-
 export const STATS = 38;
-
-/** The id of the first chain a device is in; the next chain it moves to gets
- * the next number. */
-export const FIRST_CHAIN_ID = 7;
 
 /**
  * One second of stereo at 48 kHz: both channels at the same level, no side.
@@ -106,39 +109,14 @@ export interface Rig {
   start: () => void;
   /** How many Live API objects the script has made. */
   built: () => number;
+  /** How many of them still point somewhere, each keeping a listener armed. */
+  pointing: () => number;
   /** Runs what was scheduled to run on the next tick, as Live would. */
   flush: () => void;
   /** Every move_device call: [device, container, index]. */
   moves: string[][];
   /** The chain's devices as the last move left them. */
   chain: () => string[];
-}
-
-// What the stand-ins share: Max's state as the script sees it.
-interface World {
-  trackPath: string;
-  playingSlot: number;
-  sums: number[];
-  /** What the last snap copied: the stats buffer */
-  buffer: number[];
-  /** Delayed Tasks waiting for elapse(); null runs them at once */
-  held: (() => void)[] | null;
-  now: number;
-  keepLastOn: boolean;
-  /** The ids of the devices in the chain the device is in */
-  chain: string[];
-  state: Record<string, number>;
-  replies: unknown[];
-  observers: Map<string, (args: unknown[]) => void>;
-  // Each watch of a chain's devices, newest last, whichever chain it watched.
-  deviceWatches: { chain: string; fn: (args: unknown[]) => void }[];
-  /** Live id of each chain by the path it was reached by */
-  chainIds: Map<string, string>;
-  built: number;
-  queued: (() => void)[];
-  moves: string[][];
-  shared: Map<string, unknown>;
-  exists: Set<string>;
 }
 
 /**
@@ -181,6 +159,7 @@ export function loadListener(
     deviceWatches: [],
     chainIds: new Map(),
     built: 0,
+    objects: [],
     queued: [],
     moves: [],
     shared: new Map(),
@@ -247,6 +226,7 @@ export function loadListener(
       world.trackPath = path;
     },
     built: () => world.built,
+    pointing: () => world.objects.filter((api) => api.path !== "").length,
     ...chainControls(world),
   };
 }
@@ -309,28 +289,6 @@ function chainControls(
 
 const REGISTRY = "ppal-listener-ids";
 
-// Max reports to every watch it still has on a chain, the stale ones too.
-function reportDevices(world: World, chain: string): void {
-  for (const watch of world.deviceWatches) {
-    if (watch.chain === chain) {
-      watch.fn(["devices", ...chainReport(world)]);
-    }
-  }
-}
-
-// The Live id of the chain at a path: the same for as long as the path is.
-function chainIdOf(world: World, path: string): string {
-  if (!world.chainIds.has(path)) {
-    world.chainIds.set(path, String(FIRST_CHAIN_ID + world.chainIds.size));
-  }
-
-  return world.chainIds.get(path) as string;
-}
-
-function chainReport(world: World): unknown[] {
-  return world.chain.flatMap((id) => ["id", id]);
-}
-
 // The globals Max gives a script.
 function sandboxFor(world: World): object {
   return {
@@ -384,84 +342,5 @@ function sandboxFor(world: World): object {
     },
     post: () => {},
     Date: { now: () => world.now },
-  };
-}
-
-function liveApiFor(world: World): unknown {
-  return class LiveAPI {
-    id: string;
-    unquotedpath: string;
-    #watch: ((args: unknown[]) => void) | null;
-
-    constructor(...args: unknown[]) {
-      const path = String(args.at(-1));
-
-      world.built++;
-      this.#watch = typeof args[0] === "function" ? (args[0] as never) : null;
-      this.id = this.#idOf(path, path.match(/^id (\d+)$/)?.[1]);
-      this.unquotedpath =
-        path === "this_device canonical_parent" ? world.trackPath : path;
-    }
-
-    #idOf(path: string, asked: string | undefined): string {
-      if (path === "this_device") {
-        return DEVICE_ID;
-      }
-
-      if (path === "this_device canonical_parent") {
-        return chainIdOf(world, world.trackPath);
-      }
-
-      const isChain = [...world.chainIds.values()].includes(asked ?? "");
-
-      return asked == null || isChain || world.exists.has(asked)
-        ? (asked ?? "1")
-        : "0";
-    }
-
-    set property(name: string) {
-      if (this.#watch == null) {
-        return;
-      }
-
-      if (name === "devices") {
-        world.deviceWatches.push({ chain: this.id, fn: this.#watch });
-        this.#watch(["devices", ...chainReport(world)]);
-
-        return;
-      }
-
-      world.observers.set(name, this.#watch);
-      this.#watch([name, this.get(name)[0]]);
-    }
-
-    get(name: string): unknown[] {
-      if (name === "devices") {
-        return chainReport(world);
-      }
-
-      if (name === "class_name") {
-        return ["MxDeviceAudioEffect"];
-      }
-
-      return [
-        name === "playing_slot_index"
-          ? world.playingSlot
-          : (world.state[name] ?? 0),
-      ];
-    }
-
-    call(method: string, ...args: unknown[]): void {
-      if (method !== "move_device") {
-        return;
-      }
-
-      world.moves.push(args.map(String));
-      world.chain = [
-        ...world.chain.filter((id) => `id ${id}` !== args[0]),
-        String(args[0]).slice(3),
-      ];
-      reportDevices(world, chainIdOf(world, world.trackPath));
-    }
   };
 }

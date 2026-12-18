@@ -105,6 +105,11 @@ let barMoved = false;
 let deviceCount = null;
 let moveTask = null;
 let localIds = [];
+// The one object every lookup points afresh and clears after. A LiveAPI left
+// on a path keeps a Live listener armed, and each one built costs Live until
+// the device reloads; lookups run at every bar line, so they would pile up.
+let probe = null;
+const PARENT = "this_device canonical_parent";
 
 function bang() {
   if (bufferName != null) return;
@@ -113,7 +118,7 @@ function bang() {
   host.newdefault(400, 20, "buffer~", bufferName, 20, 1);
   host.getnamed("dsp").message("stats", bufferName);
   buffer = new Buffer(bufferName);
-  ownId = String(new LiveAPI("this_device").id);
+  ownId = lookUp("this_device", (api) => String(api.id));
   songApi = new LiveAPI("live_set");
   playApi = new LiveAPI(onPlaying, "live_set");
   playApi.property = "is_playing";
@@ -127,22 +132,19 @@ function bang() {
 // Watch the playing slot of the track the device is on now. It is checked
 // again at every bar line, because the device can move: create-device loads
 // it onto a temp track, then moves it to its target and deletes the temp.
-function watchSlot() {
-  const track = String(
-    new LiveAPI("this_device canonical_parent").unquotedpath,
-  );
+function watchSlot(parent = readParent()) {
+  const track = parent.path;
 
   if (track === slotTrack) return;
 
   slotTrack = track;
-  slotApi = null;
+  retire(slotApi, () => (slotApi = null));
   slot = NO_SLOT;
 
   // Only a regular track has clip slots; main and return tracks don't.
   if (!track.startsWith("live_set tracks ")) return;
 
-  // A replaced watch may fire until Max collects it: only the current one
-  // counts.
+  // Only the current watch counts, in case a retired one still fires.
   const api = new LiveAPI((args) => api === slotApi && onSlot(args), track);
 
   slotApi = api;
@@ -171,9 +173,7 @@ function onSlot(args) {
 // it is checked from other events too, not only from the old watch. A new
 // watch sets the count as it starts, so only a later add moves the device.
 // Returns true when it started watching another chain.
-function watchDevices() {
-  const parentApi = new LiveAPI("this_device canonical_parent");
-  const parent = String(parentApi.id);
+function watchDevices({ id: parent } = readParent()) {
 
   // A device being deleted has no chain to watch.
   if (parent === devicesParent || parent === "0") return false;
@@ -182,8 +182,10 @@ function watchDevices() {
   deviceCount = null;
   barMoved = true;
 
-  // A replaced watch may fire until Max collects it: only the current one
-  // counts. Watched by id, so it follows the chain when tracks shift.
+  retire(devicesApi, () => (devicesApi = null));
+
+  // Only the current watch counts, in case a retired one still fires. Watched
+  // by id, so it follows the chain when tracks shift.
   const api = new LiveAPI(
     (args) => api === devicesApi && onDevices(args),
     `id ${parent}`,
@@ -238,20 +240,17 @@ function moveToEnd() {
 
   if (!keepLast()) return;
 
-  const parent = new LiveAPI("this_device canonical_parent");
-  const ids = parent
-    .get("devices")
-    .filter((x) => x !== "id")
-    .map(String);
+  const [parent, ids] = lookUp(PARENT, (api) => [
+    String(api.id),
+    api
+      .get("devices")
+      .filter((x) => x !== "id")
+      .map(String),
+  ]);
 
   if (!deviceAfter(ids)) return;
 
-  new LiveAPI("live_set").call(
-    "move_device",
-    `id ${ownId}`,
-    `id ${parent.id}`,
-    ids.length,
-  );
+  songApi.call("move_device", `id ${ownId}`, `id ${parent}`, ids.length);
   watchDevices();
 }
 
@@ -266,17 +265,52 @@ function keepLast() {
 // The device ids of the listeners that still exist. A saved Set's ids can
 // come back as other devices, so each must be a Max audio effect.
 function listenerIds() {
-  const live = readIds().filter((id) => {
-    const api = new LiveAPI(`id ${id}`);
-
-    return (
-      String(api.id) === id && api.get("class_name")[0] === MAX_AUDIO_EFFECT
-    );
-  });
+  const live = readIds().filter((id) =>
+    lookUp(
+      `id ${id}`,
+      (api) =>
+        String(api.id) === id &&
+        api.get("class_name")[0] === MAX_AUDIO_EFFECT,
+    ),
+  );
 
   writeIds(live);
 
   return live;
+}
+
+// Point the probe at a path or "id N", read it, and clear it. Max ignores an
+// "id N" sent to goto, so an id is assigned bare; a bad one leaves the cleared
+// probe on nothing, id 0.
+function lookUp(target, use) {
+  const id = target.match(/^id (\d+)$/)?.[1];
+
+  if (probe == null) probe = new LiveAPI(target);
+  else if (id != null) probe.id = id;
+  else probe.goto(target);
+
+  try {
+    return use(probe);
+  } finally {
+    probe.path = "";
+  }
+}
+
+// The path and id of the track or chain the device is in now.
+function readParent() {
+  return lookUp(PARENT, (api) => ({
+    path: String(api.unquotedpath),
+    id: String(api.id),
+  }));
+}
+
+// Stop a replaced watch: clearing its path disarms Live's listener, which
+// garbage collection never does. Detach it first, so a report the clear
+// sets off is ignored as a stale watch's.
+function retire(api, detach) {
+  detach();
+
+  if (api != null) api.path = "";
 }
 
 function register() {
@@ -347,16 +381,19 @@ function onTime(args) {
 
   if (currentBar != null && bar === currentBar && !wrapped) return;
 
-  closeBar();
+  // One lookup for both watches.
+  const parent = readParent();
+
+  closeBar(parent);
   currentBar = bar;
-  watchSlot();
+  watchSlot(parent);
   barSlot = slot;
 }
 
 // File the bar just heard, unless the device changed chains during it: that bar
 // is part one track, part another.
-function closeBar() {
-  watchDevices();
+function closeBar(parent) {
+  watchDevices(parent);
   snapshot(barMoved ? null : currentBar, barSlot);
   barMoved = false;
 }
