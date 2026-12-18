@@ -269,30 +269,85 @@ describe("updateDevice - writing -inf to a native param", () => {
   });
 });
 
+// Every spelling of a positive inf, with and without "+".
+const POSITIVE_DB = ["inf dB", "Inf dB", "∞ dB", "+inf dB", "+Inf dB", "+∞ dB"];
+const POSITIVE_BARE = ["inf", "∞", "infinity", "+inf", "+∞", "+infinity"];
+
+// A param over raw 0-1 whose top reads `top`, below it 1-11 then `suffix`.
+function registerTop(top: string, suffix = " dB"): RegisteredMockObject {
+  return registerLabels((raw) =>
+    raw >= 0.95 ? top : `${(1 + raw * 10).toFixed(1)}${suffix}`,
+  );
+}
+
+/**
+ * Expect a write to be refused as uninterpretable, with nothing written.
+ * @param param - The registered param
+ * @param value - The value to write
+ */
+function expectUninterpreted(param: RegisteredMockObject, value: string): void {
+  expect(() =>
+    updateDevice({ id: "dev1", params: [{ name: "Gain", value }] }),
+  ).toThrow(`could not interpret "${value}" as a value`);
+  expect(param.set).not.toHaveBeenCalled();
+}
+
 describe("updateDevice - writing a positive inf to a native param", () => {
   // Never the -inf stand-in: a write for the top must not land on the bottom.
-  it.each(["inf dB", "Inf dB", "+inf dB", "inf"])(
+  it.each([...POSITIVE_DB, ...POSITIVE_BARE])(
     "refuses %s when the param has no inf end",
     (value) => {
-      const param = registerGain(-35, true);
-
-      expect(() =>
-        updateDevice({ id: "dev1", params: [{ name: "Gain", value }] }),
-      ).toThrow(`could not interpret "${value}" as a value`);
-      expect(param.set).not.toHaveBeenCalled();
+      expectUninterpreted(registerGain(-35, true), value);
     },
   );
 
   // The top reads "inf dB", a word the numbers stop short of, so it is reached
-  // by its label or its leading word, as any such end is.
-  it.each(["inf dB", "Inf dB", "inf"])(
+  // by its label or its leading word, in any spelling, "+" or not.
+  it.each([...POSITIVE_DB, ...POSITIVE_BARE])(
     "lands %s on a top that reads inf dB",
     (value) => {
-      const param = registerLabels((raw) =>
-        raw >= 0.95 ? "inf dB" : `${(-36 + raw * 42).toFixed(1)} dB`,
-      );
+      const param = registerTop("inf dB");
 
-      expect(write(param, value).raw).toBe(1);
+      expect(write(param, value)).toStrictEqual({
+        raw: 1,
+        entry: { id: "gain-param", name: "Gain", value: "inf dB" },
+      });
+    },
+  );
+
+  it.each(["+inf dB", "∞ dB", "+∞ dB"])(
+    "lands inf dB, +inf dB and inf on a top that reads %s",
+    (top) => {
+      for (const value of ["inf dB", "+inf dB", "inf"]) {
+        expect(write(registerTop(top), value).raw).toBe(1);
+      }
+    },
+  );
+
+  it.each([
+    ["inf : 1", " : 1"],
+    ["inf s", " s"],
+  ])(
+    "lands every bare spelling and the full label on a top that reads %s",
+    (top, suffix) => {
+      for (const value of [...POSITIVE_BARE, top, `+${top}`]) {
+        expect(write(registerTop(top, suffix), value).raw).toBe(1);
+      }
+    },
+  );
+
+  it.each(["inf dB", "+inf dB", "+∞ dB"])(
+    "refuses %s on a top that reads inf : 1",
+    (value) => {
+      expectUninterpreted(registerTop("inf : 1", " : 1"), value);
+    },
+  );
+
+  // As "-inf Hz" is refused: the label's unit must match too.
+  it.each(["inf Hz", "+inf Hz", "+∞ Hz"])(
+    "refuses %s on a top that reads inf dB",
+    (value) => {
+      expectUninterpreted(registerTop("inf dB"), value);
     },
   );
 });

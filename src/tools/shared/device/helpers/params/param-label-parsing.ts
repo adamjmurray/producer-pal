@@ -55,6 +55,26 @@ export function isNegativeInfinity(text: string): boolean {
   return negativeInfinityText(text) != null;
 }
 
+const POSITIVE_INFINITY = /^\+?\s*(?:inf(?:inity)?(?![a-z])|∞)\s*(.*)$/i;
+
+/**
+ * Text that starts with positive infinity, in one spelling: "+∞ dB",
+ * "Infinity dB" and "inf dB" all read "inf db". A leading "+" changes nothing.
+ * @param text - A value as written, or a display label
+ * @returns That spelling, or null if the text doesn't start with infinity
+ */
+export function positiveInfinityKey(text: string): string | null {
+  const match = POSITIVE_INFINITY.exec(text.trim());
+
+  if (match == null) {
+    return null;
+  }
+
+  const rest = (match[1] as string).toLowerCase().replaceAll(/\s+/g, " ");
+
+  return rest === "" ? "inf" : `inf ${rest}`;
+}
+
 /**
  * Label parsing patterns for extracting values and units from display labels.
  * Order matters - more specific patterns should come before general ones.

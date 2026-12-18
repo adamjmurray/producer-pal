@@ -183,4 +183,16 @@ describe("sentinelRawValue", () => {
     expect(sentinelRawValue(ratio!, "inf")).toBe(6);
     expect(sentinelRawValue(ratio!, "Inf")).toBe(6);
   });
+
+  it("does not take a word that only starts like inf for an infinite end", () => {
+    const top = readNumericRange(
+      paramWithLabels((raw) => (raw >= 6 ? "Infinite" : `${raw} dB`)),
+      0,
+      6,
+      "0 dB",
+      "Infinite",
+    );
+
+    expect(sentinelRawValue(top!, "inf")).toBeNull();
+  });
 });

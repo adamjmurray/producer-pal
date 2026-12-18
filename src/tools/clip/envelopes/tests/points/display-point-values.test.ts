@@ -99,6 +99,20 @@ describe("rawPointValues", () => {
       clamped: "past the range, wrote (-inf dB) as -144.0 dB",
     });
   });
+
+  it("writes (+inf dB) as a top that reads inf dB", () => {
+    registerVolume((raw) =>
+      raw >= 0.95 ? "inf dB" : `${(raw * 42 - 36).toFixed(1)} dB`,
+    );
+
+    expect(
+      rawPointValues(
+        [{ time: 0, display: "+inf dB" }] as DisplayEnvelopePoint[],
+        { parameter: "volume" },
+        { kind: "regular", index: 0 },
+      ),
+    ).toStrictEqual({ points: [{ time: 0, value: 1 }] });
+  });
 });
 
 /**

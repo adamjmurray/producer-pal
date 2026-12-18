@@ -170,6 +170,11 @@ describe("hostedValueRequest", () => {
     expect(hostedValueRequest("  ", "Freq")).toStrictEqual({ text: "" });
   });
 
+  // The wrapper reads "+inf" itself; parsing it here would lose the word.
+  it.each(["+inf dB", "+inf"])("sends %s as text alone", (value) => {
+    expect(hostedValueRequest(value, "Gain")).toStrictEqual({ text: value });
+  });
+
   it("flags a number with no unit as bare", () => {
     expect(hostedValueRequest("0.8", "Freq")).toStrictEqual({
       text: "0.8",

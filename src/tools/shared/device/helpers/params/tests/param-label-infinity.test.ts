@@ -8,6 +8,7 @@ import {
   isNegativeInfinity,
   negativeInfinityText,
   parseLabel,
+  positiveInfinityKey,
 } from "../param-label-parsing.ts";
 
 describe("isNegativeInfinity", () => {
@@ -49,6 +50,27 @@ describe("parseLabel on a positive infinity", () => {
     "reads %s as no value",
     (text) => {
       expect(parseLabel(text)).toStrictEqual({ value: null, unit: null });
+    },
+  );
+});
+
+describe("positiveInfinityKey", () => {
+  it.each([
+    ["inf", "inf"],
+    ["+Infinity", "inf"],
+    ["+ ∞", "inf"],
+    ["+∞ dB", "inf db"],
+    ["Inf  dB", "inf db"],
+    ["∞dB", "inf db"],
+    ["+inf : 1", "inf : 1"],
+  ])("reads %s as %s", (text, key) => {
+    expect(positiveInfinityKey(text)).toBe(key);
+  });
+
+  it.each(["-inf", "−∞ dB", "6 dB", "Infinite", "info", "A"])(
+    "is null for %s",
+    (text) => {
+      expect(positiveInfinityKey(text)).toBeNull();
     },
   );
 });
