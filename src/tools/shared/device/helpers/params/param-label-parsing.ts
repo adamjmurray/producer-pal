@@ -55,24 +55,39 @@ export function isNegativeInfinity(text: string): boolean {
   return negativeInfinityText(text) != null;
 }
 
-const POSITIVE_INFINITY = /^\+?\s*(?:inf(?:inity)?(?![a-z])|∞)\s*(.*)$/i;
+const INFINITY_WORDS = ["infinity", "inf", "∞"];
 
 /**
- * Text that starts with positive infinity, in one spelling: "+∞ dB",
- * "Infinity dB" and "inf dB" all read "inf db". A leading "+" changes nothing.
+ * What follows positive infinity at the start of text, lowercased and with all
+ * whitespace removed: "+∞ dB", "Infinity dB" and "inf dB" all give "db", and
+ * "inf" alone gives "". A leading "+" changes nothing.
+ *
+ * With `joined`, a word run straight into letters counts too ("infdB" gives
+ * "db", "info" gives "o"), so a written value can drop the space before a
+ * unit. Only compare that against a label read without it: on its own, "info"
+ * is a word, not infinity.
  * @param text - A value as written, or a display label
- * @returns That spelling, or null if the text doesn't start with infinity
+ * @param joined - Also read a word run into letters, each way it splits
+ * @returns Each reading of the rest; none if the text doesn't start with
+ *   infinity
  */
-export function positiveInfinityKey(text: string): string | null {
-  const match = POSITIVE_INFINITY.exec(text.trim());
+export function positiveInfinityRests(text: string, joined = false): string[] {
+  const body = text.trim().replace(/^\+\s*/, "");
+  const rests: string[] = [];
 
-  if (match == null) {
-    return null;
+  for (const word of INFINITY_WORDS) {
+    if (body.slice(0, word.length).toLowerCase() !== word) {
+      continue;
+    }
+
+    const rest = body.slice(word.length);
+
+    if (joined || word === "∞" || !/^[a-z]/i.test(rest)) {
+      rests.push(rest.toLowerCase().replaceAll(/\s+/g, ""));
+    }
   }
 
-  const rest = (match[1] as string).toLowerCase().replaceAll(/\s+/g, " ");
-
-  return rest === "" ? "inf" : `inf ${rest}`;
+  return rests;
 }
 
 /**

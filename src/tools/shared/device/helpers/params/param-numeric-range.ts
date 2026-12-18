@@ -5,7 +5,7 @@
 
 import {
   parseLabel,
-  positiveInfinityKey,
+  positiveInfinityRests,
   strForValue,
 } from "./param-label-parsing.ts";
 
@@ -158,13 +158,14 @@ export function sentinelRawValue(
     return sentinel.raw;
   }
 
-  // An infinite end takes any spelling of its word, "+" or not: "+∞ dB" and
-  // "infinity" reach "inf dB". The rest of the label must still match.
-  const labelInfinity = positiveInfinityKey(sentinel.label);
-  const wantedInfinity = positiveInfinityKey(input);
+  // An infinite end takes its word alone or with the rest of its label, in any
+  // spelling and spacing: "infinity", "+∞ dB" and "infdB" reach "inf dB". The
+  // label decides where a word run into letters ends, so "info" never does.
+  const [labelRest] = positiveInfinityRests(sentinel.label);
+  const wantedRests = positiveInfinityRests(input, true);
 
-  return labelInfinity != null &&
-    (wantedInfinity === labelInfinity || wantedInfinity === "inf")
+  return labelRest != null &&
+    wantedRests.some((rest) => rest === "" || rest === labelRest)
     ? sentinel.raw
     : null;
 }

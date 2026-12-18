@@ -272,6 +272,25 @@ describe("updateDevice - writing -inf to a native param", () => {
 // Every spelling of a positive inf, with and without "+".
 const POSITIVE_DB = ["inf dB", "Inf dB", "∞ dB", "+inf dB", "+Inf dB", "+∞ dB"];
 const POSITIVE_BARE = ["inf", "∞", "infinity", "+inf", "+∞", "+infinity"];
+// The same with the space before the unit dropped or doubled.
+const POSITIVE_DB_SPACING = [
+  "infdB",
+  "+infdB",
+  "INFDB",
+  "inf  dB",
+  "∞dB",
+  "infinitydB",
+  "infinity dB",
+];
+// Words that only start like inf.
+const NOT_INFINITY = [
+  "info",
+  "Infinite",
+  "Infinity Reverb",
+  "Inf.",
+  "inferno",
+  "infra",
+];
 
 // A param over raw 0-1 whose top reads `top`, below it 1-11 then `suffix`.
 function registerTop(top: string, suffix = " dB"): RegisteredMockObject {
@@ -294,7 +313,7 @@ function expectUninterpreted(param: RegisteredMockObject, value: string): void {
 
 describe("updateDevice - writing a positive inf to a native param", () => {
   // Never the -inf stand-in: a write for the top must not land on the bottom.
-  it.each([...POSITIVE_DB, ...POSITIVE_BARE])(
+  it.each([...POSITIVE_DB, ...POSITIVE_BARE, ...POSITIVE_DB_SPACING, "inf:1"])(
     "refuses %s when the param has no inf end",
     (value) => {
       expectUninterpreted(registerGain(-35, true), value);
@@ -303,7 +322,7 @@ describe("updateDevice - writing a positive inf to a native param", () => {
 
   // The top reads "inf dB", a word the numbers stop short of, so it is reached
   // by its label or its leading word, in any spelling, "+" or not.
-  it.each([...POSITIVE_DB, ...POSITIVE_BARE])(
+  it.each([...POSITIVE_DB, ...POSITIVE_BARE, ...POSITIVE_DB_SPACING])(
     "lands %s on a top that reads inf dB",
     (value) => {
       const param = registerTop("inf dB");
@@ -336,7 +355,18 @@ describe("updateDevice - writing a positive inf to a native param", () => {
     },
   );
 
-  it.each(["inf dB", "+inf dB", "+∞ dB"])(
+  // Spacing makes no difference, in the value or the label.
+  it.each([
+    ["inf : 1", ["inf:1", "inf: 1", "+inf :1", "∞:1"]],
+    ["inf:1", ["inf : 1", "+∞ : 1"]],
+    ["infinity dB", ["infdB", "inf dB"]],
+  ])("lands every spacing on a top that reads %s", (top, values) => {
+    for (const value of values) {
+      expect(write(registerTop(top), value).raw).toBe(1);
+    }
+  });
+
+  it.each(["inf dB", "+inf dB", "+∞ dB", "infdB"])(
     "refuses %s on a top that reads inf : 1",
     (value) => {
       expectUninterpreted(registerTop("inf : 1", " : 1"), value);
@@ -344,10 +374,19 @@ describe("updateDevice - writing a positive inf to a native param", () => {
   );
 
   // As "-inf Hz" is refused: the label's unit must match too.
-  it.each(["inf Hz", "+inf Hz", "+∞ Hz"])(
+  it.each(["inf Hz", "+inf Hz", "+∞ Hz", "infHz", ...NOT_INFINITY])(
     "refuses %s on a top that reads inf dB",
     (value) => {
       expectUninterpreted(registerTop("inf dB"), value);
+    },
+  );
+
+  it.each(["info", "Infinite", "inferno", "infra"])(
+    "refuses every inf spelling on a top that reads %s",
+    (top) => {
+      for (const value of [...POSITIVE_DB, ...POSITIVE_BARE, "infdB"]) {
+        expectUninterpreted(registerTop(top), value);
+      }
     },
   );
 });

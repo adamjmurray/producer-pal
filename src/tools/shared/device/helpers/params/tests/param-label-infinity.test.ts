@@ -8,7 +8,7 @@ import {
   isNegativeInfinity,
   negativeInfinityText,
   parseLabel,
-  positiveInfinityKey,
+  positiveInfinityRests,
 } from "../param-label-parsing.ts";
 
 describe("isNegativeInfinity", () => {
@@ -54,23 +54,45 @@ describe("parseLabel on a positive infinity", () => {
   );
 });
 
-describe("positiveInfinityKey", () => {
+describe("positiveInfinityRests", () => {
   it.each([
-    ["inf", "inf"],
-    ["+Infinity", "inf"],
-    ["+ ∞", "inf"],
-    ["+∞ dB", "inf db"],
-    ["Inf  dB", "inf db"],
-    ["∞dB", "inf db"],
-    ["+inf : 1", "inf : 1"],
-  ])("reads %s as %s", (text, key) => {
-    expect(positiveInfinityKey(text)).toBe(key);
+    ["inf", [""]],
+    ["+Infinity", [""]],
+    ["+ ∞", [""]],
+    ["+∞ dB", ["db"]],
+    ["Inf  dB", ["db"]],
+    ["∞dB", ["db"]],
+    ["+inf : 1", [":1"]],
+    ["inf:1", [":1"]],
+    ["Inf.", ["."]],
+    ["Infinity Reverb", ["reverb"]],
+  ])("reads %s as %j", (text, rests) => {
+    expect(positiveInfinityRests(text)).toStrictEqual(rests);
   });
 
-  it.each(["-inf", "−∞ dB", "6 dB", "Infinite", "info", "A"])(
-    "is null for %s",
-    (text) => {
-      expect(positiveInfinityKey(text)).toBeNull();
-    },
-  );
+  // On its own, a word run into letters is a different word.
+  it.each([
+    "-inf",
+    "−∞ dB",
+    "6 dB",
+    "Infinite",
+    "info",
+    "inferno",
+    "infra",
+    "infdB",
+    "A",
+  ])("reads nothing in %s", (text) => {
+    expect(positiveInfinityRests(text)).toStrictEqual([]);
+  });
+
+  it.each([
+    ["infdB", ["db"]],
+    ["+INFDB", ["db"]],
+    ["infinitydB", ["db", "initydb"]],
+    ["info", ["o"]],
+    ["inf dB", ["db"]],
+    ["∞dB", ["db"]],
+  ])("reads %s joined as %j", (text, rests) => {
+    expect(positiveInfinityRests(text, true)).toStrictEqual(rests);
+  });
 });

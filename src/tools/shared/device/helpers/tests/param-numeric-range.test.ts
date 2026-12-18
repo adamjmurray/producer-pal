@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import {
+  type ParamNumericRange,
   displayAt,
   numericLabel,
   readNumericRange,
@@ -184,15 +185,80 @@ describe("sentinelRawValue", () => {
     expect(sentinelRawValue(ratio!, "Inf")).toBe(6);
   });
 
-  it("does not take a word that only starts like inf for an infinite end", () => {
-    const top = readNumericRange(
-      paramWithLabels((raw) => (raw >= 6 ? "Infinite" : `${raw} dB`)),
-      0,
-      6,
-      "0 dB",
-      "Infinite",
-    );
+  it.each(["Infinite", "info", "inferno", "infra"])(
+    "does not take a word that only starts like inf for an infinite end: %s",
+    (label) => {
+      for (const value of ["inf", "+inf", "∞", "infinity", "inf dB", "infdB"]) {
+        expect(sentinelRawValue(topRange(label), value)).toBeNull();
+      }
+    },
+  );
+});
 
-    expect(sentinelRawValue(top!, "inf")).toBeNull();
+/**
+ * A 0-6 range whose top reads `label`, below it numbers in dB.
+ * @param label - The top's label
+ * @returns The range, with `label` as its sentinel at raw 6
+ */
+function topRange(label: string): ParamNumericRange {
+  return readNumericRange(
+    paramWithLabels((raw) => (raw >= 6 ? label : `${raw} dB`)),
+    0,
+    6,
+    "0 dB",
+    label,
+  ) as ParamNumericRange;
+}
+
+describe("sentinelRawValue - spacing on an infinite end", () => {
+  it.each([
+    [
+      "inf dB",
+      [
+        "infdB",
+        "+infdB",
+        "INFDB",
+        "inf  dB",
+        "∞dB",
+        "infinitydB",
+        "infinity dB",
+        "+ inf d B",
+      ],
+    ],
+    ["inf : 1", ["inf:1", "inf: 1", "+inf :1", "∞:1"]],
+    ["inf:1", ["inf : 1", "infinity : 1"]],
+    ["infinity dB", ["infdB", "inf dB", "∞dB"]],
+    ["∞ dB", ["infdB", "infinitydB"]],
+  ])("lands every spacing on %s", (label, values) => {
+    for (const value of values) {
+      expect(sentinelRawValue(topRange(label), value)).toBe(6);
+    }
   });
+
+  it.each([
+    ["inf dB", ["inf Hz", "infHz", "inf : 1", "infdBx", "-infdB"]],
+    ["inf : 1", ["inf dB", "infdB", "inf:2"]],
+  ])("refuses another rest on %s", (label, values) => {
+    for (const value of values) {
+      expect(sentinelRawValue(topRange(label), value)).toBeNull();
+    }
+  });
+
+  // A word that only starts like inf never names the end, unless the label
+  // itself splits it there.
+  it.each(["inf dB", "inf : 1", "inf"])(
+    "refuses other words on %s",
+    (label) => {
+      for (const value of [
+        "info",
+        "Infinite",
+        "Infinity Reverb",
+        "Inf.",
+        "inferno",
+        "infra",
+      ]) {
+        expect(sentinelRawValue(topRange(label), value)).toBeNull();
+      }
+    },
+  );
 });

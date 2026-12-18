@@ -113,8 +113,11 @@ Part of [Skip entries, tool by tool](README.md).
 - **update-device's `params` take a positive `inf` only where the param shows
   one.** It lands on an end that reads it (`inf dB`, `inf : 1`, `inf s`), by
   that label or by `inf` alone, and is refused elsewhere. A leading `+`, `∞` and
-  `infinity` spell the same thing, in the value or the label; the rest of the
-  label must still match, so `inf Hz` is refused on an `inf dB` end.
+  `infinity` spell the same thing, in the value or the label, and spacing makes
+  no difference (`infdB`, `inf:1`); the rest of the label must still match, so
+  `inf Hz` is refused on an `inf dB` end. A word that only starts like it
+  (`info`, `Infinite`) is not infinity, so a label with the word run into
+  letters (`infdB`) is reached only by its exact text.
 - **update-device's `params` on a hosted plug-in go to the plug-in.** A wrapper
   (a Max device that answers as a Producer Pal plug-in host) takes the plug-in's
   own params by name or `h<number>` id, in the units the plug-in displays; the
