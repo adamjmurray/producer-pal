@@ -179,9 +179,24 @@ function changeThenFinish(id, result, before, req) {
     lateState() === false
       ? fastWait(before, req, entries, started)
       : slowWait(before, req, entries, started + LATE_READ_MS);
+  // Latched: once done() says yes, never ask it again. A wait acts on each
+  // call: past its cap, fastWait would demote the plug-in.
+  let ready = false;
+  const doneAndSettled = () => {
+    ready ||= done();
 
-  finishWhen(CHANGE_INTERVAL_MS, id, result, done, save, true);
+    return ready && Date.now() - dialMovedAt >= DIAL_SETTLE_MS;
+  };
+
+  finishWhen(CHANGE_INTERVAL_MS, id, result, doneAndSettled, save, true);
 }
+
+// A moved dial sends its value to the plug-in again through its speedlim (20
+// ms), and the plug-in's state can change once more. A save that reads before
+// then leaves that change to a later save, a third undo step.
+const DIAL_SETTLE_MS = 100;
+// When a write last moved a slot's dial.
+let dialMovedAt = 0;
 
 // A check to call every CHANGE_INTERVAL_MS: null while waiting, then what the
 // state came to, and whether it differs from `before`. A failed read (null) is
@@ -3504,6 +3519,7 @@ function moveSlotDials(index, value) {
           if (Math.abs(Number(dial.get("value")) - value) < 1e-6) return false;
 
           dial.set("value", value);
+          dialMovedAt = Date.now();
           // A set that fails doesn't throw, so check and count it unmoved.
           if (Math.abs(Number(dial.get("value")) - value) >= 1e-4) {
             throw new Error("unmoved");

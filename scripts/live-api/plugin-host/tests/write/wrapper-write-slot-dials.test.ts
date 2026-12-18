@@ -446,3 +446,109 @@ describe("wrapper late echo of a write to a slot's param", () => {
     expect(s.rig.run("edited")).toBe(false);
   });
 });
+
+describe("wrapper write that moves a slot's dial, saved after the dial's send", () => {
+  // Serum 2 echoes a value sent as 0.75 like this, and its state changes again.
+  const ECHO = 0.75000012;
+
+  /**
+   * Writes, and 10 ms after the dial moved the plug-in takes the dial's send
+   * and its state changes once more. Then the next poll comes.
+   * @param s - The rig
+   * @returns The ms the write took to reply
+   */
+  function writeWithEcho(s: ReturnType<typeof slotted>): number {
+    const movedAt = s.time.now;
+    let echoed = false;
+
+    const echo = (): void => {
+      if (echoed || s.time.now - movedAt < 10) {
+        return;
+      }
+
+      echoed = true;
+      s.plugin.send(1, ECHO);
+    };
+
+    s.send(WRITE);
+
+    const ms = s.finish(echo);
+
+    s.time.now = Math.max(s.time.now, movedAt + 10);
+    echo();
+    s.time.now += 2500;
+    s.rig.run("pollState()");
+
+    return ms;
+  }
+
+  it("on time: replies only once the dial's send has landed, and saves once", () => {
+    const s = slotted([{ state: 0, value: 0.2 }], { 1: 1 });
+
+    s.rig.run("lateState(); lag.late = false;");
+
+    const ms = writeWithEcho(s);
+
+    expect(values(s)).toStrictEqual([String(ECHO)]);
+    expect(ms).toBeGreaterThanOrEqual(100);
+    s.expectDown();
+  });
+
+  it("not known on time: the slow wait saves once too", () => {
+    const s = slotted([{ state: 0, value: 0.2 }], { 1: 1 });
+
+    const ms = writeWithEcho(s);
+
+    expect(ms).toBeGreaterThanOrEqual(1500);
+    expect(values(s)).toStrictEqual([String(ECHO)]);
+    s.expectDown();
+  });
+
+  it("doesn't ask a wait that has ended again while another write's dial settles", () => {
+    // Late enough that the first write's change shows only after the second.
+    const s = slotted([{ state: 0, value: 0.2 }], { 1: 1 }, 200, false);
+
+    s.rig.run(`
+      lateState(); lag.late = false;
+      globalThis.repliedAt = new Map();
+      const replyNow = reply;
+      reply = (id, payload) => { repliedAt.set(id, Date.now()); replyNow(id, payload); };
+    `);
+
+    const start = s.time.now;
+
+    // Request 1, to a param no slot drives.
+    s.send({ op: "set", params: [{ index: 2, value: 0.5 }] });
+    s.finish(() => {
+      const at = s.time.now - start;
+
+      // A write that moves the dial, while the first still waits.
+      if (at === 170) {
+        s.send(WRITE);
+      }
+
+      // The dial's send changes the state, past the first wait's cap.
+      if (at === 255) {
+        s.plugin.send(1, ECHO);
+      }
+    });
+
+    // Asked again, the first wait would see that change and demote the
+    // plug-in, then wait 1.5 s more.
+    expect(Number(s.rig.run("repliedAt.get(1)")) - start).toBeLessThan(300);
+    expect(s.late()).toBe(false);
+    s.expectDown();
+  });
+
+  it("doesn't wait for a param no slot drives", () => {
+    const s = slotted([{ state: 0, value: 0.2 }], { 1: 2 });
+
+    s.rig.run("lateState(); lag.late = false;");
+    s.send(WRITE);
+
+    expect(s.finish()).toBeLessThan(50);
+    expect(s.live.sets).toStrictEqual([]);
+    expect(values(s)).toStrictEqual(["0.75"]);
+    s.expectDown();
+  });
+});

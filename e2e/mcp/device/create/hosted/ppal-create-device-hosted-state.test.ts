@@ -312,6 +312,50 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
     120_000,
   );
 
+  // The dial's own send changes Serum 2's state once more. A save that read
+  // before it left the change to a later save, a third undo step.
+  it.skipIf(!hasVst3("Serum2.vst3"))(
+    "makes a write that moves a slot's dial exactly two undo steps",
+    async () => {
+      const { path } = await hostOnNewTrack("Serum 2");
+      const deviceId = (await readDevice(path)).id;
+      const before = await tempo();
+
+      await call("ppal-plugin-host", {
+        deviceId,
+        action: "map",
+        slot: 1,
+        name: "Env 1 Decay",
+      });
+      await sleep(UNDO_SETTLE_MS);
+
+      try {
+        await tempo(before + 7);
+        await sleep(UNDO_SETTLE_MS);
+
+        for (const value of ["500 ms", "1.5 s", "2.5 s"]) {
+          await call("ppal-update-device", {
+            path,
+            params: [{ name: "Env 1 Decay", value }],
+          });
+          // Lets Live close each write's steps (and outlasts the 2 s poll).
+          await sleep(UNDO_SETTLE_MS);
+        }
+
+        for (let i = 0; i < 6; i++) {
+          await undo();
+        }
+
+        expect(await tempo()).toBe(before + 7);
+        await undo();
+        expect(await tempo()).toBe(before);
+      } finally {
+        await tempo(before);
+      }
+    },
+    120_000,
+  );
+
   // Serum 2 ignores the restore an undo or redo makes about half the time.
   // While a slot plays, its state moves anyway, so the wrapper tells an ignored
   // restore by the params no slot wrote, and retries it. Each step is a fresh

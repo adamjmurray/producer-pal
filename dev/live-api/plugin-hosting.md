@@ -1047,6 +1047,10 @@ together.
     save. So the state saved holds the written value, not one automation put
     back meanwhile, and the late-state rules are unchanged: a slot's param is
     still left out of the resend and the nudge.
+  - The save waits until 100 ms after the dial moved (`DIAL_SETTLE_MS`): the
+    dial's own send reaches the plug-in a few ms later and can change its state
+    again (Serum 2's does). A save that read before then left that change to a
+    later save (the poll, or the echo taken as an edit), a third undo step.
   - The entry says `automation overridden` when a dial whose `automation_state`
     was 1 (a lane or a playing clip's envelope; read before the move, as for
     native) changed. A dial already holding the value, or with no automation,
