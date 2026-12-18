@@ -447,7 +447,7 @@ describe("AssistantMessage", () => {
       expect(container.textContent).toContain("9K cached");
     });
 
-    it("shows new content tokens when prevStepUsage is provided", () => {
+    it("shows new content tokens when prevStep is provided", () => {
       const parts: UIPart[] = [
         toolPart("t"),
         {
@@ -455,13 +455,16 @@ describe("AssistantMessage", () => {
           usage: { inputTokens: 10000, outputTokens: 200 },
         },
       ];
-      const prevStepUsage = { inputTokens: 5000, outputTokens: 100 };
+      const prevStep = {
+        usage: { inputTokens: 5000, outputTokens: 100 },
+        leftOut: 0,
+      };
 
       const { container } = render(
         <AssistantMessage
           parts={parts}
           showTokenUsage={true}
-          prevStepUsage={prevStepUsage}
+          prevStep={prevStep}
         />,
       );
 

@@ -99,6 +99,29 @@ describe.each(ALL_ROUTES)("%s stream to history", (route) => {
     expect(within?.reasoning_content).toBe("Need the tracks.");
     expect(later).not.toHaveProperty("reasoning_content");
   });
+
+  // Why a new turn's input can fall below the last step's without a cut.
+  it("can send a new turn less than the last step of the turn before", async () => {
+    const thinking = "Weighing which tracks to read. ".repeat(40);
+    const seen = stubProviderFetch([
+      F.THINKING_THEN_CALL.map((event) =>
+        event === F.THINKING_THEN_CALL[1]
+          ? F.chunk({ role: "assistant", reasoning_content: thinking })
+          : event,
+      ),
+      F.ANSWER_AFTER_TOOL,
+      F.ANSWER_AFTER_TOOL,
+    ]);
+    const client = await chat(route);
+
+    await say(client, "Tracks?");
+    await say(client, "Again");
+
+    const size = (i: number): number =>
+      JSON.stringify(messagesOf(seen[i]?.body ?? {})).length;
+
+    expect(size(2)).toBeLessThan(size(1));
+  });
 });
 
 describe.each(ALL_ROUTES)("%s chat completions stream to history", (route) => {

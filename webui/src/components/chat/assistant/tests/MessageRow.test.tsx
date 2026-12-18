@@ -302,6 +302,92 @@ describe("MessageRow cut-history warning", () => {
     expect(text).toContain("dropped earlier messages");
   });
 
+  // A tool loop that thought 800 tokens a step: the last step was sent the
+  // first two steps' reasoning, which the next turn leaves out.
+  const thinkingTurn = (thought = true): UIMessage => ({
+    ...model(0, 6000),
+    parts: [0, 1].flatMap((i) => [
+      ...(thought ? [{ type: "thought" as const, content: "Hmm." }] : []),
+      { type: "tool" as const, id: `t${i}`, name: "x", args: {}, result: "" },
+      {
+        type: "step-usage" as const,
+        usage: {
+          inputTokens: 2000 * (i + 1),
+          outputTokens: 850,
+          contextLength: 10_000,
+        },
+      },
+    ]),
+  });
+
+  const nextTurn = (inputTokens: number, withStep: boolean): UIMessage => {
+    const message = model(2, inputTokens);
+
+    return withStep
+      ? {
+          ...message,
+          parts: [
+            { type: "tool", id: "t9", name: "x", args: {}, result: "" },
+            { type: "step-usage", usage: message.usage! },
+          ],
+          usage: { ...message.usage!, inputTokens: inputTokens + 500 },
+        }
+      : message;
+  };
+
+  it.each([
+    ["a reply", false],
+    ["a tool step", true],
+  ])(
+    "doesn't warn when %s starts below a thinking turn by its reasoning",
+    (_name, withStep) => {
+      const text = renderLast([
+        thinkingTurn(),
+        user({ type: "text", content: "more" }),
+        nextTurn(4610, withStep),
+      ]);
+
+      expect(text).not.toContain("dropped earlier messages");
+    },
+  );
+
+  it.each([
+    ["a reply", false],
+    ["a tool step", true],
+  ])(
+    "warns when %s starts further below a thinking turn than its reasoning",
+    (_name, withStep) => {
+      const text = renderLast([
+        thinkingTurn(),
+        user({ type: "text", content: "more" }),
+        nextTurn(4000, withStep),
+      ]);
+
+      expect(text).toContain("dropped earlier messages");
+    },
+  );
+
+  it("warns of a small cut after a tool loop that didn't reason", () => {
+    const text = renderLast([
+      thinkingTurn(false),
+      user({ type: "text", content: "more" }),
+      model(2, 5900),
+    ]);
+
+    expect(text).toContain("dropped earlier messages");
+  });
+
+  it("compares with the last step when a turn ended without usage", () => {
+    const text = renderLast([
+      { ...thinkingTurn(), usage: undefined },
+      user({ type: "text", content: "more" }),
+      // Below the 4000 of its last step by more than the one step before it.
+      model(2, 3000),
+    ]);
+
+    expect(text).toContain("dropped earlier messages");
+  });
+
   it("doesn't warn across a compaction", () => {
     const text = renderLast([
       model(0, 9000),

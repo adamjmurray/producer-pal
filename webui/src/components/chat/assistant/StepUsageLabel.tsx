@@ -14,12 +14,13 @@ import {
   contextPercent,
   formatStepTiming,
   looksTruncated,
+  type PrevStep,
 } from "./helpers/step-usage";
 
 interface StepUsageLabelProps {
   usage: TokenUsage;
   /** The step before this one, if any */
-  prevUsage?: TokenUsage;
+  prev?: PrevStep;
   timing?: StepTiming;
   /** Spacing classes; defaults to tucking under the step above. */
   className?: string;
@@ -33,14 +34,14 @@ const FULL_CLASS = "text-red-600 dark:text-red-400";
  * local model it also shows how full the context window is.
  * @param props - Component props
  * @param props.usage - Token usage for this step
- * @param props.prevUsage - The step before this one, if any
+ * @param props.prev - The step before this one, if any
  * @param props.timing - Generation speed for this step, when measurable
  * @param props.className - Spacing classes
  * @returns Label element
  */
 export function StepUsageLabel({
   usage,
-  prevUsage,
+  prev,
   timing,
   className = "-mt-1",
 }: StepUsageLabelProps) {
@@ -48,11 +49,11 @@ export function StepUsageLabel({
   const reasoning = usage.reasoningTokens ?? 0;
   const newContentTokens = calcNewContentTokens(
     usage.inputTokens ?? 0,
-    prevUsage?.inputTokens,
-    prevUsage?.outputTokens,
+    prev?.usage.inputTokens,
+    prev?.usage.outputTokens,
   );
   const percent = contextPercent(usage);
-  const truncated = looksTruncated(usage, prevUsage);
+  const truncated = looksTruncated(usage, prev);
   const full = percent != null && percent >= CONTEXT_FULL_PERCENT;
 
   return (

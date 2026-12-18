@@ -59,7 +59,7 @@ describe("StepUsageLabel new content", () => {
     const { container } = render(
       <StepUsageLabel
         usage={{ inputTokens: 1500, outputTokens: 10 }}
-        prevUsage={{ inputTokens: 1000, outputTokens: 200 }}
+        prev={{ usage: { inputTokens: 1000, outputTokens: 200 }, leftOut: 0 }}
       />,
     );
 
@@ -75,8 +75,9 @@ describe("StepUsageLabel context use", () => {
   });
 
   function renderStep(usage: TokenUsage, prevUsage?: TokenUsage) {
-    return render(<StepUsageLabel usage={usage} prevUsage={prevUsage} />)
-      .container;
+    const prev = prevUsage && { usage: prevUsage, leftOut: 0 };
+
+    return render(<StepUsageLabel usage={usage} prev={prev} />).container;
   }
 
   it("shows no context use when the window size is unknown", () => {
