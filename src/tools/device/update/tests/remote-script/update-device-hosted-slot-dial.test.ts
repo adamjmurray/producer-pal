@@ -15,6 +15,7 @@ import {
   infoReply,
   installWrapper,
   registerWrapperDevice,
+  registerWrapperWithSlots,
   type WrapperMessage,
 } from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
 import { updateDevice } from "../update-device-test-helpers.ts";
@@ -144,5 +145,67 @@ describe("updateDevice hosted params driven by an automation slot", () => {
     await setMix();
 
     expect(heard.map(({ op }) => op)).not.toContain("slots");
+  });
+});
+
+const landed = (index: number, name: string, display: string) => ({
+  ok: true,
+  index,
+  name,
+  value: 0.5,
+  display,
+});
+
+// The wrapper settles every hosted param itself, so the write never walks its
+// slots: code after the wrapper's reply builds objects the pool can't keep.
+describe("updateDevice hosted params, the wrapper's own parameters", () => {
+  beforeEach(() => {
+    clearMockRegistry();
+    registerWrapperWithSlots([0, 0, 0]);
+    installWrapper({
+      info: () => infoReply("Serum 2"),
+      write: () => ({
+        success: true,
+        params: [landed(1, "Mix", "75.00"), landed(3, "Size", "40.00")],
+      }),
+    });
+  });
+
+  it.each([
+    [
+      "names",
+      [
+        { name: "Mix", value: "75" },
+        { name: "Size", value: "40" },
+      ],
+    ],
+    [
+      "names in parentheses",
+      [
+        { name: "Mix (%)", value: "75" },
+        { name: "Size (m)", value: "40" },
+      ],
+    ],
+    [
+      "hosted ids",
+      [
+        { id: "h1", value: "75" },
+        { id: "h3", value: "40" },
+      ],
+    ],
+  ])("aren't walked for params sent by %s", async (_, params) => {
+    const getChildren = vi.spyOn(LiveAPI.prototype, "getChildren");
+    const result = await Promise.resolve().then(() =>
+      updateDevice({ id: "device-123", params }),
+    );
+
+    expect(result).toStrictEqual({
+      ...HIT,
+      params: [
+        { id: "h1", name: "Mix" },
+        { id: "h3", name: "Size" },
+      ],
+    });
+    expect(getChildren).not.toHaveBeenCalledWith("parameters");
   });
 });

@@ -93,4 +93,22 @@ describe("updateDevice - params that do and don't name the same param", () => {
       detail: "named again as id 505 later in this call",
     });
   });
+
+  // The keys differ, so only the device's params can tell they meet.
+  it("takes a macro's two names for one param", () => {
+    registerDeviceAtD2({ id: "p5", name: "Reverb", originalName: "Macro 1" });
+
+    const result = updateDevice({
+      id: "125",
+      params: [
+        { name: "Reverb (Macro 1)", value: "0.2" },
+        { name: "Reverb", value: "0.3" },
+      ],
+    });
+
+    expect(paramsOf(result)[0]).toStrictEqual({
+      name: "Reverb (Macro 1)",
+      detail: 'named again as "Reverb" later in this call',
+    });
+  });
 });
