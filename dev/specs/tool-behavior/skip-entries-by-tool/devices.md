@@ -103,10 +103,11 @@ Part of [Skip entries, tool by tool](README.md).
   path.
 - **update-device's `params` take `-inf` as the param's lowest value.** `-inf`
   and `-inf dB` (also `-∞`, `-infinity`, a Unicode minus) on a param that shows
-  a number line go to the lowest number it shows, whether that end reads
-  `-inf dB` or a number like `-144 dB`. A unit other than dB is refused as for
-  any value, in every spelling. The entry reports the value that landed; when
-  the lowest end doesn't read `-inf`, it also says
+  a number line go to the end that reads `-inf` (`-inf dB`, `-∞ dB`), else to
+  the lowest number it shows, like `-144 dB`. It goes straight to that end, not
+  to the first point that shows the same text. A unit other than dB is refused
+  as for any value, in every spelling. The entry reports the value that landed;
+  when the lowest end doesn't read `-inf`, it also says
   `detail: "no -inf on this param; set to its lowest value"`, as a hosted
   plug-in's entry does. On a hosted plug-in, see below.
 - **update-device's `params` on a hosted plug-in go to the plug-in.** A wrapper

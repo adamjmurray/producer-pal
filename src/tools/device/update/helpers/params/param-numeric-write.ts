@@ -39,33 +39,16 @@ export interface NumericWrite {
  * @returns The raw value and what a write should report, or why there is none
  */
 export function numericRawValue(write: NumericWrite): RawParamValue {
-  const { param, range } = write;
-  // Name the range by its trimmed ends: a param with a word at one end
-  // (Glue Compressor's Release tops out at "A") would otherwise be described
-  // as running "from 0.1 to A".
-  const ends = range ?? { minLabel: write.minLabel, maxLabel: write.maxLabel };
-  const labelUnit = unitForLabels(
-    write.currentLabel,
-    ends.minLabel,
-    ends.maxLabel,
-  );
-  const display = displayValueForWrite({
-    writtenText: write.writtenText,
-    inputValue: write.inputValue,
-    labelUnit,
-    known: recordedUnitFor(labelUnit, range, write.deviceName, write.paramName),
-    minLabel: ends.minLabel,
-    maxLabel: ends.maxLabel,
-  });
+  const display = displayValueInUnits(write);
 
   if (!("value" in display)) {
     return display;
   }
 
   const target: ParamStep<number> =
-    range == null
+    write.range == null
       ? { value: display.value }
-      : findRawValueForDisplay(param, display.value, range);
+      : findRawValueForDisplay(write.param, display.value, write.range);
 
   if (!("value" in target)) {
     return target;
@@ -78,10 +61,11 @@ export function numericRawValue(write: NumericWrite): RawParamValue {
 }
 
 /**
- * The raw value for "-inf": the param's lowest displayed number, whether its
- * lowest end reads "-inf dB" (parseLabel's -70) or a number. `inputValue` is
- * ignored. When that end isn't shown as -inf the entry says so, as a hosted
- * plug-in's does.
+ * The raw value for "-inf": the raw end that displays lowest, taken straight
+ * from the range. Don't search for its number: an end reading "-inf dB" parses
+ * as -70, and a param whose display passes -70 dB on the way down would land
+ * there instead. `inputValue` is ignored. When that end isn't shown as -inf
+ * the entry says so, as a hosted plug-in's does.
  * @param write - The param and its labels, with `writtenText` as "-inf" or
  *   "-inf dB" so the unit is checked as for any value
  * @returns The raw value and what a write should report, or why there is none
@@ -89,22 +73,79 @@ export function numericRawValue(write: NumericWrite): RawParamValue {
 export function lowestRawValue(
   write: NumericWrite & { range: ParamNumericRange },
 ): RawParamValue {
-  const { range } = write;
-  const found = numericRawValue({
-    ...write,
-    inputValue: Math.min(range.minValue, range.maxValue),
-  });
+  const display = displayValueInUnits(write);
 
-  if (!("raw" in found) || found.report?.changed != null) {
-    return found;
+  if (!("value" in display)) {
+    return display;
   }
 
-  const lowestLabel =
-    range.minValue <= range.maxValue ? range.minLabel : range.maxLabel;
+  const { raw, infinite } = lowestEnd(write.range);
 
-  return NEGATIVE_INFINITY_LABEL.test(lowestLabel)
-    ? found
-    : { ...found, report: { ...found.report, changed: NO_NEGATIVE_INFINITY } };
+  return {
+    raw,
+    report: {
+      requested: write.requested,
+      ...(!infinite && { changed: NO_NEGATIVE_INFINITY }),
+    },
+  };
+}
+
+/**
+ * Check the written unit against the param's and put the number on the
+ * param's display scale.
+ * @param write - The param, the requested value and the param's labels
+ * @returns The value in the param's display units, or why it was refused
+ */
+function displayValueInUnits(write: NumericWrite): ParamStep<number> {
+  const { range } = write;
+  // Name the range by its trimmed ends: a param with a word at one end
+  // (Glue Compressor's Release tops out at "A") would otherwise be described
+  // as running "from 0.1 to A".
+  const ends = range ?? { minLabel: write.minLabel, maxLabel: write.maxLabel };
+  const labelUnit = unitForLabels(
+    write.currentLabel,
+    ends.minLabel,
+    ends.maxLabel,
+  );
+
+  return displayValueForWrite({
+    writtenText: write.writtenText,
+    inputValue: write.inputValue,
+    labelUnit,
+    known: recordedUnitFor(labelUnit, range, write.deviceName, write.paramName),
+    minLabel: ends.minLabel,
+    maxLabel: ends.maxLabel,
+  });
+}
+
+/**
+ * The raw end a param displays lowest at: one that reads -inf (a word end
+ * trimmed off the numbers included), else the one with the lower number.
+ * @param range - The param's numeric range
+ * @returns That end's raw value, and whether it reads -inf
+ */
+function lowestEnd(range: ParamNumericRange): {
+  raw: number;
+  infinite: boolean;
+} {
+  const { sentinel } = range;
+
+  if (sentinel != null && NEGATIVE_INFINITY_LABEL.test(sentinel.label)) {
+    return { raw: sentinel.raw, infinite: true };
+  }
+
+  if (NEGATIVE_INFINITY_LABEL.test(range.minLabel)) {
+    return { raw: range.rawMin, infinite: true };
+  }
+
+  if (NEGATIVE_INFINITY_LABEL.test(range.maxLabel)) {
+    return { raw: range.rawMax, infinite: true };
+  }
+
+  return {
+    raw: range.minValue <= range.maxValue ? range.rawMin : range.rawMax,
+    infinite: false,
+  };
 }
 
 const NEGATIVE_INFINITY_LABEL = /^\s*[-−]\s*(?:inf|∞)/i;

@@ -66,4 +66,57 @@ describe("rawPointValues", () => {
       "not written: the parameter can't be read to convert a display value; write raw values",
     );
   });
+
+  // "-inf dB" parses as -70; on a 20·log10 fader that is raw 0.000316, not 0.
+  it.each(["-inf dB", "-inf"])(
+    "writes (%s) as the fader's -inf end, not its -70 dB point",
+    (display) => {
+      registerVolume((raw) =>
+        raw <= 0 ? "-inf dB" : `${(20 * Math.log10(raw)).toFixed(1)} dB`,
+      );
+
+      expect(
+        rawPointValues(
+          [{ time: 0, display }] as DisplayEnvelopePoint[],
+          { parameter: "volume" },
+          { kind: "regular", index: 0 },
+        ),
+      ).toStrictEqual({ points: [{ time: 0, value: 0 }] });
+    },
+  );
+
+  it("writes (-inf dB) as the lowest end of a fader with no -inf, noted", () => {
+    registerVolume((raw) => `${(raw * 150 - 144).toFixed(1)} dB`);
+
+    expect(
+      rawPointValues(
+        [{ time: 0, display: "-inf dB" }] as DisplayEnvelopePoint[],
+        { parameter: "volume" },
+        { kind: "regular", index: 0 },
+      ),
+    ).toStrictEqual({
+      points: [{ time: 0, value: 0 }],
+      clamped: "past the range, wrote (-inf dB) as -144.0 dB",
+    });
+  });
 });
+
+/**
+ * Register track 0's volume over raw 0..1, reading `label(raw)`.
+ * @param label - What the fader shows at a raw value
+ */
+function registerVolume(label: (raw: number) => string): void {
+  registerMockObject("volume", {
+    type: "DeviceParameter",
+    path: `${livePath.track(0).mixerDevice()} volume`,
+    properties: {
+      name: "Track Volume",
+      original_name: "Track Volume",
+      is_quantized: 0,
+      value: 0.5,
+      min: 0,
+      max: 1,
+    },
+    methods: { str_for_value: (raw: unknown) => label(Number(raw)) },
+  });
+}

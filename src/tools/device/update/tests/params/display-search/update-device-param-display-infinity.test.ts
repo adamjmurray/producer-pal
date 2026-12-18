@@ -23,6 +23,21 @@ function registerGain(
   unit = "dB",
   falling = false,
 ): RegisteredMockObject {
+  return registerLabels((v) => {
+    const raw = falling ? 1 - v : v;
+
+    return showInfinity && raw < 0.05
+      ? "-inf dB"
+      : `${(floor + raw * (6 - floor)).toFixed(1)} ${unit}`;
+  });
+}
+
+// A "Gain" param over raw `min`..`max` that reads `label(raw)`.
+function registerLabels(
+  label: (raw: number) => string,
+  min = 0,
+  max = 1,
+): RegisteredMockObject {
   registerDeviceWithParams("gain-param");
 
   return registerMockObject("gain-param", {
@@ -30,20 +45,17 @@ function registerGain(
       name: "Gain",
       original_name: "Gain",
       is_quantized: 0,
-      value: 0.5,
-      min: 0,
-      max: 1,
+      value: (min + max) / 2,
+      min,
+      max,
     },
-    methods: {
-      str_for_value: (v: unknown) => {
-        const raw = falling ? 1 - Number(v) : Number(v);
-
-        return showInfinity && raw < 0.05
-          ? "-inf dB"
-          : `${(floor + raw * (6 - floor)).toFixed(1)} ${unit}`;
-      },
-    },
+    methods: { str_for_value: (v: unknown) => label(Number(v)) },
   });
+}
+
+// A 20·log10 amplitude curve: raw 0 reads "-inf dB", raw 0.000316 reads -70.
+function amplitudeLabel(raw: number): string {
+  return raw <= 0 ? "-inf dB" : `${(20 * Math.log10(raw)).toFixed(1)} dB`;
 }
 
 /**
@@ -160,5 +172,99 @@ describe("updateDevice - writing -inf to a native param", () => {
       name: "Gain",
       value: -70,
     });
+  });
+
+  // "-inf dB" parses as -70, so a search for -70 stops on the real -70 dB point
+  // of a param whose display goes lower before it reaches -inf.
+  it.each(["-inf", "-inf dB", "-∞ dB"])(
+    "lands %s on the -inf end of a param that shows numbers below -70 dB",
+    (value) => {
+      const param = registerGain(-144, true);
+      const { raw, entry } = write(param, value);
+
+      expect(raw).toBe(0);
+      expect(entry).toStrictEqual({
+        id: "gain-param",
+        name: "Gain",
+        value: -70,
+      });
+    },
+  );
+
+  it.each(["-inf", "-inf dB", "-∞ dB"])(
+    "lands %s on the -inf end of a 20·log10 curve",
+    (value) => {
+      const param = registerLabels(amplitudeLabel);
+      const { raw, entry } = write(param, value);
+
+      expect(raw).toBe(0);
+      expect(entry).toStrictEqual({
+        id: "gain-param",
+        name: "Gain",
+        value: -70,
+      });
+    },
+  );
+
+  it("lands -inf on the bottom of a raw -70..6 param that reads -100 dB above it", () => {
+    // Looplet's Volume: raw -70 reads "-inf dB", raw -69 already reads -99 dB.
+    const param = registerLabels(
+      (raw) =>
+        raw <= -70
+          ? "-inf dB"
+          : `${(-100 + ((raw + 70) / 76) * 106).toFixed(1)} dB`,
+      -70,
+      6,
+    );
+
+    expect(write(param, "-inf").raw).toBe(-70);
+  });
+
+  it("lands -inf on the top of a falling param that shows numbers below -70 dB", () => {
+    const param = registerGain(-144, true, "dB", true);
+    const { raw, entry } = write(param, "-inf dB");
+
+    expect(raw).toBe(1);
+    expect(entry).toStrictEqual({ id: "gain-param", name: "Gain", value: -70 });
+  });
+
+  it("lands -inf on the exact end when the lowest end is a number", () => {
+    const param = registerGain(-144, false);
+    const { raw, entry } = write(param, "-inf");
+
+    expect(raw).toBe(0);
+    expect(entry).toStrictEqual({
+      id: "gain-param",
+      name: "Gain",
+      value: -144,
+      detail: NO_INFINITY,
+    });
+  });
+
+  it("lands -inf on an end that reads -∞ dB, a word the numbers stop short of", () => {
+    const param = registerLabels((raw) =>
+      raw < 0.05 ? "-∞ dB" : `${(-60 + raw * 66).toFixed(1)} dB`,
+    );
+    const { raw, entry } = write(param, "-inf dB");
+
+    expect(raw).toBe(0);
+    // The read shows the word, as read-device does.
+    expect(entry).toStrictEqual({
+      id: "gain-param",
+      name: "Gain",
+      value: "-∞ dB",
+    });
+  });
+
+  it("still refuses -inf in a unit the param doesn't measure on a -inf param", () => {
+    const param = registerLabels(amplitudeLabel);
+
+    expect(() =>
+      updateDevice({
+        id: "dev1",
+        params: [{ name: "Gain", value: "-inf Hz" }],
+      }),
+    ).toThrow(/no param landed/);
+    expect(param.set).not.toHaveBeenCalled();
   });
 });
