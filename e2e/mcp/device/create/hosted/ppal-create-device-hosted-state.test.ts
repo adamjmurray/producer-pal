@@ -280,7 +280,14 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
           action: "play-session-clips",
           path: clip,
         });
-        await sleep(1000);
+        // The relaunch waits for the next bar (about 2 s here), and the param
+        // holds the written value until then.
+        await expect
+          .poll(async () => Math.abs((await readDecay()) - held), {
+            timeout: 6000,
+            interval: 250,
+          })
+          .toBeGreaterThan(0.001);
 
         const first = await readDecay();
 
