@@ -110,17 +110,35 @@ export const MAX_POOLED_OBJECTS = 8192;
 /**
  * Released objects with a cleared path, waiting to be retargeted.
  *
- * Only ever refilled when the last open scope closes, which is what keeps a
- * reused object from being handed to two requests at once. Requests overlap
- * whenever a tool awaits, and there is no way to tell which request is calling
- * — LiveAPI.from is a global with no request handle and Max V8 has no async
- * context — so "nothing is in flight" is the only safe moment to recycle.
+ * Released objects come back only when the last open scope closes, which is
+ * what keeps a reused object from being handed to two requests at once.
+ * Requests overlap whenever a tool awaits, and there is no way to tell which
+ * request is calling — LiveAPI.from is a global with no request handle and Max
+ * V8 has no async context — so "nothing is in flight" is the only safe moment
+ * to recycle. Brand-new objects can go on at any time (poolNewObject).
  *
- * The cost is that concurrent requests never reach that moment, so the pool
- * stays empty and every object is built. That is today's behavior, not a
- * regression, and sequential calls (the normal case) recycle every request.
+ * The cost is that concurrent requests never recycle: only the call-start fill
+ * adds to the pool, and the rest is built. Sequential calls (the normal case)
+ * recycle every request.
  */
 const freeObjects: LiveAPI[] = [];
+
+/**
+ * How many free objects a tool call should start with.
+ *
+ * Code that runs after an awaited plug-in wrapper request can't add to the
+ * pool: what it builds belongs to the wrapper (live-api-build.ts). So the call
+ * start builds ahead what that code will need. Each object built for a wrapper
+ * raises this by one, so later calls start with enough. Never above the free
+ * list's cap.
+ */
+let poolReserve = 0;
+
+/**
+ * How many objects the last fill left the free list short, when it ran out of
+ * time. Builds for a wrapper up to this many were already counted.
+ */
+let fillOwed = 0;
 
 /**
  * Targets already resolved this request, so a repeat hands back the same object
@@ -256,7 +274,8 @@ export function trackLiveApiObject(api: LiveAPI): LiveAPI {
  * @param api - The object to forget
  */
 export function untrackLiveApiObject(api: LiveAPI): void {
-  const index = trackedObjects.indexOf(unguard(api));
+  // From the end: the object is usually the one just built.
+  const index = trackedObjects.lastIndexOf(unguard(api));
 
   if (index !== -1) {
     trackedObjects.splice(index, 1);
@@ -290,6 +309,52 @@ export function keepOutOfPool(api: LiveAPI): LiveAPI {
  */
 export function acquirePooledObject(): LiveAPI | undefined {
   return freeObjects.pop();
+}
+
+/**
+ * Put a brand-new object of Producer Pal's own on the free list now, rather
+ * than when the last scope closes.
+ *
+ * Safe while requests overlap, which recycling isn't: no request has been
+ * handed this object, so none can still be using it.
+ *
+ * @param api - The object, just built and tracked, its path cleared
+ */
+export function poolNewObject(api: LiveAPI): void {
+  untrackLiveApiObject(api);
+  freeObjects.push(api);
+}
+
+/**
+ * @returns How many objects the free list is short of the reserve
+ */
+export function poolShortfall(): number {
+  return Math.max(0, poolReserve - freeObjects.length);
+}
+
+/**
+ * Count an object built for a wrapper: it uses up what the last fill still
+ * owes, and past that asks for one more free object at each call's start, up
+ * to the cap.
+ */
+export function raisePoolReserve(): void {
+  if (fillOwed > 0) {
+    fillOwed--;
+  } else {
+    poolReserve = Math.min(MAX_POOLED_OBJECTS, poolReserve + 1);
+  }
+}
+
+/** Note what a fill that just ended still owes the reserve. */
+export function noteFillOwed(): void {
+  fillOwed = poolShortfall();
+}
+
+/**
+ * @returns How many free objects a call should start with
+ */
+export function poolReserveSize(): number {
+  return poolReserve;
 }
 
 /** Mark the start of a request that may build LiveAPI objects. */
@@ -327,6 +392,8 @@ export function endLiveApiScope(): void {
 export function resetLiveApiTracking(): void {
   trackedObjects.length = 0;
   freeObjects.length = 0;
+  poolReserve = 0;
+  fillOwed = 0;
   hostDevice = null;
   clearLiveApiMemo();
   openScopes = 0;

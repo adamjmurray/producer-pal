@@ -62,6 +62,7 @@
  */
 
 import {
+  recordLiveApiBuildAhead,
   recordLiveApiConstruct,
   recordLiveApiResolve,
 } from "./live-api-build-stats.ts";
@@ -70,6 +71,8 @@ import {
   NONEXISTENT_ID,
   parseHostDevicePath,
 } from "./live-api-id-or-path.ts";
+import { errorMessage } from "#src/shared/error-message.ts";
+import { maxError } from "#src/shared/max/v8-max-console.ts";
 import { guardStale } from "./live-api-stale-check.ts";
 import {
   acquirePooledObject,
@@ -78,8 +81,19 @@ import {
   keepOutOfPool,
   memoizeObject,
   memoizedObject,
+  noteFillOwed,
+  poolNewObject,
+  poolShortfall,
+  raisePoolReserve,
   trackLiveApiObject,
 } from "./live-api-release.ts";
+
+/**
+ * Longest one call's pool fill runs, at about 13 ms per object. Longer makes
+ * that call slower (its deadline counts it); shorter leaves code after wrapper
+ * awaits building objects it can't pool while later fills catch up.
+ */
+const FILL_BUDGET_MS = 2000;
 
 /**
  * The only targets that may be memoized. Each names one LOM object for the life
@@ -167,29 +181,31 @@ function acquireObject(target: string): LiveAPI {
  * to the wrapper, and stops resolving anything for good once the wrapper is
  * deleted. Pooled, it would make later requests report existing objects as
  * missing. So each new object is first sent to this_device to see whose it is,
- * and one that isn't Producer Pal's is used for this request only.
+ * and one that isn't Producer Pal's is used for this request only. Built on
+ * every such call, it would cost the same again each time, so it also raises
+ * the reserve {@link topUpPool} fills over the next calls. The reserve counts
+ * only builds beyond what the last fill still owes.
  *
  * @param target - Path or "id N" string, already normalized
  * @returns A tracked object pointing at the target
  */
 function constructObject(target: string): LiveAPI {
-  recordLiveApiConstruct();
-
   const host = heldHostDevice();
 
   if (host == null) {
+    recordLiveApiConstruct();
+
     // Nothing to compare against. Only outside a tool call, where no wrapper
     // request is awaited.
     return trackLiveApiObject(new LiveAPI(target));
   }
 
-  const api = trackLiveApiObject(new LiveAPI(HOST_DEVICE));
+  const { api, own } = buildBlankObject(host);
 
-  if (api.id !== host.id) {
-    keepOutOfPool(api);
+  if (!own) {
+    // So the next call starts with one more free object of its own.
+    raisePoolReserve();
   }
-
-  (api as unknown as { path: string }).path = "";
 
   if (pointAt(api, target)) {
     return api;
@@ -198,6 +214,83 @@ function constructObject(target: string): LiveAPI {
   // Live ignored the id write, so build from the target and don't reuse it:
   // whose it is was never checked.
   return keepOutOfPool(trackLiveApiObject(new LiveAPI(target)));
+}
+
+/**
+ * Build a tracked object from this_device to see whose it is, then clear it.
+ * One that isn't Producer Pal's is kept out of the pool.
+ * @param host - The held Producer Pal device object
+ * @param record - Counts the build for the build stats
+ * @returns The object, and whether it is Producer Pal's
+ */
+function buildBlankObject(
+  host: LiveAPI,
+  record = recordLiveApiConstruct,
+): { api: LiveAPI; own: boolean } {
+  record();
+
+  const api = trackLiveApiObject(new LiveAPI(HOST_DEVICE));
+  const own = api.id === host.id;
+
+  if (!own) {
+    keepOutOfPool(api);
+  }
+
+  (api as unknown as { path: string }).path = "";
+
+  return { api, own };
+}
+
+/**
+ * Fill the free list up to the reserve, so code after an awaited wrapper
+ * request finds free objects instead of building ones it can't pool.
+ *
+ * Run it at the start of a tool call, before anything is awaited. Each object
+ * is still checked, since a call can start while another waits on a wrapper,
+ * and the first that isn't Producer Pal's, or didn't clear, stops the fill and
+ * is left to this request to release. A fill stops after FILL_BUDGET_MS and
+ * the next calls go on with it.
+ */
+export function topUpPool(): void {
+  const host = heldHostDevice();
+
+  if (host == null) {
+    return;
+  }
+
+  try {
+    fillPool(host);
+  } catch (error) {
+    // The call can go on without it: what it needs is built as it goes.
+    maxError(`Could not fill the LiveAPI pool: ${errorMessage(error)}`);
+  } finally {
+    // So objects built for a wrapper while the fill catches up don't raise
+    // the reserve a second time.
+    noteFillOwed();
+  }
+}
+
+/**
+ * Build objects onto the free list until it holds the reserve, time runs out,
+ * or one isn't Producer Pal's.
+ * @param host - The held Producer Pal device object
+ */
+function fillPool(host: LiveAPI): void {
+  const started = Date.now();
+
+  for (let missing = poolShortfall(); missing > 0; missing--) {
+    if (Date.now() - started >= FILL_BUDGET_MS) {
+      return;
+    }
+
+    const { api, own } = buildBlankObject(host, recordLiveApiBuildAhead);
+
+    if (!own || api.path !== "") {
+      return;
+    }
+
+    poolNewObject(api);
+  }
 }
 
 /**

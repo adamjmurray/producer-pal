@@ -24,14 +24,18 @@ export const LOOP_DEADLINE_BUFFER_MS = CODE_EXEC_TIMEOUT_MS * 2;
  * enough to land some of the batch.
  *
  * @param timeoutMs - The MCP request timeout from ToolContext (undefined when not available)
+ * @param startedAt - When the request's clock started
  * @returns Absolute deadline timestamp, or null if timeoutMs is not available
  */
-export function computeLoopDeadline(timeoutMs?: number): number | null {
+export function computeLoopDeadline(
+  timeoutMs?: number,
+  startedAt = Date.now(),
+): number | null {
   if (timeoutMs == null) {
     return null;
   }
 
-  return Date.now() + loopBudgetMs(timeoutMs);
+  return startedAt + loopBudgetMs(timeoutMs);
 }
 
 /**

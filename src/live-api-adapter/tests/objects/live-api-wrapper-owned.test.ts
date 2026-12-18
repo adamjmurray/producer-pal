@@ -10,6 +10,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { prepareHostDevice } from "#src/live-api-adapter/live-api-build.ts";
 import { heldHostDevice } from "#src/live-api-adapter/live-api-release.ts";
+import { buildMockObjectsFor } from "#src/test/mocks/mock-live-api.ts";
 import { inRequestScope } from "./in-request-scope.ts";
 
 type Internals = { _path?: string };
@@ -18,25 +19,12 @@ const readId = Object.getOwnPropertyDescriptor(LiveAPI.prototype, "id")
   ?.get as (this: LiveAPI) => string;
 
 /**
- * Run code the way it runs after a wrapper's reply: a new object sent to
- * this_device lands on the wrapper, so it reads another id than the host's.
+ * Run code the way it runs after a wrapper's reply: what it builds belongs to
+ * the wrapper.
  * @param run - What to run
  */
 function afterWrapperReply(run: () => void): void {
-  const held = heldHostDevice();
-  const spy = vi
-    .spyOn(LiveAPI.prototype, "id", "get")
-    .mockImplementation(function (this: LiveAPI) {
-      return this !== held && (this as Internals)._path === "this_device"
-        ? "999"
-        : readId.call(this);
-    });
-
-  try {
-    run();
-  } finally {
-    spy.mockRestore();
-  }
+  buildMockObjectsFor("999", run);
 }
 
 describe("a newly built object", () => {

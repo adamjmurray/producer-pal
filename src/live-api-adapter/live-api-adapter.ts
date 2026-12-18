@@ -72,7 +72,7 @@ import {
   beginLiveApiBuildStats,
   reportLiveApiBuildStats,
 } from "./live-api-build-stats.ts";
-import { prepareHostDevice } from "./live-api-build.ts";
+import { prepareHostDevice, topUpPool } from "./live-api-build.ts";
 import { beginLiveApiScope, endLiveApiScope } from "./live-api-release.ts";
 import {
   handleNodeResponse,
@@ -119,9 +119,13 @@ const sessionState: SessionState = {
  * update via the `update_project_context` outlet round-trip).
  *
  * @param incoming - Per-request fields parsed from the contextJSON arg
+ * @param startedAt - When the request arrived
  * @returns Fresh ToolContext owned by the calling request
  */
-function buildRequestContext(incoming: Partial<ToolContext>): ToolContext {
+function buildRequestContext(
+  incoming: Partial<ToolContext>,
+  startedAt: number,
+): ToolContext {
   const context: ToolContext = {
     projectContext: sessionState.projectContext,
     smallModelMode: sessionState.smallModelMode,
@@ -133,7 +137,7 @@ function buildRequestContext(incoming: Partial<ToolContext>): ToolContext {
   // that calls another (duplicate -> updateClip) would otherwise hand the nested
   // call a fresh full budget, so N of them can overrun the timeout together and
   // lose the response to it.
-  context.deadline = computeLoopDeadline(context.timeoutMs);
+  context.deadline = computeLoopDeadline(context.timeoutMs, startedAt);
 
   return context;
 }
@@ -553,6 +557,9 @@ export async function mcp_request(
   argsJSON: string,
   contextJSON?: string | null,
 ): Promise<void> {
+  // Read first: the deadline counts the pool fill below.
+  const startedAt = Date.now();
+
   beginLiveApiScope();
 
   try {
@@ -565,7 +572,10 @@ export async function mcp_request(
       maxError(`Could not hold the device's object: ${errorMessage(error)}`);
     }
 
-    await handleRequest(requestId, tool, argsJSON, contextJSON);
+    // Here too, before any await: code after one may not be able to pool.
+    topUpPool();
+
+    await handleRequest(requestId, tool, argsJSON, contextJSON, startedAt);
   } finally {
     endLiveApiScope();
   }
@@ -579,12 +589,14 @@ export async function mcp_request(
  * @param tool - Tool name to execute
  * @param argsJSON - JSON string of arguments
  * @param contextJSON - JSON string of context
+ * @param startedAt - When the request arrived, for its deadline
  */
 async function handleRequest(
   requestId: string,
   tool: string,
   argsJSON: string,
-  contextJSON?: string | null,
+  contextJSON: string | null | undefined,
+  startedAt: number,
 ): Promise<void> {
   // Opened before the arg parse so a warning from any part of the request —
   // including the contextJSON fallback below — reaches this request's response.
@@ -609,7 +621,7 @@ async function handleRequest(
       }
     }
 
-    const requestContext = buildRequestContext(incomingContext);
+    const requestContext = buildRequestContext(incomingContext, startedAt);
 
     // Best-effort: keep the on-disk project-context backup in sync with the
     // current Live Set, and restore it into an empty param after a device

@@ -23,6 +23,7 @@ describe("live-api build stats", () => {
       resolved: 3,
       distinct: 2,
       constructed: 3,
+      builtAhead: 0,
       byShape: [["live_set tracks *", 3]],
     });
   });
@@ -37,6 +38,7 @@ describe("live-api build stats", () => {
       resolved: 2,
       constructed: 1,
       distinct: 1,
+      builtAhead: 0,
       byShape: [["live_set", 2]],
     });
   });
@@ -48,6 +50,7 @@ describe("live-api build stats", () => {
       resolved: 0,
       distinct: 0,
       constructed: 1,
+      builtAhead: 0,
       byShape: [],
     });
   });
@@ -88,11 +91,33 @@ describe("live-api build stats", () => {
       resolved: 0,
       distinct: 0,
       constructed: 0,
+      builtAhead: 0,
       byShape: [],
     });
   });
 
   describe("report", () => {
+    // The fill runs before the call starts counting, so the next call takes it.
+    it("says what the pool fill built ahead of the call", () => {
+      const warn = vi.spyOn(maxConsole, "emitWarning");
+
+      stats.recordLiveApiBuildAhead();
+      stats.recordLiveApiBuildAhead();
+      stats.beginLiveApiBuildStats();
+
+      expect(stats.liveApiBuildStats().builtAhead).toBe(2);
+
+      stats.reportLiveApiBuildStats();
+
+      expect(warn).toHaveBeenCalledWith(
+        "LiveAPI stats: 0 resolved, 0 distinct, 0 constructed, 2 built ahead",
+      );
+
+      stats.beginLiveApiBuildStats();
+
+      expect(stats.liveApiBuildStats().builtAhead).toBe(0);
+    });
+
     it("warns the totals and the shapes", () => {
       const warn = vi.spyOn(maxConsole, "emitWarning");
 
@@ -172,12 +197,14 @@ describe("live-api build stats", () => {
       disabled.beginLiveApiBuildStats();
       disabled.recordLiveApiResolve(livePath.liveSet);
       disabled.recordLiveApiConstruct();
+      disabled.recordLiveApiBuildAhead();
       disabled.reportLiveApiBuildStats();
 
       expect(disabled.liveApiBuildStats()).toStrictEqual({
         resolved: 0,
         distinct: 0,
         constructed: 0,
+        builtAhead: 0,
         byShape: [],
       });
       expect(warn).not.toHaveBeenCalled();

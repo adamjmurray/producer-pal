@@ -27,10 +27,9 @@ is used after its request ended (`live-api-adapter/live-api-stale-check.ts`).
 - Silent failures are read back, not trusted: the cleared path, and the id after
   a retarget. A bad id is dropped without an error and leaves the object on the
   last request's target.
-- Concurrent requests don't pool: the free list refills only when no request is
-  open. Correctness holds, since release fires only at zero and the free list
-  hands out each object once. One slow request holds everyone's objects, and
-  their listeners, until it finishes.
+- Concurrent requests don't recycle: released objects return only when no
+  request is open, and the free list hands out each object once. One slow
+  request holds everyone's objects, and their listeners, until it finishes.
 - Nothing here stops one request from shifting Set structure under another. Node
   runs write calls one at a time for that
   ([write-queue.md](../architecture/write-queue.md)), but a user editing Live
@@ -156,6 +155,15 @@ device object stays on its device. When none is held, one is built rather than a
 pooled one retargeted, which is only right outside the code after a wrapper
 await. So the held object is replaced the moment it is given up, never on a
 later lookup. See `prepareHostDevice` in `live-api-adapter/live-api-build.ts`.
+
+Code after a wrapper await can't pool what it builds, so each such build beyond
+what the last fill still owes raises a reserve (up to `MAX_POOLED_OBJECTS`), and
+each tool call starts by building objects onto the free list up to it, for at
+most 2 s (`topUpPool`). The per-object check is what makes this safe: a call can
+start while another waits on a wrapper, which hasn't been measured. New objects
+may join the free list while requests overlap, since none has been handed out.
+Node's answers (`node_request`, `code_exec`) are assumed, not measured, to
+resume in Producer Pal's own context.
 
 A path that starts `this_device ` is no safer: sent to a pooled object it
 resolves from the wrapper too (measured on 12.4.16 after hosted writes:
