@@ -49,8 +49,9 @@ similar, but it's no longer officially supported — the new app is recommended.
 3. Select the ZIP and confirm installation.
 
 The plugin runs `npx -y producer-pal@latest` and reconnects when Live restarts.
-If you already added Producer Pal as a custom MCP server, disable that entry
-before using the plugin.
+If you already added Producer Pal as a custom MCP server, remove that entry
+before using the plugin. A disabled entry with the same server name overrides
+the plugin's server.
 
 ::: details Manual setup if archive upload is unavailable
 
