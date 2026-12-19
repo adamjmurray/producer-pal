@@ -146,13 +146,17 @@ read back. Every conversion of an unwarped clip's seconds goes through
 has no transpose. A re-created copy gets the source's pitch before it is
 resized. Probed in Live 12.4.17.
 
-**Audio on a take lane is made the whole sample long.** `create_audio_clip`
-takes no length, and nothing on a lane can be moved, duplicated or deleted. So a
-copy re-created there clears the sample's length of the lane before it is
-trimmed, including clips past where the copy ends. MIDI has no such limit (its
-length is a parameter), and a main lane builds a clip elsewhere and moves it in.
-`duplicate` makes a call's audio copies on one lane in ascending order and says
-what each cut.
+**Audio on a take lane is made the whole file long.** `create_audio_clip` takes
+no length, and nothing on a lane can be moved, duplicated or deleted. So a copy
+re-created there clears the file's length of the lane before it is trimmed,
+including clips past where the copy ends. That length is the file's own warp,
+not its seconds at the Set's tempo: the 96 BPM `drum-loop-8bar.wav` is made 32
+beats long at 108 BPM (its 20 s are 36 beats) and at 60 BPM (20 beats). It can't
+be read before the clip exists, so plan as if the copy clears the rest of the
+lane. MIDI has no such limit (its length is a parameter), and a main lane builds
+a clip elsewhere and moves it in. `duplicate` makes a call's audio copies on one
+lane in ascending order and says what each cut, read from the lane afterwards.
+Probed in Live 12.4.17.
 
 Neither step can be undone, so a move that would be refused (a track that won't
 take the clip) is checked first: nothing is moved or resized, and the refusal is

@@ -86,7 +86,7 @@ export function copiesOverSource(
  * it reaches the longer of the two. Ordering a copy against a shorter span
  * lands it in the safe bucket while it really overwrites a source.
  *
- * An audio copy onto a take lane clears the whole sample's length, whatever it
+ * An audio copy onto a take lane clears about the sample's length, whatever it
  * is trimmed to after (see {@link laneAudioReach}).
  * @param source - The clip being copied
  * @param arrangementLength - The raw arrangementLength param
@@ -117,17 +117,32 @@ export function copySpanBeats(
 }
 
 /**
- * How far an audio copy onto a take lane clears, whatever length it ends at.
- * `create_audio_clip` on a lane makes the whole sample at the target and
+ * A guess at how far an audio copy onto a take lane clears, whatever length it
+ * ends at. `create_audio_clip` on a lane makes the whole file at the target and
  * clears that stretch; a lane clip can't be moved or cleared afterward, so the
  * copy can't be made elsewhere and trimmed in.
+ *
+ * Only good for choosing which clips to read again after the copy. Live makes
+ * the clip at the file's warped length, which is longer than this when the Set
+ * is slower than the file and shorter when it is faster, so nothing may be
+ * ordered or reported from it (see {@link laneClearUnknown}).
  * @param source - The clip being copied
- * @returns The sample's length in beats, 0 for a MIDI clip or an unknown one
+ * @returns The sample's seconds in beats, 0 for a MIDI clip or an unknown one
  */
 export function laneAudioReach(source: LiveAPI): number {
-  return source.getProperty("is_midi_clip") === 1
-    ? 0
-    : audioSampleBeats(source);
+  return laneClearUnknown(source) ? audioSampleBeats(source) : 0;
+}
+
+/**
+ * Whether a copy onto a take lane clears a stretch nobody can know before it is
+ * made. Audio does: the length Live makes it is the file's own warp, which can't
+ * be read without making a clip of the file. Plan as if it clears the rest of
+ * the lane.
+ * @param source - The clip being copied
+ * @returns True for an audio clip
+ */
+export function laneClearUnknown(source: LiveAPI): boolean {
+  return source.getProperty("is_midi_clip") !== 1;
 }
 
 /**

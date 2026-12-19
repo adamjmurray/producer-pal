@@ -11,9 +11,10 @@
 // which would otherwise copy what it left of the source. When a source has two
 // or more of those, each would also trim the source for the next, so the plan
 // tells them to copy a spare of it instead (see duplicate-run.ts). An audio copy
-// onto a take lane clears the whole sample's length of the lane before it is
-// trimmed, so it is made before the copies of the call that sit past its own
-// end, which it would otherwise cut into.
+// onto a take lane clears the file's warped length of the lane before it is
+// trimmed, and that length can't be known first. So it is made before every
+// copy of the call that starts past its own end on that lane, which it might
+// otherwise cut into.
 
 import {
   type Plan,
@@ -23,7 +24,7 @@ import { isTakeLaneClip } from "#src/tools/shared/arrangement/helpers/take-lanes
 import {
   copiesOverSource,
   copySpanBeats,
-  laneAudioReach,
+  laneClearUnknown,
 } from "../clip/plan/copy-plan.ts";
 import { liveObject, meterOf } from "./duplicate-run.ts";
 import {
@@ -64,7 +65,7 @@ interface LaneWrite {
   /** The stretch the finished copy covers */
   from: number;
   to: number;
-  /** How far it clears the lane while it is made */
+  /** How far it clears the lane while it is made; Infinity when unknown */
   reachTo: number;
 }
 
@@ -159,11 +160,15 @@ function landingOnSource(group: Group, run: DuplicateRun): Landing {
       label.sourceStart,
     ),
   );
+  // An audio copy onto a take lane may clear any length past its start.
+  const unknown = laneClearUnknown(source);
   const over = copiesOverSource(
     source,
     copies.map(({ body }) => body.target),
     copies.map(({ body }) => body.startBeats),
-    spans,
+    spans.map((span, at) =>
+      unknown && copies[at]?.body.target.takeLane != null ? Infinity : span,
+    ),
   );
 
   return {
@@ -327,8 +332,9 @@ function laneWrites(
           lane: cover.lane,
           from: cover.from,
           to: cover.to,
-          reachTo:
-            body.startBeats + laneAudioReach(liveObject(run, body.sourceId)),
+          reachTo: laneClearUnknown(liveObject(run, body.sourceId))
+            ? Infinity
+            : cover.to,
         });
       }
     }

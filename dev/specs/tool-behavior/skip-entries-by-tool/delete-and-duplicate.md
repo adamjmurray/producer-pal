@@ -222,20 +222,21 @@ Part of [Skip entries, tool by tool](README.md).
   grown after, as before. What the copy is planned to clear (the order of a
   fan-out, what a later copy says it overwrote or shortened) follows the same
   split.
-- **duplicate: audio re-created onto a take lane clears the sample's length.**
-  Audio is not cut first: `create_audio_clip` on a lane makes the whole sample,
-  at the clip's warp state, and clears that stretch of the lane, and a lane clip
+- **duplicate: audio re-created onto a take lane clears the file's length.**
+  Audio is not cut first: `create_audio_clip` on a lane makes the whole file, at
+  the file's own warp, and clears that stretch of the lane, and a lane clip
   can't be built elsewhere. A neighbour inside that stretch past the copy's end
   is cut or overwritten, and the copy's entry says which clip
-  (`shortened the clip at ...`, `overwrote the clip at ...`), from the length
-  the sample plays at the Set's tempo (an estimate: a warped clip's real length
-  follows its warp markers). The same holds for `sourceStart`. The planner makes
-  a call's own audio copies on one lane in ascending order, so a copy never cuts
-  a later copy of the same call, and entries still come back in the order asked.
-  It can't avoid clips already on the lane. A promoted audio copy is cut first
-  like MIDI, since the main lane builds it elsewhere. A clip whose sample length
-  can't be read is planned as the asked length, and a cut it causes is still
-  reported from what the lane shows.
+  (`shortened the clip at ...`, `overwrote the clip at ...`), read from the lane
+  after the copy is made. The same holds for `sourceStart`. How far the copy
+  clears can't be known before it is made (a warped file is longer than its
+  seconds in a slower Set, shorter in a faster one), so the planner assumes the
+  rest of the lane: a call's own audio copies on one lane are made in ascending
+  order, so a copy never cuts a later copy of the same call, and one that starts
+  before its own source's end is made after that source's other copies. Entries
+  still come back in the order asked. It can't avoid clips already on the lane.
+  A promoted audio copy is cut first like MIDI, since the main lane builds it
+  elsewhere.
 - **duplicate: automation written for another length.** A session clip with
   automation copied to the arrangement at an `arrangementLength` other than its
   own has its track automation lane written for the span first. If that stops

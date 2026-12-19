@@ -3,10 +3,10 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-// Live makes an audio clip on a take lane the whole sample long and clears that
+// Live makes an audio clip on a take lane the whole file long and clears that
 // stretch of the lane, whatever length the copy is trimmed to after. So the
-// copy says what it hit across the sample's length, and is made ahead of the
-// copies of its call that sit in that stretch.
+// copy says what it hit across that length, and is made ahead of the copies of
+// its call that start past it: how far it clears can't be known first.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "../duplicate-mocks-test-helpers.ts";
@@ -59,10 +59,14 @@ const NEIGHBOUR = { start: 36, end: 56 };
 /**
  * @param laneClips - The clips already on the first take lane
  * @param source - Where the source lives: the main lane or the take lane
+ * @param made - How long the lane makes an audio clip, and where the source is
+ * @param made.clipLength - Beats; the sample's seconds are 32
+ * @param made.sourceStart - Where the 4-bar source starts, in beats
  */
 function setUp(
   laneClips: Array<{ start: number; end: number }>,
   source: "main" | "lane" = "main",
+  { clipLength = 32, sourceStart = 0 } = {},
 ): RegisteredMockObject {
   registerMockObject("live-set", {
     path: livePath.liveSet,
@@ -78,14 +82,18 @@ function setUp(
         ? livePath.track(0).arrangementClip(0)
         : livePath.track(0).takeLane(0).arrangementClip(0),
     type: "Clip",
-    properties: AUDIO,
+    properties: {
+      ...AUDIO,
+      start_time: sourceStart,
+      end_time: sourceStart + 16,
+    },
   });
 
   // The lane makes an audio clip as long as the sample.
   return registerTakeLaneTrack({
     initialLanes: 1,
     hasMidiInput: 0,
-    clipLength: 32,
+    clipLength,
     trimsPartialOverlaps: true,
     initialLaneClips: [laneClips],
   });
@@ -190,6 +198,30 @@ describe("an audio copy onto a take lane, asked for less than the sample", () =>
       "t0/l0[17|1]",
       "t0/l0[13|1]",
     ]);
+  });
+
+  // In a Set slower than the file, the warped clip is longer than the sample's
+  // seconds: here 12 bars, not 8.
+  it("makes copies in ascending order past the sample's seconds too", async () => {
+    setUp([], "main", { clipLength: 48 });
+
+    const entries = await copyTo("t0/l0[23|1],t0/l0[13|1]");
+
+    expect(madeAt()).toStrictEqual([48, 88]);
+    expect(laneStarts()).toStrictEqual([48, 88]);
+
+    for (const entry of entries) {
+      expect(entry.detail).not.toMatch(/overwr|shortened/);
+    }
+  });
+
+  it("makes a copy that may clear its source last, past the sample's seconds", async () => {
+    setUp([], "lane", { clipLength: 48, sourceStart: 40 });
+
+    // The copy at 1|1 clears to beat 48, into the source at beat 40.
+    await copyTo("t0/l0[1|1],t0/l0[21|1]");
+
+    expect(madeAt()).toStrictEqual([80, 0]);
   });
 
   it("keeps the order named for copies that overlap", async () => {

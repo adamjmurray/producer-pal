@@ -241,6 +241,52 @@ describe("a re-created copy asked for less than the clip", () => {
     await expectClip(copy.id, "25|1", "2bar");
   });
 
+  // The loop is 8 bars warped but 9 bars of seconds at the Set's tempo. Live
+  // makes it 8 bars long, so a clip in the ninth bar is untouched.
+  it("leaves alone a clip past the warped length, for audio onto a take lane", async () => {
+    const source = await makeAudio(`${AUDIO}[1|1]`);
+    const neighbour = await makeAudio(`${AUDIO}/l0[33|1]`);
+    const copy = await copyOne(source.id, `${AUDIO}/l0[25|1]`);
+
+    expect(copy.detail ?? "").not.toMatch(/overwrote|shortened/);
+    await expectClip(neighbour.id, "33|1", "8bar");
+    await expectClip(copy.id, "25|1", "2bar");
+  });
+
+  // At a slow tempo the sample's seconds are fewer beats than its warped
+  // length, and Live still clears the warped length.
+  it("says the clip it cut past the sample's seconds, at a slow tempo", async () => {
+    await ctx.client!.callTool({
+      name: "ppal-update-live-set",
+      arguments: { tempo: 60 },
+    });
+
+    const source = await makeAudio(`${AUDIO}[1|1]`);
+
+    await makeAudio(`${AUDIO}/l0[31|1]`);
+
+    const copy = await copyOne(source.id, `${AUDIO}/l0[25|1]`);
+
+    expect(copy.detail).toContain(`shortened the clip at ${AUDIO}/l0[33|1]`);
+    await expectClip(copy.id, "25|1", "2bar");
+  });
+
+  it("makes audio copies in reverse order at a slow tempo, none cut", async () => {
+    await ctx.client!.callTool({
+      name: "ppal-update-live-set",
+      arguments: { tempo: 60 },
+    });
+
+    const source = await makeAudio(`${AUDIO}[1|1]`);
+    const copies = await copyTwoBars(
+      source.id,
+      `${AUDIO}/l0[31|1],${AUDIO}/l0[25|1]`,
+    );
+
+    await expectClip(copies[0]!.id, "31|1", "2bar");
+    await expectClip(copies[1]!.id, "25|1", "2bar");
+  });
+
   it("says the clip it cut, for part of audio onto a take lane", async () => {
     const source = await makeAudio(`${AUDIO}[1|1]`);
 
