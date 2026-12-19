@@ -78,6 +78,32 @@ the write lands as asked, and the clip's entry says so in `detail`:
   can change the region after the notes are written.
 - Muted notes are never counted. `code` rewrites are not checked yet.
 
+### What plays
+
+The region is what the clip sounds, not what its markers span:
+
+- A session clip plays `start_marker`..`end_marker`, or when looping from the
+  earlier of `start_marker` and `loop_start` to `loop_end`.
+- An arrangement clip also stops where it ends on the timeline. Live keeps a
+  trimmed clip's notes and markers and only shortens the clip, so a 2-bar piece
+  cut from an 8-bar clip still holds 8 bars of notes and an `end` of `9|1`. This
+  is true of every trim: `arrangementSplit`, a shorter `arrangementLength` (on
+  `ppal-update-clip` or `ppal-duplicate`), a `sourceStart` copy, and a clip
+  trimmed by hand in Live. No tool deletes the notes it trims away, so dragging
+  the clip's edge back out in Live restores them.
+- A looping arrangement clip that ends partway round its loop plays two
+  stretches: `loop_start` up to where it stops, and `start_marker`..`loop_end`.
+
+Edits reach every note a read lists, silent ones included, so `read-clip` keeps
+listing them and says which ones sound. When any listed note starts outside what
+plays it adds:
+
+- `unplayedNotes`: how many do.
+- `plays`: the stretch that sounds, in the clip's meter with the end excluded
+  (`"3|1-5|1"`), or two comma-separated stretches.
+
+Neither field is shown when every listed note plays.
+
 ## Notes cut short by an overlap
 
 Live holds no two overlapping notes at one pitch: it cuts the earlier one at the

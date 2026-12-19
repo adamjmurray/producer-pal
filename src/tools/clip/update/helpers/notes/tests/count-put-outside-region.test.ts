@@ -18,7 +18,7 @@ function note(pitch: number, start: number): NoteEvent {
 }
 
 describe("countPutOutsideRegion", () => {
-  const region = { from: 0, to: 4 };
+  const region = [{ from: 0, to: 4 }];
 
   it("counts the notes a write put outside the region", () => {
     expect(

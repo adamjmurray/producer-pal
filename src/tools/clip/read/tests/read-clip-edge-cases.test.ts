@@ -114,6 +114,8 @@ describe("readOneClip", () => {
       length: "1bar",
       triggered: true,
       notes: "v100 n/16 C1 1|1,3\nv90 D1 1|2,4",
+      unplayedNotes: 1,
+      plays: "1|2-2|2",
     });
   });
 

@@ -35,13 +35,13 @@ describe("clipPlayRegion", () => {
   it("runs from the start marker to the end marker for a clip that isn't looping", () => {
     expect(
       clipPlayRegion(clipWith({ ...REGION_PROPS, looping: 0 })),
-    ).toStrictEqual({ from: 4, to: 16 });
+    ).toStrictEqual([{ from: 4, to: 16 }]);
   });
 
   it("runs from the earlier of the start marker and loop start to loop end when looping", () => {
     expect(
       clipPlayRegion(clipWith({ ...REGION_PROPS, looping: 1 })),
-    ).toStrictEqual({ from: 2, to: 8 });
+    ).toStrictEqual([{ from: 2, to: 8 }]);
   });
 
   it("starts at the start marker when it is before the loop start", () => {
@@ -49,12 +49,79 @@ describe("clipPlayRegion", () => {
       clipPlayRegion(
         clipWith({ ...REGION_PROPS, looping: 1, start_marker: 1 }),
       ),
-    ).toStrictEqual({ from: 1, to: 8 });
+    ).toStrictEqual([{ from: 1, to: 8 }]);
+  });
+});
+
+describe("clipPlayRegion on an arrangement clip", () => {
+  /**
+   * An arrangement clip that runs for a number of beats.
+   * @param props - The clip's region and looping
+   * @param beats - How long it runs on the timeline
+   * @returns The clip
+   */
+  function arrangementClip(
+    props: Record<string, number>,
+    beats: number,
+  ): LiveAPI {
+    return clipWith({
+      ...props,
+      is_arrangement_clip: 1,
+      start_time: 32,
+      end_time: 32 + beats,
+    });
+  }
+
+  it("stops where the clip ends, short of the end marker", () => {
+    expect(
+      clipPlayRegion(arrangementClip({ ...REGION_PROPS, looping: 0 }, 8)),
+    ).toStrictEqual([{ from: 4, to: 12 }]);
+  });
+
+  it("stops at the end marker of a clip that runs past its content", () => {
+    expect(
+      clipPlayRegion(arrangementClip({ ...REGION_PROPS, looping: 0 }, 40)),
+    ).toStrictEqual([{ from: 4, to: 16 }]);
+  });
+
+  it("stops inside the first pass of a loop it never finishes", () => {
+    expect(
+      clipPlayRegion(arrangementClip({ ...REGION_PROPS, looping: 1 }, 2)),
+    ).toStrictEqual([{ from: 4, to: 6 }]);
+  });
+
+  it("plays two stretches when it ends partway round the loop", () => {
+    expect(
+      clipPlayRegion(arrangementClip({ ...REGION_PROPS, looping: 1 }, 5)),
+    ).toStrictEqual([
+      { from: 2, to: 3 },
+      { from: 4, to: 8 },
+    ]);
+  });
+
+  it("plays the whole loop once it comes back round to the start marker", () => {
+    expect(
+      clipPlayRegion(arrangementClip({ ...REGION_PROPS, looping: 1 }, 6)),
+    ).toStrictEqual([{ from: 2, to: 8 }]);
+  });
+
+  it("plays only the first pass when the clip ends at the loop end", () => {
+    expect(
+      clipPlayRegion(arrangementClip({ ...REGION_PROPS, looping: 1 }, 4)),
+    ).toStrictEqual([{ from: 4, to: 8 }]);
+  });
+
+  it("starts before the loop and stops inside it", () => {
+    expect(
+      clipPlayRegion(
+        arrangementClip({ ...REGION_PROPS, looping: 1, start_marker: 0 }, 4),
+      ),
+    ).toStrictEqual([{ from: 0, to: 4 }]);
   });
 });
 
 describe("startsOutside", () => {
-  const region = { from: 4, to: 8 };
+  const region = [{ from: 4, to: 8 }];
 
   it.each([
     [3.9, true],
@@ -63,6 +130,16 @@ describe("startsOutside", () => {
     [8, true],
   ])("a note at %d: outside is %s", (start_time, outside) => {
     expect(startsOutside({ start_time }, region)).toBe(outside);
+  });
+
+  it("is inside when any stretch holds the note", () => {
+    const twoSpans = [
+      { from: 0, to: 1 },
+      { from: 4, to: 8 },
+    ];
+
+    expect(startsOutside({ start_time: 5 }, twoSpans)).toBe(false);
+    expect(startsOutside({ start_time: 2 }, twoSpans)).toBe(true);
   });
 });
 
@@ -95,7 +172,7 @@ describe("countStartingOutside", () => {
 });
 
 describe("countPutOutside", () => {
-  const region = { from: 0, to: 8 };
+  const region = [{ from: 0, to: 8 }];
 
   it("leaves out notes that were already outside and written back as they were", () => {
     const before = [{ pitch: 60, start_time: 9 }];

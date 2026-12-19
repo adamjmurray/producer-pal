@@ -10,7 +10,7 @@ import {
   createClipProps44,
   createTestNote,
   setupMidiClipMock,
-} from "./read-clip-test-helpers.ts";
+} from "../read-clip-test-helpers.ts";
 
 describe("readOneClip with muted notes", () => {
   beforeEach(() => {
