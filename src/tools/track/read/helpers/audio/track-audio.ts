@@ -26,6 +26,7 @@ import { notInMix } from "./not-in-mix.ts";
 import { type ReadTrackArgs } from "../read-track-targets.ts";
 import { compareToReference } from "./track-audio-reference.ts";
 import { bandShares } from "./track-audio-shares.ts";
+import { levelFields } from "./track-audio-levels.ts";
 import { sideChanges, sidesLine } from "./track-audio-sides.ts";
 
 // Models left listeners on in evals even with the Skill saying to remove them.
@@ -37,7 +38,7 @@ const ADD_LISTENER =
   'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+".';
 
 const NOT_LAST =
-  "This listener isn't last in the chain, so it doesn't hear the devices after it: move it to the end (ppal-update-device toPath).";
+  "This listener isn't last in the chain, so it doesn't hear the devices after it: move it to the end (ppal-update-device toPath), unless you're measuring the input to the device after it.";
 
 // The fader comes after the listener, so a model that turns it sees no change.
 const FADER_AFTER =
@@ -224,6 +225,7 @@ function describe(
 
   return [
     `${barsHeard(reading, timing)}: pk ${m.peak} lufs ${m.lufs} cr ${m.crest}`,
+    ...levelFields(m),
     `corr ${m.corr} low ${m.lowCorr}`,
     `S/M ${sideMid}`,
     `dBFS ${dbfs}`,

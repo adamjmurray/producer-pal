@@ -156,6 +156,25 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
     expect(Math.abs(lufs(await readAudio(mix)) - loopOnly)).toBeLessThan(1);
 
+    // The level spread: quiet, typical and loud loudness in order, and the
+    // share of samples above each level, which grows as the level drops.
+    const loop = await readAudio(mix, { audioRange: "1-2" });
+    const spread = /\| spread (-\d+)\/(-\d+)\/(-\d+) \|/.exec(loop);
+
+    expect(spread).not.toBeNull();
+    expect(Number(spread![1])).toBeLessThanOrEqual(Number(spread![2]));
+    expect(Number(spread![2])).toBeLessThanOrEqual(Number(spread![3]));
+    expect(Number(spread![3])).toBeLessThanOrEqual(0);
+
+    const above = /\| above ([^|]+) \|/.exec(loop)?.[1] ?? "";
+    const shares = [...above.matchAll(/-\d+dB ([\d.]+)%/g)].map((m) =>
+      Number(m[1]),
+    );
+
+    expect(shares.length).toBeGreaterThan(0);
+    expect(shares).toStrictEqual(shares.toSorted((a, b) => a - b));
+    expect(shares.at(-1)).toBeLessThanOrEqual(100);
+
     // The silent half differs from the loop.
     const compared = await readAudio(mix, {
       audioRange: "1-2",

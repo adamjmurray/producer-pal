@@ -71,3 +71,14 @@ Part of [Skip entries, tool by tool](README.md).
   is a miss: a lone `read-clip` throws `no clip at <path>` (or the group-track
   wording, for a group track's slot), a listed one is a skip, and `read-scene`
   and `read-track` leave it out of their clip lists.
+- **read-track's `audio` reading says how the level is spread, in two fields
+  after `cr`.** `spread` is the 10th, 50th and 95th percentile of the 400 ms
+  loudness in whole LUFS, windows under -70 LUFS left out. `above` is the share
+  of samples whose peak (either channel) is over -3, -6, ... -24 dBFS, with two
+  significant digits, listing only levels at 0.01% or more; with none it reads
+  `above none`. Both always show on a reading from a listener that sends them:
+  there is no opt-in, and each range of an `audioCompare` shows its own. A field
+  is left out, and nothing else changes, only when the listener didn't send a
+  valid one: it is older, it sent the wrong shape, or (`spread`) under two
+  windows are over the gate. Absent never means quiet. Neither is part of the
+  `audioCompare` differences.

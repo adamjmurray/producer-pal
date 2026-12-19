@@ -36,9 +36,10 @@ committed.
   clipped samples, mid power in 7 bands (sub 20-60 Hz up to air 6-20 kHz), side
   power and mid x side in the same 7 (with mid, each band's left and right
   power), mid/side power in 3 bands, and K-weighted power per 100 ms slice (the
-  BS.1770 shelf and high-pass, computed for the sample rate). When its `snap`
-  param changes it copies the sums into a buffer and restarts, in the same
-  sample.
+  BS.1770 shelf and high-pass, computed for the sample rate), and eight counts
+  of samples whose peak (the louder channel) is above -3, -6, ... -24 dBFS. When
+  its `snap` param changes it copies the sums into a buffer and restarts, in the
+  same sample.
 - **v8** (`listener.js`) watches the song time and snaps at the first update
   after each bar line, so each bar gets its own sums. A jump back of 0.1 beats
   or more inside the same bar (a loop of one bar or less) ends that pass too: it
@@ -70,26 +71,26 @@ An FFT would cut the typical error to 2-4 dB, at the cost of a gen~ rewrite.
 
 One line per range: which of its bars were measured and how many seconds they
 hold (`heard in part: 0.9 of 2 s` under 95% of their length), then peak,
-loudness, crest, correlation (all and low end), side vs mid per band (`mono`
-when there's no side, `all-side` when left and right cancel, `silent` under -100
-dB), dBFS per band (`≤` marks a ceiling), left minus right per band on the main
-track and groups (`L-R`, ceilings left out, `L only` past 40 dB), spectral tilt,
-and flags (`silent`, `clipping`, `low_end_out_of_phase`, `low_end_wide`,
-`overcompressed`). A plain track gets no `L-R`: its listener sits before its own
-pan, so it would call a part balanced that the pan puts on one side. A read of
-the main track or a group also names the tracks behind each band (see
-[Contributors](#contributors)), unless it compares with a reference, which names
-them for the bands that differ. A range with nothing measured names the bars
-that were, and the latest run of them to read: bars count song time, which runs
-on while Session clips loop, so models asked for a clip's own bars. The listener
-names that run (`latestBars`): the bars of its latest launch, as below. On a
-track that played Session clips it names the slots to read instead. A reply from
-a track the mix doesn't hear (muted, in a muted group, or silenced by another
-track's solo) starts by saying so: the listener sits before the mute, so models
-took its numbers as part of the mix. Mute is read at read time, not when the
-bars played. Every reply from a track with a listener ends by asking for the
-listeners to be deleted when the user is done. A range param that doesn't parse
-is refused, and nothing is read.
+loudness, loudness spread, crest, time above each level, correlation (all and
+low end), side vs mid per band (`mono` when there's no side, `all-side` when
+left and right cancel, `silent` under -100 dB), dBFS per band (`≤` marks a
+ceiling), left minus right per band on the main track and groups (`L-R`,
+ceilings left out, `L only` past 40 dB), spectral tilt, and flags (`silent`,
+`clipping`, `low_end_out_of_phase`, `low_end_wide`, `overcompressed`). A plain
+track gets no `L-R`: its listener sits before its own pan, so it would call a
+part balanced that the pan puts on one side. A read of the main track or a group
+also names the tracks behind each band (see [Contributors](#contributors)),
+unless it compares with a reference, which names them for the bands that differ.
+A range with nothing measured names the bars that were, and the latest run of
+them to read: bars count song time, which runs on while Session clips loop, so
+models asked for a clip's own bars. The listener names that run (`latestBars`):
+the bars of its latest launch, as below. On a track that played Session clips it
+names the slots to read instead. A reply from a track the mix doesn't hear
+(muted, in a muted group, or silenced by another track's solo) starts by saying
+so: the listener sits before the mute, so models took its numbers as part of the
+mix. Mute is read at read time, not when the bars played. Every reply from a
+track with a listener ends by asking for the listeners to be deleted when the
+user is done. A range param that doesn't parse is refused, and nothing is read.
 
 ### Loudness
 
@@ -107,6 +108,38 @@ gate, it is the loudness of all of them.
 A slice cut short by a bar line counts when half of it was heard, and windows
 run across the bars of a range as if they were played in a row. Left and right
 count equally, so a mono track reads 3 dB over its RMS at 1 kHz.
+
+### Level spread
+
+A compressor's threshold or a limiter's ceiling needs to know how a part's level
+is spread, not only how loud it is, so a reading also gives two fields (for
+dynamics settings; the Skill says to put the listener right before the device):
+
+- **`spread`**: the 10th, 50th and 95th percentile of the 400 ms loudness (the
+  gating windows, stepped by a slice) in LUFS, linearly interpolated. Windows
+  under the -70 LUFS absolute gate are left out so rests don't set the quiet
+  end; the relative gate is not applied, since it would cut that end too. With
+  under two windows over the gate there is no spread, and the field is absent.
+  The listener sends `lufsSpread` for it. Windows run across the bars of a range
+  as if played in a row, so `spread` inherits that for bars that aren't
+  adjacent.
+- **`above`**: gen~ counts, per bar, the samples whose larger channel peak is
+  above -3, -6, ... -24 dBFS. Each count takes every sample above its level, so
+  the counts nest, and they add across bars like the other sums. A read divides
+  by the samples measured and sends percents. The line shows two significant
+  digits and only levels at 0.01% or more; with none, it says `above none`, and
+  with no valid field from the listener (older or malformed) it leaves the field
+  out, so absent never reads as quiet. Eight bins: a ceiling or threshold rarely
+  sits below -24 dBFS, and each count costs one compare per sample and one
+  number per bar. It is sample peak, so a limiter's true-peak ceiling can sit a
+  little higher than the figures show.
+
+The counts sit at stats 38-45 and the loudness slices move to 46 on (`STATS` and
+`BINS` in `listener.js`, the layout comment in `listener.genexpr`: change them
+together). A device is one file with its gen~ and script together, so an older
+device in a Set has the old script and sends neither field; a read leaves them
+out and the rest is unchanged. They are not part of the `audioCompare`
+differences, but the second range's line of an `audioCompare` shows its own.
 
 ### Session clips
 
@@ -221,8 +254,9 @@ A client that cuts the Skills out of the connect result doesn't get the workflow
 at all: fix that at the client.
 
 A read of a track whose listener isn't last in the chain says so, and to move it
-to the end: it measures only what reaches it. The note doesn't depend on Keep
-Last, so it also shows for a listener followed only by other listeners.
+to the end: it measures only what reaches it, unless the model is measuring the
+input to the device after it (a compressor's threshold). The note doesn't depend
+on Keep Last, so it also shows for a listener followed only by other listeners.
 
 ### Keeping last
 

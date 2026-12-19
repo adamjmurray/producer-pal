@@ -122,6 +122,7 @@ describe("listener.js", () => {
       lastHeardAt: 1000,
       peak: -6,
       lufs: -17.7,
+      lufsSpread: [-17.7, -17.7, -17.7],
       crest: 14,
       corr: 1,
       lowCorr: 1,
@@ -149,6 +150,7 @@ describe("listener.js", () => {
       bandCorr: everyBand(1),
       tilt: expect.any(Number),
       clipped: 0,
+      above: [0, 0, 0, 0, 0, 0, 0, 0],
     });
   });
 

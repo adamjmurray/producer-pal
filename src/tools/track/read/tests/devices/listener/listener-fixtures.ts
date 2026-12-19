@@ -61,7 +61,7 @@ export const CLEAN_UP =
 
 /** The line a reading gets when devices sit after the listener. */
 export const NOT_LAST =
-  "This listener isn't last in the chain, so it doesn't hear the devices after it: move it to the end (ppal-update-device toPath).";
+  "This listener isn't last in the chain, so it doesn't hear the devices after it: move it to the end (ppal-update-device toPath), unless you're measuring the input to the device after it.";
 
 export const BANDS: Record<ListenerBand, number> = {
   sub: -30,

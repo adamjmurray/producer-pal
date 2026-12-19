@@ -12,8 +12,11 @@
 // 15-20 mid/side power: lo M S, mid M S, hi M S, 21 clipped samples,
 // 22 sample rate, 23 how many loudness slices follow, 24-30 side-channel power
 // in the same 7 bands, 31-37 mid x side in them (with mid and side, that gives
-// each band's left and right power), 38 on: K-weighted mean power (L + R) of
-// each 100 ms slice.
+// each band's left and right power), 38-45 samples whose peak (the louder
+// channel) is above -3, -6, ... -24 dBFS (each counts every sample above its
+// level, so the counts nest), 46 on: K-weighted mean power (L + R) of each
+// 100 ms slice. listener.js has the same numbers (STATS, BINS): keep them in
+// step.
 
 // Filter state lives in Data, one row per biquad: a History inside a gen
 // function is shared by every call to it, so it can't hold per-filter state.
@@ -96,6 +99,7 @@ History n(0), ll(0), rr(0), lr(0), pk(0), lll(0), lrr(0), llr(0);
 History e1(0), e2(0), e3(0), e4(0), e5(0), e6(0), e7(0);
 History mlo(0), slo(0), mmid(0), smid(0), mhi(0), shi(0), clip(0);
 History ks(0), kc(0), si(0);
+History ab1(0), ab2(0), ab3(0), ab4(0), ab5(0), ab6(0), ab7(0), ab8(0);
 History q1(0), q2(0), q3(0), q4(0), q5(0), q6(0), q7(0);
 History c1(0), c2(0), c3(0), c4(0), c5(0), c6(0), c7(0);
 
@@ -138,7 +142,7 @@ if (snap != lastsnap) {
 	}
 	poke(stats, si, 23);
 	for (i = 0; i < si; i += 1) {
-		poke(stats, peek(kslices, i), 38 + i);
+		poke(stats, peek(kslices, i), 46 + i);
 	}
 	ks = 0; kc = 0; si = 0;
 	poke(stats, n, 0); poke(stats, ll, 1); poke(stats, rr, 2); poke(stats, lr, 3);
@@ -153,11 +157,14 @@ if (snap != lastsnap) {
 	poke(stats, q5, 28); poke(stats, q6, 29); poke(stats, q7, 30);
 	poke(stats, c1, 31); poke(stats, c2, 32); poke(stats, c3, 33); poke(stats, c4, 34);
 	poke(stats, c5, 35); poke(stats, c6, 36); poke(stats, c7, 37);
+	poke(stats, ab1, 38); poke(stats, ab2, 39); poke(stats, ab3, 40); poke(stats, ab4, 41);
+	poke(stats, ab5, 42); poke(stats, ab6, 43); poke(stats, ab7, 44); poke(stats, ab8, 45);
 	n = 0; ll = 0; rr = 0; lr = 0; pk = 0; lll = 0; lrr = 0; llr = 0;
 	e1 = 0; e2 = 0; e3 = 0; e4 = 0; e5 = 0; e6 = 0; e7 = 0;
 	mlo = 0; slo = 0; mmid = 0; smid = 0; mhi = 0; shi = 0; clip = 0;
 	q1 = 0; q2 = 0; q3 = 0; q4 = 0; q5 = 0; q6 = 0; q7 = 0;
 	c1 = 0; c2 = 0; c3 = 0; c4 = 0; c5 = 0; c6 = 0; c7 = 0;
+	ab1 = 0; ab2 = 0; ab3 = 0; ab4 = 0; ab5 = 0; ab6 = 0; ab7 = 0; ab8 = 0;
 	lastsnap = snap;
 }
 
@@ -170,7 +177,17 @@ n = n + 1;
 ll = ll + l * l;
 rr = rr + r * r;
 lr = lr + l * r;
-pk = max(pk, max(abs(l), abs(r)));
+ap = max(abs(l), abs(r));
+pk = max(pk, ap);
+// 10 ^ (-3 k / 20) for k = 1 to 8.
+ab1 = ab1 + (ap > 0.7079457843841379);
+ab2 = ab2 + (ap > 0.5011872336272722);
+ab3 = ab3 + (ap > 0.35481338923357547);
+ab4 = ab4 + (ap > 0.251188643150958);
+ab5 = ab5 + (ap > 0.1778279410038923);
+ab6 = ab6 + (ap > 0.12589254117941673);
+ab7 = ab7 + (ap > 0.08912509381337455);
+ab8 = ab8 + (ap > 0.06309573444801933);
 clip = clip + (abs(l) >= 0.999) + (abs(r) >= 0.999);
 lll = lll + lowl * lowl;
 lrr = lrr + lowr * lowr;

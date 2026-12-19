@@ -19,9 +19,13 @@ outlets = 1;
 
 const REPLY_CHANNEL = "ppal-plugin-host-res";
 // The gen~ stats buffer: see the layout in listener.genexpr.
-const STATS = 38;
+const STATS = 46;
 const PEAK = 4;
 const SAMPLE_RATE = 22;
+// Eight counts of samples above -3, -6, ... -24 dBFS: 3 dB steps down to where
+// a limiter or clipper ceiling is likely to sit. Counts add across bars.
+const BINS = 38;
+const BIN_COUNT = 8;
 // How many 100 ms loudness slices follow the stats; a gating window is four.
 const SLICE_COUNT = 23;
 const MAX_SLICES = 512;
@@ -31,6 +35,9 @@ const WINDOW_SLICES = 4;
 // loudness down.
 const ABSOLUTE_GATE_LUFS = -70;
 const RELATIVE_GATE_LU = 10;
+// The spread of loudness: these percentiles of the 400 ms windows over the
+// absolute gate. The relative gate is left out, since it cuts the quiet end.
+const SPREAD_PERCENTILES = [10, 50, 95];
 // The gen~ copies its sums on the next audio block; read after that.
 const READ_DELAY_MS = 30;
 // A width band quieter than this (mean power, dB) has no width to report.
@@ -564,7 +571,8 @@ function read({ from, to, slot: asked }) {
 // K-weighted loudness of the bars in LUFS, gated as BS.1770 has it: 400 ms
 // windows stepped by a slice, leaving out those under the absolute gate and
 // then those far under the average of the rest. With every window under the
-// absolute gate, it is the loudness of them all.
+// absolute gate, it is the loudness of them all. Also the spread of those
+// windows' loudness, when two or more are over the absolute gate.
 function loudness(bars) {
   const slices = bars.flatMap((b) => b[SLICES]);
   const mean = (xs) => xs.reduce((sum, x) => sum + x, 0) / (xs.length || 1);
@@ -585,7 +593,24 @@ function loudness(bars) {
   const floor = lufs(audible) - RELATIVE_GATE_LU;
   const kept = audible.filter((w) => lufs([w]) > floor);
 
-  return { lufs: Math.round(lufs(kept.length > 0 ? kept : windows) * 10) / 10 };
+  const round = (x) => Math.round(x * 10) / 10;
+  const levels = audible.map((w) => lufs([w])).sort((a, b) => a - b);
+
+  return {
+    lufs: round(lufs(kept.length > 0 ? kept : windows)),
+    ...(levels.length >= 2 && {
+      lufsSpread: SPREAD_PERCENTILES.map((p) => round(percentile(levels, p))),
+    }),
+  };
+}
+
+// The p-th percentile of sorted values, interpolating between neighbours.
+function percentile(sorted, p) {
+  const at = ((sorted.length - 1) * p) / 100;
+  const below = Math.floor(at);
+  const above = Math.ceil(at);
+
+  return sorted[below] + (sorted[above] - sorted[below]) * (at - below);
 }
 
 // One launch's worth of bars: of the bars heard in the latest transport start
@@ -647,6 +672,8 @@ function metrics(t) {
     ...side,
     tilt: round(tilt(bandPow)),
     clipped: t[21],
+    // Percent of samples above each level, -3 dBFS first.
+    above: t.slice(BINS, BINS + BIN_COUNT).map((c) => round((100 * c) / n, 3)),
   };
 }
 

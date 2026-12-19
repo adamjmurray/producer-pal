@@ -26,15 +26,38 @@ export const code = readFileSync(
   "utf8",
 );
 
-export const STATS = 38;
+/**
+ * @param name - A numeric constant declared in listener.js
+ * @returns Its value
+ */
+function constant(name: string): number {
+  const match = new RegExp(`^const ${name} = (\\d+);`, "m").exec(code);
+
+  if (match == null) {
+    throw new Error(`listener.js has no const ${name}`);
+  }
+
+  return Number(match[1]);
+}
+
+/** How many numbers gen~ copies before the loudness slices. */
+export const STATS = constant("STATS");
+
+/** Where the eight level counts start in the stats buffer. */
+export const BINS = constant("BINS");
 
 /**
  * One second of stereo at 48 kHz: both channels at the same level, no side.
  * @param power - Mean square of each channel
  * @param peak - The biggest sample
+ * @param above - Samples above -3, -6, ... -24 dBFS (eight counts)
  * @returns The stats buffer
  */
-export function oneSecond(power: number, peak: number): number[] {
+export function oneSecond(
+  power: number,
+  peak: number,
+  above: number[] = [],
+): number[] {
   const n = 48000;
   const sums = Array.from({ length: STATS }, () => 0);
 
@@ -45,6 +68,7 @@ export function oneSecond(power: number, peak: number): number[] {
   sums.splice(8, 7, ...Array.from({ length: 7 }, () => (power * n) / 7));
   sums.splice(15, 6, power * n, 0, power * n, 0, power * n, (power * n) / 100);
   sums[22] = 48000;
+  sums.splice(BINS, above.length, ...above);
 
   // K-weighting leaves a 1 kHz tone as it is: both channels' power.
   return withSlices(

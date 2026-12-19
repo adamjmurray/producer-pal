@@ -31,6 +31,8 @@ export interface AudioMetrics {
   peak: number;
   /** K-weighted loudness, with quiet bars left out */
   lufs: number;
+  /** 10th, 50th and 95th percentile of the 400 ms loudness; absent from older listeners, and from a range with under two audible windows */
+  lufsSpread?: [number, number, number];
   crest: number;
   corr: number;
   lowCorr: number;
@@ -42,6 +44,8 @@ export interface AudioMetrics {
   bands: Record<ListenerBand, number>;
   tilt: number;
   clipped: number;
+  /** Percent of samples above -3, -6, ... -24 dBFS; absent from older listeners */
+  above?: number[];
   /** dBFS per band, left and right; absent from listeners built before them */
   bandsL?: Record<ListenerBand, number>;
   bandsR?: Record<ListenerBand, number>;
