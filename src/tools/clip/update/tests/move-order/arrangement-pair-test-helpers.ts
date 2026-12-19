@@ -12,6 +12,7 @@ import {
   type RegisteredMockObject,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
+import { makeResizable } from "#src/tools/clip/update/helpers/arrangement/resizable-clip-test-helpers.ts";
 import {
   setupArrangementClipPath,
   setupMockProperties,
@@ -41,13 +42,12 @@ export function setUpArrangementPair(): RegisteredMockObject {
     ["copy-1", 64],
     ["copy-2", 96],
   ] as const) {
-    setupMockProperties(clips.get(id) as RegisteredMockObject, {
-      is_arrangement_clip: 1,
-      is_midi_clip: 1,
+    // Each clip resizes the way Live does, so a shortening reads back.
+    makeResizable(clips.get(id) as RegisteredMockObject, {
       start_time: start,
       end_time: start + 16,
-      signature_numerator: 4,
-      signature_denominator: 4,
+      loop_end: 16,
+      end_marker: 16,
       trackIndex: 0,
     });
   }

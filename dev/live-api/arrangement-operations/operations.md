@@ -125,6 +125,27 @@ Entry: `handleArrangementStartOperation()` in `arrangement-move.ts`
   of over its old neighbors. On a take lane it grows without clearing and stops
   at the next clip, since nothing on a lane can be deleted.
 
+**An unwarped clip made before another clip spans less than its sample.**
+Turning warp off on a clip that has a clip after it can't extend it past that
+clip. The clip keeps the warped span it was created with (32 beats), while its
+markers (seconds) still cover the whole sample (20 s, 36 beats at 108 BPM), so
+its span is not its markers' length, and `end_marker` alone doesn't shorten it.
+Resize it by writing `loop_end` in seconds, converted at the Set's tempo (never
+span ÷ markers, which gives the wrong rate and lands a clip asked for 8 beats at
+9). A `loop_end` equal to the one it has may change nothing, so a lengthen to
+the whole sample goes through half of it first. Probed in Live 12.4.17; the
+lengthen is not (see the resize helper's notes).
+
+**Transpose changes how many beats a second takes.** An unwarped clip plays
+faster when transposed, so its span is
+`seconds × tempo / 60 ÷ 2^((pitch_coarse + pitch_fine / 100) / 12)` (20 s at 108
+BPM: 36 beats, 18 at +12, 72 at -12, 29.84 at +3 and +25 cents). Live wraps
+`pitch_fine` into `pitch_coarse` (+50 cents reads back as -50), so use both as
+read back. Every conversion of an unwarped clip's seconds goes through
+`unwarpedBeatsPerSecond(clip)`. A fresh clip of the file (`audioSampleBeats`)
+has no transpose. A re-created copy gets the source's pitch before it is
+resized. Probed in Live 12.4.17.
+
 **Audio on a take lane is made the whole sample long.** `create_audio_clip`
 takes no length, and nothing on a lane can be moved, duplicated or deleted. So a
 copy re-created there clears the sample's length of the lane before it is

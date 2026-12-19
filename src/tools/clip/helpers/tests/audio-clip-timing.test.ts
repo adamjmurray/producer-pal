@@ -9,7 +9,9 @@ import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import {
   audioClipSampleSeconds,
   audioClipTiming,
+  audioSampleBeats,
   clipLengthBeats,
+  markerBeatsPerUnit,
 } from "../audio-clip-timing.ts";
 
 const SAMPLE_RATE = 48000;
@@ -40,6 +42,8 @@ function setupAudioClip({
   looping = false,
   loopStart = 0,
   loopEnd = 0,
+  pitchCoarse = 0,
+  pitchFine = 0,
 }: {
   tempo?: number;
   warping: boolean;
@@ -49,6 +53,8 @@ function setupAudioClip({
   looping?: boolean;
   loopStart?: number;
   loopEnd?: number;
+  pitchCoarse?: number;
+  pitchFine?: number;
 }) {
   registerMockObject("live-set", {
     path: livePath.liveSet,
@@ -59,12 +65,15 @@ function setupAudioClip({
   registerMockObject("audio-clip", {
     path: CLIP_PATH,
     properties: {
+      is_audio_clip: 1,
       warping: warping ? 1 : 0,
       looping: looping ? 1 : 0,
       start_marker: start,
       end_marker: end,
       loop_start: loopStart,
       loop_end: loopEnd,
+      pitch_coarse: pitchCoarse,
+      pitch_fine: pitchFine,
       sample_rate: SAMPLE_RATE,
       sample_length: sampleSeconds * SAMPLE_RATE,
     },
@@ -150,6 +159,45 @@ describe("audioClipTiming", () => {
       });
 
       expect(audioClipTiming(clip).endBeats).toBeCloseTo(1.2, 10);
+    });
+
+    // 20 s at 108 BPM is 36 beats untransposed; Live measured these spans.
+    it.each([
+      [0, 0, 36],
+      [12, 0, 18],
+      [-12, 0, 72],
+      [7, 0, 24.0271091],
+      [3, 25, 29.8382591],
+      [0, -50, 37.0548811],
+    ])(
+      "counts a clip transposed %d semitones and %d cents in the span Live gives it",
+      (pitchCoarse, pitchFine, beats) => {
+        const clip = setupAudioClip({
+          tempo: 108,
+          warping: false,
+          sampleSeconds: 20,
+          start: 0,
+          end: 20,
+          pitchCoarse,
+          pitchFine,
+        });
+
+        expect(audioClipTiming(clip).endBeats).toBeCloseTo(beats, 4);
+        expect(markerBeatsPerUnit(clip) * 20).toBeCloseTo(beats, 4);
+      },
+    );
+
+    it("sizes a fresh clip of the file without the source's transpose", () => {
+      const clip = setupAudioClip({
+        tempo: 108,
+        warping: false,
+        sampleSeconds: 20,
+        start: 0,
+        end: 20,
+        pitchCoarse: 12,
+      });
+
+      expect(audioSampleBeats(clip)).toBeCloseTo(36, 10);
     });
 
     it("clamps a stale end marker to the sample", () => {

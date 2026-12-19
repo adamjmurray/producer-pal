@@ -16,12 +16,16 @@ import {
   type ClipReasons,
 } from "#src/tools/clip/update/helpers/entries/clip-reasons.ts";
 import { type ClipIdResult } from "./arrangement-length-changes.ts";
-import { audioClipSampleSeconds } from "#src/tools/clip/helpers/audio-clip-timing.ts";
+import {
+  audioClipSampleSeconds,
+  unwarpedBeatsPerSecond,
+} from "#src/tools/clip/helpers/audio-clip-timing.ts";
+import { setUnwarpedLoopEnd } from "#src/tools/shared/arrangement/arrangement-clip-resize.ts";
 import { warpedFileEndBeats } from "#src/tools/clip/helpers/warped-file-end.ts";
 import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 
 /** Why a clip that should have grown stopped short, with nothing in its way. */
-const LIVE_STOPPED_IT = "Live stopped the clip there";
+export const LIVE_STOPPED_IT = "Live stopped the clip there";
 
 /** An unlooped audio clip can only show what its file holds. */
 const NO_MORE_CONTENT = "the audio file has no more content to show";
@@ -251,35 +255,61 @@ function lengthenUnwarpedAudio(
   reasons: ClipReasons,
 ): boolean {
   const loopStart = clip.getProperty("loop_start") as number;
-  const loopEnd = clip.getProperty("loop_end") as number;
-  const currentDurationSec = loopEnd - loopStart;
-
-  // Derive beats-per-second ratio from the clip's current values
-  const beatsPerSecond = currentArrangementLength / currentDurationSec;
-  const targetDurationSec = arrangementLengthBeats / beatsPerSecond;
-  const targetLoopEnd = loopStart + targetDurationSec;
+  // The Set's tempo, not the clip's span ÷ its markers: a clip that spans less
+  // than its sample would read as a slower rate and overshoot.
+  const rate = unwarpedBeatsPerSecond(clip);
+  const targetLoopEnd = loopStart + arrangementLengthBeats / rate;
   // Clear only as far as the file lets it grow, when its length is known.
   const sampleSeconds = audioClipSampleSeconds(clip);
   const reachBeats =
     sampleSeconds > 0
-      ? (sampleSeconds - loopStart) * beatsPerSecond
+      ? (sampleSeconds - loopStart) * rate
       : arrangementLengthBeats;
 
   clearTo(Math.min(arrangementLengthBeats, reachBeats));
-  clip.set("loop_end", targetLoopEnd);
+  setUnwarpedLoopEnd(clip, targetLoopEnd, arrangementLengthBeats);
 
   // Read back the span to check what Live allowed
   const actualArrangementLength =
     (clip.getProperty("end_time") as number) - clipStartTime;
 
+  // The file reaches the target when its length is known and long enough, so
+  // then it wasn't the file that stopped the clip.
+  const fileReachesTarget =
+    sampleSeconds > 0 &&
+    reachBeats >= arrangementLengthBeats - SAME_TIME_EPSILON;
+
   if (actualArrangementLength <= currentArrangementLength + SAME_TIME_EPSILON) {
-    noteNothingToShow(reasons, clip.id);
+    if (fileReachesTarget) {
+      refuseClipWork(
+        reasons,
+        clip.id,
+        `arrangementLength unchanged: ${LIVE_STOPPED_IT}`,
+      );
+    } else {
+      noteNothingToShow(reasons, clip.id);
+    }
 
     return false;
   }
 
-  if (actualArrangementLength < arrangementLengthBeats - SAME_TIME_EPSILON) {
-    noteLandedShort(reasons, clip.id, actualArrangementLength, NO_MORE_CONTENT);
+  // The region ends where the clip does, so a read of it agrees with the span.
+  clip.set(
+    "end_marker",
+    (clip.getProperty("start_marker") as number) +
+      actualArrangementLength / rate,
+  );
+
+  if (landedOffTarget(actualArrangementLength, arrangementLengthBeats)) {
+    // Past the target, or short of it for a reason other than the file.
+    noteLandedShort(
+      reasons,
+      clip.id,
+      actualArrangementLength,
+      !fileReachesTarget && actualArrangementLength < arrangementLengthBeats
+        ? NO_MORE_CONTENT
+        : LIVE_STOPPED_IT,
+    );
   }
 
   return true;
@@ -301,7 +331,7 @@ function noteNothingToShow(reasons: ClipReasons, clipId: string): void {
 
 /**
  * Check a clip that grew with its lane cleared ahead. Nothing else could stop
- * it, so a clip that stayed put or fell short is Live refusing the span.
+ * it, so a clip that stayed put or landed off the target is Live's doing.
  * @param reasons - What each clip has to say, added to
  * @param clipId - The clip that was lengthened
  * @param landedBeats - The arrangement length it reached, in beats
@@ -326,7 +356,7 @@ export function checkClearedGrowth(
     return false;
   }
 
-  if (landedBeats < targetBeats - SAME_TIME_EPSILON) {
+  if (landedOffTarget(landedBeats, targetBeats)) {
     noteLandedShort(reasons, clipId, landedBeats, LIVE_STOPPED_IT);
   }
 
@@ -334,7 +364,23 @@ export function checkClearedGrowth(
 }
 
 /**
- * Note that the clip grew, but short of the length asked for.
+ * @param landedBeats - The length a clip reached, in beats
+ * @param targetBeats - The length asked for, in beats
+ * @returns Whether it is off the target by more than the rounding a read-back
+ *   allows, in either direction
+ */
+export function landedOffTarget(
+  landedBeats: number,
+  targetBeats: number,
+): boolean {
+  return (
+    landedBeats < targetBeats - SAME_TIME_EPSILON ||
+    landedBeats > targetBeats + SAME_TIME_EPSILON
+  );
+}
+
+/**
+ * Note that the clip landed at a length other than the one asked for.
  * @param reasons - What each clip has to say, added to
  * @param clipId - The clip that grew
  * @param landedBeats - The arrangement length it reached, in beats

@@ -150,6 +150,7 @@ export function handleArrangementLengthOperation({
       isAudioClip,
       arrangementLengthBeats,
       context,
+      reasons,
       // The clip is cut in place, so it is updated, not a clip left as it was.
       onCut: () => {
         markClipLanded(reasons, clip.id);

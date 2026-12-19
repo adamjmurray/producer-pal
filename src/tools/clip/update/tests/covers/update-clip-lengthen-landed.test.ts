@@ -141,6 +141,8 @@ describe("a resize in place", () => {
       { id: "100", start: 0, length: 16 },
       { id: "101", start: 40, length: 8 },
     ]);
+    resizesLikeLiveClip(lookupMockObject("100") as RegisteredMockObject);
+    resizesLikeLiveClip(lookupMockObject("101") as RegisteredMockObject);
 
     const result = await updateClip({
       id: "100,101",

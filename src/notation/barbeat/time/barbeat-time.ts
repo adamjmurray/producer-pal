@@ -22,6 +22,9 @@ import { emitWarning } from "#src/shared/max/v8-max-console.ts";
 
 const DURATION_EPSILON = 1e-9;
 const DURATION_FRACTION_TOLERANCE = 1e-6;
+// How far a length may sit from a whole bar and still read as it. Unwarped audio
+// lengths come back through seconds and miss by ~1e-6 beats.
+const WHOLE_BAR_TOLERANCE = 0.001;
 
 // Denominators tried (smallest first) when converting Ableton beats back to a
 // whole-note fraction for a LENGTH read-back. A subset of the canonical
@@ -374,6 +377,16 @@ export function abletonBeatsToDuration(
     timeSigNumerator,
     timeSigDenominator,
   );
+
+  const nearestBars = Math.round(abletonBeats / abletonBeatsPerBar);
+
+  if (
+    nearestBars > 0 &&
+    Math.abs(abletonBeats - nearestBars * abletonBeatsPerBar) <
+      WHOLE_BAR_TOLERANCE
+  ) {
+    return `${nearestBars}bar`;
+  }
 
   const bars = Math.floor(abletonBeats / abletonBeatsPerBar + DURATION_EPSILON);
   const remaining = abletonBeats - bars * abletonBeatsPerBar;

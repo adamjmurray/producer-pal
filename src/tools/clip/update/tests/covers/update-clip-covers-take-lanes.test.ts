@@ -15,6 +15,7 @@ import {
   lookupMockObject,
   type RegisteredMockObject,
 } from "#src/test/mocks/mock-registry.ts";
+import { resizesLikeLiveClip } from "#src/test/mocks/registry/mock-clip-resize.ts";
 import { type ClipResult } from "#src/tools/clip/helpers/clip-results.ts";
 import { updateClip } from "#src/tools/clip/update/update-clip.ts";
 import { registerTakeLaneTrack } from "#src/tools/shared/arrangement/tests/helpers/take-lane-test-helpers.ts";
@@ -60,6 +61,9 @@ describe("updateClip - what a take-lane move covers", () => {
       RegisteredMockObject,
       RegisteredMockObject,
     ];
+
+    resizesLikeLiveClip(shortened);
+
     const result = (await updateClip({
       id: `${mover.id},${shortened.id}`,
       toPath: "t0/l0[2|1],t0/l0[1|1]",

@@ -45,6 +45,11 @@ const AUDIO_SOURCE = {
 function registerWorld(
   copyProps: Record<string, unknown> = {},
 ): ReturnType<typeof registerMockObject> {
+  registerMockObject("live-set", {
+    path: livePath.liveSet,
+    type: "Song",
+    properties: { tempo: 120 },
+  });
   registerMockObject("src", {
     path: SOURCE_PATH,
     type: "Clip",

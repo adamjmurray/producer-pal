@@ -55,6 +55,21 @@ Part of [Skip entries, tool by tool](README.md).
   the clip it would land on named. Known gap: when a target throws partway,
   notes gathered for that clip before the throw are not carried onto its failure
   entry.
+- **update-clip: a resized clip is read back.** A clip an `arrangementLength`
+  shortens or lengthens that doesn't land at the length asked for, in either
+  direction, says
+  `arrangementLength landed at 3bar: Live stopped the clip there` (or
+  `the audio file has no more content to show` when the file ran out). A shorten
+  Live left as it was isn't a cut: it says
+  `arrangementLength unchanged: Live stopped the clip there`, as a lengthen
+  does. An unwarped audio clip made before another clip spans less than its
+  sample (its markers still cover all of it), so it is resized in seconds at the
+  Set's tempo, not at its span over its markers; asked for 2 bars it lands at 2
+  bars. A lengthen moves `end_marker` to where the clip lands, so read-clip's
+  `end` agrees with its span. A throw after the span moved still says
+  `lengthened`. create-clip's `length` for an audio clip is the region its
+  sample covers, not how long the clip is on the timeline: a clip that spans
+  less (see above) reads that span as `arrangementLength` in read-clip.
 - **update-clip: a step sequencer clip takes no note work.** A Live 13 step
   sequencer clip is a MIDI clip whose steps the API can't read or write (as of
   13.0b28 its notes calls answer no notes from Max and throw in Python; before

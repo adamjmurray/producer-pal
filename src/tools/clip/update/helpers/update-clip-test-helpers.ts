@@ -151,6 +151,7 @@ export function setupArrangementClipPath(
   registerMockObject("live-set", {
     path: "live_set",
     type: "Song",
+    properties: { tempo: 120 },
   });
   const clips = new Map<string, RegisteredMockObject>();
   const duplicateIds = clipIds.slice(1);
