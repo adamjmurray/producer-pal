@@ -12,6 +12,10 @@ import {
 } from "#src/test/mocks/mock-registry.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { LIVE_API_WARP_MODE_TEXTURE, WARP_MODE } from "#src/tools/constants.ts";
+import {
+  createTestNote,
+  setupMidiClipMock,
+} from "#src/tools/clip/read/tests/read-clip-test-helpers.ts";
 import { toolDefReadScene } from "../read-scene.def.ts";
 import { readOneScene } from "../read-scene.ts";
 import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
@@ -267,6 +271,29 @@ describe("readOneScene", () => {
     });
   });
 
+  it("writes the nested clips' notes in the request's notation", () => {
+    setupLiveSetTracks(["track1"]);
+    setupScene("scene_0", 0);
+    setupMidiClipMock({
+      clipId: "clip_0_0",
+      path: livePath.track(0).clipSlot(0).clip(),
+      clipProps: { signature_numerator: 3, length: 3 },
+      notes: [
+        createTestNote({ pitch: 64, startTime: 0 }),
+        createTestNote({ pitch: 67, startTime: 2 }),
+      ],
+    });
+
+    const result = readOneScene(
+      { sceneIndex: 0, include: ["clips", "notes"] },
+      { notation: "stark" },
+    );
+
+    expect((result.clips as Array<{ notes: string }>)[0]?.notes).toBe(
+      "melody: E z G",
+    );
+  });
+
   it("passes warp through to nested clip reads", () => {
     setupSceneWithAudioClip();
 
@@ -452,7 +479,28 @@ describe("readOneScene", () => {
     it("throws error when neither id nor sceneIndex provided", () => {
       expect(() => {
         readOneScene({});
-      }).toThrow("id or path is required");
+      }).toThrow(
+        'id or path is required, e.g. path: "s0"; ppal-read-live-set (include scenes) lists them',
+      );
+    });
+
+    it("reads a scene by path without the tool's param names", () => {
+      setupLiveSetTracks([]);
+      setupScene("scene_0", 0, defaultSceneConfig({ name: "By Path" }));
+
+      expect(readOneScene({ path: "s0" })).toHaveProperty("name", "By Path");
+    });
+
+    it.each([
+      ["path", "undefined", { id: "scene_0", path: "undefined" }],
+      ["sceneId", "null", { sceneId: "null", sceneIndex: 0 }],
+    ])("warns, naming %s, when it names nothing", (param, value, args) => {
+      setupLiveSetTracks([]);
+      setupScene("scene_0", 0);
+
+      readOneScene(args);
+
+      expect(capturedWarnings()).toContain(`${param} "${value}" names nothing`);
     });
 
     it("prioritizes id over sceneIndex when both provided", () => {

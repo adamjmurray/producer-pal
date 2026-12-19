@@ -1,12 +1,13 @@
 // Producer Pal
 // Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
 /**
  * @vitest-environment happy-dom
  * @returns {any} - Hook return value
  */
-import { renderHook, act } from "@testing-library/preact";
+import { renderHook, act, waitFor } from "@testing-library/preact";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useSettings } from "#webui/hooks/settings/use-settings";
 
@@ -114,6 +115,76 @@ describe("useSettings - provider-specific settings", () => {
       expect(result.current.getProviderConnection("ollama").baseUrl).toBe(
         "http://192.168.1.50:11434/v1",
       );
+    });
+  });
+  describe("context sizes", () => {
+    it("records a size per model, and clears it", async () => {
+      const { result } = renderHook(() => useSettings());
+
+      await act(() => {
+        result.current.setProvider("ollama");
+      });
+      expect(result.current.contextLengths).toBeUndefined();
+
+      await act(() => {
+        result.current.setContextLength!("qwen3", 65536);
+        result.current.setContextLength!("llama", 8192);
+      });
+      expect(result.current.contextLengths).toStrictEqual({
+        qwen3: 65536,
+        llama: 8192,
+      });
+
+      await act(() => {
+        result.current.setContextLength!("qwen3", undefined);
+      });
+      expect(result.current.contextLengths).toStrictEqual({ llama: 8192 });
+
+      await act(() => {
+        result.current.setContextLength!("llama", undefined);
+      });
+      expect(result.current.contextLengths).toBeUndefined();
+    });
+
+    it("keeps each provider's sizes apart", async () => {
+      const { result } = renderHook(() => useSettings());
+
+      await act(() => {
+        result.current.setProvider("ollama");
+      });
+      await act(() => {
+        result.current.setContextLength!("qwen3", 65536);
+      });
+      await act(() => {
+        result.current.setProvider("lmstudio");
+      });
+
+      expect(result.current.contextLengths).toBeUndefined();
+    });
+
+    it("stores sizes with the provider's settings when saved", async () => {
+      const first = renderHook(() => useSettings());
+
+      await waitFor(() =>
+        expect(first.result.current.settingsLoaded).toBe(true),
+      );
+      await act(() => {
+        first.result.current.setProvider("ollama");
+      });
+      await act(() => {
+        first.result.current.setContextLength!("qwen3", 65536);
+      });
+      await act(async () => {
+        await first.result.current.saveSettings();
+      });
+      first.unmount();
+
+      const second = renderHook(() => useSettings());
+
+      expect(second.result.current.provider).toBe("ollama");
+      expect(second.result.current.contextLengths).toStrictEqual({
+        qwen3: 65536,
+      });
     });
   });
 });

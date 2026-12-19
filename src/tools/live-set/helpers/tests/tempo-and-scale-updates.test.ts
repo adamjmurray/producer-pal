@@ -50,6 +50,15 @@ describe("tempo-and-scale-updates", () => {
       expect(result.tempo).toBeUndefined();
     });
 
+    it("reports nothing about a tempo that reads back as nothing at all", () => {
+      const mockLiveSet = mockLiveSetHolding({ tempo: null });
+      const result: { tempo?: number | string } = {};
+
+      applyTempo(mockLiveSet, 120, result);
+
+      expect(result).toStrictEqual({});
+    });
+
     it("reports a tempo that doesn't read back as a number", () => {
       // Nothing to compare 120 with, so the caller only learns what the Set
       // holds if the label a read would publish is reported.

@@ -14,8 +14,12 @@ import {
   isNotation,
   type Notation,
 } from "#src/shared/notation.ts";
-import { type ProducerPalConfig } from "#src/shared/config.ts";
-import { manageToolOffered, withLiveApiTool } from "#src/shared/tool-groups.ts";
+import { type ProducerPalConfig, VERSION } from "#src/shared/config.ts";
+import {
+  manageToolOffered,
+  playbackToolOffered,
+  withLiveApiTool,
+} from "#src/shared/tool-groups.ts";
 import { toolDefLiveApi } from "#src/tools/advanced/live-api.def.ts";
 import { TOOL_NAMES, createMcpServer } from "./create-mcp-server.ts";
 import { type WrappedCallLiveApi } from "./helpers/connect/connect-append.ts";
@@ -45,6 +49,7 @@ import {
   resolveRequestProfile,
   type RequestProfile,
 } from "./helpers/http/request-profile.ts";
+import { applyConfigTestSwitches } from "./helpers/http/config/config-test-switches.ts";
 import { rejectNonLocalTestSwitches } from "./helpers/http/test-switch-guard.ts";
 import { getUpdate } from "./helpers/http/update-check.ts";
 import { dismissUpdate } from "./helpers/http/update-dismissal.ts";
@@ -57,13 +62,14 @@ import { registerCustomSkillsCollectionRoutes } from "./routes/custom-skills-col
 import { registerGlobalContextRoutes } from "./routes/config/global-context-route.ts";
 import { registerGlobalSettingsRoutes } from "./routes/config/global-settings-route.ts";
 import { registerNetworkAccessRoutes } from "./routes/config/network-access-route.ts";
+import { registerLocalAiRelayRoute } from "./helpers/http/browser/local-ai-relay-route.ts";
 import { registerLocalModelProxyRoute } from "./helpers/http/browser/local-model-proxy-route.ts";
 import { registerMemoryCollectionRoutes } from "./routes/memory-collection-route.ts";
-import { setRemoteScriptEnabled } from "./rpc/remote-script/remote-script-client.ts";
-import { setRemoteScriptMinVersion } from "./rpc/remote-script/port/remote-script-version.ts";
-import { withUndoStepEnd } from "./rpc/remote-script/forwarded/with-undo-step-end.ts";
 import { registerDeviceInstallRoutes } from "./routes/device-install-route.ts";
 import { registerGenUiRoutes } from "./rpc/gen-ui/gen-ui-routes.ts";
+import { deviceSourcePath } from "./rpc/device-install/device-source.ts";
+import { askHostDevice } from "./rpc/device-install/host-device.ts";
+import { linkCheck } from "./rpc/link-check/link-check.ts";
 import { registerRemoteScriptSetupRoutes } from "./routes/remote-script-setup-route.ts";
 import { registerRestApiRoutes } from "./routes/rest-api-routes.ts";
 import { registerSkillOverridesRoutes } from "./routes/skill-overrides-route.ts";
@@ -177,8 +183,7 @@ function applyLiveApiEnabled(next: boolean): void {
  *
  * Notation is also pushed down as a request override (withDefaultOverrides), so
  * the notation the skills teach is the one V8 actually parses and formats notes
- * in. It wraps the inner call, inside the connect-enrichment chain. Write calls
- * also end Live's pending undo step (withUndoStepEnd), so each is one undo.
+ * in. It wraps the inner call, inside the connect-enrichment chain.
  *
  * @param getSmallModelMode - Reads the small-model mode for this wrapper's calls
  * @param getTools - Reads the toolset skills fragments are gated on
@@ -187,6 +192,8 @@ function applyLiveApiEnabled(next: boolean): void {
  *   device's own setting alone
  * @param getPortalVersion - Reads the portal's version when the request came
  *   through one, so ppal-connect can flag a version mismatch
+ * @param getCodexCall - Reads whether this is a tool call from Codex
+ * @param getPagedConnect - Reads whether the caller needs the result in parts
  * @returns A callLiveApi whose ppal-connect results carry every block
  */
 function buildEnrichedCall(
@@ -195,12 +202,15 @@ function buildEnrichedCall(
   getNotation: () => Notation,
   getCompactOutput: () => boolean | undefined = () => undefined,
   getPortalVersion: () => string | undefined = () => undefined,
+  getCodexCall: () => boolean = () => false,
+  getPagedConnect: () => boolean = () => false,
 ): WrappedCallLiveApi {
   const enriched = enrichConnect(
-    withDefaultOverrides(withUndoStepEnd(callLiveApi), () => {
+    withDefaultOverrides(callLiveApi, () => {
       const overrides: RequestOverrides = {
         notation: getNotation(),
         manageAvailable: manageToolOffered(getSmallModelMode(), getTools()),
+        playbackAvailable: playbackToolOffered(getTools()),
       };
       const compactOutput = getCompactOutput();
 
@@ -218,6 +228,8 @@ function buildEnrichedCall(
       projectContext: config.projectContext,
       tools: getTools(),
       portalVersion: getPortalVersion(),
+      codexCall: getCodexCall(),
+      pagedConnect: getPagedConnect(),
     }),
   );
 
@@ -241,6 +253,9 @@ function buildRestCall(profile: RequestProfile): WrappedCallLiveApi {
     () => profile.notation,
   );
 }
+
+// Short: a person is waiting on the request.
+const STATUS_LINK_CHECK_MS = 3000;
 
 /**
  * Mark a response as never-cache. Used for the UI bundle and config so the
@@ -267,9 +282,10 @@ export function createExpressApp(): Express {
   // middleware for the reasoning).
   app.use(corsMiddleware);
 
-  // Before the JSON parser below: it streams the request body through itself,
-  // and a long chat history can pass the parser's 2 MB limit.
+  // Before the JSON parser below: they stream the request body through
+  // themselves, and a long chat history can pass the parser's 2 MB limit.
   registerLocalModelProxyRoute(app);
+  registerLocalAiRelayRoute(app);
 
   // Tool arguments with large MIDI note arrays or bar|beat transforms can
   // exceed Express's 100 KB default.
@@ -307,6 +323,8 @@ export function createExpressApp(): Express {
           () => profile.notation,
           () => profile.compactOutput,
           () => profile.portalVersion,
+          () => profile.codexCall,
+          () => profile.pagedConnect,
         ),
         {
           smallModelMode: profile.smallModelMode,
@@ -377,6 +395,26 @@ export function createExpressApp(): Express {
   app.get("/update", (_req: Request, res: Response): void => {
     setNoStore(res);
     void getUpdate().then((update) => res.json(update));
+  });
+
+  // For support: one request that says whether this server can reach the
+  // device, and which process it is. The portal's update reads `device` to
+  // swap this device by its path.
+  app.get("/status", (_req: Request, res: Response): void => {
+    setNoStore(res);
+    void Promise.all([
+      linkCheck(STATUS_LINK_CHECK_MS),
+      askHostDevice(STATUS_LINK_CHECK_MS),
+    ]).then(([deviceAnswered, device]) =>
+      res.json({
+        version: VERSION,
+        pid: process.pid,
+        startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+        deviceAnswered,
+        deviceFile: deviceSourcePath(),
+        device,
+      }),
+    );
   });
 
   registerRestApiRoutes(app, () => config, buildRestCall);
@@ -559,20 +597,7 @@ function applyConfigUpdate(
     );
   }
 
-  if (incoming.remoteScriptEnabled !== undefined) {
-    config.remoteScriptEnabled = incoming.remoteScriptEnabled;
-    setRemoteScriptEnabled(incoming.remoteScriptEnabled);
-  }
-
-  if (incoming.remoteScriptMinVersion !== undefined) {
-    if (incoming.remoteScriptMinVersion == null) {
-      delete config.remoteScriptMinVersion;
-    } else {
-      config.remoteScriptMinVersion = incoming.remoteScriptMinVersion;
-    }
-
-    setRemoteScriptMinVersion(incoming.remoteScriptMinVersion);
-  }
+  applyConfigTestSwitches(incoming, config);
 
   if (incoming.tools !== undefined) {
     config.tools = incoming.tools;

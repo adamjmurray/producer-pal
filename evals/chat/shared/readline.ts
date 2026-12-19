@@ -1,5 +1,6 @@
 // Producer Pal
 // Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
 import { createInterface, type Interface } from "node:readline";
@@ -22,11 +23,35 @@ export function createReadline(): Interface {
  *
  * @param rl - Readline interface
  * @param prompt - Prompt text to display
- * @returns User input
+ * @returns User input, or null once readline is closed
  */
-export function question(rl: Interface, prompt: string): Promise<string> {
+export function question(
+  rl: Interface,
+  prompt: string,
+): Promise<string | null> {
+  // Ctrl-C at a terminal closes readline without answering and raises no
+  // SIGINT. Answer null so the chat ends and its cleanup runs; a question left
+  // pending lets the process exit without running any finally.
   return new Promise((resolve) => {
-    rl.question(prompt, resolve);
+    const onClose = (): void => resolve(null);
+
+    try {
+      rl.question(prompt, (answer) => {
+        rl.off("close", onClose);
+        resolve(answer);
+      });
+    } catch (error) {
+      // Already closed: Ctrl-C landed during the last turn.
+      if ((error as { code?: string }).code === "ERR_USE_AFTER_CLOSE") {
+        resolve(null);
+
+        return;
+      }
+
+      throw error;
+    }
+
+    rl.once("close", onClose);
   });
 }
 

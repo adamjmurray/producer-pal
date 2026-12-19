@@ -64,7 +64,7 @@ export function fakeOfflineDeps(
       throw new Error("deviceFileStatus not set up");
     }),
     fileExists: vi.fn(() => false),
-    replyAltered: vi.fn(() => Promise.resolve(false)),
+    checkReply: vi.fn(() => Promise.resolve("other" as const)),
     sleep: vi.fn(() => Promise.resolve()),
     now: vi.fn(() => 0),
     ...overrides,
@@ -81,7 +81,7 @@ export function expectNothingTouched(deps: OfflineDeps): void {
   const {
     now: _now,
     sleep: _sleep,
-    replyAltered: _replyAltered,
+    checkReply: _checkReply,
     ...touching
   } = deps;
 

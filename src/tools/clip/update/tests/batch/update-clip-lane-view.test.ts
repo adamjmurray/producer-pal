@@ -102,6 +102,15 @@ describe("update-clip over a long lane", () => {
     expect(readsOf(far)).toStrictEqual(far.map(() => 2));
   });
 
+  it("tells the call's lane view a clip is about to be edited, whatever the edit", async () => {
+    const lanes = new LaneView();
+    const changed = vi.spyOn(lanes, "clipChanged");
+
+    await updateClip({ id: ids[0] as string, name: "Renamed" }, { lanes });
+
+    expect(changed.mock.calls[0]?.[0].id).toBe(ids[0]);
+  });
+
   describe("an edit after another in the same call", () => {
     let reasons: ClipReasons;
     let context: { silenceWavPath: string; lanes: LaneView };

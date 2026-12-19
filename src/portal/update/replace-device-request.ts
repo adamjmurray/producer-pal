@@ -8,6 +8,7 @@ import {
   type RemoteScriptAnswer,
 } from "#src/mcp-server/rpc/remote-script/remote-script-client.ts";
 import { RemoteScriptTimeout } from "#src/mcp-server/rpc/remote-script/remote-script-errors.ts";
+import { type HostDevice } from "#src/shared/max/contracts/device-install-contract.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { type OfflineDeps } from "../offline/offline-deps.ts";
 import { requestWithBrowserRetry } from "../setup/browser-retry-request.ts";
@@ -27,6 +28,7 @@ export interface ReplacedTrack {
  * file. Live may have swapped it by the time anything but a refusal comes back,
  * so each failure says which.
  * @param path - Absolute path of the new device file
+ * @param device - Where the running device said it is, if it said
  * @param from - The version of the device being replaced
  * @param deps - The remote script, and the clock
  * @param libraryUpdated - Whether this update just wrote the device file into
@@ -39,6 +41,7 @@ export interface ReplacedTrack {
  */
 export async function replaceDevice(
   path: string,
+  device: HostDevice | null,
   from: string,
   deps: Pick<OfflineDeps, "request" | "now" | "sleep">,
   libraryUpdated: boolean,
@@ -48,7 +51,7 @@ export async function replaceDevice(
   const reply = await requestWithBrowserRetry(
     {
       route: "/replace-producer-pal",
-      body: { path },
+      body: replaceBody(path, device),
       thrown: (error) =>
         requestThrew(error, from, libraryUpdated, fullConnectSeen),
       unavailable: (unavailable) =>
@@ -65,6 +68,23 @@ export async function replaceDevice(
   }
 
   throw replyFailure(reply, from, libraryUpdated, fullConnectSeen);
+}
+
+/**
+ * The /replace-producer-pal body. Given the running device's path and name, the
+ * remote script swaps the device there, renamed or not; without them it looks
+ * for a device named Producer_Pal.
+ * @param path - Absolute path of the new device file
+ * @param device - Where the running device said it is, if it said
+ * @returns The body
+ */
+export function replaceBody(
+  path: string,
+  device: HostDevice | null,
+): Record<string, string> {
+  return device == null
+    ? { path }
+    : { path, device_path: device.path, device_name: device.name };
 }
 
 /**

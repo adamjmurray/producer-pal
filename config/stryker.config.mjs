@@ -46,6 +46,10 @@ export default {
   // passes the 5-minute default on CI runners.
   dryRunTimeoutMinutes: 30,
 
+  // Some mutants fill a list forever. Uncapped, each worker grows to about 5 GB
+  // before it crashes, and a few at once can take down a 16 GB CI runner.
+  testRunnerNodeArgs: ["--max-old-space-size=2048"],
+
   // Source to mutate, selected by MUTATION_SCOPE (see mutation-scopes.mjs).
   // Excludes tests, test helpers, and type-only modules; generated peggy
   // parsers are .js and are never matched by *.ts.

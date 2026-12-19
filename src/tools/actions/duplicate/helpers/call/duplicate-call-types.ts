@@ -39,6 +39,8 @@ export interface DuplicateArgs {
   /** Deprecated: locator ref(s), folded onto arrangementStart as `loc:` */
   locator?: string;
   arrangementLength?: string;
+  /** Where in a clip its copy starts: one for all, or one per copy */
+  sourceStart?: string;
   name?: string;
   color?: string;
   withoutClips?: boolean;
@@ -109,6 +111,8 @@ export interface CopyLabel {
   color?: string;
   /** The arrangement length asked for this copy */
   length?: string;
+  /** Where in the clip this copy starts */
+  sourceStart?: string;
 }
 
 /** What one copy is, and what its write needs to make it. */

@@ -130,5 +130,12 @@ export function appendHostedParameters(
     includeValues,
     deviceInfo,
   );
+
+  // With no search the total is the plug-in's full count, so it is given even
+  // on one page, unlike a native device's.
+  if ((paramSearch?.trim() ?? "") === "") {
+    deviceInfo.paramCount = hostedParams.total;
+  }
+
   noteParamsPaged(deviceInfo, hostedParams.total, paramOffset);
 }

@@ -45,7 +45,7 @@ import {
 } from "../../clip/arrangement-length.ts";
 import { type ClipDestinations } from "../../clip/clip-destinations.ts";
 import { destinationPath } from "../../clip/copy-entries.ts";
-import { planCopies } from "../../clip/copy-plan.ts";
+import { knownCopyLength, planCopies } from "../../clip/copy-plan.ts";
 import {
   arrangementPositionToBeats,
   resolveArrangementPositions,
@@ -373,7 +373,9 @@ function arrangementCovers(
       : copyLengthBeats(clip);
   const asked =
     label.length == null
-      ? own
+      ? label.sourceStart == null
+        ? own
+        : knownCopyLength(clip, label.sourceStart)
       : parseArrangementLength(label.length, numerator, denominator);
   const span = toTakeLane ? own : recreated ? Math.max(own, asked) : asked;
 

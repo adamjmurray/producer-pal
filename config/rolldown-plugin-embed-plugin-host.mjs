@@ -3,26 +3,30 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-// Inlines the plug-in host wrapper devices into the Node bundles, so the device
-// and the portal can install them with no repo to read from.
+// Inlines the companion devices (plug-in host wrappers, MPE adapter) into the
+// Node bundles, so the device and the portal can install them with no repo to
+// read from.
 //
 // It replaces src/portal/setup/plugin-host/embedded-plugin-host-wrappers.ts,
 // whose checked-in body reads the same files off disk for tests and the dev
 // installer.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  pluginHostSourcePaths,
+  readPluginHostSource,
+} from "../src/portal/setup/plugin-host/plugin-host-source.ts";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
-const sourceDir = join(rootDir, "max-for-live-device/plugin-host");
 const embeddedModule = join(
   rootDir,
   "src/portal/setup/plugin-host/embedded-plugin-host-wrappers.ts",
 );
 
 /**
- * Build the wrapper embedding plugin.
+ * Build the companion device embedding plugin.
  *
  * @returns A rolldown plugin
  */
@@ -37,8 +41,8 @@ export function embedPluginHost() {
         );
       }
 
-      for (const name of Object.keys(readWrapperSource(sourceDir))) {
-        this.addWatchFile(join(sourceDir, name));
+      for (const path of pluginHostSourcePaths(rootDir)) {
+        this.addWatchFile(path);
       }
     },
     load(id) {
@@ -46,25 +50,7 @@ export function embedPluginHost() {
         return;
       }
 
-      return `export const EMBEDDED_PLUGIN_HOST_WRAPPERS = ${JSON.stringify(readWrapperSource(sourceDir), null, 2)};\n`;
+      return `export const EMBEDDED_PLUGIN_HOST_WRAPPERS = ${JSON.stringify(readPluginHostSource(rootDir), null, 2)};\n`;
     },
   };
-}
-
-/**
- * Read the wrapper devices out of a folder.
- *
- * @param dir - Folder holding the .amxd files
- * @returns File name to base64 bytes, .amxd files only
- */
-export function readWrapperSource(dir) {
-  const files = {};
-
-  for (const name of readdirSync(dir)) {
-    if (name.endsWith(".amxd") && !name.startsWith(".")) {
-      files[name] = readFileSync(join(dir, name)).toString("base64");
-    }
-  }
-
-  return files;
 }

@@ -21,7 +21,8 @@ description: >-
 
 Polls workflow runs, check-runs and the commit status (`gh pr checks` and
 `gh run list` both miss failures). A queued run has no check-runs yet, so all
-three are needed. Waits up to ~1h.
+three are needed. Waits up to ~1h. Skips the Mutation Testing workflow, which
+runs for hours and gates nothing.
 
 A commit only gets a build while it is the head of an open PR, so push one
 commit at a time and wait for GREEN before the next. NOBUILD means it wasn't.

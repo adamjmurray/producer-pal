@@ -115,9 +115,13 @@ Macros: 1 mapped
 | Position | Type             | Name              |
 | -------- | ---------------- | ----------------- |
 | d0       | MIDI Effect Rack | —                 |
-| d1       | Analog           | Soft Morning Keys |
+| d1       | Drift            | Soft Morning Keys |
 | d2       | EQ Eight         | —                 |
 | d3       | Compressor       | —                 |
+
+Don't put an Analog in this Set. On Windows each Analog leaks about 9.5 MB per
+Set load, and a full e2e run loads this Set about 2,000 times. d1 was one until
+that crashed Live mid-run.
 
 **MIDI Effect Rack (d0) Chains:**
 

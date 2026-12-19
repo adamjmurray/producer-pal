@@ -15,9 +15,10 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { type DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 import { fourCC } from "../../library-filters.ts";
+import { openFixtureDb } from "./open-fixture-db.ts";
 
 export interface LibraryFixture {
   dir: string;
@@ -36,7 +37,7 @@ export function createLibraryFixture(
 ): LibraryFixture {
   const dir = mkdtempSync(join(tmpdir(), "ppal-lib-fixture-"));
   const dbPath = join(dir, "Live-files-12300.db");
-  const db = new DatabaseSync(dbPath);
+  const db = openFixtureDb(dbPath);
 
   db.exec(`
     CREATE TABLE files (
@@ -145,7 +146,7 @@ export function createPartialSchemaDb(
 } {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   const dbPath = join(dir, dbName);
-  const db = new DatabaseSync(dbPath);
+  const db = openFixtureDb(dbPath);
 
   db.exec(schemaSql);
   db.close();
@@ -281,7 +282,8 @@ export function addManyTags(db: DatabaseSync, category?: string): void {
   db.exec("COMMIT");
 }
 
-const FLDR = fourCC("fldr");
+/** Live's file_type for a folder */
+export const FLDR = fourCC("fldr");
 const AIFF = fourCC("aiff");
 const WAV = fourCC("wav-");
 const MIDI = fourCC("midi");

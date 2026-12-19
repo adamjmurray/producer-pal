@@ -28,6 +28,7 @@ import {
   callToolWithMcpError,
   expectBrandedErrorText,
   expectRequestHeaders,
+  expectDroppedMidCall,
   expectSetupGuidance,
   getHandler,
   mockClient,
@@ -120,6 +121,7 @@ vi.mock(import("../file-logger.ts"), () => ({
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { logger } from "../file-logger.ts";
+import { CONNECT_WAITS } from "../device/connect-waits.ts";
 import { happyDeps } from "../offline/tests/offline-add-producer-pal-test-helpers.ts";
 import { fakeOfflineDeps } from "../offline/tests/offline-test-helpers.ts";
 import { StdioHttpBridge } from "../stdio-http-bridge.ts";
@@ -289,7 +291,9 @@ describe("StdioHttpBridge", () => {
 
       await bridge._ensureHttpConnection();
 
-      expect(mockClient.connect).toHaveBeenCalledWith(mockTransport);
+      expect(mockClient.connect).toHaveBeenCalledWith(mockTransport, {
+        timeout: CONNECT_WAITS.backgroundMs,
+      });
       expect(bridge.isConnected).toBe(true);
       expect(bridge.httpClient).toBe(mockClient);
     });
@@ -664,7 +668,7 @@ describe("StdioHttpBridge", () => {
       expect(mockClient.callTool).toHaveBeenCalledWith(
         { name: "test-tool", arguments: { arg1: "value1" } },
         undefined,
-        { timeout: CLIENT_TOOL_TIMEOUT_MS },
+        { timeout: CLIENT_TOOL_TIMEOUT_MS, signal: expect.any(AbortSignal) },
       );
       expect(result).toStrictEqual(toolResult);
       expect(logger.debug).toHaveBeenCalledWith(
@@ -721,7 +725,7 @@ describe("StdioHttpBridge", () => {
       expect(mockClient.callTool).toHaveBeenCalledWith(
         { name: "test-tool", arguments: {} },
         undefined,
-        { timeout: CLIENT_TOOL_TIMEOUT_MS },
+        { timeout: CLIENT_TOOL_TIMEOUT_MS, signal: expect.any(AbortSignal) },
       );
       expect(result).toStrictEqual(toolResult);
     });
@@ -768,13 +772,10 @@ describe("StdioHttpBridge", () => {
       expect(result.content[0]?.text).toBe("Invalid parameters");
     });
 
-    it("treats ConnectionClosed (-32000) as a connectivity failure, not a protocol error", async () => {
-      // The SDK rejects the in-flight request with ConnectionClosed when the
-      // transport drops mid-call (Ableton quit/restarted, device unloaded). That
-      // must return setup guidance and reset isConnected — not pass the cryptic
-      // "Connection closed" text to the client while leaving isConnected stuck.
-      // _ensureHttpConnection() sets isConnected true during the call, so the
-      // observed false afterwards proves the catch reset it (old code left true).
+    it("treats ConnectionClosed (-32000) as a dropped connection, not a protocol error", async () => {
+      // The connection closed with the call already sent, so the device may
+      // still run it. isConnected is set during the call, so false afterwards
+      // proves the catch reset it.
       const callToolHandler = await startAndGetCallHandler(bridge);
 
       const result = await callToolWithMcpError(
@@ -783,7 +784,7 @@ describe("StdioHttpBridge", () => {
         -32000, // ErrorCode.ConnectionClosed
       );
 
-      expectSetupGuidance(result);
+      expectDroppedMidCall(result);
       expect(bridge.isConnected).toBe(false);
     });
 

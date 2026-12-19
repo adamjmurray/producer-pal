@@ -109,21 +109,34 @@ export type BrowserItemResolution =
 
 /**
  * What remoteScript.load answers. `error` is worded for the model; `unfinished`
- * marks a load that timed out after Live may have started it.
+ * marks a load that timed out after Live may have started it;
+ * `removedProducerPal` one that loaded a preset holding Producer Pal, which the
+ * remote script deleted from it.
  */
 export type BrowserItemLoad =
   | RemoteScriptUnavailable
-  | { available: true; error?: string; unfinished?: true };
+  | {
+      available: true;
+      error?: string;
+      unfinished?: true;
+      removedProducerPal?: true;
+    };
+
+/** What an entry says when its preset held Producer Pal. */
+export const PRODUCER_PAL_REMOVED =
+  "Producer Pal was removed from the preset, since a Set can only have one";
 
 /**
  * What remoteScript.hotswap answers: whether Live put a new device in place of
  * the old one. `error` is worded for the model; `unfinished` marks a load that
  * timed out after Live may have started it; `changed` marks a refusal that
- * came after Live had already changed the device, so the old one may be gone.
+ * came after Live had already changed the device, so the old one may be gone;
+ * `removedProducerPal` a preset holding Producer Pal, which the remote script
+ * deleted from it.
  */
 export type BrowserItemHotswap =
   | RemoteScriptUnavailable
-  | { available: true; replaced: boolean }
+  | { available: true; replaced: boolean; removedProducerPal?: true }
   | { available: true; error: string; unfinished?: true; changed?: true };
 
 /**

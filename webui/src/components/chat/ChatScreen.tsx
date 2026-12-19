@@ -3,6 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { type ThinkingScaleEffort } from "#webui/chat/sdk/provider/thinking-levels";
 import { useEffect, useState } from "preact/hooks";
 import {
   AppShell,
@@ -47,6 +48,8 @@ interface ChatScreenProps extends MessageActions {
   headerInfo: HeaderInfo;
   activeThinking: string | null;
   defaultThinking: string;
+  /** Thinking levels the conversation's model takes */
+  thinkingLevels: readonly ThinkingScaleEffort[];
   mcpStatus: "connected" | "connecting" | "error";
   mcpError: string | null;
   checkMcpConnection: () => Promise<void>;
@@ -179,6 +182,7 @@ export function ChatScreen(props: ChatScreenProps) {
           onStop={onStop}
           thinking={thinking}
           onThinkingChange={setThinking}
+          thinkingLevels={props.thinkingLevels}
         />
       </div>
 

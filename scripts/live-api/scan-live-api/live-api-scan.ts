@@ -3,6 +3,10 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { DEFAULT_MCP_ORIGIN } from "#src/shared/config.ts";
+
 export interface InfoEntry {
   kind: string;
   name: string;
@@ -274,4 +278,55 @@ export function formatOutput(results: ScanResult[]): string {
   }
 
   return lines.join("\n") + "\n";
+}
+
+/**
+ * Parse a scan script's command line: an output path and `--url=`. Prints the
+ * help and exits on `--help`.
+ * @param script - The script's path, for the usage line
+ * @param summary - What the script scans, for the help text
+ * @param defaultOutput - Where the output goes when no path is given
+ * @returns The output path and server base URL
+ */
+export function parseScanArgs(
+  script: string,
+  summary: string,
+  defaultOutput: string,
+): { outputPath: string; baseUrl: string } {
+  let outputPath = defaultOutput;
+  let baseUrl = DEFAULT_MCP_ORIGIN;
+
+  for (const arg of process.argv.slice(2)) {
+    if (arg.startsWith("--url=")) {
+      baseUrl = arg.slice(6);
+    } else if (arg === "--help" || arg === "-h") {
+      console.log(`Usage: node ${script} [output-file] [--url=http://...]`);
+      console.log("");
+      console.log(summary);
+      console.log(
+        "Uses the REST API (always available, no debug build needed).",
+      );
+      console.log("");
+      console.log("Options:");
+      console.log(`  output-file    Output path (default: ${defaultOutput})`);
+      console.log(
+        `  --url=URL      Server base URL (default: ${DEFAULT_MCP_ORIGIN})`,
+      );
+      process.exit(0);
+    } else {
+      outputPath = arg;
+    }
+  }
+
+  return { outputPath, baseUrl };
+}
+
+/**
+ * Write a scan's output file, creating its folder.
+ * @param outputPath - Where to write
+ * @param text - The output
+ */
+export function writeScanOutput(outputPath: string, text: string): void {
+  mkdirSync(dirname(outputPath), { recursive: true });
+  writeFileSync(outputPath, text);
 }

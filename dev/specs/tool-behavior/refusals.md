@@ -120,13 +120,34 @@ redo refusals still name it, and so do the portal's messages for its own
 `ppal-manage`. The chat UI's device swap (a person, over REST) never sees the
 tool name.
 
+## A device that doesn't answer
+
+The server pings the device when it starts, and again after any tool call times
+out. If the last ping went unanswered, each tool call pings again before it is
+sent, for up to 3 seconds or its own timeout if shorter. That wait comes out of
+the call's timeout, and ends if the caller disconnects: the call isn't sent, and
+answers as a queued call does when its caller leaves. A ping answered too late
+to leave the call time to run isn't sent either (below). A call whose ping also
+goes unanswered isn't sent. Its answer depends on which ping was missed. After
+the startup ping, it leads with the likely cause, audio being off:
+`Not run: Producer Pal's device isn't answering its server. This happens when Live's audio is off: in Live's Settings → Audio, set Driver Type to anything but "No Audio". If Live is just busy, wait and retry. Nothing changed.`
+After a timed-out call, a silent device is most likely still busy with that
+call, so the answer leads with that:
+`Not run: Live is still busy with an earlier call. Wait and retry. Nothing changed. If it never clears, check that Live's audio isn't off.`
+A startup miss stays the reason until the device answers. Any answered ping ends
+this: later calls are sent with no ping. The call that timed out keeps its
+timeout answer, since a busy device looks the same then.
+
 ## A call that waits for a write
 
-A queued write, or a read waiting for the writes ahead of it, that runs short of
-time before it can run doesn't run and answers
+A call left with less than 5 s of its timeout (or half its timeout, if shorter)
+before it can run, by the queue or the ping ahead of it, doesn't run. When the
+ping took the time it answers
+`Not run: waited <N>s for Producer Pal's device to answer and ran out of time. Nothing changed; retry it.`
+When the queue did (even after a ping that left enough time) it answers
 `Not run: waited <N>s for other Producer Pal writes to finish and ran out of time. Nothing changed; retry it.`
-A call whose args or context won't fit in one Max message (over 32,000 bytes of
-UTF-8) isn't sent and answers
+`<N>` counts only the wait the text names. A call whose args or context won't
+fit in one Max message (over 32,000 bytes of UTF-8) isn't sent and answers
 `... too large for a single Max IPC message: <N> bytes exceeds 32000. Not run. Send less in one call. Nothing changed.`
 A call whose caller disconnects while it waits doesn't run either. The queue's
 rules (what counts as a write, the timeout budget) are in

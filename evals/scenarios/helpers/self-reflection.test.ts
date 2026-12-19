@@ -43,6 +43,25 @@ function makeToolCalledResult(
   };
 }
 
+/**
+ * @param diff - What the state check found wrong, or undefined for none
+ * @returns A failed state check's result
+ */
+function makeStateResult(diff?: string): EvalAssertionResult {
+  return {
+    assertion: {
+      type: "state",
+      tool: "ppal-read-clip",
+      args: {},
+      expect: () => false,
+    },
+    earned: 0,
+    maxScore: 1,
+    message: "State assertion failed for ppal-read-clip",
+    details: { actual: {}, ...(diff == null ? {} : { diff }) },
+  };
+}
+
 describe("maybeInjectReflection", () => {
   it("keeps the reflection turn's reasoning text and finish reason", async () => {
     const sendMessage = vi.fn<EvalSession["sendMessage"]>().mockResolvedValue({
@@ -59,6 +78,39 @@ describe("maybeInjectReflection", () => {
 
     expect(turns[0]?.reasoningText).toBe("why did I fail");
     expect(turns[0]?.finishReason).toBe("stop");
+  });
+
+  it("asks about a failed state check that has a diff", async () => {
+    const sendMessage = vi.fn<EvalSession["sendMessage"]>().mockResolvedValue({
+      text: "I read it as bar 6.",
+      toolCalls: [],
+    });
+    const failure = makeStateResult("bar 7 downbeat is D2");
+    const turns: EvalTurnResult[] = [];
+
+    await maybeInjectReflection([failure], turns, {
+      sendMessage,
+    } as unknown as EvalSession);
+
+    expect(sendMessage.mock.calls[0]?.[0]).toContain("bar 7 downbeat is D2");
+    expect(sendMessage.mock.calls[0]?.[0]).toMatch(
+      /Answer without calling any tools\.$/,
+    );
+    expect(failure.details).toStrictEqual({
+      actual: {},
+      diff: "bar 7 downbeat is D2",
+      reflection: "I read it as bar 6.",
+    });
+  });
+
+  it("skips a failed state check with no diff", async () => {
+    const sendMessage = vi.fn<EvalSession["sendMessage"]>();
+
+    await maybeInjectReflection([makeStateResult()], [], {
+      sendMessage,
+    } as unknown as EvalSession);
+
+    expect(sendMessage).not.toHaveBeenCalled();
   });
 });
 
@@ -124,6 +176,21 @@ describe("buildReflectionPrompt", () => {
 
     expect(prompt).toContain("wasn't called as expected");
     expect(prompt).toContain("Expected exactly 3 time(s)");
+  });
+
+  it("quotes a state check's diff", () => {
+    const prompt = buildReflectionPrompt(
+      makeStateResult("Bass pitches fit: bar 7 downbeat is D2"),
+    );
+
+    expect(prompt).toContain("Bass pitches fit: bar 7 downbeat is D2");
+  });
+
+  it("shortens a long state diff", () => {
+    const prompt = buildReflectionPrompt(makeStateResult("x".repeat(2000)));
+
+    expect(prompt).toContain(`${"x".repeat(1500)}...`);
+    expect(prompt).not.toContain("x".repeat(1501));
   });
 
   it("handles custom assertion failures", () => {

@@ -115,6 +115,15 @@ or `d+` is in range there. A path earlier in the list that creates a chain
 counts toward later indices; a refused path inserts nothing. Index 0 on an empty
 chain is an append, since it is the end.
 
+**A device never lands after a PPal Listener whose Keep Last is on.** A `d+`, or
+an index past the listener, puts the device just before it instead, and the
+entry's `path` is where it landed. It holds for every route that places a device
+in a chain: `ppal-create-device` (native, browser and plug-in loads), `toPath`
+of `ppal-update-device` (a move, or a `wrapInRack` rack) and `ppal-duplicate`. A
+listener placed itself goes last as asked, since listeners ignore each other.
+With Keep Last off, or for a listener built before the setting, devices go
+exactly where asked. See `dev/live-api/listener.md`.
+
 Live's `insert_chain` only ever appends, so neither `c+` nor `c<n>` can mean
 "insert at n": `c<n>` fills in the chains up to n, and `c+` adds one past the
 last. Rack return chains can't be created at all. A `c+` must be the last

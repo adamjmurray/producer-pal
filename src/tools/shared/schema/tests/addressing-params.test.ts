@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { getHiddenParam } from "../../tool-framework/hidden-param.ts";
-import { addressingAliases } from "../addressing-params.ts";
+import { addressingAliases, clipSlotAliases } from "../addressing-params.ts";
 
 describe("addressingAliases", () => {
   it("folds ids onto id and paths onto path", () => {
@@ -35,4 +35,40 @@ describe("addressingAliases", () => {
   it("coerces a number the way the id params do", () => {
     expect(addressingAliases().ids!.parse(7)).toBe("7");
   });
+});
+
+describe("clipSlotAliases", () => {
+  it("folds a track and scene index onto path, with an example", () => {
+    const params = clipSlotAliases("t0/s0");
+
+    expect(Object.keys(params)).toStrictEqual([
+      "slot",
+      "trackIndex",
+      "sceneIndex",
+    ]);
+    expect(getHiddenParam(params.slot!)).toStrictEqual({
+      kind: "deprecated",
+      replacedBy: "path",
+    });
+
+    for (const name of ["trackIndex", "sceneIndex"]) {
+      expect(getHiddenParam(params[name]!)).toStrictEqual({
+        kind: "alias",
+        canonical: "path",
+        example: "t0/s0",
+      });
+    }
+  });
+
+  it.each(["trackIndex", "sceneIndex"])(
+    "takes %s as a whole number from 0 up",
+    (name) => {
+      const param = clipSlotAliases("t0/s0")[name]!;
+
+      expect(param.parse("0")).toBe(0);
+      expect(param.parse(3)).toBe(3);
+      expect(() => param.parse(-1)).toThrow(/expected number to be >=0/);
+      expect(() => param.parse(1.5)).toThrow(/expected int/);
+    },
+  );
 });

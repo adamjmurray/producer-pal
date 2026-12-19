@@ -305,7 +305,7 @@ function formatRepeat(
 
 /**
  * Format positions as bar|beat groups with comma merging within bars
- * @param positions - Bar|beat positions
+ * @param positions - Bar|beat positions, at least one
  * @param timeSigDenominator - Time signature denominator (for the offset unit)
  * @returns Formatted position strings
  */
@@ -330,9 +330,7 @@ function formatBarBeatPositions(
     }
   }
 
-  if (currentBeats.length > 0) {
-    result.push(`${currentBar}|${currentBeats.join(",")}`);
-  }
+  result.push(`${currentBar}|${currentBeats.join(",")}`);
 
   return result;
 }

@@ -1,0 +1,473 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+import { describe, expect, it } from "vitest";
+import {
+  DEVICE_ID,
+  type Rig,
+  loadListener,
+  oneSecond,
+  read,
+  withSlices,
+} from "./listener-rig-test-helpers.ts";
+
+const everyBand = (value: number): Record<string, number> =>
+  Object.fromEntries(
+    ["sub", "bass", "lmid", "mid", "pres", "bril", "air"].map((b) => [
+      b,
+      value,
+    ]),
+  );
+
+describe("listener.js", () => {
+  it("reads a band whose L and R cancel far above any real side/mid", () => {
+    const rig = loadListener();
+    const sums = oneSecond(0.01, 0.5);
+
+    // Low band: no mid, all side.
+    sums.splice(15, 2, 0, 0.01 * 48000);
+    rig.playing(true);
+    rig.setSums(sums);
+    rig.at(4);
+
+    const width = read(rig).width as Record<string, number | null>;
+
+    expect(width.lo).toBeGreaterThan(100);
+  });
+
+  it("splits a band into left and right from its mid, side and mid x side", () => {
+    const rig = loadListener();
+    const sums = oneSecond(0.01, 0.5);
+    const p = (0.01 * 48000) / 7;
+
+    // Presence: left only, so mid = side = mid x side = a quarter of left.
+    sums.splice(12, 1, p / 4);
+    sums.splice(28, 1, p / 4);
+    sums.splice(35, 1, p / 4);
+    // Brilliance: as loud on both sides, half correlated.
+    sums.splice(13, 1, (p * 3) / 4);
+    sums.splice(29, 1, p / 4);
+    rig.playing(true);
+    rig.setSums(sums);
+    rig.at(4);
+
+    const answer = read(rig);
+
+    expect(answer.bandsL).toStrictEqual(
+      expect.objectContaining({ pres: -28.5, bril: -28.5 }),
+    );
+    expect(answer.bandsR).toStrictEqual(
+      expect.objectContaining({ pres: -200, bril: -28.5 }),
+    );
+    expect(answer.bandCorr).toStrictEqual(
+      expect.objectContaining({ pres: 1, bril: 0.5 }),
+    );
+  });
+
+  it("calls a band with nothing in it silent, not mono", () => {
+    const rig = loadListener();
+    const sums = oneSecond(0.01, 0.5);
+
+    // High band: no mid, no side, and a filter tail far below hearing.
+    sums.splice(19, 2, 1e-12 * 48000, 0);
+    rig.playing(true);
+    rig.setSums(sums);
+    rig.at(4);
+
+    expect(read(rig).width).toStrictEqual({
+      lo: null,
+      mid: null,
+      hi: "silent",
+    });
+  });
+
+  it("answers only its own device, only for listener_read and listener_info", () => {
+    const rig = loadListener();
+
+    expect(rig.ask({ deviceId: "7", op: "listener_read" })).toBeNull();
+    expect(rig.ask({ deviceId: "7", op: "listener_info" })).toBeNull();
+    expect(rig.ask({ deviceId: DEVICE_ID, op: "info" })).toBeNull();
+    expect(rig.ask({}, "not json")).toBeNull();
+    expect(read(rig)).toStrictEqual({
+      success: true,
+      listener: true,
+      range: [1, 1],
+      measuredBars: "",
+      allBars: "",
+      slots: [],
+    });
+  });
+
+  it("files a bar's sums when the playhead leaves it, and reads them back", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+
+    expect(read(rig)).toStrictEqual({
+      success: true,
+      listener: true,
+      range: [1, 1],
+      measuredBars: "1",
+      allBars: "1",
+      latestBars: "1",
+      slots: [],
+      seconds: 1,
+      // A 4/4 bar at 120 BPM lasts 2 s; it heard half.
+      fullSeconds: 2,
+      firstHeardAt: 1000,
+      lastHeardAt: 1000,
+      peak: -6,
+      lufs: -17.7,
+      crest: 14,
+      corr: 1,
+      lowCorr: 1,
+      width: { lo: null, mid: null, hi: -20 },
+      absBands: {
+        sub: -28.5,
+        bass: -28.5,
+        lmid: -28.5,
+        mid: -28.5,
+        pres: -28.5,
+        bril: -28.5,
+        air: -28.5,
+      },
+      bands: {
+        sub: -8.5,
+        bass: -8.5,
+        lmid: -8.5,
+        mid: -8.5,
+        pres: -8.5,
+        bril: -8.5,
+        air: -8.5,
+      },
+      bandsL: everyBand(-28.5),
+      bandsR: everyBand(-28.5),
+      bandCorr: everyBand(1),
+      tilt: expect.any(Number),
+      clipped: 0,
+    });
+  });
+
+  it("discards what played before the transport started", () => {
+    const rig = loadListener();
+
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.playing(true);
+
+    expect(read(rig).allBars).toBe("");
+  });
+
+  it("drops a bar it heard less than a quarter of", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5).with(0, 20000));
+    rig.at(4);
+
+    expect(read(rig).allBars).toBe("");
+  });
+
+  it("files the bar it stopped in", () => {
+    const rig = loadListener({ current_song_time: 8 });
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.playing(false);
+
+    expect(read(rig).allBars).toBe("3");
+  });
+
+  it("files a bar whose stop snaps before the bar line's snap is read", () => {
+    const rig = loadListener();
+
+    rig.holdReads();
+    rig.playing(true);
+    rig.elapse();
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+    // A stop at endTime lands a few ms into the next bar.
+    rig.setSums(oneSecond(0.01, 0.5).with(0, 480));
+    rig.playing(false);
+    rig.elapse();
+
+    expect(read(rig)).toStrictEqual(
+      expect.objectContaining({ allBars: "1", seconds: 1 }),
+    );
+  });
+
+  it("says when the oldest and newest of the bars read were heard", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.clock(5000);
+    rig.at(4);
+    rig.clock(7000);
+    rig.at(8);
+
+    expect(read(rig, { from: 1, to: 2 })).toStrictEqual(
+      expect.objectContaining({ firstHeardAt: 5000, lastHeardAt: 7000 }),
+    );
+  });
+
+  describe("Session clips", () => {
+    // Each change lands on a bar line: bar 1 slot 0, bar 2 slot 2, bars 3-4
+    // slot 0 again, bars 5-6 no clip.
+    function threeLaunches(): Rig {
+      const rig = loadListener();
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.slot(0);
+      rig.playing(true);
+
+      for (const [bar, slot] of [0, 2, 0, 0, -1].entries()) {
+        rig.slot(slot);
+        rig.at((bar + 1) * 4);
+      }
+
+      rig.at(24);
+
+      return rig;
+    }
+
+    it("reads a slot's latest run of bars, and lists the slots heard", () => {
+      const rig = threeLaunches();
+
+      expect(read(rig, { slot: 0 })).toStrictEqual(
+        expect.objectContaining({
+          range: [3, 4],
+          measuredBars: "3-4",
+          allBars: "1-6",
+          slots: [0, 2],
+          slot: 0,
+          seconds: 2,
+        }),
+      );
+      expect(read(rig, { slot: 2 })).toStrictEqual(
+        expect.objectContaining({ range: [2, 2], measuredBars: "2" }),
+      );
+    });
+
+    it("names no bars for a slot it never heard", () => {
+      expect(read(threeLaunches(), { slot: 5 })).toStrictEqual(
+        expect.objectContaining({ range: [1, 1], measuredBars: "", slot: 5 }),
+      );
+    });
+
+    it("leaves out a bar whose slot changed mid-bar, not at a bar line", () => {
+      const rig = loadListener();
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.slot(0);
+      rig.playing(true);
+      rig.at(2); // half way through bar 1: bar 1 is mixed
+      rig.slot(1);
+      rig.at(3.8); // just before bar 2's line: the change is bar 2's
+      rig.slot(2);
+      rig.at(4);
+      rig.at(8);
+
+      expect(read(rig, { slot: 2 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "2", slots: [2] }),
+      );
+      expect(read(rig, { slot: 1 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "" }),
+      );
+    });
+
+    it("follows the device to its track, from create-device's temp track", () => {
+      const rig = loadListener({}, "live_set tracks 7");
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.move("live_set tracks 5", 0);
+      rig.playing(true);
+      rig.at(4);
+      rig.at(8);
+
+      expect(read(rig, { slot: 0 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "1-2", slots: [0] }),
+      );
+    });
+
+    it("picks up a track change at the next bar line", () => {
+      const rig = loadListener();
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.slot(1);
+      rig.playing(true);
+      rig.at(2);
+      rig.move("live_set tracks 3", 2);
+      rig.at(4);
+      rig.at(8);
+
+      expect(read(rig, { slot: 1 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "", slots: [2] }),
+      );
+      expect(read(rig, { slot: 2 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "2" }),
+      );
+    });
+
+    it("watches slots only on a regular track", () => {
+      const rig = loadListener({}, "live_set master_track");
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.slot(0);
+      rig.playing(true);
+      rig.at(4);
+
+      expect(read(rig, { slot: 0 })).toStrictEqual(
+        expect.objectContaining({ measuredBars: "", slots: [] }),
+      );
+    });
+  });
+
+  it("adds bars up, taking the loudest peak", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+    rig.setSums(oneSecond(0.01, 0.25));
+    rig.at(8);
+
+    expect(read(rig, { from: 1, to: 2 })).toStrictEqual(
+      expect.objectContaining({
+        measuredBars: "1-2",
+        seconds: 2,
+        fullSeconds: 4,
+        peak: -6,
+        lufs: -17.7,
+      }),
+    );
+  });
+
+  // Bars 1-2 at the first power, bar 3 at the second.
+  function loudThenQuiet(quiet: number): Rig {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+    rig.at(8);
+    rig.setSums(oneSecond(quiet, 0.5));
+    rig.at(12);
+
+    return rig;
+  }
+
+  it("leaves a stretch far quieter than the rest out of the loudness", () => {
+    const rig = loudThenQuiet(0.0001);
+
+    // Bars 1-2, and the windows that run on into bar 3.
+    expect(read(rig, { from: 1, to: 3 }).lufs).toBe(-18);
+    // On its own the quiet bar is the loudness.
+    expect(read(rig, { from: 3, to: 3 }).lufs).toBe(-37.7);
+  });
+
+  it("reads a part that plays half of each bar near its playing loudness", () => {
+    const rig = loadListener();
+    const half = [...Array.from({ length: 5 }, () => 0.02), 0, 0, 0, 0, 0];
+
+    rig.playing(true);
+    rig.setSums(withSlices(oneSecond(0.005, 0.5), half));
+    rig.at(4);
+
+    // -17.7 while it plays; -20.7 averaged over the bar.
+    expect(read(rig).lufs).toBe(-19.2);
+  });
+
+  it("reads a bar with no whole window as one window", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(withSlices(oneSecond(0.01, 0.5), [0.02, 0.02]));
+    rig.at(4);
+
+    expect(read(rig).lufs).toBe(-17.7);
+  });
+
+  it("averages in a bar within 10 LU of the rest", () => {
+    const rig = loudThenQuiet(0.0025);
+
+    expect(read(rig, { from: 1, to: 3 }).lufs).toBe(-18.9);
+  });
+
+  it("reads silence as the loudness of every bar", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(1e-9, 1e-4));
+    rig.at(4);
+
+    expect(read(rig).lufs).toBe(-87.7);
+  });
+
+  it("reads only the bars asked for, and says which of them it has", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+    rig.at(12);
+    rig.at(16);
+
+    expect(read(rig, { from: 2, to: 5 })).toStrictEqual(
+      expect.objectContaining({
+        range: [2, 5],
+        measuredBars: "2, 4",
+        allBars: "1-2, 4",
+      }),
+    );
+    expect(read(rig, { from: 3 })).toStrictEqual(
+      expect.objectContaining({
+        range: [3, 4],
+        measuredBars: "4",
+      }),
+    );
+  });
+
+  // Plays bar 1, goes back, and plays it again with the replay's sums.
+  function replayBar1(replay: number[]): Rig {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+    rig.at(0);
+    rig.setSums(replay);
+    rig.at(4);
+
+    return rig;
+  }
+
+  it("keeps a bar when a replay catches only a sliver of it", () => {
+    const rig = replayBar1(oneSecond(0.01, 0.5).with(0, 1000));
+
+    expect(read(rig, { from: 1, to: 1 })).toStrictEqual(
+      expect.objectContaining({ seconds: 1 }),
+    );
+  });
+
+  it("lets a full replay of a bar replace it", () => {
+    const rig = replayBar1(oneSecond(0.0001, 0.5));
+
+    expect(read(rig, { from: 1, to: 1 })).toStrictEqual(
+      expect.objectContaining({ lufs: -37.7 }),
+    );
+  });
+
+  it("counts bars in the Set's time signature", () => {
+    const rig = loadListener({ signature_numerator: 3 });
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(3);
+
+    expect(read(rig).allBars).toBe("1");
+  });
+});

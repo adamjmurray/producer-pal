@@ -236,6 +236,13 @@ export interface WriteSpec<
     step: Step<Checked, Planned>,
   ) => MaybePromise<E | WithPieces<E>>;
   /**
+   * Whether a written target or `call.landed` counts as changing the Set, which
+   * decides if Node closes an undo step. Yes unless this says no: for a tool
+   * whose writes can leave the Set alone (firing a clip), which then calls
+   * `markSetChanged()` where it does change it.
+   */
+  landingsChangeSet?: (checked: Checked) => boolean;
+  /**
    * Stage 5: once every target has had its turn: paths, focus, warnings. It may
    * await a write that needs every entry first (a transform over all the
    * copies). A throw after any target was written keeps every entry and adds a

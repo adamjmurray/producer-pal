@@ -17,16 +17,15 @@
 //   output-file  Output path (default: tmp/per-device-scan.txt)
 //   --url=URL    Server base URL (default: http://localhost:3350)
 
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 import {
   getInfo,
   getPropertyValue,
   getTypeName,
   parseInfo,
+  parseScanArgs,
+  writeScanOutput,
   type InfoEntry,
 } from "./live-api-scan.ts";
-import { DEFAULT_MCP_ORIGIN } from "#src/shared/config.ts";
 
 const MAX_TRACKS = 20;
 const MAX_DEVICES_PER_TRACK = 50;
@@ -40,45 +39,6 @@ interface DeviceRecord {
   classDisplayName: string;
   name: string;
   info: string;
-}
-
-/**
- * Parse command line arguments
- * @returns Parsed arguments
- */
-function parseArgs(): { outputPath: string; baseUrl: string } {
-  let outputPath = "tmp/per-device-scan.txt";
-  let baseUrl = DEFAULT_MCP_ORIGIN;
-
-  for (const arg of process.argv.slice(2)) {
-    if (arg.startsWith("--url=")) {
-      baseUrl = arg.slice(6);
-    } else if (arg === "--help" || arg === "-h") {
-      console.log(
-        "Usage: node scripts/live-api/scan-live-api/scan-all-devices.ts [output-file] [--url=http://...]",
-      );
-      console.log("");
-      console.log(
-        "Scans every device on every track and groups by (type, class_name).",
-      );
-      console.log(
-        "Uses the REST API (always available, no debug build needed).",
-      );
-      console.log("");
-      console.log("Options:");
-      console.log(
-        "  output-file    Output path (default: tmp/per-device-scan.txt)",
-      );
-      console.log(
-        `  --url=URL      Server base URL (default: ${DEFAULT_MCP_ORIGIN})`,
-      );
-      process.exit(0);
-    } else {
-      outputPath = arg;
-    }
-  }
-
-  return { outputPath, baseUrl };
 }
 
 /**
@@ -293,7 +253,11 @@ function formatOutput(
  * Main
  */
 async function main(): Promise<void> {
-  const { outputPath, baseUrl } = parseArgs();
+  const { outputPath, baseUrl } = parseScanArgs(
+    "scripts/live-api/scan-live-api/scan-all-devices.ts",
+    "Scans every device on every track and groups by (type, class_name).",
+    "tmp/per-device-scan.txt",
+  );
 
   console.log("Comprehensive device scan starting...\n");
 
@@ -303,8 +267,7 @@ async function main(): Promise<void> {
   console.log(`\nTotal devices scanned: ${records.length}`);
   console.log(`Unique (type:class) shapes: ${groups.size}`);
 
-  mkdirSync(dirname(outputPath), { recursive: true });
-  writeFileSync(outputPath, formatOutput(records, groups));
+  writeScanOutput(outputPath, formatOutput(records, groups));
   console.log(`Output: ${outputPath}`);
 }
 

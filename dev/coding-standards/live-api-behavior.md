@@ -134,10 +134,12 @@ successful `delete_clip` answers with it on an unfrozen track too. It only
 carries meaning from a call that otherwise returns an object, where it says no
 object came back.
 
-`is_frozen` is read-only and Track has no freeze function, so freezing a track
-in a probe means driving Live's **Edit → Freeze Track** menu. That acts on the
-UI's selected track, and writing `live_set view selected_track` does not move it
-— the write reports as applied and the menu still acts elsewhere.
+`is_frozen` is read-only, and neither Max's API nor the Python one has a freeze
+or flatten function (12.4.17). Max still answers `1` to a call to either, so
+read `is_frozen` back. Freezing a track in a probe means driving Live's **Edit →
+Freeze Track** menu. That acts on the UI's selected track, and writing
+`live_set view selected_track` does not move it — the write reports as applied
+and the menu still acts elsewhere.
 
 ## The Song Loop Doesn't Read Back In The Same Request
 

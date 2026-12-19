@@ -6,7 +6,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { suspendWarningCapture } from "#src/shared/max/v8-warning-capture.ts";
-import { children } from "#src/test/mocks/mock-live-api-property-helpers.ts";
 import { type ArrangementLane } from "#src/tools/shared/validation/helpers/object-path-position.ts";
 import {
   clipLane,
@@ -26,6 +25,8 @@ import {
   setTakeLane,
   TAKE,
   type Span,
+  listedAndRead,
+  viewWithClipBGone,
 } from "./lane-view-fixtures.ts";
 
 const TAKE_PATH = "live_set tracks 0 take_lanes 1 arrangement_clips 0";
@@ -140,16 +141,11 @@ describe("LaneView", () => {
 
   describe("clips that come and go", () => {
     it("drops a clip whose id has gone, and reads nothing", () => {
-      const trackMock = setMainLane(ABC.slice(0, 2));
+      const view = viewWithClipBGone();
 
-      const view = new LaneView();
-
-      view.clips(MAIN);
       clearReads();
-      trackMock.properties.arrangement_clips = children("a");
 
-      expect(view.clips(MAIN).map(({ id }) => id)).toStrictEqual(["a"]);
-      expect(readOf(["a", "b"])).toStrictEqual([]);
+      expect(listedAndRead(view)).toStrictEqual({ listed: ["a"], read: [] });
     });
 
     it("reads a new clip, and the clips it overlaps, and no others", () => {
@@ -456,7 +452,7 @@ describe("LaneView", () => {
       // A session clip has no lane to tell.
       view.clipChanged({
         path: "live_set tracks 0 clip_slots 0 clip",
-      } as LiveAPI);
+      } as unknown as LiveAPI);
 
       expect(view.clips(MAIN).map(({ id, end }) => [id, end])).toStrictEqual([
         ["a", 25],

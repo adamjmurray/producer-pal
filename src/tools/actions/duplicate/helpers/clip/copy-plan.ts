@@ -9,10 +9,8 @@ import {
 } from "#src/tools/shared/arrangement/helpers/take-lanes.ts";
 import { pairValues } from "#src/tools/shared/validation/lists/list-pairing.ts";
 import { requireSameLength } from "#src/tools/shared/validation/lists/list-lengths.ts";
-import {
-  copyLengthBeats,
-  parseArrangementLength,
-} from "./arrangement-length.ts";
+import { parseArrangementLength } from "./arrangement-length.ts";
+import { rangeCopyLengthBeats } from "./source-range/source-start-offset.ts";
 
 /**
  * The copies that land on the source clip's own span.
@@ -83,6 +81,7 @@ export function copiesOverSource(
  * @param songTimeSigNumerator - Song time signature numerator
  * @param songTimeSigDenominator - Song time signature denominator
  * @param toTakeLane - Whether the copy lands on a take lane
+ * @param sourceStart - Where in the clip the copy starts, when not its start
  * @returns Span in beats
  */
 export function copySpanBeats(
@@ -91,9 +90,10 @@ export function copySpanBeats(
   songTimeSigNumerator: number,
   songTimeSigDenominator: number,
   toTakeLane: boolean,
+  sourceStart?: string,
 ): number {
   if (arrangementLength == null) {
-    return knownCopyLength(source);
+    return knownCopyLength(source, sourceStart);
   }
 
   const asked = parseArrangementLength(
@@ -116,11 +116,12 @@ export function copySpanBeats(
  * runs before any copy, so an unreadable clip fails on its own copy later, not
  * the whole call here.
  * @param source - The clip being copied
+ * @param sourceStart - Where in the clip the copy starts, when not its start
  * @returns The length in beats, or NaN
  */
-function knownCopyLength(source: LiveAPI): number {
+export function knownCopyLength(source: LiveAPI, sourceStart?: string): number {
   try {
-    return copyLengthBeats(source);
+    return rangeCopyLengthBeats(source, sourceStart);
   } catch {
     return Number.NaN;
   }

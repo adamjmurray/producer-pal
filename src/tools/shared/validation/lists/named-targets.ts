@@ -15,6 +15,7 @@ import { targetEntries } from "#src/tools/shared/helpers/target-entries.ts";
 import {
   foundId,
   type IdLookup,
+  resolvePathEntry,
 } from "#src/tools/shared/validation/helpers/id-per-path-lookup.ts";
 import { pathEntries } from "#src/tools/shared/validation/helpers/object-paths.ts";
 import { validateIdType } from "#src/tools/shared/validation/id-validation.ts";
@@ -141,6 +142,61 @@ export function targetObject(
     noun,
     target.param === "id" ? sentParam(target) : undefined,
   );
+}
+
+/** What a target names, or why it names none and what its path named. */
+export type FoundTarget =
+  | { object: LiveAPI }
+  | {
+      skip: string;
+      /**
+       * What a path named when the call began, for a skip to say if it has moved
+       * on: an id, null when nothing was there, undefined when it can't tell
+       * (an id, or a path naming the wrong kind of thing).
+       */
+      atStart?: string | null;
+    };
+
+/**
+ * The object one target names, or why it names none. Like {@link targetObject}
+ * but the miss is an answer, so the tool can skip just that target; the one
+ * place the `atStart` of a skip is decided.
+ * @param target - The target, as the caller named it
+ * @param noun - What the tool acts on, singular ("track")
+ * @param idAtPath - Resolves one path of this kind of object
+ * @returns The object, or the skip
+ */
+export function findTargetObject(
+  target: NamedTarget,
+  noun: string,
+  idAtPath: (entry: string) => IdLookup,
+): FoundTarget {
+  let id = target.value;
+
+  if (target.param === "path") {
+    const lookup = resolvePathEntry(target.value, idAtPath);
+
+    if (lookup.id == null) {
+      return { skip: lookup.reason, atStart: lookup.empty ? null : undefined };
+    }
+
+    id = lookup.id;
+  }
+
+  try {
+    return {
+      object: validateIdType(
+        id,
+        noun,
+        target.param === "id" ? sentParam(target) : undefined,
+      ),
+    };
+  } catch (error) {
+    return {
+      skip: errorMessage(error),
+      atStart: target.param === "path" ? id : undefined,
+    };
+  }
 }
 
 /**

@@ -44,6 +44,122 @@ and the playhead is moving anyway once playback runs.
   Writing the start and then refusing the length would leave a loop nobody asked
   for.
 
+## Stop at `endTime`
+
+`play-arrangement` with `endTime` plays one section and stops the transport
+there, so a caller can play bars for a listener without the user. How:
+`dev/live-api/auto-stop.md`.
+
+- **The stop is armed, and lands whether or not a call is waiting for it.** A
+  watch that outlives the request stops the transport once the playhead passes
+  `endTime`, about 10 to 40 ms late.
+- **The call holds for the stop**, up to the request deadline less 5 s and never
+  more than 30 s, then answers `autoStop`: `"stopped at 9|1"`, or
+  `"playing, about 12s left; wait-for-stop holds until it stops"`. The time left
+  is beats left at the current tempo, so a tempo change makes it wrong.
+- **`wait-for-stop` holds the same way on a stop already armed** and gives the
+  same answer. With none armed it answers at once: `"no stop armed"`, with
+  `playing` read off the transport. Once a stop has ended it repeats how, until
+  another playback action runs.
+- **`playing` is read, not predicted, on these calls**: a hold outlasts Live's
+  lag.
+- **A transport stopped before the end** (by the user, or anything else) ends
+  the watch: `"stopped early at 5|3"`, to the beat.
+- **A playhead moved back cancels the stop and leaves the transport playing**:
+  `"cancelled: the playhead was moved back to 2|1"`. Waiting on would stop the
+  transport at some later pass nobody asked for.
+- **`play-arrangement` and `stop` drop an armed stop**; a `play-arrangement`
+  with `endTime` arms a new one. Every other action leaves it armed, since it
+  leaves the arrangement playing. A call still holding when that happens answers
+  `"cancelled by another playback call"`.
+- **Refused up front**: an `endTime` not after the start position, and one at or
+  past the end of a loop that is on (or that the call turns on) with playback
+  starting inside it, since the playhead would wrap first. The refusal says to
+  send `loop:false`.
+- **The stop keeps the start position**, like `stop`. It writes it back only
+  when Live moved it, which takes a stop racing the user's own.
+- **No undo step.** Playing and stopping log none, and the watch writes nothing
+  else unless it has to put the start position back.
+- **The hold goes through the write queue**, like a synced launch's wait: reads
+  and writes that arrive meanwhile wait behind it. Between calls the watch runs
+  beside other requests; a slow one can delay the stop by its own length.
+- **Reloading the device drops an armed stop** without a word, and playback runs
+  on.
+
+## Synced launch
+
+`play-session-clips-synced` and `ppal-create-clip` `auto: "play-clip-synced"`
+start session clips at the next loop start of the clips already playing,
+restarting nothing. How: `dev/live-api/launch-quantization.md`.
+
+- **The reference is the playing, looping session clips on regular tracks other
+  than the ones being fired**; with none, the fired tracks' own playing loops. A
+  clip whose playhead is past its loop end isn't looping. The sync point is the
+  next loop start of the longest.
+- **Nothing to sync to fires plainly.** A stopped transport or no playing loop
+  fires like `play-session-clips` (a stopped transport is restarted for two or
+  more clips; see below), and playback says
+  `sync: "no loop playing to sync to"`.
+- **Loops that don't all restart together at the longest loop's start are
+  refused up front**
+  (`... loop out of step ...; use play-session-clips to fire without sync`),
+  before anything fires. That includes a loop whose length doesn't divide the
+  longest's (3 beats against 8). create-clip still makes its clips and warns
+  `auto ignored: …`, with the same text.
+- **A loop start further off than the call can wait for is refused the same
+  way**, but only when a wait is needed: the limit is the request deadline less
+  5 s, or 30 s with no deadline. A fire that lands now goes ahead even with a
+  deadline inside that margin. The wait checked is the time until a grid fits;
+  with the arrangement loop on and song time due to wrap before the loop start
+  (a wrap changes which grids fit), it is the whole time to the loop start, so
+  some calls that would have synced sooner are refused.
+- **A loop start on no usable launch grid fires plainly and says so**: `sync:`
+  text in playback, a warning in create-clip. Grids no longer than the 0.15 s
+  guard are not usable. A grid fits when song time plus the beats to the loop
+  start is on it, as of the fire. With the arrangement loop on a wrap changes
+  that sum, so the wait re-checks at every poll; no grid fitting on two polls in
+  a row (one can be a skewed read) ends the wait and fires plainly.
+- **A call that has to wait answers late, once the clips are fired.** The wait
+  ends as soon as a grid fits, when the transport stops, when the reference clip
+  stops, or at the limit above. Time to the loop start is the reference clip's
+  own, so an arrangement loop wrapping song time doesn't change it.
+- **A call with no clip on a regular track to sync plans nothing.** All targets
+  skipped: no `sync`, no wait, no refusal. Only group or return slots: they fire
+  plainly with no wait, no per-slot `detail`, and
+  `sync: "a group or return slot has no clip to sync"`. Beside a clip, such a
+  slot's entry gets `detail: "fired without sync"`. A return slot always fires
+  plainly.
+- **One loop start per call.** The first clip fired, after any wait, fixes the
+  loop start and its grid; every later clip aims at that same start, never at a
+  later one. A first clip with no grid makes the whole call plain.
+- **A slot that can't reach it fires plainly**: `detail: "fired without sync"`
+  on its entry, and, when none synced, `sync: "nothing fired in sync"`.
+  create-clip warns `auto: the loop start was missed; fired without sync`. That
+  is a stopped transport, a reference that stopped playing or looping, a wait
+  that ran out, or, for a later clip, a start less than 30 ms ahead, already
+  passed (the reference loop restarted) or off its grid as of that clip's own
+  fire (a wrap or a locate since the first). The 0.15 s guard applies to the
+  first clip only.
+- **Success says when**: `sync: "starts in 2.2s, when t7/s1 loops"`, the time to
+  the one loop start as of the first fire.
+- **`play-session-clips-synced` restarts the transport for two or more clips
+  only when it was stopped before the call**, as `play-session-clips` always
+  does. It never restarts a transport that was playing. `ppal-create-clip` never
+  restarts it: its new clips start together from a stopped transport as they are
+  (probed on Live 12.4.17).
+- **The clip's `launch_quantization` is back as it was** when the call ends,
+  even when the fire threw.
+- **A synced launch that fired a clip in sync is a write call that changed the
+  Set: one undo step for the call, however many clips.** Live logs the
+  `launch_quantization` writes even though they are put back, and an undo right
+  after the call would otherwise seem to do nothing. It goes through the write
+  queue, so the wait for the loop start holds the queue: reads and writes that
+  arrive meanwhile wait behind it, and answer "Not run" if their own budget ends
+  first. A call that fired every clip plainly (nothing to sync to, a stopped
+  transport, a missed start, only group or return slots) wrote nothing: it makes
+  no step. So does a refused call. A fire that threw after the write still
+  counts.
+
 ## Sends
 
 `sends[].return` (and the deprecated `sendReturn`) take a return's id, name,

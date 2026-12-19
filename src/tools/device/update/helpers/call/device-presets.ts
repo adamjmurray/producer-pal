@@ -16,10 +16,11 @@ import { type ResolvedTarget } from "./resolve-device-target.ts";
 /**
  * What loading a target's preset did: replaced the device or kept it, or why
  * not. `changed` marks a failure after Live had already changed the device;
- * `unfinished` one where Live may still change it.
+ * `unfinished` one where Live may still change it; `removedProducerPal` a
+ * preset that held Producer Pal, which was deleted from it.
  */
 export type PresetOutcome =
-  | { replaced: boolean }
+  | { replaced: boolean; removedProducerPal?: true }
   | { error: string; changed?: true; unfinished?: true };
 
 /** A loaded preset: what its entry should say, and the device Live put in the
@@ -111,7 +112,10 @@ export async function loadPreset(
   }
 
   return {
-    outcome: { replaced: swapped.replaced },
+    outcome: {
+      replaced: swapped.replaced,
+      ...(swapped.removedProducerPal === true && { removedProducerPal: true }),
+    },
     ...(swapped.replaced ? { device: swapped.device } : {}),
   };
 }

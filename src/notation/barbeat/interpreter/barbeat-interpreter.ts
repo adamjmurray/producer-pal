@@ -251,23 +251,13 @@ function processElementInLoop(
   notesByBar: Map<number, BarCopyNote[]>,
   events: NoteEvent[],
 ): void {
-  if (element.destination?.range !== undefined) {
-    const result = handleBarCopyRangeDestination(
-      element as BarCopyElement,
-      beatsPerBar,
-      timeSigDenominator,
-      notesByBar,
-      events,
-      extractBufferState(state),
-    );
+  const isRangeCopy = element.destination?.range !== undefined;
 
-    if (result.currentTime) {
-      state.currentTime = result.currentTime;
-    }
-
-    clearCarriedStreams(state);
-  } else if (element.destination?.bar !== undefined) {
-    const result = handleBarCopySingleDestination(
+  if (isRangeCopy || element.destination?.bar !== undefined) {
+    const handleBarCopy = isRangeCopy
+      ? handleBarCopyRangeDestination
+      : handleBarCopySingleDestination;
+    const result = handleBarCopy(
       element as BarCopyElement,
       beatsPerBar,
       timeSigDenominator,

@@ -40,7 +40,7 @@ interface MockTrackOverrides {
   can_be_armed?: number;
   is_foldable?: number;
   is_grouped?: number;
-  group_track?: [string, number];
+  group_track?: [string, number | string];
   playing_slot_index?: number;
   fired_slot_index?: number;
   muted_via_solo?: number;

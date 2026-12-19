@@ -141,6 +141,10 @@ code; when it disagrees with a tool, the tool wins.
 - **`duplicate` and `updateClip` refuse an `arrangementLength` entry that spans
   nothing** (zero or less in the song's meter), in the same words as `length`:
   `arrangementLength "0bar" must be longer than zero`.
+- **`duplicate` refuses a `sourceStart` entry that isn't a bar|beat position**,
+  and a `sourceStart` list that doesn't match the copies, before any copy. Only
+  the format is checked up front: whether a clip plays that position depends on
+  the clip, so it is that copy's skip.
 - **`duplicate` and `updateClip` refuse an `arrangementLength` entry longer than
   1,576,800 beats** (`arrangementLength can be at most 394200bar`, written in
   the song's meter) before anything is changed. The limit is Producer Pal's, not
@@ -149,9 +153,11 @@ code; when it disagrees with a tool, the tool wins.
   weighed together.
 - **`createClip` refuses a `path` entry it can't parse** before anything is
   made, as well as an arrangement position that won't parse or is past Live's
-  last, a list that doesn't pair, and an unknown `auto`. A destination that
-  parses but can't take its clip (no such track, the wrong kind of track, a take
-  lane past the cap) skips only its own target.
+  last, a list that doesn't pair, and an unknown `auto` (`play-scene`,
+  `play-clip` and `play-clip-synced` are the known ones). A synced `auto` that
+  can't find a loop start only warns, `auto ignored: …`, with the clips made. A
+  destination that parses but can't take its clip (no such track, the wrong kind
+  of track, a take lane past the cap) skips only its own target.
 - **Three tools can't check their raw args.** update-clip's `id` and `path` name
   different clips and add up, so its target count is their sum and the two are
   never compared to each other. duplicate shares its destinations out across the
@@ -179,9 +185,14 @@ The tables sit next to each tool's code and feed one helper,
   `list-plugins` is refused too.
 - **`ppal-playback`** (`playback-action-params.ts`): `startTime`, `loop`,
   `loopStart`, `loopEnd` and the retired `*Locator` params are for
-  `play-arrangement`, `update-arrangement` and `stop`. `id`, `path`, `slots` and
-  the plurals are for `play-scene`, `play-session-clips` and
+  `play-arrangement`, `update-arrangement` and `stop`; `endTime` for
+  `play-arrangement` only. `id`, `path`, `slots` and the plurals are for
+  `play-scene`, `play-session-clips`, `play-session-clips-synced` and
   `stop-session-clips`; `sceneIndex` for `play-scene` only.
+  `play-session-clips-synced` also refuses, before firing, playing loops that
+  don't restart together and a loop start too far off to wait for.
+  `play-arrangement` refuses an `endTime` the playhead can't reach: one not
+  after the start position, or one a loop would wrap before.
 - **`ppal-context`** (`context-action-params.ts`): `name` is for scope `memory`,
   `description` for a memory `write`, `content` for `write`, `force` for a
   project or global `write`. `delete` outside `memory` is refused as
@@ -193,14 +204,14 @@ The tables sit next to each tool's code and feed one helper,
   `routeToSource` for `track`, `transforms`, `code`, `toSlot` and `takeLane` for
   `clip`, `takeLaneName` for `clip` and `track`, `arrangementStart` and
   `locator` for `track`, `scene` and `clip`, `arrangementLength` for `clip` and
-  `scene`. A track copied onto a take lane makes no track, so `count`,
-  `withoutClips`, `withoutDevices` and `routeToSource` are refused for it as
-  well (`destination "lane"`). `count` beside a list of scene positions or of
-  take lanes is refused as create-track and create-scene refuse it, since the
-  list already says how many. A `count` above 25 is refused by the schema. The
-  destination decides the rest (a session clip copy has no length), so that
-  stays a warning. A `chain` holding devices on a return or main track is
-  refused before a chain is made: its devices can't be carried across, so the
+  `scene`, `sourceStart` for `clip`. A track copied onto a take lane makes no
+  track, so `count`, `withoutClips`, `withoutDevices` and `routeToSource` are
+  refused for it as well (`destination "lane"`). `count` beside a list of scene
+  positions or of take lanes is refused as create-track and create-scene refuse
+  it, since the list already says how many. A `count` above 25 is refused by the
+  schema. The destination decides the rest (a session clip copy has no length),
+  so that stays a warning. A `chain` holding devices on a return or main track
+  is refused before a chain is made: its devices can't be carried across, so the
   copy would be empty.
 - **`ppal-update-live-set`** (`locator-updates.ts`): `locatorId` is for `delete`
   and `rename`; all three locator params need a `locatorOperation`.
@@ -211,7 +222,11 @@ The tables sit next to each tool's code and feed one helper,
   `move`, `warpBeatTime` to any.
 - **`ppal-live-api`** (`live-api-operation-validation.ts`): per operation,
   `property`, `method`, `args` and `value` are for the types that read them; the
-  message names `operations[N]`.
+  message names `operations[N]`. `goto`, `set-path` and `call-method` `goto` to
+  `this_device` (or `this_device ...`, surrounding whitespace ignored) are
+  refused too: a pooled object can take `this_device` for a hosted plug-in's
+  wrapper, and retargeting can't fix that. The call's `path` can start with
+  `this_device`.
 - **`ppal-library`** also refuses top-level search filters beside `searches`,
   and a search (or any `searches` entry) with no query and no filter. See
   [ppal-library.md](ppal-library.md#search).
@@ -223,10 +238,11 @@ The tables sit next to each tool's code and feed one helper,
 
 - **`ppal-playback` reads its timeline before any action runs**, for every
   action that takes one (`play-arrangement`, `update-arrangement`, `stop`):
-  `startTime`, `loopStart` and `loopEnd`, `loc:` names included, are parsed and
-  resolved first. A malformed or unresolvable one refuses the call with the
-  transport and the Set untouched. `stop` still writes the start position after
-  it stops, because Live's second stop moves it; only the reading moved up.
+  `startTime`, `endTime`, `loopStart` and `loopEnd`, `loc:` names included, are
+  parsed and resolved first. A malformed or unresolvable one refuses the call
+  with the transport and the Set untouched. `stop` still writes the start
+  position after it stops, because Live's second stop moves it; only the reading
+  moved up.
 - **`ppal-playback` `play-scene` with an id that names no scene** throws that
   id's own reason (`id "999" does not exist`, or the id is in no scene), not "a
   scene id is required", and warns nothing. When another param still names the

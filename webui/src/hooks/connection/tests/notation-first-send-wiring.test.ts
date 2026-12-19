@@ -11,7 +11,9 @@ import { act, renderHook } from "@testing-library/preact";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useRemoteConfig } from "#webui/hooks/connection/use-remote-config";
 import { useSyncServerSetting } from "#webui/hooks/connection/use-sync-server-setting";
+import { deviceNotationToSeed } from "#webui/hooks/settings/helpers/browser-only-settings";
 import { useSettings } from "#webui/hooks/settings/use-settings";
+import { openPageAt } from "#webui/test-utils/page-origin-test-helpers";
 import { useFirstSendGate } from "#webui/hooks/use-first-send-gate";
 import { mockConfigResponse } from "./use-remote-config-test-helpers";
 import { openGate } from "#webui/test-utils/async-test-helpers";
@@ -41,14 +43,17 @@ function useNotationSendHarness(
   observe?.(settings.notationKnown, settings.notation);
 
   useSyncServerSetting(
-    remoteConfig.serverNotation,
+    deviceNotationToSeed(remoteConfig.serverNotation),
     settings.notationDirty,
     settings.seedNotation,
   );
 
-  return useFirstSendGate(!settings.notationKnown, async () => {
-    send(settings.notation, remoteConfig.serverLiveApiEnabled);
-  });
+  return useFirstSendGate(
+    !settings.notationKnown || remoteConfig.serverNotation == null,
+    async () => {
+      send(settings.notation, remoteConfig.serverLiveApiEnabled);
+    },
+  );
 }
 
 // Drive the fetch → seed → gate chain forward. One act() per round on purpose:
@@ -70,37 +75,24 @@ describe("notation first-send wiring", () => {
   });
 
   it("locks the server's notation for a send fired before /config answers", async () => {
-    // Hold /config in flight so the send lands inside the fetch window — the
-    // exact case that used to lock "barbeat" on a device set to "stark".
-    const [configInFlight, releaseConfig] = openGate();
-
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
-      await configInFlight;
-
-      return mockConfigResponse({ notation: "stark", liveApiEnabled: true });
-    });
-
-    const send = vi.fn();
-    const { result } = renderHook(() => useNotationSendHarness(send));
-
-    // Firing while parked only registers a waiter (no state update), so this
-    // needs no act() wrapper.
-    const sendPromise = result.current("hi");
-
-    await flushRenders();
-    expect(send).not.toHaveBeenCalled();
-
-    releaseConfig();
-    await flushRenders();
-    await act(async () => {
-      await sendPromise;
-    });
+    // The exact case that used to lock "barbeat" on a device set to "stark".
+    const send = await sendWhileConfigInFlight();
 
     // The Live API flag rides this same GET and has no known-flag of its own:
-    // the notation wait is the ONLY thing keeping the first send from stamping
+    // the /config wait is the ONLY thing keeping the first send from stamping
     // a provisional false into the toolset it pins. Asserted here so relaxing
     // that wait fails a test instead of silently pinning the tool off.
     expect(send).toHaveBeenCalledExactlyOnceWith("stark", true);
+  });
+
+  it("waits for /config on another device even with a notation kept in this browser", async () => {
+    // The notation is known at once there, but the Live API flag still isn't.
+    openPageAt("http://192.168.1.20:3350/chat-ui.html");
+    localStorage.setItem("producer_pal_notation", "midi-json");
+
+    const send = await sendWhileConfigInFlight();
+
+    expect(send).toHaveBeenCalledExactlyOnceWith("midi-json", true);
   });
 
   it("lets the send through with the default when /config is unreachable", async () => {
@@ -151,3 +143,36 @@ describe("notation first-send wiring", () => {
     ).toStrictEqual([]);
   });
 });
+
+/**
+ * Hold /config (a "stark" device with Live API on) in flight, send, check the
+ * send waits, then let /config answer and the send finish.
+ * @returns The send spy, called once the gate opened
+ */
+async function sendWhileConfigInFlight(): Promise<ReturnType<typeof vi.fn>> {
+  const [configInFlight, releaseConfig] = openGate();
+
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+    await configInFlight;
+
+    return mockConfigResponse({ notation: "stark", liveApiEnabled: true });
+  });
+
+  const send = vi.fn();
+  const { result } = renderHook(() => useNotationSendHarness(send));
+
+  // Firing while parked only registers a waiter (no state update), so this
+  // needs no act() wrapper.
+  const sendPromise = result.current("hi");
+
+  await flushRenders();
+  expect(send).not.toHaveBeenCalled();
+
+  releaseConfig();
+  await flushRenders();
+  await act(async () => {
+    await sendPromise;
+  });
+
+  return send;
+}

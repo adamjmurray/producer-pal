@@ -149,7 +149,7 @@ export function spawnAgentCli(
     child.stdin.on("error", (error) => {
       stdinError = error;
     });
-    child.stdin.end(prompt);
+    child.stdin.end(transport.encodePrompt?.(prompt) ?? prompt);
   });
 }
 

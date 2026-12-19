@@ -410,6 +410,16 @@ describe("handleWarpMarkerOperation", () => {
       mockClip.getProperty.mockReturnValue("/path/to/audio.wav");
     });
 
+    it("journals the marker, so a later failure keeps the entry", () => {
+      reasons.journal = vi.fn();
+
+      handleWarpMarkerOperation(mockClip, reasons, "add", 4.0, 88200);
+
+      expect(reasons.journal).toHaveBeenCalledExactlyOnceWith("warp markers", {
+        id: "123",
+      });
+    });
+
     it("should add warp marker with sample time", () => {
       handleWarpMarkerOperation(mockClip, reasons, "add", 4.0, 88200);
 

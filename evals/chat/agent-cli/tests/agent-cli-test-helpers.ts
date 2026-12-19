@@ -149,6 +149,7 @@ export function claudeTurnStdout(sessionId: string, text: string): string {
           {
             type: "tool_result",
             tool_use_id: "toolu_1",
+            is_error: false,
             content: [{ type: "text", text: "connected" }],
           },
         ],

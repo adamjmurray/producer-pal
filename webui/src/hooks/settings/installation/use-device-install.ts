@@ -52,7 +52,7 @@ export interface UseDeviceInstallReturn extends UseInstallStatusReturn<DeviceIns
   installResult: DeviceInstallDone | null;
   /** Copy the device into `userLibrary`, replacing a newer one only with `force`, then re-read the status. */
   install: (userLibrary: string, force: boolean) => void;
-  /** Install only the plug-in wrapper devices into `userLibrary`, then re-read the status. */
+  /** Install only the companion devices into `userLibrary`, then re-read the status. */
   installWrappers: (userLibrary: string) => void;
 }
 

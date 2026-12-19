@@ -262,6 +262,7 @@ interface DestinationParams {
   toPath: string | undefined;
   arrangementStart: string | undefined;
   arrangementLength: string | undefined;
+  sourceStart?: string;
   takeLane: number | string | undefined;
   takeLaneName: string | undefined;
   /** Whether this call copies clips lane to lane rather than making a track. */
@@ -285,7 +286,11 @@ export function resolveDestinationAndWarn(
   const { arrangementLength, takeLane, takeLaneName } = params;
 
   if (clipDestinations != null) {
-    warnInapplicableClipParams(clipDestinations, arrangementLength);
+    warnInapplicableClipParams(
+      clipDestinations,
+      arrangementLength,
+      params.sourceStart,
+    );
   }
 
   const destination =

@@ -134,7 +134,7 @@ export const ANTHROPIC_MODELS = [
 export const GEMINI_MODELS: ModelPresetItem[] = [
   { value: "gemini-4-neon", label: "Gemini 4 Neon" },
   { value: "gemini-4-carbon", label: "Gemini 4 Carbon" },
-  { value: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
+  { value: "gemini-helium", label: "Gemini Helium" },
   {
     value: GEMINI_REALTIME_MODEL,
     label: "Gemini 4 Live (Voice)",
@@ -146,7 +146,7 @@ export const GEMINI_MODELS: ModelPresetItem[] = [
 export const OPENAI_MODELS: ModelPresetItem[] = [
   { value: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
   { value: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
-  { value: "gpt-6.2-astra", label: "GPT-6.2 Astra" },
+  { value: "gpt-6.3-astra", label: "GPT-6.3 Astra" },
   { value: "gpt-6-luna", label: "GPT-6 Luna" },
   {
     value: OPENAI_REALTIME_MODEL,
@@ -162,9 +162,9 @@ export const OPENAI_MODELS: ModelPresetItem[] = [
 ];
 
 export const MISTRAL_MODELS = [
-  { value: "mistral-medium-latest", label: "Mistral Medium" },
+  { value: "mistral-5-flash", label: "Mistral 5 Flash" },
   { value: "mistral-large-4", label: "Mistral Large 4" },
-  { value: "devstral-latest", label: "Devstral" },
+  { value: "mistral-5-nano", label: "Mistral 5 Nano" },
   OTHER_MODEL_OPTION,
 ];
 
@@ -188,7 +188,7 @@ export const OPENROUTER_MODELS = [
   },
   { value: "openai/gpt-6.1-terra", label: "[Paid] OpenAI GPT-6.1 Terra" },
   { value: "openai/gpt-6.2-sol", label: "[Paid] OpenAI GPT-6.2 Sol" },
-  { value: "openai/gpt-6.2-astra", label: "[Paid] OpenAI GPT-6.2 Astra" },
+  { value: "openai/gpt-6.3-astra", label: "[Paid] OpenAI GPT-6.3 Astra" },
   { value: "openai/gpt-6-luna", label: "[Paid] OpenAI GPT-6 Luna" },
   {
     value: "google/gemini-4-neon",
@@ -199,17 +199,22 @@ export const OPENROUTER_MODELS = [
     label: "[Paid] Google Gemini 4 Carbon",
   },
   {
-    value: "google/gemini-4-hydrogen",
-    label: "[Paid] Google Gemini 4 Hydrogen",
+    value: "google/gemini-helium",
+    label: "[Paid] Google Gemini Helium",
   },
   { value: "qwen/qwen4-max", label: "[Paid] Qwen 4 Max" },
+  { value: "qwen/qwen4-35b-a3b", label: "[Paid] Qwen 4 35B A3B" },
   {
-    value: "deepseek/deepseek-v4.1-flash-1017",
-    label: "[Paid] DeepSeek V4.1 Flash (1017)",
+    value: "deepseek/deepseek-v4.1-flash-1214",
+    label: "[Paid] DeepSeek V4.1 Flash (1214)",
   },
+  { value: "mistralai/mistral-5-flash", label: "[Paid] Mistral 5 Flash" },
   { value: "mistralai/mistral-large-4-0", label: "[Paid] Mistral Large 4" },
-  { value: "moonshotai/kimi-k3", label: "[Paid] Moonshot AI Kimi K3" },
-  { value: "z-ai/glm-5.3", label: "[Paid] Z.ai GLM 5.3" },
+  {
+    value: "moonshotai/kimi-k3.1-pro",
+    label: "[Paid] Moonshot AI Kimi K3.1 Pro",
+  },
+  { value: "z-ai/glm-5.4", label: "[Paid] Z.ai GLM 5.4" },
   // Free models
   {
     value: "google/gemma-4-31b-it:free",
@@ -241,19 +246,21 @@ export const VERCEL_MODELS = [
   { value: "anthropic/claude-haiku-5.5", label: "Anthropic Claude Haiku 5.5" },
   { value: "openai/gpt-6.1-terra", label: "OpenAI GPT-6.1 Terra" },
   { value: "openai/gpt-6.2-sol", label: "OpenAI GPT-6.2 Sol" },
-  { value: "openai/gpt-6.2-astra", label: "OpenAI GPT-6.2 Astra" },
+  { value: "openai/gpt-6.3-astra", label: "OpenAI GPT-6.3 Astra" },
   { value: "openai/gpt-6-luna", label: "OpenAI GPT-6 Luna" },
   { value: "google/gemini-4-neon", label: "Google Gemini 4 Neon" },
   { value: "google/gemini-4-carbon", label: "Google Gemini 4 Carbon" },
-  { value: "google/gemini-4-hydrogen", label: "Google Gemini 4 Hydrogen" },
+  { value: "google/gemini-helium", label: "Google Gemini Helium" },
   { value: "alibaba/qwen4-max", label: "Qwen 4 Max" },
+  { value: "alibaba/qwen4-35b-a3b", label: "Qwen 4 35B A3B" },
   {
-    value: "deepseek/deepseek-v4.1-flash-1017",
-    label: "DeepSeek V4.1 Flash (1017)",
+    value: "deepseek/deepseek-v4.1-flash-1214",
+    label: "DeepSeek V4.1 Flash (1214)",
   },
+  { value: "mistral/mistral-5-flash", label: "Mistral 5 Flash" },
   { value: "mistral/mistral-large-4", label: "Mistral Large 4" },
-  { value: "moonshotai/kimi-k3", label: "Moonshot AI Kimi K3" },
-  { value: "zai/glm-5.3", label: "Z.ai GLM 5.3" },
+  { value: "moonshotai/kimi-k3.1-pro", label: "Moonshot AI Kimi K3.1 Pro" },
+  { value: "zai/glm-5.4", label: "Z.ai GLM 5.4" },
   OTHER_MODEL_OPTION,
 ];
 
@@ -284,12 +291,13 @@ export const DEFAULT_MODELS = {
   vercel: (VERCEL_MODELS[0] as (typeof VERCEL_MODELS)[0]).value,
   ollama: (OLLAMA_MODELS[0] as (typeof OLLAMA_MODELS)[0]).value,
   lmstudio: "",
+  unsloth: "",
   custom: "",
 } as const;
 
 /**
  * Model presets keyed by provider, used by the model selector and by voice
- * routing. `lmstudio` and `custom` are intentionally absent — they use
+ * routing. `lmstudio`, `unsloth` and `custom` are intentionally absent — they use
  * free-text model entry, so they have no presets (and thus no realtime model).
  */
 export const PROVIDER_MODELS: Partial<

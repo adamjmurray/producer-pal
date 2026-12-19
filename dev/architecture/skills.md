@@ -17,9 +17,10 @@ include manifest. The **fragments** it names are the task sections, plus one
   its tools is enabled. Disabling a tool drops its guidance. Enabling one does
   not force a fragment in.
 - **Gated by the remote script** (`remoteScriptGatedFragments`): `automation`,
-  `automation-write` and `plugins-and-max-devices` ship only while a current
-  remote script answers, on top of their tool gate. `ppal-connect` pings it
-  (small-model mode skips the ping). See [remote-script.md](remote-script.md).
+  `automation-write`, `plugins-and-max-devices` and `mix-listening` ship only
+  while a current remote script answers, on top of their tool gate.
+  `ppal-connect` pings it (small-model mode skips the ping). See
+  [remote-script.md](remote-script.md).
 - **Gated by the user** (`newUser` in `BuildSkillsOptions`): when connect knows
   the user is not new, the built-in `context-standard` renders without its New
   user paragraph (`contextStandardKnownUser`). It stays inside the guide, not a

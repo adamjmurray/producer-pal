@@ -21,7 +21,13 @@ import {
   pluginHostStatus,
 } from "../plugin-host-install.ts";
 import { PLUGIN_HOST_WRAPPERS } from "../plugin-host-wrappers.ts";
-import { EFFECT, INSTRUMENT, fakeSource } from "./plugin-host-test-helpers.ts";
+import {
+  EFFECT,
+  INSTRUMENT,
+  LISTENER,
+  MPE_ADAPTER,
+  fakeSource,
+} from "./plugin-host-test-helpers.ts";
 
 let library: string;
 
@@ -37,9 +43,13 @@ const effectPath = (): string =>
   join(library, "Presets/Audio Effects/Max Audio Effect", EFFECT);
 const instrumentPath = (): string =>
   join(library, "Presets/Instruments/Max Instrument", INSTRUMENT);
+const adapterPath = (): string =>
+  join(library, "Presets/MIDI Effects/Max MIDI Effect", MPE_ADAPTER);
+const listenerPath = (): string =>
+  join(library, "Presets/Audio Effects/Max Audio Effect", LISTENER);
 
 describe("installPluginHostWrappers", () => {
-  it("creates the folders and installs both wrappers", () => {
+  it("creates the folders and installs every companion device", () => {
     const results = installPluginHostWrappers(library, fakeSource());
 
     expect(results).toStrictEqual([
@@ -55,9 +65,23 @@ describe("installPluginHostWrappers", () => {
         path: instrumentPath(),
         outcome: "installed",
       },
+      {
+        name: "PPal MPE Adapter",
+        fileName: MPE_ADAPTER,
+        path: adapterPath(),
+        outcome: "installed",
+      },
+      {
+        name: "PPal Listener",
+        fileName: LISTENER,
+        path: listenerPath(),
+        outcome: "installed",
+      },
     ]);
     expect(readFileSync(effectPath(), "utf8")).toBe(`v1 ${EFFECT}`);
     expect(readFileSync(instrumentPath(), "utf8")).toBe(`v1 ${INSTRUMENT}`);
+    expect(readFileSync(adapterPath(), "utf8")).toBe(`v1 ${MPE_ADAPTER}`);
+    expect(readFileSync(listenerPath(), "utf8")).toBe(`v1 ${LISTENER}`);
   });
 
   it("reports an identical wrapper as current and leaves it alone", () => {
@@ -65,7 +89,12 @@ describe("installPluginHostWrappers", () => {
 
     const results = installPluginHostWrappers(library, fakeSource());
 
-    expect(results.map((r) => r.outcome)).toStrictEqual(["current", "current"]);
+    expect(results.map((r) => r.outcome)).toStrictEqual([
+      "current",
+      "current",
+      "current",
+      "current",
+    ]);
   });
 
   it("replaces a wrapper that differs, by bytes alone, leaving no temp file", () => {
@@ -77,9 +106,18 @@ describe("installPluginHostWrappers", () => {
     };
     const results = installPluginHostWrappers(library, next);
 
-    expect(results.map((r) => r.outcome)).toStrictEqual(["updated", "current"]);
+    expect(results.map((r) => r.outcome)).toStrictEqual([
+      "updated",
+      "current",
+      "current",
+      "current",
+    ]);
     expect(readFileSync(effectPath(), "utf8")).toBe("v2");
-    expect(readdirSync(dirname(effectPath()))).toStrictEqual([EFFECT]);
+    // The listener shares the effect's folder.
+    expect(readdirSync(dirname(effectPath())).toSorted()).toStrictEqual([
+      LISTENER,
+      EFFECT,
+    ]);
   });
 
   it("removes a stale temp file an earlier install left", () => {
@@ -165,6 +203,8 @@ describe("pluginHostStatus", () => {
         path: instrumentPath(),
         state: "differs",
       },
+      { name: "PPal MPE Adapter", path: adapterPath(), state: "current" },
+      { name: "PPal Listener", path: listenerPath(), state: "current" },
     ]);
     expect(existsSync(effectPath())).toBe(false);
     expect(readFileSync(instrumentPath(), "utf8")).toBe("something else");
@@ -175,7 +215,7 @@ describe("pluginHostStatus", () => {
 
     expect(
       pluginHostStatus(library, fakeSource()).map((s) => s.state),
-    ).toStrictEqual(["current", "current"]);
+    ).toStrictEqual(["current", "current", "current", "current"]);
   });
 
   it("says differs when the source lacks the wrapper or the path is a folder", () => {
@@ -184,6 +224,8 @@ describe("pluginHostStatus", () => {
     mkdirSync(effectPath());
 
     expect(pluginHostStatus(library, {}).map((s) => s.state)).toStrictEqual([
+      "differs",
+      "differs",
       "differs",
       "differs",
     ]);

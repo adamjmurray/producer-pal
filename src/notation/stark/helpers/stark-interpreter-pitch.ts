@@ -46,12 +46,7 @@ export function notePitch(
   registerDefault: number,
 ): number | null {
   if (note.octave != null) {
-    return absolutePitch(
-      note.letter,
-      note.accidental,
-      note.octave,
-      note.octaveShift,
-    );
+    return absolutePitch(note.letter, note.accidental, note.octave);
   }
 
   const midi =
@@ -79,12 +74,7 @@ export function drumHeaderPitch(noteName: string): number | null {
   const letter = (match[1] as string).toUpperCase();
   const accidental = match[2] === "#" ? "#" : match[2] === "b" ? "b" : null;
 
-  return absolutePitch(
-    letter,
-    accidental,
-    Number.parseInt(match[3] as string),
-    0,
-  );
+  return absolutePitch(letter, accidental, Number.parseInt(match[3] as string));
 }
 
 /**
@@ -98,17 +88,16 @@ export function noteLabel(note: StarkPitchSpelling): string {
   return `${note.letter}${note.accidental ?? ""}${note.octave ?? ""}${marks}`;
 }
 
-// MIDI for a pitch pinned by an absolute octave (Ableton C3 = 60), plus any
-// octave marks. Null when the result falls outside MIDI range — a spelling like
-// `C9` is a typo, so callers skip it rather than clamp it to a wrong pitch.
+// MIDI for a pitch pinned by an absolute octave (Ableton C3 = 60); the grammar
+// refuses marks alongside one. Null when the result falls outside MIDI range —
+// a spelling like `C9` is a typo, so callers skip it rather than clamp it to a
+// wrong pitch.
 function absolutePitch(
   letter: string,
   accidental: "#" | "b" | null,
   octave: number,
-  octaveShift: number,
 ): number | null {
-  const midi =
-    (octave + 2 + octaveShift) * 12 + pitchOffset(letter, accidental);
+  const midi = (octave + 2) * 12 + pitchOffset(letter, accidental);
 
   return midi < 0 || midi > 127 ? null : midi;
 }

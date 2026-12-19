@@ -9,6 +9,7 @@ import {
   evaluateNumericArg,
   isConstantExpression,
 } from "../note-ops/numeric-op-arg.ts";
+import { functionCalls } from "./function-calls.ts";
 
 /**
  * Throw for a `swing()` or `quant()` call, anywhere in the expression, whose
@@ -29,28 +30,17 @@ export function checkTimingGrids(
   denominator: number,
   isAudio: boolean,
 ): void {
-  if (typeof node !== "object") {
-    return;
-  }
-
-  if (node.type === "function") {
+  for (const call of functionCalls(node)) {
     const gridArg =
-      node.name === "swing"
-        ? node.args[1]
-        : node.name === "quant"
-          ? node.args[0]
+      call.name === "swing"
+        ? call.args[1]
+        : call.name === "quant"
+          ? call.args[0]
           : undefined;
 
     if (gridArg != null && isConstantExpression(gridArg, !isAudio)) {
-      checkGrid(gridArg, node.name, numerator, denominator);
+      checkGrid(gridArg, call.name, numerator, denominator);
     }
-
-    for (const arg of node.args) {
-      checkTimingGrids(arg, numerator, denominator, isAudio);
-    }
-  } else if ("left" in node) {
-    checkTimingGrids(node.left, numerator, denominator, isAudio);
-    checkTimingGrids(node.right, numerator, denominator, isAudio);
   }
 }
 

@@ -82,7 +82,26 @@ export function copyBarToBar(
     return false;
   }
 
-  // Copy and shift notes
+  copyNotesToBar(sourceNotes, destinationBar, barDuration, events, notesByBar);
+
+  return true;
+}
+
+/**
+ * Copy a bar's notes to a destination bar, shifted to its start
+ * @param sourceNotes - Notes of the source bar
+ * @param destinationBar - Destination bar number
+ * @param barDuration - Duration of a bar
+ * @param events - Output events array
+ * @param notesByBar - Notes by bar cache
+ */
+export function copyNotesToBar(
+  sourceNotes: BarCopyNote[],
+  destinationBar: number,
+  barDuration: number,
+  events: NoteEvent[],
+  notesByBar: Map<number, BarCopyNote[]>,
+): void {
   const destinationBarStart = (destinationBar - 1) * barDuration;
 
   for (const sourceNote of sourceNotes) {
@@ -94,6 +113,4 @@ export function copyBarToBar(
       notesByBar,
     );
   }
-
-  return true;
 }

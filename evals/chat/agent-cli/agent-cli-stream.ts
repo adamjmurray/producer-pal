@@ -218,3 +218,15 @@ export function stringifyToolResult(value: unknown): string {
 export function tokenCount(value: unknown): number {
   return typeof value === "number" ? value : 0;
 }
+
+/**
+ * Narrow a stream value to an object.
+ *
+ * @param value - Anything from the stream
+ * @returns The value as an object, or undefined for anything else
+ */
+export function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value != null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}

@@ -37,6 +37,32 @@ vi.mock(
 import { MessageRow } from "#webui/components/chat/assistant/MessageRow";
 
 /**
+ * Render the last message of a conversation, with token usage shown.
+ * @param messages - The conversation; the last one is rendered
+ * @returns The render result
+ */
+function renderLastRow(messages: UIMessage[]) {
+  const last = messages.length - 1;
+
+  return render(
+    <MessageRow
+      message={messages[last]!}
+      originalIdx={last}
+      messages={messages}
+      isAssistantResponding={false}
+      showTimestamps={false}
+      showTokenUsage={true}
+      handleRetry={vi.fn()}
+      handleEdit={vi.fn()}
+      editingIndex={null}
+      setEditingIndex={vi.fn()}
+      editText=""
+      setEditText={vi.fn()}
+    />,
+  );
+}
+
+/**
  * Render a single assistant MessageRow whose usage drives the TokenUsageLabel.
  * @param usage - Token usage for the assistant message
  * @param timing - Generation speed for the message's last step
@@ -57,22 +83,7 @@ function renderAssistant(
     timing,
   };
 
-  return render(
-    <MessageRow
-      message={message}
-      originalIdx={earlier.length}
-      messages={[...earlier, message]}
-      isAssistantResponding={false}
-      showTimestamps={false}
-      showTokenUsage={true}
-      handleRetry={vi.fn()}
-      handleEdit={vi.fn()}
-      editingIndex={null}
-      setEditingIndex={vi.fn()}
-      editText=""
-      setEditText={vi.fn()}
-    />,
-  );
+  return renderLastRow([...earlier, message]);
 }
 
 /**
@@ -260,6 +271,131 @@ describe("MessageRow token usage label", () => {
     );
 
     expect(container.textContent).toContain("tokens: 46.5K (100 new)");
+  });
+});
+
+describe("MessageRow cut-history warning", () => {
+  const model = (index: number, inputTokens: number): UIMessage => ({
+    role: "model",
+    parts: [{ type: "text", content: "ok" }],
+    rawHistoryIndex: index,
+    timestamp: 0,
+    usage: { inputTokens, outputTokens: 10, contextLength: 10_000 },
+  });
+  const user = (part: UIMessage["parts"][number]): UIMessage => ({
+    role: "user",
+    parts: [part],
+    rawHistoryIndex: 1,
+    timestamp: 0,
+  });
+
+  const renderLast = (messages: UIMessage[]): string =>
+    renderLastRow(messages).container.textContent;
+
+  it("warns when a turn starts with less input than the last one", () => {
+    const text = renderLast([
+      model(0, 9000),
+      user({ type: "text", content: "more" }),
+      model(2, 8000),
+    ]);
+
+    expect(text).toContain("dropped earlier messages");
+  });
+
+  // A tool loop that thought 800 tokens a step: the last step was sent the
+  // first two steps' reasoning, which the next turn leaves out.
+  const thinkingTurn = (thought = true): UIMessage => ({
+    ...model(0, 6000),
+    parts: [0, 1].flatMap((i) => [
+      ...(thought ? [{ type: "thought" as const, content: "Hmm." }] : []),
+      { type: "tool" as const, id: `t${i}`, name: "x", args: {}, result: "" },
+      {
+        type: "step-usage" as const,
+        usage: {
+          inputTokens: 2000 * (i + 1),
+          outputTokens: 850,
+          contextLength: 10_000,
+        },
+      },
+    ]),
+  });
+
+  const nextTurn = (inputTokens: number, withStep: boolean): UIMessage => {
+    const message = model(2, inputTokens);
+
+    return withStep
+      ? {
+          ...message,
+          parts: [
+            { type: "tool", id: "t9", name: "x", args: {}, result: "" },
+            { type: "step-usage", usage: message.usage! },
+          ],
+          usage: { ...message.usage!, inputTokens: inputTokens + 500 },
+        }
+      : message;
+  };
+
+  it.each([
+    ["a reply", false],
+    ["a tool step", true],
+  ])(
+    "doesn't warn when %s starts below a thinking turn by its reasoning",
+    (_name, withStep) => {
+      const text = renderLast([
+        thinkingTurn(),
+        user({ type: "text", content: "more" }),
+        nextTurn(4610, withStep),
+      ]);
+
+      expect(text).not.toContain("dropped earlier messages");
+    },
+  );
+
+  it.each([
+    ["a reply", false],
+    ["a tool step", true],
+  ])(
+    "warns when %s starts further below a thinking turn than its reasoning",
+    (_name, withStep) => {
+      const text = renderLast([
+        thinkingTurn(),
+        user({ type: "text", content: "more" }),
+        nextTurn(4000, withStep),
+      ]);
+
+      expect(text).toContain("dropped earlier messages");
+    },
+  );
+
+  it("warns of a small cut after a tool loop that didn't reason", () => {
+    const text = renderLast([
+      thinkingTurn(false),
+      user({ type: "text", content: "more" }),
+      model(2, 5900),
+    ]);
+
+    expect(text).toContain("dropped earlier messages");
+  });
+
+  it("compares with the last step when a turn ended without usage", () => {
+    const text = renderLast([
+      { ...thinkingTurn(), usage: undefined },
+      user({ type: "text", content: "more" }),
+      // Below the 4000 of its last step by more than the one step before it.
+      model(2, 3000),
+    ]);
+
+    expect(text).toContain("dropped earlier messages");
+  });
+
+  it("doesn't warn across a compaction", () => {
+    const text = renderLast([
+      model(0, 9000),
+      user({ type: "compaction", content: "summary" }),
+      model(2, 3000),
+    ]);
+
+    expect(text).not.toContain("dropped earlier messages");
   });
 });
 

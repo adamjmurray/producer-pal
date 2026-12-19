@@ -414,6 +414,26 @@ export async function readConversationsFromDb(
   });
 }
 
+/**
+ * A streamed OpenAI-style chat reply of one assistant message.
+ * @param text - The assistant's reply
+ * @returns The event-stream body
+ */
+export function streamedChatReply(text: string): string {
+  const chunks = [
+    { delta: { role: "assistant", content: text } },
+    { delta: {}, finish_reason: "stop" },
+  ].map((choice) => ({
+    id: "stub",
+    object: "chat.completion.chunk",
+    created: 0,
+    model: "stub",
+    choices: [{ index: 0, finish_reason: null, ...choice }],
+  }));
+
+  return `${chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("")}data: [DONE]\n\n`;
+}
+
 // --- Helpers below main exports ---
 
 interface JsonRpcMessage {

@@ -15,18 +15,17 @@
  * toggle enabled on the device Setup tab. Output defaults to tmp/live-api-scan.txt.
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 import {
   formatOutput,
   getInfo,
   getPropertyValue,
   getTypeName,
   parseInfo,
+  parseScanArgs,
   scanPath,
   type ScanContext,
+  writeScanOutput,
 } from "./live-api-scan.ts";
-import { DEFAULT_MCP_ORIGIN } from "#src/shared/config.ts";
 
 const MAX_TRACKS = 8;
 
@@ -43,46 +42,6 @@ const CORE_PATHS: [string, string][] = [
   ["live_set return_tracks 0", "ReturnTrack"],
   ["live_set cue_points 0", "CuePoint"],
 ];
-
-/**
- * Parse command line arguments
- * @returns Parsed arguments
- */
-function parseArgs(): { outputPath: string; baseUrl: string } {
-  const args = process.argv.slice(2);
-  let outputPath = "tmp/live-api-scan.txt";
-  let baseUrl = DEFAULT_MCP_ORIGIN;
-
-  for (const arg of args) {
-    if (arg.startsWith("--url=")) {
-      baseUrl = arg.slice(6);
-    } else if (arg === "--help" || arg === "-h") {
-      console.log(
-        "Usage: node scripts/live-api/scan-live-api/scan-live-api.ts [output-file] [--url=http://...]",
-      );
-      console.log("");
-      console.log(
-        "Scans the Live Object Model and dumps all discovered types to a file.",
-      );
-      console.log(
-        "Uses the REST API (always available, no debug build needed).",
-      );
-      console.log("");
-      console.log("Options:");
-      console.log(
-        "  output-file    Output path (default: tmp/live-api-scan.txt)",
-      );
-      console.log(
-        `  --url=URL      Server base URL (default: ${DEFAULT_MCP_ORIGIN})`,
-      );
-      process.exit(0);
-    } else {
-      outputPath = arg;
-    }
-  }
-
-  return { outputPath, baseUrl };
-}
 
 /**
  * Scan device on a track and add if it's a new type
@@ -201,7 +160,11 @@ async function scanClips(ctx: ScanContext): Promise<void> {
  * Main scan entry point
  */
 async function main(): Promise<void> {
-  const { outputPath, baseUrl } = parseArgs();
+  const { outputPath, baseUrl } = parseScanArgs(
+    "scripts/live-api/scan-live-api/scan-live-api.ts",
+    "Scans the Live Object Model and dumps all discovered types to a file.",
+    "tmp/live-api-scan.txt",
+  );
 
   console.log(`Scanning Live API at ${baseUrl}...\n`);
 
@@ -243,8 +206,7 @@ async function main(): Promise<void> {
   await scanClips(ctx);
   await scanPath(ctx, "live_set groove_pool grooves 0", "Groove (pool)");
 
-  mkdirSync(dirname(outputPath), { recursive: true });
-  writeFileSync(outputPath, formatOutput(ctx.results));
+  writeScanOutput(outputPath, formatOutput(ctx.results));
   console.log(`\nScan complete! ${ctx.results.length} types discovered.`);
   console.log(`Output: ${outputPath}`);
 }

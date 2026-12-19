@@ -24,6 +24,7 @@ import {
 import { useRemoteConfig } from "#webui/hooks/connection/use-remote-config";
 import { useUndoDelete } from "#webui/hooks/chat/helpers/notifications/use-undo-delete";
 import { useSyncServerSetting } from "#webui/hooks/connection/use-sync-server-setting";
+import { deviceNotationToSeed } from "#webui/hooks/settings/helpers/browser-only-settings";
 import { useHasUnsavedChanges } from "#webui/hooks/settings/use-has-unsaved-changes";
 import { useSaveSettingsHandler } from "#webui/hooks/settings/use-save-settings-handler";
 import { useSettings } from "#webui/hooks/settings/use-settings";
@@ -101,7 +102,7 @@ export function App() {
     settings.seedLiveApiEnabled,
   );
   useSyncServerSetting(
-    remoteConfig.serverNotation,
+    deviceNotationToSeed(remoteConfig.serverNotation),
     settings.notationDirty,
     settings.seedNotation,
   );

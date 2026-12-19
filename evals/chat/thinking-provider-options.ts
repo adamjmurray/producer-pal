@@ -71,8 +71,10 @@ export function buildProviderOptions(
     case "local":
       return buildLocalThinking(level);
     // The agent CLIs carry their own reasoning configuration.
+    case "antigravity":
     case "claude-code":
     case "codex-code":
+    case "vibe":
       return undefined;
 
     default: {

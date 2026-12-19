@@ -78,14 +78,14 @@ describe("open-live-set runDialogScript", () => {
   it("restarts System Events and retries once when access is refused", async () => {
     fakeCalls([denied, null]);
 
-    await expect(runDialogScript(discard)).resolves.toBeNull();
+    await expect(runDialogScript(discard, "darwin")).resolves.toBeNull();
     expect(commands()).toStrictEqual(["osascript", "killall", "osascript"]);
   });
 
   it("names the permission when the retry is refused too", async () => {
     fakeCalls([denied]);
 
-    await expect(runDialogScript(discard)).rejects.toThrow(
+    await expect(runDialogScript(discard, "darwin")).rejects.toThrow(
       /refused System Events access to Live.*Privacy & Security/,
     );
   });
@@ -93,7 +93,7 @@ describe("open-live-set runDialogScript", () => {
   it("does not restart System Events for other failures", async () => {
     fakeCalls(["timed out"]);
 
-    await expect(runDialogScript(discard)).resolves.toBeNull();
+    await expect(runDialogScript(discard, "darwin")).resolves.toBeNull();
     expect(commands()).toStrictEqual(["osascript"]);
   });
 });

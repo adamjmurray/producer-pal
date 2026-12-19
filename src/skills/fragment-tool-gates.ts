@@ -71,6 +71,7 @@ const CONVERSATION_ONLY = "conversation-only";
  */
 const REMOTE_SCRIPT_FRAGMENTS = [
   "plugins-and-max-devices",
+  "mix-listening",
   "automation",
   "automation-write",
 ] as const;
@@ -222,6 +223,8 @@ export const FRAGMENT_GATES: Record<string, FragmentGate> = {
   // DEVICE_PATH_TOOLS: select/delete/duplicate address a device, they never
   // touch its parameters. A subset of the `devices` gate it requires.
   "specialized-devices": DEVICE_TOOLS,
+  // The audio include is a track read.
+  "mix-listening": [READ_TRACK],
   arrangement: ARRANGEMENT_TOOLS,
   // Moving, splitting, and take lanes: read-clip has no tool to run any of it.
   "arrangement-write": ARRANGEMENT_WRITE_TOOLS,

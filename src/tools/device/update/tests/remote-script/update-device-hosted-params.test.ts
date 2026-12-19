@@ -258,7 +258,9 @@ describe("updateDevice hosted plug-in params", () => {
         { id: "h24", name: "Mix" },
       ],
     });
-    expect(heard.at(-1)?.params as unknown[]).toHaveLength(1);
+    expect(
+      heard.find((request) => request.op === "write")?.params as unknown[],
+    ).toHaveLength(1);
   });
 
   it("skips a param the plug-in doesn't have, by name or id", async () => {

@@ -18,9 +18,9 @@ Built and in testing for the next release:
 - **Better automation:** the AI can name parameters and use the units Live shows
   (dB, Hz), so it gets things right on the first try more often. Repeated and
   random points too. This also works on plug-ins
-- **Local models in the built-in chat:** LM Studio and Ollama models are listed
-  for you, with a context size setting, and work from a phone or another
-  computer
+- **Local models in the built-in chat:** Unsloth joins Ollama and LM Studio.
+  Their models are listed for you (Ollama and LM Studio also get a context size
+  setting), and they work from a phone or another computer
 - **Thinking levels in the built-in chat:** pick any level a model offers
 - **Reliability:** one undo step per request, and a clear answer when a request
   times out or Live quits partway through

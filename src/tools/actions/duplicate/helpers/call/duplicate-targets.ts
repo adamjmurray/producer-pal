@@ -104,6 +104,7 @@ export function duplicateTargets(
     toPath: parsed.toPath,
     arrangementStart: parsed.arrangementStart,
     arrangementLength: args.arrangementLength,
+    sourceStart: args.sourceStart,
     takeLane: args.takeLane,
     takeLaneName: args.takeLaneName,
     laneCopy: parsed.laneCopy,
@@ -127,6 +128,7 @@ export function duplicateTargets(
     arrangementLengthMeter(type, destination, args.arrangementLength, () =>
       meterOf(run),
     ),
+    type === "clip" && destination === "arrangement",
   );
   const targets = drafts.map((draft, index): DuplicateTarget => {
     if (draft.skip != null) {

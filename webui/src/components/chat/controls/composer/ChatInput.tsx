@@ -9,9 +9,9 @@ import {
   type MarkdownEditorHandle,
 } from "#webui/components/markdown-editor/MarkdownEditor";
 import {
-  ThinkingToggle,
-  type ThinkingToggleProps,
-} from "#webui/components/chat/controls/ThinkingToggle";
+  ThinkingMenu,
+  type ThinkingMenuProps,
+} from "#webui/components/chat/controls/ThinkingMenu";
 import { useImageAttachments } from "#webui/hooks/chat/helpers/use-image-attachments";
 import {
   type EnqueueMessageHandler,
@@ -21,7 +21,11 @@ import {
 import { AttachImagesButton } from "./AttachImagesButton";
 import { ImageAttachments } from "./ImageAttachments";
 
-interface ChatInputProps extends ThinkingToggleProps {
+interface ChatInputProps {
+  thinking: string;
+  onThinkingChange: (thinking: string) => void;
+  thinkingLevels: ThinkingMenuProps["levels"];
+
   handleSend: SendMessageHandler;
   onEnqueue: EnqueueMessageHandler;
   isAssistantResponding: boolean;
@@ -56,6 +60,7 @@ interface ChatInputProps extends ThinkingToggleProps {
  * @param props.onStop - Callback to stop assistant response
  * @param props.thinking - Current thinking mode
  * @param props.onThinkingChange - Callback for thinking change
+ * @param props.thinkingLevels - The model's thinking levels
  * @returns Chat input element
  */
 export function ChatInput({
@@ -68,6 +73,7 @@ export function ChatInput({
   onStop,
   thinking,
   onThinkingChange,
+  thinkingLevels,
 }: ChatInputProps) {
   // The editor owns the text; `input` mirrors it for the Send button's state.
   const [input, setInput] = useState("");
@@ -152,9 +158,10 @@ export function ChatInput({
                 Stop
               </button>
             ) : (
-              <ThinkingToggle
+              <ThinkingMenu
                 thinking={thinking}
                 onThinkingChange={onThinkingChange}
+                levels={thinkingLevels}
               />
             )}
             <AttachImagesButton

@@ -75,17 +75,24 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
       });
     });
 
-    it("says it is hosted, with the param count a read lists", async () => {
+    it("says it is hosted, with the param count every read gives", async () => {
       const { path, hosted, paramCount } = await hostOnNewTrack("Serum 2");
-      const read = await call<HostedDevice>("ppal-read-device", {
+      const listed = await call<HostedDevice>("ppal-read-device", {
         path,
         include: ["params"],
       });
+      const plain = await call<HostedDevice>("ppal-read-device", { path });
 
       expect(hosted).toBe(true);
       expect(paramCount).toBeGreaterThan(0);
-      // A read that pages gives the total as its own `paramCount`.
-      expect(paramCount).toBe(read.paramCount ?? read.parameters?.length);
+      expect(listed.paramCount).toBe(paramCount);
+      expect(plain).toStrictEqual({
+        id: expect.any(String),
+        path,
+        type: "instrument: Serum 2",
+        hosted: true,
+        paramCount,
+      });
     });
 
     it("treats a paramSearch of * as plain text, never listing MIDI stand-ins", async () => {

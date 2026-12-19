@@ -26,6 +26,7 @@ const configBodySchema = z.object({
   liveApiEnabled: z.boolean().optional(),
   remoteScriptEnabled: z.boolean().optional(),
   remoteScriptMinVersion: z.string().nullable().optional(),
+  scratchConfig: z.boolean().optional(),
   notation: z
     .custom<Notation>(isNotation, {
       message: `must be one of: ${NOTATIONS.join(", ")}`,
@@ -112,4 +113,5 @@ const FIELD_TYPES: Record<string, string> = {
   liveApiEnabled: "boolean",
   remoteScriptEnabled: "boolean",
   remoteScriptMinVersion: "string",
+  scratchConfig: "boolean",
 };

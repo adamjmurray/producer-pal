@@ -17,10 +17,15 @@ import {
   createTestDevice,
   parseToolResult,
   parseToolResultWithWarnings,
+  setConfig,
   setupMcpTestContext,
   sleep,
 } from "../../mcp-test-helpers";
-import { readParam } from "../helpers/device-param-test-helpers.ts";
+import {
+  callForParams,
+  readParam,
+  readRawParam,
+} from "../helpers/device-param-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
 
@@ -144,6 +149,34 @@ describe("ppal-update-device at the ends of a param's range", () => {
     ]);
     expect(warnings).toStrictEqual([]);
   });
+});
+
+describe("ppal-update-device -inf", () => {
+  it.each(["-inf", "-inf dB"])(
+    "writes %s to Utility's Output as its raw minimum",
+    async (value) => {
+      // The default e2e tools leave out ppal-live-api, which reads the raw value.
+      await setConfig({ liveApiEnabled: true });
+
+      const deviceId = await createTestDevice(ctx.client!, "Utility", "t0");
+      const { entries } = await callForParams(
+        ctx.client!,
+        "ppal-update-device",
+        { id: deviceId, params: [{ name: "Output", value }] },
+      );
+
+      await sleep(100);
+
+      const paramId = String(entries[0]?.id);
+      const raw = await readRawParam(ctx.client!, paramId);
+
+      expect(raw.value).toBe(raw.min);
+      // The entry reports what a read shows.
+      expect(entries[0]?.value).toBe(
+        (await readParam(ctx.client!, deviceId, "Output")).value,
+      );
+    },
+  );
 });
 
 /**

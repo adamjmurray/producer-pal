@@ -125,10 +125,10 @@ the read is a later page, the device gets `paramCount` (how many matched) and a
 The last page drops the "for more" part (`listing params 601-706 of 706`), and
 an offset at or past the end lists nothing and says
 `paramOffset 800 is past the last param (706)`. A read that fits on the first
-page has neither field. Specialized pseudo-params (and a Simpler's bend ranges)
-come on the first page only, and `paramCount` counts only the device's own
-params. A hosted plug-in is paged the same way, by the wrapper's `params` op
-(`offset`, `limit`).
+page has neither field, except a hosted plug-in's `paramCount` (below).
+Specialized pseudo-params (and a Simpler's bend ranges) come on the first page
+only, and `paramCount` counts only the device's own params. A hosted plug-in is
+paged the same way, by the wrapper's `params` op (`offset`, `limit`).
 
 ### Hosted plug-ins
 
@@ -143,6 +143,13 @@ plug-in's param 56) and, with `param-values`, `value` as the plug-in's display
 text. The plug-in's MIDI stand-in params are left out, and `paramSearch` filters
 by name. After a Set reload a wrapper knows its plug-in only by file name, so
 `type` shows that.
+
+A loaded hosted plug-in has `paramCount` on a read with no `paramSearch`, even
+when its params fit on one page. Without params it costs one more `params`
+request (`limit: 0`), so only devices read-device addresses (the target, or each
+device of a chain or pad it reads) get it; rack walks and track reads leave it
+out. With a search it is given only when paged, as for a native device. A
+wrapper that gives no count leaves it out.
 
 A rack has all its macro params (16 in Live 12, 32 in Live 13) however many it
 shows. `parameters` leaves out those beyond `count` that nothing maps to. With

@@ -5,6 +5,8 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runModelTurn } from "#evals/chat/shared/model-turn.ts";
+import { createMcpTools } from "#evals/chat/mcp.ts";
+import { localContextLength } from "#evals/shared/local-context/local-context-length.ts";
 import { createEvalSession } from "../eval-session.ts";
 
 vi.mock(import("#evals/chat/provider.ts"), () => ({
@@ -26,6 +28,9 @@ vi.mock(import("#evals/chat/shared/model-turn.ts"), () => ({
     lastUsage: undefined,
     responseMessages: [],
   })) as never,
+}));
+vi.mock(import("#evals/shared/local-context/local-context-length.ts"), () => ({
+  localContextLength: vi.fn(async () => undefined),
 }));
 vi.mock(import("../helpers/turn-logging.ts"), () => ({
   logTurnStart: vi.fn(),
@@ -96,5 +101,36 @@ describe("createEvalSession output cap", () => {
     expect(
       vi.mocked(runModelTurn).mock.calls.at(-1)?.[0].maxOutputTokens,
     ).toBeUndefined();
+  });
+
+  it("bounds the local default cap by the model's context length", async () => {
+    vi.mocked(localContextLength).mockResolvedValueOnce(32768);
+
+    const session = await createEvalSession({ provider: "local", model: "m" });
+
+    await session.sendMessage("hi", 1);
+
+    expect(localContextLength).toHaveBeenLastCalledWith(
+      "local",
+      "m",
+      undefined,
+    );
+    expect(vi.mocked(runModelTurn).mock.calls.at(-1)?.[0]).toStrictEqual(
+      expect.objectContaining({ contextLength: 32768 }),
+    );
+  });
+});
+
+describe("createEvalSession tool server", () => {
+  it("connects through the given MCP url", async () => {
+    await createEvalSession({
+      provider: "local",
+      model: "m",
+      mcpUrl: "http://127.0.0.1:5555/mcp",
+    });
+
+    expect(createMcpTools).toHaveBeenLastCalledWith(
+      "http://127.0.0.1:5555/mcp",
+    );
   });
 });

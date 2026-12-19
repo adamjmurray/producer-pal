@@ -3,11 +3,9 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import {
-  type ExpressionNode,
-  type FunctionNode,
-} from "../../parser/transform-parser.ts";
+import { type ExpressionNode } from "../../parser/transform-parser.ts";
 import { type ArityNode } from "./function-arity.ts";
+import { functionCalls } from "./function-calls.ts";
 
 const WAVEFORMS = new Set(["cos", "sin", "tri", "saw", "square"]);
 
@@ -41,26 +39,6 @@ function periodError(name: string, property: string): string {
   return property === "note.start"
     ? `${head}; the wave already follows each note's start, so leave note.start out, phase included`
     : `${head}; for per-note variation, put it in the phase (2nd argument) as a fraction of a cycle, e.g. ${name}(1bar, ${property} / 12): a whole number shifts nothing`;
-}
-
-// Every function call in the tree, outermost first.
-function* functionCalls(node: ArityNode | undefined): Generator<FunctionNode> {
-  if (node == null || typeof node !== "object") {
-    return;
-  }
-
-  if (node.type === "function") {
-    yield node;
-
-    for (const arg of node.args) {
-      yield* functionCalls(arg);
-    }
-  } else if ("operand" in node) {
-    yield* functionCalls(node.operand);
-  } else if ("left" in node) {
-    yield* functionCalls(node.left);
-    yield* functionCalls(node.right);
-  }
 }
 
 // The first per-note variable in an expression, as written (`note.start`).

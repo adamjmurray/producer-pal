@@ -97,6 +97,29 @@ so in `detail`: `N notes shortened by the next note at the same pitch`.
 - A create-clip call with `code` reports the code's overlaps, not those of the
   `notes` it replaced.
 
+## A pitch list read as a scale
+
+In bar|beat, `C3 D3 E3 F3 1|1,2,3,4` plays all four pitches on every beat, but
+it's what a model writes when it means one pitch per beat. When a bare list of 3
+or more pitches sits over exactly as many positions, the notes land as written
+and the clip's entry says so in `detail`:
+`all 4 pitches play on each beat (16 notes). If you meant one pitch per beat, write [C3 D3 E3 F3] 1|1,2,3,4 instead`.
+
+- `ppal-create-clip` and `ppal-update-clip` notes writes check it; a create with
+  `code` doesn't, since code replaced the notes.
+- A pitch bracket, a repeat (`x3`) or a different count of positions isn't
+  flagged: those are how chords and lines are written. Two pitches aren't
+  either, since a dyad on two beats is common. A bracket after the group's
+  positions just ends the group (`C3 E3 G3 1|1,2,3 [C4 D4] 2|1,2` is flagged).
+- The positions in the rewrite are counted in the clip's own meter, so in 6/8 an
+  eighth is one beat.
+- Only flagged when the group is just distinct pitches then distinct plain
+  positions and the rewrite parses, so the count holds and the rewrite loses
+  nothing. A setting or bar copy among them, an out-of-range pitch, or any `v0`
+  in the string (it can delete the group's notes) means no hint.
+- Only the first such group in a string is reported. Stark and MIDI JSON have no
+  such shape.
+
 ## Muted notes
 
 No note notation can spell a muted note, so a muted note read back as an
@@ -113,9 +136,19 @@ ordinary one and the model took it for a note that plays. Muted notes (Live's
   rewrites write them back as they were. A transform-only update on a clip of
   only muted notes is ignored, and says so.
 - **A note whose pitch is outside 0-127 is skipped with a warning** in every
-  notation (bar|beat, MIDI JSON, Stark notes and chord symbols). It is never
-  clamped: a clamped pitch is a note nobody wrote. A transform is not a
-  notation: its `pitch` result is clamped to 0-127, like its other values.
+  notation (bar|beat, MIDI JSON, Stark notes and chord symbols) and in the notes
+  `code` returns. It is never clamped: a clamped pitch is a note nobody wrote. A
+  transform is not a notation: its `pitch` result is clamped to 0-127, like its
+  other values.
+- **An out-of-range velocity, velocity deviation or probability is clamped with
+  a warning** in bar|beat, MIDI JSON and `code` notes. MIDI JSON and `code` warn
+  once per clip, counting each key (`v outside 1 to 127 (2)`), and report
+  malformed notes they dropped the same way. Two other changes are reported in
+  the same warning: a duration under 0.001 raised to it (`d below 0.001`; not on
+  a delete marker), and a `d`, `v` or `vd` replaced by its default because it
+  isn't a number (`non-numeric vd set to 0`). `vd` is coerced first, so a
+  numeric string like `"5"` is used and stays quiet; `d` and `v` take only real
+  numbers. An omitted value is no change and says nothing.
 - **A note written at a muted note's pitch and start replaces it**: the model
   asked for a note there. A delete marker aimed at one is a no-op, since the
   note doesn't exist to it. A transform that moves a note there replaces it too,

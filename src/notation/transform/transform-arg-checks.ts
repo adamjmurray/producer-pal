@@ -7,6 +7,7 @@ import {
   findArityError,
   type ArityNode,
 } from "./helpers/functions/function-arity.ts";
+import { functionCalls } from "./helpers/functions/function-calls.ts";
 import { checkPositionFunctionAssignment } from "./helpers/functions/position-function-assignment.ts";
 import { checkSwingAmounts } from "./helpers/functions/swing-amount-check.ts";
 import { checkTimingGrids } from "./helpers/functions/timing-grid-check.ts";
@@ -175,12 +176,8 @@ function checkCurveExponents(
   denominator: number,
   isAudio: boolean,
 ): void {
-  if (typeof node !== "object") {
-    return;
-  }
-
-  if (node.type === "function") {
-    const exponent = node.name === "curve" ? node.args[2] : undefined;
+  for (const call of functionCalls(node)) {
+    const exponent = call.name === "curve" ? call.args[2] : undefined;
 
     if (exponent != null && isConstantExpression(exponent, !isAudio)) {
       const result = evaluateNumericArg(exponent, numerator, denominator);
@@ -192,12 +189,5 @@ function checkCurveExponents(
         );
       }
     }
-
-    for (const arg of node.args) {
-      checkCurveExponents(arg, numerator, denominator, isAudio);
-    }
-  } else if ("left" in node) {
-    checkCurveExponents(node.left, numerator, denominator, isAudio);
-    checkCurveExponents(node.right, numerator, denominator, isAudio);
   }
 }

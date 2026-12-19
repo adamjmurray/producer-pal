@@ -3,10 +3,11 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import Max from "max-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setScratchConfigDir } from "../../helpers/config-store/scratch-config-dir.ts";
 import {
   readAllowNetwork,
   readGlobalSettings,
@@ -143,6 +144,37 @@ describe("global settings store", () => {
     writeAllowNetwork(true);
 
     expect(readAllowNetwork()).toBe(false);
+  });
+});
+
+describe("global settings store with scratch config on", () => {
+  const getHome = useTempConfigDir();
+  let realHome: string | undefined;
+
+  beforeEach(() => {
+    // Point "home" at the temp dir so a failure here can't touch the real file.
+    realHome = process.env.HOME;
+    process.env.HOME = getHome();
+    delete process.env.PRODUCER_PAL_CONFIG_DIR;
+    setScratchConfigDir(true);
+  });
+
+  afterEach(() => {
+    setScratchConfigDir(false);
+    process.env.HOME = realHome;
+  });
+
+  it("still never reads or writes the home folder's settings.json", () => {
+    expect(updateGlobalSettings({ autoUpdateCheck: false })).toStrictEqual({
+      autoUpdateCheck: true,
+      dismissedUpdateVersion: null,
+      warnIfInstallIncomplete: true,
+    });
+
+    writeAllowNetwork(true);
+
+    expect(readAllowNetwork()).toBe(false);
+    expect(existsSync(join(getHome(), ".producer-pal"))).toBe(false);
   });
 });
 

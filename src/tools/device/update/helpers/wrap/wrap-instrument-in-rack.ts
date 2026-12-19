@@ -121,7 +121,12 @@ export function wrapInstrumentInRack(
         ? position - 1
         : position;
 
-    rack = insertRack(container, slot, RACK_TYPE_INSTRUMENT);
+    rack = insertRack(
+      container,
+      slot,
+      RACK_TYPE_INSTRUMENT,
+      devices.map((wrapped) => wrapped.device),
+    );
     nameRack(rack, name);
     const chain = firstChain(rack);
 

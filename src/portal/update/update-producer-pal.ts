@@ -99,8 +99,11 @@ export async function updateProducerPal(
     );
 
     pluginHost = deps.installPluginHost(library);
+    // Asked last, so a device moved during the steps above is still found.
+    const host = await device.hostDevice(timeLeft(deps, deadline));
     const track = await replaceDevice(
       file.path,
+      host,
       from,
       deps,
       file.written,

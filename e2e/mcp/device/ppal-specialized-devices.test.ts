@@ -707,6 +707,23 @@ describe("specialized devices: Simpler", () => {
     ]);
   });
 
+  // Live resolves the ".." before it reports the path.
+  it.runIf(process.platform === "win32")(
+    "reports a sample reloaded through a '..' folder as a value",
+    async () => {
+      const id = await createInstrument("Simpler");
+
+      await writeSample(id, SAMPLE_FILE);
+
+      expect(
+        await writeSample(
+          id,
+          SAMPLE_FILE.replace("sample.aiff", "..\\samples\\sample.aiff"),
+        ),
+      ).toStrictEqual([{ name: "sample", value: SAMPLE_FILE_REPORTED }]);
+    },
+  );
+
   it('include: ["*"] emits both the top-level sample field and the sample param entry', async () => {
     const id = await createInstrument("Simpler");
 

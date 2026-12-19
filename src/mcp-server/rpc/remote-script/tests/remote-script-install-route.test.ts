@@ -197,10 +197,18 @@ describe("manage.installProducerPal", () => {
         name: "PPal Plug-in Effect",
         ok: false,
         path: stuck,
-        detail: expect.stringContaining("Couldn't install the wrapper"),
+        detail: expect.stringContaining("Couldn't install it"),
       },
       expect.objectContaining({
         name: "PPal Plug-in Instrument",
+        status: "installed",
+      }),
+      expect.objectContaining({
+        name: "PPal MPE Adapter",
+        status: "installed",
+      }),
+      expect.objectContaining({
+        name: "PPal Listener",
         status: "installed",
       }),
     ]);

@@ -134,6 +134,7 @@ function landingOnSource(group: Group, run: DuplicateRun): Landing {
       numerator,
       denominator,
       body.target.takeLane != null,
+      label.sourceStart,
     ),
   );
   const over = copiesOverSource(

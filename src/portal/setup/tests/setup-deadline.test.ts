@@ -3,7 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type RemoteScriptReply,
   type RemoteScriptRequest,
@@ -11,7 +11,12 @@ import {
 import { type OfflineDeps } from "../../offline/offline-deps.ts";
 import { requestWithBrowserRetry } from "../browser-retry-request.ts";
 import { pollUntil } from "../poll-until.ts";
-import { SETUP_BUDGET_MS, setupDeadline, timeLeft } from "../setup-deadline.ts";
+import {
+  SETUP_BUDGET_MS,
+  setupDeadline,
+  timeLeft,
+  withinTimeout,
+} from "../setup-deadline.ts";
 
 /**
  * @returns Clock dependencies where only sleeping moves time, and the time
@@ -142,5 +147,32 @@ describe("timeLeft", () => {
 
   it("is never less than 1 ms, since 0 would mean no limit", () => {
     expect(timeLeft({ now: () => 1000 }, 500)).toBe(1);
+  });
+});
+
+describe("withinTimeout with no limit", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("waits as long as the promise takes", async () => {
+    vi.useFakeTimers();
+
+    let done = false;
+    const slow = new Promise<void>((resolve) => setTimeout(resolve, 600_000));
+    const waited = withinTimeout(slow).then(() => (done = true));
+
+    await vi.advanceTimersByTimeAsync(599_999);
+    expect(done).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    await waited;
+    expect(done).toBe(true);
+  });
+
+  it("passes on the promise's own failure", async () => {
+    await expect(
+      withinTimeout(Promise.reject(new Error("boom"))),
+    ).rejects.toThrow("boom");
   });
 });

@@ -123,19 +123,42 @@ describe("lookUpBrowserDevice", () => {
     });
   });
 
-  it("falls back to a name containing it", async () => {
+  it("refuses a name only another name contains, suggesting that one", async () => {
     expect(
       await lookUpIn({ plugin: ["VST3/Valhalla/ValhallaReverb"] }, "Valhalla"),
     ).toStrictEqual({
       available: true,
-      item: {
-        type: "plugin",
-        path: "VST3/Valhalla/ValhallaReverb",
-        name: "ValhallaReverb",
-        format: "VST3",
-        vendor: "Valhalla",
-      },
+      error:
+        'invalid device "Valhalla": no native device, plug-in, or Max for Live device has that name. Similar names, none loaded; pass one as deviceName: "Plug-Ins/VST3/Valhalla/ValhallaReverb"',
+      notFound: true,
     });
+  });
+
+  it("refuses a Max device whose name contains the name, as in a plug-in's wrapper", async () => {
+    const browser = { "mfl-device": ["User Library/PPal Diva.amxd"] };
+    const result = await lookUpIn(browser, "Diva");
+
+    expect(result).not.toHaveProperty("item");
+    expect(result).toHaveProperty("notFound", true);
+    expect(result).toHaveProperty(
+      "error",
+      expect.stringContaining('"Max for Live/User Library/PPal Diva.amxd"'),
+    );
+  });
+
+  it("suggests the shortest names first, at most five", async () => {
+    const delays = ["Long Delay Name", "Delay Mk II", "Echo Delay"].concat(
+      Array.from({ length: 5 }, (_, i) => `Delay ${i} Extended Edition`),
+    );
+    const result = await lookUpIn({ "audio-effect": delays }, "delay");
+    const error = (result as { error: string }).error;
+
+    expect(error).toMatch(/^invalid device "delay": /);
+    expect(error.indexOf("Echo Delay")).toBeLessThan(
+      error.indexOf("Delay Mk II"),
+    );
+    expect(error.match(/"Audio Effects\//g)).toHaveLength(5);
+    expect(error.match(/Extended Edition/g)).toHaveLength(2);
   });
 
   it("ignores a file suffix on either side", async () => {
@@ -347,13 +370,16 @@ describe("lookUpBrowserDevice", () => {
   });
 
   it("names only the first ten of a long list", async () => {
-    const delays = Array.from({ length: 12 }, (_, i) => `Delay ${i + 1}`);
-    const result = await lookUpIn({ "audio-effect": delays }, "delay");
+    const delays = Array.from(
+      { length: 12 },
+      (_, i) => `VST3/Maker ${i}/Delay`,
+    );
+    const result = await lookUpIn({ plugin: delays }, "delay");
 
     expect(result).toHaveProperty(
       "error",
       expect.stringMatching(
-        /^deviceName "delay" matches 12 devices; .*"Audio Effects\/Delay 10", and 2 more$/,
+        /^deviceName "delay" matches 12 devices; .*"Plug-Ins\/VST3\/Maker 9\/Delay", and 2 more$/,
       ),
     );
   });
@@ -371,7 +397,7 @@ describe("lookUpBrowserDevice", () => {
 
   it("marks only a name nothing has as not found, not an ambiguous one", async () => {
     expect(
-      await lookUpIn({ "audio-effect": ["Delay A", "Delay B"] }, "delay"),
+      await lookUpIn({ plugin: ["VST3/A/Delay", "VST3/B/Delay"] }, "delay"),
     ).not.toHaveProperty("notFound");
   });
 

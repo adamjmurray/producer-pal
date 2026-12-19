@@ -65,6 +65,8 @@ export interface LaneWorld {
   deleted: string[];
   /** Every scene made, by index */
   scenesMade: number[];
+  /** How many times a clip was made with `create_clip`, as a MIDI scratch clip is */
+  midiClipsMade: number;
   /** Called before each copy: throw to fail it, or return "decline" for Live's no-op */
   onCopy: (call: CopyHookCall) => "decline" | undefined;
   /** Called before each arrangement delete */
@@ -114,6 +116,7 @@ export function registerLaneWorld(options: LaneWorldOptions = {}): LaneWorld {
     copies: [],
     deleted: [],
     scenesMade: [],
+    midiClipsMade: 0,
     onCopy: () => undefined,
     onDelete: () => {},
     onSlotDelete: () => {},
@@ -283,6 +286,8 @@ function addScene(state: State, index: number, empty: boolean): unknown {
     properties,
     methods: {
       create_clip: (length) => {
+        state.world.midiClipsMade += 1;
+
         if (state.noScratchClip) {
           return;
         }

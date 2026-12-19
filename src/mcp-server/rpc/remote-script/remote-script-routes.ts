@@ -118,7 +118,9 @@ async function loadBrowserItem(args: unknown): Promise<BrowserItemLoad> {
     return unavailableReply(reply);
   }
 
-  return reply.status === 200 ? { available: true } : failedChange(reply);
+  return reply.status === 200
+    ? { available: true, ...removedProducerPal(reply.body) }
+    : failedChange(reply);
 }
 
 /**
@@ -152,7 +154,22 @@ async function hotswapBrowserItem(args: unknown): Promise<BrowserItemHotswap> {
 
   const device = reply.body.device as { replaced?: unknown } | undefined;
 
-  return { available: true, replaced: device?.replaced === true };
+  return {
+    available: true,
+    replaced: device?.replaced === true,
+    ...removedProducerPal(reply.body),
+  };
+}
+
+/**
+ * Whether the remote script deleted Producer Pal from the preset it loaded.
+ * @param body - The route's reply
+ * @returns The field to add to the answer, when it did
+ */
+function removedProducerPal(body: Record<string, unknown>): {
+  removedProducerPal?: true;
+} {
+  return body.removed_producer_pal === true ? { removedProducerPal: true } : {};
 }
 
 /**

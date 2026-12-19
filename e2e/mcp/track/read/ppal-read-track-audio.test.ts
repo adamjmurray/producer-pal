@@ -1,0 +1,523 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+/**
+ * E2E test for ppal-read-track's `audio` include: a PPal Listener measures a
+ * drum loop while the arrangement plays, the read reports it (a range, a
+ * compare, a reference), and ppal-delete takes the listener off again. A
+ * listener keeps itself last: devices added with `d+` land before it. Moved to
+ * another track, it leaves its old track's bars behind.
+ * Needs the companion devices installed and the remote script, which loads
+ * the listener by its browser name.
+ *
+ * Uses: e2e-test-set (t5 "Audio 2", plus a new audio track as the reference)
+ *
+ * Run with: npm run e2e:mcp -- ppal-read-track-audio
+ */
+import { describe, expect, it } from "vitest";
+import { sleep } from "#evals/shared/sleep.ts";
+import { resolveRemoteScriptPort } from "#src/mcp-server/rpc/remote-script/remote-script-client.ts";
+import {
+  AUDIO_TRACK,
+  CHILD_TRACK,
+  DRUM_LOOP_FILE_REPORTED,
+  KICK_FILE,
+  PARENT_TRACK,
+} from "../../e2e-test-set.ts";
+import {
+  createTestDeviceAt,
+  type CreateTrackResult,
+  parseToolResult,
+  setupMcpTestContext,
+} from "../../mcp-test-helpers";
+import {
+  REMOTE_SCRIPT_E2E,
+  requireRemoteScript,
+} from "../../device/helpers/remote-script-test-helpers";
+
+const LISTENER = "PPal Listener";
+
+// One bar of 4/4 at the test Set's 108 BPM.
+const BAR_MS = (4 * 60_000) / 108;
+// Four bars, plus time for the stop to land.
+const PLAY_MS = Math.ceil(4 * BAR_MS) + 1500;
+
+interface TrackRead {
+  audio?: string;
+  devices?: { id?: string; name: string; path?: string }[];
+}
+
+describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
+  requireRemoteScript();
+
+  const ctx = setupMcpTestContext();
+
+  async function call<T>(name: string, args: object): Promise<T> {
+    return parseToolResult<T>(
+      await ctx.client!.callTool({ name, arguments: { ...args } }),
+    );
+  }
+
+  async function readAudio(path: string, args: object = {}): Promise<string> {
+    const read = await call<TrackRead>("ppal-read-track", {
+      path,
+      include: ["audio"],
+      ...args,
+    });
+
+    return read.audio ?? "";
+  }
+
+  // A new track comes with the machine's default track preset, and a device
+  // ahead of the listener changes what it hears: take them off.
+  async function createBareAudioTrack(args: object = {}): Promise<string> {
+    const path = (
+      await call<CreateTrackResult>("ppal-create-track", {
+        type: "audio",
+        ...args,
+      })
+    ).path!;
+    const { devices = [] } = await call<TrackRead>("ppal-read-track", {
+      path,
+      include: ["devices"],
+    });
+
+    if (devices.length > 0) {
+      await call("ppal-delete", {
+        id: devices.map((device) => device.id).join(","),
+        type: "device",
+      });
+    }
+
+    return path;
+  }
+
+  // The drum loop in bars 1-2, nothing in bars 3-4.
+  async function addLoop(track: string): Promise<void> {
+    for (const bar of [1, 2]) {
+      await call("ppal-create-clip", {
+        path: `${track}[${bar}|1]`,
+        sampleFile: DRUM_LOOP_FILE_REPORTED,
+      });
+    }
+  }
+
+  it("measures a playing track, reads it, and deletes the listener", async () => {
+    const mix = `t${AUDIO_TRACK}`;
+    const reference = await createBareAudioTrack();
+
+    await addLoop(mix);
+    await addLoop(reference);
+
+    const listener = await createTestDeviceAt(ctx.client!, LISTENER, mix);
+
+    await createTestDeviceAt(ctx.client!, LISTENER, reference);
+
+    // A track read lists the listener like any device.
+    const devices = await call<TrackRead>("ppal-read-track", {
+      path: mix,
+      include: ["devices"],
+    });
+
+    expect(devices.devices).toContainEqual(
+      expect.objectContaining({ name: LISTENER, path: listener }),
+    );
+
+    // The listener answers a moment after it loads.
+    await expect
+      .poll(async () => await readAudio(mix), { timeout: 10_000 })
+      .toMatch(/^Listener has measured nothing yet/);
+
+    await call("ppal-playback", {
+      action: "play-arrangement",
+      startTime: "1|1",
+      loop: false,
+    });
+    await sleep(PLAY_MS);
+    await call("ppal-playback", { action: "stop" });
+
+    // Every measured bar by default.
+    expect(await readAudio(mix)).toMatch(
+      /^bars 1-4 \([\d.]+ s\): pk \S+ lufs -[\d.]+ cr /,
+    );
+
+    // It says where a change goes, since the fader comes after the listener.
+    expect(await readAudio(mix)).toContain(
+      "use a device before it (a Utility for level or pan): the track's fader, pan and mute come after it.",
+    );
+
+    // The silent half is left out of the loudness: all four bars read as loud
+    // as the two with the loop.
+    const lufs = (text: string): number =>
+      Number(/ lufs (-?[\d.]+) /.exec(text)?.[1]);
+    const loopOnly = lufs(await readAudio(mix, { audioRange: "1-2" }));
+
+    expect(Math.abs(lufs(await readAudio(mix)) - loopOnly)).toBeLessThan(1);
+
+    // The silent half differs from the loop.
+    const compared = await readAudio(mix, {
+      audioRange: "1-2",
+      audioCompare: "3-4",
+    });
+
+    expect(compared).toMatch(/^bars 1-2 \([\d.]+ s\): pk /);
+    expect(compared).toMatch(/\nbars 3-4 \([\d.]+ s\): .*flags silent/);
+    expect(compared).toContain("bars 1-2 → bars 3-4");
+
+    // A bar with nothing in it has no width, rather than reading mono.
+    expect(await readAudio(mix, { audioRange: "4" })).toContain(
+      "S/M lo silent mid silent hi silent",
+    );
+
+    // The same loop on the reference: no band differs.
+    const referenced = await readAudio(mix, {
+      audioRange: "1-2",
+      audioReference: reference,
+    });
+
+    expect(referenced).toContain(`vs reference ${reference} bars 1-2`);
+    expect(referenced).toContain("no band differs");
+
+    // A change after the bars were heard: the read says so.
+    await call("ppal-update-track", { path: mix, gainDb: -3 });
+
+    const stale = await readAudio(mix, { audioRange: "1-2" });
+
+    expect(stale).toMatch(/^bars 1-2 \([\d.]+ s, before your last change\): /);
+    expect(stale).toContain("play them again (ppal-playback");
+
+    // ppal-delete takes it off, and the read asks for one again.
+    await call("ppal-delete", { path: listener, type: "device" });
+
+    const after = await call<TrackRead>("ppal-read-track", {
+      path: mix,
+      include: ["devices", "audio"],
+    });
+
+    expect(after.devices ?? []).not.toContainEqual(
+      expect.objectContaining({ name: LISTENER }),
+    );
+    expect(after.audio).toMatch(/^No listener on this track/);
+  });
+
+  it("credits a measured group once, and says when a bar was heard in part", async () => {
+    const loop = `t${AUDIO_TRACK}`;
+
+    // Its solo in the test Set would keep Parent out of the mix.
+    await call("ppal-update-track", { path: loop, solo: false });
+
+    // Inserted before Child, so it joins the Parent group.
+    const inner = await createBareAudioTrack({
+      path: `t${CHILD_TRACK}`,
+      name: "Inner Loop",
+    });
+    const reference = await createBareAudioTrack({ mute: true });
+
+    await addLoop(loop);
+    await addLoop(inner);
+
+    // A kick alone: its bands differ from the loops', so contributors are named.
+    for (const bar of [1, 2]) {
+      await call("ppal-create-clip", {
+        path: `${reference}[${bar}|1]`,
+        sampleFile: KICK_FILE,
+      });
+    }
+
+    for (const path of ["mt", loop, inner, `t${PARENT_TRACK}`, reference]) {
+      await createTestDeviceAt(ctx.client!, LISTENER, path);
+    }
+
+    await expect
+      .poll(async () => await readAudio(loop), { timeout: 10_000 })
+      .toMatch(/^Listener has measured nothing yet/);
+
+    // Two bars, then about half of bar 3. Playback starts late, so wait until
+    // bar 2 is filed rather than sleeping a fixed time.
+    await call("ppal-playback", {
+      action: "play-arrangement",
+      startTime: "1|1",
+      loop: false,
+    });
+    await expect
+      .poll(async () => await readAudio(loop), {
+        timeout: 15_000,
+        interval: 100,
+      })
+      .toMatch(/^bars 1-2 /);
+    await sleep(BAR_MS / 2);
+    await call("ppal-playback", { action: "stop" });
+
+    const referenced = await readAudio("mt", {
+      audioRange: "1-2",
+      audioReference: reference,
+    });
+
+    // The Parent group's listener already hears Inner Loop.
+    expect(referenced).toMatch(/contributors in the mix: .*Parent/);
+    expect(referenced).not.toContain("Inner Loop");
+
+    // With no reference, mt gives its balance and the tracks behind every band.
+    const plain = await readAudio("mt", { audioRange: "1-2" });
+
+    expect(plain).toMatch(/ \| L-R \w+ /);
+    expect(plain).toMatch(
+      /^Tracks behind each band \(after fader and pan\): .*Parent/m,
+    );
+    expect(plain).not.toContain("Inner Loop");
+
+    // The bar it stopped in is filed a moment after the stop.
+    await expect
+      .poll(async () => await readAudio(loop, { audioRange: "3" }), {
+        timeout: 5_000,
+      })
+      .toMatch(/^bar 3 \(heard in part: [\d.]+ of [\d.]+ s\): pk /);
+  });
+
+  it("leaves a track silenced by another track's solo out of the main track's shares", async () => {
+    const soloed = `t${AUDIO_TRACK}`;
+    const silenced = await createBareAudioTrack({ name: "Solo Silenced" });
+
+    // Soloed already in the test Set; said here so the test doesn't lean on it.
+    await call("ppal-update-track", { path: soloed, solo: true });
+    await addLoop(soloed);
+    await addLoop(silenced);
+
+    for (const path of ["mt", soloed, silenced]) {
+      await createTestDeviceAt(ctx.client!, LISTENER, path);
+    }
+
+    await expect
+      .poll(async () => await readAudio(silenced), { timeout: 10_000 })
+      .toMatch(/^Listener has measured nothing yet/m);
+    await call("ppal-playback", {
+      action: "play-arrangement",
+      startTime: "1|1",
+      loop: false,
+    });
+    await expect
+      .poll(async () => await readAudio(silenced), {
+        timeout: 15_000,
+        interval: 100,
+      })
+      .toMatch(/^bars 1-2 /m);
+    // Into bar 3, so mt's listener has filed bar 2 too.
+    await sleep(BAR_MS / 2);
+    await call("ppal-playback", { action: "stop" });
+
+    // Its listener heard the loop, but the mix didn't.
+    expect(await readAudio(silenced, { audioRange: "1-2" })).toMatch(
+      /^Not in the mix right now: another track is soloed\./,
+    );
+
+    const shares = await readAudio("mt", { audioRange: "1-2" });
+
+    expect(shares).toMatch(
+      /^Tracks behind each band \(after fader and pan\): \w+ Audio 2 100%/m,
+    );
+    expect(shares).not.toContain("Solo Silenced");
+  });
+
+  it("measures two Session clips and compares them", async () => {
+    const track = `t${AUDIO_TRACK}`;
+
+    // Both loop: a one-shot clip stops, and the bars after it have no clip.
+    for (const slot of ["s1", "s2"]) {
+      await call("ppal-create-clip", {
+        path: `${track}/${slot}`,
+        sampleFile: DRUM_LOOP_FILE_REPORTED,
+      });
+    }
+
+    await createTestDeviceAt(ctx.client!, LISTENER, track);
+
+    await expect
+      .poll(async () => await readAudio(track), { timeout: 10_000 })
+      .toMatch(/^Listener has measured nothing yet/);
+
+    // Two bars or more of each clip; a launch waits for the next bar line.
+    for (const slot of ["s1", "s2"]) {
+      await call("ppal-playback", {
+        action: "play-session-clips",
+        path: `${track}/${slot}`,
+      });
+      await expect
+        .poll(async () => await readAudio(track, { audioRange: slot }), {
+          timeout: 20_000,
+          interval: 200,
+        })
+        .toMatch(new RegExp(`^clip ${slot} \\(bars \\d+-\\d+, `));
+    }
+
+    await call("ppal-playback", { action: "stop" });
+
+    const lines = (
+      await readAudio(track, { audioRange: "s1", audioCompare: "s2" })
+    ).split("\n");
+
+    expect(lines[0]).toMatch(/^clip s1 \(bars \d+-\d+, [\d.]+ s\): pk /);
+    expect(lines[1]).toMatch(/^clip s2 \(bars \d+-\d+, [\d.]+ s\): pk /);
+    expect(lines[2]).toMatch(/^clip s1 → clip s2 \(each change shown/);
+  });
+
+  it("reads a Session clip that was playing before the listener was added", async () => {
+    const track = `t${AUDIO_TRACK}`;
+
+    await call("ppal-create-clip", {
+      path: `${track}/s1`,
+      sampleFile: DRUM_LOOP_FILE_REPORTED,
+    });
+    await call("ppal-playback", {
+      action: "play-session-clips",
+      path: `${track}/s1`,
+    });
+    // create-device loads it onto a temp track and then moves it here, so it
+    // has to find this track's playing clip after the move.
+    await createTestDeviceAt(ctx.client!, LISTENER, track);
+
+    await expect
+      .poll(async () => await readAudio(track, { audioRange: "s1" }), {
+        timeout: 20_000,
+        interval: 200,
+      })
+      .toMatch(/^clip s1 \(bars \d+-\d+, /);
+
+    await call("ppal-playback", { action: "stop" });
+  });
+
+  it("reads none of its old track's bars after a move", async () => {
+    // A track in the test Set is soloed, so each read of a new track opens with
+    // a line saying it isn't in the mix.
+    const from = await createBareAudioTrack();
+    const to = await createBareAudioTrack();
+
+    await addLoop(from);
+    await addLoop(to);
+
+    const listener = await createTestDeviceAt(ctx.client!, LISTENER, from);
+
+    await expect
+      .poll(async () => await readAudio(from), { timeout: 10_000 })
+      .toMatch(/^Listener has measured nothing yet/m);
+
+    // Moved while playing, once bars 1-2 are filed for the first track.
+    await call("ppal-playback", {
+      action: "play-arrangement",
+      startTime: "1|1",
+      loop: false,
+    });
+    await expect
+      .poll(async () => await readAudio(from), {
+        timeout: 15_000,
+        interval: 100,
+      })
+      .toMatch(/^bars 1-2 /m);
+    await call("ppal-update-device", { path: listener, toPath: `${to}/d+` });
+
+    expect(await readAudio(to)).toMatch(
+      /^Listener has measured nothing since it moved here/m,
+    );
+
+    await expect
+      .poll(async () => await readAudio(to), {
+        timeout: 15_000,
+        interval: 100,
+      })
+      .toMatch(/^bars? \d/m);
+    await call("ppal-playback", { action: "stop" });
+
+    expect(await readAudio(to, { audioRange: "1-2" })).toMatch(
+      /^bars 1-2: nothing measured \(measured: [3-9]/m,
+    );
+  });
+
+  it("tells a fader change the listener can't hear, only on a track that has one", async () => {
+    const heard = await createBareAudioTrack();
+    const other = await createBareAudioTrack();
+    const listener = await createTestDeviceAt(ctx.client!, LISTENER, heard);
+    const update = async (path: string, args: object) =>
+      await call<{ path?: string; detail?: string }>("ppal-update-track", {
+        path,
+        ...args,
+      });
+
+    expect((await update(heard, { gainDb: -3 })).detail).toBe(
+      `the PPal Listener at ${listener} can't hear gainDb, so this change won't show in its readings`,
+    );
+    expect((await update(other, { gainDb: -3 })).detail).toBeUndefined();
+  });
+
+  it("keeps the listener last, in Producer Pal's writes and on its own", async () => {
+    const track = `t${AUDIO_TRACK}`;
+    // Each device by id, a listener as LISTENER: a read leaves a device's name
+    // out when it matches its type.
+    const order = async (): Promise<string[]> =>
+      (
+        (
+          await call<TrackRead>("ppal-read-track", {
+            path: track,
+            include: ["devices"],
+          })
+        ).devices ?? []
+      ).map((device) =>
+        device.name === LISTENER ? LISTENER : (device.id ?? "?"),
+      );
+    const create = async (deviceName: string, path: string) =>
+      await call<{ id: string; path?: string }>("ppal-create-device", {
+        deviceName,
+        path,
+      });
+
+    const listener = await createTestDeviceAt(ctx.client!, LISTENER, track);
+    const utility = await create("Utility", `${track}/d+`);
+
+    // d+ would be after the listener; the result says where it landed.
+    expect(utility.path).toBe(`${track}/d${listener.split("/d")[1]}`);
+    expect((await order()).slice(-2)).toStrictEqual([utility.id, LISTENER]);
+
+    const first = await create("EQ Eight", `${track}/d0`);
+
+    expect((await order())[0]).toBe(first.id);
+
+    // A second listener goes last, after the first.
+    const second = await createTestDeviceAt(ctx.client!, LISTENER, track);
+
+    expect(second).toBe(`${track}/d${(await order()).length - 1}`);
+
+    // A move from the front to d+ stops before the listeners.
+    await call("ppal-update-device", {
+      id: first.id,
+      toPath: `${track}/d+`,
+    });
+
+    expect((await order()).slice(-4)).toStrictEqual([
+      utility.id,
+      first.id,
+      LISTENER,
+      LISTENER,
+    ]);
+
+    // A device added outside Producer Pal: both listeners, placed through a
+    // temp track, still follow their chain and move back to the end.
+    const count = (await order()).length;
+    const loaded = await fetch(
+      `http://127.0.0.1:${String(await resolveRemoteScriptPort())}/load`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          type: "audio-effect",
+          name: "Compressor",
+          track_index: AUDIO_TRACK,
+        }),
+      },
+    );
+
+    expect(loaded.ok).toBe(true);
+    await expect
+      .poll(async () => (await order()).slice(-2), { timeout: 10_000 })
+      .toStrictEqual([LISTENER, LISTENER]);
+    expect(await order()).toHaveLength(count + 1);
+  });
+});

@@ -68,9 +68,17 @@ describe("applyNotesToClip dropped duplicates", () => {
     expect(dropped).toBe(2);
   });
 
-  it("returns 0 for no notes", () => {
+  it("returns nothing written for no notes and no muted notes", () => {
     const { mockClip } = setupCollisionCase();
 
-    expect(applyNotesToClip(mockClip, []).collisions).toBe(0);
+    expect(applyNotesToClip(mockClip, [])).toStrictEqual({
+      collisions: 0,
+      written: [],
+      muted: [],
+    });
+    expect(mockClip.call).not.toHaveBeenCalledWith(
+      "add_new_notes",
+      expect.anything(),
+    );
   });
 });

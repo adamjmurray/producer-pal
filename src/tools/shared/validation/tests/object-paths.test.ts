@@ -15,8 +15,15 @@ import {
   requireDeviceContainer,
   requireDevicePath,
   requireClipSlotPath,
+  refuseUnparsableEntries,
+  takeLanePathEntry,
   trackSegmentPath,
 } from "../helpers/object-paths.ts";
+import {
+  parseLegacyPath,
+  splitPathEntries,
+} from "../helpers/object-path-lexer.ts";
+import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
 import { deviceTailNoun } from "../helpers/object-path-device-tail.ts";
 import { registerLiveVersion } from "#src/tools/shared/schema/scale/tests/scale-test-helpers.ts";
 
@@ -397,3 +404,125 @@ function parseDeviceSegments(path: string) {
 
   return "segments" in parsed ? parsed.segments : [];
 }
+
+describe("the default label", () => {
+  it("is path in a list that doesn't parse", () => {
+    expect(() => parseObjectPathList("t0,nope")).toThrow(
+      /^invalid path "nope" - /,
+    );
+  });
+
+  it("is path in a list with a hole", () => {
+    expect(() => pathEntries("t0,,t1")).toThrow(
+      /^invalid path "t0,,t1" - it has an empty entry/,
+    );
+  });
+
+  it("is path for a path no clip can occupy", () => {
+    expect(() => requireClipPath(parseObjectPath("t1/d0"))).toThrow(
+      /^invalid path "t1\/d0" - /,
+    );
+    expect(() => requireClipPath(parseObjectPath("rt0/s0"))).toThrow(
+      /^invalid path "rt0\/s0" - /,
+    );
+  });
+
+  it("is path for a path that isn't a clip slot", () => {
+    expect(() => requireClipSlotPath(parseObjectPath("t0"))).toThrow(
+      /^invalid path "t0" - a track has no one clip/,
+    );
+  });
+
+  it("is path for a path that can't hold a device", () => {
+    expect(() => requireDeviceContainer(parseObjectPath("t0/s1"))).toThrow(
+      /^invalid path "t0\/s1" - /,
+    );
+  });
+});
+
+describe("namedHiddenPath warnings", () => {
+  it("trims the value it says names nothing", () => {
+    namedHiddenPath("  ,  ", "toSlot");
+
+    expect(capturedWarnings()).toStrictEqual(['toSlot "," names nothing']);
+  });
+});
+
+describe("refuseUnparsableEntries", () => {
+  it("lets a value that names nothing pass without a word", () => {
+    expect(() => refuseUnparsableEntries(",", "toPath")).not.toThrow();
+    expect(() => refuseUnparsableEntries(" , ", "toPath")).not.toThrow();
+    expect(capturedWarnings()).toStrictEqual([]);
+  });
+});
+
+describe("takeLanePathEntry", () => {
+  it("names the lane a path entry spells, whitespace aside", () => {
+    expect(takeLanePathEntry(" t0/l1 ")).toStrictEqual({
+      kind: "take-lane",
+      trackIndex: 0,
+      laneIndex: 1,
+    });
+  });
+
+  it("answers null for anything else, and doesn't parse it", () => {
+    // The legacy slot spelling would warn if it were parsed.
+    expect(takeLanePathEntry("0/1")).toBeNull();
+    expect(takeLanePathEntry("t0/s1")).toBeNull();
+    expect(capturedWarnings()).toStrictEqual([]);
+  });
+
+  it("answers null for a path that ends like a lane but doesn't parse", () => {
+    expect(takeLanePathEntry("nope/l1")).toBeNull();
+  });
+});
+
+describe("splitPathEntries", () => {
+  it("splits at the top level only, whatever brackets a locator name holds", () => {
+    expect(splitPathEntries("t0[loc:a[b],c],t1")).toStrictEqual([
+      "t0[loc:a[b],c]",
+      "t1",
+    ]);
+  });
+
+  it("splits after a stray closing bracket", () => {
+    expect(splitPathEntries("t0],t1")).toStrictEqual(["t0]", "t1"]);
+  });
+});
+
+describe("a song position on a path that has no lane for it", () => {
+  it("names what a position can sit on", () => {
+    expect(() => parseObjectPath("t0/d0[5|1]")).toThrow(
+      new Error(
+        'invalid path "t0/d0[5|1]" - a song position needs an arrangement lane; expected "t<track>", "t<track>/l<lane>", or "[5|1]" on its own',
+      ),
+    );
+  });
+
+  it("reads a path and a position with space around the brackets", () => {
+    expect(parseObjectPath("t0 [ 5|1 ]")).toStrictEqual({
+      kind: "arrangement-position",
+      lane: { kind: "track", trackIndex: 0 },
+      position: "5|1",
+    });
+  });
+});
+
+describe("parseLegacyPath", () => {
+  it("teaches the new spelling unless told to be quiet", () => {
+    expect(parseLegacyPath("1/2", "toSlot")).toStrictEqual({
+      kind: "slot",
+      trackIndex: 1,
+      sceneIndex: 2,
+    });
+    expect(capturedWarnings()).toStrictEqual([
+      'toSlot "1/2" is the old slot spelling; use "t1/s2"',
+    ]);
+  });
+
+  it("says nothing when quiet", () => {
+    parseLegacyPath("1/2", "toSlot", true);
+
+    expect(capturedWarnings()).toStrictEqual([]);
+  });
+});

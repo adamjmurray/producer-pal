@@ -15,6 +15,8 @@ import {
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import { createDevice } from "../../create-device.ts";
 import {
+  answerRemoteScript,
+  landOnTempTrack,
   registerTargetTrack,
   registerTempTrack,
   TEMP_TRACK,
@@ -45,22 +47,9 @@ let loads = 0;
  * @param item - What the lookup finds
  */
 function lookupFinds(item: BrowserItem): void {
-  vi.mocked(requestNode).mockImplementation((route) => {
-    if (route === REMOTE_SCRIPT_ROUTES.resolve) {
-      return Promise.resolve({
-        success: true,
-        result: { available: true, item },
-      });
-    }
-
-    const devices = tempTrack.properties.devices as unknown[];
-    const id = `loaded-${++loads}`;
-
-    registerMockObject(id, { path: TEMP_TRACK.device(devices.length / 2) });
-    tempTrack.properties.devices = [...devices, "id", id];
-
-    return Promise.resolve({ success: true, result: { available: true } });
-  });
+  answerRemoteScript(item, () =>
+    landOnTempTrack(tempTrack, `loaded-${++loads}`),
+  );
 }
 
 describe("createDevice — the format a plug-in loaded in", () => {

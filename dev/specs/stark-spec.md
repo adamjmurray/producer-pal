@@ -136,9 +136,10 @@ roots, slash bass, and chord qualities (`7♯9` = `7#9`):
   models write it unprompted, so the parser tolerates it while the guidance
   stays on one spelling (ADR-0018).
 - **octave marks** `'` (up) / `,` (down), stackable — shift from the register
-  default, or from an absolute octave when both are present (`C3'` = C4). A note
-  the marks push out of MIDI range is warn-skipped like an absolute one; a chord
-  symbol skips only its notes that land out of range.
+  default. A note takes an absolute octave or marks, never both: `C4'` is
+  refused, and the error offers `C4` or `C'` (models wrote `C4'` meaning C4). A
+  note the marks push out of MIDI range is warn-skipped like an absolute one; a
+  chord symbol skips only its notes that land out of range.
 - **duration** `/N` — absolute note value (§ Durations). At most one.
 - **dynamic** `!` accent / `?` soft. Omit = normal. At most one.
 
@@ -149,7 +150,7 @@ pitch → accidental → octave → `/duration` → dynamic.
 
 **Rest** = `z` with optional `/N` (`z/4`). **Bracket chord** =
 `[<note> <note> ...]` with optional `/N` and dynamic applied to the whole chord;
-inner notes follow the pitch rules (letter + accidental + absolute octave and/or
+inner notes follow the pitch rules (letter + accidental + absolute octave or
 octave marks), no per-note duration/dynamic. Brackets are valid on **any**
 pitched line — melody/bass (their register) and chords (the chord register).
 

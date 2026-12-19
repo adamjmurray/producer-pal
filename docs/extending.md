@@ -64,8 +64,8 @@ are fixed for the conversation, so a change needs a new one.
 **`ableton-audio-generator`** synthesizes audio from scratch with plain Node.js
 DSP (drum kits, Simpler samples, wavetables, reverb impulse responses, drones)
 and places it in Live. **`ableton-export-audio`** goes the other way: it renders
-the mix, a single track, or one Session clip to a file (**macOS only**, because
-Live exposes no render API, so this drives the Export dialog with AppleScript).
+the mix, a single track, or one Session clip to a file (macOS and Windows: Live
+exposes no render API, so this drives the Export dialog).
 **`ableton-analyze-audio`** hands that file to Google's Gemini for feedback on
 how it actually sounds (any platform, needs a `GEMINI_API_KEY`; it's one small
 script, so pointing it at a different audio-capable API is a short edit).
@@ -99,16 +99,16 @@ works.
 
 ## Choosing the right extension point
 
-| I want to…                                              | Use                                                |
-| ------------------------------------------------------- | -------------------------------------------------- |
-| Script Ableton Live without AI                          | [REST API](/guide/rest-api)                        |
-| Build my own interface for Live                         | [REST API](/guide/rest-api)                        |
-| Work from Claude Code, Codex CLI, or Antigravity CLI    | [Agent Skill](/guide/skills)                       |
-| Synthesize audio and land it in Live                    | [Companion skills](/guide/skills#companion-skills) |
-| Render a mixdown or stem (macOS only), or analyze a mix | [Companion skills](/guide/skills#companion-skills) |
-| Teach the AI a production technique                     | [Skills](/guide/customizing-skills)                |
-| Tell the AI my preferences once, for good               | [Global context](/guide/context#global)            |
-| Cut what the AI costs per conversation                  | [Trim the skills](/guide/customizing-skills)       |
+| I want to…                                           | Use                                                |
+| ---------------------------------------------------- | -------------------------------------------------- |
+| Script Ableton Live without AI                       | [REST API](/guide/rest-api)                        |
+| Build my own interface for Live                      | [REST API](/guide/rest-api)                        |
+| Work from Claude Code, Codex CLI, or Antigravity CLI | [Agent Skill](/guide/skills)                       |
+| Synthesize audio and land it in Live                 | [Companion skills](/guide/skills#companion-skills) |
+| Render a mixdown or stem, or analyze a mix           | [Companion skills](/guide/skills#companion-skills) |
+| Teach the AI a production technique                  | [Skills](/guide/customizing-skills)                |
+| Tell the AI my preferences once, for good            | [Global context](/guide/context#global)            |
+| Cut what the AI costs per conversation               | [Trim the skills](/guide/customizing-skills)       |
 
 ## Ideas under consideration
 

@@ -14,12 +14,13 @@ because only Node can read files and headers. In this order:
 
 1. Portal version line, when the request came through a portal.
 2. Remote script line.
-3. Plug-in wrapper line, only when a wrapper needs installing.
-4. Skills.
-5. Project context.
-6. Global context.
-7. Memory index.
-8. Next step, always last: which of project context, global context and memory
+3. Companion device line, only when one needs installing.
+4. Read-all notice, only when the result is long.
+5. Skills.
+6. Project context.
+7. Global context.
+8. Memory index.
+9. Next step, always last: which of project context, global context and memory
    are empty, and what to do now.
 
 The overview lists regular and return tracks as `{ path, name }`, the path and
@@ -45,24 +46,78 @@ that Live hasn't reloaded, reads as the plain running line (the running version,
 no instruction). A copy that is behind and not running says it isn't running.
 Not installed, not running and another program on the port stay.
 
-### The plug-in wrapper line
+### The companion device line
 
-`pluginWrappers:` names each plug-in wrapper device in the User Library that is
-missing or differs from this build, and says to call
-`ppal-manage install-producer-pal`, or, for a caller without `ppal-manage`, to
-have the user install them in the Chat UI's Settings → Installation. Wrappers
-that are in place add no line.
+`companionDevices:` names each companion device (the plug-in host wrappers and
+the MPE adapter) in the User Library that is missing or differs from this build,
+and says to call `ppal-manage install-producer-pal`, or, for a caller without
+`ppal-manage`, to have the user install them in the Chat UI's Settings →
+Installation. Devices that are in place add no line.
 
 It stays out while the remote script line still has something to install or
-start (the script isn't running, or its copy is behind this build): plug-ins
-can't load until then. `install-producer-pal` installs the wrappers with the
-script; the Chat UI's remote script button doesn't, so the line follows on a
+start (the script isn't running, or its copy is behind this build): the tools
+can't load these devices until then. `install-producer-pal` installs them with
+the script; the Chat UI's remote script button doesn't, so the line follows on a
 later connect. It also stays out when the User Library looks like another
 build's: the installed script is newer than this build, or the device's copy
 there is newer or a different build of the same version (the rule the install
-notice uses). It reads the device copy only when a wrapper is behind. A
+notice uses). It reads the device copy only when a companion device is behind. A
 development device has no copy to compare, and gets the line. Small-model mode,
 which doesn't manage installs, never gets it.
+
+### The read-all notice
+
+Many clients cut a long tool result or save it to a file and show the model only
+part of it. So a result over 16,000 characters says, just above the Skills, how
+long it is (rounded to the thousand), that it ends with what to do next, and to
+read all of it if the client cut it or saved it to a file. A client that keeps
+only the start still shows it. A call served in parts doesn't get it: each part
+fits.
+
+### Parts, for Mistral Vibe and Codex
+
+Two clients cut a long result and can't be told to read the rest:
+
+- **Mistral Vibe** saves a result over 16,000 characters to a file, shows the
+  model about 8,000 of them, and has no setting for it.
+- **Codex** (the CLI and the ChatGPT app) keeps about 10,000 tokens of a tool
+  result, from a code-mode script cell and from a direct call alike. Its config
+  can raise that for a direct call, but not in the ChatGPT app, which runs every
+  tool from a cell.
+
+A call from either whose result is over 15,000 bytes (Vibe) or 38,000 (Codex)
+gets it in parts, one call each; a smaller one comes whole. Bytes here are the
+result's JSON in UTF-8, as a client might count them; each limit is a little
+under the client's cut, leaving room for a part's own header and next-step line.
+Every part's blocks stay within that limit, and a part holds at most 12,000
+characters of Skills and context for Vibe, 24,000 for Codex.
+
+- Each part holds the next stretch of the result, headed
+  `(Connecting: part N of M)`. Every part but the last ends
+  `Connecting: part N of M loaded. Connecting is not finished yet. Next: call ppal-connect with {"page": N+1}, in a call of its own.`
+- The blocks that come before the Skills (the overview, the version lines) and
+  the next step come last: with the end of the Skills where they fit, else in a
+  part of their own. A block over the byte limit (in practice the overview) is
+  split between its entries, nothing left out, and a part that stops partway
+  through it says `The text above continues in the next part.`
+
+The overview waits until after the Skills on purpose: with it in part 1, the
+model reports the connection and stops. Parts break before a heading where one
+fits. `page` is accepted from any caller but never published in the schema; a
+page past the end gives the last part. Each call works the parts out afresh, so
+if the Set, the version lines or the remote script (which shapes the Skills)
+change between calls, the part count can change; every part still names the next
+page. A version check is never served in parts.
+
+Vibe is known by its User-Agent (`MistralAI-Vibe…`) on a direct connection, and
+through a portal by the MCP client name (`mistral-vibe`) the portal forwards in
+`x-producer-pal-client-name`.
+
+Codex is known by `x-codex-turn-metadata` in the call's `_meta`. The server is
+stateless, so it reads the `tools/call` request, not `clientInfo`. The portal
+forwards the caller's `_meta` (minus any progress token) for this, from 2.7.0
+on. The marker is undocumented: if Codex drops it, the result comes whole again
+and is cut as before.
 
 ## Version check (`versionCheck: true`)
 
@@ -77,13 +132,18 @@ overview (the Set isn't read), then:
 
 1. Portal version line, when the request came through a portal.
 2. Remote script line.
-3. Plug-in wrapper line, only when a wrapper needs installing.
+3. Companion device line, only when one needs installing.
 4. **New-chat line**, only when nothing needs fixing (below).
 
 Skills, project context, global context, memory index and the next step are not
 sent. `false` or no `versionCheck` is a full connect. It is a strict boolean:
 over MCP a string such as `"true"` is refused by schema validation, like every
 other boolean param.
+
+Small-model mode doesn't offer it: version management is left out there, and a
+small model that picks it for its first connect never gets the Skills. Sent over
+MCP anyway, it is dropped with the unexpected-argument warning and the call is a
+full connect. REST still accepts it, as it does every param a mode hides.
 
 ### The new-chat line
 
@@ -100,9 +160,9 @@ It appears only when all of these hold:
   no new-chat line. In small-model mode a script that is behind or needs a
   restart is not reported (see above), but it still withholds this line, so the
   check ends without it rather than claiming everything is current.
-- No plug-in wrapper device is missing or differs from this build. Small-model
-  mode gets no wrapper line, but a wrapper that needs installing still withholds
-  this one.
+- No companion device is missing or differs from this build. Small-model mode
+  gets no companion device line, but a device that needs installing still
+  withholds this one.
 - The portal's version, when there is one, equals the device's. A portal older
   than the device gets its update advice in the portal line. A portal newer than
   the device means the device is older than the portal; the portal appends its

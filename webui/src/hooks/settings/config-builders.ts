@@ -3,6 +3,11 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { REALTIME_THINKING } from "#webui/chat/sdk/provider/model-thinking-levels";
+import {
+  fitThinkingEffort,
+  toThinkingEffort,
+} from "#webui/chat/sdk/provider/thinking-levels";
 import {
   type SemanticEagerness,
   type TurnDetectionSettings,
@@ -16,23 +21,23 @@ export type RealtimeReasoningEffort =
   | "xhigh";
 
 /**
- * Maps thinking UI setting to OpenAI Realtime API reasoning.effort. The
- * Realtime API supports an additional "minimal" tier below "low" for the
- * Off case. Default returns undefined so the server picks its own default.
- * @param thinking - Thinking mode setting from UI
+ * Maps thinking UI setting to OpenAI Realtime API reasoning.effort, fitted to
+ * its levels: Off is "minimal" (it can't stop thinking) and Max is "high".
+ * Default returns undefined so the server picks its own default.
+ * @param thinking - Thinking setting from the UI
  * @returns A reasoning effort tier, or undefined to omit the field
  */
 export function mapThinkingToRealtimeEffort(
   thinking: string,
 ): RealtimeReasoningEffort | undefined {
-  switch (thinking) {
-    case "Off":
-      return "minimal";
-    case "Max":
-      return "high";
-    default:
-      return undefined;
-  }
+  const effort = fitThinkingEffort(
+    toThinkingEffort(thinking),
+    REALTIME_THINKING,
+  );
+
+  return effort === "auto" || effort === "off" || effort === "max"
+    ? undefined
+    : effort;
 }
 
 /** OpenAI Realtime `audio.input.turnDetection` payload (snake_case "as-is"

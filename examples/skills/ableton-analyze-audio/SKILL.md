@@ -16,7 +16,7 @@ answer. It has nothing to do with Live; the file can come from anywhere.
 **Getting audio out of Live:** use `ableton-export-audio` (installed alongside
 this skill as `../ableton-export-audio/export-audio.mjs`). It bounces the mix, a
 track, or one Session clip to an MP3 and prints the path. Read its SKILL.md for
-the prerequisites (macOS, Accessibility permission) and the dry-by-default and
+the prerequisites (macOS or Windows) and the dry-by-default and
 whole-arrangement behavior that shape how you prompt below.
 
 **Why a skill and not a Producer Pal tool?** Analysis needs an API key +

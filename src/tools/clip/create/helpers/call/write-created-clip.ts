@@ -88,6 +88,7 @@ export async function writeCreatedClip(
     args.code == null
       ? notesShortenedNote(shortenedCount(made.clip, payload))
       : null,
+    args.code == null ? payload.plan.notesHint : null,
     ...payload.skippedTransforms,
     ignoredParamsNote(...unusableParams(step.checked, payload)),
     scaleIgnoredNote(step.checked, payload),

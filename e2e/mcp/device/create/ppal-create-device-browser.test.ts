@@ -203,6 +203,23 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
       expect(await trackCount()).toBe(before);
     });
 
+    it("refuses a name that is only part of a device's name, suggesting that device", async () => {
+      const before = await trackCount();
+      const result = await ctx.client!.callTool({
+        name: "ppal-create-device",
+        arguments: { deviceName: "Compress", path: "t0/d+" },
+      });
+
+      expect(isToolError(result)).toBe(true);
+
+      const message = getToolErrorMessage(result);
+
+      expect(message).toContain('invalid device "Compress"');
+      expect(message).toContain("none loaded");
+      expect(message).toContain("Compressor");
+      expect(await trackCount()).toBe(before);
+    });
+
     it("loads a native device typed without the space its name has", async () => {
       const created = await createDevice("AutoFilter", "t0/d+");
       const device = parseToolResult<{ type: string }>(

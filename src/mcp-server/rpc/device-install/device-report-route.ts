@@ -3,7 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { DEVICE_REPORT_ROUTE } from "#src/shared/max/device-install-contract.ts";
+import { DEVICE_REPORT_ROUTE } from "#src/shared/max/contracts/device-install-contract.ts";
 import { registerNodeRoute } from "../node-request-protocol.ts";
 import { requireString } from "../route-string-args.ts";
 import { syncDeviceInstallNotice } from "./device-install-notice.ts";

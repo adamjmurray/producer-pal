@@ -98,11 +98,10 @@ export const drumTransforms: EvalScenario = {
           "the hats (Ab1/G#1)",
         );
 
-        // "The last two beats" ends where bar 2 does, and both spellings say
-        // so: the closed `2|3-2|4.75` and the half-open `2|3-<3|1` ("up to, not
-        // including, bar 3"). The LFO turn below already accepts `-<`; pinning
-        // one literal here made the two turns disagree.
-        if (!/2\|3-(2\|4\.75|<3\|1)/.test(selector)) {
+        // "The last two beats" ends where bar 2 does. Every spelling counts:
+        // closed `2|3-2|4.75`, or half-open ("up to, not including") `<3|1`
+        // or `<2|5` (beat 5 of a 4/4 bar is the next bar's downbeat).
+        if (!/2\|3-(2\|4\.75|<3\|1|<2\|5)/.test(selector)) {
           throw new Error(
             `time range should cover 2|3 to the end of bar 2: ${selector}`,
           );

@@ -28,7 +28,7 @@ import {
 
 // Drum-pad expectations as any-of sets, so the SAME expected notes grade every
 // notation (the matrix invariant). stark maps a drum name to a fixed GM
-// pitch (snare→38, closed hat→42); a bar|beat/midi-json model instead reads
+// pitch (snare→38, closed hat→42); a bar|beat model instead reads
 // basic-midi-4-track's Drum Rack and picks whatever pad IT labels a snare/closed
 // hat. In that rack D1(38) is actually a Rim and the real snares are Eb1(39) &
 // E1(40); closed hats sit on BOTH Gb1(42) and Ab1(44). Accepting each family
@@ -68,7 +68,7 @@ const GROOVE: ExpectedNote[] = [
   })),
 ];
 
-/** All four notations: exact GM pitches on the 16th grid, representable in each. */
+/** Every matrix notation: exact GM pitches on the 16th grid, representable in each. */
 export const drumBackbeatMatrix = notationNeutralScenarios({
   baseId: "drum-backbeat",
   description:
@@ -83,8 +83,7 @@ export const drumBackbeatMatrix = notationNeutralScenarios({
 /**
  * Bar 1 ascends C3, E3, G3 then leaps an octave to C4; bar 2 descends
  * chromatically B3, Bb3, A3, Ab3. Eight quarter notes across two 4/4 bars
- * (Ableton beats 0–7). Exact chromatic pitches — representable in every notation
- * now that stark is literal (post-rework), so all four run.
+ * (Ableton beats 0–7). Exact chromatic pitches — representable in every notation.
  */
 const CHROMATIC_MELODY: ExpectedNote[] = [
   { pitch: 60, start: 0, duration: 1 }, // C3
@@ -97,11 +96,7 @@ const CHROMATIC_MELODY: ExpectedNote[] = [
   { pitch: 68, start: 7, duration: 1 }, // Ab3
 ];
 
-/**
- * Exact chromatic pitches — all four notations (stark is literal post-rework).
- * The midi-json variant fails on octave slips. Echoing the written pitches as
- * names in the create-clip result was tried and caught none of them.
- */
+/** Exact chromatic pitches — every matrix notation (stark is literal). */
 export const melodyPitchMatrix = notationNeutralScenarios({
   baseId: "melody-pitch",
   description:
@@ -116,8 +111,7 @@ export const melodyPitchMatrix = notationNeutralScenarios({
 /**
  * One 4/4 bar on C3 (MIDI 60): a quarter on beat 1, two eighths on beat 2, four
  * sixteenths on beat 3, a quarter on beat 4 — Ableton beats 0, 1, 1.5, 2, 2.25,
- * 2.5, 2.75, 3. Sub-quarter durations — representable in every notation now that
- * stark has absolute /N durations (post-rework), so all four run.
+ * 2.5, 2.75, 3. Sub-quarter durations — representable in every notation.
  */
 const MIXED_RHYTHM: ExpectedNote[] = [
   { pitch: 60, start: 0, duration: 1 }, // quarter, beat 1
@@ -130,7 +124,7 @@ const MIXED_RHYTHM: ExpectedNote[] = [
   { pitch: 60, start: 3, duration: 1 }, // quarter, beat 4
 ];
 
-/** Sub-quarter durations — all four notations (stark has /N durations now). */
+/** Sub-quarter durations — every matrix notation (stark has /N durations). */
 export const rhythmGridMatrix = notationNeutralScenarios({
   baseId: "rhythm-grid",
   description: "Single-pitch bar mixing quarter, eighth, and sixteenth notes",
@@ -164,10 +158,7 @@ const MIDDLE_C_SCALE: ExpectedNote[] = [
  * pitch is legal and only the octave moves.
  *
  * Grading is unchanged (exact MIDI numbers), so the failure reads straight off
- * the diff: a whole scale at 72–84 is the wrong-convention run. midi-json is the
- * control arm — it names pitches by number, so its result measures "does the
- * model know C natural minor" with the convention question removed. A barbeat or
- * stark rate below the midi-json rate is the octave text failing to land.
+ * the diff: a whole scale at 72–84 is the wrong-convention run.
  */
 export const middleCScaleMatrix = notationNeutralScenarios({
   baseId: "middle-c-scale",

@@ -34,10 +34,13 @@ class FakeItem:
 
 
 class FakeDevice:
-    def __init__(self, name, device_type=MAX_MIDI_EFFECT, chains=()):
+    def __init__(
+        self, name, device_type=MAX_MIDI_EFFECT, chains=(), class_name="MxDeviceMidiEffect"
+    ):
         self.name = name
         self.type = device_type
         self.chains = list(chains)
+        self.class_name = class_name
 
 
 class FakeChain:
@@ -187,7 +190,7 @@ class ReplaceProducerPalTest(unittest.TestCase):
         # Nothing changed, so no undo step is closed.
         self.assertEqual(browser.events, [])
 
-    def test_a_renamed_device_is_not_found_and_the_error_says_to_rename_it(self):
+    def test_without_a_path_a_renamed_device_is_not_found_and_the_error_says_to_rename_it(self):
         error = refused([FakeTrack("0-MIDI", [FakeDevice("Producer_Pal 2.5.0")])])
 
         self.assertEqual(error.status, 409)

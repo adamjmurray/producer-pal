@@ -249,7 +249,8 @@ The `producer-pal` skill is the connection. Five more skills come with it:
   drones and textures. The agent writes the DSP for what you asked for; a shared
   library handles WAV encoding so custom algorithms are cheap to try.
 - **`ableton-export-audio`**: get audio back out of Live. Bounce the mix, a
-  single track, or one Session clip to a file. macOS only, no API key needed.
+  single track, or one Session clip to a file. macOS and Windows, no API key
+  needed.
 - **`ableton-analyze-audio`**: listen to any audio file with Google's Gemini API
   for feedback on timbre, mix, and arrangement: any platform, no Ableton
   involved, needs a `GEMINI_API_KEY`. It uses the export skill to get the file
@@ -264,7 +265,8 @@ The `producer-pal` skill is the connection. Five more skills come with it:
   wait until it has loaded, answering the dialogs in the way. It never throws
   away unsaved changes or crash-recovered work unless you agree. It can also add
   Producer Pal to that Set, or to the one open now, through the Producer Pal
-  [remote script](/guide/remote-script). macOS only; opening needs no device.
+  [remote script](/guide/remote-script). macOS and Windows; opening needs no
+  device.
 
 <a href="/downloads/producer-pal-all-skills.zip" download>producer-pal-all-skills.zip</a>
 has all six. Unzip it the same way:
@@ -277,13 +279,12 @@ unzip -o /tmp/ppal-skills.zip -d ~/.claude/skills/
 Same global-vs-project choice as above: unzip into a project's own skills folder
 (`.claude/skills/`) to scope them all to that project.
 
-::: warning Two skills need macOS
+::: tip Platforms
 
-`ableton-export-audio` and `ableton-open-live-set` drive Live's dialogs with
-AppleScript: export because Live has no render API, open because opening a Set
-means answering Live's save and crash-recovery prompts. Everything else in the
-bundle (audio generation, Gemini analysis, reading `.als` files) runs anywhere
-Node does.
+`ableton-export-audio` and `ableton-open-live-set` drive Live's own UI, because
+Live has no API for rendering or opening Sets. They run on macOS and Windows.
+Everything else in the bundle (audio generation, Gemini analysis, reading `.als`
+files) runs anywhere Node does.
 
 :::
 

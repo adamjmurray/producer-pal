@@ -66,9 +66,9 @@ a draggable Session clip); only the final drop is manual.
 
 - **[`ableton-export-audio`](ableton-export-audio/)** — get audio _out_ of Live:
   the Main mix, a single track, or one Session clip to an MP3 (a render always
-  spans the whole arrangement). **macOS only** — Ableton exposes no Live API for
-  rendering, so this drives the Export dialog with AppleScript and polls for the
-  file. No API key needed.
+  spans the whole arrangement). **macOS and Windows** — Ableton exposes no Live
+  API for rendering, so this drives the Export dialog (AppleScript on macOS, UI
+  Automation on Windows) and polls for the file. No API key needed.
 - **[`ableton-analyze-audio`](ableton-analyze-audio/)** — listen to any audio
   file with Google's Gemini API for feedback on timbre, mix, and arrangement.
   Needs `GEMINI_KEY` (or `GEMINI_API_KEY`); works on files from anywhere, no
@@ -90,8 +90,8 @@ a draggable Session clip); only the final drop is manual.
   Live, or create a new Set, and wait until it has loaded, answering the dialogs
   in the way. It never throws away unsaved changes or crash-recovered work
   unless the user agrees. Can also add Producer Pal to that Set, or to the one
-  open now, through the Producer Pal remote script. **macOS only**; opening
-  doesn't need the device.
+  open now, through the Producer Pal remote script. **macOS and Windows**;
+  opening doesn't need the device.
 
 ## Shared conventions
 

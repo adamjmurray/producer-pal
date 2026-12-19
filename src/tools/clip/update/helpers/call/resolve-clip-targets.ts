@@ -7,7 +7,6 @@
 // N entries back, in the order named: a target that names no clip keeps its
 // slot as a skip, and the rest carry what their write needs.
 
-import { errorMessage } from "#src/shared/error-message.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { clipIdAtPath } from "#src/tools/clip/helpers/clip-path-lookup.ts";
 import { type LaneView } from "#src/tools/shared/arrangement/helpers/arrangement-lane-view.ts";
@@ -24,8 +23,6 @@ import {
   RETURN_SLOT_ONLY_TAKES_ENVELOPE_CLIPS,
 } from "#src/tools/shared/clip/slot-contents/return-track-clips.ts";
 import { recreateBlocker } from "#src/tools/shared/clip/recreate-clip.ts";
-import { validateIdType } from "#src/tools/shared/validation/id-validation.ts";
-import { resolvePathEntry } from "#src/tools/shared/validation/helpers/id-per-path-lookup.ts";
 import {
   type ClipPath,
   arrangementPositionPath,
@@ -33,6 +30,7 @@ import {
   slotPath,
 } from "#src/tools/shared/validation/helpers/object-paths.ts";
 import {
+  findTargetObject,
   type NamedTarget,
   sentParam,
 } from "#src/tools/shared/validation/lists/named-targets.ts";
@@ -136,38 +134,19 @@ function findClip(
   target: NamedTarget,
   lanes: LaneView | undefined,
 ): { clip: LiveAPI } | { skip: string; atStart?: string | null } {
-  let id = target.value;
-
   if (target.param === "path") {
     // A path that doesn't parse is a mistake in the call, so it refuses the
     // call; one that parses but names no clip skips only its own target.
     parseObjectPath(target.value, sentParam(target));
-
-    const lookup = resolvePathEntry(target.value, (entry) =>
-      clipIdAtPath(entry, sentParam(target), lanes),
-    );
-
-    if (lookup.id == null) {
-      return { skip: lookup.reason, atStart: lookup.empty ? null : undefined };
-    }
-
-    id = lookup.id;
   }
 
-  try {
-    return {
-      clip: validateIdType(
-        id,
-        "clip",
-        target.param === "id" ? sentParam(target) : undefined,
-      ),
-    };
-  } catch (error) {
-    return {
-      skip: errorMessage(error),
-      atStart: target.param === "path" ? id : undefined,
-    };
-  }
+  const found = findTargetObject(target, "clip", (entry) =>
+    clipIdAtPath(entry, sentParam(target), lanes),
+  );
+
+  return "skip" in found
+    ? { skip: found.skip, atStart: found.atStart }
+    : { clip: found.object };
 }
 
 /**

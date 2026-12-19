@@ -21,7 +21,7 @@ what you use. Producer Pal's Built-in Chat UI works with two:
 - **Gemini 4 Neon** - fast and capable
 - **Claude Opus 5.5** - strong reasoning
 - **GPT-6.2 Sol** - solid all-rounder
-- **Mistral Large** - competitive performance and pricing
+- **Mistral 5 Flash** - strong for its low price
 
 ## Other OpenAI-Compatible Providers
 

@@ -4,6 +4,10 @@
 // SPDX-License-Identifier: MIT
 
 import { useCallback } from "preact/hooks";
+import {
+  type BulkDeletes,
+  useSweepHandlers,
+} from "#webui/hooks/chat/helpers/conversations/use-bulk-deletes";
 import { type UndoDeleteReturn } from "#webui/hooks/chat/helpers/notifications/use-undo-delete";
 import {
   type SweepScope,
@@ -22,11 +26,6 @@ export interface VoiceBulkDeleteParams {
   undoDelete: UndoDeleteReturn;
 }
 
-export interface VoiceBulkDeletes {
-  deleteAllConversations: () => Promise<void>;
-  deleteUnbookmarkedConversations: () => Promise<void>;
-}
-
 /**
  * Voice's delete-everything and delete-unbookmarked sweeps. The sweep is shared
  * with chat; what voice adds is stopping the live session when the wipe takes
@@ -36,7 +35,7 @@ export interface VoiceBulkDeletes {
  */
 export function useVoiceBulkDeletes(
   params: VoiceBulkDeleteParams,
-): VoiceBulkDeletes {
+): BulkDeletes {
   const {
     store,
     refreshList,
@@ -64,11 +63,5 @@ export function useVoiceBulkDeletes(
     [store, refreshList, startNewConversation, onLiveRecordDeleted, undoDelete],
   );
 
-  const deleteAllConversations = useCallback(() => sweep("all"), [sweep]);
-  const deleteUnbookmarkedConversations = useCallback(
-    () => sweep("unbookmarked"),
-    [sweep],
-  );
-
-  return { deleteAllConversations, deleteUnbookmarkedConversations };
+  return useSweepHandlers(sweep);
 }

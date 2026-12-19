@@ -26,6 +26,11 @@ const HEADERS = [...STARK_LINE_TYPES, ...Object.values(MIDI_TO_DRUM_NAME)];
 
 const FIX_MAX_LENGTH = 32;
 
+// A note with an absolute octave and suffixes (`C4'`, `Eb3/8,`). Tested for
+// marks after matching, since they may sit anywhere among the suffixes.
+const NOTE_WITH_OCTAVE =
+  /(?<![\w#♯♭',])(?<letter>[A-Ga-g])(?<accidental>[#b♯♭]?)(?<octave>-?\d+)(?<suffixes>(?:[',!?]|\/(?:16|8|4|2|1)[.t]?)*)(?<glued>[#b♯♭])?/gu;
+
 // A section header: a word, an optional /N default, then ":".
 const SECTION_HEADER = /(?:^|\s)([^\s:/]+)[ \t]*(?:\/[^\s:]*)?[ \t]*:/g;
 
@@ -51,6 +56,7 @@ interface FailedLine {
 // Runs only after a parse has already failed, so a hint can never change what
 // parses. Each check returns a short fix, or null when it isn't sure.
 const CHECKS: Array<(failed: FailedLine) => string | null> = [
+  octaveAndMarks,
   gluedAccidental,
   unclosedChord,
   badDuration,
@@ -122,6 +128,41 @@ function literalsOf(expected: ExpectedItem[]): Set<string> {
   }
 
   return literals;
+}
+
+/**
+ * @param failed - The failing line
+ * @returns Hint for a note with both an absolute octave and octave marks
+ *   (`C4'`), in a melody or bass line or a bracket voicing
+ */
+function octaveAndMarks(failed: FailedLine): string | null {
+  const { line, before } = failed;
+  const column = before.length;
+
+  for (const match of line.matchAll(NOTE_WITH_OCTAVE)) {
+    const end = match.index + match[0].length;
+    const { letter, accidental, octave, suffixes, glued } =
+      match.groups as Record<string, string>;
+    const marks = (suffixes as string).replaceAll(/[^',]/g, "");
+    const lineType = lastHeader(line.slice(0, match.index));
+    // On a chords line a bare token is a symbol, whose digits are a quality.
+    const isNote =
+      ["melody", "bass"].includes(lineType) ||
+      (lineType === "chords" &&
+        isUnclosed(line.slice(0, match.index), "[", "]"));
+
+    if (match.index < column && column <= end && marks !== "" && isNote) {
+      // A glued accidental is the letter's (`E3'b` = Eb), unless it has one:
+      // then a `b` is the next note (`Eb3''b`).
+      const own = accidental === "" ? (glued ?? "") : "";
+      const pitch = `${letter}${accidental}${own}`;
+      const token = `${letter}${accidental}${octave}${suffixes}${own}`;
+
+      return `"${token}": use an octave number or octave marks, not both — write ${pitch}${octave} or ${pitch}${marks}.`;
+    }
+  }
+
+  return null;
 }
 
 /**

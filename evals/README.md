@@ -90,34 +90,35 @@ scripts/eval [options]
 
 ### Options
 
-| Flag                         | Description                                                  |
-| ---------------------------- | ------------------------------------------------------------ |
-| `-m, --model <model>`        | Model to test (required, repeatable)                         |
-| `-t, --test <id>`            | Run specific scenario by ID (repeatable)                     |
-| `--tag <name>`               | Run scenarios by tag (repeatable, comma-separated)           |
-| `-a, --all`                  | Run all scenarios                                            |
-| `--small-model`              | Enable small-model mode (basic skills + schemas)             |
-| `--json`                     | JSON tool-result output (default: compact)                   |
-| `--tools <list>`             | Tool subset, comma-separated (default: all)                  |
-| `--live-api`                 | Enable the Direct Live API tool (`ppal-live-api`)            |
-| `--thinking <spec>`          | Thinking level, for all models or `model=level`              |
-| `-o, --output-tokens <n>`    | Max output tokens per call (default 8192; 32768 for `local`) |
-| `-j, --judge <model>`        | Judge model (default: `codex-code/luna`)                     |
-| `--judge-thinking <lvl>`     | Thinking level for the judge (default: none sent)            |
-| `--decider <provider/model>` | A decider judges first; `-j` decides what it escalates       |
-| `-s, --skip-setup`           | Skip Live Set setup (reuse existing connection)              |
-| `--skip-judge`               | Skip the LLM-as-judge step (checks only)                     |
-| `--skip-reflection`          | Skip the self-reflection turn after a failure                |
-| `--no-seed-connect`          | Let the model run the opening connect turn                   |
-| `-q, --quiet`                | Suppress detailed AI and judge responses                     |
-| `-r, --repeat <N>`           | Run every scenario N times, one round at a time              |
-| `--resume <runId>`           | Finish a stopped run (takes only `-r`, `-q`, `-u`)           |
-| `-u, --usage`                | Show token usage per turn                                    |
-| `--no-save`                  | Skip writing JSON result files to disk                       |
-| `-b, --base-url <url>`       | Base URL for the `local` provider                            |
-| `--context <tokens>`         | Context size for `local` models (Ollama only)                |
-| `-l, --list`                 | List available scenarios                                     |
-| `--list-tags`                | List scenario tags with their counts                         |
+| Flag                         | Description                                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `-m, --model <model>`        | Model to test (required, repeatable)                                                                    |
+| `-t, --test <id>`            | Run specific scenario by ID (repeatable)                                                                |
+| `--tag <name>`               | Run scenarios by tag (repeatable, comma-separated)                                                      |
+| `-a, --all`                  | Run all scenarios                                                                                       |
+| `--small-model`              | Enable small-model mode (basic skills + schemas)                                                        |
+| `--json`                     | JSON tool-result output (default: compact)                                                              |
+| `--tools <list>`             | Tool subset, comma-separated (default: all)                                                             |
+| `--live-api`                 | Enable the Direct Live API tool (`ppal-live-api`)                                                       |
+| `--thinking <spec>`          | Thinking level, for all models or `model=level`                                                         |
+| `-o, --output-tokens <n>`    | Max output tokens per call (default: the model's own; 8192 on OpenRouter and Vercel, 131072 on `local`) |
+| `-j, --judge <model>`        | Judge model (default: `codex-code/luna`)                                                                |
+| `--judge-thinking <lvl>`     | Thinking level for the judge (default: none sent)                                                       |
+| `--decider <provider/model>` | A decider judges first; `-j` decides what it escalates                                                  |
+| `-s, --skip-setup`           | Skip Live Set setup (reuse existing connection)                                                         |
+| `--skip-judge`               | Skip the LLM-as-judge step (checks only)                                                                |
+| `--skip-reflection`          | Skip the self-reflection turn after a failure                                                           |
+| `--no-seed-connect`          | Let the model run the opening connect turn                                                              |
+| `-q, --quiet`                | Suppress detailed AI and judge responses                                                                |
+| `-r, --repeat <N>`           | Run every scenario N times, one round at a time                                                         |
+| `--resume <runId>`           | Finish a stopped run (takes only `-r`, `-q`, `-u`)                                                      |
+| `-u, --usage`                | Show token usage per turn                                                                               |
+| `--no-save`                  | Skip writing JSON result files to disk                                                                  |
+| `--save-passing`             | Also save passing trials' conversations, for `scripts/chat --resume`                                    |
+| `-b, --base-url <url>`       | Base URL for the `local` provider                                                                       |
+| `--context <tokens>`         | Context size for `local` models (Ollama or LM Studio)                                                   |
+| `-l, --list`                 | List available scenarios                                                                                |
+| `--list-tags`                | List scenario tags with their counts                                                                    |
 
 ### Model format
 
@@ -137,6 +138,8 @@ be inferred from the prefix:
 | `claude-code/opus`            | claude-code |
 | `claude-code/haiku`           | claude-code |
 | `claude-code/fable`           | claude-code |
+| `antigravity/gemini-helium`   | antigravity |
+| `vibe/mistral-5-flash`        | vibe        |
 | `openrouter/some-model`       | openrouter  |
 | `vercel/openai/gpt-6-luna`    | vercel      |
 | `local/model-name`            | local       |
@@ -157,9 +160,11 @@ own default. `--thinking` sets it for the model's eval turns (never the judge):
 
 Levels are the chat CLI's: `off`, `low`, `medium`, `high`, `ultra` (a plain
 number is a token budget, Gemini only). A level the model's provider can't take
-is refused before the run starts: `off` for `claude-code` and `codex-code`, and
-any level but `off` for `local`. `claude-code` passes `--effort` and
-`codex-code` passes `-c model_reasoning_effort`; `ultra` becomes `max` on both.
+is refused before the run starts: `off` for the agent CLIs (`claude-code`,
+`codex-code`, `antigravity`), and any level but `off` for `local`. `vibe` takes
+every level and leaves refusing to the CLI, since the levels differ per model.
+`claude-code` and `antigravity` pass `--effort` and `codex-code` passes
+`-c model_reasoning_effort`; `ultra` becomes `max`, or `xhigh` on `antigravity`.
 API providers use the same mapping as the chat CLI. `off` follows the chat UI's
 per-model rules: Gemini 3+ gets its lowest level and 2.5 (non-Pro) a zero
 budget, OpenRouter gets effort `none` (raised to `low` for models that can't
@@ -209,13 +214,19 @@ Local models (Ollama, LM Studio, etc.) need special handling:
 2. **Enable small-model mode** (`--small-model`) for the basic skills tier and
    simplified tool descriptions
 3. **Use a 64K+ context window.** Tools plus Skills take ~12–14K tokens per
-   request, so a 32K context overflows mid-scenario. On Ollama, `--context N`
-   does it for you (Ollama ignores a context size sent over its
-   OpenAI-compatible API): it makes a copy named `<model>-ctx<N>` (with a tag:
-   `<model>-ctx<N>:<tag>`) and runs against it. A size above the model's maximum
-   is refused. The copy stays in `ollama list`. Results, report filenames and
-   `--thinking` keys use the copy's name, so runs at different contexts count as
-   different models.
+   request, so a 32K context overflows mid-scenario. `--context N` sets it for
+   you on Ollama and LM Studio (it finds out which one answers at the base URL).
+   A size above the model's maximum is refused.
+   - **Ollama** ignores a context size sent over its OpenAI-compatible API, so
+     it makes a copy named `<model>-ctx<N>` (with a tag: `<model>-ctx<N>:<tag>`)
+     and runs against it. The copy stays in `ollama list`. It never downloads:
+     the model must already be installed.
+   - **LM Studio** loads the model at that size and runs against that instance.
+     If the model is loaded at another size, it is unloaded and reloaded (one
+     line says so). Passing `--context` is the consent.
+
+   Results, report filenames and `--thinking` keys use the copy's or instance's
+   name, so runs at different contexts count as different models.
 
 ```bash
 # Test a local model
@@ -224,7 +235,7 @@ scripts/eval -m local/glm-4.7-flash -t connect-to-ableton --small-model
 # Test a different local model
 scripts/eval -m local/qwen3.8 -t duplicate --small-model
 
-# Ollama: run with a 64K context
+# Ollama or LM Studio: run with a 64K context
 scripts/eval -m local/qwen3.8 -t duplicate --small-model --context 65536
 ```
 
@@ -239,11 +250,13 @@ scripts/eval -m local/qwen/qwen3.8-27b -t connect-to-ableton \
 
 ### Testing subscription CLIs
 
-`claude-code` and `codex-code` are not API providers — they drive an installed
-coding-agent CLI as a subprocess (`claude -p --output-format stream-json`,
-`codex exec --json`), so a run bills the logged-in subscription instead of a
-metered API key. The CLI owns the conversation and the MCP connection; each turn
-is a fresh process that resumes the previous turn's session id.
+`claude-code`, `codex-code`, `antigravity` and `vibe` are not API providers —
+they drive an installed coding-agent CLI as a subprocess
+(`claude -p --output-format stream-json`, `codex exec --json`,
+`agy --output-format stream-json`, `vibe -p --output streaming`), so a run bills
+the logged-in subscription instead of a metered API key. The CLI owns the
+conversation and the MCP connection; each turn is a fresh process that resumes
+the previous turn's session id.
 
 ```bash
 # Requires `claude` on PATH and a logged-in subscription (`claude auth login`)
@@ -251,18 +264,45 @@ scripts/eval -m claude-code/sonnet -t connect-to-ableton
 
 # Requires `codex` on PATH and `codex login`
 scripts/eval -m codex-code/luna -t connect-to-ableton
+
+# Requires `agy` on PATH and `agy login`
+scripts/eval -m antigravity/gemini-helium -t connect-to-ableton
+
+# Requires `vibe` on PATH and signed in (`vibe --setup`)
+scripts/eval -m vibe/mistral-5-flash -t connect-to-ableton
 ```
 
-Both transports strip the vendor's API-key environment variables before
+Every transport strips the vendor's API-key environment variables before
 spawning, so an exported `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` cannot silently
-turn a subscription run into a billed one. Both also run the CLI stripped down
+turn a subscription run into a billed one. Each also runs the CLI stripped down
 to Producer Pal: built-in tools off, settings and plugins off, other MCP servers
 ignored, and the eval's system instructions REPLACING the CLI's own agent prompt
-(which is also what keeps the user's memory files out of the run).
+(which also keeps the CLI's own memory files out of the run).
 
 On Codex the plugin part takes its own flag, `--disable apps`.
 `--ignore-user-config` does not reach the installed apps, and they come back as
 MCP tools — a second Producer Pal among them, competing with the eval's server.
+
+Codex also turns on tools per model from its model catalog: asking the user,
+sleeping, and sub-agents. No flag turns them off, and in an eval nobody answers
+the ask, so a model that sleeps waiting for an answer runs the turn into its
+timeout. Each session copies the catalog (`codex debug models`) with those tools
+off and loads the copy with `model_catalog_json`.
+
+Antigravity has no flags for any of this, so each session writes a custom agent
+file: its body is the system prompt, and it lists the tools and the one MCP
+server. Antigravity calls every MCP tool through its own `call_mcp_tool`, and
+saves a big tool result (`ppal-connect`) to a file the model then reads in
+pieces. So the model keeps one built-in tool, for reading that file, and the
+transport reads the same file to record the full result. Conversations are saved
+under `~/.gemini`; no flag turns that off.
+
+Vibe takes its MCP server from a `.vibe/config.toml` each session writes in its
+working directory. Its built-in tools stay listed to the model but are denied,
+so a model that tries one loses a step. Vibe renames tools (`ppal_read_scene`)
+and makes the model look a tool up before calling it; the transport maps the
+names back and doesn't count the lookups as steps. A session keeps the model and
+thinking level it started with.
 
 **A big tool result fails the run on `claude-code`.** Past a size limit the
 claude CLI saves a tool result to a file and hands the model a 2KB preview
@@ -338,6 +378,12 @@ server-side state applied before each scenario:
 | `--json`         | JSON tool-result output (default is compact, the product default) |
 | `--tools <list>` | Restrict to a tool subset (short or full names)                   |
 | `--live-api`     | Add the opt-in Direct Live API tool on top of the toolset         |
+
+Each scenario also gets its own empty scratch folder for memory, global context
+and skills (POST `/config` `scratchConfig`), so a model never reads or writes
+the user's own `~/.producer-pal`. The server goes back to the real folder after
+the scenario, or on Ctrl-C. It only works with a server on this machine, so a
+run against another machine's server refuses to start a scenario.
 
 Tests declare what they need via `requires` (e.g. the transforms DSL, bracket
 notation, a specific tool, a small-model-excluded param, a minimum Live major
@@ -443,11 +489,11 @@ Note that a `{ type: "tool_called", tool: "ppal-connect", turn: 0 }` assertion
 passes trivially in a seeded scenario. `connect-to-ableton` is where "does the
 model reach for `ppal-connect`" is actually graded.
 
-The agent-CLI providers (`claude-code`, `codex-code`) are never seeded: the CLI
-resumes a session by id and owns its own history, so there is nothing to write
-into and they fall back to a real connect turn. Worth remembering when comparing
-one of those runs against any other provider — only one of them paid for that
-turn.
+The agent-CLI providers (`claude-code`, `codex-code`, `antigravity`, `vibe`) are
+never seeded: the CLI resumes a session by id and owns its own history, so there
+is nothing to write into and they fall back to a real connect turn. Worth
+remembering when comparing one of those runs against any other provider — only
+one of them paid for that turn.
 
 On the `anthropic` provider, and on OpenRouter for Claude and Gemini models,
 requests are prompt-cached: tools + system, the conversation tail, and the
@@ -735,9 +781,9 @@ Interactive chat for manual testing and debugging.
 scripts/chat [options] [text...]
 ```
 
-Every provider is supported. `claude-code` and `codex-code` run through an
-agent-CLI transport (a spawned `claude` / `codex` subprocess) instead of the AI
-SDK, so `-t/--thinking`, `-r/--randomness`, `-o/--output-tokens` and
+Every provider is supported. `claude-code`, `codex-code`, `antigravity` and
+`vibe` run through an agent-CLI transport (a spawned CLI subprocess) instead of
+the AI SDK, so `-t/--thinking`, `-r/--randomness`, `-o/--output-tokens` and
 `-b/--base-url` do not reach them — passing one prints a warning and is ignored.
 Without `-i` they use the agent-CLI system prompt, not the built-in one.
 
@@ -755,6 +801,7 @@ Without `-i` they use the agent-CLI system prompt, not the built-in one.
 | `-f, --file <path>`              | File containing messages (one per line)                            |
 | `-u, --usage`                    | Show per-step token usage                                          |
 | `-b, --base-url <url>`           | Base URL for local provider                                        |
+| `--resume <file>`                | Continue an eval trial's saved conversation (below)                |
 
 ### Examples
 
@@ -771,10 +818,41 @@ scripts/chat -m local/glm-4.7-flash -1 "connect to Ableton"
 # Local model with custom server URL
 scripts/chat -m local/some-model -b http://localhost:1234/v1 -1 "list tracks"
 
-# Subscription CLIs (requires `claude` / `codex` installed and logged in)
+# Subscription CLIs (requires that CLI installed and logged in)
 scripts/chat -m claude-code/sonnet -1 -u "list tracks in the set"
 scripts/chat -m codex-code/luna -1 "list tracks in the set"
+scripts/chat -m antigravity/gemini-helium -1 "list tracks in the set"
+scripts/chat -m vibe/mistral-5-flash -1 "list tracks in the set"
 ```
+
+### Probing a trial
+
+An eval run saves each failed trial's conversation and prints its path, under
+the run's `conversations/` folder. `--save-passing` saves passing trials too, to
+ask a model how it succeeded; it is off by default because a conversation
+carries the whole Skills text. Resume it to ask the model about what it did, as
+the user, for as many turns as you need:
+
+```bash
+scripts/chat --resume evals/results/<run>/conversations/<trial>.json
+scripts/chat --resume <file> -1 "What did you expect 1|1,2,3,4 to produce?"
+```
+
+The trial's model, local server, instructions, thinking and server config
+(notation, tools) are the defaults; a flag overrides them. Each turn is saved
+back into the file, so the next `--resume` picks up from there. The chat runs in
+a scratch config folder, like an eval, and the server is reset to its defaults
+when the chat ends, on an error or Ctrl-C too. The trial's project context is
+not applied: the open Set keeps its own, and so does your Direct Live API
+setting. A scenario's tool overrides (canned tool results) apply as in the
+trial. Live has moved on since the trial, so ask why rather than asking it to
+redo anything.
+
+For the agent CLIs the file holds the CLI's session id and the trial's temp
+folder, not the messages: the CLI keeps the conversation in its own session
+store (`~/.claude/projects/`, `~/.codex/sessions/`,
+`~/.gemini/antigravity-cli/`, `~/.vibe/`). The resume recreates the folder,
+since Claude Code files sessions by folder, and removes it afterwards.
 
 ## Environment variables
 
@@ -788,6 +866,7 @@ Set these in `.env` at the project root:
 | `OPENROUTER_KEY`        | OpenRouter API key                                      |
 | `VERCEL_AI_GATEWAY_KEY` | Vercel AI Gateway API key                               |
 | `LOCAL_API_KEY`         | Local server API key (optional)                         |
+| `UNSLOTH_LOCAL_API_KEY` | Unsloth Studio key; sent only to `localhost:8888`       |
 | `LOCAL_BASE_URL`        | Local server URL (default: `http://localhost:11434/v1`) |
 | `MCP_URL`               | MCP server URL (default: `http://localhost:3350/mcp`)   |
 | `ABLETON_APP`           | Live to open Sets in (default: `Ableton Live 12 Suite`) |
@@ -802,6 +881,11 @@ which executable is spawned (see
 ## Prerequisites
 
 - Ableton Live running with the Producer Pal Max for Live device
+- What Live loads must match this checkout: a debug build of the device, the
+  plain remote script (not the `--probe` dev copy), and current companion
+  devices. A run checks this first and stops with the fix, the same check as the
+  [MCP e2e suite](../e2e/mcp/README.md#install-check). Set
+  `EVAL_INSTALL_CHECK=false` to run against a different build on purpose.
 - The MCP server must be responsive (eval auto-opens Live Sets and waits for the
   server)
 - **Nothing you care about open in Live.** A run opens Live Sets without saving
@@ -809,7 +893,8 @@ which executable is spawned (see
 - API keys configured for the providers you want to test
 - For local models: Ollama, LM Studio, or another OpenAI-compatible server
   running
-- For `claude-code` / `codex-code`: that CLI installed and logged in
+- For `claude-code` / `codex-code` / `antigravity` / `vibe`: that CLI installed
+  and logged in
 
 ## Adding scenarios
 

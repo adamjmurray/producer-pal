@@ -23,7 +23,10 @@ function fakeLiveSet(sceneCount: number, okCalls = Infinity) {
   });
   const liveSet = {
     call,
-    getChildIds: () => Array.from({ length: sceneCount }, (_, i) => `id ${i}`),
+    getChildIds: (name: string) =>
+      name === "scenes"
+        ? Array.from({ length: sceneCount }, (_, i) => `id ${i}`)
+        : [],
   } as unknown as LiveAPI;
 
   return { liveSet, call };
@@ -49,6 +52,19 @@ describe("padScenes", () => {
     expect(() => padScenes(liveSet, 4, 3)).toThrow(
       "Live refused; created s3-s4 to reach it",
     );
+  });
+
+  it("keeps Live's error as the cause of the one it throws", () => {
+    const { liveSet } = fakeLiveSet(3, 1);
+    let thrown: unknown;
+
+    try {
+      padScenes(liveSet, 2, 3);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect((thrown as Error).cause).toStrictEqual(new Error("Live refused"));
   });
 });
 

@@ -79,6 +79,21 @@ describe("ppal-update-device param writes a model plausibly sends", () => {
         { id: expect.any(String), name: "Ratio", value: "inf : 1" },
       ]);
     });
+
+    it("accepts the prefix with a plus", async () => {
+      const deviceId = await createTestDevice(ctx.client!, "Compressor", "t2");
+      const { data, warnings } = await writeParam(
+        ctx.client!,
+        deviceId,
+        "Ratio",
+        "+inf",
+      );
+
+      expect(warnings).toStrictEqual([]);
+      expect(data.params).toStrictEqual([
+        { id: expect.any(String), name: "Ratio", value: "inf : 1" },
+      ]);
+    });
   });
 
   describe("a quantized param whose labels are numbers", () => {

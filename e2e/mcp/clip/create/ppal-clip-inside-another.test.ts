@@ -30,6 +30,7 @@ import {
 } from "../../mcp-test-helpers.ts";
 import {
   createArrangementClip,
+  createClipAndSettle,
   moveOffTakeLane,
   readClipFully,
 } from "../helpers/clip-io-test-helpers.ts";
@@ -151,7 +152,7 @@ describe("a clip placed strictly inside another", () => {
   it("create-clip: MIDI splits the clip in the way", async () => {
     await createHost();
 
-    const entry = await createClip({
+    const entry = await createClipAndSettle(ctx.client!, {
       path: `t${T}[2|1]`,
       notes: "G3 1|1",
       length: "1bar",
@@ -170,7 +171,7 @@ describe("a clip placed strictly inside another", () => {
   });
 
   it("create-clip: audio splits the clip in the way", async () => {
-    const entry = await createClip({
+    const entry = await createClipAndSettle(ctx.client!, {
       path: `t${KICK_TRACK}[18|1]`,
       sampleFile: SAMPLE_FILE,
     });
@@ -254,7 +255,7 @@ describe("a clip placed strictly inside another", () => {
  * A 4-bar clip at bar 1 of t8's main lane, one note per bar.
  */
 async function createHost(): Promise<void> {
-  await createClip({
+  await createClipAndSettle(ctx.client!, {
     path: `t${T}[1|1]`,
     notes: "C3 1|1 D3 2|1 E3 3|1 F3 4|1",
     length: "4bar",
@@ -266,29 +267,11 @@ async function createHost(): Promise<void> {
  * @returns The clip
  */
 async function takeLaneSource(): Promise<CreateClipResult> {
-  return createClip({
+  return createClipAndSettle(ctx.client!, {
     path: `t${T}/l0[9|1]`,
     notes: "G3 1|1",
     length: "1bar",
   });
-}
-
-/**
- * Create a clip, tolerating the hint a take lane always warns with.
- * @param args - The ppal-create-clip arguments
- * @returns The entry
- */
-async function createClip(
-  args: Record<string, unknown>,
-): Promise<CreateClipResult> {
-  const result = await ctx.client!.callTool({
-    name: "ppal-create-clip",
-    arguments: args,
-  });
-
-  await sleep(100);
-
-  return parseToolResultWithWarnings<CreateClipResult>(result).data;
 }
 
 /**

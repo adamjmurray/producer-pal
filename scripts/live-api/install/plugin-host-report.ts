@@ -7,10 +7,10 @@ import { pluginHostPartsOf } from "#src/portal/setup/plugin-host/plugin-host-par
 import { type PluginHostResult } from "#src/portal/setup/plugin-host/plugin-host-install.ts";
 
 /**
- * Say what a wrapper install did, for printing.
+ * Say what a companion device install did, for printing.
  *
  * @param results - What `installPluginHostWrappers` returned
- * @returns Lines to print, and whether every wrapper ended up installed
+ * @returns Lines to print, and whether every device ended up installed
  */
 export function describePluginHostInstall(results: PluginHostResult[]): {
   lines: string[];
@@ -25,7 +25,7 @@ export function describePluginHostInstall(results: PluginHostResult[]): {
 
   if (parts.some((part) => part.ok == null && part.status === "updated")) {
     lines.push(
-      "A Set that's already open keeps the old wrapper until it's reopened.",
+      "A Set that's already open keeps the old device until it's reopened.",
     );
   }
 

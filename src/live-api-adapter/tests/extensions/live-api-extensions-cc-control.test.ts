@@ -30,6 +30,19 @@ describe("LiveAPI extensions - CC Control", () => {
     expect(device.getProperty("class_name")).toBe("CcControlDevice");
   });
 
+  it("trusts what Live does answer over what it knows", () => {
+    // From Live 12.4.15 a CC Control answers these itself.
+    const cc = registerCcControl();
+
+    cc.get.mockImplementation((name: string) =>
+      name === "class_display_name" ? ["Real Name"] : undefined,
+    );
+
+    expect(LiveAPI.from("id cc-1").getProperty("class_display_name")).toBe(
+      "Real Name",
+    );
+  });
+
   it("leaves what it can't know unread: name and on/off", () => {
     registerCcControl();
     const device = LiveAPI.from("id cc-1");
@@ -49,6 +62,19 @@ describe("LiveAPI extensions - CC Control", () => {
     expect(
       device.getChildren("parameters").map((param) => param.getName()),
     ).toStrictEqual(["Device On", "Mod Wheel"]);
+  });
+
+  it("trusts the list when Live gives one, instead of counting", () => {
+    // From Live 12.4.15 a CC Control lists its parameters like any device.
+    const cc = registerCcControl({ paramNames: ["Device On", "Mod Wheel"] });
+
+    cc.get.mockImplementation((name: string) =>
+      name === "parameters" ? ["id", 901] : undefined,
+    );
+
+    expect(LiveAPI.from("id cc-1").getChildIds("parameters")).toStrictEqual([
+      "id 901",
+    ]);
   });
 
   it("skips a counted parameter that turns out not to exist", () => {

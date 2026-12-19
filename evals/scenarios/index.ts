@@ -13,9 +13,9 @@ import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import "#evals/shared/install-fetch-dispatcher.ts";
 import { collapseStdoutNewlines } from "#evals/chat/shared/collapse-stdout-newlines.ts";
-import { applyContextOrExit } from "#evals/shared/ollama/apply-context-to-models.ts";
+import { applyContextOrExit } from "#evals/shared/local-context/apply-context-to-models.ts";
 import { listModels } from "#evals/shared/list-models.ts";
-import { parseContextTokens } from "#evals/shared/ollama/parse-context-tokens.ts";
+import { parseContextTokens } from "#evals/shared/local-context/parse-context-tokens.ts";
 import {
   LIST_MODELS_HINT,
   type ModelSpec,
@@ -51,6 +51,7 @@ import {
 import { parseTagArgs } from "./load-scenarios/scenario-tags.ts";
 import { buildRunEnv, envLabel, type RunEnv } from "./run-env/run-env.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
+import { installMismatch } from "../../scripts/live-api/install-check/install-check.ts";
 
 collapseStdoutNewlines();
 
@@ -97,8 +98,10 @@ interface CliOptions {
   outputTokens?: number;
   /** Whether to write JSON result files to disk (--no-save sets false). */
   save?: boolean;
+  /** Save passing trials' conversations too, not just failed ones. */
+  savePassing?: boolean;
   baseUrl?: string;
-  /** Context size in tokens for `local/...` models (Ollama only). */
+  /** Context size in tokens for `local/...` models (Ollama or LM Studio). */
   context?: number;
 }
 
@@ -180,7 +183,7 @@ program
   )
   .option(
     "-o, --output-tokens <number>",
-    "Max output tokens per model call, reasoning included (AI SDK providers; default 8192, 32768 for local)",
+    "Max output tokens per model call, reasoning included (AI SDK providers; default the model's own, 8192 on OpenRouter and Vercel, 131072 for local)",
     parseOutputTokens,
   )
   .option(
@@ -228,6 +231,10 @@ program
   .option("-q, --quiet", "Suppress detailed AI and judge responses")
   .option("-u, --usage", "Show per-step token usage")
   .option("--no-save", "Skip writing JSON result files to disk")
+  .option(
+    "--save-passing",
+    "Also save passing trials' conversations, for scripts/chat --resume",
+  )
   .option("-a, --all", "Run all scenarios")
   .option(
     "--canary",
@@ -239,7 +246,7 @@ program
   )
   .option(
     "--context <tokens>",
-    "Context size for local/... models (Ollama only): runs them as a <model>-ctx<tokens> copy created with that num_ctx",
+    "Context size for local/... models (Ollama or LM Studio): Ollama runs <model>-ctx<tokens> copies with that num_ctx; LM Studio reloads a model at that size if it is loaded at another",
     parseContextTokens,
   )
   .action(async (given: CliOptions) => {
@@ -334,6 +341,14 @@ async function runEvaluation(
     runEnv = buildRunEnv(options);
   } catch (error) {
     program.error(errorMessage(error));
+
+    return;
+  }
+
+  const mismatch = await installMismatch("EVAL_INSTALL_CHECK");
+
+  if (mismatch != null) {
+    program.error(mismatch);
 
     return;
   }

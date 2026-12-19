@@ -32,6 +32,14 @@ export interface ReadTrackArgs {
   /** The Live Set's return tracks, when the caller already read them */
   returnTracks?: ReturnTrackInfo[];
   include?: string[];
+  /** include audio: bars to read */
+  audioRange?: string;
+  /** include audio: a second bar range to compare */
+  audioCompare?: string;
+  /** include audio: path of a reference track */
+  audioReference?: string;
+  /** include audio: the reference's bars */
+  audioReferenceRange?: string;
   /**
    * Session clips on this track, when the caller already knows. A Live Set read
    * counts every clip slot for its scenes anyway, and counting again here

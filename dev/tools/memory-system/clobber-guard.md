@@ -42,8 +42,8 @@ It applies to the TOOL path only. The webui/REST editors write through their own
 routes, so the user may select-all-and-replace their own document freely; this
 guards an LLM discarding content it never meant to touch, not the user's
 editing. Automation that legitimately replaces a whole document through the tool
-(the e2e round-trip, the eval seed/restore) writes `""` first, which is never
-refused, then the new content.
+(the e2e round-trip) writes `""` first, which is never refused, then the new
+content.
 
 ## What the guard does not do: check consent
 

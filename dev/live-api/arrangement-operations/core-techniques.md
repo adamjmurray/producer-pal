@@ -116,7 +116,7 @@ still placed. A failure after the lane changed says so (`already changed:`). The
 scratch copy and its scene are always removed.
 
 Files: `stamp-automation.ts`, `content-segments.ts` (under
-`src/tools/actions/duplicate/helpers/clip/`)
+`src/tools/actions/duplicate/helpers/clip/lane-automation/`)
 
 ## File Content Boundary Detection
 

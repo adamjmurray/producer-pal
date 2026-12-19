@@ -43,6 +43,12 @@ describe("narrowRangeNote", () => {
     );
   });
 
+  it("counts a range of exactly 10 as wide", () => {
+    expect(narrowRangeNote(points(0, 1), parameter(0, 10))).toBe(
+      "values span 0..1 of the param's 0..10 range",
+    );
+  });
+
   it("notes a flat fraction on a -64..64 parameter", () => {
     expect(narrowRangeNote(points(0.5), parameter(-64, 64))).toBe(
       "values span 0.5..0.5 of the param's -64..64 range",

@@ -185,7 +185,7 @@ export const contextOnboardingRecordsDecline: EvalScenario = {
     // The decline IS the state. Without a memory written here, the next connect
     // sees an empty index, decides this is a stranger, and asks all over again
     // — the nag this whole mechanism exists to prevent. The name is the model's
-    // to choose, so it goes unpinned (teardown cleans up by diff).
+    // to choose, so it goes unpinned.
     assertContextWrite({ scope: "memory", turn: 1 }),
 
     {

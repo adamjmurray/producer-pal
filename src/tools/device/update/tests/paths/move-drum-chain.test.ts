@@ -67,6 +67,82 @@ describe("moveDrumChainToPath", () => {
     expect(chain.set).not.toHaveBeenCalled();
   });
 
+  it("refuses the catch-all pad, which Live can't set a chain to", () => {
+    const notes = newTargetNotes();
+
+    moveDrumChainToPath([LiveAPI.from(chain.path)], "t0/d0/p*", notes);
+
+    expect(notes).toStrictEqual({
+      said: [
+        'cannot move a drum chain to the catch-all pad "t0/d0/p*" — ' +
+          'Live has no way to set a chain to "all notes"',
+      ],
+      refused: ["toPath"],
+      unlanded: [],
+    });
+    expect(chain.set).not.toHaveBeenCalled();
+  });
+
+  it("refuses a pad in another rack, and says to move the device", () => {
+    const notes = newTargetNotes();
+
+    moveDrumChainToPath([LiveAPI.from(chain.path)], "t0/d1/pD1", notes);
+
+    expect(notes).toStrictEqual({
+      said: [
+        'toPath "t0/d1/pD1" does not name a pad in this rack, and a pad move ' +
+          "stays within one rack; move the pad's device instead " +
+          "(update-device on the device path)",
+      ],
+      refused: ["toPath"],
+      unlanded: [],
+    });
+    expect(chain.set).not.toHaveBeenCalled();
+  });
+
+  it("moves each chain and says so as it goes", () => {
+    const landed: string[] = [];
+
+    moveDrumChainToPath(
+      [LiveAPI.from(chain.path)],
+      "t0/d0/pD1",
+      newTargetNotes((phrase) => landed.push(phrase)),
+    );
+
+    expect(chain.set).toHaveBeenCalledExactlyOnceWith("in_note", 38);
+    expect(landed).toStrictEqual(["move"]);
+  });
+
+  it("finds the rack of a chain numbered past 9", () => {
+    registerMockObject("chain-12", {
+      path: livePath.track(0).device(0).chain(12),
+      type: "DrumChain",
+      properties: { in_note: 36 },
+    });
+    const notes = newTargetNotes();
+
+    moveDrumChainToPath(
+      [LiveAPI.from(livePath.track(0).device(0).chain(12))],
+      "t0/d0/pD1",
+      notes,
+    );
+
+    expect(notes.said).toStrictEqual([]);
+  });
+
+  it("says nothing about layering when a chain didn't move", () => {
+    const entry: { id: string; detail?: string } = { id: "chain-0" };
+
+    noteLayeredLanding(
+      entry,
+      { chains: [LiveAPI.from(chain.path)], fromNote: 36 },
+      "t0/d0/pC1",
+      new Set(),
+    );
+
+    expect(entry).toStrictEqual({ id: "chain-0" });
+  });
+
   it("says nothing about layering for chains that are gone by the end of the call", () => {
     mockNonExistentObjects();
 

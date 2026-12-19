@@ -41,6 +41,11 @@ describe("findReturnIndex", () => {
     expect(indexOf(names, "A-REVERB")).toBe(0);
   });
 
+  it("matches no return for an empty name, whether it is nameless or starts with a separator", () => {
+    expect(indexOf(["", "B-Delay"], "")).toBe(-1);
+    expect(indexOf([" Reverb", "-Delay"], "")).toBe(-1);
+  });
+
   it("matches nothing for an empty name", () => {
     expect(indexOf(names, "")).toBe(-1);
   });
@@ -114,6 +119,10 @@ describe("findReturnIndex with a path", () => {
 
   it("uses the path's index", () => {
     expect(indexOf(names, "rt1", [], 1)).toBe(1);
+  });
+
+  it("treats the path just past the last return as no match", () => {
+    expect(indexOf(names, "rt2", [], 2)).toBe(-1);
   });
 
   it("treats a path past the last return as no match", () => {

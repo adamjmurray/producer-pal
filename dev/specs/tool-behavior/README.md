@@ -165,11 +165,11 @@ client is measured (`evals/schema-compat`, `unset-optionals`).
   `inactiveWhen` rules, read after the whole call has run. A read with
   `paramSearch` marks the same params as one without: a rule's controller the
   search filtered out is read from the device and left out of the result.
-- **A write that overrides arrangement automation says so.** Writing a parameter
-  that has an arrangement lane makes Live ignore the whole lane until the user
-  presses Re-Enable Automation (`automation_state` becomes 2). The write still
-  goes ahead; the target's entry gets one `detail`,
-  `<field>: arrangement automation overridden — Live ignores it until Re-Enable Automation`
+- **A write that overrides automation says so.** Writing a parameter that has an
+  arrangement lane, or a playing Session clip's envelope, makes Live ignore it
+  until the user presses Re-Enable Automation (`automation_state` becomes 2).
+  The write still goes ahead; the target's entry gets one `detail`,
+  `<field>: automation overridden — Live ignores it until Re-Enable Automation`
   (`tempo`, `gainDb`, `pan`, `mute`). A param or send that has its own entry
   carries the sentence alone, on that entry. One shared helper serves every tool
   (`automation-override.ts`). Live updates `automation_state` a tick late, so it

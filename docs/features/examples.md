@@ -168,8 +168,8 @@ Needs the [remote script](/guide/remote-script). Writing automation needs Live
 
 ## Undo and redo
 
-Needs the [remote script](/guide/remote-script). Each request is one undo step
-in Live:
+Needs the [remote script](/guide/remote-script). Almost every request is one
+undo step in Live ([a few are two](/support/known-issues#undo-redo-behavior)):
 
 > undo that
 

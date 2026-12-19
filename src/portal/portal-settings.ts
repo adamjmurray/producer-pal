@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import {
+  CLIENT_NAME_HEADER,
   DISABLED_TOOLS_HEADER,
   FORMAT_HEADER,
   LIVE_API_HEADER,
@@ -31,6 +32,8 @@ export interface BridgeOptions {
   liveApiEnabled?: boolean;
   /** Tools to withhold from THIS client. */
   disabledTools?: string[];
+  /** The MCP client's name, known once it has initialized. */
+  clientName?: string;
 }
 
 /**
@@ -69,6 +72,15 @@ export function buildRequestHeaders(
 
   if (options.disabledTools?.length) {
     headers[DISABLED_TOOLS_HEADER] = options.disabledTools.join(",");
+  }
+
+  // Header values must be plain ASCII, and the name is the client's to choose.
+  const clientName = options.clientName
+    ?.replaceAll(/[^\w .-]/g, "")
+    .slice(0, 64);
+
+  if (clientName) {
+    headers[CLIENT_NAME_HEADER] = clientName;
   }
 
   return headers;

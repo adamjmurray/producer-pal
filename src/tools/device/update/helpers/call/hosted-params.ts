@@ -24,6 +24,7 @@ import {
   supersededParam,
 } from "#src/tools/shared/device/helpers/param-reading.ts";
 import {
+  NO_NEGATIVE_INFINITY,
   type ParsedLabel,
   parseLabel,
 } from "#src/tools/shared/device/helpers/params/param-label-parsing.ts";
@@ -35,6 +36,8 @@ import {
   parseHostedParamId,
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
 import { type SettledParams } from "./simpler-pitch-bend.ts";
+import { AUTOMATION_OVERRIDDEN } from "#src/tools/shared/arrangement/tracks/automation-override.ts";
+import { slotName } from "#src/tools/shared/device/helpers/params/hosted-automation-slots.ts";
 import { isDeviceClass } from "#src/tools/shared/device/is-device-class.ts";
 import {
   joinDetails,
@@ -67,6 +70,9 @@ interface HostedCall {
   deadline: number | null | undefined;
   /** Told that a write may have changed Live, for a later throw to say so */
   landed: (phrase: string) => void;
+  /** Run right before a request goes out, so work that must land before the
+   * write (a copy a named param has to win over) does */
+  beforeSend?: () => void;
 }
 
 /** What the wrapper answers for one param. */
@@ -78,6 +84,12 @@ type WrapperResult =
       display?: string;
       /** What a bare number was multiplied by to reach Hz or ms (kHz, s) */
       scale?: number;
+      /** "-inf" landed on the lowest number the param shows, not on "-inf" */
+      floor?: boolean;
+      /** A slot's dial with automation moved, so Live ignores the automation */
+      overrode?: true;
+      /** The slots that drive the param whose dial didn't move */
+      unmoved?: number[];
     }
   | {
       ok: false;
@@ -121,6 +133,30 @@ export function writeHostedParams(
   return hosted == null
     ? undefined
     : settle(target, hosted, params, stall, call);
+}
+
+/**
+ * How a wrapper is asked for a value: as text and, when it reads as one, a
+ * number in Hz or ms. A number with no unit is flagged `bare`: the wrapper
+ * reads it in the unit the param shows (3 is 3 kHz on a param reading
+ * "2.50 kHz"), which only it can see.
+ * @param written - The value, as written
+ * @param key - The param's name or id
+ * @returns The value's part of a wrapper entry
+ */
+export function hostedValueRequest(
+  written: string,
+  key: string,
+): { text: string; number?: number; bare?: true } {
+  const text = written.trim();
+  const value = normalizeParamValue(text, undefined, key);
+  const bare = text !== "" && Number.isFinite(Number(text));
+
+  return {
+    text,
+    ...(typeof value === "number" && { number: value }),
+    ...(bare && { bare }),
+  };
 }
 
 /**
@@ -187,6 +223,15 @@ async function settle(
     return refuseAll(settled, sent, refused);
   }
 
+  call.beforeSend?.();
+
+  // The copy may have used up the time, and it has landed either way.
+  const late = outOfTime(call.deadline);
+
+  if (late != null) {
+    return refuseAll(settled, sent, late);
+  }
+
   const reply = await requestPluginHost(
     target.id,
     "write",
@@ -195,7 +240,7 @@ async function settle(
   );
 
   return reply.success
-    ? readReply(target, settled, sent, reply)
+    ? readReply(target, settled, sent, reply, call)
     : refuseUnanswered(settled, sent, reply, stall, call);
 }
 
@@ -210,10 +255,7 @@ function outOfTime(deadline: number | null | undefined): string | null {
 }
 
 /**
- * What the wrapper is asked for one entry: the param, and the value as text and,
- * when it reads as one, a number in Hz or ms. A number with no unit is flagged
- * `bare`: the wrapper reads it in the unit the param shows (3 is 3 kHz on a
- * param reading "2.50 kHz"), which only it can see.
+ * What the wrapper is asked for one entry: the param and the value.
  * @param item - The entry sent
  * @param item.entry - The entry
  * @param item.key - The name or id as the call spelled it
@@ -221,16 +263,11 @@ function outOfTime(deadline: number | null | undefined): string | null {
  * @returns The wrapper's entry
  */
 function wrapperEntry({ entry, key, byId }: SentEntry): object {
-  const text = entry.value.trim();
-  const value = normalizeParamValue(text, undefined, key);
   const index = byId ? parseHostedParamId(key) : null;
-  const bare = text !== "" && Number.isFinite(Number(text));
 
   return {
     ...(index == null ? { name: key } : { index }),
-    text,
-    ...(typeof value === "number" && { number: value }),
-    ...(bare && { bare }),
+    ...hostedValueRequest(entry.value, key),
   };
 }
 
@@ -240,6 +277,7 @@ function wrapperEntry({ entry, key, byId }: SentEntry): object {
  * @param settled - What is settled so far, added to
  * @param sent - The entries sent, in order
  * @param reply - The wrapper's reply
+ * @param call - What to tell of a write that may have landed
  * @returns The settled entries
  */
 function readReply(
@@ -247,11 +285,16 @@ function readReply(
   settled: SettledParams,
   sent: SentEntry[],
   reply: PluginHostResponse,
+  call: HostedCall,
 ): SettledParams {
   const results = (reply.params ?? []) as WrapperResult[];
 
   if (results.length !== sent.length) {
     return refuseAll(settled, sent, WRAPPER_SILENT);
+  }
+
+  if (results.some((result) => "kind" in result && result.kind === "changed")) {
+    call.landed("params");
   }
 
   const state = unsavedPluginState(reply);
@@ -301,8 +344,13 @@ function outcomeFor(
   target: LiveAPI,
   { entry, key, byId }: SentEntry,
   result: WrapperResult,
-  { sent, unsaved }: { sent: SentEntry[]; unsaved: string | undefined },
+  write: {
+    sent: SentEntry[];
+    unsaved: string | undefined;
+  },
 ): ParamOutcome {
+  const { sent, unsaved } = write;
+
   if ("superseded" in result) {
     return supersededParam(
       key,
@@ -312,12 +360,38 @@ function outcomeFor(
   }
 
   if (result.ok) {
-    return landed(entry, result, unsaved);
+    return landed(entry, result, [unsaved, slotDetail(result)]);
   }
 
   const reason = failureReason(target, result);
 
   return byId ? skippedParamById(key, reason) : skippedParam(key, reason);
+}
+
+/**
+ * What a write to a param a slot drives says of the slot's automation: that the
+ * write overrode it, as a native param's does, or that the slot's dial didn't
+ * move, so its automation may take the value back.
+ * @param result - What the wrapper answered for a param that was set
+ * @param result.overrode - Whether a dial with automation moved
+ * @param result.unmoved - The slots whose dial didn't move
+ * @returns The detail, if there is one
+ */
+function slotDetail(result: {
+  overrode?: true;
+  unmoved?: number[];
+}): string | undefined {
+  const { unmoved = [] } = result;
+  const [first] = unmoved;
+
+  return joinDetails([
+    result.overrode ? AUTOMATION_OVERRIDDEN : undefined,
+    first == null
+      ? undefined
+      : unmoved.length === 1
+        ? `${slotName(first)} drives this param, but its dial didn't move: any automation on it may take the value back`
+        : `Slots ${unmoved.map((n) => slotName(n).slice(5)).join(", ")} drive this param, but their dials didn't move: any automation on them may take the value back`,
+  ]);
 }
 
 /**
@@ -339,6 +413,11 @@ function failureReason(
     return `names ${ids.length} params on ${targetLabel(target)} (${ids.join(", ")}), so nothing was written. Send {id, value} to pick one.`;
   }
 
+  // The wrapper threw after moving the param, so it may not be where it was.
+  if (result.kind === "changed") {
+    return `may have changed: ${result.error}; read the device to check`;
+  }
+
   return `not set: ${result.error}`;
 }
 
@@ -352,13 +431,21 @@ function failureReason(
  * @param result.name - The param's name
  * @param result.display - What the plug-in shows for the value
  * @param result.scale - What the wrapper multiplied a bare number by (kHz, s)
- * @param unsaved - What to say when the plug-in's state wasn't saved
+ * @param result.floor - Whether "-inf" landed on the lowest number shown
+ * @param notes - What else to say of it: that the plug-in's state wasn't
+ *   saved, that slot automation may take the value back
  * @returns The outcome
  */
 function landed(
   entry: ParamEntry,
-  result: { index: number; name: string; display?: string; scale?: number },
-  unsaved: string | undefined,
+  result: {
+    index: number;
+    name: string;
+    display?: string;
+    scale?: number;
+    floor?: boolean;
+  },
+  notes: Array<string | undefined>,
 ): ParamOutcome {
   const { index } = result;
   const name = result.name.trim();
@@ -366,12 +453,16 @@ function landed(
   const shown = (result.display ?? "").trim();
   const asked = entry.value.trim();
   const bare = asked !== "" && Number.isFinite(Number(asked));
-  const moved = bare
-    ? bareMoved(Number(asked) * (result.scale ?? 1), shown)
-    : unitMoved(asked, shown);
+  const floor = result.floor === true;
+  const moved =
+    !floor &&
+    (bare
+      ? bareMoved(Number(asked) * (result.scale ?? 1), shown)
+      : unitMoved(asked, shown));
   const detail = joinDetails([
     moved ? readBackDetail(["value"]) : undefined,
-    unsaved,
+    floor ? NO_NEGATIVE_INFINITY : undefined,
+    ...notes,
   ]);
   const reported: LandedParam | ParamValueResult =
     bare && detail == null

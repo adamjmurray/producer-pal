@@ -27,6 +27,10 @@ import {
   type InsertionPathResolution,
   resolveInsertionPath,
 } from "#src/tools/shared/device/helpers/path/insertion-path.ts";
+import {
+  positionBeforeKeepLast,
+  refreshListener,
+} from "#src/tools/device/placement/keep-last-listener.ts";
 import { nothingAtPath } from "#src/tools/shared/device/helpers/path/device-path-to-live-api.ts";
 import { pathPrefix } from "#src/tools/shared/validation/object-path-for-api.ts";
 import { type DryWalk } from "#src/tools/shared/device/helpers/chain-auto-creation.ts";
@@ -169,6 +173,8 @@ export function checkMoveDestination(
  * @param destination - The container, and the index in it (null appends)
  * @param destination.container - Where the device goes
  * @param destination.position - Index in the container, or null to append
+ * @param destination.listener - The device is known to be a PPal Listener, so
+ *   it isn't asked
  * @param source - As in moveDeviceToPath
  * @param reportPath - How to spell the destination back to the caller
  * @param notes - As in moveDeviceToPath
@@ -179,7 +185,10 @@ export function moveDeviceIntoContainer(
   {
     container,
     position,
-  }: Pick<InsertionPathResolution, "container" | "position">,
+    listener,
+  }: Pick<InsertionPathResolution, "container" | "position"> & {
+    listener?: boolean;
+  },
   source: LiveAPI | null,
   reportPath: string,
   notes?: TargetNotes,
@@ -216,8 +225,10 @@ export function moveDeviceIntoContainer(
     toLiveApiId(container.id),
     // `move_device` always takes an index, so a path that names no slot ("d+"
     // or a bare container) spells the end out: Live takes the device count
-    // itself as "append", which is where create-device puts one too.
-    position ?? container.getChildIds("devices").length,
+    // itself as "append", which is where create-device puts one too. Never
+    // past a listener that keeps itself last.
+    positionBeforeKeepLast(container, position, { device, listener }) ??
+      container.getChildIds("devices").length,
   );
 
   // Live drops some moves without a word. Check rather than assume: the device
@@ -226,6 +237,9 @@ export function moveDeviceIntoContainer(
   if (!container.getChildIds("devices").includes(toLiveApiId(device.id))) {
     return { outcome: "refused", reason: refusalReason(device, container) };
   }
+
+  // A listener that changed chains looks at where it is now.
+  refreshListener(device);
 
   if (carry != null) {
     carryChainMixer(carry, container, notes);

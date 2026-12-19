@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
 import { createClip } from "../create-clip.ts";
 import {
   setupArrangementClipMocks,
@@ -224,6 +225,25 @@ describe("createClip - per-position sampleFile", () => {
     await expect(
       createClip({ path: "t0/s0,t0/s1", sampleFile: "/a.wav,/b.wav,/c.wav" }),
     ).rejects.toThrow("path names 2 entries but sampleFile names 3 entries");
+  });
+});
+
+describe("createClip - positions asking for the same timing", () => {
+  // Their notes are read once, so what the reading says is said once.
+  it("reads the notes once between them", async () => {
+    twoSessionSlots();
+
+    await createClip({ path: "t0/s0,t0/s1", notes: "C3" });
+
+    expect(capturedWarnings()).toHaveLength(1);
+  });
+
+  it("reads them again for a position with its own timing", async () => {
+    twoSessionSlots();
+
+    await createClip({ path: "t0/s0,t0/s1", notes: "C3", length: "1bar,2bar" });
+
+    expect(capturedWarnings()).toHaveLength(2);
   });
 });
 

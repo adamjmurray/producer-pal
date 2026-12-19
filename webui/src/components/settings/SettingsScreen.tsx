@@ -3,6 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { chatModelId } from "#webui/chat/sdk/provider/local-model/context-size/chat-model-id";
 import { getProviderName } from "#webui/components/chat/controls/header/provider-name";
 import {
   type McpStatus,
@@ -119,7 +120,11 @@ export function SettingsScreen(props: SettingsScreenProps) {
 
         <LockedSettingsNotice
           conversationLock={props.conversationLock}
-          model={settings.model}
+          model={chatModelId(
+            settings.provider,
+            settings.model,
+            settings.contextLengths,
+          )}
           provider={settings.provider}
           smallModelMode={settings.smallModelMode}
           notation={settings.notation}
@@ -188,6 +193,8 @@ function SettingsTabContent(
           setApiKey={settings.setApiKey}
           baseUrl={settings.baseUrl}
           setBaseUrl={settings.setBaseUrl}
+          contextLengths={settings.contextLengths}
+          setContextLength={settings.setContextLength}
           model={settings.model}
           setModel={settings.setModel}
           providerLabel={providerLabel}

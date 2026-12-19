@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 import * as scratchClips from "#src/tools/shared/arrangement/helpers/scratch-clips.ts";
 import { handleUnloopedLengthening } from "./unlooped-lengthening.ts";
 import {
@@ -13,7 +14,6 @@ import {
 } from "#src/tools/clip/update/helpers/entries/clip-reasons.ts";
 import { joinedClipReason } from "#src/tools/clip/update/helpers/update-clip-test-helpers.ts";
 
-const EPSILON = 0.001;
 const NO_MORE_CONTENT = "the audio file has no more content to show";
 const NO_AUDIO_SHOWN =
   "arrangementLength unchanged: the clip shows no audio to lengthen";
@@ -226,9 +226,36 @@ describe("handleUnloopedLengthening", () => {
     });
   });
 
+  describe("MIDI clip read-back at the rounding boundary", () => {
+    // Start 0, so the landed span reads back as end_time exactly.
+    const midi = (end_time: number) =>
+      run({
+        props: { end_marker: 4, loop_start: 0, end_time },
+        isAudioClip: false,
+        arrangementLengthBeats: 16,
+        currentArrangementLength: 8,
+        currentEndTime: 8,
+        clipStartMarker: 0,
+      });
+
+    it("reports no resize when it grew by exactly the rounding", () => {
+      const { result } = midi(8 + SAME_TIME_EPSILON);
+
+      expect(result).toStrictEqual([]);
+      expect(reasons.refused.has("clip-1")).toBe(true);
+    });
+
+    it("says nothing when it fell short of the full length by exactly the rounding", () => {
+      const { result } = midi(16 - SAME_TIME_EPSILON);
+
+      expect(result).toStrictEqual([{ id: "clip-1" }]);
+      expect(clipReason()).toBe("");
+    });
+  });
+
   describe("audio clip content-length gate", () => {
     it("refuses without lengthening when content length is zero", () => {
-      // contentLength = end_marker(4) - clipStartMarker(4) = 0 <= EPSILON
+      // contentLength = end_marker(4) - clipStartMarker(4) = 0 <= SAME_TIME_EPSILON
       const { result, set, spy } = run({
         props: { warping: 1, end_marker: 4, loop_start: 0, file_path: "x.wav" },
         isAudioClip: true,
@@ -244,12 +271,12 @@ describe("handleUnloopedLengthening", () => {
       expect(clipReason()).toBe(NO_AUDIO_SHOWN);
     });
 
-    it("refuses when content length exactly equals EPSILON", () => {
-      // contentLength = EPSILON; `<= EPSILON` is true, `< EPSILON` would be false
+    it("refuses when content length exactly equals SAME_TIME_EPSILON", () => {
+      // contentLength = SAME_TIME_EPSILON; `<= SAME_TIME_EPSILON` is true, `< SAME_TIME_EPSILON` would be false
       const { result, spy } = run({
         props: {
           warping: 1,
-          end_marker: EPSILON,
+          end_marker: SAME_TIME_EPSILON,
           loop_start: 0,
           file_path: "x.wav",
         },
@@ -304,12 +331,12 @@ describe("handleUnloopedLengthening", () => {
       expect(result).toStrictEqual([]);
     });
 
-    it("skips at the exact no-content boundary (content == current + EPSILON)", () => {
-      // totalContentFromStart == currentArrangementLength + EPSILON
+    it("skips at the exact no-content boundary (content == current + SAME_TIME_EPSILON)", () => {
+      // totalContentFromStart == currentArrangementLength + SAME_TIME_EPSILON
       const { set } = warped({
         end_marker: 10,
         clipStartMarker: 0,
-        fileContentBoundary: 8 + EPSILON,
+        fileContentBoundary: 8 + SAME_TIME_EPSILON,
         currentArrangementLength: 8,
         arrangementLengthBeats: 50,
       });
@@ -334,17 +361,17 @@ describe("handleUnloopedLengthening", () => {
       expect(clipReason()).toBe("");
     });
 
-    it("says nothing at the exact cap boundary (target == requested - EPSILON)", () => {
-      // effectiveTarget == arrangementLengthBeats - EPSILON; `<` is false there
+    it("says nothing at the exact cap boundary (target == requested - SAME_TIME_EPSILON)", () => {
+      // effectiveTarget == arrangementLengthBeats - SAME_TIME_EPSILON; `<` is false there
       const { set } = warped({
         end_marker: 16,
         clipStartMarker: 0,
-        fileContentBoundary: 16 - EPSILON,
+        fileContentBoundary: 16 - SAME_TIME_EPSILON,
         currentArrangementLength: 4,
         arrangementLengthBeats: 16,
       });
 
-      expect(set).toHaveBeenCalledWith("loop_end", 16 - EPSILON);
+      expect(set).toHaveBeenCalledWith("loop_end", 16 - SAME_TIME_EPSILON);
       expect(clipReason()).toBe("");
     });
 
@@ -430,9 +457,9 @@ describe("handleUnloopedLengthening", () => {
       expect(result).toStrictEqual([]);
     });
 
-    it("says nothing changed at the exact boundary (actual == current + EPSILON)", () => {
-      // actualArrangementLength == currentArrangementLength + EPSILON
-      unwarped({ end_time: 8 + EPSILON });
+    it("says nothing changed at the exact boundary (actual == current + SAME_TIME_EPSILON)", () => {
+      // actualArrangementLength == currentArrangementLength + SAME_TIME_EPSILON
+      unwarped({ end_time: 8 + SAME_TIME_EPSILON });
 
       expect(clipReason()).toBe(
         `arrangementLength unchanged: ${NO_MORE_CONTENT}`,
@@ -456,9 +483,9 @@ describe("handleUnloopedLengthening", () => {
       expect(clipReason()).toBe("");
     });
 
-    it("says nothing at the exact cap boundary (actual == requested - EPSILON)", () => {
-      // actualArrangementLength == arrangementLengthBeats - EPSILON; `<` is false
-      unwarped({ end_time: 16 - EPSILON });
+    it("says nothing at the exact cap boundary (actual == requested - SAME_TIME_EPSILON)", () => {
+      // actualArrangementLength == arrangementLengthBeats - SAME_TIME_EPSILON; `<` is false
+      unwarped({ end_time: 16 - SAME_TIME_EPSILON });
 
       expect(clipReason()).toBe("");
     });
@@ -538,6 +565,12 @@ describe("handleUnloopedLengthening", () => {
       });
 
       expect(clearAhead).toHaveBeenCalledWith(12);
+    });
+
+    it("clears unwarped audio the whole target span when its file length is unknown", () => {
+      const { clearAhead } = unwarped({ end_time: 16 });
+
+      expect(clearAhead).toHaveBeenCalledWith(16);
     });
 
     it("clears nothing for audio that shows nothing", () => {

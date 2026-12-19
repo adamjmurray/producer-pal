@@ -33,6 +33,22 @@ export async function writeJsonResult(result: JsonEvalResult): Promise<string> {
 }
 
 /**
+ * Where a trial's saved conversation goes: a `conversations/` folder beside
+ * the results, since every `.json` in the run folder is read as a result.
+ *
+ * @param result - The trial's JSON result
+ * @returns Absolute path to the conversation file
+ */
+export function conversationFilePath(result: JsonEvalResult): string {
+  return join(
+    RESULTS_DIR,
+    result.runId,
+    "conversations",
+    buildResultFilename(result),
+  );
+}
+
+/**
  * Where a result is saved.
  *
  * @param result - The eval result

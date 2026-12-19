@@ -7,6 +7,7 @@
 // write to Live and can't be taken back, so a malformed one late in the list
 // must not leave the earlier ones applied.
 
+import { parseHostDevicePath } from "#src/live-api-adapter/live-api-id-or-path.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import {
   type ParamHome,
@@ -71,7 +72,8 @@ const PROPERTY_TYPES = [
   "getcount",
   "getstring",
 ];
-const CALL_TYPES = ["call", "call-method"];
+const CALL_METHOD = "call-method";
+const CALL_TYPES = ["call", CALL_METHOD];
 const OPERATION_PARAM_HOMES: Record<string, ParamHome> = {
   property: { type: PROPERTY_TYPES },
   method: { type: CALL_TYPES },
@@ -207,5 +209,35 @@ function validateOperation(operation: LiveApiOperation): void {
 
   if (requirements.valueTruthy && !value) {
     throw new Error(messages.value);
+  }
+
+  refuseHostDeviceRetarget(operation);
+}
+
+const GOTO = "goto";
+
+/**
+ * Refuses a goto, set-path or call-method goto to this_device. An object built
+ * after a hosted plug-in's wrapper request takes this_device for the wrapper,
+ * and retargeting can't change that. The call's `path` is routed correctly.
+ * @param operation - The operation
+ * @throws Error when it retargets an object to this_device
+ */
+function refuseHostDeviceRetarget(operation: LiveApiOperation): void {
+  const { type, method, value, args } = operation;
+  let target: unknown;
+
+  if (type === GOTO || type === "set-path") {
+    target = value;
+  } else if (type === CALL_METHOD && method === GOTO) {
+    target = args?.[0];
+  }
+
+  if (typeof target === "string" && parseHostDevicePath(target) != null) {
+    const what = type === CALL_METHOD ? "call-method goto" : type;
+
+    throw new Error(
+      `${what} to "${target}" is refused: it can land on a hosted plug-in's device. Use path: "this_device ..." instead`,
+    );
   }
 }

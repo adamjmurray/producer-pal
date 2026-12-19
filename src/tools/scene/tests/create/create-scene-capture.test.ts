@@ -5,21 +5,43 @@
 
 import { describe, expect, it } from "vitest";
 import "#src/live-api-adapter/live-api-extensions.ts";
-import { livePath } from "#src/shared/live-api-path-builders.ts";
 import {
   beginWarningCapture,
+  capturedWarnings,
   changedNothing,
 } from "#src/shared/max/v8-warning-capture.ts";
-import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import {
   LIVE_FAILURE,
   failCall,
   failOnSet,
 } from "#src/tools/shared/tests/write-conformance/write-conformance-fixtures.ts";
 import { createScene } from "../../create-scene.ts";
-import { setupCaptureMocks } from "./capture-scene-mocks.ts";
+import {
+  setupCaptureMocks,
+  setupCapturePastTheEnd,
+} from "./capture-scene-mocks.ts";
 
 describe("createScene capture", () => {
+  it("names the scene where it landed, not at the end of the Set", () => {
+    // Scene 0 is selected out of three, so the capture lands at 1.
+    setupCaptureMocks(0, [], 3);
+
+    expect(createScene({ capture: true })).toStrictEqual({
+      id: "live_set/scenes/1",
+      path: "s1",
+      clips: [],
+    });
+  });
+
+  it("settles a capture without a warning", () => {
+    setupCaptureMocks();
+    beginWarningCapture();
+
+    createScene({ capture: true, name: "Take" });
+
+    expect(capturedWarnings()).toStrictEqual([]);
+  });
+
   it("refuses count with capture before anything is made", () => {
     const { liveSet } = setupCaptureMocks();
 
@@ -51,10 +73,7 @@ describe("createScene capture", () => {
   });
 
   it("names the empty scenes added for a capture Live then refused", () => {
-    registerMockObject("live_set/view", { path: livePath.view.song });
-    registerMockObject("live_set/scenes/3", { path: livePath.scene(3) });
-
-    const { liveSet } = setupCaptureMocks(3, [], 2);
+    const liveSet = setupCapturePastTheEnd();
 
     failCall(liveSet, /^capture_and_insert_scene$/, 1);
 

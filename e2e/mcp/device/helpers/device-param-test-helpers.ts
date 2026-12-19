@@ -142,3 +142,31 @@ export function expectSkipThenValue(
   ]);
   expect(result.warnings).toStrictEqual([]);
 }
+
+/**
+ * Read a param's raw value and raw range through ppal-live-api. The test must
+ * turn that tool on first: `setConfig({ liveApiEnabled: true })`.
+ * @param client - Connected MCP client
+ * @param paramId - The param's id
+ * @returns Its raw value, min and max
+ */
+export async function readRawParam(
+  client: Client,
+  paramId: string,
+): Promise<{ value: number; min: number; max: number }> {
+  const { results } = parseToolResult<{ results: unknown[] }>(
+    await client.callTool({
+      name: "ppal-live-api",
+      arguments: {
+        path: `id ${paramId}`,
+        operations: ["value", "min", "max"].map((property) => ({
+          type: "get-property",
+          property,
+        })),
+      },
+    }),
+  );
+  const [value, min, max] = results.map(Number) as [number, number, number];
+
+  return { value, min, max };
+}

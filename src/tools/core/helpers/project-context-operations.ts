@@ -239,10 +239,6 @@ export function clobberRefusal(
   const hasBodyText = bodyWithText.length > 0;
   const lines = hasBodyText ? body : nonBlank;
 
-  if (lines.length === 0) {
-    return null;
-  }
-
   // Compared line-by-line rather than against the whole blob, so a match can't
   // straddle two lines of the incoming content.
   const incomingLines = incoming.split("\n").map(normalizeForContainment);

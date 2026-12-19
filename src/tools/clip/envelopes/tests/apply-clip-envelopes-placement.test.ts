@@ -44,4 +44,12 @@ describe("applyClipEnvelopes - clip placement", () => {
 
     expect(entry).toStrictEqual({ id: "321" });
   });
+
+  it("does nothing for a clip that has no result entry", async () => {
+    await expect(
+      applyClipEnvelopes(undefined, [{ target: "volume", notation: "1|1 0" }]),
+    ).resolves.toBeUndefined();
+
+    expect(requestNode).not.toHaveBeenCalled();
+  });
 });

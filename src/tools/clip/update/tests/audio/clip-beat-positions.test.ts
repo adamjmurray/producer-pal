@@ -73,6 +73,11 @@ describe("clip-beat-positions", () => {
       expect(capturedWarnings()).toHaveLength(0);
       expect(result.startMarkerBeats).toBeNull();
       expect(result.firstStartBeats).toBe(8); // Still calculated, just not applied
+      // It counts as no work, so a call with nothing else skips the clip.
+      expect([...(reasons.ignoredParams.get("123") ?? [])]).toStrictEqual([
+        "firstStart",
+      ]);
+      expect(reasons.refused.has("123")).toBe(true);
     });
 
     it("should set startMarkerBeats when firstStart is within end_marker", () => {
@@ -233,6 +238,24 @@ describe("clip-beat-positions", () => {
       expect(result.startBeats).toBe(0);
       expect(result.endBeats).toBe(2);
       expect(result.startMarkerBeats).toBe(0);
+    });
+
+    it("carries a start marker that isn't zero into the brace too", () => {
+      const mockClip = clipStub({
+        start_marker: 1,
+        end_marker: 3,
+        loop_start: 0,
+        loop_end: 8,
+      });
+
+      const result = calcPositions({
+        clip: mockClip,
+        isLooping: true,
+        wasLooping: false,
+      });
+
+      expect(result.startBeats).toBe(1);
+      expect(result.endBeats).toBe(3);
     });
 
     it("carries the brace into the markers when looping switches off", () => {

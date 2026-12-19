@@ -43,11 +43,12 @@ the other end-to-end suites in the CI summary.
   `update-producer-pal` with the device up. The stub remote script plays Live:
   on `/replace-producer-pal` it makes the stub device report the portal's
   version. Covers the swap, already current, a device newer than the portal, a
-  refused swap, a remote script without the route, and a device that isn't
-  running. A second group covers a device older than the portal: the pre-2.5
-  connect hint, `install-producer-pal` and the retired `install-remote-script`
-  answered by the portal (and forwarded for a same-version device). Those give
-  the stub device `ppal-connect` and `ppal-manage`.
+  refused swap, a remote script without the route, a device that isn't running,
+  and an update that comes while a tool call still waits on its connect. A
+  second group covers a device older than the portal: the pre-2.5 connect hint,
+  `install-producer-pal` and the retired `install-remote-script` answered by the
+  portal (and forwarded for a same-version device). Those give the stub device
+  `ppal-connect` and `ppal-manage`.
 
 Unit tests in `src/portal/tests/` already cover how tool names and group aliases
 resolve. These cover what only a real process can show: argv parsed by the

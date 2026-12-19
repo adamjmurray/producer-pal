@@ -5,6 +5,7 @@
 
 import { vi } from "vitest";
 import { plugin_host_response } from "#src/live-api-adapter/live-api-adapter.ts";
+import { livePath } from "#src/shared/live-api-path-builders.ts";
 import {
   type RegisteredMockObject,
   registerMockObject,
@@ -103,4 +104,42 @@ export function infoReply(
     ...(missing != null && { missing }),
     ...(loading && { loading: true }),
   };
+}
+
+/**
+ * Register the wrapper at t0/d0 with automation slots as its parameters, on a
+ * track with the given playing slot.
+ * @param states - The automation state of each slot's parameter
+ * @param playingSlot - The track's playing_slot_index (-1 follows the arrangement)
+ */
+export function registerWrapperWithSlots(
+  states: number[],
+  playingSlot = -1,
+): void {
+  const device = registerWrapperDevice({
+    path: String(livePath.track(0).device(0)),
+  });
+
+  device.properties.parameters = states.flatMap((_, i) => [
+    "id",
+    `slot-${i + 1}`,
+  ]);
+
+  for (const [i, state] of states.entries()) {
+    registerMockObject(`slot-${i + 1}`, {
+      path: livePath.track(0).device(0).parameter(i),
+      type: "DeviceParameter",
+      properties: {
+        name: `Slot 00${i + 1}`,
+        original_name: `Slot 00${i + 1}`,
+        automation_state: state,
+      },
+    });
+  }
+
+  registerMockObject("track0", {
+    path: String(livePath.track(0)),
+    type: "Track",
+    properties: { playing_slot_index: playingSlot },
+  });
 }

@@ -14,14 +14,12 @@ import { requireTrackIndex } from "#src/tools/shared/validation/object-path-for-
 import {
   noteClipReason,
   noteLanded,
-  refuseClipWork,
   type ClipReasons,
 } from "#src/tools/clip/update/helpers/entries/clip-reasons.ts";
 import { clearAheadOfClip } from "./clear-ahead-of-clip.ts";
 import {
+  checkClearedGrowth,
   handleUnloopedLengthening,
-  LIVE_STOPPED_IT,
-  noteLandedShort,
 } from "./unlooped-lengthening.ts";
 import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 
@@ -119,19 +117,16 @@ export function handleArrangementLengthening({
     () => noteLanded(reasons, "lengthened", { id: clip.id }),
   );
 
-  // Clearing leaves nothing to stop it, so this is Live refusing the span.
-  if (landed <= currentArrangementLength + SAME_TIME_EPSILON) {
-    refuseClipWork(
+  if (
+    !checkClearedGrowth(
       reasons,
       clip.id,
-      `arrangementLength unchanged: ${LIVE_STOPPED_IT}`,
-    );
-
+      landed,
+      currentArrangementLength,
+      arrangementLengthBeats,
+    )
+  ) {
     return [];
-  }
-
-  if (landed < arrangementLengthBeats - SAME_TIME_EPSILON) {
-    noteLandedShort(reasons, clip.id, landed, LIVE_STOPPED_IT);
   }
 
   noteLanded(reasons, "lengthened", { id: clip.id });

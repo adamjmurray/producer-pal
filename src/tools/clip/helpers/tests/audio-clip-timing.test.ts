@@ -9,6 +9,7 @@ import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import {
   audioClipSampleSeconds,
   audioClipTiming,
+  clipLengthBeats,
 } from "../audio-clip-timing.ts";
 
 const SAMPLE_RATE = 48000;
@@ -215,5 +216,43 @@ describe("audioClipSampleSeconds", () => {
     });
 
     expect(audioClipSampleSeconds(LiveAPI.from(CLIP_PATH))).toBe(0);
+  });
+
+  it("returns 0 for a sample rate below zero", () => {
+    registerMockObject("audio-clip", {
+      path: CLIP_PATH,
+      properties: { sample_length: 129600, sample_rate: -48000 },
+    });
+
+    expect(audioClipSampleSeconds(LiveAPI.from(CLIP_PATH))).toBe(0);
+  });
+});
+
+describe("clipLengthBeats", () => {
+  it("is a MIDI clip's own length", () => {
+    const path = livePath.track(1).clipSlot(0).clip();
+
+    registerMockObject("midi-clip", {
+      path,
+      properties: { is_midi_clip: 1, length: 6 },
+    });
+
+    expect(clipLengthBeats(LiveAPI.from(path))).toBe(6);
+  });
+
+  it("is an audio clip's region, from its start to its end", () => {
+    registerMockObject("audio-clip", {
+      path: CLIP_PATH,
+      properties: {
+        is_midi_clip: 0,
+        warping: 1,
+        looping: 0,
+        start_marker: 2,
+        end_marker: 10,
+        length: 4,
+      },
+    });
+
+    expect(clipLengthBeats(LiveAPI.from(CLIP_PATH))).toBe(8);
   });
 });

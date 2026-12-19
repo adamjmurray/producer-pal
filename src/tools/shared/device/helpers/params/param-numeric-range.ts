@@ -3,7 +3,11 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { parseLabel, strForValue } from "./param-label-parsing.ts";
+import {
+  parseLabel,
+  positiveInfinityRests,
+  strForValue,
+} from "./param-label-parsing.ts";
 
 // Probes to find where a sentinel word ends. Each is one str_for_value call,
 // but the word sits on the endpoint alone in every case seen in Live, so the
@@ -150,7 +154,20 @@ export function sentinelRawValue(
   const label = sentinel.label.trim().toLowerCase();
   const leadingWord = label.split(/\s+/)[0];
 
-  return wanted === label || wanted === leadingWord ? sentinel.raw : null;
+  if (wanted === label || wanted === leadingWord) {
+    return sentinel.raw;
+  }
+
+  // An infinite end takes its word alone or with the rest of its label, in any
+  // spelling and spacing: "infinity", "+∞ dB" and "infdB" reach "inf dB". The
+  // label decides where a word run into letters ends, so "info" never does.
+  const [labelRest] = positiveInfinityRests(sentinel.label);
+  const wantedRests = positiveInfinityRests(input, true);
+
+  return labelRest != null &&
+    wantedRests.some((rest) => rest === "" || rest === labelRest)
+    ? sentinel.raw
+    : null;
 }
 
 /**

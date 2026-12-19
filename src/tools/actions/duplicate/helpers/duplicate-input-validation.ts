@@ -122,6 +122,7 @@ const DUPLICATE_PARAM_HOMES: Record<string, ParamHome> = {
   arrangementStart: ON_THE_TIMELINE,
   locator: ON_THE_TIMELINE,
   arrangementLength: { type: ["clip", "scene"] },
+  sourceStart: CLIPS,
 };
 
 /**

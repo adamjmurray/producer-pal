@@ -19,6 +19,7 @@ import {
   WARP_MODE,
 } from "#src/tools/constants.ts";
 import { publishedEnumValues } from "#src/test/helpers/enum-options-test-helpers.ts";
+import { OPT_IN_ONLY_INCLUDE_OPTIONS } from "#src/tools/shared/tool-framework/include-params.ts";
 import { mockTrackProperties } from "./helpers/read-track-test-helpers.ts";
 import { toolDefReadTrack } from "../read-track.def.ts";
 import { setupTrackPathMappedMocks } from "./helpers/read-track-path-mapped-test-helpers.ts";
@@ -136,12 +137,13 @@ describe("readOneTrack", () => {
         include: ["*"],
       });
 
-      // Every option the tool publishes, named one by one — read from the def
-      // rather than copied, so this can't drift from what read-track offers
+      // Every option '*' covers, named one by one — read from the def rather
+      // than copied, so this can't drift from what read-track offers
+      const optIn = OPT_IN_ONLY_INCLUDE_OPTIONS.track ?? [];
       const resultExplicit = readOneTrack({
         trackIndex: 0,
         include: publishedEnumValues(toolDefReadTrack, "include").filter(
-          (option) => option !== "*",
+          (option) => option !== "*" && !optIn.includes(option),
         ),
       });
 

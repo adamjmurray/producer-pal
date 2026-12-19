@@ -57,7 +57,12 @@ import {
   type SettledParams,
   writePitchBendParams,
 } from "./helpers/call/simpler-pitch-bend.ts";
-import { type UpdateTargetOptions } from "./helpers/update-device-properties.ts";
+import { slicesToDrumRack } from "./helpers/call/slices-to-drum-rack.ts";
+import {
+  type EarlyCopy,
+  type UpdateTargetOptions,
+  copyParamsEarly,
+} from "./helpers/update-device-properties.ts";
 import { updateDeviceTarget } from "./helpers/update-device-target.ts";
 import { noteLayeredLanding } from "./helpers/move-drum-chain.ts";
 import { updateDrumPadGroup } from "./helpers/update-drum-pad-group.ts";
@@ -409,7 +414,11 @@ function updateResolved(
   const landed = (phrase: string): void =>
     step.landed(phrase, { id: target.id });
 
-  const finish = (settled?: SettledParams): DeviceEntry => {
+  // The copy runs before a hosted write is sent, so a param the call names
+  // wins over it. A Simpler's pitch bend isn't copied, so it needn't wait.
+  let early: EarlyCopy | undefined;
+
+  const finish = (settled?: SettledParams): MaybePromise<DeviceEntry> => {
     const update = updateDeviceTarget(
       target,
       options,
@@ -417,11 +426,13 @@ function updateResolved(
       presetOutcome,
       landed,
       settled,
+      early,
     );
 
     step.checked.written.set(update.entry, update.written);
 
-    return update.entry;
+    // Last: a Simpler's sliceToDrumRack replaces the device just written.
+    return slicesToDrumRack(target, update.entry, options, call);
   };
 
   // A Simpler's pitch bend params go through the remote script, and a hosted
@@ -431,6 +442,10 @@ function updateResolved(
     deadline: step.call.ctx.deadline,
     manage: manageOffered(step.call.ctx),
     landed,
+    // Only a hosted write reads this.
+    beforeSend: () => {
+      early = copyParamsEarly(target, options, landed);
+    },
   };
   const settling =
     writeHostedParams(target, options.params, step.checked.hosted, call) ??
