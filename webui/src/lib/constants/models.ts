@@ -205,8 +205,8 @@ export const OPENROUTER_MODELS = [
   { value: "qwen/qwen4-max", label: "[Paid] Qwen 4 Max" },
   { value: "qwen/qwen4-35b-a3b", label: "[Paid] Qwen 4 35B A3B" },
   {
-    value: "deepseek/deepseek-v4.1-flash-1214",
-    label: "[Paid] DeepSeek V4.1 Flash (1214)",
+    value: "~deepseek/deepseek-flash-latest",
+    label: "[Paid] DeepSeek Flash (latest)",
   },
   { value: "mistralai/mistral-5-flash", label: "[Paid] Mistral 5 Flash" },
   { value: "mistralai/mistral-large-4-0", label: "[Paid] Mistral Large 4" },

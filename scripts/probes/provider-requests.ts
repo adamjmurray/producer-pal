@@ -60,7 +60,7 @@ const STUB_OPENROUTER_MODELS = {
     { id: "anthropic/claude-sonnet-5.5", reasoning: { mandatory: true } },
     { id: "google/gemini-3.8-flash", reasoning: { mandatory: true } },
     {
-      id: "deepseek/deepseek-v4.1-flash-1214",
+      id: "~deepseek/deepseek-flash-latest",
       reasoning: { mandatory: false },
     },
     { id: "moonshotai/kimi-k3.1-pro", reasoning: { mandatory: false } },
