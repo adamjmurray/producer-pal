@@ -36,9 +36,9 @@ import {
 } from "#src/tools/shared/helpers/entry-details.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { markSetChanged } from "#src/tools/shared/write-pipeline/set-changed.ts";
-import { type MinimalClipInfo } from "../minimal-clip-info.ts";
+import { type MinimalClipInfo } from "../../minimal-clip-info.ts";
 import { contentSegments, type ContentSegment } from "./content-segments.ts";
-import { ChangedThenFailedError } from "./overwrites/copy-overwrites.ts";
+import { ChangedThenFailedError } from "../overwrites/copy-overwrites.ts";
 
 type StampContext = Partial<ToolContext & ScratchClipContext>;
 
@@ -50,6 +50,8 @@ export interface StampRequest {
   track: LiveAPI;
   startBeats: number;
   lengthBeats: number;
+  /** Beats of the clip's playback the copy leaves off its front */
+  skipBeats?: number;
   context: StampContext;
 }
 
@@ -121,11 +123,17 @@ export function carriesAutomation(
   lengthBeats: number,
   sourceLengthBeats: number,
 ): boolean {
+  return lengthBeats !== sourceLengthBeats && stampsLane(source);
+}
+
+/**
+ * Whether a copy that isn't the whole clip has to have the lane stamped for it.
+ * @param source - The clip being copied
+ * @returns True for a session clip whose automation Live would write
+ */
+export function stampsLane(source: LiveAPI): boolean {
   return (
-    lengthBeats !== sourceLengthBeats &&
-    writesLane(source) &&
-    source.trackIndex != null &&
-    source.sceneIndex != null
+    writesLane(source) && source.trackIndex != null && source.sceneIndex != null
   );
 }
 
@@ -283,6 +291,7 @@ function stampLane(
       startMarker: source.getProperty("start_marker") as number,
     },
     lengthBeats,
+    request.skipBeats,
   );
   const region: Region = {
     loop_start: carrier.getProperty("loop_start") as number,

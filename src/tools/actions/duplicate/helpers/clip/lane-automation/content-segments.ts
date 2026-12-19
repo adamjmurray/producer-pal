@@ -30,10 +30,33 @@ export interface ContentSegment {
  * start marker. A lengthened copy plays the same way, as one long looped clip.
  * @param markers - The clip's markers
  * @param lengthBeats - How long the copy plays
+ * @param skipBeats - Beats of playback the copy leaves off its front
  * @yields The stretches in playing order, each cut so none passes the length.
  *   Made one at a time, so a very long length costs no memory up front.
  */
 export function* contentSegments(
+  markers: ClipMarkers,
+  lengthBeats: number,
+  skipBeats = 0,
+): Generator<ContentSegment, void> {
+  for (const { from, to, at } of playedSegments(
+    markers,
+    skipBeats + lengthBeats,
+  )) {
+    const cut = Math.max(skipBeats - at, 0);
+
+    if (to - from - cut > SAME_TIME_EPSILON) {
+      yield { from: from + cut, to, at: at + cut - skipBeats };
+    }
+  }
+}
+
+/**
+ * @param markers - The clip's markers
+ * @param lengthBeats - How long playback runs
+ * @yields The stretches playback goes through from the clip's start
+ */
+function* playedSegments(
   markers: ClipMarkers,
   lengthBeats: number,
 ): Generator<ContentSegment, void> {

@@ -28,7 +28,7 @@ import {
   carriesAutomation,
   stampAutomation,
   withLaneWriteNote,
-} from "./stamp-automation.ts";
+} from "./lane-automation/stamp-automation.ts";
 import {
   finishCopy,
   readCopyBack,
@@ -219,27 +219,38 @@ async function copyForLength(
   }
 
   if (arrangementLengthBeats > sourceClipLength) {
-    try {
-      return await lengthenCopy(
-        track,
-        newClip.id,
-        arrangementLengthBeats,
-        songTimeSigNumerator,
-        songTimeSigDenominator,
-        name,
-        color,
-        context,
-      );
-    } catch (error) {
-      // The copy exists, so a failure reading it back is on its entry.
-      return {
-        id: newClip.id,
-        detail: `couldn't finish reading the copy: ${errorMessage(error)}`,
-      };
-    }
+    return await lengthenCopy(
+      track,
+      newClip.id,
+      arrangementLengthBeats,
+      songTimeSigNumerator,
+      songTimeSigDenominator,
+      name,
+      color,
+      context,
+    );
   }
 
   return finishCopy(newClip, name, color);
+}
+
+/**
+ * Lengthen a placed copy through update-clip and read it back. The copy
+ * exists, so a failure reading it back goes on its entry.
+ * @param args - {@link lengthenAndRead}'s
+ * @returns The copy's entry, or undefined when update-clip names no clip on the track
+ */
+export async function lengthenCopy(
+  ...args: Parameters<typeof lengthenAndRead>
+): Promise<MinimalClipInfo | undefined> {
+  try {
+    return await lengthenAndRead(...args);
+  } catch (error) {
+    return {
+      id: args[1],
+      detail: `couldn't finish reading the copy: ${errorMessage(error)}`,
+    };
+  }
 }
 
 /**
@@ -254,7 +265,7 @@ async function copyForLength(
  * @param context - Context object
  * @returns The copy's entry, or undefined when update-clip names no clip on the track
  */
-async function lengthenCopy(
+async function lengthenAndRead(
   track: LiveAPI,
   newClipId: string,
   targetBeats: number,

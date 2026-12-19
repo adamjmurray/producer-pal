@@ -31,14 +31,14 @@ import {
   type ReadClipResult,
   setupMcpTestContext,
   type SkippedTargetResult,
-} from "../../mcp-test-helpers.ts";
+} from "../../../mcp-test-helpers.ts";
 import {
   AUDIO_TRACK,
   CHILD_TRACK,
   EMPTY_MIDI_TRACK,
   RACKS_TRACK,
-} from "../../e2e-test-set.ts";
-import { arrangementStartOf } from "../helpers/arrangement-start-test-helpers.ts";
+} from "../../../e2e-test-set.ts";
+import { arrangementStartOf } from "../../helpers/arrangement-start-test-helpers.ts";
 
 const ctx = setupMcpTestContext({ once: true });
 

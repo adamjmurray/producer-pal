@@ -4,7 +4,10 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { type ClipMarkers, contentSegments } from "../content-segments.ts";
+import {
+  type ClipMarkers,
+  contentSegments,
+} from "../lane-automation/content-segments.ts";
 
 /**
  * Every segment, for a length short enough to list.
@@ -68,6 +71,30 @@ describe("contentSegments", () => {
     const markers = { ...LOOPED, looping: false, startMarker: 1 };
 
     expect(segmentsOf(markers, 8)).toStrictEqual([{ from: 1, to: 9, at: 0 }]);
+  });
+
+  it("leaves the skipped beats off the front, wherever they end", () => {
+    const markers = { loopStart: 2, loopEnd: 6, startMarker: 0, looping: true };
+
+    // Inside the pre-roll, at the wrap, and inside a later pass.
+    expect([...contentSegments(markers, 6, 1)]).toStrictEqual([
+      { from: 1, to: 6, at: 0 },
+      { from: 2, to: 3, at: 5 },
+    ]);
+    expect([...contentSegments(markers, 4, 6)]).toStrictEqual([
+      { from: 2, to: 6, at: 0 },
+    ]);
+    expect([...contentSegments(markers, 2, 7)]).toStrictEqual([
+      { from: 3, to: 5, at: 0 },
+    ]);
+  });
+
+  it("skips into an unlooped clip", () => {
+    const markers = { ...LOOPED, looping: false, startMarker: 1 };
+
+    expect([...contentSegments(markers, 2, 3)]).toStrictEqual([
+      { from: 4, to: 6, at: 0 },
+    ]);
   });
 
   it("has nothing to repeat in an empty loop", () => {

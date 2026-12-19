@@ -56,6 +56,8 @@ export interface CopyOptions {
   name: string | undefined;
   color: string | undefined;
   arrangementLength: string | undefined;
+  /** Where in the clip the copy starts, when not its start */
+  sourceStart?: string;
   songTimeSigNumerator: number;
   songTimeSigDenominator: number;
   context: Partial<ToolContext>;
@@ -100,6 +102,17 @@ export async function duplicateOneCopy(
 async function copyAtDestination(options: CopyOptions): Promise<CopyAttempt> {
   const { target, startBeats, object, id, tracks } = options;
 
+  // A lane copy is re-created from the whole clip, which has no range to give.
+  if (
+    options.sourceStart != null &&
+    (target.takeLane != null || isTakeLaneClip(object))
+  ) {
+    return {
+      refused:
+        "sourceStart can't cut a take-lane copy: copy the range to a main lane first",
+    };
+  }
+
   if (target.takeLane != null) {
     const resolved = options.laneFor();
 
@@ -135,6 +148,7 @@ async function copyAtDestination(options: CopyOptions): Promise<CopyAttempt> {
       options.context,
       object,
       tracks,
+      options.sourceStart,
     ),
   );
 }
@@ -162,8 +176,11 @@ async function clearingCopy(
     options.songTimeSigNumerator,
     options.songTimeSigDenominator,
     options.target.takeLane != null,
+    options.sourceStart,
   );
-  const sourceBeats = copyLengthBeats(object);
+  // A copy from partway in never lands at the source's whole length.
+  const sourceBeats =
+    options.sourceStart == null ? copyLengthBeats(object) : spanBeats;
   const { made, cleared } = await copyClearingAsync(
     options.ledger,
     where,

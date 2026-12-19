@@ -141,6 +141,10 @@ code; when it disagrees with a tool, the tool wins.
 - **`duplicate` and `updateClip` refuse an `arrangementLength` entry that spans
   nothing** (zero or less in the song's meter), in the same words as `length`:
   `arrangementLength "0bar" must be longer than zero`.
+- **`duplicate` refuses a `sourceStart` entry that isn't a bar|beat position**,
+  and a `sourceStart` list that doesn't match the copies, before any copy. Only
+  the format is checked up front: whether a clip plays that position depends on
+  the clip, so it is that copy's skip.
 - **`duplicate` and `updateClip` refuse an `arrangementLength` entry longer than
   1,576,800 beats** (`arrangementLength can be at most 394200bar`, written in
   the song's meter) before anything is changed. The limit is Producer Pal's, not
@@ -200,14 +204,14 @@ The tables sit next to each tool's code and feed one helper,
   `routeToSource` for `track`, `transforms`, `code`, `toSlot` and `takeLane` for
   `clip`, `takeLaneName` for `clip` and `track`, `arrangementStart` and
   `locator` for `track`, `scene` and `clip`, `arrangementLength` for `clip` and
-  `scene`. A track copied onto a take lane makes no track, so `count`,
-  `withoutClips`, `withoutDevices` and `routeToSource` are refused for it as
-  well (`destination "lane"`). `count` beside a list of scene positions or of
-  take lanes is refused as create-track and create-scene refuse it, since the
-  list already says how many. A `count` above 25 is refused by the schema. The
-  destination decides the rest (a session clip copy has no length), so that
-  stays a warning. A `chain` holding devices on a return or main track is
-  refused before a chain is made: its devices can't be carried across, so the
+  `scene`, `sourceStart` for `clip`. A track copied onto a take lane makes no
+  track, so `count`, `withoutClips`, `withoutDevices` and `routeToSource` are
+  refused for it as well (`destination "lane"`). `count` beside a list of scene
+  positions or of take lanes is refused as create-track and create-scene refuse
+  it, since the list already says how many. A `count` above 25 is refused by the
+  schema. The destination decides the rest (a session clip copy has no length),
+  so that stays a warning. A `chain` holding devices on a return or main track
+  is refused before a chain is made: its devices can't be carried across, so the
   copy would be empty.
 - **`ppal-update-live-set`** (`locator-updates.ts`): `locatorId` is for `delete`
   and `rename`; all three locator params need a `locatorOperation`.

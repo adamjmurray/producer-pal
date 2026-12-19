@@ -34,7 +34,7 @@ import {
   SAMPLE_FILE,
   setupMcpTestContext,
   sleep,
-} from "../../mcp-test-helpers.ts";
+} from "../../../mcp-test-helpers.ts";
 import {
   type ArrangementClipResult,
   beats,
@@ -44,9 +44,9 @@ import {
   duplicateClipToArrangement,
   lengthBeats,
   readArrangementClips,
-} from "../helpers/arrangement-clip-query-test-helpers.ts";
-import { AUDIO_TRACK, EMPTY_MIDI_TRACK } from "../../e2e-test-set.ts";
-import { arrangementStartOf } from "../helpers/arrangement-start-test-helpers.ts";
+} from "../../helpers/arrangement-clip-query-test-helpers.ts";
+import { AUDIO_TRACK, EMPTY_MIDI_TRACK } from "../../../e2e-test-set.ts";
+import { arrangementStartOf } from "../../helpers/arrangement-start-test-helpers.ts";
 
 const ctx = setupMcpTestContext({ once: true });
 

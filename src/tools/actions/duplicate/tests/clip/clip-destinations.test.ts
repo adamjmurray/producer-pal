@@ -314,10 +314,20 @@ describe("warnInapplicableClipParams", () => {
     );
   });
 
+  it("warns that a session copy ignores sourceStart", () => {
+    const warnSpy = vi.spyOn(maxConsole, "emitWarning");
+
+    warnInapplicableClipParams(session, undefined, "3|1");
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("sourceStart ignored"),
+    );
+  });
+
   it("says nothing for params the copy actually uses", () => {
     const warnSpy = vi.spyOn(maxConsole, "emitWarning");
 
-    warnInapplicableClipParams(arrangement, "4bar");
+    warnInapplicableClipParams(arrangement, "4bar", "3|1");
     warnInapplicableClipParams(session, undefined);
 
     expect(warnSpy).not.toHaveBeenCalled();

@@ -196,6 +196,9 @@ Live, or make sure your standalone Max is up to date. See
     `created`
   - Position in the Arrangement by bar|beat or locator
   - Lengthen or shorten a copy to fit an arrangement duration, as one clip
+  - Copy just part of a clip to the Arrangement (say, bars 3-4 of an 8-bar
+    clip). On a looping clip the part can run past the loop's end and wrap
+    around
   - A session clip's automation is written onto the track's lane over the copy's
     span, replacing what that parameter's lane held there (see
     [Clip Automation](/guide/automation#arrangement-clips))

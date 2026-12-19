@@ -96,6 +96,12 @@ export const toolDefDuplicate = defineTool("ppal-duplicate", {
         "clip/scene copies to the arrangement only. duration: <count>bar (e.g., '4bar'), n<fraction> note value (e.g., 'n/4'), or <count>bar+n<fraction> (e.g., '1bar+n/4'), or comma-separated one per copy; song meter. " +
         "Shorter than the source trims the copy; longer extends it, a looping one repeating its loop",
     }),
+    sourceStart: param(z.coerce.string().optional(), {
+      default:
+        "clip copies to the arrangement's main lane only. bar|beat in the clip (clip meter) where the copy starts, or comma-separated one per copy. " +
+        "arrangementLength says how much to copy (default: to the clip's end); past a loop's end it wraps, so '3|1' with '4bar' on a 4-bar loop plays bars 3-4 then 1-2",
+      smallModel: null,
+    }),
     toSlot: deprecatedParam(z.coerce.string().optional(), {
       replacedBy: "toPath",
     }),

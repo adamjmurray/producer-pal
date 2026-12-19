@@ -152,6 +152,7 @@ async function copyFrom(
     name: label.name,
     color: label.color,
     arrangementLength: label.length,
+    sourceStart: label.sourceStart,
     songTimeSigNumerator: numerator,
     songTimeSigDenominator: denominator,
     context: run.context,
