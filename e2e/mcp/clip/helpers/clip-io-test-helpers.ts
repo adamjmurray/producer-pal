@@ -317,3 +317,28 @@ export async function createClipWithMutedNote(
 
   return created.id;
 }
+
+/** A track's clips: its main lane's, and each take lane's. */
+export interface TrackClips {
+  arrangementClips?: Array<{ id: string; arrangementLength?: string }>;
+  takeLanes?: Array<{ clips: Array<{ id: string }> }>;
+}
+
+/**
+ * @param client - The connected MCP client
+ * @param trackIndex - The track to read
+ * @returns The track's main-lane clips and take lanes
+ */
+export async function readTrackClips(
+  client: Client,
+  trackIndex: number,
+): Promise<TrackClips> {
+  const result = await client.callTool({
+    name: "ppal-read-track",
+    arguments: { path: `t${trackIndex}`, include: ["arrangement-clips"] },
+  });
+
+  await sleep(100);
+
+  return parseToolResult<TrackClips>(result);
+}

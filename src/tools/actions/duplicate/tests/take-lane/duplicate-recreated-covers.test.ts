@@ -3,9 +3,9 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-// A re-created copy is made at its source's length and then resized, but what a
-// later copy can cut is the length it ends at. So copies shorter than their
-// source don't claim to cut each other.
+// A re-created copy asked for less than its source is cut to that length first,
+// so it covers and clears only that. Copies shorter than their source don't
+// claim to cut each other.
 
 import { describe, expect, it, vi } from "vitest";
 import "../duplicate-mocks-test-helpers.ts";
@@ -18,6 +18,7 @@ vi.mock(import("#src/shared/max/v8-max-console.ts"), () => ({
 }));
 
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
+import { cutCopiesInHolding } from "./duplicate-cut-short-test-helpers.ts";
 import {
   registerArrangementSource,
   registerLiveSet,
@@ -56,7 +57,7 @@ async function copyAll(
 describe("copies shorter than the clip they re-create", () => {
   it("doesn't say a promoted copy was shortened by one past its end", async () => {
     registerLiveSet();
-    registerTakeLaneTrack({ initialLanes: 1 });
+    cutCopiesInHolding(registerTakeLaneTrack({ initialLanes: 1 }));
     registerTakeLaneSource(EIGHT_BARS);
 
     const entries = await copyAll(
@@ -74,7 +75,7 @@ describe("copies shorter than the clip they re-create", () => {
 
   it("doesn't say a lane copy was shortened by one past its end", async () => {
     registerLiveSet();
-    registerTakeLaneTrack({ initialLanes: 0 });
+    cutCopiesInHolding(registerTakeLaneTrack({ initialLanes: 0 }));
     registerArrangementSource(true, undefined, { extraProps: EIGHT_BARS });
 
     const entries = await copyAll("t0/l0[9|1],t0/l0[13|1]", "2bar,2bar");
@@ -87,7 +88,7 @@ describe("copies shorter than the clip they re-create", () => {
 
   it("doesn't say a copy was cut by one that lands past its own end", async () => {
     registerLiveSet();
-    registerTakeLaneTrack({ initialLanes: 1 });
+    cutCopiesInHolding(registerTakeLaneTrack({ initialLanes: 1 }));
     registerTakeLaneSource(EIGHT_BARS);
 
     // 11|1 is a bar long, inside the 8-bar span 9|1's source would have had.
@@ -105,7 +106,7 @@ describe("copies shorter than the clip they re-create", () => {
 
   it("still says a copy a later one really cuts into was shortened", async () => {
     registerLiveSet();
-    registerTakeLaneTrack({ initialLanes: 1 });
+    cutCopiesInHolding(registerTakeLaneTrack({ initialLanes: 1 }));
     registerTakeLaneSource(EIGHT_BARS);
 
     // 9|1 is 4 bars long, and 11|1 lands on its back half.
@@ -120,7 +121,7 @@ describe("copies shorter than the clip they re-create", () => {
 
   it("still says a lane copy a later one really cuts into was shortened", async () => {
     registerLiveSet();
-    registerTakeLaneTrack({ initialLanes: 0 });
+    cutCopiesInHolding(registerTakeLaneTrack({ initialLanes: 0 }));
     registerArrangementSource(true, undefined, { extraProps: EIGHT_BARS });
 
     const entries = await copyAll("t0/l0[9|1],t0/l0[11|1]", "4bar,1bar");

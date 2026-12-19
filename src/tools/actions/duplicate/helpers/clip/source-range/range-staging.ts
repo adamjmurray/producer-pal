@@ -34,6 +34,9 @@ export interface RangeEdges {
   /** A beat the holding copy must stay past, for a clip the track's lanes
    * haven't seen yet (a stand-in); 0 for none */
   past: number;
+  /** A whole clip cut short, not a range: nothing is trimmed off its front, and
+   * the notes its end crosses aren't reported, as for a plain shorter copy */
+  whole?: boolean;
   /** Where to say a scratch clip couldn't be removed; unset warns */
   report?: (message: string) => void;
   context: Partial<ToolContext & ScratchClipContext>;
@@ -94,12 +97,13 @@ export function stageInHolding(
   const keptBeats = Math.min(lengthBeats, own - offsetBeats);
   const backTrimmed = offsetBeats + keptBeats < own - SAME_TIME_EPSILON;
   // Read before the trims, which hide the notes they cross.
-  const crossed = isMidiClip
-    ? firstCutsCrossed(
-        from,
-        backTrimmed ? [offsetBeats, offsetBeats + keptBeats] : [offsetBeats],
-      )
-    : [];
+  const crossed =
+    isMidiClip && edges.whole !== true
+      ? firstCutsCrossed(
+          from,
+          backTrimmed ? [offsetBeats, offsetBeats + keptBeats] : [offsetBeats],
+        )
+      : [];
   // No await from here to the move: see holdingAreaStartOnTrack.
   const holdingStart = holdingAreaStartOnTrack(
     track,
@@ -115,18 +119,21 @@ export function stageInHolding(
     context,
   );
 
-  try {
-    createAndDeleteTempClip(
-      track,
-      holdingStart,
-      offsetBeats,
-      isMidiClip,
-      context,
-    );
-  } catch (error) {
-    removeTempArrangementClip(track, holdingClipId, edges.report);
+  // A cut from the clip's own start has no front to trim.
+  if (offsetBeats > SAME_TIME_EPSILON) {
+    try {
+      createAndDeleteTempClip(
+        track,
+        holdingStart,
+        offsetBeats,
+        isMidiClip,
+        context,
+      );
+    } catch (error) {
+      removeTempArrangementClip(track, holdingClipId, edges.report);
 
-    throw error;
+      throw error;
+    }
   }
 
   return { holdingClipId, keptBeats, crossed };

@@ -7,9 +7,17 @@ import {
   isTakeLaneClip,
   type ArrangementTrack,
 } from "#src/tools/shared/arrangement/helpers/take-lanes.ts";
+import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
+import {
+  audioSampleBeats,
+  clipLengthBeats,
+} from "#src/tools/clip/helpers/audio-clip-timing.ts";
 import { pairValues } from "#src/tools/shared/validation/lists/list-pairing.ts";
 import { requireSameLength } from "#src/tools/shared/validation/lists/list-lengths.ts";
-import { parseArrangementLength } from "../arrangement-length.ts";
+import {
+  copyLengthBeats,
+  parseArrangementLength,
+} from "../arrangement-length.ts";
 import { rangeCopyLengthBeats } from "../source-range/source-start-offset.ts";
 
 /**
@@ -71,11 +79,15 @@ export function copiesOverSource(
  * is the source's own length. Every length was checked before any copy, so
  * this one parses.
  *
- * A take-lane source's copies are re-created at its own length and resized
- * after. On a lane growing clears nothing, so such a copy clears exactly the
- * source's length. Promoted to the main lane, growing clears ahead, so it
- * reaches the longer of the two. Ordering a copy against a shorter span is how
- * it lands in the safe bucket while really overwriting a source.
+ * A re-created copy asked for less than the clip is cut first (see
+ * {@link recreatedCutShort}), so it clears only that. Otherwise it is
+ * re-created at the source's length and resized after: on a lane growing clears
+ * nothing, so it clears exactly the source's length; promoted to the main lane
+ * it reaches the longer of the two. Ordering a copy against a shorter span
+ * lands it in the safe bucket while it really overwrites a source.
+ *
+ * An audio copy onto a take lane clears the whole sample's length, whatever it
+ * is trimmed to after (see {@link laneAudioReach}).
  * @param source - The clip being copied
  * @param arrangementLength - The raw arrangementLength param
  * @param songTimeSigNumerator - Song time signature numerator
@@ -92,23 +104,73 @@ export function copySpanBeats(
   toTakeLane: boolean,
   sourceStart?: string,
 ): number {
-  if (arrangementLength == null) {
-    return knownCopyLength(source, sourceStart);
-  }
-
-  const asked = parseArrangementLength(
+  const span = finalSpanBeats(
+    source,
     arrangementLength,
     songTimeSigNumerator,
     songTimeSigDenominator,
+    toTakeLane,
+    sourceStart,
   );
 
-  if (!isTakeLaneClip(source)) {
-    return asked;
+  return toTakeLane ? Math.max(span, laneAudioReach(source)) : span;
+}
+
+/**
+ * How far an audio copy onto a take lane clears, whatever length it ends at.
+ * `create_audio_clip` on a lane makes the whole sample at the target and
+ * clears that stretch; a lane clip can't be moved or cleared afterward, so the
+ * copy can't be made elsewhere and trimmed in.
+ * @param source - The clip being copied
+ * @returns The sample's length in beats, 0 for a MIDI clip or an unknown one
+ */
+export function laneAudioReach(source: LiveAPI): number {
+  return source.getProperty("is_midi_clip") === 1
+    ? 0
+    : audioSampleBeats(source);
+}
+
+/**
+ * Whether a whole-clip copy that has to be re-created is cut to the length
+ * asked for before it is made. It lands at its final length, so it clears no
+ * more than that. Live's arrangement duplicate can't place a clip on a take
+ * lane or copy one off it, so those copies are re-created; made at the clip's
+ * own length and shrunk after, one would clear everything in that length,
+ * including clips the finished copy never reaches. A length that is the length
+ * the re-create makes, or longer, is made as before and grown after.
+ *
+ * An audio copy onto a take lane is never cut: it can't be made from a piece
+ * (see {@link laneAudioReach}).
+ * @param source - The clip being copied
+ * @param arrangementLength - The raw arrangementLength param
+ * @param songTimeSigNumerator - Song time signature numerator
+ * @param songTimeSigDenominator - Song time signature denominator
+ * @param toTakeLane - Whether the copy lands on a take lane
+ * @returns True for a re-created copy asked for less than the re-create makes
+ */
+export function recreatedCutShort(
+  source: LiveAPI,
+  arrangementLength: string | undefined,
+  songTimeSigNumerator: number,
+  songTimeSigDenominator: number,
+  toTakeLane: boolean,
+): boolean {
+  if (
+    arrangementLength == null ||
+    !(toTakeLane || isTakeLaneClip(source)) ||
+    (toTakeLane && source.getProperty("is_midi_clip") !== 1)
+  ) {
+    return false;
   }
 
-  const own = knownCopyLength(source);
-
-  return toTakeLane ? own : Math.max(own, asked);
+  return isShorterThanRecreate(
+    source,
+    parseArrangementLength(
+      arrangementLength,
+      songTimeSigNumerator,
+      songTimeSigDenominator,
+    ),
+  );
 }
 
 /**
@@ -124,6 +186,63 @@ export function knownCopyLength(source: LiveAPI, sourceStart?: string): number {
     return rangeCopyLengthBeats(source, sourceStart);
   } catch {
     return Number.NaN;
+  }
+}
+
+/**
+ * What a copy clears before its length is settled, apart from a lane's audio.
+ * @param source - The clip being copied
+ * @param arrangementLength - The raw arrangementLength param
+ * @param songTimeSigNumerator - Song time signature numerator
+ * @param songTimeSigDenominator - Song time signature denominator
+ * @param toTakeLane - Whether the copy lands on a take lane
+ * @param sourceStart - Where in the clip the copy starts, when not its start
+ * @returns Span in beats
+ */
+function finalSpanBeats(
+  source: LiveAPI,
+  arrangementLength: string | undefined,
+  songTimeSigNumerator: number,
+  songTimeSigDenominator: number,
+  toTakeLane: boolean,
+  sourceStart: string | undefined,
+): number {
+  if (arrangementLength == null) {
+    return knownCopyLength(source, sourceStart);
+  }
+
+  const asked = parseArrangementLength(
+    arrangementLength,
+    songTimeSigNumerator,
+    songTimeSigDenominator,
+  );
+
+  if (!isTakeLaneClip(source) || isShorterThanRecreate(source, asked)) {
+    return asked;
+  }
+
+  const own = knownCopyLength(source);
+
+  return toTakeLane ? own : Math.max(own, asked);
+}
+
+/**
+ * @param source - The clip being copied
+ * @param beats - A length asked for
+ * @returns Whether it is less than the clip a re-create makes: the clip's span
+ *   in the arrangement, its loop for a session clip. False when the clip can't
+ *   be read.
+ */
+function isShorterThanRecreate(source: LiveAPI, beats: number): boolean {
+  try {
+    const made =
+      source.getProperty("is_arrangement_clip") === 1
+        ? copyLengthBeats(source)
+        : clipLengthBeats(source);
+
+    return beats < made - SAME_TIME_EPSILON;
+  } catch {
+    return false;
   }
 }
 

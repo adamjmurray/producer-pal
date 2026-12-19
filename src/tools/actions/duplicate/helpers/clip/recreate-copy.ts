@@ -19,6 +19,7 @@ import { withoutWriteEffects } from "#src/tools/shared/arrangement/helpers/arran
 import { withLandedColor } from "../minimal-clip-info.ts";
 import { parseArrangementLength, resizeCopy } from "./arrangement-length.ts";
 import { type CopyAttempt, type CopyOptions } from "./duplicate-one-copy.ts";
+import { recreatedCutShort } from "./plan/copy-plan.ts";
 import { copySourceRange } from "./source-range/copy-source-range.ts";
 import { recreateSourceRange } from "./source-range/recreate-source-range.ts";
 
@@ -56,7 +57,9 @@ interface RecreatedClip {
  * half to add — the source was never at risk.
  *
  * A `sourceStart` is cut from a trimmed copy in the holding area first, since a
- * re-create is always of a whole clip.
+ * re-create is always of a whole clip. So is a whole copy asked for less than
+ * the clip: made at the clip's length and shrunk after, it would clear
+ * everything in that length first.
  * @param options - Everything the copy needs
  * @param destination - The TakeLane, or the Track for a promoted copy
  * @param kind - What to call this copy in the reason
@@ -81,16 +84,31 @@ export async function recreateCopy(
       left.push(message);
     },
   };
+  const cutShort =
+    offsetBeats === 0 &&
+    recreatedCutShort(
+      options.object,
+      options.arrangementLength,
+      options.songTimeSigNumerator,
+      options.songTimeSigDenominator,
+      kind === "take-lane",
+    );
   let made: RecreatedClip;
 
   try {
-    if (offsetBeats > 0 && kind === "promoted") {
-      return await promoteRange(options, destination, offsetBeats, notes);
+    if ((offsetBeats > 0 || cutShort) && kind === "promoted") {
+      return await promoteRange(
+        options,
+        destination,
+        offsetBeats,
+        notes,
+        cutShort,
+      );
     }
 
     made =
-      offsetBeats > 0
-        ? recreateRange(options, destination, offsetBeats, notes)
+      offsetBeats > 0 || cutShort
+        ? recreateRange(options, destination, offsetBeats, notes, cutShort)
         : {
             clip: recreateClip(
               options.object,
@@ -105,7 +123,7 @@ export async function recreateCopy(
             edgeNotes: [],
           };
   } catch (error) {
-    return failedCopy(error, options, kind, left);
+    return failedCopy(error, options, kind, left, cutShort);
   }
 
   const { clip } = made;
@@ -113,7 +131,8 @@ export async function recreateCopy(
     made.resize && options.arrangementLength != null
       ? await resizeRecreatedCopy(clip, options.arrangementLength, options)
       : null;
-  // The source's length no longer matters once the copy is sized as asked.
+  // The source's length no longer matters once the copy is sized as asked. A
+  // lane clip cut from a piece is not resized: its loss is its own length.
   const kept =
     resized == null ? losses : losses.filter((loss) => !isSpanLoss(loss));
 
@@ -139,6 +158,7 @@ export async function recreateCopy(
  * @param lane - The take lane
  * @param offsetBeats - Beats of the source the copy leaves off its front
  * @param notes - What the copy collects
+ * @param whole - Whether this is a whole clip cut short, not a range
  * @returns The lane clip
  */
 function recreateRange(
@@ -146,6 +166,7 @@ function recreateRange(
   lane: LiveAPI,
   offsetBeats: number,
   notes: CopyNotes,
+  whole: boolean,
 ): RecreatedClip {
   const {
     clip,
@@ -163,6 +184,7 @@ function recreateRange(
     losses: notes.losses,
     report: notes.report,
     context: options.context,
+    whole,
   });
 
   return { clip, resize: grows, edgeNotes };
@@ -174,6 +196,7 @@ function recreateRange(
  * @param track - The track the copy lands on
  * @param offsetBeats - Beats of the source the copy leaves off its front
  * @param notes - What the copy collects
+ * @param whole - Whether this is a whole clip cut short, not a range
  * @returns The copy, which is already sized as asked
  */
 async function promoteRange(
@@ -181,6 +204,7 @@ async function promoteRange(
   track: LiveAPI,
   offsetBeats: number,
   notes: CopyNotes,
+  whole: boolean,
 ): Promise<CopyAttempt> {
   const copy = await copySourceRange({
     source: options.object,
@@ -197,6 +221,7 @@ async function promoteRange(
     losses: notes.losses,
     report: notes.report,
     context: options.context,
+    whole,
   });
 
   // A clip was placed before the copy went missing, and a scratch clip may be
@@ -247,6 +272,7 @@ function mainTrack(options: CopyOptions): LiveAPI {
  * @param options - Everything the copy needs
  * @param kind - What to call this copy in the reason
  * @param left - Scratch clips that couldn't be removed
+ * @param cutShort - Whether the copy was made at the length asked for
  * @returns The partial clip, or the reason there is none
  */
 function failedCopy(
@@ -254,13 +280,16 @@ function failedCopy(
   options: CopyOptions,
   kind: RecreateKind,
   left: string[],
+  cutShort: boolean,
 ): CopyAttempt {
   if (error instanceof PartialRecreateError) {
     return {
       copy: withLandedColor(error.partialClip, options.color, (landed) =>
         joinDetails([
           `the ${kind} copy is incomplete (${error.message})`,
-          options.arrangementLength == null ? undefined : "not resized",
+          options.arrangementLength == null || cutShort
+            ? undefined
+            : "not resized",
           ...left,
           landed,
         ]),

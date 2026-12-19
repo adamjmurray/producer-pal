@@ -23,7 +23,7 @@ import {
   type CopyLane,
 } from "./overwrites/copy-overwrites.ts";
 import { copyLengthBeats } from "./arrangement-length.ts";
-import { copySpanBeats } from "./plan/copy-plan.ts";
+import { copySpanBeats, recreatedCutShort } from "./plan/copy-plan.ts";
 import { recreateCopy } from "./recreate-copy.ts";
 import { sourceStartOffset } from "./source-range/source-start-offset.ts";
 
@@ -157,19 +157,30 @@ async function clearingCopy(
   write: () => CopyAttempt | Promise<CopyAttempt>,
 ): Promise<CopyAttempt> {
   const { object, startBeats } = options;
-  // A re-created copy lands at the source's length before it is resized, so
-  // the copy may reach either.
+  const toTakeLane = options.target.takeLane != null;
+  // A re-created copy is made at the source's length and resized after, unless
+  // it is asked for less, which cuts it first.
   const spanBeats = copySpanBeats(
     object,
     options.arrangementLength,
     options.songTimeSigNumerator,
     options.songTimeSigDenominator,
-    options.target.takeLane != null,
+    toTakeLane,
     options.sourceStart,
   );
-  // A copy from partway in never lands at the source's whole length.
+  const cutShort = recreatedCutShort(
+    object,
+    options.arrangementLength,
+    options.songTimeSigNumerator,
+    options.songTimeSigDenominator,
+    toTakeLane,
+  );
+  // A copy from partway in, or one cut short, never lands at the source's whole
+  // length.
   const sourceBeats =
-    options.sourceStart == null ? copyLengthBeats(object) : spanBeats;
+    options.sourceStart == null && !cutShort
+      ? copyLengthBeats(object)
+      : spanBeats;
   const { made, cleared } = await copyClearingAsync(
     options.ledger,
     where,

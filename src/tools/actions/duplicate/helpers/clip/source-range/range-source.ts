@@ -18,6 +18,7 @@ import {
   removeTempArrangementClip,
   type ScratchClipContext,
 } from "#src/tools/shared/arrangement/helpers/scratch-clips.ts";
+import { isSpanLoss } from "#src/tools/shared/clip/arrangement-span.ts";
 import {
   PartialRecreateError,
   recreateClip,
@@ -92,6 +93,7 @@ function withStandIn<T>(
   // Well past the copy, so it can't be where the copy lands.
   const at = holdingAreaStartOnTrack(track, request.clearBeats, context);
   let standIn: LiveAPI;
+  const lost: string[] = [];
 
   try {
     standIn = recreateClip(
@@ -100,9 +102,11 @@ function withStandIn<T>(
       at,
       undefined,
       undefined,
-      request.losses,
+      lost,
       withScratchReporter(context, report),
     );
+    // The stand-in's own length says nothing of the copy's.
+    request.losses.push(...lost.filter((loss) => !isSpanLoss(loss)));
   } catch (error) {
     // A half-made stand-in is no use to anyone.
     if (error instanceof PartialRecreateError) {

@@ -36,6 +36,8 @@ export interface SourceRangeRecreate {
   offsetBeats: number;
   /** How long the copy is; the rest of the clip when unset */
   lengthBeats?: number;
+  /** A whole clip cut short, not a range (see RangeEdges) */
+  whole?: boolean;
   name: string | undefined;
   color: string | undefined;
   /** What the re-creates lost, added to */

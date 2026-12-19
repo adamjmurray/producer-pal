@@ -195,6 +195,19 @@ export function audioClipSampleSeconds(clip: LiveAPI): number {
 }
 
 /**
+ * How long a whole audio sample plays at the Set's tempo, as a clip made from
+ * the file alone (`create_audio_clip`) is sized.
+ * @param clip - An audio clip playing the sample
+ * @returns Length in beats, or 0 when the sample's length is unknown
+ */
+export function audioSampleBeats(clip: LiveAPI): number {
+  const seconds = audioClipSampleSeconds(clip);
+  const beats = (seconds * currentTempo()) / 60;
+
+  return seconds > 0 && Number.isFinite(beats) ? beats : 0;
+}
+
+/**
  * The Live Set's current tempo.
  * @returns Tempo in BPM
  */

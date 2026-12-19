@@ -159,7 +159,7 @@ describe("sourceStart to a take lane", () => {
     registerArrangementSource(true, undefined, { extraProps: EIGHT_BARS });
     registerTakeLaneTrack({ initialLanes: 0 });
 
-    await copyToLane({ sourceStart: "1|1" });
+    await copyToLane({ sourceStart: "1|1", arrangementLength: undefined });
 
     expect(createShortenedClipInHoldingMock).not.toHaveBeenCalled();
   });

@@ -362,11 +362,10 @@ function arrangementCovers(
 ): Cover[] | undefined {
   const { numerator, denominator } = meter;
   // A re-created copy of a session clip is its loop length; a duplicate is
-  // what copyLengthBeats says. Either takes the length asked for. A re-created
-  // copy is made at its own length and resized after, which can clear more than
-  // it ends up covering (copySpanBeats, for what a copy clears). What counts
-  // here is what the copy covers when it is done: that is what a later copy can
-  // replace or cut, and what it replaces or cuts of an earlier one.
+  // what copyLengthBeats says. Either takes the length asked for. What counts
+  // here is what the copy covers when it is done (copySpanBeats, for what it
+  // clears on the way): that is what a later copy can replace or cut, and what
+  // it replaces or cuts of an earlier one.
   const recreated = target.takeLane != null || isTakeLaneClip(clip);
   const own =
     recreated && clip.sceneIndex != null

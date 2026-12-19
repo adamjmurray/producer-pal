@@ -30,6 +30,8 @@ export interface SourceRangeCopy {
   offsetBeats: number;
   /** How long the copy is; the rest of the clip when unset */
   lengthBeats?: number;
+  /** A whole clip cut short, not a range (see RangeEdges) */
+  whole?: boolean;
   /** The song's meter, which a lengthened copy is resized in */
   meter: SongMeter;
   name?: string;

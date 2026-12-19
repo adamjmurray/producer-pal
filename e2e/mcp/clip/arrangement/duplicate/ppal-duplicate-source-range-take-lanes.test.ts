@@ -29,6 +29,7 @@ import {
   createClipAndSettle,
   duplicateClipAndSettle,
   readClipFully,
+  readTrackClips,
 } from "../../helpers/clip-io-test-helpers.ts";
 import {
   AUDIO_TRACK,
@@ -41,11 +42,6 @@ const ctx = setupMcpTestContext();
 // One note at the top of each bar, so the notes say which bars a copy plays.
 const BAR_NOTES = "C3 1|1 D3 2|1 E3 3|1 F3 4|1 G3 5|1 A3 6|1 B3 7|1 C4 8|1";
 const MIDI = `t${EMPTY_MIDI_TRACK}`;
-
-interface TrackClips {
-  arrangementClips?: Array<{ id: string; arrangementLength?: string }>;
-  takeLanes?: Array<{ clips: Array<{ id: string }> }>;
-}
 
 describe("duplicate a range of a clip to and from a take lane", () => {
   it("puts bars 3-4 of an 8-bar clip on a take lane", async () => {
@@ -69,7 +65,7 @@ describe("duplicate a range of a clip to and from a take lane", () => {
     expect(read.start).toBe("3|1");
 
     // The piece it was cut from is gone, and the source is whole.
-    const track = await readTrack(EMPTY_MIDI_TRACK);
+    const track = await readTrackClips(ctx.client!, EMPTY_MIDI_TRACK);
 
     expect(track.arrangementClips).toStrictEqual([
       expect.objectContaining({ id: source.id, arrangementLength: "8bar" }),
@@ -100,7 +96,7 @@ describe("duplicate a range of a clip to and from a take lane", () => {
 
     // Only the copy is on the main lane: the stand-in and piece are gone. The
     // take stays on its lane, whole.
-    const track = await readTrack(EMPTY_MIDI_TRACK);
+    const track = await readTrackClips(ctx.client!, EMPTY_MIDI_TRACK);
 
     expect(track.arrangementClips).toStrictEqual([
       expect.objectContaining({ id: copy.id, arrangementLength: "2bar" }),
@@ -127,9 +123,9 @@ describe("duplicate a range of a clip to and from a take lane", () => {
     expect(copy.path).toBe(`${MIDI}/l1[9|1]`);
     expect(read.arrangementLength).toBe("2bar");
     expect(read.start).toBe("3|1");
-    expect((await readTrack(EMPTY_MIDI_TRACK)).arrangementClips).toStrictEqual(
-      [],
-    );
+    expect(
+      (await readTrackClips(ctx.client!, EMPTY_MIDI_TRACK)).arrangementClips,
+    ).toStrictEqual([]);
   });
 
   it("wraps around the loop of a looping clip on a take lane", async () => {
@@ -196,9 +192,9 @@ describe("duplicate a range of a clip to and from a take lane", () => {
     expect(read.firstStart).toBe("3|1");
 
     // Nothing is left on the main lane but the source.
-    expect((await readTrack(AUDIO_TRACK)).arrangementClips).toStrictEqual([
-      expect.objectContaining({ id: source.id }),
-    ]);
+    expect(
+      (await readTrackClips(ctx.client!, AUDIO_TRACK)).arrangementClips,
+    ).toStrictEqual([expect.objectContaining({ id: source.id })]);
   });
 
   it("doesn't say copies that never touch shorten each other", async () => {
@@ -236,18 +232,3 @@ describe("duplicate a range of a clip to and from a take lane", () => {
     }
   });
 });
-
-/**
- * @param track - The track to read
- * @returns The track's main-lane clips and take lanes
- */
-async function readTrack(track: number): Promise<TrackClips> {
-  const result = await ctx.client!.callTool({
-    name: "ppal-read-track",
-    arguments: { path: `t${track}`, include: ["arrangement-clips"] },
-  });
-
-  await sleep(100);
-
-  return parseToolResult<TrackClips>(result);
-}

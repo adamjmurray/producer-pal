@@ -125,6 +125,14 @@ Entry: `handleArrangementStartOperation()` in `arrangement-move.ts`
   of over its old neighbors. On a take lane it grows without clearing and stops
   at the next clip, since nothing on a lane can be deleted.
 
+**Audio on a take lane is made the whole sample long.** `create_audio_clip`
+takes no length, and nothing on a lane can be moved, duplicated or deleted. So a
+copy re-created there clears the sample's length of the lane before it is
+trimmed, including clips past where the copy ends. MIDI has no such limit (its
+length is a parameter), and a main lane builds a clip elsewhere and moves it in.
+`duplicate` makes a call's audio copies on one lane in ascending order and says
+what each cut.
+
 Neither step can be undone, so a move that would be refused (a track that won't
 take the clip) is checked first: nothing is moved or resized, and the refusal is
 the reason on the entry. A lengthen whose move then fails anyway is skipped too

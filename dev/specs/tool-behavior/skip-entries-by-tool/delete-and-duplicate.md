@@ -206,6 +206,36 @@ Part of [Skip entries, tool by tool](README.md).
   `{path, detail: "Live made no copy there"}` plus anything left behind. A
   length past the range grows the lane clip, which stops at the next clip on its
   lane; its `detail` says where it landed.
+- **duplicate: a re-created copy asked for less than the clip.** A copy to a
+  take lane, or off one, is re-created. Asked for an `arrangementLength` shorter
+  than the clip, it is cut to that length in the holding area first (the way a
+  `sourceStart` range is) and re-created or moved from the cut piece, so it
+  clears only the span it ends up covering. The entry has the same texts as any
+  re-created copy (`re-created on the take lane`,
+  `promoted to the main lane by re-creating it`, what a re-create loses), with
+  two differences. The piece's cut notes aren't counted, as for a plain shorter
+  copy, and a promoted copy's stand-in being made shorter is not reported, since
+  the copy isn't the stand-in. A lane clip that lands shorter than asked says
+  `length is X, not Y` as ever, and nothing is "not resized" on a partial
+  failure, as nothing was resized. A length at or past what the re-create makes
+  (a clip's own length, a session clip's loop) is re-created at that length and
+  grown after, as before. What the copy is planned to clear (the order of a
+  fan-out, what a later copy says it overwrote or shortened) follows the same
+  split.
+- **duplicate: audio re-created onto a take lane clears the sample's length.**
+  Audio is not cut first: `create_audio_clip` on a lane makes the whole sample,
+  at the clip's warp state, and clears that stretch of the lane, and a lane clip
+  can't be built elsewhere. A neighbour inside that stretch past the copy's end
+  is cut or overwritten, and the copy's entry says which clip
+  (`shortened the clip at ...`, `overwrote the clip at ...`), from the length
+  the sample plays at the Set's tempo (an estimate: a warped clip's real length
+  follows its warp markers). The same holds for `sourceStart`. The planner makes
+  a call's own audio copies on one lane in ascending order, so a copy never cuts
+  a later copy of the same call, and entries still come back in the order asked.
+  It can't avoid clips already on the lane. A promoted audio copy is cut first
+  like MIDI, since the main lane builds it elsewhere. A clip whose sample length
+  can't be read is planned as the asked length, and a cut it causes is still
+  reported from what the lane shows.
 - **duplicate: automation written for another length.** A session clip with
   automation copied to the arrangement at an `arrangementLength` other than its
   own has its track automation lane written for the span first. If that stops

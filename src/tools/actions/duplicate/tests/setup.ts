@@ -44,9 +44,16 @@ export const updateClipMock = vi.fn(
 /**
  * Mock implementation for createShortenedClipInHolding.
  */
-export const createShortenedClipInHoldingMock = vi.fn(() => ({
-  holdingClipId: "holding_clip_id",
-}));
+export const createShortenedClipInHoldingMock = vi.fn(
+  (
+    _source?: unknown,
+    _track?: unknown,
+    _lengthBeats?: number,
+    _holdingStart?: number,
+  ) => ({
+    holdingClipId: "holding_clip_id",
+  }),
+);
 
 /**
  * Build a fake placed arrangement clip on a track at a position. Shared by the
