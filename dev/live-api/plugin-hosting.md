@@ -90,7 +90,9 @@ it.
   tabs, so map mode isn't saved and comes back off after a Set reload or a
   device duplicate; without parameter mode the toggle never lit in Live and
   couldn't be turned off): links a slot to a plug-in control by hand, like
-  Live's Configure. A generated device has none; its slots are fixed.
+  Live's Configure. A generated device has none; its slots are fixed. Checked by
+  hand with a VST3 (Pro-Q 4) and an AU (AUDelay): map, remap, unmap, and the
+  toggle off after a reload and a duplicate.
   - In map mode every knob gets `ignoreclick 1`, so a click anywhere in a cell
     reaches the `ubutton` behind it, which sends `knobclick <n>` to the code
     box. The click arms the knob's slot: a border (`knobarm<n>`, a hidden
