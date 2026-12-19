@@ -69,7 +69,8 @@ Part of [Skip entries, tool by tool](README.md).
   `end` agrees with its span. A throw after the span moved still says
   `lengthened`. create-clip's `length` for an audio clip is the region its
   sample covers, not how long the clip is on the timeline: a clip that spans
-  less (see above) reads that span as `arrangementLength` in read-clip.
+  less (see above) also gets `arrangementLength`, the span, in its create entry
+  and in read-clip.
 - **update-clip: a step sequencer clip takes no note work.** A Live 13 step
   sequencer clip is a MIDI clip whose steps the API can't read or write (as of
   13.0b28 its notes calls answer no notes from Max and throw in Python; before

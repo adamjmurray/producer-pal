@@ -7,7 +7,10 @@ import { describe, expect, it } from "vitest";
 import { LIVE_API_WARP_MODE_TEXTURE } from "#src/tools/constants.ts";
 import { dbToLiveGain } from "#src/tools/shared/helpers/gain-conversion.ts";
 import { createClip } from "../../create-clip.ts";
-import { setupSessionAudioClipMocks } from "../create-clip-test-helpers.ts";
+import {
+  setupAudioArrangementClipMocks,
+  setupSessionAudioClipMocks,
+} from "../create-clip-test-helpers.ts";
 
 /** What Live holds after taking every audio write as asked. */
 const KEPT = {
@@ -59,5 +62,32 @@ describe("createClip - audio properties Live didn't keep", () => {
         detail: "gainDb, pitchShift, warpMode read back as shown, not as sent",
       }),
     );
+  });
+});
+
+describe("createClip - an audio clip that spans less than its sample", () => {
+  const ASKED_AT = {
+    trackIndex: 0,
+    arrangementStart: "21|1",
+    sampleFile: "/path/to/loop.wav",
+  };
+
+  it("reports the span beside the sample's length", async () => {
+    setupAudioArrangementClipMocks({ clipLength: 36, span: 32 });
+
+    const result = await createClip(ASKED_AT);
+
+    expect(result).toStrictEqual(
+      expect.objectContaining({ length: "9bar", arrangementLength: "8bar" }),
+    );
+  });
+
+  it("says nothing when the clip spans its whole sample", async () => {
+    setupAudioArrangementClipMocks({ clipLength: 36 });
+
+    const result = await createClip(ASKED_AT);
+
+    expect(result).toStrictEqual(expect.objectContaining({ length: "9bar" }));
+    expect(result).not.toHaveProperty("arrangementLength");
   });
 });

@@ -226,6 +226,8 @@ export function setupSessionAudioClipMocks(
 
 interface SetupAudioArrangementMocksOptions {
   clipLength?: number;
+  /** Beats the clip spans on the timeline; the sample's length unless set */
+  span?: number;
 }
 
 /**
@@ -238,7 +240,7 @@ interface SetupAudioArrangementMocksOptions {
 export function setupAudioArrangementClipMocks(
   options: SetupAudioArrangementMocksOptions = {},
 ): ArrangementClipMockHandles {
-  const { clipLength = 8 } = options;
+  const { clipLength = 8, span = clipLength } = options;
 
   const liveSet = registerLiveSetWithTimeSig();
 
@@ -251,6 +253,7 @@ export function setupAudioArrangementClipMocks(
     methods: {
       create_audio_clip: (_sampleFile, start) => {
         clipProps.start_time = start;
+        clipProps.end_time = (start as number) + span;
 
         return ["id", "arrangement_audio_clip"];
       },

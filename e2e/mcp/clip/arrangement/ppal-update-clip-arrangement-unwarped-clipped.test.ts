@@ -56,8 +56,14 @@ function makeLoop(path: string, warping: boolean): Promise<{ id: string }> {
 async function makeClippedClip(lane: string): Promise<string> {
   await makeLoop(`${AUDIO}${lane}[27|1]`, true);
 
-  const { id } = await makeLoop(`${AUDIO}${lane}[21|1]`, false);
+  const made = await makeLoop(`${AUDIO}${lane}[21|1]`, false);
+  const { id } = made;
   const clip = await readClipFully(ctx.client!, { id });
+
+  // create-clip says so itself: the sample's length, and the shorter span.
+  expect(made).toStrictEqual(
+    expect.objectContaining({ length: "9bar", arrangementLength: "8bar" }),
+  );
 
   // The whole point: it spans 8 bars of a 9-bar sample.
   expect(clip.arrangementLength).toBe("8bar");
