@@ -91,7 +91,7 @@ describe("vibe argv", () => {
   const input = {
     instructions: "Be helpful.",
     instructionsFile: "/tmp/x/instructions.md",
-    model: "mistral-large-4",
+    model: "mistral-5-flash",
     mcpUrl: "http://localhost:3350/mcp",
     preparedArgs: ["--trust", "--enabled-tools", "producer_pal_eval_*"],
   };
@@ -111,7 +111,7 @@ describe("vibe argv", () => {
     expect(vibeTurnArgs({ ...input, effort: "low" })).toStrictEqual([
       ...base,
       "--model",
-      "mistral-large-4",
+      "mistral-5-flash",
       "--thinking",
       "low",
     ]);
@@ -128,7 +128,7 @@ describe("vibe argv", () => {
     expect(vibeJudgeArgs(input)).toStrictEqual([
       ...base,
       "--model",
-      "mistral-large-4",
+      "mistral-5-flash",
     ]);
   });
 });

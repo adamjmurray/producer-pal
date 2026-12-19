@@ -33,7 +33,7 @@ export const ANTHROPIC_CONFIG: ProviderConfig = {
 export const ANTIGRAVITY_CONFIG: ProviderConfig = {
   apiKeyEnvVar: "",
   providerName: "Antigravity CLI",
-  defaultModel: "gemini-4-hydrogen",
+  defaultModel: "gemini-helium",
   apiKeyOptional: true,
 };
 
@@ -155,7 +155,7 @@ function isUnslothUrl(baseUrl: string): boolean {
 export const VIBE_CONFIG: ProviderConfig = {
   apiKeyEnvVar: "",
   providerName: "Mistral Vibe CLI",
-  defaultModel: "mistral-large-4",
+  defaultModel: "mistral-5-flash",
   apiKeyOptional: true,
 };
 

@@ -38,10 +38,10 @@ import { splitFlatToolResult } from "./flat-tool-result.ts";
 
 /**
  * Base ids, which take `--effort`. An id with the effort in it
- * (`gemini-4-hydrogen-low`) also passes through, but `agy` refuses it together
+ * (`gemini-helium-low`) also passes through, but `agy` refuses it together
  * with `--thinking`.
  */
-export const ANTIGRAVITY_MODELS = ["gemini-4-hydrogen"];
+export const ANTIGRAVITY_MODELS = ["gemini-helium"];
 
 /** Reads the file a too-big tool result was saved to; undefined if missing. */
 export type ReadSpilledOutput = (
@@ -58,7 +58,7 @@ export const ANTIGRAVITY_TRANSPORT: AgentCliTransport = {
   // Either one moves the run off the signed-in account and onto metered billing.
   strippedEnvVars: ["GEMINI_API_KEY", "AGY_ADC_AUTH"],
   models: ANTIGRAVITY_MODELS,
-  judgeModel: "gemini-4-hydrogen",
+  judgeModel: "gemini-helium",
   // `agy --effort` also takes none and max, but no model on a personal account
   // lists them, so `off` is refused up front.
   efforts: { low: "low", medium: "medium", high: "high", ultra: "xhigh" },

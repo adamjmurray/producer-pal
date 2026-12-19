@@ -125,24 +125,24 @@ scripts/eval [options]
 Models use `provider/model` format, or just the model name if the provider can
 be inferred from the prefix:
 
-| Format                          | Provider    |
-| ------------------------------- | ----------- |
-| `gemini-4-neon`                 | google      |
-| `claude-sonnet-5-5`             | anthropic   |
-| `gpt-6.2-sol`                   | openai      |
-| `google/gemini-4-neon`          | google      |
-| `anthropic/claude-sonnet-5-5`   | anthropic   |
-| `codex-code/sol`                | codex-code  |
-| `codex-code/luna`               | codex-code  |
-| `claude-code/sonnet`            | claude-code |
-| `claude-code/opus`              | claude-code |
-| `claude-code/haiku`             | claude-code |
-| `claude-code/fable`             | claude-code |
-| `antigravity/gemini-4-hydrogen` | antigravity |
-| `vibe/mistral-large-4`          | vibe        |
-| `openrouter/some-model`         | openrouter  |
-| `vercel/openai/gpt-6-luna`      | vercel      |
-| `local/model-name`              | local       |
+| Format                        | Provider    |
+| ----------------------------- | ----------- |
+| `gemini-4-neon`               | google      |
+| `claude-sonnet-5-5`           | anthropic   |
+| `gpt-6.2-sol`                 | openai      |
+| `google/gemini-4-neon`        | google      |
+| `anthropic/claude-sonnet-5-5` | anthropic   |
+| `codex-code/sol`              | codex-code  |
+| `codex-code/luna`             | codex-code  |
+| `claude-code/sonnet`          | claude-code |
+| `claude-code/opus`            | claude-code |
+| `claude-code/haiku`           | claude-code |
+| `claude-code/fable`           | claude-code |
+| `antigravity/gemini-helium`   | antigravity |
+| `vibe/mistral-5-flash`        | vibe        |
+| `openrouter/some-model`       | openrouter  |
+| `vercel/openai/gpt-6-luna`    | vercel      |
+| `local/model-name`            | local       |
 
 Only the first `/` splits provider from model, so a model name can contain
 slashes of its own: `local/qwen/qwen3.8-27b` is the `qwen/qwen3.8-27b` model on
@@ -266,10 +266,10 @@ scripts/eval -m claude-code/sonnet -t connect-to-ableton
 scripts/eval -m codex-code/luna -t connect-to-ableton
 
 # Requires `agy` on PATH and `agy login`
-scripts/eval -m antigravity/gemini-4-hydrogen -t connect-to-ableton
+scripts/eval -m antigravity/gemini-helium -t connect-to-ableton
 
 # Requires `vibe` on PATH and signed in (`vibe --setup`)
-scripts/eval -m vibe/mistral-large-4 -t connect-to-ableton
+scripts/eval -m vibe/mistral-5-flash -t connect-to-ableton
 ```
 
 Every transport strips the vendor's API-key environment variables before
@@ -821,8 +821,8 @@ scripts/chat -m local/some-model -b http://localhost:1234/v1 -1 "list tracks"
 # Subscription CLIs (requires that CLI installed and logged in)
 scripts/chat -m claude-code/sonnet -1 -u "list tracks in the set"
 scripts/chat -m codex-code/luna -1 "list tracks in the set"
-scripts/chat -m antigravity/gemini-4-hydrogen -1 "list tracks in the set"
-scripts/chat -m vibe/mistral-large-4 -1 "list tracks in the set"
+scripts/chat -m antigravity/gemini-helium -1 "list tracks in the set"
+scripts/chat -m vibe/mistral-5-flash -1 "list tracks in the set"
 ```
 
 ### Probing a trial

@@ -123,14 +123,14 @@ function jsonl(events: unknown[]): string {
 const INIT = {
   event: "init",
   conversation_id: CONVERSATION,
-  init: { model: "gemini-4-hydrogen", tools: ["call_mcp_tool"] },
+  init: { model: "gemini-helium", tools: ["call_mcp_tool"] },
 };
 
 describe("antigravity argv", () => {
   const input = {
     instructions: "Be helpful.",
     instructionsFile: "/tmp/x/instructions.md",
-    model: "gemini-4-hydrogen",
+    model: "gemini-helium",
     mcpUrl: "http://localhost:3350/mcp",
     preparedArgs: [
       "--agent",
@@ -151,7 +151,7 @@ describe("antigravity argv", () => {
       "--output-format",
       "stream-json",
       "--model",
-      "gemini-4-hydrogen",
+      "gemini-helium",
       "--disable-slash-commands",
     ]);
   });

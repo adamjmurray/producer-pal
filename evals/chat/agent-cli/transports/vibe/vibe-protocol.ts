@@ -37,7 +37,12 @@ import {
 } from "./vibe-workspace.ts";
 
 /** Aliases from Vibe's model catalog; any other alias or id passes through. */
-export const VIBE_MODELS = ["mistral-large-4", "mistral-medium", "glm-5-3"];
+export const VIBE_MODELS = [
+  "mistral-5-flash",
+  "mistral-large-4",
+  "mistral-5-nano",
+  "glm-5-3",
+];
 
 /** How Vibe names our tools: `mcp_<server>.<tool>`, hyphens as underscores. */
 const MCP_TOOL_PREFIX = `mcp_${VIBE_MCP_SERVER.replaceAll("-", "_")}.`;
@@ -51,7 +56,7 @@ export const VIBE_TRANSPORT: AgentCliTransport = {
   // An exported key would bill it instead of the signed-in account.
   strippedEnvVars: ["MISTRAL_API_KEY"],
   models: VIBE_MODELS,
-  judgeModel: "mistral-medium",
+  judgeModel: "mistral-5-flash",
   // Which levels exist depends on the model; Vibe refuses one it can't run.
   efforts: {
     off: "off",
