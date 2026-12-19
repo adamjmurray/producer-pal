@@ -24,7 +24,7 @@ import {
   createClipForLength,
   parseArrangementLength,
 } from "../clip/arrangement-length.ts";
-import { refusedCopy } from "../clip/copy-entries.ts";
+import { refusedCopy } from "../clip/plan/copy-entries.ts";
 import {
   changedBefore,
   clearedBefore,

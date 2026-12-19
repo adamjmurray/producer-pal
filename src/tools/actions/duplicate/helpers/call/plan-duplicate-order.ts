@@ -17,7 +17,7 @@ import {
   type Superseded,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import { isTakeLaneClip } from "#src/tools/shared/arrangement/helpers/take-lanes.ts";
-import { copiesOverSource, copySpanBeats } from "../clip/copy-plan.ts";
+import { copiesOverSource, copySpanBeats } from "../clip/plan/copy-plan.ts";
 import { liveObject, meterOf } from "./duplicate-run.ts";
 import {
   type ArrangementCopy,

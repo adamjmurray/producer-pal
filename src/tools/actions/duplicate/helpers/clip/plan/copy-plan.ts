@@ -9,8 +9,8 @@ import {
 } from "#src/tools/shared/arrangement/helpers/take-lanes.ts";
 import { pairValues } from "#src/tools/shared/validation/lists/list-pairing.ts";
 import { requireSameLength } from "#src/tools/shared/validation/lists/list-lengths.ts";
-import { parseArrangementLength } from "./arrangement-length.ts";
-import { rangeCopyLengthBeats } from "./source-range/source-start-offset.ts";
+import { parseArrangementLength } from "../arrangement-length.ts";
+import { rangeCopyLengthBeats } from "../source-range/source-start-offset.ts";
 
 /**
  * The copies that land on the source clip's own span.

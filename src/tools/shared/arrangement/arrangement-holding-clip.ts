@@ -12,6 +12,7 @@ import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { clipFromDuplicateResult } from "./helpers/arrangement-duplicate-result.ts";
 import {
   createAndDeleteTempClip,
+  removeTempArrangementClip,
   type ScratchClipContext,
 } from "./helpers/scratch-clips.ts";
 import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
@@ -71,13 +72,20 @@ export function createShortenedClipInHolding(
   // Only create temp clip if there's actually something to truncate
   // Use small epsilon to handle floating-point precision
   if (tempLength > SAME_TIME_EPSILON) {
-    createAndDeleteTempClip(
-      track,
-      newHoldingEnd,
-      tempLength,
-      isMidiClip,
-      context,
-    );
+    try {
+      createAndDeleteTempClip(
+        track,
+        newHoldingEnd,
+        tempLength,
+        isMidiClip,
+        context,
+      );
+    } catch (error) {
+      // The caller never gets the id of a copy this throw hides.
+      removeTempArrangementClip(track, holdingClip.id, context.reportScratch);
+
+      throw error;
+    }
   }
 
   return {

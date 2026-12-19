@@ -98,7 +98,7 @@ export const toolDefDuplicate = defineTool("ppal-duplicate", {
     }),
     sourceStart: param(z.coerce.string().optional(), {
       default:
-        "clip copies to the arrangement's main lane only. bar|beat in the clip (clip meter) where the copy starts, or comma-separated one per copy. " +
+        "clip copies to the arrangement only. bar|beat in the clip (clip meter) where the copy starts, or comma-separated one per copy. " +
         "arrangementLength says how much to copy (default: to the clip's end); past a loop's end it wraps, so '3|1' with '4bar' on a 4-bar loop plays bars 3-4 then 1-2",
       smallModel: null,
     }),

@@ -10,9 +10,8 @@ import {
   type ResolvedTakeLane,
 } from "#src/tools/shared/arrangement/helpers/take-lanes.ts";
 import { type LaneLedger } from "#src/tools/shared/arrangement/helpers/arrangement-lane-ledger.ts";
-import { joinDetails } from "#src/tools/shared/helpers/entry-details.ts";
 import { duplicateClipToArrangement } from "./duplicate-clip-to-arrangement.ts";
-import { noteCopyEffects, withLandedColor } from "../minimal-clip-info.ts";
+import { noteCopyEffects } from "../minimal-clip-info.ts";
 import {
   changedBefore,
   clearedBefore,
@@ -23,16 +22,10 @@ import {
   takeLaneOf,
   type CopyLane,
 } from "./overwrites/copy-overwrites.ts";
-import { copyLengthBeats, resizeCopy } from "./arrangement-length.ts";
-import { copySpanBeats } from "./copy-plan.ts";
-import {
-  PartialRecreateError,
-  recreateClip,
-  recreatedClipLosses,
-  recreateLossesNote,
-} from "#src/tools/shared/clip/recreate-clip.ts";
-import { isSpanLoss } from "#src/tools/shared/clip/arrangement-span.ts";
-import { withoutWriteEffects } from "#src/tools/shared/arrangement/helpers/arrangement-write-effects.ts";
+import { copyLengthBeats } from "./arrangement-length.ts";
+import { copySpanBeats } from "./plan/copy-plan.ts";
+import { recreateCopy } from "./recreate-copy.ts";
+import { sourceStartOffset } from "./source-range/source-start-offset.ts";
 
 /** What one copy attempt produced: the clip (with a detail when it isn't quite
  * what was asked for), or why there is none. */
@@ -102,16 +95,12 @@ export async function duplicateOneCopy(
 async function copyAtDestination(options: CopyOptions): Promise<CopyAttempt> {
   const { target, startBeats, object, id, tracks } = options;
 
-  // A lane copy is re-created from the whole clip, which has no range to give.
-  if (
+  // Read before anything is made: a position the clip never plays makes no lane.
+  const offsetBeats =
     options.sourceStart != null &&
     (target.takeLane != null || isTakeLaneClip(object))
-  ) {
-    return {
-      refused:
-        "sourceStart can't cut a take-lane copy: copy the range to a main lane first",
-    };
-  }
+      ? sourceStartOffset(object, options.sourceStart)
+      : 0;
 
   if (target.takeLane != null) {
     const resolved = options.laneFor();
@@ -119,7 +108,7 @@ async function copyAtDestination(options: CopyOptions): Promise<CopyAttempt> {
     return await clearingCopy(
       options,
       takeLaneOf(target.trackIndex, resolved.laneIndex, resolved.lane),
-      () => recreateCopy(options, resolved.lane, "take-lane"),
+      () => recreateCopy(options, resolved.lane, "take-lane", offsetBeats),
     );
   }
 
@@ -131,7 +120,7 @@ async function copyAtDestination(options: CopyOptions): Promise<CopyAttempt> {
   // so re-create it here instead.
   if (isTakeLaneClip(object)) {
     return await clearingCopy(options, mainLane, () =>
-      recreateCopy(options, track, "promoted"),
+      recreateCopy(options, track, "promoted", offsetBeats),
     );
   }
 
@@ -201,115 +190,4 @@ async function clearingCopy(
   noteCopyEffects(made.copy, cleared);
 
   return made;
-}
-
-/**
- * Re-creates one copy, then resizes it to any arrangementLength sent. A refusal
- * goes on the destination's own entry so the rest of a multi-position call
- * still lands.
- *
- * A failure after the clip was created still leaves a real, partial clip at
- * the destination ({@link PartialRecreateError}), which says so: reporting the
- * create as "failed" would be wrong when something is actually there. Unlike
- * the move path this feeds into no delete, so there's no "original was kept"
- * half to add — the source was never at risk.
- * @param options - Everything the copy needs
- * @param destination - The TakeLane, or the Track for a promoted copy
- * @param kind - What to call this copy in the reason
- * @returns The created clip, or why this destination got none
- */
-async function recreateCopy(
-  options: CopyOptions,
-  destination: LiveAPI,
-  kind: "take-lane" | "promoted",
-): Promise<CopyAttempt> {
-  // Seeded with what a re-create is known to cost this source, then added to
-  // with anything the copy itself turned out to lose.
-  const losses = recreatedClipLosses(options.object);
-  let clip: LiveAPI;
-
-  try {
-    clip = recreateClip(
-      options.object,
-      destination,
-      options.startBeats,
-      options.name,
-      options.color,
-      losses,
-      options.context,
-    );
-  } catch (error) {
-    // A real clip is there, so it is reported — with what it cost. Calling it a
-    // refusal would lose a clip the caller has to know about.
-    if (error instanceof PartialRecreateError) {
-      return {
-        copy: withLandedColor(error.partialClip, options.color, (landed) =>
-          joinDetails([
-            `the ${kind} copy is incomplete (${error.message})`,
-            options.arrangementLength == null ? undefined : "not resized",
-            landed,
-          ]),
-        ),
-      };
-    }
-
-    return {
-      refused: `the ${kind} copy failed: ${errorMessage(error)}`,
-    };
-  }
-
-  const resized =
-    options.arrangementLength == null
-      ? null
-      : await resizeRecreatedCopy(clip, options.arrangementLength, options);
-  // The source's length no longer matters once the copy is sized as asked.
-  const kept =
-    resized == null ? losses : losses.filter((loss) => !isSpanLoss(loss));
-
-  // The clip exists, so a failure describing it is on its entry, not a refusal.
-  return {
-    copy: withLandedColor(clip, options.color, (landed) =>
-      joinDetails([landedNote(kind, kept), resized?.detail, landed]),
-    ),
-  };
-}
-
-/**
- * Resize a re-created copy the way update-clip resizes any arrangement clip.
- * What the resize overwrote is left out: the call's ledger reports it for the
- * whole copy.
- * @param clip - The copy
- * @param arrangementLength - The length asked for
- * @param options - Everything the copy needs
- * @returns What the resize said about the copy
- */
-async function resizeRecreatedCopy(
-  clip: LiveAPI,
-  arrangementLength: string,
-  options: CopyOptions,
-): Promise<{ detail?: string }> {
-  const [entry] = await resizeCopy(
-    clip.id,
-    arrangementLength,
-    undefined,
-    undefined,
-    options.context,
-  );
-
-  return { detail: withoutWriteEffects(entry?.detail) };
-}
-
-/**
- * How a re-created copy got where it is, and what that cost. Live's arrangement
- * duplicate can make neither move, so the copy's own entry says so.
- * @param kind - Which re-create this was
- * @param losses - What the re-create lost
- * @returns The note for the entry
- */
-function landedNote(kind: "take-lane" | "promoted", losses: string[]): string {
-  const cost = recreateLossesNote(losses);
-
-  return kind === "take-lane"
-    ? `re-created on the take lane${cost}`
-    : `promoted to the main lane by re-creating it${cost}`;
 }

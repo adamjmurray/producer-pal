@@ -12,7 +12,7 @@ import {
   type ClearedCopy,
   clearedCopy,
   skippedCopy,
-} from "../minimal-clip-info.ts";
+} from "../../minimal-clip-info.ts";
 
 /** The song meter a destination's position is spelled in. */
 export interface CopyMeter {

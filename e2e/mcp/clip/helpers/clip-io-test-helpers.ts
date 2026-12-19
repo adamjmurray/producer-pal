@@ -126,6 +126,30 @@ export async function updateAndRead(
 }
 
 /**
+ * Duplicate one clip and let Live settle.
+ * @param client - The connected MCP client
+ * @param id - The source clip
+ * @param args - The rest of the ppal-duplicate arguments
+ * @returns The copy's entry
+ */
+export async function duplicateClipAndSettle(
+  client: Client,
+  id: string,
+  args: Record<string, unknown>,
+): Promise<{ id: string; path?: string; detail?: string }> {
+  const result = await client.callTool({
+    name: "ppal-duplicate",
+    arguments: { type: "clip", id, ...args },
+  });
+
+  await sleep(100);
+
+  return parseToolResult<{ id: string; path?: string; detail?: string }>(
+    result,
+  );
+}
+
+/**
  * Read the main-lane arrangement clip at an exact position on a track.
  * @param client - The connected MCP client
  * @param trackIndex - Track index

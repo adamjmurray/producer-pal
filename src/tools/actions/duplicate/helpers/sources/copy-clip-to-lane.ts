@@ -37,7 +37,7 @@ import {
   clearedWithoutCopy,
   type CopyMeter,
   refusedCopy,
-} from "../clip/copy-entries.ts";
+} from "../clip/plan/copy-entries.ts";
 import {
   type ClearedCopy,
   clearedCopy,

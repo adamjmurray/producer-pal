@@ -8,18 +8,8 @@
 // what was left of the clip is grown there, a looping clip repeating its loop.
 
 import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
-import { createShortenedClipInHolding } from "#src/tools/shared/arrangement/arrangement-holding-clip.ts";
-import {
-  holdingAreaStartOnTrack,
-  moveClipFromHolding,
-} from "#src/tools/shared/arrangement/arrangement-duplicate-workaround.ts";
-import { firstCutsCrossed } from "#src/tools/shared/arrangement/crossed-notes/arrangement-crossed-notes.ts";
-import {
-  createAndDeleteTempClip,
-  type ScratchClipContext,
-} from "#src/tools/shared/arrangement/helpers/scratch-clips.ts";
+import { type ScratchClipContext } from "#src/tools/shared/arrangement/helpers/scratch-clips.ts";
 import { appendDetail } from "#src/tools/shared/helpers/entry-details.ts";
-import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { type SongMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
 import { finishCopy, type MinimalClipInfo } from "../../minimal-clip-info.ts";
 import { copyLengthBeats, lengthenCopy } from "../arrangement-length.ts";
@@ -27,6 +17,8 @@ import {
   stampAutomation,
   stampsLane,
 } from "../lane-automation/stamp-automation.ts";
+import { withPlayableSource } from "./range-source.ts";
+import { crossedNotes, stageAndPlace } from "./range-staging.ts";
 
 /** One copy of part of a clip. */
 export interface SourceRangeCopy {
@@ -42,13 +34,18 @@ export interface SourceRangeCopy {
   meter: SongMeter;
   name?: string;
   color?: string;
+  /** What re-creating a take-lane source lost, added to */
+  losses?: string[];
+  /** Where to say a scratch clip couldn't be removed; unset warns */
+  report?: (message: string) => void;
   context: Partial<ToolContext & ScratchClipContext>;
 }
 
 /**
  * Copy a clip to the arrangement from partway in. A session clip's automation
  * is written to the track's lane for the span first (see stamp-automation.ts),
- * since the copy made in the holding area would write it there.
+ * since the copy made in the holding area would write it there. A take-lane
+ * source is cut from a stand-in re-created on the main lane.
  * @param request - What to copy, and where
  * @returns The copy, or undefined when Live made none
  */
@@ -90,60 +87,23 @@ async function placeRange(
   lengthBeats: number,
   request: SourceRangeCopy,
 ): Promise<MinimalClipInfo | undefined> {
-  const { track, startBeats, offsetBeats, name, color } = request;
-  const context = request.context as ScratchClipContext;
-  const isMidiClip = from.getProperty("is_midi_clip") === 1;
-  const own = copyLengthBeats(from);
-  // What the clip still has after the offset; the rest is grown once placed.
-  const kept = Math.min(lengthBeats, own - offsetBeats);
-  const backTrimmed = offsetBeats + kept < own - SAME_TIME_EPSILON;
-  // Read before the trims, which hide the notes they cross.
-  const crossed = isMidiClip
-    ? firstCutsCrossed(
-        from,
-        backTrimmed ? [offsetBeats, offsetBeats + kept] : [offsetBeats],
-      )
-    : [];
-  // No await from here to the move: see holdingAreaStartOnTrack.
-  const holdingStart = holdingAreaStartOnTrack(
-    track,
-    startBeats + lengthBeats,
-    request.context,
-  );
-  const { holdingClipId } = createShortenedClipInHolding(
-    from,
-    track,
-    offsetBeats + kept,
-    holdingStart,
-    isMidiClip,
-    context,
-  );
-  let placed: LiveAPI;
-
-  try {
-    createAndDeleteTempClip(
+  const { track, startBeats, name, color, context } = request;
+  // The stand-in, if any, is gone before the copy is grown.
+  const { placed, keptBeats, crossed, problem } = withPlayableSource(
+    {
+      source: from,
       track,
-      holdingStart,
-      offsetBeats,
-      isMidiClip,
+      clearBeats: startBeats + lengthBeats,
+      toTakeLane: false,
+      losses: request.losses ?? [],
+      report: request.report,
       context,
-    );
-    placed = moveClipFromHolding(
-      holdingClipId,
-      track,
-      startBeats,
-      isMidiClip,
-      context,
-    );
-  } catch (error) {
-    // moveClipFromHolding only removes the holding copy once the move landed.
-    track.call("delete_clip", toLiveApiId(holdingClipId));
-
-    throw error;
-  }
-
+    },
+    (playable, past) =>
+      stageAndPlace(playable, lengthBeats, { ...request, past }),
+  );
   const copy =
-    lengthBeats > kept + SAME_TIME_EPSILON
+    lengthBeats > keptBeats + SAME_TIME_EPSILON
       ? await lengthenCopy(
           track,
           placed.id,
@@ -152,44 +112,19 @@ async function placeRange(
           request.meter.denominator,
           name,
           color,
-          request.context,
+          context,
         )
       : finishCopy(placed, name, color);
 
   if (copy != null) {
+    if (problem != null) {
+      appendDetail(copy, problem);
+    }
+
     for (const note of crossedNotes(crossed)) {
       appendDetail(copy, note);
     }
   }
 
   return copy;
-}
-
-/**
- * What the copy's entry says about the notes its edges cut.
- * @param firstCuts - Per crossing note, 0 for the range's start and 1 for its end
- * @returns A note per edge that cut any
- */
-function crossedNotes(firstCuts: number[]): string[] {
-  const atStart = firstCuts.filter((cut) => cut === 0).length;
-  const atEnd = firstCuts.length - atStart;
-  const notes: string[] = [];
-
-  if (atStart > 0) {
-    notes.push(
-      atStart === 1
-        ? "1 note crossed the range's start and is left out"
-        : `${atStart} notes crossed the range's start and are left out`,
-    );
-  }
-
-  if (atEnd > 0) {
-    notes.push(
-      atEnd === 1
-        ? "1 note crossed the range's end and now ends there"
-        : `${atEnd} notes crossed the range's end and now end there`,
-    );
-  }
-
-  return notes;
 }

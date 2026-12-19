@@ -206,6 +206,56 @@ describe("duplicate - sourceStart", () => {
     );
   });
 
+  it("removes the holding copy when the move fails", async () => {
+    registerSource();
+
+    // Nothing is on the track, so no clip was placed.
+    const track = registerTrack({ arrangement_clips: children() });
+
+    moveClipFromHoldingMock.mockImplementationOnce(() => {
+      throw new Error("Live won't place it");
+    });
+
+    await expect(
+      duplicate({
+        type: "clip",
+        id: "clip1",
+        toPath: "[5|1]",
+        sourceStart: "3|1",
+      }),
+    ).rejects.toThrow("Live won't place it");
+    expect(track.call).toHaveBeenCalledWith(
+      "delete_clip",
+      "id holding_clip_id",
+    );
+  });
+
+  it("keeps a clip the failed move did place, and says so", async () => {
+    registerSource();
+    registerTrack({ arrangement_clips: children() });
+    moveClipFromHoldingMock.mockImplementationOnce(() => {
+      // The copy is now on the track, at the start and length asked for.
+      registerTrack();
+
+      throw new Error("Live won't delete the holding copy");
+    });
+
+    expect(
+      await duplicate({
+        type: "clip",
+        id: "clip1",
+        toPath: "[5|1]",
+        sourceStart: "3|1",
+        arrangementLength: "2bar",
+      }),
+    ).toStrictEqual({
+      id: COPY_ID,
+      path: "t0[5|1]",
+      detail:
+        "Live reported an error placing it (Live won't delete the holding copy)",
+    });
+  });
+
   it("gives each copy its own sourceStart", async () => {
     registerSource();
     registerTrack();
@@ -282,20 +332,6 @@ describe("duplicate - sourceStart", () => {
         detail: expect.stringContaining("is at or past the clip's end"),
       }),
     ]);
-  });
-
-  it("refuses a take-lane copy, which is re-created from the whole clip", async () => {
-    registerSource();
-    registerTrack();
-
-    await expect(
-      duplicate({
-        type: "clip",
-        id: "clip1",
-        toPath: "t0/l0[5|1]",
-        sourceStart: "3|1",
-      }),
-    ).rejects.toThrow("sourceStart can't cut a take-lane copy");
   });
 
   it("refuses sourceStart for anything but a clip", async () => {

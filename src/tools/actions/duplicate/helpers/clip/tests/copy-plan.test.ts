@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
-import { copySpanBeats } from "../copy-plan.ts";
+import { copySpanBeats } from "../plan/copy-plan.ts";
 
 const CLIP_PATH = livePath.track(0).clipSlot(0).clip();
 

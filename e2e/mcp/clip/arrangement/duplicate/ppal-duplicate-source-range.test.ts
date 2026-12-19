@@ -16,11 +16,14 @@
 import { describe, expect, it } from "vitest";
 import {
   callToolAndSettle,
-  parseToolResult,
   parseToolResultWithWarnings,
   type ReadClipResult,
   setupMcpTestContext,
 } from "../../../mcp-test-helpers.ts";
+import {
+  createClipAndSettle,
+  duplicateClipAndSettle,
+} from "../../helpers/clip-io-test-helpers.ts";
 import {
   AUDIO_TRACK,
   DRUM_LOOP_8BAR_FILE,
@@ -156,12 +159,8 @@ describe("duplicate a range of a clip to the arrangement", () => {
  * @param args - ppal-create-clip args
  * @returns The created clip
  */
-async function createClip(
-  args: Record<string, unknown>,
-): Promise<{ id: string }> {
-  const result = await callToolAndSettle(ctx.client!, "ppal-create-clip", args);
-
-  return parseToolResultWithWarnings<{ id: string }>(result).data;
+function createClip(args: Record<string, unknown>): Promise<{ id: string }> {
+  return createClipAndSettle(ctx.client!, args);
 }
 
 /**
@@ -169,17 +168,11 @@ async function createClip(
  * @param args - The rest of the ppal-duplicate args
  * @returns The copy's entry
  */
-async function duplicateRange(
+function duplicateRange(
   id: string,
   args: Record<string, unknown>,
 ): Promise<{ id: string; detail?: string }> {
-  const result = await callToolAndSettle(ctx.client!, "ppal-duplicate", {
-    type: "clip",
-    id,
-    ...args,
-  });
-
-  return parseToolResult<{ id: string; detail?: string }>(result);
+  return duplicateClipAndSettle(ctx.client!, id, args);
 }
 
 /**

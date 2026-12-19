@@ -171,9 +171,9 @@ Part of [Skip entries, tool by tool](README.md).
   anything to the arrangement's main lane, split, lengthen) keep the clip a step
   sequencer clip.
 - **duplicate: a copy from partway into a clip (`sourceStart`).** A clip copy to
-  the arrangement's main lane can start at a bar|beat position inside the clip,
-  in the clip's own time and meter whether the source is a session or an
-  arrangement clip; an unwarped audio clip is measured at the song tempo.
+  the arrangement can start at a bar|beat position inside the clip, in the
+  clip's own time and meter whether the source is a session or an arrangement
+  clip; an unwarped audio clip is measured at the song tempo.
   `arrangementLength` is how much is copied, and without one the copy runs to
   the clip's end. A length past what is left of the clip grows the copy as
   `arrangementLength` always does, so a looping clip wraps around its loop: on a
@@ -181,16 +181,31 @@ Part of [Skip entries, tool by tool](README.md).
   and one before the start marker but inside the loop is reached after the first
   pass. The copy keeps every note of the clip; its start and length say which
   play. A copy's skips, on its own entry (thrown when it is the call's only
-  copy): `sourceStart 9|1 is at or past the clip's end`,
-  `sourceStart 1|3 is before the clip's start (2|1)`, and, to or from a take
-  lane,
-  `sourceStart can't cut a take-lane copy: copy the range to a main lane first`.
-  A MIDI copy's `detail` counts the notes its edges cut:
+  copy): `sourceStart 9|1 is at or past the clip's end` and
+  `sourceStart 1|3 is before the clip's start (2|1)`; either is found before a
+  take lane is made. A MIDI copy's `detail` counts the notes its edges cut:
   `1 note crossed the range's start and is left out` and
   `2 notes crossed the range's end and now end there`. A session clip's
   automation is written to the lane for the range, as for another length below.
   A copy to a clip slot ignores `sourceStart` with a warning, as it does
   `arrangementLength`. A `sourceStart` at the clip's own start is a plain copy.
+  To a take lane, or from one, the range is cut on the main lane as above and
+  the lane clip is re-created from it, so the entry says what a re-create loses,
+  as any take-lane copy does. The pieces that make it (the holding copy, and for
+  a take-lane source a re-created stand-in on the main lane) are removed before
+  anything is grown, however the copy ends. One Live won't delete is said on the
+  entry (`couldn't remove the temp arrangement clip`), which then counts as
+  changed even when no clip landed. A take-lane copy carries no lane automation,
+  so a session clip's envelopes are cleared from a scratch copy first and the
+  entry says `automation envelopes aren't copied`. A take-lane stand-in Live
+  re-creates shorter than the range's start is skipped
+  (`the clip as re-created is shorter than the range's start: Live shortened it`).
+  A move out of the holding area that threw after placing the clip still lands
+  it, with `Live reported an error placing it (<why>)`. A promoted copy that
+  can't be read back after growing is no skip either: its entry is
+  `{path, detail: "Live made no copy there"}` plus anything left behind. A
+  length past the range grows the lane clip, which stops at the next clip on its
+  lane; its `detail` says where it landed.
 - **duplicate: automation written for another length.** A session clip with
   automation copied to the arrangement at an `arrangementLength` other than its
   own has its track automation lane written for the span first. If that stops
