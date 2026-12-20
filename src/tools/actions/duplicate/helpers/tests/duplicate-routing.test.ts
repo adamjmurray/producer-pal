@@ -48,10 +48,10 @@ function setupTracks(spec: Array<{ id: string; name: string }>): void {
 // The unresolved arm is covered below; this is the other one, where duplicate
 // names still resolve and the new track actually gets routed.
 describe("configureRouting with duplicate track names", () => {
-  it("routes the new track to the option at the source's creation position", () => {
+  it("routes the new track to the option at the source's place in track order", () => {
     registerMockObject("live_set", {
       path: livePath.liveSet,
-      properties: { tracks: children("2", "5") },
+      properties: { tracks: children("2", "5", "9") },
     });
     registerMockObject("2", {
       path: livePath.track(0),
@@ -68,6 +68,7 @@ describe("configureRouting with duplicate track names", () => {
       path: livePath.track(2),
       type: "Track",
       properties: {
+        name: "Bass",
         available_output_routing_types: [
           JSON.stringify({
             available_output_routing_types: [bassOption(0), bassOption(1)],
@@ -78,8 +79,8 @@ describe("configureRouting with duplicate track names", () => {
 
     configureRouting(LiveAPI.from(livePath.track(2)), 1, newTargetNotes());
 
-    // Source id 5 sorts second among the two "Bass" tracks, so it takes the
-    // second option rather than falling back to the warn-and-skip arm.
+    // The source is the second "Bass" track that isn't the copy, so it takes
+    // the second option rather than falling back to the warn-and-skip arm.
     expect(newTrack.set).toHaveBeenCalledWith(
       "output_routing_type",
       JSON.stringify({ output_routing_type: { identifier: "b1" } }),
@@ -98,31 +99,50 @@ describe("findRoutingOptionForDuplicateNames", () => {
       sourceTrack as unknown as LiveAPI,
       "Bass",
       [bassOption(0), { display_name: "Lead", identifier: "l0" }],
+      { id: "new" } as unknown as LiveAPI,
     );
 
     expect(result).toStrictEqual(bassOption(0));
   });
 
-  it("maps the source track to the option at its id-sorted (creation-order) position", () => {
-    // Discriminating data: children order (5,2,9) differs from the id-sorted
-    // order (2,5,9), and a non-matching LOW-id track ("1"=Other) is present so
-    // the name filter genuinely narrows the list. Source id 5 lands at sorted
-    // position 1 → options[1]. A blanked/reversed sort, a `+` comparator, or a
-    // filter that keeps "Other" would all pick a different position.
+  it("maps the source track to the option at its place in track order, copy left out", () => {
+    // What Live does: the copy (9) sits right after its source (5) and is
+    // missing from its own options, and ids say nothing about track order
+    // (the later "Bass" has the lowest id). Source 5 is first among the
+    // others, so it takes the first option.
     setupTracks([
       { id: "5", name: "Bass" },
-      { id: "2", name: "Bass" },
       { id: "9", name: "Bass" },
       { id: "1", name: "Other" },
+      { id: "2", name: "Bass" },
     ]);
 
     const result = findRoutingOptionForDuplicateNames(
       LiveAPI.from("id 5"),
       "Bass",
-      [bassOption(0), bassOption(1), bassOption(2)],
+      [bassOption(0), bassOption(1)],
+      LiveAPI.from("id 9"),
     );
 
-    expect(result).toStrictEqual(bassOption(1));
+    expect(result).toStrictEqual(bassOption(0));
+  });
+
+  it("returns undefined when Live offers fewer options than same-named tracks", () => {
+    setupTracks([
+      { id: "5", name: "Bass" },
+      { id: "9", name: "Bass" },
+      { id: "2", name: "Bass" },
+      { id: "7", name: "Bass" },
+    ]);
+
+    const result = findRoutingOptionForDuplicateNames(
+      LiveAPI.from("id 7"),
+      "Bass",
+      [bassOption(0), bassOption(1)],
+      LiveAPI.from("id 9"),
+    );
+
+    expect(result).toBeUndefined();
   });
 
   it("returns undefined when the source track is not among the duplicates", () => {
@@ -135,6 +155,7 @@ describe("findRoutingOptionForDuplicateNames", () => {
       LiveAPI.from("id 99"),
       "Bass",
       [bassOption(0), bassOption(1)],
+      { id: "new" } as unknown as LiveAPI,
     );
 
     expect(result).toBeUndefined();
@@ -292,5 +313,6 @@ function findRouting(
     sourceTrack as unknown as LiveAPI,
     targetName,
     availableTypes,
+    { id: "new" } as unknown as LiveAPI,
   );
 }
