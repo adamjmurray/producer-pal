@@ -288,6 +288,7 @@ describe("updateClip - Basic operations", () => {
     setupMidiClipMock(mocks.clip789, {
       is_arrangement_clip: 1,
       start_time: 16.0,
+      end_time: 20.0,
     });
 
     const result = await updateClip({

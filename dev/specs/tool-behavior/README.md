@@ -132,6 +132,10 @@ client is measured (`evals/schema-compat`, `unset-optionals`).
     `timeSignature`, and `tempo`. One detail names every field a clip entry
     reports (`start, gainDb read back as shown, not as sent`). update-clip reads
     the meter back first and works in the one Live kept.
+  - update-clip `start`/`length` on an arrangement clip also report
+    `arrangementLength` (song meter) when the clip's span on the timeline
+    changed, or when an unlooped clip spans something other than its region
+    because the next clip stops it. No detail: the field wasn't sent.
   - Not comparable: always report. A value written as a display string (a unit,
     an enum label, a note name, `loc:Verse`) is a spelling, not a number; so is
     a read-back that isn't a number (`-inf`). `scale` always reports, since Live

@@ -11,6 +11,10 @@
  * than the stretch of arrangement it covers (a 3-bar loop shown for 4 bars) must
  * keep the 4 bars, not shrink to the loop.
  *
+ * The last suite covers what `start`/`length` do to an unlooped arrangement
+ * clip's span: Live makes the clip span its region, up to the next clip, so the
+ * entry has to say how long the clip ended up.
+ *
  * Uses: e2e-test-set (t8 = empty MIDI track, t7 = MIDI track with no clips,
  * t4[17|1] = looping audio clip)
  *
@@ -18,6 +22,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  createMidiTrack,
+  parseToolResult,
   type ReadClipResult,
   setConfig,
   setupMcpTestContext,
@@ -174,3 +180,108 @@ function expectSpanKept(
   expect(clip.start).toBe(before.start);
   expect(clip.end).toBe(before.end);
 }
+
+interface ClipEntry {
+  id: string;
+  path: string;
+  arrangementLength?: string;
+}
+
+/**
+ * Make one-bar unlooped MIDI clips on a fresh track.
+ * @param positions - Where each starts, as bar|beat
+ * @returns The track index and the clips' ids
+ */
+async function unloopedClips(
+  ...positions: string[]
+): Promise<{ track: number; ids: string[] }> {
+  const track = await createMidiTrack(ctx.client!);
+  const made = parseToolResult<ClipEntry | ClipEntry[]>(
+    await ctx.client!.callTool({
+      name: "ppal-create-clip",
+      arguments: {
+        path: positions.map((at) => `t${track}[${at}]`).join(","),
+        length: "1bar",
+        looping: false,
+        notes: "C3 1|1,2,3,4",
+      },
+    }),
+  );
+
+  await sleep(100);
+
+  return { track, ids: [made].flat().map((clip) => clip.id) };
+}
+
+/**
+ * Update a clip's region.
+ * @param id - The clip
+ * @param region - `start` and/or `length`
+ * @returns The clip's entry
+ */
+async function setRegion(
+  id: string,
+  region: { start?: string; length?: string },
+): Promise<ClipEntry> {
+  return parseToolResult<ClipEntry>(
+    await ctx.client!.callTool({
+      name: "ppal-update-clip",
+      arguments: { id, ...region },
+    }),
+  );
+}
+
+/**
+ * Read how long a clip is on the timeline.
+ * @param id - The clip
+ * @returns Its arrangementLength
+ */
+async function spanOf(id: string): Promise<string | undefined> {
+  return parseToolResult<ClipEntry>(
+    await ctx.client!.callTool({ name: "ppal-read-clip", arguments: { id } }),
+  ).arrangementLength;
+}
+
+describe("ppal-update-clip: region of an unlooped arrangement clip", () => {
+  it("says the clip grew when nothing is in the way", async () => {
+    const { track, ids } = await unloopedClips("1|1");
+    const entry = await setRegion(ids[0]!, { start: "1|1", length: "2bar" });
+
+    expect(entry).toStrictEqual({
+      id: ids[0],
+      path: `t${track}[1|1]`,
+      arrangementLength: "2bar",
+    });
+    expect(await spanOf(ids[0]!)).toBe("2bar");
+  });
+
+  it("says the clip is shorter than its region when the next clip stops it", async () => {
+    const { track, ids } = await unloopedClips("1|1", "2|1");
+    const entry = await setRegion(ids[0]!, { start: "1|1", length: "2bar" });
+
+    expect(entry).toStrictEqual({
+      id: ids[0],
+      path: `t${track}[1|1]`,
+      arrangementLength: "1bar",
+    });
+    expect(await spanOf(ids[0]!)).toBe("1bar");
+  });
+
+  it("says the clip grew when length alone moves its start back", async () => {
+    const { track, ids } = await unloopedClips("5|1");
+    const entry = await setRegion(ids[0]!, { length: "2bar" });
+
+    expect(entry).toStrictEqual({
+      id: ids[0],
+      path: `t${track}[5|1]`,
+      arrangementLength: "2bar",
+    });
+  });
+
+  it("stays quiet when the region and the span don't change", async () => {
+    const { track, ids } = await unloopedClips("1|1");
+    const entry = await setRegion(ids[0]!, { start: "1|1", length: "1bar" });
+
+    expect(entry).toStrictEqual({ id: ids[0], path: `t${track}[1|1]` });
+  });
+});
