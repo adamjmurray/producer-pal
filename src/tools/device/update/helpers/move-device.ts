@@ -227,8 +227,11 @@ export function moveDeviceIntoContainer(
     // or a bare container) spells the end out: Live takes the device count
     // itself as "append", which is where create-device puts one too. Never
     // past a listener that keeps itself last.
-    positionBeforeKeepLast(container, position, { device, listener }) ??
-      container.getChildIds("devices").length,
+    positionBeforeKeepLast(
+      container,
+      slotAsLiveCounts(device, container, position),
+      { device, listener },
+    ) ?? container.getChildIds("devices").length,
   );
 
   // Live drops some moves without a word. Check rather than assume: the device
@@ -250,6 +253,30 @@ export function moveDeviceIntoContainer(
   }
 
   return { outcome: "moved" };
+}
+
+/**
+ * The index to hand `move_device` so the device ends up at `position`. Live
+ * reads the index against the container as it is now, device included, and
+ * puts the device before whatever sits there. So a slot later in the device's
+ * own container is one higher: without this, a move one slot later does
+ * nothing and a longer one lands a slot early.
+ * @param device - The device being moved
+ * @param container - Where it is going
+ * @param position - The index it should end up at, or null to append
+ * @returns The index for `move_device`; null still appends
+ */
+function slotAsLiveCounts(
+  device: LiveAPI,
+  container: LiveAPI,
+  position: number | null,
+): number | null {
+  const ids = container.getChildIds("devices");
+  const current = ids.indexOf(toLiveApiId(device.id));
+
+  return position != null && current !== -1 && position > current
+    ? Math.min(position + 1, ids.length)
+    : position;
 }
 
 /**
