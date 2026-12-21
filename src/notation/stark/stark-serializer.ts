@@ -97,6 +97,8 @@ interface SerializeStats {
   ceilingClipped: number;
   // Chords whose notes end at different times; a `[..]` stack has one duration.
   mixedChordDurations: number;
+  // Chords whose notes fall in different dynamics; a stack has one of those too.
+  mixedChordDynamics: number;
 }
 
 /**
@@ -113,13 +115,23 @@ export function formatNotation(
     return "";
   }
 
-  const stats: SerializeStats = { ceilingClipped: 0, mixedChordDurations: 0 };
+  const stats: SerializeStats = {
+    ceilingClipped: 0,
+    mixedChordDurations: 0,
+    mixedChordDynamics: 0,
+  };
   const result = options.drumMode
     ? serializeStarkDrums(notes, stats).join("\n")
     : serializeStarkPitched(notes, stats);
 
   warnOnCeilingClippedNotes(stats.ceilingClipped);
-  warnOnMixedChordDurations(stats.mixedChordDurations);
+  warnOnMixedChords(stats.mixedChordDurations, "length", "lengths", "lengths");
+  warnOnMixedChords(
+    stats.mixedChordDynamics,
+    "dynamic",
+    "dynamics",
+    "velocities",
+  );
 
   return result;
 }
@@ -160,9 +172,14 @@ function warnOnCeilingClippedNotes(count: number): void {
   );
 }
 
-// A `[..]` bracket carries one duration, so a chord whose notes end at
-// different times reads back with every note at the lowest note's length.
-function warnOnMixedChordDurations(count: number): void {
+// A `[..]` bracket carries one duration and one dynamic, so a chord whose notes
+// differ in either reads back with every note at the lowest note's.
+function warnOnMixedChords(
+  count: number,
+  one: string,
+  differing: string,
+  lost: string,
+): void {
   if (count === 0) {
     return;
   }
@@ -170,9 +187,9 @@ function warnOnMixedChordDurations(count: number): void {
   const noun = count === 1 ? "chord has" : "chords have";
 
   emitWarning(
-    `Stark: ${count} ${noun} notes of different lengths. A [..] chord has ` +
-      `one length, so all its notes read back at the lowest note's length. ` +
-      `Use bar|beat or midi-json to keep per-note lengths.`,
+    `Stark: ${count} ${noun} notes of different ${differing}. A [..] chord has ` +
+      `one ${one}, so all its notes read back at the lowest note's ${one}. ` +
+      `Use bar|beat or midi-json to keep per-note ${lost}.`,
   );
 }
 
@@ -424,9 +441,16 @@ function serializeStarkPitched(
       stats.mixedChordDurations++;
     }
 
+    const dynamic = dynamicSuffix(rep.velocity);
+
+    // Only a different dynamic: velocities within one round to it by design.
+    if (group.some((n) => dynamicSuffix(n.velocity) !== dynamic)) {
+      stats.mixedChordDynamics++;
+    }
+
     tokens.push({
       core: groupCore(group, registerDefault),
-      dynamic: dynamicSuffix(rep.velocity),
+      dynamic,
       duration,
     });
     time += duration.beats;

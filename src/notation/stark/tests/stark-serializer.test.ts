@@ -369,6 +369,27 @@ describe("stark serializer — warns when chord notes differ in length", () => {
     expect(capturedWarnings()).toHaveLength(0);
   });
 
+  it("warns when a chord's notes fall in different dynamics", () => {
+    const out = formatNotation([
+      note(60, 0, 1, 127),
+      note(64, 0, 1, 40),
+      note(67, 0, 1, 100),
+    ]);
+
+    // Every note reads back at the lowest note's dynamic.
+    expect(new Set(interpretNotation(out).map((n) => n.velocity)).size).toBe(1);
+    expect(capturedWarnings()).toStrictEqual([
+      expect.stringContaining("1 chord has notes of different dynamics"),
+    ]);
+  });
+
+  it("does not warn for chord velocities within one dynamic", () => {
+    const out = formatNotation([note(60, 0, 1, 100), note(64, 0, 1, 101)]);
+
+    expect(out).toContain("[");
+    expect(capturedWarnings()).toHaveLength(0);
+  });
+
   it("does not warn when a chord's notes are all trimmed to the next onset", () => {
     // Both tones overrun the next onset (1 beat away), so both read back as 1.
     formatNotation([note(60, 0, 2), note(64, 0, 4), note(62, 1, 1)]);

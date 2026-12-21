@@ -17,11 +17,12 @@ section is **event-based**: drums are a line of drum hits with `/N` durations
 > Overlapping notes on one line are normalized to legato exactly as a melody
 > line is — **drums and pitched lines share ONE timing model**, so drum
 > note-length round-trips like a melody note's. A `[..]` chord has one duration
-> (and one dynamic), so a chord whose notes end at different times reads back at
-> the lowest note's length, with a warning. The authoritative implementation is
-> the source files: `parser/stark-grammar.peggy`, `stark-interpreter.ts`,
-> `stark-serializer.ts`, `stark-config.ts`. The serializer's line-default
-> factoring keeps the read-back clean.
+> and one dynamic, so a chord whose notes end at different times, or fall in
+> different dynamics, reads back at the lowest note's, with a warning. The
+> authoritative implementation is the source files:
+> `parser/stark-grammar.peggy`, `stark-interpreter.ts`, `stark-serializer.ts`,
+> `stark-config.ts`. The serializer's line-default factoring keeps the read-back
+> clean.
 
 ---
 
