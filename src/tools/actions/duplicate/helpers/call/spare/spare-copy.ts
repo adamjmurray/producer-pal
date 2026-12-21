@@ -31,7 +31,7 @@ export function makeSpareCopy(
 
   return verifyDupResult(
     track.call("duplicate_clip_to_arrangement", toLiveApiId(sourceId), start),
-    `spare copy of clip ${sourceId} at ${start}`,
+    `spare copy of clip ${sourceId}`,
   );
 }
 

@@ -358,7 +358,7 @@ describe("createShortenedClipInHolding", () => {
         true,
         mockContext,
       ),
-    ).toThrow(/duplicate_clip_to_arrangement returned no clip/);
+    ).toThrow("Live made no working copy of clip");
 
     // Trim step should never run because the holding copy was not created.
     expect(track.call).not.toHaveBeenCalledWith(
@@ -417,7 +417,7 @@ describe("moveClipFromHolding", () => {
 
     expect(() =>
       moveClipFromHolding("200", track, 500, true, mockContext),
-    ).toThrow(/move from holding \(id 200\) to 500/);
+    ).toThrow("Live made no final copy of the clip from its working copy");
 
     expect(track.call).not.toHaveBeenCalledWith("delete_clip", "id 200");
   });

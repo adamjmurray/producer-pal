@@ -59,9 +59,7 @@ export function createShortenedClipInHolding(
   // otherwise downstream operations would no-op against id 0 and the copy
   // would silently go missing.
   if (!holdingClip.exists()) {
-    throw new Error(
-      `duplicate_clip_to_arrangement returned no clip for createShortenedClipInHolding (source ${sourceClipId} at ${holdingAreaStart})`,
-    );
+    throw new Error(`Live made no working copy of clip ${sourceClipId}`);
   }
 
   // Shorten holding clip to target length using temp clip technique

@@ -29,16 +29,14 @@ import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
  * Throws when Live made no copy, so destructive follow-up steps cannot silently
  * destroy the source clip.
  * @param result - Raw return value from track.call("duplicate_clip_to_arrangement", ...)
- * @param context - Short description of the failed operation for the error message
+ * @param copy - What the copy was, in words a caller can read ("spare copy of clip 12")
  * @returns The new clip's ID string
  */
-export function verifyDupResult(result: unknown, context: string): string {
+export function verifyDupResult(result: unknown, copy: string): string {
   const newClip = clipFromDuplicateResult(result);
 
   if (!newClip.exists()) {
-    throw new Error(
-      `duplicate_clip_to_arrangement returned no clip for ${context}`,
-    );
+    throw new Error(`Live made no ${copy}`);
   }
 
   return newClip.id;
@@ -239,7 +237,7 @@ export function moveClipFromHolding(
   );
   const movedId = verifyDupResult(
     finalResult,
-    `move from holding (id ${holdingClipId}) to ${targetPosition}`,
+    "final copy of the clip from its working copy",
   );
   const movedClip = LiveAPI.from(toLiveApiId(movedId));
 
@@ -303,7 +301,7 @@ export function duplicateSelfOverlappingClip(
   );
   const holdingClipId = verifyDupResult(
     holdingResult,
-    `self-overlap dup-to-holding for clip ${sourceClipId} at ${holdingStart}`,
+    `working copy of clip ${sourceClipId}`,
   );
 
   // A move must delete the source here, not after: the clear below keeps the
@@ -384,7 +382,7 @@ function clearOverlappingClip(
   );
   const holdingClipId = verifyDupResult(
     holdingResult,
-    `dup-to-holding for clip ${clipId} at ${holdingStart}`,
+    `working copy of clip ${clipId}`,
   );
 
   // Step 2: Left-trim holding to keep only the "after" portion. This affects

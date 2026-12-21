@@ -194,7 +194,7 @@ describe("duplicateSelfOverlappingClip", () => {
         true,
         mockContext,
       ),
-    ).toThrow(/self-overlap dup-to-holding/);
+    ).toThrow("Live made no working copy of clip");
   });
 });
 
