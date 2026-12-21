@@ -699,11 +699,13 @@ async function main() {
   }
   // The first signal stops the run and cleans up; a second quits at once.
   const interrupt = new AbortController();
+  const interrupted = { by: undefined };
   for (const signal of Object.keys(EXIT_CODES)) {
     process.on(signal, () => {
       if (interrupt.signal.aborted) {
         process.exit(EXIT_CODES[signal]);
       }
+      interrupted.by = signal;
       process.stderr.write(
         "Interrupted: cleaning up, which can take up to 30 s. Interrupting " +
           "again skips it and leaves the Live Set changed.\n",
@@ -711,9 +713,14 @@ async function main() {
       interrupt.abort();
     });
   }
-  const { result, cleanupErrors } = await recordAudio(opts, {
-    signal: interrupt.signal,
-  });
+  let run;
+  try {
+    run = await recordAudio(opts, { signal: interrupt.signal });
+  } catch (err) {
+    process.stderr.write(`Error: ${err.message ?? err}\n`);
+    process.exit(failureExitCode(interrupted.by));
+  }
+  const { result, cleanupErrors } = run;
   process.stdout.write(JSON.stringify(result) + "\n");
   if (cleanupErrors.length > 0) {
     for (const e of cleanupErrors) {
@@ -721,6 +728,16 @@ async function main() {
     }
     process.exitCode = 1;
   }
+}
+
+/**
+ * The exit code for a failed run: the signal's own code when an interrupt
+ * stopped it, so a caller can tell that from a failure.
+ * @param {string} [interruptedBy] - The signal that stopped the run, if one did.
+ * @returns {number} 130 for SIGINT, 143 for SIGTERM, 129 for SIGHUP, else 1.
+ */
+export function failureExitCode(interruptedBy) {
+  return EXIT_CODES[interruptedBy] ?? 1;
 }
 
 if (isEntryPoint()) {

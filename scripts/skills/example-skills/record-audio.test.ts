@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  failureExitCode,
   lengthInQuarters,
   parseArgs,
   positionInQuarters,
@@ -394,6 +395,15 @@ describe("record-audio parseArgs", () => {
     [["--out", "x"], 'Unknown argument "--out"'],
   ])("refuses %j", (argv, message) => {
     expect(() => parseArgs(argv)).toThrow(message);
+  });
+
+  it.each([
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+    ["SIGHUP", 129],
+    [undefined, 1],
+  ])("exits a run stopped by %s with %i", (signal, code) => {
+    expect(failureExitCode(signal)).toBe(code);
   });
 
   it("prints its help", () => {
