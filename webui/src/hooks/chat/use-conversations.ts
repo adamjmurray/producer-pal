@@ -285,6 +285,10 @@ export function useConversations({
       }
 
       if (!record) {
+        // Tear down first, before the active id changes: a reply still streaming
+        // or a summary still generating would otherwise save under whatever id
+        // the store holds next. The teardown saves a stream under its own id.
+        clearConversation();
         store.reset();
 
         return;
@@ -295,6 +299,10 @@ export function useConversations({
         // parent, which switches modes so the voice hook can take over.
         // Update the URL hash to the foreign id *before* the mode swap so
         // the freshly-mounted voice hook picks it up from the hash on mount.
+        // Same teardown, for the same reason, before the id becomes the voice
+        // record's.
+        clearConversation();
+
         if (onForeignRecord) {
           store.adopt(record);
           onForeignRecord(record);
