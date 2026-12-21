@@ -122,4 +122,24 @@ describe("readScene over a list of targets", () => {
       'blank id ignored: "path" names the scenes',
     );
   });
+
+  // The id used to win and the index was dropped without a word.
+  it.each([["id"], ["sceneId"]])(
+    "refuses a sceneIndex naming a different scene than %s",
+    (idParam) => {
+      expect(() => readScene({ [idParam]: "123", sceneIndex: 1 })).toThrow(
+        `sceneIndex and ${idParam} name different scenes; use one`,
+      );
+    },
+  );
+
+  it("accepts a sceneIndex naming the same scene as id", () => {
+    expect(readScene({ id: "456", sceneIndex: 1 })).toStrictEqual(scene1);
+  });
+
+  it("leaves an id naming nothing to the id check", () => {
+    expect(() => readScene({ id: "ghost", sceneIndex: 0 })).toThrow(
+      'id "ghost" does not exist',
+    );
+  });
 });

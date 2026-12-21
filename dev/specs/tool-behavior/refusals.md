@@ -60,6 +60,13 @@ How the tool answers depends on what is wrong:
   `arrangementStart` beside a clip-slot destination of `duplicate`, and
   `routeToSource` with `withoutClips`/`withoutDevices`.
 
+- **An `id` beside a deprecated index or `slot` must name the same object** in
+  the read tools (read-clip, read-track, read-scene): `trackIndex`, `sceneIndex`
+  or `slot` naming another one is refused,
+  `<param> and <id param> name different <noun>s; use one`. The id would
+  otherwise win and the index be dropped without a word. Naming the same object
+  both ways reads it; an id that names nothing is reported as that.
+
 - **`count` with a destination list**, and `capture` with `count` on
   create-scene: refused, since the destinations already say how many.
 - **A bad transform arg** is refused when it does not depend on the clip's

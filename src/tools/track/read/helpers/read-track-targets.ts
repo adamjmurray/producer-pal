@@ -11,6 +11,7 @@ import {
 } from "#src/tools/shared/helpers/param-presence.ts";
 import {
   idOrPathRequired,
+  refuseIdElsewhere,
   validateIdType,
 } from "#src/tools/shared/validation/id-validation.ts";
 import { type TargetNames } from "#src/tools/shared/validation/lists/target-lists.ts";
@@ -82,6 +83,18 @@ export function resolveReadTrackTarget(args: ReadTrackArgs): ReadTrackTarget {
       trackId != null
         ? validateIdType(trackId, "track", targetNames?.idParam)
         : trackApiAtPath(path as string, targetNames?.pathParam);
+
+    if (trackId != null && trackIndex != null) {
+      refuseIdElsewhere(
+        track,
+        trackByIndex(category, trackIndex, trackType).path,
+        {
+          param: "trackIndex",
+          idParam: targetNames?.idParam ?? "id",
+          noun: "track",
+        },
+      );
+    }
 
     return {
       track,

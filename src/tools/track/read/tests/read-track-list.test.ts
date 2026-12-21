@@ -134,6 +134,32 @@ describe("readTrack over a list of targets", () => {
     );
   });
 
+  // The id used to win and the index was dropped without a word.
+  it.each([["id"], ["trackId"]])(
+    "refuses a trackIndex naming a different track than %s",
+    (idParam) => {
+      expect(() => readTrack({ [idParam]: "track0", trackIndex: 1 })).toThrow(
+        `trackIndex and ${idParam} name different tracks; use one`,
+      );
+    },
+  );
+
+  it("refuses an id of a regular track beside a return track's index", () => {
+    expect(() =>
+      readTrack({ id: "track0", trackIndex: 0, trackType: "return" }),
+    ).toThrow("trackIndex and id name different tracks; use one");
+  });
+
+  it("accepts a trackIndex naming the same track as id", () => {
+    expect(readTrack({ id: "track1", trackIndex: 1 })).toStrictEqual(track1);
+  });
+
+  it("leaves an id naming nothing to the id check", () => {
+    expect(() => readTrack({ id: "ghost", trackIndex: 0 })).toThrow(
+      'id "ghost" does not exist',
+    );
+  });
+
   it("refuses trackIndex beside a path list", () => {
     expect(() => readTrack({ path: "t0,t1", trackIndex: 0 })).toThrow(
       "path names the track on its own - don't send trackIndex with it",

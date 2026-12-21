@@ -503,30 +503,13 @@ describe("readOneScene", () => {
       expect(capturedWarnings()).toContain(`${param} "${value}" names nothing`);
     });
 
-    it("prioritizes id over sceneIndex when both provided", () => {
+    it("refuses an id beside a sceneIndex naming another scene", () => {
       setupLiveSetTracks([]);
-      setupScene(
-        "789",
-        7,
-        defaultSceneConfig({
-          name: "Priority Test Scene",
-          color: 8388736, // Purple
-          is_empty: 0,
-          is_triggered: 0,
-          tempo: 100,
-          tempo_enabled: 1,
-          time_signature_numerator: 4,
-          time_signature_denominator: 4,
-          time_signature_enabled: 1,
-        }),
+      setupScene("789", 7, defaultSceneConfig({ name: "Scene 8" }));
+
+      expect(() => readOneScene({ id: "789", sceneIndex: 3 })).toThrow(
+        "sceneIndex and id name different scenes; use one",
       );
-
-      // sceneId should take priority over sceneIndex
-      const result = readOneScene({ id: "789", sceneIndex: 3 });
-
-      // Should use scene with ID "789" (index 7) not sceneIndex 3
-      expect(result.path).toBe("s7");
-      expect(result.name).toBe("Priority Test Scene");
     });
   });
 });
