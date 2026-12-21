@@ -110,6 +110,13 @@ describe("isPagedConnectClient", () => {
     expect(isPagedConnectClient("node", "mistral-vibe")).toBe(true);
   });
 
+  it("knows the Mistral Vibe desktop app, direct and through a portal", () => {
+    expect(
+      isPagedConnectClient("MistralAI-VibeDesktop/1.13.0", undefined),
+    ).toBe(true);
+    expect(isPagedConnectClient("node", "vibe_desktop")).toBe(true);
+  });
+
   it("leaves every other client alone", () => {
     expect(isPagedConnectClient("claude-code/2.1", "claude-code")).toBe(false);
     expect(isPagedConnectClient(undefined, undefined)).toBe(false);

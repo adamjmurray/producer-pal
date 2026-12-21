@@ -78,8 +78,9 @@ fits.
 
 Two clients cut a long result and can't be told to read the rest:
 
-- **Mistral Vibe** saves a result over 16,000 characters to a file, shows the
-  model about 8,000 of them, and has no setting for it.
+- **Mistral Vibe** (the CLI and the desktop app) saves a result over 16,000
+  characters to a file and shows the model about 8,000 of them. The CLI has no
+  setting for it.
 - **Codex** (the CLI and the ChatGPT app) keeps about 10,000 tokens of a tool
   result, from a code-mode script cell and from a direct call alike. Its config
   can raise that for a direct call, but not in the ChatGPT app, which runs every
@@ -110,8 +111,8 @@ change between calls, the part count can change; every part still names the next
 page. A version check is never served in parts.
 
 Vibe is known by its User-Agent (`MistralAI-Vibe…`) on a direct connection, and
-through a portal by the MCP client name (`mistral-vibe`) the portal forwards in
-`x-producer-pal-client-name`.
+through a portal by the MCP client name (`mistral-vibe` for the CLI,
+`vibe_desktop` for the app) the portal forwards in `x-producer-pal-client-name`.
 
 Codex is known by `x-codex-turn-metadata` in the call's `_meta`. The server is
 stateless, so it reads the `tools/call` request, not `clientInfo`. The portal

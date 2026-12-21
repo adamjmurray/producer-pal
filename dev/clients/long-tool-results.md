@@ -6,14 +6,15 @@ misses the Skills still works, but badly, and it rarely says so.
 
 ## How each client handles it
 
-| Client                             | What the model gets                                                                                   | Fix                                                                                    |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Claude Code, Claude Desktop        | The whole result                                                                                      | None needed                                                                            |
-| Codex CLI, ChatGPT app (Work mode) | Cut to about 10,000 tokens, from a code cell and from a direct call alike                             | The result comes in parts that fit, one call each                                      |
-| Antigravity CLI                    | A note that the result was saved to a file; the model reads the first 200 lines                       | The read-all notice: the model then reads the file to the end                          |
-| Mistral Vibe CLI                   | Saved to a file over 16,000 characters; the model sees about 8,000 (start and end of each long field) | The result comes in parts that fit, one call each                                      |
-| Unsloth Desktop                    | Cut at 16,000 characters, no file                                                                     | Settings → Chat → Tool output length (or `UNSLOTH_TOOL_RESULT_MAX_CHARS`), set 128,000 |
-| LM Studio, Bionic                  | The whole result                                                                                      | None needed                                                                            |
+| Client                             | What the model gets                                                                                                   | Fix                                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Claude Code, Claude Desktop        | The whole result                                                                                                      | None needed                                                                            |
+| Codex CLI, ChatGPT app (Work mode) | Cut to about 10,000 tokens, from a code cell and from a direct call alike                                             | The result comes in parts that fit, one call each                                      |
+| Antigravity CLI                    | A note that the result was saved to a file; the model reads the first 200 lines                                       | The read-all notice: the model then reads the file to the end                          |
+| Antigravity app                    | A note that the result was saved to a file, and none of the result; the model reads the file to the end, in two reads | The read-all notice, as in the CLI                                                     |
+| Mistral Vibe CLI and app           | Saved to a file over 16,000 characters; the model sees about 8,000 (start and end of each long field)                 | The result comes in parts that fit, one call each                                      |
+| Unsloth Desktop                    | Cut at 16,000 characters, no file                                                                                     | Settings → Chat → Tool output length (or `UNSLOTH_TOOL_RESULT_MAX_CHARS`), set 128,000 |
+| LM Studio, Bionic                  | The whole result                                                                                                      | None needed                                                                            |
 
 No setting for this exists in Antigravity CLI or Vibe CLI. Vibe's limit is a
 constant in its source. Antigravity has an internal `mcp_max_output_bytes`, but
@@ -21,6 +22,16 @@ constant in its source. Antigravity has an internal `mcp_max_output_bytes`, but
 
 Antigravity CLI reads the whole file at its default reasoning effort, but at low
 effort it can stop after the first 50 to 100 lines.
+
+The Antigravity app read the whole file in 3 of 3 runs (Gemini Helium, High).
+Its MCP client name is `antigravity-client`. Told in the same message not to
+call more tools after connecting, its model leaves the file unread, so ask the
+test question in a second message.
+
+The Vibe app (1.13.0, Mistral 5 Nano) cuts like its CLI but names itself
+differently: `vibe_desktop` as an MCP client, `MistralAI-VibeDesktop/…` as a
+User-Agent. Served whole it answered NOT RECEIVED; in parts it made 7 calls and
+passed 3 of 3 runs through a portal and 1 of 1 direct.
 
 Codex's own settings are not a fix we can rely on. `output_token_limit` for
 `ppal-connect` with `omit_tools_from = ["code_mode"]` gets a direct call through
@@ -51,9 +62,8 @@ In Bionic the model sometimes makes its first connect a `versionCheck`, which
 carries no Skills at all. That is the model's choice, not a cut. Small-model
 mode doesn't offer the param, so it can only happen in standard mode.
 
-Not yet tested: the Antigravity app and the Vibe app. The web apps (Vibe web,
-ChatGPT web, Mistral Le Chat, Claude web) are not planned: that way of using
-Producer Pal is de-emphasized.
+Not tested and not planned: the web apps (Vibe web, ChatGPT web, Mistral Le
+Chat, Claude web). That way of using Producer Pal is de-emphasized.
 
 ## What Producer Pal does about it
 
@@ -125,3 +135,19 @@ tool name.
   config goes in `<dir>/.vibe/config.toml` under `[[mcp_servers]]`. Vibe calls
   MCP tools from a `run_typescript` cell and names them with underscores
   (`ppal_connect`).
+
+### Driving the desktop apps
+
+Both need computer use, and a config that points at the local build
+(`node /absolute/path/to/npm/producer-pal-portal.js`): the published portal may
+be older than `dev`. A wrapper script that logs stdin and stdout around the
+portal shows the client name and every call.
+
+- **Antigravity app:** reads `~/.gemini/config/mcp_config.json` at launch, so
+  restart it after a change. A conversation's steps, and the saved result, are
+  under `~/.gemini/antigravity/brain/<conversation>/.system_generated/`.
+- **Vibe app:** Code tab. Reads `~/.vibe/config.toml` for each new session. Its
+  window exposes no accessibility elements, so it only takes clicks while it is
+  in front. A session's record is under
+  `~/.vibe/logs/session/unified/<session>/`, with a saved result in
+  `tool-results/`.

@@ -39,8 +39,11 @@ const RESULT_JSON = 14;
 /** JSON around one block: `{"type":"text","text":""},`. */
 const BLOCK_JSON = 26;
 
-/** MCP client names (`clientInfo.name`) that get the result in parts. */
-const PAGED_CLIENT_NAMES = new Set(["mistral-vibe"]);
+/**
+ * MCP client names (`clientInfo.name`) that get the result in parts: the Vibe
+ * CLI and the Vibe desktop app, which cut the same way.
+ */
+const PAGED_CLIENT_NAMES = new Set(["mistral-vibe", "vibe_desktop"]);
 
 /** User-Agent prefixes of the same clients, for a direct HTTP connection. */
 const PAGED_USER_AGENTS = ["mistralai-vibe"];
