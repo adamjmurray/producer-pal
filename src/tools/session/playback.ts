@@ -40,11 +40,15 @@ import {
   type WriteSpec,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import {
+  type ArmedTrack,
+  armedTracks,
   handlePlayArrangement,
   planArrangementTimeline,
   PLAY_ARRANGEMENT,
   readStartTime,
+  refuseRecordWithCountIn,
   reportArrangementLoop,
+  startArrangementRecording,
   writeArrangementTimeline,
   type TimelinePlan,
   type TimelineWrites,
@@ -79,6 +83,8 @@ interface PlaybackChecked extends PlaybackCall, ClipWriteState {
   plan: TimelinePlan;
   /** Where a play-arrangement stops by itself, when it says */
   end?: ArrangementEnd;
+  /** With record: the tracks it records, read before anything was written */
+  armed?: ArmedTrack[];
   writes: TimelineWrites;
   state: PlaybackState;
 }
@@ -90,6 +96,7 @@ interface PlaybackChecked extends PlaybackCall, ClipWriteState {
  * @param args.startTime - Song position, bar|beat or `loc:<name>`
  * @param args.startLocator - Deprecated locator half of startTime
  * @param args.endTime - Where play-arrangement stops by itself, bar|beat or `loc:<name>`
+ * @param args.record - play-arrangement records the armed tracks
  * @param args.loop - Enable/disable arrangement loop
  * @param args.loopStart - Song position, bar|beat or `loc:<name>`
  * @param args.loopStartLocator - Deprecated locator half of loopStart
@@ -156,11 +163,13 @@ function playbackResult(
   clip: PipelineResult<ClipSlotEntry>,
 ): PlaybackResult {
   // Missing when the final step threw: leave out what only it can say.
-  const { playing, startTime, scene, sync, autoStop, loop } = run.outcome ?? {};
+  const { playing, startTime, armed, scene, sync, autoStop, loop } =
+    run.outcome ?? {};
 
   return {
     ...(playing != null && { playing }),
     ...(startTime != null && { startTime }),
+    ...(armed != null && { record: true, armed }),
     // Which scene fired, since a scene id or a clip in it can name it
     ...(scene && { scene }),
     ...(sync != null && { sync }),
@@ -240,8 +249,9 @@ function playsNothing(slot: LiveAPI): boolean {
 /**
  * Resolve the timeline, which reads Live but writes nothing, so a position or
  * loop bound that can't be read refuses the call whatever the action. So does
- * play-scene with no scene to fire. A synced launch also works out here where
- * the clips are to start, and refuses when it can't.
+ * play-scene with no scene to fire, and record with count-in on. A synced
+ * launch also works out here where the clips are to start, and refuses when
+ * it can't.
  * @param call - The call
  * @param targets - The clip slots the call acts on
  * @param shared - The call's shared state, for the request deadline
@@ -261,6 +271,10 @@ function checkPlayback(
 
   const plan = planArrangementTimeline(liveSet, call.timeline);
 
+  if (call.record) {
+    refuseRecordWithCountIn(liveSet);
+  }
+
   return {
     ...call,
     liveSet,
@@ -270,6 +284,7 @@ function checkPlayback(
     plan,
     ...(call.action === PLAY_ARRANGEMENT && {
       end: planArrangementEnd(liveSet, call.run.args.endTime, plan),
+      ...(call.record && { armed: armedTracks(liveSet) }),
     }),
     isPlayingBefore: false,
     writes: { wroteLoop: false },
@@ -313,7 +328,9 @@ function beforeTargets(
     case PLAY_ARRANGEMENT:
       // A new play replaces a stop armed by an earlier one.
       clearAutoStop();
-      checked.state = handlePlayArrangement(liveSet, call.landed);
+      checked.state = checked.record
+        ? startArrangementRecording(liveSet, call.landed)
+        : handlePlayArrangement(liveSet, call.landed);
 
       if (end != null) {
         armAutoStop(end.endBeats, end.fromBeats);
@@ -418,6 +435,7 @@ function settlePlayback(
         ? (liveSet.getProperty("is_playing") as number) > 0
         : isPlaying),
     startTime,
+    armed: checked.armed,
     scene: checked.state.scene,
     sync: syncReport(checked),
     autoStop: stop?.line ?? noStopLine(checked),

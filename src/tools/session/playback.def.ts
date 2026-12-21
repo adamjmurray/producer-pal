@@ -71,6 +71,15 @@ wait-for-stop: hold until the endTime stop lands
         "play-arrangement: stop here, to play one section: bar|beat or " +
           "loc:<locator>. Needs loop:false when the loop would wrap first",
       ),
+    record: z
+      .boolean()
+      .optional()
+      .describe(
+        "play-arrangement: record armed tracks into the arrangement until " +
+          "the transport stops, each take a new arrangement clip (audio: its " +
+          "sample file is the recording) replacing what was in the range. " +
+          "Session clips launched meanwhile are recorded too",
+      ),
     startLocator: deprecatedParam(z.coerce.string().optional(), {
       replacedBy: "startTime",
     }),

@@ -146,6 +146,17 @@ export const playbackAdapter: WriteToolAdapter = {
 
       return { action: "stop", startTime: "garbage" };
     },
+    () => {
+      setUpClips(2);
+
+      return { action: "stop", record: true };
+    },
+    // Live's count-in would hold the transport still, so record is refused.
+    () => {
+      setupPlaybackLiveSet({ count_in_duration: 1 });
+
+      return { action: "play-arrangement", record: true };
+    },
   ],
 
   loneSkipped: () => {

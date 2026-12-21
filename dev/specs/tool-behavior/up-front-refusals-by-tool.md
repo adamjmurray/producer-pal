@@ -185,14 +185,15 @@ The tables sit next to each tool's code and feed one helper,
   `list-plugins` is refused too.
 - **`ppal-playback`** (`playback-action-params.ts`): `startTime`, `loop`,
   `loopStart`, `loopEnd` and the retired `*Locator` params are for
-  `play-arrangement`, `update-arrangement` and `stop`; `endTime` for
-  `play-arrangement` only. `id`, `path`, `slots` and the plurals are for
+  `play-arrangement`, `update-arrangement` and `stop`; `endTime` and `record`
+  for `play-arrangement` only. `id`, `path`, `slots` and the plurals are for
   `play-scene`, `play-session-clips`, `play-session-clips-synced` and
   `stop-session-clips`; `sceneIndex` for `play-scene` only.
   `play-session-clips-synced` also refuses, before firing, playing loops that
   don't restart together and a loop start too far off to wait for.
   `play-arrangement` refuses an `endTime` the playhead can't reach: one not
-  after the start position, or one a loop would wrap before.
+  after the start position, or one a loop would wrap before. It refuses `record`
+  while Live's Count-In is on.
 - **`ppal-context`** (`context-action-params.ts`): `name` is for scope `memory`,
   `description` for a memory `write`, `content` for `write`, `force` for a
   project or global `write`. `delete` outside `memory` is refused as

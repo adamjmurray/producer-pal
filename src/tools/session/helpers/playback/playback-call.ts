@@ -9,6 +9,7 @@ import {
   type Target,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import {
+  type ArmedTrack,
   foldLocatorParams,
   PLAY_ARRANGEMENT,
   type ArrangementParams,
@@ -82,6 +83,7 @@ export function parsePlaybackCall(run: PlaybackRun): PlaybackCall {
     timeline,
     sceneIndex,
     clips,
+    record: args.record === true,
     sent: { id: args.id, ids: args.ids, path: args.path, paths: args.paths },
     focus: args.focus,
   };
@@ -92,6 +94,7 @@ export interface PlaybackArgs {
   startTime?: string;
   startLocator?: string;
   endTime?: string;
+  record?: boolean;
   loop?: boolean;
   loopStart?: string;
   loopStartLocator?: string;
@@ -112,6 +115,10 @@ export interface PlaybackResult {
   /** Absent when the final step failed: the call can't say what is playing */
   playing?: boolean;
   startTime?: string;
+  /** play-arrangement with record: recording was turned on */
+  record?: true;
+  /** With record: the tracks it records */
+  armed?: ArmedTrack[];
   loop?: boolean;
   loopStart?: string;
   loopEnd?: string;
@@ -128,6 +135,7 @@ export interface PlaybackResult {
 export interface PlaybackOutcome {
   playing: boolean;
   startTime?: string;
+  armed?: ArmedTrack[];
   scene?: FiredScene;
   sync?: string;
   autoStop?: string;
@@ -149,6 +157,8 @@ export interface PlaybackCall {
   timeline: ArrangementParams;
   sceneIndex: number | null;
   clips: Array<Target<SlotPayload>>;
+  /** play-arrangement records into the arrangement */
+  record: boolean;
   /** The target params as sent, for a blank one to be reported */
   sent: TargetParams;
   focus?: boolean;

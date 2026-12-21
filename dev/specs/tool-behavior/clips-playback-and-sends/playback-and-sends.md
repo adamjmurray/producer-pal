@@ -86,6 +86,40 @@ there, so a caller can play bars for a listener without the user. How:
 - **Reloading the device drops an armed stop** without a word, and playback runs
   on.
 
+## Recording into the arrangement
+
+`play-arrangement` with `record: true` records the armed tracks from the start
+position, so `startTime` and `endTime` record an exact range.
+
+- **It turns on Live's arrangement record (`record_mode`) and nothing turns it
+  off**: Live does when the transport stops, by a `stop`, the `endTime` stop or
+  the user. It isn't a Live Set property in the read or update tools.
+- **It turns recording on and calls `start_playing` in the same request**,
+  stopped or playing, so the take starts at the start position. Recording on
+  alone starts nothing when Live's "Start Transport with Record" is off, and
+  punches in at the playhead when playing. A start in a later request leaves a
+  stray take where the first began. Stopping first is wrong: it leaves the
+  transport stopped with recording stuck on.
+- **Refused up front with Live's Count-In on**: the transport counts in with
+  `is_playing` 0 and the playhead still, so the `endTime` stop would give up and
+  the recording run on. The API can't turn Count-In off, so the refusal asks the
+  user to.
+- **The result says `record: true` and lists `armed`** (`{id, path}` per track):
+  every regular and return track that can be armed and is, read before anything
+  is written. With none armed the call still runs, and `armed` is empty.
+- **A take is a new arrangement clip.** An audio take's file is its sample
+  (`sampleFile` with read-clip's `sample` include), which may be outside the
+  project folder. With the loop on, each pass is its own take lane, all in one
+  file. Session clips launched while recording are written into the arrangement
+  too.
+- **A take replaces what was in its range** on an armed track: an existing
+  arrangement clip there is cut.
+- **The `endTime` stop lands about 20 to 80 ms late**, so a take runs that much
+  past the range. Not compensated.
+- **After the action lands, an error names it**: `arrangement record on`, then
+  `recording started` once the transport is started.
+- **`record: false` plays without recording**, and turns nothing off.
+
 ## Synced launch
 
 `play-session-clips-synced` and `ppal-create-clip` `auto: "play-clip-synced"`

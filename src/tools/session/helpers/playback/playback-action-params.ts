@@ -12,6 +12,7 @@ import {
 // these would also move the arrangement start position.
 const TIMELINE_ACTIONS = ["play-arrangement", "update-arrangement", "stop"];
 const TIMELINE: ParamHome = { action: TIMELINE_ACTIONS };
+const PLAY_ARRANGEMENT_ONLY: ParamHome = { action: ["play-arrangement"] };
 const TARGET: ParamHome = {
   action: [
     "play-scene",
@@ -24,7 +25,8 @@ const TARGET: ParamHome = {
 const PLAYBACK_PARAM_HOMES: Record<string, ParamHome> = {
   startTime: TIMELINE,
   startLocator: TIMELINE,
-  endTime: { action: ["play-arrangement"] },
+  endTime: PLAY_ARRANGEMENT_ONLY,
+  record: PLAY_ARRANGEMENT_ONLY,
   loop: TIMELINE,
   loopStart: TIMELINE,
   loopStartLocator: TIMELINE,
@@ -49,8 +51,7 @@ export function actionReadsTimeline(action: string): boolean {
 }
 
 /**
- * Refuses a playback call that sends a timeline or target param its action
- * doesn't read.
+ * Refuses a playback call that sends a param its action doesn't read.
  * @param action - The call's action
  * @param args - The args as sent
  */
