@@ -153,7 +153,7 @@
     "@codemirror/lang-markdown": "6.5.3",
     "@codemirror/language": "6.13.1",
     "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.43.15",
+    "@codemirror/view": "6.44.3",
     "@google/genai": "3.7.0",
     "@lezer/highlight": "1.2.5",
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -165,7 +165,7 @@
     "dompurify": "3.5.1",
     "express": "5.3.0",
     "idb": "8.0.4",
-    "marked": "18.4.0",
+    "marked": "18.4.1",
     "preact": "11.3.0",
     "zod": "4.6.7"
   },
