@@ -131,6 +131,36 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("duplicate a drum pad to a track", () => {
     ).toBe("Clap");
   });
 
+  // copy_pad layers, so a repeat would give the pad two copies of the chains.
+  it("copies a pad once when the same pad is named twice, the later entry winning", async () => {
+    const [first, second] = parseBatchResult<{ path: string; detail?: string }>(
+      await duplicatePad(`${RACK}/pC1`, `${RACK}/pE1,${RACK}/pE1`),
+      2,
+    );
+
+    expect(first?.detail).toContain("named again");
+    expect(second?.path).toBe(`${RACK}/pE1`);
+
+    const rack = parseToolResult<{
+      drumPads?: { pitch?: string; chains?: unknown[] }[];
+    }>(
+      await ctx.client!.callTool({
+        name: "ppal-read-device",
+        arguments: {
+          path: RACK,
+          include: ["drum-pads", "chains"],
+          maxDepth: 1,
+        },
+      }),
+    );
+    const source = rack.drumPads?.find(({ pitch }) => pitch === "C1");
+    const copy = rack.drumPads?.find(({ pitch }) => pitch === "E1");
+
+    expect(copy).toBeDefined();
+    expect(source?.chains?.length).toBeGreaterThan(0);
+    expect(copy?.chains).toHaveLength(source?.chains?.length as number);
+  });
+
   it("refuses an empty pad without making a track", async () => {
     const before = await trackCount();
 

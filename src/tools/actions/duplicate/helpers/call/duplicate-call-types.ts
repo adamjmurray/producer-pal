@@ -169,6 +169,8 @@ export type CopyDraft =
       /** What `named` named at the start, when it is a source's path */
       atStart?: string | null;
       skip?: undefined;
+      /** What a later copy of the same thing replaces it by, when it has one */
+      key?: string;
       /** What the copy is, and what it writes over, once its label is known */
       make: (label: CopyLabel) => CopyMade;
     };

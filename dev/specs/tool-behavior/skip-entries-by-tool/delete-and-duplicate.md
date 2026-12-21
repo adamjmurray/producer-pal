@@ -330,4 +330,8 @@ Part of [Skip entries, tool by tool](README.md).
   every destination it was given, and a lone one throws. A copy that landed
   incomplete keeps its entry with a `detail` rather than being rolled back — a
   chain whose devices didn't all cross, a pad copy that layered onto chains
-  already there.
+  already there. The same source copied onto the same pad twice, in any
+  spelling, is named twice: the later copy is made and the earlier one is
+  `{path, detail}` with no `ok`, since a second `copy_pad` would layer the
+  chains again. Two different sources onto one pad still layer, and a device or
+  chain destination inserts, so a repeat there is two copies.

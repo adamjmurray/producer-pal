@@ -140,6 +140,7 @@ export function duplicateTargets(
 
     return {
       named: made.named ?? draft.named,
+      key: draft.key,
       // A copy the label renamed is addressed by its destination instead.
       atStart: made.named == null ? draft.atStart : undefined,
       // One copy has no other to go over.

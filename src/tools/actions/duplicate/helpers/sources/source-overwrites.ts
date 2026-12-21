@@ -296,6 +296,23 @@ function padCopyPlaces(share: SourceShare, turn: number): CopyPlace[] {
 }
 
 /**
+ * What two pad copies share when they copy the same pad onto the same pad,
+ * whatever the spelling of the destination. The pipeline keeps the later one.
+ * @param sourceId - The source pad's id
+ * @param entry - One toPath entry
+ * @returns The key, or undefined when the entry names no pad (`t+`, or a pad
+ *   that isn't there): that copy answers on its own
+ */
+export function padCopyKey(
+  sourceId: string,
+  entry: string,
+): string | undefined {
+  const pad = padAt(entry);
+
+  return pad == null ? undefined : `${sourceId} to ${padPlace(pad)}`;
+}
+
+/**
  * The pad a destination names, or null when it names none.
  * @param entry - One toPath entry
  * @returns The pad
