@@ -46,3 +46,18 @@ describe.each(["searches", "queries"])("library %s", (param) => {
     ).rejects.toThrow(`tags can't be sent beside ${param}`);
   });
 });
+
+describe("library searches beside queries", () => {
+  it("refuses both spellings in one call, whatever their values", async () => {
+    await expect(
+      library({
+        action: "search",
+        searches: [{ query: "a" }],
+        queries: [{ query: "a" }],
+      }),
+    ).rejects.toThrow(
+      "searches names the search list on its own - don't send queries with it (queries is deprecated)",
+    );
+    expect(protocolMock.requestNode).not.toHaveBeenCalled();
+  });
+});

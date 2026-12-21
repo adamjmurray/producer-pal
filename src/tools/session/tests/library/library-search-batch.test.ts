@@ -413,21 +413,6 @@ describe("library tool — searches fan-out", () => {
     warnSpy.mockRestore();
   });
 
-  it("prefers searches when a caller sends both names", async () => {
-    mockKickAndSnare();
-
-    const result = await library({
-      action: "search",
-      searches: [{ label: "Kick", tags: "Kick" }],
-      queries: [{ label: "Snare", tags: "Snare" }],
-    });
-
-    expect(result).toStrictEqual({
-      dbAvailable: true,
-      items: [returned("kick.wav")],
-    });
-  });
-
   it("reports dbAvailable:false when any query finds the DB missing", async () => {
     vi.mocked(protocolMock.requestNode).mockResolvedValue({
       success: true,

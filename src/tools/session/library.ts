@@ -26,6 +26,7 @@ import {
   type PluginFormat,
 } from "#src/mcp-server/live-library/library-types.ts";
 import { emitWarning } from "#src/shared/max/v8-max-console.ts";
+import { refuseNamedTwice } from "#src/tools/shared/helpers/param-presence.ts";
 import { refuseLibraryParamsOutsideAction } from "./helpers/library/library-action-params.ts";
 import { multiWordQueryNote } from "./helpers/library/multi-word-query-note.ts";
 import { trimLibraryItems } from "./helpers/library/library-item-trim.ts";
@@ -77,6 +78,16 @@ type LibraryResult =
  */
 export async function library(args: LibraryArgs = {}): Promise<LibraryResult> {
   const action = resolveAction(args.action);
+
+  // Both spellings name the list, so neither is honored over the other.
+  refuseNamedTwice({
+    param: "searches",
+    value: args.searches,
+    noun: "search list",
+    also: { queries: args.queries },
+    hint: "queries is deprecated",
+  });
+
   const searches = args.searches ?? args.queries;
   // The name the caller sent the list under, for an error that quotes it.
   const searchesParam = args.searches != null ? "searches" : "queries";

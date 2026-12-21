@@ -41,11 +41,15 @@ How the tool answers depends on what is wrong:
     spelled in its own coordinate (`toPath: "t0[5|1]"` and `arrangementStart`);
   - `sends` beside the deprecated `sendGainDb` or `sendReturn` (update-track,
     update-device), whatever the values: one list or the other, never both;
+  - update-track's `inputRoutingType`, `inputRoutingChannel`,
+    `outputRoutingType` or `outputRoutingChannel` beside its deprecated `*Id`
+    spelling, whatever the values;
   - `id` beside `ids` or the tool's own id spelling (`clipId`, `trackId`, ...),
     and `path` beside `paths`, whatever the values: a param and its alias are
     never sent together. Same for create-device's `deviceName` and its `device`
-    alias. Not `ppal-select`: its `trackId`, `sceneId`, `clipId` and `deviceId`
-    are each a target of their own, so `id` beside one selects both.
+    alias, and ppal-library's `searches` and its old name `queries`. Not
+    `ppal-select`: its `trackId`, `sceneId`, `clipId` and `deviceId` are each a
+    target of their own, so `id` beside one selects both.
 
   One wording, built by `refuseNamedTwice`:
   `<param> names the <noun> on its own - don't send <params> with it`, listing
