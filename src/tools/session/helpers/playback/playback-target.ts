@@ -8,7 +8,7 @@ import {
   type NamedSlotPath,
   sessionClipTargets,
   type SlotPayload,
-} from "./session-clip-targets.ts";
+} from "./session-clips/session-clip-targets.ts";
 import {
   namedParam,
   refuseNamedTwice,

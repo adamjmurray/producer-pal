@@ -120,6 +120,58 @@ position, so `startTime` and `endTime` record an exact range.
   `recording started` once the transport is started.
 - **`record: false` plays without recording**, and turns nothing off.
 
+## Recording into Session slots
+
+`play-session-clips` with `record: true` records into each empty slot it names
+on an armed track. Without `record`, an empty slot is `no clip to play` as
+always, so nothing records by accident.
+
+- **It fires the empty slot, which records**: `fire(<beats>)` with
+  `slotRecordLength`, plain `fire` without. With a length, Live records that
+  long, stops recording and plays the new clip; the transport runs on. Without
+  one it records until something stops it: a transport `stop` ends the take and
+  keeps the clip, and a `play-arrangement` cuts it at that call.
+- **`slotRecordLength` is a duration** like clip `length` (`4bar`, `n/4`,
+  `1bar+n/4`), read in the song meter: one value for every slot, or one per slot
+  named (ids then paths, as entries are). It needs `record: true`.
+- **Live rounds a record length up to the Set's global launch quantization**: at
+  the default 1 Bar, `n/4` records a whole bar; with None it is exact. The call
+  doesn't work this out, so the entry echoes the length as sent.
+- **A recording slot's entry is `{path, detail}`**:
+  `recording 1bar, then plays it`, or `recording until stopped`. No `id`: the
+  new clip can't be read in the request that started it. Read it later with
+  read-clip (an audio take's file is its `sampleFile`).
+- **A slot that has a clip plays as without `record`.** Its own entry in a
+  per-slot `slotRecordLength` list says
+  `slotRecordLength ignored: the slot has a clip, which plays`; a lone value,
+  meant for the empty slots, says nothing. A slot named by clip `id` always has
+  one.
+- **An empty slot on a track that isn't armed is skipped, not fired**:
+  `{path, ok: false, detail: "empty slot not recorded: its track isn't armed"}`.
+  Firing it would record nothing and stop the clip the track plays. `arm` is
+  read only on a track that can be armed; an empty slot on one that can't be (a
+  group track with nothing inside to launch there) is `no clip to play`, as
+  without `record`. Producer Pal never arms a track.
+- **Several slots start together.** From a stopped transport, the usual restart
+  after more than one fire (stop, then `start_playing`) runs and doesn't cut the
+  takes. Over a playing transport it is skipped: its stop would end takes an
+  earlier call started, and launch quantization already lines the new fires up.
+- **No `record` or `armed` in the result**: the entries say what records.
+- **Refused up front**: `record` on any action but `play-arrangement` and
+  `play-session-clips` (so `play-scene` can't record: Live's scene launch skips
+  empty armed slots with "Start Recording on Scene Launch" off, the default; not
+  probed with it on), a `slotRecordLength` without `record: true` or on another
+  action, a list of lengths whose count isn't the number of slots named, a
+  length that can't be read or spans nothing, and `record` with Live's Count-In
+  on, which Session recording counts in too.
+- **A recording call counts as changing the Set**, so an undo step closes after
+  it. Probed: after a take, a stop and a track rename, one undo reverts only the
+  rename; the take stays.
+- **Not covered**: a group track's slot that launches tracks inside it fires as
+  without `record` (its entry in a per-slot list says
+  `slotRecordLength ignored: a group track's slot doesn't record`), and a return
+  track's empty slot is `no clip to play`.
+
 ## Synced launch
 
 `play-session-clips-synced` and `ppal-create-clip` `auto: "play-clip-synced"`

@@ -9,10 +9,10 @@
  * Uses: e2e-test-set (108 BPM, 4/4: a bar is 2.2 s)
  * See: e2e/live-sets/specs/e2e-test-set-spec.md
  *
- * Run with: npm run e2e:mcp -- live-set/ppal-playback-record
+ * Run with: npm run e2e:mcp -- live-set/recording/ppal-playback-record
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { liveApi } from "../clip/helpers/arrangement-lane-test-helpers.ts";
+import { liveApi } from "../../clip/helpers/arrangement-lane-test-helpers.ts";
 import {
   type CreateTrackResult,
   getToolErrorMessage,
@@ -21,11 +21,15 @@ import {
   setConfig,
   setupMcpTestContext,
   sleep,
-} from "../mcp-test-helpers";
+} from "../../mcp-test-helpers";
+import {
+  createTestTrack,
+  skipWithCountIn,
+} from "./armed-track-test-helpers.ts";
 import {
   type PlaybackResult,
   playbackCalls,
-} from "../control/helpers/playback-test-helpers.ts";
+} from "../../control/helpers/playback-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
 const { callPlayback, playback, isPlaying } = playbackCalls(ctx);
@@ -60,16 +64,7 @@ async function call(
  * @returns The track
  */
 async function createArmedAudioTrack(): Promise<CreateTrackResult> {
-  const created = parseToolResult<CreateTrackResult>(
-    await call("ppal-create-track", { type: "audio", name: "Take" }),
-  );
-
-  parseToolResult(
-    await call("ppal-update-track", { id: created.id, arm: true }),
-  );
-  await sleep(100);
-
-  return created;
+  return await createTestTrack(ctx.client!, "audio");
 }
 
 /**
@@ -130,7 +125,8 @@ describe("ppal-playback play-arrangement with record", () => {
 
   it(
     "records one bar from a stopped transport and stops at endTime",
-    async () => {
+    async (testCtx) => {
+      await skipWithCountIn(ctx.client!, testCtx);
       track = await createArmedAudioTrack();
 
       const result: RecordResult = await playback({
@@ -164,7 +160,8 @@ describe("ppal-playback play-arrangement with record", () => {
 
   it(
     "restarts a playing transport at startTime and records one take there",
-    async () => {
+    async (testCtx) => {
+      await skipWithCountIn(ctx.client!, testCtx);
       track = await createArmedAudioTrack();
 
       await playback({ action: "play-arrangement", startTime: "1|1" });
@@ -196,7 +193,7 @@ describe("ppal-playback play-arrangement with record", () => {
 
     expect(isToolError(result)).toBe(true);
     expect(getToolErrorMessage(result)).toContain(
-      'record is only for action "play-arrangement"; this call has action "stop"',
+      'record is only for action "play-arrangement" or "play-session-clips"; this call has action "stop"',
     );
   });
 });

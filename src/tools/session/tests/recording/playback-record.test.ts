@@ -162,17 +162,20 @@ describe("playback - play-arrangement with record", () => {
     expect(liveSetWrites()).toContainEqual(["start_playing"]);
   });
 
-  it.each(["stop", "update-arrangement", "play-scene", "wait-for-stop"])(
-    "refuses record on %s, changing nothing",
-    (action) => {
-      setupRecordingSet(true);
+  it.each([
+    "stop",
+    "update-arrangement",
+    "play-scene",
+    "play-session-clips-synced",
+    "wait-for-stop",
+  ])("refuses record on %s, changing nothing", (action) => {
+    setupRecordingSet(true);
 
-      expect(() => playback({ action, record: true })).toThrow(
-        `record is only for action "play-arrangement"; this call has action "${action}". Change the action or drop record.`,
-      );
-      expect(liveSetWrites()).toStrictEqual([]);
-    },
-  );
+    expect(() => playback({ action, record: true })).toThrow(
+      `record is only for action "play-arrangement" or "play-session-clips"; this call has action "${action}". Change the action or drop record.`,
+    );
+    expect(liveSetWrites()).toStrictEqual([]);
+  });
 });
 
 // Live changed before the throw, so the error says what the caller now has.

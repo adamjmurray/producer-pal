@@ -48,6 +48,15 @@ Part of [Skip entries, tool by tool](README.md).
   track's slot it stops every track inside, and the `detail` names those that
   were playing or queued:
   `stopped the tracks in this group track: t10 (id 7), t11 (id 8)`.
+- **play-session-clips with `record` records an empty slot on an armed track**
+  instead of skipping it: `{path, detail: "recording 1bar, then plays it"}` (or
+  `recording until stopped`). One on a track that isn't armed is skipped
+  unfired:
+  `{path, ok: false, detail: "empty slot not recorded: its track isn't armed"}`.
+  An empty slot on a track that can't be armed stays `no clip to play`. A slot
+  with a clip plays; its own entry in a per-slot `slotRecordLength` list adds
+  `slotRecordLength ignored: the slot has a clip, which plays`. See
+  [Recording into Session slots](../clips-playback-and-sends/playback-and-sends.md#recording-into-session-slots).
 - **playback fires and stops an envelope clip** (Live 13) by path or by id like
   any session clip: its entry is `{id, path: "rt0/s0"}`. A return track's slot
   stops through its track's `stop_all_clips`, like a regular track's, since the

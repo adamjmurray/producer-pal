@@ -28,6 +28,7 @@ import {
   type Cover,
   type Target,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
+import { emptySlotSkip, NO_CLIP_TO_PLAY } from "./slot-recording.ts";
 
 /** A clip slot the action acts on. */
 export interface SlotPayload {
@@ -35,6 +36,8 @@ export interface SlotPayload {
   position: ClipSlotPosition | ReturnSlotPosition;
   /** The slot's path, "t0/s1" or "rt0/s1" */
   path: string;
+  /** The slot is empty on an armed track, and the call records: firing records */
+  record?: true;
 }
 
 /** What one target reports: the slot acted on. */
@@ -80,6 +83,38 @@ export function sessionClipTargets(
       return position == null ? { named, skip } : slotTarget(named, position);
     }),
   ];
+}
+
+/**
+ * The slots a fire action launches. An empty slot is skipped: firing it would
+ * stop whatever its track is playing. With record, one on an armed track
+ * records instead.
+ * @param slots - The slots named, in order
+ * @param record - Whether the call records into empty slots
+ * @returns One target per slot named, in the order named
+ */
+export function fireTargets(
+  slots: Array<Target<SlotPayload>>,
+  record: boolean,
+): Array<Target<SlotPayload>> {
+  return slots.map((target) => {
+    if (target.skip != null) {
+      return target;
+    }
+
+    const { data, named } = target;
+    const covers = [trackPlayCover(data.path)];
+
+    if (!playsNothing(data.slot)) {
+      return { ...target, covers };
+    }
+
+    const skip = record ? emptySlotSkip(data.position) : NO_CLIP_TO_PLAY;
+
+    return skip == null
+      ? { ...target, data: { ...data, record: true }, covers }
+      : { named, skip };
+  });
 }
 
 /**
@@ -161,4 +196,16 @@ function slotTarget(
   return slot.exists()
     ? { named, key: path, data: { slot, position, path } }
     : { named, skip: `no clip slot at ${path}` };
+}
+
+/**
+ * Whether firing a slot launches nothing. A group track's slot holds no clip
+ * but launches its children's clips in that scene, so it plays.
+ * @param slot - The clip slot
+ * @returns True when the slot has no clip and controls no other clips
+ */
+function playsNothing(slot: LiveAPI): boolean {
+  return (
+    !slot.getProperty("has_clip") && !slot.getProperty("controls_other_clips")
+  );
 }

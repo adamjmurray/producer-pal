@@ -61,18 +61,21 @@ import {
 import {
   CLIPS_STOPPED,
   FIRE_ACTIONS,
-  PLAY_SESSION_CLIPS,
   PLAY_SYNCED,
   syncedLaunchFor,
   syncReport,
   writeSessionClip,
   type ClipWriteState,
-} from "./helpers/playback/session-clip-writes.ts";
+} from "./helpers/playback/session-clips/session-clip-writes.ts";
 import {
   type ClipSlotEntry,
+  fireTargets,
   type SlotPayload,
-  trackPlayCover,
-} from "./helpers/playback/session-clip-targets.ts";
+} from "./helpers/playback/session-clips/session-clip-targets.ts";
+import {
+  slotRecordLengths,
+  slotRecordListArgs,
+} from "./helpers/playback/session-clips/slot-recording.ts";
 
 /** What the call shares between its hooks. */
 interface PlaybackChecked extends PlaybackCall, ClipWriteState {
@@ -96,7 +99,8 @@ interface PlaybackChecked extends PlaybackCall, ClipWriteState {
  * @param args.startTime - Song position, bar|beat or `loc:<name>`
  * @param args.startLocator - Deprecated locator half of startTime
  * @param args.endTime - Where play-arrangement stops by itself, bar|beat or `loc:<name>`
- * @param args.record - play-arrangement records the armed tracks
+ * @param args.record - play-arrangement and play-session-clips record the armed tracks
+ * @param args.slotRecordLength - How long each empty slot records
  * @param args.loop - Enable/disable arrangement loop
  * @param args.loopStart - Song position, bar|beat or `loc:<name>`
  * @param args.loopStartLocator - Deprecated locator half of loopStart
@@ -110,9 +114,8 @@ interface PlaybackChecked extends PlaybackCall, ClipWriteState {
  * @param args.slots - Deprecated comma-separated trackIndex/sceneIndex positions
  * @param args.focus - Switch to arrangement or session view based on action
  * @param ctx - Internal context object, for the request deadline
- * @returns Result with transport state; a synced launch that has to wait for
- *   its loop start answers as a promise, and so does a call that holds for a
- *   stop at endTime
+ * @returns Result with transport state, as a promise when the call waits: a
+ *   synced launch for its loop start, or a hold for the stop at endTime
  */
 export function playback(
   args: PlaybackArgs &
@@ -190,6 +193,7 @@ const PLAYBACK_WRITE: WriteSpec<
   tool: "ppal-playback",
   words: { rerun: "clip" },
   parse: parsePlaybackCall,
+  lists: (call) => slotRecordListArgs(call.clips, call.slotRecordLength),
   targets: playbackTargets,
   check: checkPlayback,
   before: beforeTargets,
@@ -204,8 +208,7 @@ const PLAYBACK_WRITE: WriteSpec<
 
 /**
  * The clip slots the action acts on: none for an action that acts on the
- * transport alone. An empty slot is skipped when playing: firing it would stop
- * whatever else its track is playing.
+ * transport alone.
  * @param call - The call
  * @returns One target per clip slot named, in the order named
  * @throws Error when a clip action names no slot
@@ -219,39 +222,17 @@ function playbackTargets(call: PlaybackCall): Array<Target<SlotPayload>> {
     throw new Error(idOrPathRequired("clip", call.action));
   }
 
-  if (!FIRE_ACTIONS.includes(call.action)) {
-    return call.clips;
-  }
-
-  return call.clips.map((target) => {
-    if (target.skip != null) {
-      return target;
-    }
-
-    return playsNothing(target.data.slot)
-      ? { named: target.named, skip: "no clip to play" }
-      : { ...target, covers: [trackPlayCover(target.data.path)] };
-  });
-}
-
-/**
- * Whether firing a slot launches nothing. A group track's slot holds no clip
- * but launches its children's clips in that scene, so it plays.
- * @param slot - The clip slot
- * @returns True when the slot has no clip and controls no other clips
- */
-function playsNothing(slot: LiveAPI): boolean {
-  return (
-    !slot.getProperty("has_clip") && !slot.getProperty("controls_other_clips")
-  );
+  return FIRE_ACTIONS.includes(call.action)
+    ? fireTargets(call.clips, call.record)
+    : call.clips;
 }
 
 /**
  * Resolve the timeline, which reads Live but writes nothing, so a position or
  * loop bound that can't be read refuses the call whatever the action. So does
- * play-scene with no scene to fire, and record with count-in on. A synced
- * launch also works out here where the clips are to start, and refuses when
- * it can't.
+ * play-scene with no scene to fire, record with count-in on, and a
+ * slotRecordLength that can't be read. A synced launch also works out here
+ * where the clips are to start, and refuses when it can't.
  * @param call - The call
  * @param targets - The clip slots the call acts on
  * @param shared - The call's shared state, for the request deadline
@@ -281,6 +262,7 @@ function checkPlayback(
     ...(call.action === PLAY_SYNCED && {
       launch: syncedLaunchFor(liveSet, targets, ctx.deadline),
     }),
+    recordLengths: slotRecordLengths(call.slotRecordLength, call.clips.length),
     plan,
     ...(call.action === PLAY_ARRANGEMENT && {
       end: planArrangementEnd(liveSet, call.run.args.endTime, plan),
@@ -387,11 +369,13 @@ function settlePlayback(
     const fired = done.outcomes.filter((outcome) => outcome === "written");
 
     // Clips fired after the first are subject to launch quantization, so
-    // restart the transport to keep them in sync. A synced launch only does
-    // from a stopped transport: it must not restart what is playing.
+    // restart the transport to keep them in sync. Not over a playing
+    // transport for a synced launch, which must not restart what is playing,
+    // nor for a recording call: the stop would end takes earlier calls started,
+    // and launch quantization already lines the new ones up.
     if (
       fired.length > 1 &&
-      (action === PLAY_SESSION_CLIPS || !checked.isPlayingBefore)
+      !(checked.isPlayingBefore && (action === PLAY_SYNCED || checked.record))
     ) {
       stopTransport(liveSet, call.landed);
       liveSet.call("start_playing");

@@ -8,15 +8,19 @@ import {
   refuseParamsOutsideAction,
 } from "#src/tools/shared/schema/refuse-params-outside-action.ts";
 
+// Literals, not imports: the tool def reads this file, and the modules that
+// hold these names pull in the Live API.
+const PLAY_ARRANGEMENT = "play-arrangement";
+const PLAY_SESSION_CLIPS = "play-session-clips";
+
 // The timeline is written before the action runs, so a session action given
 // these would also move the arrangement start position.
-const TIMELINE_ACTIONS = ["play-arrangement", "update-arrangement", "stop"];
+const TIMELINE_ACTIONS = [PLAY_ARRANGEMENT, "update-arrangement", "stop"];
 const TIMELINE: ParamHome = { action: TIMELINE_ACTIONS };
-const PLAY_ARRANGEMENT_ONLY: ParamHome = { action: ["play-arrangement"] };
 const TARGET: ParamHome = {
   action: [
     "play-scene",
-    "play-session-clips",
+    PLAY_SESSION_CLIPS,
     "play-session-clips-synced",
     "stop-session-clips",
   ],
@@ -25,8 +29,9 @@ const TARGET: ParamHome = {
 const PLAYBACK_PARAM_HOMES: Record<string, ParamHome> = {
   startTime: TIMELINE,
   startLocator: TIMELINE,
-  endTime: PLAY_ARRANGEMENT_ONLY,
-  record: PLAY_ARRANGEMENT_ONLY,
+  endTime: { action: [PLAY_ARRANGEMENT] },
+  record: { action: [PLAY_ARRANGEMENT, PLAY_SESSION_CLIPS] },
+  slotRecordLength: { action: [PLAY_SESSION_CLIPS] },
   loop: TIMELINE,
   loopStart: TIMELINE,
   loopStartLocator: TIMELINE,

@@ -22,12 +22,13 @@ export const toolDefPlayback = defineTool("ppal-playback", {
   // Firing and stopping session clips leave the Set alone, except a synced
   // launch: it may write launch quantizations, which Live logs as an undo step.
   // It says at run time whether it did. The timeline actions write the
-  // arrangement start or loop, and a scene can carry its own tempo or time
-  // signature, so those may change it.
-  changesSet: ({ action }) =>
+  // arrangement start or loop, a scene can carry its own tempo or time
+  // signature, and recording into a slot makes a clip, so those may change it.
+  changesSet: ({ action, record }) =>
     typeof action !== "string" ||
     action === "play-scene" ||
     action === "play-session-clips-synced" ||
+    (action === "play-session-clips" && record === true) ||
     actionReadsTimeline(action),
 
   inputSchema: {
@@ -75,10 +76,21 @@ wait-for-stop: hold until the endTime stop lands
       .boolean()
       .optional()
       .describe(
-        "play-arrangement: record armed tracks into the arrangement until " +
+        "record armed tracks. play-arrangement: into the arrangement until " +
           "the transport stops, each take a new arrangement clip (audio: its " +
-          "sample file is the recording) replacing what was in the range. " +
-          "Session clips launched meanwhile are recorded too",
+          "sample file is the recording) replacing what was in the range; " +
+          "session clips launched meanwhile are recorded too. " +
+          "play-session-clips: into each empty slot named on an armed track " +
+          "(a slot with a clip just plays)",
+      ),
+    slotRecordLength: z
+      .string()
+      .optional()
+      .describe(
+        "play-session-clips with record: how long an empty slot records, " +
+          "then its new clip plays: '4bar', 'n/4', '1bar+n/4' (song meter; " +
+          "Live rounds it up to the global launch quantization). Default: " +
+          "until stopped. Or comma-separated, one per slot named",
       ),
     startLocator: deprecatedParam(z.coerce.string().optional(), {
       replacedBy: "startTime",

@@ -21,11 +21,12 @@ import {
 } from "./playback-action-params.ts";
 import { resolvePlaybackTarget } from "./playback-target.ts";
 import { type FiredScene } from "./scene-playback.ts";
-import { FIRE_ACTIONS } from "./session-clip-writes.ts";
+import { FIRE_ACTIONS } from "./session-clips/session-clip-writes.ts";
+import { refuseSlotRecordLengthWithoutRecord } from "./session-clips/slot-recording.ts";
 import {
   type ClipSlotEntry,
   type SlotPayload,
-} from "./session-clip-targets.ts";
+} from "./session-clips/session-clip-targets.ts";
 
 export const PLAY_SCENE = "play-scene";
 export const STOP = "stop";
@@ -56,6 +57,7 @@ export function parsePlaybackCall(run: PlaybackRun): PlaybackCall {
   }
 
   refusePlaybackParamsOutsideAction(action, args);
+  refuseSlotRecordLengthWithoutRecord(args);
 
   const { sceneIndex, clips } = resolvePlaybackTarget(action, args);
 
@@ -84,6 +86,7 @@ export function parsePlaybackCall(run: PlaybackRun): PlaybackCall {
     sceneIndex,
     clips,
     record: args.record === true,
+    slotRecordLength: args.slotRecordLength,
     sent: { id: args.id, ids: args.ids, path: args.path, paths: args.paths },
     focus: args.focus,
   };
@@ -95,6 +98,7 @@ export interface PlaybackArgs {
   startLocator?: string;
   endTime?: string;
   record?: boolean;
+  slotRecordLength?: string;
   loop?: boolean;
   loopStart?: string;
   loopStartLocator?: string;
@@ -157,8 +161,10 @@ export interface PlaybackCall {
   timeline: ArrangementParams;
   sceneIndex: number | null;
   clips: Array<Target<SlotPayload>>;
-  /** play-arrangement records into the arrangement */
+  /** play-arrangement records into the arrangement; play-session-clips into empty slots */
   record: boolean;
+  /** play-session-clips: how long each empty slot records, as sent */
+  slotRecordLength?: string;
   /** The target params as sent, for a blank one to be reported */
   sent: TargetParams;
   focus?: boolean;

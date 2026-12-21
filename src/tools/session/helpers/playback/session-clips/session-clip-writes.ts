@@ -9,7 +9,7 @@ import {
   fireSynced,
   syncedLaunch,
   type SyncedLaunch,
-} from "./synced-launch.ts";
+} from "../synced-launch.ts";
 import { isReturnSlotPosition } from "#src/tools/shared/validation/position-parsing.ts";
 import {
   type AppliedTarget,
@@ -24,6 +24,11 @@ import {
   type ClipSlotEntry,
   type SlotPayload,
 } from "./session-clip-targets.ts";
+import {
+  ignoredRecordLength,
+  recordIntoSlot,
+  type SlotRecordLength,
+} from "./slot-recording.ts";
 
 export const PLAY_SESSION_CLIPS = "play-session-clips";
 export const PLAY_SYNCED = "play-session-clips-synced";
@@ -43,6 +48,8 @@ export interface ClipWriteState {
   launch?: SyncedLaunch;
   /** Seconds until the synced clips start, once one has fired in sync */
   startsIn?: number;
+  /** With slotRecordLength: how long each slot named records, in order */
+  recordLengths?: SlotRecordLength[];
 }
 
 /**
@@ -55,11 +62,21 @@ export function writeSessionClip(
   target: AppliedTarget<SlotPayload>,
   step: Step<ClipWriteState>,
 ): ClipSlotEntry {
-  const { slot, position, path } = target.data;
+  const { slot, position, path, record } = target.data;
+  const length = step.checked.recordLengths?.[step.index];
+
+  // Empty: nothing to read, and the new clip can't be read in this request.
+  if (record) {
+    return { path, detail: recordIntoSlot(slot, length, step) };
+  }
+
   const clip = slot.child("clip");
   const clipId = clip.exists() ? clip.id : undefined;
   const detail = FIRE_ACTIONS.includes(step.checked.action)
-    ? fireClipSlot(slot, position, clipId, step)
+    ? joinDetails(
+        fireClipSlot(slot, position, clipId, step),
+        ignoredRecordLength(length, clipId != null),
+      )
     : stopClipSlot(position, step);
 
   return {
@@ -154,11 +171,19 @@ function fireClipSlot(
     );
   }
 
-  const unsynced = fireSlot(slot, step, true);
+  return joinDetails(detail, fireSlot(slot, step, true));
+}
 
-  return unsynced == null || detail == null
-    ? (detail ?? unsynced)
-    : `${detail}; ${unsynced}`;
+/**
+ * @param details - What to say of a slot, each part when there is one
+ * @returns The parts joined with "; ", or nothing when there are none
+ */
+function joinDetails(
+  ...details: Array<string | undefined>
+): string | undefined {
+  const said = details.filter((detail) => detail != null);
+
+  return said.length > 0 ? said.join("; ") : undefined;
 }
 
 /**
