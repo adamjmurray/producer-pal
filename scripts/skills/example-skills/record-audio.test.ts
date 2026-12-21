@@ -281,7 +281,11 @@ describe("record-audio", () => {
 
   it.each([
     ["missing", "Drums", /No track named "Drums"\. Tracks: Bass, Bass/],
-    ["shared", "Bass", /More than one track is named "Bass" \(t0, t1\)/],
+    [
+      "shared",
+      "Bass",
+      /More than one track is named "Bass", ignoring case \(t0, t1\)/,
+    ],
   ])(
     "refuses a %s track name before changing anything",
     async (_, track, message) => {
@@ -296,6 +300,57 @@ describe("record-audio", () => {
       expect(steps(calls)).toStrictEqual(["ppal-read-live-set"]);
     },
   );
+
+  // Routing matches a name ignoring case and takes the first, so "KICK" would
+  // record "Kick".
+  it("refuses a track name another differs from only by case", async () => {
+    const calls = fakeLive({
+      tracks: [
+        { id: "1", path: "t0", name: "Kick" },
+        { id: "2", path: "t1", name: "KICK" },
+      ],
+    });
+
+    await expect(recordAudio({ ...RECORD, track: "KICK" })).rejects.toThrow(
+      /More than one track is named "KICK", ignoring case \(t0, t1\)/,
+    );
+    expect(steps(calls)).toStrictEqual(["ppal-read-live-set"]);
+  });
+
+  it("routes by the track's own spelling of its name", async () => {
+    const calls = fakeLive();
+
+    await recordAudio({ ...RECORD, track: "bass" });
+
+    expect(calls.flatMap((c) => c.args.inputRoutingType ?? [])).toStrictEqual([
+      "Bass",
+    ]);
+  });
+
+  it("refuses a track named like one of Live's own inputs, and cleans up", async () => {
+    const calls = fakeLive({
+      tracks: [{ id: "1", path: "t0", name: "resampling" }],
+      inputs: ["Resampling", "resampling", "Main"],
+    });
+
+    await expect(
+      recordAudio({ ...RECORD, track: "resampling" }),
+    ).rejects.toThrow(
+      /Inputs \["Resampling","resampling"\] differ only by case/,
+    );
+    expect(calls.some((c) => c.args.inputRoutingType != null)).toBe(false);
+    expect(steps(calls)).toContain("ppal-delete");
+  });
+
+  it("fails when the routing landed on another input", async () => {
+    const calls = fakeLive({ routesTo: "Keys" });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(
+      /records from "Keys", not "Bass"/,
+    );
+    expect(calls.some((c) => c.args.record === true)).toBe(false);
+    expect(steps(calls)).toContain("ppal-delete");
+  });
 
   it("refuses while Session clips are playing", async () => {
     const calls = fakeLive({

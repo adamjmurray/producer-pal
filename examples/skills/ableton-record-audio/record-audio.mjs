@@ -216,6 +216,16 @@ async function routeFrom(call, id, source, opts) {
       `"${source}" isn't an input an audio track can record from. Inputs: ${types.join(", ")}`,
     );
   }
+  // ppal-update-track matches a routing name ignoring case and takes the
+  // first, so a name that differs from another input only by case can't be
+  // picked.
+  const alike = types.filter((type) => sameName(type, source));
+  if (alike.length > 1) {
+    throw new Error(
+      `Inputs ${JSON.stringify(alike)} differ only by case. ` +
+        "Recording routes by name, so rename one to make it unique.",
+    );
+  }
   // Routing names are comma-separated per target, so a comma is escaped.
   await call(UPDATE_TRACK, {
     id,
@@ -226,6 +236,11 @@ async function routeFrom(call, id, source, opts) {
     id,
     include: ["routings", "available-routings"],
   });
+  if (routed.inputRoutingType?.name !== source) {
+    throw new Error(
+      `The capture track records from "${routed.inputRoutingType?.name ?? "unknown"}", not "${source}"`,
+    );
+  }
   const channels = (routed.availableInputRoutingChannels ?? []).map(
     (c) => c.name,
   );
@@ -516,20 +531,21 @@ function refuseSessionClips(set) {
 }
 
 /**
- * Find the input routing name for the source. Routing goes by name, so a name
- * two tracks share can't be routed reliably.
+ * Find the input routing name for the source. Routing goes by name, ignoring
+ * case, so a name two tracks share can't be routed reliably.
  * @param {string} name - --track value.
  * @param {object} set - ppal-read-live-set result with tracks.
  * @returns {string} The input routing type to record from.
  */
 function resolveSource(name, set) {
   const tracks = allTracks(set);
-  const matches = tracks.filter((t) => t.name === name);
-  if (name === MAIN && matches.length === 0) {
+  const matches = tracks.filter((t) => sameName(t.name, name));
+  const isMain = sameName(name, MAIN);
+  if (isMain && matches.length === 0) {
     return MAIN;
   }
-  if (matches.length === 1 && name !== MAIN) {
-    return name;
+  if (matches.length === 1 && !isMain) {
+    return matches[0].name;
   }
   if (matches.length === 0) {
     throw new Error(
@@ -538,9 +554,18 @@ function resolveSource(name, set) {
   }
   const where = matches.map((t) => t.path).join(", ");
   throw new Error(
-    `More than one track is named "${name}" (${where}${name === MAIN ? ", and the Main mix" : ""}). ` +
+    `More than one track is named "${name}", ignoring case (${where}${isMain ? ", and the Main mix" : ""}). ` +
       "Recording routes by name, so rename one to make it unique.",
   );
+}
+
+/**
+ * @param {string} a - A name.
+ * @param {string} b - Another.
+ * @returns {boolean} True when they match ignoring case, as routing names do.
+ */
+function sameName(a, b) {
+  return String(a).toLowerCase() === String(b).toLowerCase();
 }
 
 /**

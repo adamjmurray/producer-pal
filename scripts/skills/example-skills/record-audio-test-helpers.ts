@@ -25,6 +25,10 @@ export interface FakeOptions {
   takes?: Array<{ start?: string; length?: string }>;
   /** Arming these ids again does nothing, as with Live's exclusive arm */
   stayDisarmed?: string[];
+  /** The inputs Live offers the capture track */
+  inputs?: string[];
+  /** The input a routing write lands on, whatever was asked */
+  routesTo?: string;
   /** Aborted as the capture track is created, after Live made it */
   abortOnCreate?: AbortController;
   /** Error text for a call, or undefined to answer normally */
@@ -65,6 +69,8 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
   const calls: Logged[] = [];
   let startTime = "3|1";
   let recordedFrom = startTime;
+  const inputs = options.inputs ?? ["Bass", "Keys", "Main"];
+  let routedFrom: string | undefined;
 
   const takes = (): Array<{ start: string; length: string }> =>
     (options.takes ?? [{}]).map((t) => ({
@@ -134,12 +140,20 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
           }
         }
 
+        // As the tool does: the first input whose name matches, ignoring case.
+        if (typeof args.inputRoutingType === "string") {
+          const sent = args.inputRoutingType.toLowerCase();
+
+          routedFrom =
+            options.routesTo ??
+            inputs.find((name) => name.toLowerCase() === sent);
+        }
+
         return {};
       case "ppal-read-track":
         return {
-          availableInputRoutingTypes: ["Bass", "Keys", "Main"].map((name) => ({
-            name,
-          })),
+          availableInputRoutingTypes: inputs.map((name) => ({ name })),
+          inputRoutingType: { name: routedFrom ?? "Ext. In" },
           availableInputRoutingChannels: [
             "Pre FX",
             "Post FX",
