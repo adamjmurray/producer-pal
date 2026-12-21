@@ -288,7 +288,15 @@ export function useConversations({
         // Tear down first, before the active id changes: a reply still streaming
         // or a summary still generating would otherwise save under whatever id
         // the store holds next. The teardown saves a stream under its own id.
+        // The screen ends up blank, so the draft of what was on it goes too.
+        const leaving = isLeavingLive(store, getChatHistory);
+
         clearConversation();
+
+        if (leaving) {
+          resetComposer();
+        }
+
         store.reset();
 
         return;
@@ -300,8 +308,9 @@ export function useConversations({
         // Update the URL hash to the foreign id *before* the mode swap so
         // the freshly-mounted voice hook picks it up from the hash on mount.
         // Same teardown, for the same reason, before the id becomes the voice
-        // record's.
+        // record's. The text conversation is left, so its draft goes too.
         clearConversation();
+        resetComposer();
 
         if (onForeignRecord) {
           store.adopt(record);
@@ -330,6 +339,7 @@ export function useConversations({
     },
     [
       clearConversation,
+      getChatHistory,
       resetComposer,
       restoreRecord,
       onForeignRecord,
