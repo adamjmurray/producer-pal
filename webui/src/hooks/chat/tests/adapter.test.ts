@@ -758,7 +758,11 @@ describe("chatAdapter", () => {
     it("creates a user message with the given text", () => {
       const msg = chatAdapter.createUserMessage("Hello");
 
-      expect(msg).toStrictEqual({ role: "user", content: "Hello" });
+      expect(msg).toStrictEqual({
+        role: "user",
+        content: "Hello",
+        createdAt: expect.any(Number),
+      });
     });
 
     it("carries attached images, and omits the key when there are none", () => {
@@ -767,11 +771,13 @@ describe("chatAdapter", () => {
       expect(chatAdapter.createUserMessage("Hello", images)).toStrictEqual({
         role: "user",
         content: "Hello",
+        createdAt: expect.any(Number),
         images,
       });
       expect(chatAdapter.createUserMessage("Hello", [])).toStrictEqual({
         role: "user",
         content: "Hello",
+        createdAt: expect.any(Number),
       });
     });
   });
@@ -798,6 +804,7 @@ describe("chatAdapter", () => {
         role: "user",
         content: "a summary",
         isCompactionSummary: true,
+        createdAt: expect.any(Number),
       });
     });
   });

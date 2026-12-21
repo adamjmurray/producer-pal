@@ -308,8 +308,13 @@ describe("OpenAI Responses stream to history", () => {
       const history = await say(await gpt(), "Hmm");
 
       expect(history).toStrictEqual([
-        { role: "user", content: "Hmm" },
-        { role: "assistant", content: FILTER_NOTICE, isError: true },
+        { role: "user", content: "Hmm", createdAt: expect.any(Number) },
+        {
+          role: "assistant",
+          content: FILTER_NOTICE,
+          isError: true,
+          createdAt: expect.any(Number),
+        },
       ]);
     });
 

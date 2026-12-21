@@ -137,6 +137,22 @@ describe("buildModelMessages", () => {
     },
   );
 
+  it("never sends a message's creation time to the model", () => {
+    const result = buildModelMessages([
+      { role: "user", content: "Hi", createdAt: 1234567 },
+      {
+        role: "assistant",
+        content: "Hello",
+        toolCalls: [{ id: "1", name: "t", args: {} }],
+        toolResults: [{ id: "1", name: "t", args: {}, result: "ok" }],
+        createdAt: 1234568,
+      },
+    ]);
+
+    expect(JSON.stringify(result)).not.toContain("1234567");
+    expect(JSON.stringify(result)).not.toContain("createdAt");
+  });
+
   it("never sends a subagent transcript to the model, only the compact result", () => {
     // The worker transcript rides on the tool-result for the UI, but the model
     // must see only the compact result — else the orchestrator context blows up.

@@ -327,6 +327,7 @@ export class ChatSdkClient {
     const userMsg: ChatMessage = {
       role: "user",
       content: text,
+      createdAt: Date.now(),
       ...(images?.length ? { images } : {}),
     };
 
@@ -384,7 +385,11 @@ export class ChatSdkClient {
         this.reasoningReplay(providerOptions),
       )
     ) {
-      this.chatHistory.push({ role: "user", content: RESUME_MESSAGE });
+      this.chatHistory.push({
+        role: "user",
+        content: RESUME_MESSAGE,
+        createdAt: Date.now(),
+      });
       yield [...this.chatHistory];
     }
 
@@ -418,6 +423,7 @@ export class ChatSdkClient {
         role: "assistant",
         content: this.endNotice,
         isError: true,
+        createdAt: Date.now(),
       });
     }
 
@@ -475,7 +481,7 @@ export class ChatSdkClient {
     abortSignal?: AbortSignal,
     shouldInterrupt?: () => boolean,
   ): AsyncGenerator<ChatMessage[]> {
-    let currentMsg: ChatMessage = { role: "assistant", content: "" };
+    let currentMsg: ChatMessage = newAssistantMessage();
     let addedCurrentMsg = false;
 
     this.endNotice = undefined;
@@ -579,7 +585,7 @@ export class ChatSdkClient {
           }
 
           // New step means new assistant turn (after tool results)
-          currentMsg = { role: "assistant", content: "" };
+          currentMsg = newAssistantMessage();
           addedCurrentMsg = false;
         } else if (part.type === "finish-step") {
           completedSteps++;
@@ -674,6 +680,14 @@ export function detectToolLimitReached(
  */
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
+}
+
+/**
+ * An empty assistant message, stamped with the time its step began.
+ * @returns A new assistant message
+ */
+function newAssistantMessage(): ChatMessage {
+  return { role: "assistant", content: "", createdAt: Date.now() };
 }
 
 /**

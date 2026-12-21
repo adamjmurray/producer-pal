@@ -78,7 +78,7 @@ import {
   spawnToolExecute,
   streamTextMock,
   until,
-} from "#webui/chat/sdk/tests/client/subagent-test-helpers";
+} from "#webui/chat/sdk/tests/subagent/subagent-test-helpers";
 import { type ChatMessage } from "#webui/chat/sdk/types";
 import { calculateRetryDelay } from "#webui/lib/rate-limit";
 

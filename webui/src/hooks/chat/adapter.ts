@@ -214,6 +214,7 @@ export const chatAdapter: ChatAdapter<
       role: "assistant",
       content: normalizeErrorMessage(error),
       isError: true,
+      createdAt: Date.now(),
     });
 
     return formatChatMessages(chatHistory);
@@ -231,12 +232,18 @@ export const chatAdapter: ChatAdapter<
     return {
       role: "user",
       content: text,
+      createdAt: Date.now(),
       ...(images?.length ? { images } : {}),
     };
   },
 
   createCompactionSummary(summary: string): ChatMessage {
-    return { role: "user", content: summary, isCompactionSummary: true };
+    return {
+      role: "user",
+      content: summary,
+      isCompactionSummary: true,
+      createdAt: Date.now(),
+    };
   },
 };
 

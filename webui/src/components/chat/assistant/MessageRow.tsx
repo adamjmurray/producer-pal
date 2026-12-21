@@ -345,18 +345,22 @@ function TokenUsageLabel({
 
 /**
  * Renders a timestamp element for a message.
- * @param {number} timestamp - Unix timestamp in milliseconds
+ * @param {number | undefined} timestamp - Unix timestamp in milliseconds, if the message has one
  * @param {boolean} visible - Whether timestamp should be visible
  * @returns {JSX.Element} Timestamp element
  */
-function renderTimestamp(timestamp: number, visible: boolean) {
+function renderTimestamp(timestamp: number | undefined, visible: boolean) {
   return (
     <div
-      className={`text-[9px] leading-tight whitespace-nowrap text-zinc-400 dark:text-zinc-600 ${visible ? "" : "invisible"}`}
+      className={`text-[9px] leading-tight whitespace-nowrap text-zinc-400 dark:text-zinc-600 ${visible && timestamp != null ? "" : "invisible"}`}
       data-testid="message-timestamp"
     >
-      <div>{formatTimestampDate(timestamp)}</div>
-      <div>{formatTimestampTime(timestamp)}</div>
+      {timestamp != null && (
+        <>
+          <div>{formatTimestampDate(timestamp)}</div>
+          <div>{formatTimestampTime(timestamp)}</div>
+        </>
+      )}
     </div>
   );
 }

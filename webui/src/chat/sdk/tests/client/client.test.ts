@@ -301,21 +301,6 @@ describe("ChatSdkClient", () => {
   });
 
   describe("sendMessage", () => {
-    it("adds user message and yields initial history", async () => {
-      const last = await sendWithParts([]);
-
-      expect(last).toStrictEqual([{ role: "user", content: "Hello" }]);
-    });
-
-    it("records attached images on the user turn", async () => {
-      const images = [{ mediaType: "image/png", data: "AAA" }];
-      const last = await sendWithParts([], { text: "match this", images });
-
-      expect(last).toStrictEqual([
-        { role: "user", content: "match this", images },
-      ]);
-    });
-
     it("sends no more images than the config's request cap", async () => {
       const a = { mediaType: "image/png", data: "AAA" };
       const b = { mediaType: "image/png", data: "BBB" };

@@ -54,7 +54,7 @@ import {
   orchestratorWithSpawnTool,
   streamTextMock,
   until,
-} from "#webui/chat/sdk/tests/client/subagent-test-helpers";
+} from "#webui/chat/sdk/tests/subagent/subagent-test-helpers";
 
 /**
  * The stream an orchestrator turn produces when Stop lands right after it

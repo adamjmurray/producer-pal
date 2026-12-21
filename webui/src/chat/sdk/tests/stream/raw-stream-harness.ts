@@ -183,8 +183,8 @@ export async function say(
 }
 
 /**
- * The assistant turns of a history, without their timing (which depends on the
- * clock).
+ * The assistant turns of a history, without their timing and creation time
+ * (which depend on the clock).
  * @param history - Chat history
  * @returns Assistant messages in order
  */
@@ -195,6 +195,7 @@ export function assistantTurns(history: ChatMessage[]): ChatMessage[] {
       const turn = { ...m };
 
       delete turn.timing;
+      delete turn.createdAt;
 
       return turn;
     });
@@ -363,7 +364,7 @@ export async function expectHttpFailure(
 
   await expect(say(client, "Tracks?")).rejects.toThrow(message);
   expect(client.chatHistory).toStrictEqual([
-    { role: "user", content: "Tracks?" },
+    { role: "user", content: "Tracks?", createdAt: expect.any(Number) },
   ]);
 }
 

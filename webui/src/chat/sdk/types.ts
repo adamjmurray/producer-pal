@@ -64,6 +64,12 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   /**
+   * When the message was created (ms since epoch), shown as its timestamp.
+   * Stamped once and stored, so it survives save, restore and export. Display
+   * only: never sent to a model. Absent on messages saved before this existed.
+   */
+  createdAt?: number;
+  /**
    * Images the user attached to this message, in the order they were attached.
    * Sent to the model as image parts ahead of the text (buildModelMessages) and
    * persisted with the conversation. User messages only.

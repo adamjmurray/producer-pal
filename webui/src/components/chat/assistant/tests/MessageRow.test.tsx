@@ -438,3 +438,52 @@ describe("MessageRow retry target", () => {
     expect(handleRetry).toHaveBeenCalledWith(0);
   });
 });
+
+describe("MessageRow timestamp", () => {
+  /**
+   * Render a user row with timestamps on.
+   * @param timestamp - The message's time, if it has one
+   * @returns The timestamp element
+   */
+  function renderWithTimestamps(timestamp?: number): HTMLElement {
+    const message: UIMessage = {
+      role: "user",
+      parts: [{ type: "text", content: "hi" }],
+      rawHistoryIndex: 0,
+      timestamp,
+    };
+
+    render(
+      <MessageRow
+        message={message}
+        originalIdx={0}
+        messages={[message]}
+        isAssistantResponding={false}
+        showTimestamps={true}
+        showTokenUsage={false}
+        handleRetry={vi.fn()}
+        handleEdit={vi.fn()}
+        editingIndex={null}
+        setEditingIndex={vi.fn()}
+        editText=""
+        setEditText={vi.fn()}
+      />,
+    );
+
+    return screen.getByTestId("message-timestamp");
+  }
+
+  it("shows the message's time", () => {
+    const element = renderWithTimestamps(Date.UTC(2026, 0, 2, 12));
+
+    expect(element.textContent).not.toBe("");
+    expect(element.className).not.toContain("invisible");
+  });
+
+  it("shows nothing for a message saved without a time", () => {
+    const element = renderWithTimestamps(undefined);
+
+    expect(element.textContent).toBe("");
+    expect(element.className).toContain("invisible");
+  });
+});
