@@ -60,6 +60,7 @@ export function useTempConfigDir(): () => string {
 
   afterEach(() => {
     failingPaths.clear();
+    undeletablePaths.clear();
 
     for (const path of lockedPaths) {
       chmodSync(path, 0o700);
@@ -82,12 +83,15 @@ export function useTempConfigDir(): () => string {
 /** Paths whose reads and directory listings {@link withFsFaults} fails. */
 const failingPaths = new Set<string>();
 
+/** Paths whose deletion {@link withFsFaults} fails. */
+const undeletablePaths = new Set<string>();
+
 /** Paths chmod'ed shut, reopened after each test so the temp dir can go. */
 const lockedPaths = new Set<string>();
 
 /**
  * Wrap `node:fs` so reads and listings of paths passed to {@link failFsAt}
- * throw EACCES. For a `vi.mock(import("node:fs"), ...)` factory: unlike chmod,
+ * throw EACCES, and deletes of paths passed to {@link failDeleteAt} do too. For a `vi.mock(import("node:fs"), ...)` factory: unlike chmod,
  * it also blocks root.
  *
  * @param actual - The real `node:fs` module
@@ -110,11 +114,33 @@ export function withFsFaults(actual: typeof NodeFs): typeof actual {
       return real(path, ...rest);
     }) as Fn;
 
+  const guardDelete = (real: typeof actual.unlinkSync): typeof real =>
+    ((path: string) => {
+      if (undeletablePaths.has(path)) {
+        throw Object.assign(new Error(`EACCES: permission denied, ${path}`), {
+          code: "EACCES",
+        });
+      }
+
+      real(path);
+    }) as typeof real;
+
   return {
     ...actual,
     readFileSync: guard(actual.readFileSync),
     readdirSync: guard(actual.readdirSync),
+    unlinkSync: guardDelete(actual.unlinkSync),
   };
+}
+
+/**
+ * Make deleting this path fail with EACCES (see {@link withFsFaults}); cleared
+ * after each test.
+ *
+ * @param path - Absolute path that can't be deleted
+ */
+export function failDeleteAt(path: string): void {
+  undeletablePaths.add(path);
 }
 
 /**

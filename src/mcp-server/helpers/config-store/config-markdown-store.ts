@@ -212,16 +212,24 @@ export function listConfigMarkdownFilesRecursive(subdir: string): string[] {
   return safeReaddir(() => walk(base).toSorted());
 }
 
+/** A config file that couldn't be removed and is still on disk. */
+export class ConfigDeleteError extends Error {
+  override name = "ConfigDeleteError";
+}
+
 /**
  * Delete a config markdown slot, if it exists. Used to reset an override back
  * to the built-in default (empty folder ⇒ latest built-ins). A
- * missing file is treated as already-reset, not an error.
+ * missing file is treated as already-reset, not an error. A file that can't be
+ * removed warns and returns false; callers that must know check it.
  *
  * @param filename - Slot filename (e.g. "skills/barbeat-standard.md")
+ * @returns True when the file is gone (deleted or already missing), false when
+ *   it is still on disk
  */
-export function deleteConfigMarkdown(filename: string): void {
+export function deleteConfigMarkdown(filename: string): boolean {
   if (isConfigDirInert()) {
-    return;
+    return true;
   }
 
   const target = resolveConfigPath(filename);
@@ -229,15 +237,17 @@ export function deleteConfigMarkdown(filename: string): void {
   try {
     unlinkSync(target);
   } catch (error) {
-    // A missing file is the normal "already reset" case — nothing to do. Any
-    // OTHER error (EPERM/EBUSY from a sync client or AV scanner, EACCES) leaves
-    // the file on disk, so warn-and-skip rather than swallow silently: e.g. a
-    // rename that couldn't remove the old slug otherwise reports success while
-    // regenerateIndex double-lists old + new as a phantom duplicate.
+    // A missing file is the normal "already reset" case. Any other error
+    // (EPERM/EBUSY from a sync client or AV scanner, EACCES) leaves the file
+    // on disk: warn, and tell the caller.
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
       nodeWarn(`Failed to delete ${target}: ${errorMessage(error)}`);
+
+      return false;
     }
   }
+
+  return true;
 }
 
 /**
