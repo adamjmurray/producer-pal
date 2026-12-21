@@ -64,7 +64,8 @@ part is a file beside it.
 - [live-api/launch-quantization.md](live-api/launch-quantization.md) — why a
   synced launch sets a clip's own quantization, and how it picks one.
 - [live-api/auto-stop.md](live-api/auto-stop.md) — stopping the transport at a
-  song position with a watch that outlives the request.
+  song position, or after a length has played, with a watch that outlives the
+  request.
 - [live-api/generated-plugin-devices.md](live-api/generated-plugin-devices.md) —
   spike findings: a device generated per plug-in, with a Live param per plug-in
   param.

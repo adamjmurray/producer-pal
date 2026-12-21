@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as maxConsole from "#src/shared/max/v8-max-console.ts";
-import { clearAutoStop } from "#src/tools/session/helpers/playback/auto-stop.ts";
+import { clearAutoStop } from "#src/tools/session/helpers/playback/auto-stop/auto-stop.ts";
 import { playback } from "#src/tools/session/playback.ts";
 import { setupTransport } from "./auto-stop-test-helpers.ts";
 

@@ -14,7 +14,7 @@ import {
   type RegisteredMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 import { getMockWrites } from "#src/test/mocks/registry/mock-write-log.ts";
-import { clearAutoStop } from "#src/tools/session/helpers/playback/auto-stop.ts";
+import { clearAutoStop } from "#src/tools/session/helpers/playback/auto-stop/auto-stop.ts";
 import { playback } from "#src/tools/session/playback.ts";
 import { setupTransport } from "../auto-stop/auto-stop-test-helpers.ts";
 import { setupPlaybackLiveSet } from "../playback/playback-test-helpers.ts";

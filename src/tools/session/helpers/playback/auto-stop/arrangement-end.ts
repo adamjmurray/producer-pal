@@ -6,7 +6,7 @@
 import { abletonBeatsToBarBeat } from "#src/notation/barbeat/time/barbeat-time.ts";
 import { songPositionToBeats } from "#src/tools/shared/locator/song-position.ts";
 import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
-import { type TimelinePlan } from "./arrangement-playback.ts";
+import { type TimelinePlan } from "../arrangement-playback.ts";
 
 /** Where a play-arrangement stops by itself, and where it begins. */
 export interface ArrangementEnd {

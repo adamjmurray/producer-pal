@@ -54,8 +54,8 @@ stop-session-clips: by id(s) or path(s); stops each slot's whole track (a group 
 (all three answer with clip: {id, path} per target, in order; {id|path, ok:false, detail} for one not reached)
 stop-all-session-clips: all
 stop: session and arrangement; takes startTime to park the next play
-wait-for-stop: hold until the endTime stop lands
-(a call that stops at endTime holds up to ~30s and answers autoStop: stopped, or still playing with the time left)`,
+wait-for-stop: hold until the endTime or endAfter stop lands
+(a call with endTime or endAfter holds up to ~30s and answers autoStop: stopped, or still playing with the time left)`,
       ),
     startTime: z
       .string()
@@ -71,6 +71,14 @@ wait-for-stop: hold until the endTime stop lands
       .describe(
         "play-arrangement: stop here, to play one section: bar|beat or " +
           "loc:<locator>. Needs loop:false when the loop would wrap first",
+      ),
+    endAfter: z
+      .string()
+      .optional()
+      .describe(
+        "play-arrangement, play-scene, play-session-clips(-synced): stop the " +
+          "transport once this much has played, loop wraps included: " +
+          "'4bar', 'n/4', '1bar+n/4' (song meter)",
       ),
     record: z
       .boolean()

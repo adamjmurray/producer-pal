@@ -105,6 +105,8 @@ gives you this shape.
   can play bars for itself, for example to measure them with a
   [PPal Listener](#ppal-read-track). A long section answers while it still
   plays; `wait-for-stop` waits for the rest
+- Play the arrangement, a scene or Session clips for a set time and stop
+  (`endAfter`, such as `4bar`), counting each pass of a loop
 - Record armed tracks into the arrangement over an exact range (`record` with
   `startTime` and `endTime`), for example to bounce a track to audio
 - Record into empty Session slots on armed tracks, each for its own length

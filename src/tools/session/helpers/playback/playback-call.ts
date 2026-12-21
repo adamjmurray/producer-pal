@@ -19,6 +19,7 @@ import {
   actionReadsTimeline,
   refusePlaybackParamsOutsideAction,
 } from "./playback-action-params.ts";
+import { refuseEndTimeWithEndAfter } from "./auto-stop/end-after.ts";
 import { resolvePlaybackTarget } from "./playback-target.ts";
 import { type FiredScene } from "./scene-playback.ts";
 import { FIRE_ACTIONS } from "./session-clips/session-clip-writes.ts";
@@ -58,6 +59,7 @@ export function parsePlaybackCall(run: PlaybackRun): PlaybackCall {
 
   refusePlaybackParamsOutsideAction(action, args);
   refuseSlotRecordLengthWithoutRecord(args);
+  refuseEndTimeWithEndAfter(args);
 
   const { sceneIndex, clips } = resolvePlaybackTarget(action, args);
 
@@ -97,6 +99,7 @@ export interface PlaybackArgs {
   startTime?: string;
   startLocator?: string;
   endTime?: string;
+  endAfter?: string;
   record?: boolean;
   slotRecordLength?: string;
   loop?: boolean;
@@ -129,7 +132,7 @@ export interface PlaybackResult {
   scene?: FiredScene;
   /** play-session-clips-synced: when the clips start, or why they aren't synced */
   sync?: string;
-  /** play-arrangement with endTime, wait-for-stop: how the stop at endTime stands */
+  /** With endTime or endAfter, wait-for-stop: how the stop stands */
   autoStop?: string;
   /** One entry per clip slot named, in order; a lone one is unwrapped */
   clip?: PipelineResult<ClipSlotEntry>;

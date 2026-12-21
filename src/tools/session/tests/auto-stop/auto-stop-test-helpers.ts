@@ -5,6 +5,7 @@
 
 import { vi } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { children } from "#src/test/mocks/mock-live-api-property-helpers.ts";
 import {
   registerMockObject,
   type RegisteredMockObject,
@@ -26,11 +27,16 @@ export interface TransportOptions {
   neverStarts?: boolean;
   /** Where Live sends the start position when the transport stops */
   startTimeAfterStop?: number;
+  /** How many tracks the Set lists */
+  trackCount?: number;
 }
 
 export interface Transport {
   liveSet: RegisteredMockObject;
   songTime: () => number;
+  isPlaying: () => boolean;
+  /** Start the transport, as start_playing does */
+  start: () => void;
   /** The clock, as Date.now() answers */
   now: () => number;
   /** Stop the transport, as the user would */
@@ -39,6 +45,10 @@ export interface Transport {
   moveTo: (beats: number) => void;
   /** Make the next read of the playhead throw, once */
   breakPlayhead: () => void;
+  /** Let time pass with no reading, as a busy V8 does */
+  stall: (ms: number) => void;
+  /** Change the song's time signature numerator, as a scene can */
+  setNumerator: (value: number) => void;
   /** Runs on each wait tick, before the poll that follows it */
   onTick: (hook: () => void) => void;
 }
@@ -46,7 +56,8 @@ export interface Transport {
 /**
  * A Live Set whose transport runs on a clock that only a wait moves: each
  * `Task.schedule` moves `Date.now()` on, and the playhead with it while the
- * transport plays. So a hold runs through at once, and a deadline is exact.
+ * transport plays, wrapping at the loop end when the loop is on. So a hold
+ * runs through at once, and a deadline is exact.
  *
  * Installs a global `Task`: call `vi.unstubAllGlobals()` after the test.
  * @param options - How the transport stands
@@ -63,7 +74,13 @@ export function setupTransport(options: TransportOptions = {}): Transport {
   let stale: { until: number; playing: boolean; songTime: number } | null =
     null;
   let broken = false;
+  let numerator = 4;
   let tick: () => void = () => {};
+  const loop = {
+    on: options.loop === true,
+    start: options.loopStart ?? 0,
+    length: options.loopLength ?? 4,
+  };
 
   vi.spyOn(Date, "now").mockImplementation(() => realNow + skewMs);
 
@@ -73,11 +90,25 @@ export function setupTransport(options: TransportOptions = {}): Transport {
     path: livePath.liveSet,
     properties: {
       tempo,
-      signature_numerator: 4,
+      get signature_numerator() {
+        return numerator;
+      },
       signature_denominator: 4,
-      loop: options.loop ? 1 : 0,
-      loop_start: options.loopStart ?? 0,
-      loop_length: options.loopLength ?? 4,
+      tracks: children(
+        ...Array.from(
+          { length: options.trackCount ?? 0 },
+          (_, index) => `track${index}`,
+        ),
+      ),
+      get loop() {
+        return loop.on ? 1 : 0;
+      },
+      get loop_start() {
+        return loop.start;
+      },
+      get loop_length() {
+        return loop.length;
+      },
       get start_time() {
         return startTime;
       },
@@ -95,13 +126,7 @@ export function setupTransport(options: TransportOptions = {}): Transport {
     },
     methods: {
       start_playing: () => {
-        if (options.neverStarts) {
-          return;
-        }
-
-        stale = { until: skewMs + startLagMs, playing, songTime };
-        playing = true;
-        songTime = startTime;
+        start();
       },
       stop_playing: () => {
         playing = false;
@@ -110,35 +135,49 @@ export function setupTransport(options: TransportOptions = {}): Transport {
     },
   });
 
-  // The mock's set() doesn't feed back into get, so the start position does
-  // here: a play begins where the call put it.
+  // The mock's set() doesn't feed back into get, so the start position and
+  // loop do here: a play begins where the call put it.
   liveSet.set.mockImplementation((property: string, value: unknown) => {
     if (property === "start_time") {
       startTime = value as number;
+    } else {
+      writeLoop(loop, property, value);
     }
   });
 
-  vi.stubGlobal(
-    "Task",
-    class {
-      constructor(private readonly callback: () => void) {}
+  /**
+   * Let time pass, and the playhead with it while playing.
+   * @param ms - How long
+   */
+  function pass(ms: number): void {
+    skewMs += ms;
 
-      schedule(ms: number): void {
-        skewMs += ms;
+    if (playing) {
+      songTime = advance(songTime, (ms / 60_000) * tempo, loop);
+    }
+  }
 
-        if (playing) {
-          songTime += (ms / 60_000) * tempo;
-        }
+  /** What start_playing does */
+  function start(): void {
+    if (options.neverStarts) {
+      return;
+    }
 
-        tick();
-        this.callback();
-      }
-    },
-  );
+    stale = { until: skewMs + startLagMs, playing, songTime };
+    playing = true;
+    songTime = startTime;
+  }
+
+  stubTask((ms) => {
+    pass(ms);
+    tick();
+  });
 
   return {
     liveSet,
     songTime: () => songTime,
+    isPlaying: () => playing,
+    start,
     now: () => realNow + skewMs,
     userStops: () => {
       playing = false;
@@ -149,8 +188,80 @@ export function setupTransport(options: TransportOptions = {}): Transport {
     breakPlayhead: () => {
       broken = true;
     },
+    stall: pass,
+    setNumerator: (value) => {
+      numerator = value;
+    },
     onTick: (hook) => {
       tick = hook;
     },
   };
+}
+
+/**
+ * Install a global `Task` whose schedule runs at once, after `onSchedule`.
+ * @param onSchedule - What a wait of `ms` does to the world first
+ */
+function stubTask(onSchedule: (ms: number) => void): void {
+  vi.stubGlobal(
+    "Task",
+    class {
+      constructor(private readonly callback: () => void) {}
+
+      schedule(ms: number): void {
+        onSchedule(ms);
+        this.callback();
+      }
+    },
+  );
+}
+
+/**
+ * Feed a loop write back into the mock's loop.
+ * @param loop - The arrangement loop
+ * @param loop.on - Whether it is on
+ * @param loop.start - Where it starts
+ * @param loop.length - How long it is
+ * @param property - The live_set property written
+ * @param value - What was written
+ */
+function writeLoop(
+  loop: { on: boolean; start: number; length: number },
+  property: string,
+  value: unknown,
+): void {
+  if (property === "loop") {
+    loop.on = Boolean(value);
+  } else if (property === "loop_start") {
+    loop.start = value as number;
+  } else if (property === "loop_length") {
+    loop.length = value as number;
+  }
+}
+
+/**
+ * @param from - The playhead
+ * @param beats - How far it plays
+ * @param loop - The arrangement loop
+ * @param loop.on - Whether it is on
+ * @param loop.start - Where it starts
+ * @param loop.length - How long it is
+ * @returns Where the playhead is after, wrapped as Live wraps it: only one
+ *   that was inside the loop
+ */
+function advance(
+  from: number,
+  beats: number,
+  loop: { on: boolean; start: number; length: number },
+): number {
+  const loopEnd = loop.start + loop.length;
+  let to = from + beats;
+
+  if (loop.on && from < loopEnd) {
+    while (to >= loopEnd) {
+      to -= loop.length;
+    }
+  }
+
+  return to;
 }

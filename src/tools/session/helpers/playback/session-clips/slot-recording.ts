@@ -3,12 +3,10 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { durationToAbletonBeats } from "#src/notation/barbeat/time/barbeat-time.ts";
-import { errorMessage } from "#src/shared/error-message.ts";
 import { ignoredText } from "#src/shared/max/ignored-wording.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { paramWasSent } from "#src/tools/shared/schema/refuse-params-outside-action.ts";
-import { refuseEmptyLength } from "#src/tools/shared/schema/refuse-empty-length.ts";
+import { lengthParamBeats } from "#src/tools/shared/schema/refuse-empty-length.ts";
 import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
 import { type ListArg } from "#src/tools/shared/validation/lists/list-lengths.ts";
 import {
@@ -24,6 +22,7 @@ import {
   type Step,
   type Target,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
+import { type EndAfter } from "../auto-stop/end-after.ts";
 import { canBeArmed } from "#src/tools/track/update/helpers/track-switch-updates.ts";
 
 const SLOT_RECORD_LENGTH = "slotRecordLength";
@@ -103,21 +102,11 @@ export function slotRecordLengths(
   const { numerator, denominator } = songMeter();
   const lengths = (
     splitList(value, count, SLOT_RECORD_LENGTH) ?? [wholeValue(value)]
-  ).map((length) => {
-    let beats: number;
-
-    try {
-      beats = durationToAbletonBeats(length, numerator, denominator);
-    } catch (error) {
-      throw new Error(`${SLOT_RECORD_LENGTH}: ${errorMessage(error)}`, {
-        cause: error,
-      });
-    }
-
-    refuseEmptyLength(length, beats, SLOT_RECORD_LENGTH);
-
-    return { length, beats, perSlot: false };
-  });
+  ).map((length) => ({
+    length,
+    beats: lengthParamBeats(length, SLOT_RECORD_LENGTH, numerator, denominator),
+    perSlot: false,
+  }));
 
   return lengths.length === 1
     ? Array.from({ length: count }, () => lengths[0] as SlotRecordLength)
@@ -159,12 +148,14 @@ export function emptySlotSkip(
  * @param slot - The clip slot
  * @param length - How long it records, when the call said
  * @param step - The slot's step in the call
+ * @param endAfter - When the call stops the transport, if it says
  * @returns What the slot is doing, for its entry
  */
 export function recordIntoSlot(
   slot: LiveAPI,
   length: SlotRecordLength | undefined,
   step: Pick<Step<unknown>, "call" | "coverLanded">,
+  endAfter?: EndAfter,
 ): string {
   if (length == null) {
     slot.call("fire");
@@ -175,9 +166,20 @@ export function recordIntoSlot(
   step.call.landed(RECORDING_STARTED);
   step.coverLanded();
 
-  return length == null
-    ? "recording until stopped"
-    : `recording ${length.length}, then plays it`;
+  if (length == null) {
+    return "recording until stopped";
+  }
+
+  if (endAfter == null) {
+    return `recording ${length.length}, then plays it`;
+  }
+
+  // Both count from the launch, and Live only rounds a record length up, so a
+  // shorter endAfter surely cuts the take. Otherwise the rounding may still
+  // let it cut, and an equal one stops just after: no claim either way.
+  return endAfter.beats < length.beats
+    ? `recording ${length.length}, cut short by endAfter ${endAfter.length}`
+    : `recording ${length.length}`;
 }
 
 /**

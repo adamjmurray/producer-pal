@@ -22,14 +22,23 @@ import { awaitLaunchWindow } from "./helpers/playback/synced-launch.ts";
 import {
   type ArrangementEnd,
   planArrangementEnd,
-} from "./helpers/playback/arrangement-end.ts";
+} from "./helpers/playback/auto-stop/arrangement-end.ts";
 import {
   armAutoStop,
   autoStopReport,
   awaitAutoStop,
   clearAutoStop,
   forgetEndedAutoStop,
-} from "./helpers/playback/auto-stop.ts";
+} from "./helpers/playback/auto-stop/auto-stop.ts";
+import {
+  planPlayedEnd,
+  readEndAfter,
+  slotLaunches,
+} from "./helpers/playback/auto-stop/end-after.ts";
+import {
+  type FiredSlot,
+  sceneLaunches,
+} from "./helpers/playback/auto-stop/played-time.ts";
 import { runWrite } from "#src/tools/shared/write-pipeline/write-pipeline.ts";
 import {
   type Call,
@@ -86,6 +95,8 @@ interface PlaybackChecked extends PlaybackCall, ClipWriteState {
   plan: TimelinePlan;
   /** Where a play-arrangement stops by itself, when it says */
   end?: ArrangementEnd;
+  /** Whether the call armed its endTime or endAfter stop */
+  stopArmed?: boolean;
   /** With record: the tracks it records, read before anything was written */
   armed?: ArmedTrack[];
   writes: TimelineWrites;
@@ -99,6 +110,7 @@ interface PlaybackChecked extends PlaybackCall, ClipWriteState {
  * @param args.startTime - Song position, bar|beat or `loc:<name>`
  * @param args.startLocator - Deprecated locator half of startTime
  * @param args.endTime - Where play-arrangement stops by itself, bar|beat or `loc:<name>`
+ * @param args.endAfter - How long the play action plays before the transport stops
  * @param args.record - play-arrangement and play-session-clips record the armed tracks
  * @param args.slotRecordLength - How long each empty slot records
  * @param args.loop - Enable/disable arrangement loop
@@ -114,14 +126,14 @@ interface PlaybackChecked extends PlaybackCall, ClipWriteState {
  * @param args.slots - Deprecated comma-separated trackIndex/sceneIndex positions
  * @param args.focus - Switch to arrangement or session view based on action
  * @param ctx - Internal context object, for the request deadline
- * @returns Result with transport state, as a promise when the call waits: a
- *   synced launch for its loop start, or a hold for the stop at endTime
+ * @returns Result with transport state; a promise when the call waits
  */
 export function playback(
   args: PlaybackArgs &
     (
       | { action: typeof PLAY_SYNCED | typeof WAIT_FOR_STOP }
       | { endTime: string }
+      | { endAfter: string }
     ),
   ctx?: Partial<ToolContext>,
 ): MaybePromise<PlaybackResult>;
@@ -140,7 +152,7 @@ export function playback(
  * @param args - Tool arguments
  * @param ctx - Internal context object, for the request deadline
  * @returns Result with transport state, as a promise only when the call had
- *   to wait: a synced launch for its loop start, or a hold for a stop at endTime
+ *   to wait: a synced launch for its loop start, or a hold for the stop
  */
 export function playback(
   args: PlaybackArgs = {},
@@ -231,8 +243,8 @@ function playbackTargets(call: PlaybackCall): Array<Target<SlotPayload>> {
  * Resolve the timeline, which reads Live but writes nothing, so a position or
  * loop bound that can't be read refuses the call whatever the action. So does
  * play-scene with no scene to fire, record with count-in on, and a
- * slotRecordLength that can't be read. A synced launch also works out here
- * where the clips are to start, and refuses when it can't.
+ * slotRecordLength or endAfter that can't be read. A synced launch also works
+ * out here where the clips are to start, and refuses when it can't.
  * @param call - The call
  * @param targets - The clip slots the call acts on
  * @param shared - The call's shared state, for the request deadline
@@ -263,6 +275,7 @@ function checkPlayback(
       launch: syncedLaunchFor(liveSet, targets, ctx.deadline),
     }),
     recordLengths: slotRecordLengths(call.slotRecordLength, call.clips.length),
+    endAfter: readEndAfter(call.run.args.endAfter),
     plan,
     ...(call.action === PLAY_ARRANGEMENT && {
       end: planArrangementEnd(liveSet, call.run.args.endTime, plan),
@@ -287,7 +300,7 @@ function beforeTargets(
   checked: PlaybackChecked,
   call: Call,
 ): MaybePromise<void> {
-  const { action, liveSet, plan, sceneIndex, launch, end } = checked;
+  const { action, liveSet, plan, sceneIndex, launch, endAfter } = checked;
 
   // Whatever runs next, the transport has moved on from the last stop.
   if (action !== WAIT_FOR_STOP) {
@@ -314,18 +327,20 @@ function beforeTargets(
         ? startArrangementRecording(liveSet, call.landed)
         : handlePlayArrangement(liveSet, call.landed);
 
-      if (end != null) {
-        armAutoStop(end.endBeats, end.fromBeats);
+      return holdForStop(checked, call, null);
 
-        return awaitAutoStop(call.ctx.deadline);
-      }
+    case PLAY_SCENE: {
+      // Read before the fire. From a stopped transport, its start lands it.
+      const launches =
+        endAfter != null && sceneIndex != null && checked.isPlayingBefore
+          ? sceneLaunches(sceneIndex)
+          : null;
 
-      break;
-
-    case PLAY_SCENE:
       checked.state = handlePlayScene(sceneIndex);
       call.landed("scene fired");
-      break;
+
+      return holdForStop(checked, call, launches);
+    }
 
     case "stop-all-session-clips":
       // The transport/arrangement might still be playing, so isPlaying stays.
@@ -352,38 +367,102 @@ function beforeTargets(
 }
 
 /**
- * Once every slot has had its turn: finish the transport, write the timeline
- * a stop leaves for last, and gather what the result reports.
+ * Once every slot has had its turn: finish the transport, hold for an
+ * endAfter stop, write the timeline a stop leaves for last, and gather what
+ * the result reports.
  * @param done - What the call did
  * @param call - The call's shared state
+ * @returns Nothing, as a promise only when the call holds
  */
 function settlePlayback(
   done: Done<SlotPayload, PlaybackChecked, ClipSlotEntry>,
   call: Call,
+): MaybePromise<void> {
+  const { checked } = done;
+  const { action, liveSet } = checked;
+
+  if (!FIRE_ACTIONS.includes(action)) {
+    reportPlayback(done, call, checked.state.isPlaying);
+
+    return;
+  }
+
+  const fired = done.outcomes.filter((outcome) => outcome === "written");
+  // Clips fired after the first are subject to launch quantization, so
+  // restart the transport to keep them in sync. Not over a playing transport
+  // for a synced launch, which must not restart what is playing, nor for a
+  // recording call: the stop would end takes earlier calls started, and launch
+  // quantization already lines the new ones up.
+  const restarts =
+    fired.length > 1 &&
+    !(checked.isPlayingBefore && (action === PLAY_SYNCED || checked.record));
+
+  if (restarts) {
+    stopTransport(liveSet, call.landed);
+    liveSet.call("start_playing");
+  }
+
+  // Nothing fired leaves the transport where it was: no launch, nothing to stop.
+  const isPlaying = fired.length > 0 || checked.isPlayingBefore;
+  const hold =
+    fired.length > 0 && checked.endAfter != null
+      ? holdForStop(
+          checked,
+          call,
+          checked.isPlayingBefore && !restarts
+            ? slotLaunches(done.targets, done.outcomes)
+            : null,
+        )
+      : undefined;
+
+  const report = (): void => reportPlayback(done, call, isPlaying);
+
+  return hold instanceof Promise ? hold.then(report) : report();
+}
+
+/**
+ * Arm the call's endTime or endAfter stop, and hold for it.
+ * @param checked - The checked call
+ * @param call - The call's shared state
+ * @param launches - endAfter: the fired slots its count waits for, or null
+ *   when the call started the transport
+ * @returns Nothing, as a promise only when the call holds
+ */
+function holdForStop(
+  checked: PlaybackChecked,
+  call: Call,
+  launches: FiredSlot[] | null,
+): MaybePromise<void> {
+  const { end, endAfter, liveSet, plan } = checked;
+
+  if (end != null) {
+    armAutoStop(end);
+  } else if (endAfter != null) {
+    armAutoStop(
+      planPlayedEnd(liveSet, endAfter, plan.startTimeBeats, launches),
+    );
+  } else {
+    return;
+  }
+
+  checked.stopArmed = true;
+
+  return awaitAutoStop(call.ctx.deadline);
+}
+
+/**
+ * Gather what the result reports, once the action and any hold are over.
+ * @param done - What the call did
+ * @param call - The call's shared state
+ * @param isPlaying - Whether the transport plays, as the action left it
+ */
+function reportPlayback(
+  done: Done<SlotPayload, PlaybackChecked, ClipSlotEntry>,
+  call: Call,
+  isPlaying: boolean,
 ): void {
   const { checked } = done;
   const { action, liveSet, plan, timeline, sceneIndex } = checked;
-  let { isPlaying } = checked.state;
-
-  if (FIRE_ACTIONS.includes(action)) {
-    const fired = done.outcomes.filter((outcome) => outcome === "written");
-
-    // Clips fired after the first are subject to launch quantization, so
-    // restart the transport to keep them in sync. Not over a playing
-    // transport for a synced launch, which must not restart what is playing,
-    // nor for a recording call: the stop would end takes earlier calls started,
-    // and launch quantization already lines the new ones up.
-    if (
-      fired.length > 1 &&
-      !(checked.isPlayingBefore && (action === PLAY_SYNCED || checked.record))
-    ) {
-      stopTransport(liveSet, call.landed);
-      liveSet.call("start_playing");
-    }
-
-    // Nothing fired leaves the transport where it was, so don't claim a launch.
-    isPlaying = fired.length > 0 || checked.isPlayingBefore;
-  }
 
   if (action === STOP) {
     checked.writes = writeArrangementTimeline(liveSet, plan, call.landed);
@@ -407,8 +486,9 @@ function settlePlayback(
 
   handleFocus(action, checked.focus);
 
-  // Read after any hold, so it says how the stop stands now.
-  const waitsForStop = checked.end != null || action === WAIT_FOR_STOP;
+  // Read after any hold, so it says how the stop stands now. Only this call's
+  // own stop: one that armed nothing must not report an earlier call's.
+  const waitsForStop = checked.stopArmed === true || action === WAIT_FOR_STOP;
   const stop = waitsForStop ? autoStopReport(liveSet) : null;
 
   checked.run.outcome = {
@@ -436,15 +516,28 @@ function settlePlayback(
  * @param checked - The checked call
  * @param checked.action - Its action
  * @param checked.end - Where it stops by itself, when it says
+ * @param checked.endAfter - How long it plays, when it says
+ * @param checked.stopArmed - Whether it armed its stop
  * @returns What to say when no stop is armed or has ended, if anything
  */
-function noStopLine({ action, end }: PlaybackChecked): string | undefined {
+function noStopLine({
+  action,
+  end,
+  endAfter,
+  stopArmed,
+}: PlaybackChecked): string | undefined {
   if (action === WAIT_FOR_STOP) {
     return "no stop armed";
   }
 
+  if (end == null && endAfter == null) {
+    return undefined;
+  }
+
   // Only another playback call drops a stop while this one holds for it.
-  return end == null ? undefined : "cancelled by another playback call";
+  return stopArmed
+    ? "cancelled by another playback call"
+    : "no stop armed: nothing fired";
 }
 
 /**

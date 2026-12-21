@@ -24,6 +24,7 @@ import {
   type ClipSlotEntry,
   type SlotPayload,
 } from "./session-clip-targets.ts";
+import { type EndAfter } from "../auto-stop/end-after.ts";
 import {
   ignoredRecordLength,
   recordIntoSlot,
@@ -50,6 +51,8 @@ export interface ClipWriteState {
   startsIn?: number;
   /** With slotRecordLength: how long each slot named records, in order */
   recordLengths?: SlotRecordLength[];
+  /** When the call stops the transport, if it says */
+  endAfter?: EndAfter;
 }
 
 /**
@@ -67,7 +70,10 @@ export function writeSessionClip(
 
   // Empty: nothing to read, and the new clip can't be read in this request.
   if (record) {
-    return { path, detail: recordIntoSlot(slot, length, step) };
+    return {
+      path,
+      detail: recordIntoSlot(slot, length, step, step.checked.endAfter),
+    };
   }
 
   const clip = slot.child("clip");

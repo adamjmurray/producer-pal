@@ -1,8 +1,9 @@
-# Stopping the transport at a song position
+# Stopping the transport by itself
 
-How `ppal-playback` `play-arrangement` stops at `endTime`, and why it is a
-polling watch. Code: `src/tools/session/helpers/playback/auto-stop.ts`. What the
-tool answers: `dev/specs/tool-behavior/clips-playback-and-sends/`.
+How `ppal-playback` stops at `endTime`, or once `endAfter` has played, and why
+it is a polling watch. Code:
+`src/tools/session/helpers/playback/auto-stop/auto-stop.ts`. What the tool
+answers: `dev/specs/tool-behavior/clips-playback-and-sends/`.
 
 ## What Live does (probed on Live 12.4.17)
 
@@ -34,6 +35,30 @@ tool answers: `dev/specs/tool-behavior/clips-playback-and-sends/`.
   A write there with no request running would leave an undo step nothing closes.
 - V8 runs one thing at a time, so a slow request delays a tick by its own length
   (140 ms seen beside ordinary reads).
+
+## Counting time played (`endAfter`)
+
+- With the transport playing, a fired slot's track keeps `fired_slot_index` at
+  that slot until launch quantization launches it, then reads -1. From a stopped
+  transport, the fire starts the transport and the clip at once, and the song
+  time starts at `start_time`.
+- `fired_slot_index` read in the request that fired still reads -1, so a launch
+  is never judged there. The watch takes a slot as launched once it has been
+  seen fired and reads -1 again, or once 200 ms pass without it ever showing
+  fired: a launch with no quantization lands at once and may never show. That
+  one counts from the watch's first reading.
+- The watch adds up how far the playhead moves between readings. With the loop
+  on and the playhead inside it, each wrap moves the playhead back one loop
+  length, so the count adds back as many loop lengths as the wall-clock time
+  between the readings played. That also counts the whole passes a reading
+  delayed by a busy V8 missed. The loop is read only for a step back or a late
+  reading, since it can change while playing.
+- Any other step back, or one forward further than the time since the last
+  reading allows (1.25 times it plus 250 ms, at the current tempo), is a jump
+  and counts nothing.
+- A call that starts the transport counts from the start position, so the first
+  200 ms the watch doesn't read still count. A fire over a playing transport
+  skips that wait before reading: nothing called `start_playing`.
 
 ## Not done
 

@@ -86,6 +86,44 @@ there, so a caller can play bars for a listener without the user. How:
 - **Reloading the device drops an armed stop** without a word, and playback runs
   on.
 
+## Stop after `endAfter`
+
+`endAfter` (a duration, like clip `length`, read in the song meter at the call)
+stops the transport once that much has played: on `play-arrangement`,
+`play-scene`, `play-session-clips` and `play-session-clips-synced`. It plays a
+loop a set number of times, and gives Session playback a stop of its own. It is
+the `endTime` stop in every way not listed here.
+
+- **It counts time played, not the playhead's position.** A wrap of the
+  arrangement loop counts the time on both sides of it; any other jump of the
+  playhead counts nothing and doesn't cancel the stop. A loop that is on is
+  fine. A later call's restart (a multi-slot `play-session-clips` without
+  `endAfter`) doesn't cancel it either, and its jump back counts nothing.
+- **The length stays in beats as read**: a scene that changes the time signature
+  changes what a bar is after the fire, not the length.
+- **The count starts when playback does.** From a call that starts the transport
+  (any `play-arrangement`, or a fire from a stopped one), at the start position.
+  From a fire over a playing transport, once Live has launched every fired slot
+  (its track's `fired_slot_index` no longer names it), so launch quantization
+  isn't counted; a launch with no quantization counts from just after the call.
+  A synced launch counts from when its clips come in. A group track's slot isn't
+  waited on, so its wait is counted.
+- **It answers like `endTime`**: `"stopped after 2bar"`, the same playing line,
+  and `"stopped early after 1bar+n/2"` (to the beat, in the meter the length was
+  read in) when the transport stopped first.
+- **A call that fires nothing arms nothing**: `"no stop armed: nothing fired"`,
+  even with an earlier call's stop still armed.
+- **A call with `endAfter` replaces any armed stop.** A Session fire without it
+  leaves one armed, as before.
+- **A recording slot's entry makes no claim the stop could break.** With
+  `endAfter` shorter than its `slotRecordLength`, the stop surely cuts the take:
+  `recording 4bar, cut short by endAfter 2bar`. Otherwise it says just
+  `recording 4bar`: Live rounds the record length up to the global launch
+  quantization, which the call doesn't work out, so the stop may still cut it,
+  and an equal one stops just after recording ends.
+- **Refused up front**: `endTime` with `endAfter`, `endAfter` on any other
+  action, and one that can't be read or spans nothing.
+
 ## Recording into the arrangement
 
 `play-arrangement` with `record: true` records the armed tracks from the start

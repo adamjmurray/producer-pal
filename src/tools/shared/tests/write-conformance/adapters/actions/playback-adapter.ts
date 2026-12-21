@@ -167,6 +167,22 @@ export const playbackAdapter: WriteToolAdapter = {
 
       return { action: "play-arrangement", record: true };
     },
+    // endTime and endAfter each stop the transport.
+    () => {
+      setUpClips(2);
+
+      return { action: "play-arrangement", endTime: "5|1", endAfter: "1bar" };
+    },
+    () => {
+      setUpClips(2);
+
+      return { action: "stop", endAfter: "1bar" };
+    },
+    () => {
+      setUpClips(2);
+
+      return { id: "c0", endAfter: "0bar" };
+    },
   ],
 
   loneSkipped: () => {

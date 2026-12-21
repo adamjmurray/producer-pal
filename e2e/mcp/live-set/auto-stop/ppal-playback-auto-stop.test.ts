@@ -12,21 +12,21 @@
  * A call holds for the stop as long as its deadline allows, about 20 s here.
  * The two long cases play past that, so the file takes about a minute.
  *
- * Run with: npm run e2e:mcp -- live-set/ppal-playback-auto-stop
+ * Run with: npm run e2e:mcp -- live-set/auto-stop/ppal-playback-auto-stop
  */
 import { beforeEach, describe, expect, it } from "vitest";
-import { liveApi } from "../clip/helpers/arrangement-lane-test-helpers.ts";
+import { liveApi } from "../../clip/helpers/arrangement-lane-test-helpers.ts";
 import {
   getToolErrorMessage,
   isToolError,
   setConfig,
   setupMcpTestContext,
   sleep,
-} from "../mcp-test-helpers";
+} from "../../mcp-test-helpers";
 import {
   type PlaybackResult,
   playbackCalls,
-} from "../control/helpers/playback-test-helpers.ts";
+} from "../../control/helpers/playback-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
 const { callPlayback, playback, isPlaying } = playbackCalls(ctx);

@@ -12,24 +12,24 @@ import {
 // hold these names pull in the Live API.
 const PLAY_ARRANGEMENT = "play-arrangement";
 const PLAY_SESSION_CLIPS = "play-session-clips";
+const PLAY_SCENE = "play-scene";
+const PLAY_SYNCED = "play-session-clips-synced";
 
 // The timeline is written before the action runs, so a session action given
 // these would also move the arrangement start position.
 const TIMELINE_ACTIONS = [PLAY_ARRANGEMENT, "update-arrangement", "stop"];
 const TIMELINE: ParamHome = { action: TIMELINE_ACTIONS };
 const TARGET: ParamHome = {
-  action: [
-    "play-scene",
-    PLAY_SESSION_CLIPS,
-    "play-session-clips-synced",
-    "stop-session-clips",
-  ],
+  action: [PLAY_SCENE, PLAY_SESSION_CLIPS, PLAY_SYNCED, "stop-session-clips"],
 };
 
 const PLAYBACK_PARAM_HOMES: Record<string, ParamHome> = {
   startTime: TIMELINE,
   startLocator: TIMELINE,
   endTime: { action: [PLAY_ARRANGEMENT] },
+  endAfter: {
+    action: [PLAY_ARRANGEMENT, PLAY_SCENE, PLAY_SESSION_CLIPS, PLAY_SYNCED],
+  },
   record: { action: [PLAY_ARRANGEMENT, PLAY_SESSION_CLIPS] },
   slotRecordLength: { action: [PLAY_SESSION_CLIPS] },
   loop: TIMELINE,
@@ -42,7 +42,7 @@ const PLAYBACK_PARAM_HOMES: Record<string, ParamHome> = {
   path: TARGET,
   paths: TARGET,
   slots: TARGET,
-  sceneIndex: { action: ["play-scene"] },
+  sceneIndex: { action: [PLAY_SCENE] },
 };
 
 /**
