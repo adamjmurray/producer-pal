@@ -82,6 +82,18 @@ describe("createClip - an audio clip that spans less than its sample", () => {
     );
   });
 
+  // The span is on the timeline, so it is in the song's meter, as read-clip
+  // gives it. The clip's own region stays in the clip's meter.
+  it("gives the span in the song's meter when the clip has its own", async () => {
+    setupAudioArrangementClipMocks({ clipLength: 36, span: 32 });
+
+    const result = await createClip({ ...ASKED_AT, timeSignature: "6/8" });
+
+    expect(result).toStrictEqual(
+      expect.objectContaining({ length: "12bar", arrangementLength: "8bar" }),
+    );
+  });
+
   it("says nothing when the clip spans its whole sample", async () => {
     setupAudioArrangementClipMocks({ clipLength: 36 });
 

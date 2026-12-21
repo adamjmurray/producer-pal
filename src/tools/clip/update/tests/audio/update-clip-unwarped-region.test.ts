@@ -62,6 +62,35 @@ describe("updateClip - unwarped audio clip region", () => {
     expect(mocks.clip123.set).toHaveBeenCalledWith("loop_start", 0);
   });
 
+  // The region is sized at the rate the clip's pitch gives it. Verified in
+  // Live: with the transform written after, a one-beat length on a clip coming
+  // down from +7 semitones landed a beat and a half long.
+  it("writes a pitchShift transform before the region", async () => {
+    setTempo(120);
+    setupAudioClipMock(mocks.clip123, {
+      warping: 0,
+      looping: 0,
+      start_marker: 0,
+      end_marker: 1.0909,
+      pitch_coarse: 7,
+      pitch_fine: 0,
+    });
+
+    await updateClip({
+      id: "123",
+      transforms: "pitchShift = 0",
+      start: "1|1",
+      length: "n/4",
+    });
+
+    const written = mocks.clip123.set.mock.calls.map(([property]) => property);
+
+    expect(written).toContain("pitch_coarse");
+    expect(written.indexOf("pitch_coarse")).toBeLessThan(
+      written.indexOf("end_marker"),
+    );
+  });
+
   it("scales by the Set tempo, since unwarped audio plays in real time", async () => {
     await writeOneBeatRegion(60);
 

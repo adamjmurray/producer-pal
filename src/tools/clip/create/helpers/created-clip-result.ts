@@ -3,6 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
 import {
   abletonBeatsToBarBeat,
   abletonBeatsToDuration,
@@ -291,10 +292,13 @@ export function buildClipResult(
     const span = view === "session" ? regionBeats : arrangementSpanOf(clip);
 
     if (Math.abs(span - regionBeats) > SAME_TIME_EPSILON) {
+      // A span on the timeline is in the song's meter, not the clip's.
+      const song = songMeter();
+
       clipResult.arrangementLength = abletonBeatsToDuration(
         span,
-        timeSigNumerator,
-        timeSigDenominator,
+        song.numerator,
+        song.denominator,
       );
     }
   }

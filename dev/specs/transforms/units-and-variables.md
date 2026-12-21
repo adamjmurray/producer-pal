@@ -183,6 +183,9 @@ Access clip and bar context in expressions:
   line moved them)
 - `clip.duration` - Length in musical beats of the region that plays (end minus
   start, so 5|1 to 6|1 is 1 bar); for arrangement clips, the arrangement length
+  (on an audio clip, the region before the call's own `start`/`length`: `gain`
+  and `pitchShift` are written first, since pitch sets the rate an unwarped
+  clip's region is sized at)
 - `clip.index` - 0-based clip order in multi-clip operations
 - `clip.position` - Arrangement position in musical beats (arrangement clips
   only; on session clips it resolves to 0 with a detail on the clip's entry,
