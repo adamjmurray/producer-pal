@@ -16,6 +16,12 @@ Export Audio/Video** and prints where the file landed: with AppleScript on
 macOS, and with PowerShell and UI Automation on Windows. Pair it with
 `ableton-analyze-audio` to hand the file to an audio-capable LLM.
 
+**Bounce or record?** This skill bounces the whole arrangement offline to MP3:
+smaller, and the better fit for a full mix. For a bar range, one track at any
+point in its chain, or quick repeats while editing a sound, use
+`ableton-record-audio`: it records in real time, to WAV by default (large, about
+0.6 MB per bar at 108 BPM), on any platform.
+
 **Non-destructive.** Export never alters the Set. `--session` is the one
 exception: it adds a temp track and deletes it again in the same run, leaving
 your own tracks untouched. By default the file goes to a temp dir; pass

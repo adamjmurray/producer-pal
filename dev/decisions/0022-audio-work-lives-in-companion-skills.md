@@ -8,8 +8,9 @@
 Producer Pal manages audio clips (gain, pitch, warp, samples on Simpler) but
 never touches audio content. Generating a sample and analyzing audio both live
 outside the device, in the companion Agent Skills (`examples/skills/`
-`ableton-audio-generator`, `ableton-export-audio`, `ableton-analyze-audio`). The
-agent writes DSP for the request and hands Producer Pal a finished file to load.
+`ableton-audio-generator`, `ableton-export-audio`, `ableton-record-audio`,
+`ableton-analyze-audio`). The agent writes DSP for the request and hands
+Producer Pal a finished file to load.
 
 The two halves differ. Analysis is impossible from the device: the Live API
 exposes no audio content, Live has no render API, and V8 has no filesystem.

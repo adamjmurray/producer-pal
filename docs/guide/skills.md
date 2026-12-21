@@ -241,7 +241,7 @@ into the skill folder.
 
 ## Companion skills
 
-The `producer-pal` skill is the connection. Five more skills come with it:
+The `producer-pal` skill is the connection. Six more skills come with it:
 
 - **`ableton-audio-generator`**: synthesize audio from scratch with plain
   Node.js DSP and place it in Live: drum kits and Drum Racks, samples for
@@ -251,11 +251,16 @@ The `producer-pal` skill is the connection. Five more skills come with it:
 - **`ableton-export-audio`**: get audio back out of Live. Bounce the mix, a
   single track, or one Session clip to a file. macOS and Windows, no API key
   needed.
+- **`ableton-record-audio`**: record a bar range of one track, or the whole mix,
+  to an audio file (WAV by default) in real time, and get its path. Better than
+  a bounce for a short passage or one sound at any point in its chain; a bounce
+  suits a full mix. Any platform.
 - **`ableton-analyze-audio`**: listen to any audio file with Google's Gemini API
   for feedback on timbre, mix, and arrangement: any platform, no Ableton
-  involved, needs a `GEMINI_API_KEY`. It uses the export skill to get the file
-  out of Live first. The analysis is one short script against one HTTP endpoint,
-  so swapping in a different audio-capable model or service is a small edit.
+  involved, needs a `GEMINI_API_KEY`. It uses the export or record skill to get
+  the file out of Live first. The analysis is one short script against one HTTP
+  endpoint, so swapping in a different audio-capable model or service is a small
+  edit.
 - **`ableton-read-als`**: read Live Set files straight from disk, without
   opening Live or needing the device in the Set. Tracks, device chains with
   racks and macros, parameters, clips, mixer, routing, scenes. Point it at a
@@ -269,7 +274,7 @@ The `producer-pal` skill is the connection. Five more skills come with it:
   device.
 
 <a href="/downloads/producer-pal-all-skills.zip" download>producer-pal-all-skills.zip</a>
-has all six. Unzip it the same way:
+has all seven. Unzip it the same way:
 
 ```bash
 curl -L https://producer-pal.org/downloads/producer-pal-all-skills.zip -o /tmp/ppal-skills.zip
@@ -283,8 +288,8 @@ Same global-vs-project choice as above: unzip into a project's own skills folder
 
 `ableton-export-audio` and `ableton-open-live-set` drive Live's own UI, because
 Live has no API for rendering or opening Sets. They run on macOS and Windows.
-Everything else in the bundle (audio generation, Gemini analysis, reading `.als`
-files) runs anywhere Node does.
+Everything else in the bundle (audio generation, recording, Gemini analysis,
+reading `.als` files) runs anywhere Node does.
 
 :::
 

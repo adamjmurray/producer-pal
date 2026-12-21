@@ -66,6 +66,8 @@ DSP (drum kits, Simpler samples, wavetables, reverb impulse responses, drones)
 and places it in Live. **`ableton-export-audio`** goes the other way: it renders
 the mix, a single track, or one Session clip to a file (macOS and Windows: Live
 exposes no render API, so this drives the Export dialog).
+**`ableton-record-audio`** records a bar range of one track, or the whole mix,
+to an audio file in real time through Producer Pal (any platform).
 **`ableton-analyze-audio`** hands that file to Google's Gemini for feedback on
 how it actually sounds (any platform, needs a `GEMINI_API_KEY`; it's one small
 script, so pointing it at a different audio-capable API is a short edit).

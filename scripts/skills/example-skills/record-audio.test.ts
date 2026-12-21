@@ -1,0 +1,384 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  lengthInQuarters,
+  parseArgs,
+  positionInQuarters,
+  recordAudio,
+} from "../../../examples/skills/ableton-record-audio/record-audio.mjs";
+import { argsOf, fakeLive, steps } from "./record-audio-test-helpers.ts";
+
+const SCRIPT = fileURLToPath(
+  new URL(
+    "../../../examples/skills/ableton-record-audio/record-audio.mjs",
+    import.meta.url,
+  ),
+);
+
+const RECORD = {
+  track: "Bass",
+  start: "1|1",
+  end: "2|1",
+  tap: "post-fx",
+  tapGiven: false,
+};
+
+/** The cleanup a run that changed everything ends with */
+const CLEANUP = [
+  "ppal-delete",
+  "ppal-update-track", // re-arm Keys
+  "ppal-read-live-set",
+  "ppal-playback update-arrangement",
+];
+
+describe("record-audio", () => {
+  beforeEach(() => {
+    vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("records the range through a temp track and puts everything back", async () => {
+    const calls = fakeLive();
+    const { result, cleanupErrors } = await recordAudio(RECORD);
+
+    expect(result).toStrictEqual({
+      audio: "/rec/Bass.wav",
+      track: "Bass",
+      tap: "Post FX",
+      start: "1|1",
+      end: "2|1",
+    });
+    expect(cleanupErrors).toStrictEqual([]);
+    expect(steps(calls)).toStrictEqual([
+      "ppal-read-live-set",
+      "ppal-playback play-arrangement", // reads the start position
+      "ppal-create-track",
+      "ppal-read-track",
+      "ppal-update-track", // input type
+      "ppal-read-track",
+      "ppal-update-track", // channel, monitoring
+      "ppal-update-track", // disarm Keys
+      "ppal-update-track", // arm the capture track
+      "ppal-read-live-set",
+      "ppal-playback play-arrangement",
+      "ppal-read-track",
+      "ppal-read-clip",
+      "ppal-playback play-arrangement", // where the take should start
+      ...CLEANUP,
+    ]);
+
+    const updates = argsOf(calls, "ppal-update-track");
+
+    expect(updates[0]).toStrictEqual({ id: "9", inputRoutingType: "Bass" });
+    expect(updates[1]).toStrictEqual({
+      id: "9",
+      inputRoutingChannel: "Post FX",
+      monitoringState: "off",
+    });
+    expect(updates.slice(2)).toStrictEqual([
+      { id: "2", arm: false },
+      { id: "9", arm: true },
+      { id: "2", arm: true },
+    ]);
+    expect(argsOf(calls, "ppal-playback")[1]).toStrictEqual({
+      action: "play-arrangement",
+      startTime: "1|1",
+      endTime: "2|1",
+      record: true,
+    });
+    expect(argsOf(calls, "ppal-playback").at(-1)).toStrictEqual({
+      action: "update-arrangement",
+      startTime: "3|1",
+    });
+    expect(calls[10]?.url).toContain("?timeoutMs=55000");
+    expect(calls.at(-1)?.url).toContain("?timeoutMs=55000");
+    expect(argsOf(calls, "ppal-delete")).toStrictEqual([
+      { type: "track", id: "9" },
+    ]);
+  });
+
+  it("holds with wait-for-stop until a long range has stopped", async () => {
+    const calls = fakeLive({
+      autoStops: [
+        "playing, about 40s left; wait-for-stop holds until it stops",
+        "playing, about 10s left; wait-for-stop holds until it stops",
+        "stopped at 20|1",
+      ],
+      takes: [{ length: "19bar+n/64" }],
+    });
+
+    await recordAudio({ ...RECORD, end: "20|1" });
+
+    expect(
+      argsOf(calls, "ppal-playback").filter(
+        (a) => a.action === "wait-for-stop",
+      ),
+    ).toHaveLength(2);
+    expect(steps(calls)).not.toContain("ppal-playback stop");
+  });
+
+  it("turns the loop off when it would wrap, and back on after", async () => {
+    const calls = fakeLive({
+      fail: (tool, args) =>
+        tool === "ppal-playback" && args.record === true && args.loop == null
+          ? "endTime 9|1 is not before the loop end 5|1, so playback would loop back before stopping; send loop:false"
+          : undefined,
+    });
+
+    await recordAudio(RECORD);
+
+    const playback = argsOf(calls, "ppal-playback");
+
+    expect(playback.findLast((a) => a.record === true)?.loop).toBe(false);
+    expect(playback).toContainEqual({
+      action: "update-arrangement",
+      loop: true,
+    });
+  });
+
+  it("cleans up and passes on the error when recording is refused", async () => {
+    const countIn = "record can't start with Count-In on in Live";
+    const calls = fakeLive({
+      fail: (tool, args) =>
+        tool === "ppal-playback" && args.record === true ? countIn : undefined,
+    });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(countIn);
+    expect(steps(calls).slice(-6)).toStrictEqual([
+      "ppal-playback play-arrangement",
+      "ppal-playback stop",
+      ...CLEANUP,
+    ]);
+  });
+
+  it.each([
+    "stopped early at 1|3",
+    "cancelled: the playhead was moved back to 1|1",
+    "no stop armed",
+  ])("fails and cleans up when the stop says %j", async (line) => {
+    const calls = fakeLive({ autoStops: [line] });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(
+      `The recording didn't stop at 2|1: ${line}`,
+    );
+    expect(steps(calls).slice(-5)).toStrictEqual([
+      "ppal-playback stop",
+      ...CLEANUP,
+    ]);
+  });
+
+  it.each([
+    [{ length: "n2/4" }, /The take is n2\/4 long, shorter than 1\|1 to 2\|1/],
+    [{ start: "1|2" }, /The take starts at 1\|2, not at 1\|1/],
+  ])(
+    "fails on a take that doesn't cover the range: %j",
+    async (take, message) => {
+      const calls = fakeLive({ takes: [take] });
+
+      await expect(recordAudio(RECORD)).rejects.toThrow(message);
+      expect(steps(calls).slice(-4)).toStrictEqual(CLEANUP);
+    },
+  );
+
+  it("fails when the recording made more than one take", async () => {
+    fakeLive({ takes: [{}, {}] });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(
+      "Expected one take, but the recording made 2",
+    );
+  });
+
+  it("refuses before any write when the start position can't be read", async () => {
+    const calls = fakeLive({
+      fail: (tool) => (tool === "ppal-playback" ? "nothing useful" : undefined),
+    });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(
+      /Couldn't read the arrangement start position.*nothing useful/,
+    );
+    expect(steps(calls)).toStrictEqual([
+      "ppal-read-live-set",
+      "ppal-playback play-arrangement",
+    ]);
+  });
+
+  it("reports a failed cleanup step beside the error that caused it", async () => {
+    fakeLive({
+      fail: (tool) =>
+        tool === "ppal-read-clip"
+          ? "clip gone"
+          : tool === "ppal-delete"
+            ? "delete refused"
+            : undefined,
+    });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(
+      /clip gone\nCleanup also failed: delete the capture track "PPAL-RECORD-TEMP-[0-9a-f]{6}": .*delete refused/,
+    );
+  });
+
+  it("reports a track that arming again left disarmed", async () => {
+    fakeLive({ stayDisarmed: ["2"] });
+
+    const { result, cleanupErrors } = await recordAudio(RECORD);
+
+    expect(result).toHaveProperty("audio", "/rec/Bass.wav");
+    expect(cleanupErrors).toStrictEqual([
+      're-arm "Keys": still disarmed: "Keys"; arm them by hand',
+    ]);
+  });
+
+  it("deletes a track an interrupted create made, by its name", async () => {
+    const interrupt = new AbortController();
+    const calls = fakeLive({ abortOnCreate: interrupt });
+
+    await expect(
+      recordAudio(RECORD, { signal: interrupt.signal }),
+    ).rejects.toThrow("Interrupted");
+    expect(argsOf(calls, "ppal-delete")).toStrictEqual([
+      { type: "track", id: "9" },
+    ]);
+  });
+
+  it("deletes leftover temp tracks, and only exact matches", async () => {
+    const calls = fakeLive({
+      tracks: [
+        { id: "1", path: "t0", name: "Bass" },
+        { id: "5", path: "t1", name: "PPAL-RECORD-TEMP-a1b2c3" },
+        { id: "6", path: "t2", name: "PPAL-RECORD-TEMP-a1b2c3 copy" },
+      ],
+    });
+
+    await recordAudio(RECORD);
+
+    expect(argsOf(calls, "ppal-delete")[0]).toStrictEqual({
+      type: "track",
+      id: "5",
+    });
+    expect(process.stderr.write).toHaveBeenCalledWith(
+      'Deleting temp tracks left by an earlier run: "PPAL-RECORD-TEMP-a1b2c3"\n',
+    );
+  });
+
+  it("fails loudly when another track recorded too", async () => {
+    const calls = fakeLive({ armed: [{ id: "9" }, { id: "2" }] });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(
+      /ran on other armed tracks too/,
+    );
+    expect(steps(calls)).toContain("ppal-delete");
+  });
+
+  it.each([
+    ["missing", "Drums", /No track named "Drums"\. Tracks: Bass, Bass/],
+    ["shared", "Bass", /More than one track is named "Bass" \(t0, t1\)/],
+  ])(
+    "refuses a %s track name before changing anything",
+    async (_, track, message) => {
+      const calls = fakeLive({
+        tracks: [
+          { id: "1", path: "t0", name: "Bass" },
+          { id: "2", path: "t1", name: "Bass" },
+        ],
+      });
+
+      await expect(recordAudio({ ...RECORD, track })).rejects.toThrow(message);
+      expect(steps(calls)).toStrictEqual(["ppal-read-live-set"]);
+    },
+  );
+
+  it("refuses while Session clips are playing", async () => {
+    const calls = fakeLive({
+      tracks: [{ id: "1", path: "t0", name: "Bass", playingSlotIndex: 2 }],
+    });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(
+      /Session clips are playing on "Bass"/,
+    );
+    expect(steps(calls)).toStrictEqual(["ppal-read-live-set"]);
+  });
+
+  it("records the Main mix by its input name", async () => {
+    const calls = fakeLive();
+
+    await recordAudio({ ...RECORD, track: "Main" });
+
+    expect(argsOf(calls, "ppal-update-track")[0]).toStrictEqual({
+      id: "9",
+      inputRoutingType: "Main",
+    });
+  });
+});
+
+describe("record-audio parseArgs", () => {
+  it("reads the range and defaults the tap", () => {
+    expect(
+      parseArgs(["--track", "A, B", "--start", "1|1", "--end", "3|1"]),
+    ).toStrictEqual({ ...RECORD, track: "A, B", end: "3|1" });
+  });
+
+  const range = ["--start", "1|1", "--end", "2|1"];
+
+  it.each([
+    [["--track", "Bass", "--start", "1|1"], "--end is required"],
+    [["--track", "--start", "1|1"], "Missing value for --track"],
+    [
+      ["--track", "B", ...range, "--tap", "pre"],
+      '--tap must be pre-fx, post-fx, post-mixer; got "pre"',
+    ],
+    [["--out", "x"], 'Unknown argument "--out"'],
+  ])("refuses %j", (argv, message) => {
+    expect(() => parseArgs(argv)).toThrow(message);
+  });
+
+  it("prints its help", () => {
+    const run = spawnSync(process.execPath, [SCRIPT, "--help"], {
+      encoding: "utf8",
+    });
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("Usage: node record-audio.mjs");
+  });
+});
+
+describe("record-audio positions and lengths", () => {
+  const sixEight = { num: 6, den: 8 };
+
+  it.each([
+    ["1|1", 0],
+    ["2|1", 3],
+    ["3|2.5", 6.75],
+    ["loc:Verse", null],
+    ["1|1+n/4", null],
+  ])("reads position %s in 6/8", (position, quarters) => {
+    expect(positionInQuarters(position, sixEight)).toBe(quarters);
+  });
+
+  it.each([
+    ["2bar", 6],
+    ["2bar+n/8", 6.5],
+    ["n8.05/4", 8.05],
+    ["n3/8d", 2.25],
+    ["n/4t", 2 / 3],
+    ["", null],
+    ["2 bars", null],
+  ])("reads length %j in 6/8", (length, quarters) => {
+    const read = lengthInQuarters(length, sixEight);
+
+    if (quarters == null) {
+      expect(read).toBeNull();
+    } else {
+      expect(read).toBeCloseTo(quarters);
+    }
+  });
+});
