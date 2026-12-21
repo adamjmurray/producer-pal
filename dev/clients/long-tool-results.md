@@ -51,8 +51,9 @@ In Bionic the model sometimes makes its first connect a `versionCheck`, which
 carries no Skills at all. That is the model's choice, not a cut. Small-model
 mode doesn't offer the param, so it can only happen in standard mode.
 
-Not yet tested: the Antigravity app, the Vibe app and web app, ChatGPT web,
-Mistral Le Chat, Claude web.
+Not yet tested: the Antigravity app and the Vibe app. The web apps (Vibe web,
+ChatGPT web, Mistral Le Chat, Claude web) are not planned: that way of using
+Producer Pal is de-emphasized.
 
 ## What Producer Pal does about it
 
@@ -73,6 +74,19 @@ Mistral Le Chat, Claude web.
 A client we can't tell apart from the others gets no fix this way. The device
 sees a User-Agent on a direct connection, and through a portal the MCP client
 name and the call's `_meta`.
+
+Unsloth is one of those. It connects as `fastmcp` with a `python-httpx2`
+User-Agent, the same as any app built on that library, so it can't get parts on
+its own.
+
+Parts are not a general fix either, because the page number is unpublished. With
+parts forced on Unsloth at its default 16,000-character cut, one run each:
+Inkling 2 Mini fetched all 7 parts and passed; flint v1.1 got part 1, looked up
+the tool's schema in Unsloth's tool search, saw no `page` param, never sent it,
+and answered NOT RECEIVED. A fallback any client could turn on would have to
+publish the param, which shows it to every model on every client. It is also
+heavy for a local model: 8 calls and about 36,000 tokens of context, against one
+call with Unsloth's own setting.
 
 ## How to test a client
 
