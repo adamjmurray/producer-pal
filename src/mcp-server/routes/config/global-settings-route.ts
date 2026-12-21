@@ -10,6 +10,7 @@
 // round-trips through here.
 
 import { type Express, type Request, type Response } from "express";
+import { errorMessage } from "#src/shared/error-message.ts";
 import {
   type GlobalSettings,
   readGlobalSettings,
@@ -66,7 +67,17 @@ export function registerGlobalSettingsRoutes(app: Express): void {
       return;
     }
 
-    const settings = updateGlobalSettings(patch);
+    let settings: GlobalSettings;
+
+    try {
+      settings = updateGlobalSettings(patch);
+    } catch (error) {
+      // The file exists but can't be read or written: say so rather than 500
+      // with no message. Nothing was saved.
+      res.status(500).json({ error: errorMessage(error) });
+
+      return;
+    }
 
     // A dismissal, or turning checks off, should clear the device's notice now,
     // not at its next load. Turning checks on pushes nothing: it must not

@@ -3,7 +3,13 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import Max from "max-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -117,6 +123,61 @@ describe("global settings store", () => {
       expect.stringContaining("Failed to read"),
       "warn",
     );
+  });
+
+  it.each([
+    { what: "trailing-comma JSON", text: '{"autoUpdateCheck": false,}' },
+    { what: "a JSON array", text: "[1, 2]" },
+    { what: "JSON null", text: "null" },
+  ])("refuses to save over $what and leaves the file untouched", ({ text }) => {
+    writeRawSettings(text);
+
+    for (const save of [
+      () => updateGlobalSettings({ dismissedUpdateVersion: "1.0.0" }),
+      () => {
+        writeAllowNetwork(true);
+      },
+    ]) {
+      expect(save).toThrow(/settings\.json.*fix or delete/s);
+    }
+
+    expect(readFileSync(join(getDir(), "settings.json"), "utf8")).toBe(text);
+  });
+
+  it("refuses to save when the file can't be read at all", () => {
+    mkdirSync(join(getDir(), "settings.json"));
+
+    expect(() => updateGlobalSettings({ autoUpdateCheck: false })).toThrow(
+      /Failed to read .*settings\.json.*fix or delete/s,
+    );
+    expect(() => {
+      writeAllowNetwork(true);
+    }).toThrow(/Failed to read/);
+  });
+
+  it.each(["", "  \n"])(
+    "treats an empty settings.json (%j) as no settings, not malformed",
+    (text) => {
+      writeRawSettings(text);
+
+      expect(readGlobalSettings().autoUpdateCheck).toBe(true);
+
+      updateGlobalSettings({ autoUpdateCheck: false });
+      expect(readGlobalSettings().autoUpdateCheck).toBe(false);
+
+      writeRawSettings(text);
+      writeAllowNetwork(true);
+      expect(readAllowNetwork()).toBe(true);
+    },
+  );
+
+  it("starts from an empty file when none exists", () => {
+    updateGlobalSettings({ autoUpdateCheck: false });
+    rmSync(join(getDir(), "settings.json"));
+    writeAllowNetwork(true);
+
+    expect(readAllowNetwork()).toBe(true);
+    expect(readGlobalSettings().autoUpdateCheck).toBe(true);
   });
 
   it("writes nothing when the config dir is inert", () => {
@@ -267,6 +328,22 @@ describe("/settings routes", () => {
 
     expect(noBody.status).toBe(400);
     expect(notAnObject.status).toBe(400);
+  });
+
+  it("answers 500 with the message and keeps the file when it can't be parsed", async () => {
+    const text = '{"autoUpdateCheck": false,}';
+
+    writeRawSettings(text);
+
+    const response = await putJson(url, { dismissedUpdateVersion: "9.9.9" });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toStrictEqual({
+      error: expect.stringMatching(/settings\.json.*fix or delete/s),
+    });
+    expect(readFileSync(join(getDir(), "settings.json"), "utf8")).toBe(text);
+    expect(Max.outlet).not.toHaveBeenCalled();
+    expect(syncDeviceInstallNotice).not.toHaveBeenCalled();
   });
 
   it("403s a cross-site write", async () => {
