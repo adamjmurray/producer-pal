@@ -181,3 +181,60 @@ describe("recreateIntoSlot: whether a failure changed the Set", () => {
     expect(changedNothing(capture)).toBe(false);
   });
 });
+
+describe("recreateIntoSlot when the copy lands and its cleanup throws", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(recreateClipInSlot).mockReturnValue(LiveAPI.from("id built"));
+    vi.mocked(copyClipToSlot).mockReturnValue(LiveAPI.from("id landed"));
+  });
+
+  /**
+   * Re-creates into the occupied slot 0 with the copy landing.
+   * @param losses - What the re-create lost, added to
+   * @returns The outcome
+   */
+  function recreate(losses: string[]): ReturnType<typeof recreateIntoSlot> {
+    return recreateIntoSlot(
+      LiveAPI.from("id source"),
+      { trackIndex: 0, sceneIndex: 0 },
+      LiveAPI.from(livePath.track(0).clipSlot(0)),
+      {},
+      losses,
+    );
+  }
+
+  it("still reports the copy, and names the clip it couldn't delete", () => {
+    registerTrack([0]);
+    refuseDelete();
+    registerMockObject("stray", {
+      path: livePath.track(0).clipSlot(1).clip(),
+      type: "Clip",
+    });
+
+    const losses: string[] = [];
+    const capture = provedUnchangedRequest();
+    const outcome = recreate(losses);
+
+    expect(outcome).toStrictEqual({
+      ok: true,
+      clip: expect.objectContaining({ id: "landed" }),
+      overwrote: true,
+    });
+    expect(losses).toStrictEqual([
+      "couldn't delete the clip built at t0/s1, it is still there",
+    ]);
+    expect(changedNothing(capture)).toBe(false);
+  });
+
+  it("says nothing of the built clip when the delete throws and it is gone", () => {
+    mockNonExistentObjects();
+    registerTrack([0]);
+    refuseDelete();
+
+    const losses: string[] = [];
+
+    expect(recreate(losses).ok).toBe(true);
+    expect(losses).toStrictEqual([]);
+  });
+});
