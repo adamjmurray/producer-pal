@@ -12,6 +12,7 @@
 // has no filesystem), so the editor round-trips through here.
 
 import { type Express, type Request, type Response } from "express";
+import { errorMessage } from "#src/shared/error-message.ts";
 import {
   isDisableableSkillSlot,
   isSkillSlotName,
@@ -22,6 +23,7 @@ import { rejectForeignOriginWrite } from "../helpers/http/browser/request-origin
 import {
   deleteSkillOverride,
   listSkillSlotStates,
+  type SkillSlotState,
   type SkillSlotWrite,
   writeSkillOverride,
 } from "../helpers/skill-overrides-store.ts";
@@ -57,7 +59,7 @@ export function registerSkillOverridesRoutes(app: Express): void {
       return;
     }
 
-    res.json({ slot: writeSkillOverride(slot, write) });
+    answerWithSlot(res, () => writeSkillOverride(slot, write));
   });
 
   app.delete("/skill-overrides/:slot", (req: Request, res: Response): void => {
@@ -67,11 +69,26 @@ export function registerSkillOverridesRoutes(app: Express): void {
       return;
     }
 
-    res.json({ slot: deleteSkillOverride(slot) });
+    answerWithSlot(res, () => deleteSkillOverride(slot));
   });
 }
 
 // --- Helpers below main export ---
+
+/**
+ * Answer with the slot's new state, or 500 with the reason when its file
+ * couldn't be written or removed.
+ *
+ * @param res - Express response
+ * @param change - Writes the slot and returns its new state
+ */
+function answerWithSlot(res: Response, change: () => SkillSlotState): void {
+  try {
+    res.json({ slot: change() });
+  } catch (error) {
+    res.status(500).json({ error: errorMessage(error) });
+  }
+}
 
 /**
  * Validate a write request's origin and :slot param. Responds with 403/404 and
