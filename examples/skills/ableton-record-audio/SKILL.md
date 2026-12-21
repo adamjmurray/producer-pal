@@ -82,8 +82,9 @@ node record-audio.mjs --track "Pad" --start "1|1" --end "3|1" --tap pre-fx
 
 Quote `bar|beat` values: an unquoted `|` is a shell pipe.
 
-`--track` takes any input Live offers an audio track: a track name, or `Main`.
-The script fails with the list of inputs if the name isn't one of them.
+`--track` takes a track name, or `Main` for the whole mix. The script fails with
+the list of tracks if no track has that name, and when two names differ only by
+case.
 
 `--tap` picks where the signal is taken from the source track:
 
