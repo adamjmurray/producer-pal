@@ -362,6 +362,10 @@ jobs:
         if: matrix.suite == 'chat-ui'
         run: npm run ui:test
 
+      - name: Install Codex CLI for the plugin installation test
+        if: matrix.suite == 'docs-and-portal'
+        run: npm install --global @openai/codex@0.177.1
+
       - name: Test documentation site with Playwright
         if: matrix.suite == 'docs-and-portal'
         run: npm run docs:test

@@ -1,6 +1,6 @@
 // Producer Pal
 // Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// AI assistance: Claude (Anthropic), Codex (OpenAI)
 // SPDX-License-Identifier: MIT
 
 /**
@@ -48,6 +48,31 @@ export function zipFolders(
   const entries = folders.flatMap((folder) =>
     collectEntries(baseDir, folder, new Set(skip)),
   );
+
+  writeZip(zipFile, entries);
+}
+
+/**
+ * Zip files from memory.
+ *
+ * @param zipFile - Zip to write
+ * @param files - Contents keyed by archive path
+ */
+export function zipFiles(zipFile: string, files: Record<string, Buffer>): void {
+  const mtime = new Date();
+
+  writeZip(
+    zipFile,
+    Object.entries(files).map(([name, data]) => ({
+      name,
+      data,
+      mode: FILE_MODE,
+      mtime,
+    })),
+  );
+}
+
+function writeZip(zipFile: string, entries: Entry[]): void {
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
   let offset = 0;
