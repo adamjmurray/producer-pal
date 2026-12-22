@@ -36,6 +36,11 @@ describe("a pitch name used as a number", () => {
   it.each([
     ["velocity = C3", `note name "C3" isn't a value for velocity`],
     ["duration += C3", `note name "C3" isn't a value for duration`],
+    ["duration -= C3", `note name "C3" isn't a value for duration`],
+    ["duration *= C3", `note name "C3" isn't a value for duration`],
+    ["duration /= C3", `note name "C3" isn't a value for duration`],
+    ["velocity = 0 - C3", `note name "C3" isn't a value for velocity`],
+    ["velocity += -(0 - C3)", `note name "C3" isn't a value for velocity`],
   ])("is refused for MIDI: %s", (transform, message) => {
     expect(() => tryParseTransform(transform, 4, 4)).toThrow(message);
   });
@@ -43,6 +48,7 @@ describe("a pitch name used as a number", () => {
   it.each([
     ["gain = C3", 'pitch name "C3" isn\'t a value for gain'],
     ["pitchShift = C3", 'pitch name "C3" isn\'t a value for pitchShift'],
+    ["gain -= C3", 'pitch name "C3" isn\'t a value for gain'],
   ])("is refused for audio: %s", (transform, message) => {
     expect(() => tryParseTransform(transform, 4, 4, "audio")).toThrow(message);
   });
@@ -50,6 +56,7 @@ describe("a pitch name used as a number", () => {
   it("is fine for pitch, nested in arithmetic, or in a function", () => {
     for (const transform of [
       "pitch = C3",
+      "pitch -= C3",
       "velocity = C3 + 0",
       "velocity = min(C3, C5)",
     ]) {
@@ -198,6 +205,14 @@ describe("a compound assignment of a position function", () => {
     ["timing /= quant(n/16)", "quant", "timing /="],
     ["C3: 1|1-2|1: timing += swing(0.05)", "swing", "timing +="],
     ["velocity += quant(n/4)", "quant", "velocity +="],
+    ["timing += -swing(0.1)", "swing", "timing +="],
+    ["timing += - -swing(0.1)", "swing", "timing +="],
+    ["timing += 0 - swing(0.1)", "swing", "timing +="],
+    ["timing -= -swing(0.1)", "swing", "timing -="],
+    ["timing *= -swing(0.1)", "swing", "timing *="],
+    ["timing /= 0 - swing(0.1)", "swing", "timing /="],
+    ["timing += -quant(n/4)", "quant", "timing +="],
+    ["timing -= -(-quant(n/4))", "quant", "timing -="],
   ])("is refused: %s", (transform, fn, op) => {
     const param = op.split(" ")[0];
 
@@ -234,6 +249,7 @@ describe("a compound assignment of a position function", () => {
       "timing = note.start + swing(0.05)",
       "timing += rand(-0.01, 0.01)",
       "timing += quant(n/16) - note.start",
+      "timing -= -(quant(n/16) - note.start)",
       "timing += min(0.1, swing(0.05) - note.start)",
       "velocity += legato()",
     ]) {
@@ -241,7 +257,7 @@ describe("a compound assignment of a position function", () => {
     }
   });
 
-  it("has nothing to refuse in a compound assignment the parser didn't desugar", () => {
+  it("judges a compound assignment the parser didn't desugar as it stands", () => {
     // `*=` and `/=` always arrive as `current * x`; a bare call isn't that shape.
     const swing = {
       type: "function" as const,
@@ -258,7 +274,7 @@ describe("a compound assignment of a position function", () => {
         compound: "*=",
         expression: swing,
       }),
-    ).not.toThrow();
+    ).toThrow("swing() returns the new start");
     expect(() =>
       checkPositionFunctionAssignment({
         parameter: "timing",

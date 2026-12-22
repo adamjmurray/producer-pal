@@ -302,7 +302,12 @@ describe("errors inside a call point at the failure", () => {
     [
       "lone minus",
       "velocity = -",
-      'near "-": nothing after "-" — add a value or remove it.',
+      'at end of input: nothing after "-" — add a value or remove it.',
+    ],
+    [
+      "lone operator that can't start a value",
+      "velocity = *",
+      'near "*": nothing after "*" — add a value or remove it.',
     ],
     ["trailing /* */ comment", "velocity = 1 + /* x */", 'nothing after "+"'],
     [

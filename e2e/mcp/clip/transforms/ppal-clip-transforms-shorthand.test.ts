@@ -54,6 +54,15 @@ describe("ppal-update-clip v±N / p±N shorthand", () => {
 
     expect(await readClipNotes(clipId)).toContain("p0.5");
   });
+
+  it("takes a leading minus on a function call and a group", async () => {
+    const clipId = await createMidiClip(0, "v100 C3 1|1");
+
+    // 100 - 20 + 10
+    await applyTransform(clipId, "velocity += -abs(20) - -(5 + 5)");
+
+    expect(await readClipNotes(clipId)).toContain("v90");
+  });
 });
 
 describe("ppal-update-clip clipseq() (clip-axis cycling)", () => {

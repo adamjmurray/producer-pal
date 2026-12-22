@@ -113,11 +113,10 @@ generic format error.
 A plural `bars` (`2bars`, `2bars+n/4`) is accepted as an input-tolerance alias
 of `<count>bar` everywhere; serialized output is always singular (`2bar`).
 
-A note value or bar count takes a leading `-` wherever a numeric expression is
-accepted (`-n/1`, `-2bar`), the same as a bare number. It parses as one signed
-value (a negative note value or bar count), not as `0 - value`, so `sin(-1bar)`
+A leading `-` on a note value or bar count (`-n/1`, `- 2bar`) gives one signed
+value (a negative note value or bar count), not `0 - value`, so `sin(-1bar)`
 runs a bar-length cycle backwards and `ratchet(-n/16)` is refused with "grid
-must be greater than 0".
+must be greater than 0". See [Operators](#operators) for `-` on other values.
 
 ### Note Property Units
 
@@ -218,5 +217,14 @@ Functions can be combined using standard arithmetic operators:
   on clip 0.
 - Modulo: `%` (uses wraparound behavior for negative numbers, modulo by zero
   yields 0)
+- Negation: a leading `-` on any value: a number, note value, variable, function
+  call or group (`-note.velocity`, `20 * -cos(n/4)`, `-(2 + 3)`). Space after it
+  is allowed, and it can repeat (`3 - -note.velocity`). A pitch name can't be
+  negated: `-C3` is refused, since it would turn into a MIDI number. There is no
+  unary `+`.
+
+Precedence, tightest first: negation, then `*` `/` `%`, then `+` `-`. Binary
+operators group left to right. So `-note.index % 4` is `(-note.index) % 4`,
+which wraps into 0-3. There is no power operator; use `pow(base, exp)`.
 
 Parentheses for grouping: `(expression)`

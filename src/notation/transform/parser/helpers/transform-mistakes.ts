@@ -133,8 +133,8 @@ function mixedWildcardRange(line: FailedLine): string | null {
 function danglingOperator(line: FailedLine): string | null {
   const { code, rest } = line;
 
-  // The parse stops at the operator (`velocity = -`, where it can't be
-  // subtraction) or just after it (`velocity = 1 +`).
+  // The parse stops at the operator (`velocity = *`, where no value can start
+  // with it) or just after it (`velocity = 1 +`, `velocity = -`).
   if (/^[+\-*/%]$/.test(rest)) {
     return `nothing after "${rest}" — add a value or remove it.`;
   }
