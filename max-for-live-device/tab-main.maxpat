@@ -285,16 +285,15 @@
             },
             {
                 "box": {
+                    "fontsize": 9.0,
                     "id": "obj-5",
-                    "linecount": 2,
                     "maxclass": "live.comment",
                     "numinlets": 1,
                     "numoutlets": 0,
-                    "patching_rect": [ 188.0, 202.0, 150.0, 29.0 ],
+                    "patching_rect": [ 188.0, 202.0, 150.0, 18.0 ],
                     "presentation": 1,
-                    "presentation_linecount": 2,
-                    "presentation_rect": [ 181.0, 118.0, 69.0, 29.0 ],
-                    "text": "© 2026 \nAdam Murray",
+                    "presentation_rect": [ 166.0, 126.0, 84.0, 18.0 ],
+                    "text": "producer-pal.org",
                     "textjustification": 1
                 }
             },
