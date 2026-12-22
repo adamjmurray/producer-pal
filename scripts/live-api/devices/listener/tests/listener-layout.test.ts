@@ -68,6 +68,18 @@ describe("listener.genexpr and listener.js stats layout", () => {
     expect(first + count).toBeLessThanOrEqual(stats);
   });
 
+  it.each([
+    ["BAND_MID", "e"],
+    ["BAND_SIDE", "q"],
+    ["BAND_CROSS", "c"],
+  ])("writes the seven band sums at %s, in order", (name, sum) => {
+    const first = constant(name);
+
+    expect(
+      Array.from({ length: 7 }, (_, i) => written.get(first + i)),
+    ).toStrictEqual(Array.from({ length: 7 }, (_, i) => `${sum}${i + 1}`));
+  });
+
   it("writes the loudness slices right after STATS", () => {
     const offset = /poke\(stats, peek\(kslices, i\), (\d+) \+ i\)/.exec(
       genexpr,

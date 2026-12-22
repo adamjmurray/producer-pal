@@ -18,7 +18,11 @@ import {
   playBars,
 } from "./listener-reading.ts";
 import { groupsOf, mixMuteOf, muteReason } from "./not-in-mix.ts";
-import { type Contributor, contributors } from "./track-audio-contributors.ts";
+import {
+  type Contributor,
+  contributors,
+  rankContributors,
+} from "./track-audio-contributors.ts";
 
 const BAND_RANGES: Record<ListenerBand, string> = {
   sub: "20-60 Hz",
@@ -190,14 +194,9 @@ function shares(parts: Contributor[], band: ListenerBand): string {
     return "No track the mix hears has a listener to say which tracks.";
   }
 
-  const powers = parts.map(
-    ({ name, bands }) => [name, 10 ** (bands[band] / 10)] as const,
-  );
-  const total = powers.reduce((sum, [, power]) => sum + power, 0);
-  const top = powers
-    .toSorted((x, y) => y[1] - x[1])
+  const top = rankContributors(parts, band)
     .slice(0, TOP_CONTRIBUTORS)
-    .map(([name, power]) => `${name} ${Math.round((100 * power) / total)}%`);
+    .map(([name, share]) => `${name} ${Math.round(100 * share)}%`);
 
   return `Biggest contributors in the mix: ${top.join(", ")}.`;
 }

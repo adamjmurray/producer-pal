@@ -29,6 +29,10 @@ export interface Contributor {
   sides?: Record<ListenerBand, SidePower>;
 }
 
+/** A part whose listener sent left and right. */
+export type PerSideContributor = Contributor &
+  Required<Pick<Contributor, "sides">>;
+
 /** The tracks that feed a mix. */
 export interface MixParts {
   parts: Contributor[];
@@ -101,6 +105,64 @@ export function contributors(
   }
 
   return fed ? { parts: out, unheard } : null;
+}
+
+/**
+ * Each part's share of a band, biggest first: by both sides' power, or by mid
+ * when any listener predates per-side bands, so every part is weighed the same
+ * way.
+ * @param parts - The parts of a mix
+ * @param band - The band
+ * @returns Each part's name and share, 0 to 1; all 0 when the parts are silent
+ */
+export function rankContributors(
+  parts: Contributor[],
+  band: ListenerBand,
+): [name: string, share: number][] {
+  return allPerSide(parts)
+    ? rankBy(parts, ({ sides }) => sides[band].l + sides[band].r)
+    : rankBy(parts, ({ bands }) => 10 ** (bands[band] / 10));
+}
+
+/**
+ * Each part's share of one side of a band, biggest first.
+ * @param parts - The parts of a mix, all with their sides
+ * @param band - The band
+ * @param side - Left or right
+ * @returns Each part's name and share, 0 to 1; all 0 when the parts are silent
+ */
+export function rankSideContributors(
+  parts: PerSideContributor[],
+  band: ListenerBand,
+  side: "l" | "r",
+): [name: string, share: number][] {
+  return rankBy(parts, ({ sides }) => sides[band][side]);
+}
+
+/**
+ * @param parts - The parts of a mix
+ * @returns Whether every part has its left and right power
+ */
+export function allPerSide(
+  parts: Contributor[],
+): parts is PerSideContributor[] {
+  return parts.every((p) => p.sides != null);
+}
+
+// Split pans can cancel every part to exactly 0, so the sum is kept above it.
+function rankBy<T extends Contributor>(
+  parts: T[],
+  power: (part: T) => number,
+): [string, number][] {
+  const powers = parts.map((p) => [p.name, power(p)] as [string, number]);
+  const sum = powers.reduce((acc, [, p]) => acc + p, 0);
+
+  return powers
+    .map(
+      ([name, p]) =>
+        [name, p / Math.max(sum, Number.MIN_VALUE)] as [string, number],
+    )
+    .toSorted((x, y) => y[1] - x[1]);
 }
 
 // A track's bands after its mixer and its groups', innermost first.

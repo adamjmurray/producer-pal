@@ -51,6 +51,10 @@ const BANDS = [
   ["bril", 4000, 6000],
   ["air", 6000, 20000],
 ];
+// Where each band's sums start: mid power, side power, mid x side.
+const BAND_MID = 8;
+const BAND_SIDE = 24;
+const BAND_CROSS = 31;
 
 const host = this.patcher;
 // bar index (0-based) -> [...sums, bar samples, heard at (ms), slot, slices,
@@ -642,7 +646,9 @@ function metrics(t) {
   };
   const peak = db(t[PEAK] * t[PEAK]);
   const rms = db((t[1] + t[2]) / (2 * n));
-  const bandPow = t.slice(8, 15);
+  // Mid + side is the mean of left and right power, so what cancels between the
+  // sides still counts. A mono band reads its mid alone.
+  const bandPow = BANDS.map((_, i) => t[BAND_MID + i] + t[BAND_SIDE + i]);
   const side = sideBands(t, n);
   const totalBand = bandPow.reduce((a, b) => a + b, 0);
   const abs = {};
@@ -688,9 +694,9 @@ function sideBands(t, n) {
   const bandCorr = {};
 
   BANDS.forEach(([name], i) => {
-    const m = t[8 + i];
-    const s = t[24 + i];
-    const x = t[31 + i];
+    const m = t[BAND_MID + i];
+    const s = t[BAND_SIDE + i];
+    const x = t[BAND_CROSS + i];
     const l = m + s + 2 * x;
     const r = m + s - 2 * x;
 

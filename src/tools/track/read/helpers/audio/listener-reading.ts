@@ -38,7 +38,7 @@ export interface AudioMetrics {
   lowCorr: number;
   /** Side vs mid in dB per band; null for a mono band */
   width: Record<"lo" | "mid" | "hi", SideMid>;
-  /** dBFS per band */
+  /** dBFS per band, the mean of left and right power; mid only from older listeners */
   absBands: Record<ListenerBand, number>;
   /** dB per band, relative to all bands together */
   bands: Record<ListenerBand, number>;

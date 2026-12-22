@@ -109,6 +109,83 @@ describe("readOneTrack include audio with audioReference", () => {
     );
   });
 
+  // Left and right cancel, at the default level in both.
+  const flipped = {
+    bandsL: BANDS,
+    bandsR: BANDS,
+    bandCorr: Object.fromEntries(
+      Object.keys(BANDS).map((band) => [band, -1]),
+    ) as Record<ListenerBand, number>,
+  };
+  const mono = {
+    ...flipped,
+    bandCorr: Object.fromEntries(
+      Object.keys(BANDS).map((band) => [band, 1]),
+    ) as Record<ListenerBand, number>,
+  };
+
+  it.each([
+    ["by both sides, so one that cancels counts", mono, "Bass 50%, Keys 50%"],
+    // Its listener predates per-side bands, so only mid can be compared.
+    ["by mid when a listener is older", {}, "Keys 100%, Bass 0%"],
+  ])("weighs the tracks behind a band %s", (_label, keys, expected) => {
+    setupLmidMix([
+      {
+        path: String(livePath.track(0)),
+        id: "bass",
+        name: "Bass",
+        listener: listenerOf(flipped),
+      },
+      {
+        path: String(livePath.track(1)),
+        id: "keys",
+        name: "Keys",
+        listener: listenerOf(keys),
+      },
+    ]);
+
+    expect(compare()[1]).toContain(
+      `Biggest contributors in the mix: ${expected}.`,
+    );
+  });
+
+  it.each([0, 0.5])(
+    "gives each track 0 percent when split pans, both at %d, cancel them all",
+    (pan) => {
+      setupLmidMix(
+        ["Bass", "Keys"].map((name, i) => ({
+          path: String(livePath.track(i)),
+          id: name,
+          name,
+          split: [pan, pan],
+          listener: listenerOf(flipped),
+        })),
+      );
+
+      expect(compare()[1]).toContain(
+        "Biggest contributors in the mix: Bass 0%, Keys 0%.",
+      );
+    },
+  );
+
+  // Cancelled by the group's pan rather than the track's, rounding leaves a
+  // power just under 0.
+  it("gives 0% when a group's split pan cancels its only track", () => {
+    setupLmidMix([
+      { path: String(livePath.track(0)), id: "bus", split: [0, 0] },
+      {
+        path: String(livePath.track(1)),
+        id: "bass",
+        name: "Bass",
+        groupId: "bus",
+        split: [-0.3, 0.3],
+        listener: listenerOf(flipped),
+      },
+    ]);
+
+    expect(compare()[1]).toContain("Biggest contributors in the mix: Bass 0%.");
+  });
+
   it("counts a measured group once, not again for its tracks", () => {
     setupLmidMix([
       {

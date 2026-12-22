@@ -91,3 +91,7 @@ Part of [Skip entries, tool by tool](README.md).
   valid one: it is older, it sent the wrong shape, or (`spread`) under two
   windows are over the gate. Absent never means quiet. Neither is part of the
   `audioCompare` differences.
+- **read-track's `audio` band levels are the mean of left and right power**, so
+  a band whose sides cancel (`all-side`) reads its real level, not the floor.
+  Tilt, the reference compare and its contributor shares follow the same rule.
+  An older listener sends mid only, and its levels are shown as sent.

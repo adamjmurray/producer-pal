@@ -66,6 +66,59 @@ describe("listener.js", () => {
     );
   });
 
+  describe("band levels", () => {
+    // Sloped, so tilt has something to read.
+    const LEVELS = [7, 6, 5, 4, 3, 2, 1].map((x) => x * 48);
+    const NONE = LEVELS.map(() => 0);
+
+    function bandsOf(mid: number[], side: number[]): Record<string, unknown> {
+      const rig = loadListener();
+      const sums = oneSecond(0.01, 0.5);
+
+      sums.splice(8, 7, ...mid);
+      sums.splice(24, 7, ...side);
+      rig.playing(true);
+      rig.setSums(sums);
+      rig.at(4);
+
+      const { absBands, bands, tilt } = read(rig);
+
+      return { absBands, bands, tilt };
+    }
+
+    it("reads a mono source at its mid level", () => {
+      expect(bandsOf(LEVELS, NONE).absBands).toStrictEqual({
+        sub: -21.5,
+        bass: -22.2,
+        lmid: -23,
+        mid: -24,
+        pres: -25.2,
+        bril: -27,
+        air: -30,
+      });
+    });
+
+    it("reads a source with one side's polarity flipped as loud as unflipped", () => {
+      const flipped = bandsOf(NONE, LEVELS);
+
+      expect(flipped).toStrictEqual(bandsOf(LEVELS, NONE));
+      expect(flipped.tilt).not.toBe(0);
+    });
+
+    it("adds the side of a wide source, in tilt and relative levels too", () => {
+      // Air is as loud in the side as in the mid, the rest is mono.
+      const wide = bandsOf(LEVELS, NONE.with(6, 48));
+      const mono = bandsOf(LEVELS, NONE);
+
+      expect(wide.absBands).toStrictEqual({
+        ...(mono.absBands as Record<string, number>),
+        air: -27,
+      });
+      expect((wide.bands as Record<string, number>).air).toBe(-11.6);
+      expect(wide.tilt as number).toBeGreaterThan(mono.tilt as number);
+    });
+  });
+
   it("calls a band with nothing in it silent, not mono", () => {
     const rig = loadListener();
     const sums = oneSecond(0.01, 0.5);

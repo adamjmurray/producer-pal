@@ -349,6 +349,56 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     expect(shares).not.toContain("Solo Silenced");
   });
 
+  it("reads a track whose sides cancel as loud per band as the same track unflipped", async () => {
+    const plain = await createBareAudioTrack();
+    const flipped = await createBareAudioTrack();
+
+    // A mono file, so flipping one side leaves nothing in the middle.
+    await addLoop(plain);
+    await addLoop(flipped);
+    await call("ppal-update-device", {
+      path: await createTestDeviceAt(ctx.client!, "Utility", flipped),
+      params: [{ name: "Right Inv", value: "On" }],
+    });
+
+    for (const path of [plain, flipped]) {
+      await createTestDeviceAt(ctx.client!, LISTENER, path);
+    }
+
+    await expect
+      .poll(async () => await readAudio(flipped), { timeout: 10_000 })
+      .toMatch(/^Listener has measured nothing yet/m);
+    await call("ppal-playback", {
+      action: "play-arrangement",
+      startTime: "1|1",
+      loop: false,
+    });
+    await sleep(PLAY_MS);
+    await call("ppal-playback", { action: "stop" });
+
+    const plainRead = await readAudio(plain, { audioRange: "1-2" });
+    const flippedRead = await readAudio(flipped, { audioRange: "1-2" });
+
+    expect(plainRead).toContain("| corr 1 ");
+    expect(plainRead).toContain("S/M lo mono mid mono hi mono");
+    expect(flippedRead).toContain("| corr -1 ");
+    expect(flippedRead).toContain("S/M lo all-side mid all-side hi all-side");
+
+    // The two snap at slightly different times, so allow a dB either way.
+    const levels = (text: string): number[] =>
+      [
+        ...(/\| dBFS ([^|]+) \| tilt/.exec(text)?.[1] ?? "").matchAll(/-?\d+/g),
+      ].map((match) => Number(match[0]));
+    const expected = levels(plainRead);
+
+    expect(expected).toHaveLength(7);
+    expect(levels(flippedRead)).toHaveLength(7);
+
+    for (const [i, level] of levels(flippedRead).entries()) {
+      expect(Math.abs(level - expected[i]!)).toBeLessThanOrEqual(1);
+    }
+  });
+
   it("measures two Session clips and compares them", async () => {
     const track = `t${AUDIO_TRACK}`;
 

@@ -10,8 +10,13 @@ import {
   LISTENER_BANDS,
   type ListenerBand,
 } from "./listener-reading.ts";
-import { type SidePower } from "./live-pan-law.ts";
-import { type Contributor, contributors } from "./track-audio-contributors.ts";
+import {
+  allPerSide,
+  type Contributor,
+  contributors,
+  rankContributors,
+  rankSideContributors,
+} from "./track-audio-contributors.ts";
 import { leftMinusRight } from "./track-audio-sides.ts";
 
 /** How many tracks to name per band, and the smallest share worth naming. */
@@ -76,19 +81,18 @@ function shareText(
   band: ListenerBand,
   side: "l" | "r" | undefined,
 ): string {
-  const perSide = parts.every((p) => p.sides != null);
-  const all = ranked(parts, (p) => total(p, band, perSide));
+  const all = rankContributors(parts, band);
   const top = all
     .filter(([, share], i) => i === 0 || share >= MIN_SHARE)
     .slice(0, TOP)
     .map(([name, share]) => `${name} ${percent(share)}`)
     .join(", ");
 
-  if (side == null || !perSide) {
+  if (side == null || !allPerSide(parts)) {
     return top;
   }
 
-  const [name, share] = ranked(parts, (p) => sidesOf(p)[band][side])[0] as [
+  const [name, share] = rankSideContributors(parts, band, side)[0] as [
     string,
     number,
   ];
@@ -98,43 +102,6 @@ function shareText(
   return name === topName && share - topShare < MIN_SHARE
     ? top
     : `${top}; ${side.toUpperCase()} ${name} ${percent(share)}`;
-}
-
-// Each part's share of the band, biggest first.
-function ranked(
-  parts: Contributor[],
-  power: (part: Contributor) => number,
-): [string, number][] {
-  const powers = parts.map((p) => [p.name, power(p)] as [string, number]);
-  const sum = powers.reduce((acc, [, p]) => acc + p, 0);
-
-  return powers
-    .map(
-      ([name, p]) =>
-        [name, p / Math.max(sum, Number.MIN_VALUE)] as [string, number],
-    )
-    .toSorted((x, y) => y[1] - x[1]);
-}
-
-// Both sides' power, or mid's when any listener predates per-side bands, so
-// every part is weighed the same way.
-function total(
-  part: Contributor,
-  band: ListenerBand,
-  perSide: boolean,
-): number {
-  if (!perSide) {
-    return 10 ** (part.bands[band] / 10);
-  }
-
-  const { l, r } = sidesOf(part)[band];
-
-  return l + r;
-}
-
-// Only called once every part is known to have sides.
-function sidesOf(part: Contributor): Record<ListenerBand, SidePower> {
-  return part.sides as Record<ListenerBand, SidePower>;
 }
 
 function percent(share: number): string {

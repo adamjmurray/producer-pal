@@ -60,6 +60,11 @@ committed.
   returns dB figures. Op `listener_info` is the light ask: it answers
   `{listener: true, keepLast}` and nothing else, and every other op is ignored.
 
+A band's level is its mid power plus its side power, which is the mean of its
+left and right power. So a mono band reads its mid alone, and one whose left and
+right cancel still reads its real level. Relative levels, tilt and the reference
+compare use the same figures.
+
 Bands far below the loudest read high: a band picks up its neighbours' audio
 near its edges, so a band 20-50 dB down on a steep slope reads 5-15 dB high. A
 read shows a band 25+ dB below the loudest as a ceiling (`≤-52`). Steeper
@@ -348,18 +353,15 @@ The main track's own pan comes after its listener, so it isn't applied.
 
 Known gaps:
 
-- **Band levels are mid only**, so they miss what cancels between left and
-  right: a track with one side's polarity flipped reads -200 dBFS in every band
-  (a model took that as "no bass"), and wide material reads low. Tilt and the
-  reference compare use the same levels. Only the `all-side` label covers it.
-  The fix is to add each band's side power at read time; not done.
 - **Sends** aren't counted, by choice: a send's audio gets its share at the
   return's listener, not at the track that feeds it. A return with no listener
   is named as not counted.
 - **Tracks add as power**, by choice: two tracks playing the same part in phase
   add more than their shares say.
-- A listener from before per-side bands gives only mid levels: when one does,
-  every share is by mid after faders, with no pan and no side.
+- **Older listeners** in a Set keep their own script and send mid-only band
+  levels, which miss what cancels between left and right, until replaced. One
+  from before per-side bands sends no sides either, and then every share is by
+  mid after faders, with no pan and no side.
 - **CPU**: about 2% of a core per listener while playing before the per-side
   bands, which add half again to the filter work; ~0 when stopped.
 

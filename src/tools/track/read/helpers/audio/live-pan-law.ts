@@ -56,9 +56,10 @@ export function throughMixer(
   const { a, b, c, d } = pan;
   const g = 10 ** (gainDb / 10);
 
+  // Sides that cancel can round to just under 0, and no power is negative.
   return {
-    l: g * (a * a * p.l + b * b * p.r + 2 * a * b * p.lr),
-    r: g * (c * c * p.l + d * d * p.r + 2 * c * d * p.lr),
+    l: g * Math.max(0, a * a * p.l + b * b * p.r + 2 * a * b * p.lr),
+    r: g * Math.max(0, c * c * p.l + d * d * p.r + 2 * c * d * p.lr),
     lr: g * (a * c * p.l + b * d * p.r + (a * d + b * c) * p.lr),
   };
 }

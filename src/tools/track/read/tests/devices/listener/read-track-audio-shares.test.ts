@@ -135,6 +135,23 @@ describe("readOneTrack include audio, left vs right and band shares", () => {
     );
   });
 
+  it("gives 0% when split pans at the same spot cancel every track", () => {
+    setupListenerTracks([
+      { path: MAIN, id: "main", listener: listenerOf(sided(0)) },
+      {
+        path: T0,
+        id: "bass",
+        name: "Bass",
+        split: [0, 0],
+        listener: listenerOf(sided(0, -1)),
+      },
+    ]);
+
+    expect(audioOf("mt").split("\n")[1]).toBe(
+      `Tracks behind each band (after fader and pan): ${eachBand("Bass 0%")}.`,
+    );
+  });
+
   it("names the right side's track when the mix leans right", () => {
     setupListenerTracks([
       {
