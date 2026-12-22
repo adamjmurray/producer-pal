@@ -111,18 +111,26 @@ them behind, and arrangement clips had nothing stable to key on.
 - **Placement.** The adapter must sit before the instrument, and the instrument
   must be MPE-capable.
 
-## Editing notes may drop a clip's own MPE
+## Editing notes drops a clip's own MPE
 
-Not probed by us. Ableton staff said of Live 11's notes API that it can't read,
-create or change a note's MPE curves, but keeps them when notes are modified by
-id (`apply_note_modifications`). Producer Pal rewrites notes with
-`remove_notes_extended` and `add_new_notes` instead, so a note edit or transform
-on a clip with MPE of its own probably wipes it. The only known way to edit
-stored clip MPE is the clip's XML in the saved `.als`.
+Probed on Live 12.4.17 with a Core Library Set whose clips hold per-note slide
+(`Lessons/Sets/Drums Lesson.als`, 16 `PerNoteEvent`s), by saving the Set after
+each edit and counting the events in its XML:
+
+- A `ppal-update-clip` transform (`velocity = 90`) and a note merge (one note
+  added) each wiped every event in the clip. Both rewrite notes with
+  `remove_notes_extended` and `add_new_notes` (`clip-notes.ts`), so every note
+  gets a new id and Live drops the curves keyed to the old ones.
+- `apply_note_modifications` kept all of them, through a velocity, pitch and
+  start-time change. So an edit that keeps the same notes could keep their MPE
+  by modifying by id. Not built.
+
+Nothing in the result says MPE was lost: the Live API can't see it. The only
+known way to edit stored clip MPE is the clip's XML in the saved `.als`. Users
+are told in `docs/features/limitations.md`.
 
 ## Not tested
 
-- Whether a note edit drops a clip's own MPE (above).
 - Recording the adapter's output onto another track, to turn it into real clip
   MPE.
 - Pressure and slide by ear.
