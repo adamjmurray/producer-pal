@@ -113,8 +113,7 @@ wins.
   translation is off by one, so a line-1 directive computes a negative offset
   and `require-description` dies with a `RangeError`. The run fails loudly, but
   the stack trace replaces every other JS-plugin finding in that file. The SPDX
-  header keeps line 1 occupied everywhere except `examples/**` and
-  `docs/.vitepress/**`.
+  header keeps line 1 occupied everywhere except `examples/**`.
 - Bridged rules get no type information, so a rule that needs types
   under-reports silently rather than erroring.
 
