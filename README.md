@@ -68,6 +68,10 @@ Needs [Ableton Live 12.3+](https://www.ableton.com/live/) with
 is recommended: a few features don't work on 12.3. The commands need
 [Node.js 20+](https://nodejs.org/en/download).
 
+Producer Pal is free, but your AI provider may charge you, even for mistakes and
+results you don't use. Results vary by model and task and aren't guaranteed. See
+[AI Costs and Results](https://producer-pal.org/support#ai-costs-and-results).
+
 **→ [Installation guide](https://producer-pal.org/installation)** for ChatGPT,
 Antigravity, Mistral Vibe and every other option
 

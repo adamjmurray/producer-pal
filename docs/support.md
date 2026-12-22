@@ -29,6 +29,20 @@ interested in and how to work with the project's code-quality checks. To help
 others discover the project, star
 [the GitHub repository](https://github.com/adamjmurray/producer-pal).
 
+## AI Costs and Results {#ai-costs-and-results}
+
+Producer Pal is free, but your AI provider may charge you, even for mistakes and
+results you don't use. You're responsible for charges on your account. Results
+vary by model and task and aren't guaranteed.
+
+- **API keys and AI routers** charge for what you use. Many let you set a
+  spending limit.
+- **Subscriptions** have usage limits, and Producer Pal counts toward them. Some
+  plans can charge extra once you pass them.
+- **Local models** are free to run.
+
+To spend less, see [Optimizing Cost & Context](/guide/optimizing).
+
 ## Data Privacy
 
 When using online AI services, your musical data (MIDI notes, track names,
