@@ -65,6 +65,16 @@ Live 12.4.16, with the generated device in front of an MPE instrument:
   with 128 distinct values, on E3's channel only.
 - `G3 Slide: 1|1 0.5` sent CC 74 at 64 on G3's channel, before its note-on.
 
+Live 12.4.17:
+
+- Curves and a changed Bend Range survive saving and reopening the Set, and the
+  bend sounds the same. The device keeps no state but its parameter values.
+- A copy of the device alone keeps Bend Range and gets no curves. The clip's
+  curves stay on the original, and with both in the chain the bend sounds the
+  same.
+- Copying the clip or the track, and undo, are covered by
+  `e2e/mcp/clip/remote-script/ppal-mpe-adapter.test.ts`.
+
 Earlier, with a throwaway device of 384 hidden `live.numbox` parameters and the
 same reading model:
 
@@ -119,7 +129,4 @@ stored clip MPE is the clip's XML in the saved `.als`.
 - A clip with MPE of its own playing through the adapter.
 - Which parameters Live lists first for a device this size (where Bend Range
   lands in the device's parameter order).
-- Saving and reopening the Set, and duplicating the device alone. (Copying its
-  track, copying a clip on the track, and undo are covered by
-  `e2e/mcp/clip/remote-script/ppal-mpe-adapter.test.ts`.)
 - More held notes than MPE channels (15), and the adapter inside a rack.
