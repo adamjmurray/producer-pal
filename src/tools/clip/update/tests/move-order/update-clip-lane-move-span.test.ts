@@ -41,10 +41,12 @@ const LOOPING_CLIP = {
  * Register a looping source clip and a destination track with one take lane.
  * @param sourcePath - Where the source sits
  * @param extraProps - What makes it MIDI or audio
+ * @param laneClips - Clips already on the destination lane, in beats
  */
 function registerWorld(
   sourcePath: PathLike,
   extraProps: Record<string, unknown>,
+  laneClips: Array<{ start: number; end: number }> = [],
 ): void {
   mockNonExistentObjects();
   registerMockObject("live-set", {
@@ -69,6 +71,7 @@ function registerWorld(
     // An audio create takes its length from the sample, not the caller.
     clipLength: 4,
     hasMidiInput: extraProps.is_midi_clip === 1 ? 1 : 0,
+    initialLaneClips: [laneClips],
   });
 }
 
@@ -99,21 +102,37 @@ describe("moving a looping arrangement clip through a re-create", () => {
     ).toHaveBeenCalledWith("create_midi_clip", 16, 16);
   });
 
-  it("says on a looping audio clip's entry when Live stopped it short", async () => {
-    registerWorld(livePath.track(0).arrangementClip(0), {
-      is_midi_clip: 0,
-      is_audio_clip: 1,
-      file_path: "/samples/loop.wav",
-    });
+  /**
+   * Move a looping audio clip to the first lane of the destination track.
+   * @param laneClips - Clips already on that lane
+   * @returns What the clip's entry says about the move
+   */
+  async function moveAudioToLane(
+    laneClips?: Array<{ start: number; end: number }>,
+  ): Promise<string | undefined> {
+    registerWorld(
+      livePath.track(0).arrangementClip(0),
+      { is_midi_clip: 0, is_audio_clip: 1, file_path: "/samples/loop.wav" },
+      laneClips,
+    );
 
     const result = (await updateClip({
       id: SOURCE_ID,
       toPath: `t${DEST_TRACK}/l0[5|1]`,
     })) as { detail?: string };
 
-    expect(result.detail).toBe(
-      `re-created on t${DEST_TRACK}/l0 ` +
-        "(length is 1bar, not 4bar: Live shortened the new clip)",
-    );
+    return result.detail;
+  }
+
+  const SHORTENED =
+    `re-created on t${DEST_TRACK}/l0 ` +
+    "(length is 1bar, not 4bar: Live shortened the new clip)";
+
+  it("says on a looping audio clip's entry when Live stopped it short", async () => {
+    expect(await moveAudioToLane()).toBe(SHORTENED);
+  });
+
+  it("names Live, not a neighbor that is nowhere near, when it stops an audio clip short", async () => {
+    expect(await moveAudioToLane([{ start: 100, end: 104 }])).toBe(SHORTENED);
   });
 });

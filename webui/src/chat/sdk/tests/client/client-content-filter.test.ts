@@ -36,6 +36,7 @@ const ERROR_ENTRY = {
   role: "assistant",
   content: expect.stringMatching(NOTICE) as unknown,
   isError: true,
+  createdAt: expect.any(Number) as unknown,
 };
 
 describe("content-filter finish", () => {

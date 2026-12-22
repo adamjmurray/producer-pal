@@ -179,7 +179,7 @@ describe("createDevice params", () => {
             name: "Threshold",
             value: -60,
             detail: expect.stringContaining(
-              "so -100 was set to the nearest valid value",
+              "so -100 dB was set to the nearest valid value",
             ),
           },
         ],

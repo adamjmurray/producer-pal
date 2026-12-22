@@ -487,10 +487,18 @@ export interface WrittenPseudoParam {
    * it landed. Only params a device takes whole or ignores carry this — see
    * `PseudoParam.writeFailed`.
    */
-  writeFailed?: (readBack: unknown) => string | undefined;
+  writeFailed?: (readBack: unknown) => string | ClearedWrite | undefined;
   /** What the call made to hold the write (an empty Simpler on a pad), said
    * on the entry if the write turns out not to have landed. */
   made?: string;
+}
+
+/**
+ * A pseudo-param write that emptied the param instead of setting it. Reported
+ * as landed, with a null value, since the device is no longer as it was.
+ */
+export interface ClearedWrite {
+  detail: string;
 }
 
 /** One param the call named: what a write landed on, or why nothing did. */
@@ -581,6 +589,8 @@ export interface LandedParam {
 export interface PseudoParamValueResult {
   name: string;
   value: unknown;
+  /** Why the value isn't the one asked for */
+  detail?: string;
 }
 
 /** One entry of the `params` a create-device or update-device result reports. */

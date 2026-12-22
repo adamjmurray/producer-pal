@@ -46,7 +46,7 @@ import {
   runTurn,
   spawnToolExecute,
   streamTextMock,
-} from "#webui/chat/sdk/tests/client/subagent-test-helpers";
+} from "#webui/chat/sdk/tests/subagent/subagent-test-helpers";
 import { type ChatClientConfig } from "#webui/chat/sdk/types";
 import { SPAWN_SUBAGENT_TOOL_NAME } from "#webui/lib/utils/enabled-tools";
 

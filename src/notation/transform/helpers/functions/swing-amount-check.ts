@@ -9,6 +9,7 @@ import {
   isConstantExpression,
 } from "../note-ops/numeric-op-arg.ts";
 import { MeterDependentArgError } from "../note-ops/transform-arg-errors.ts";
+import { functionCalls } from "./function-calls.ts";
 import { DEFAULT_SWING_GRID, swingAmountError } from "./swing-amount.ts";
 
 /**
@@ -31,21 +32,10 @@ export function checkSwingAmounts(
   denominator: number,
   isAudio: boolean,
 ): void {
-  if (typeof node !== "object") {
-    return;
-  }
-
-  if (node.type === "function") {
-    if (node.name === "swing") {
-      checkSwingCall(node.args, numerator, denominator, isAudio);
+  for (const call of functionCalls(node)) {
+    if (call.name === "swing") {
+      checkSwingCall(call.args, numerator, denominator, isAudio);
     }
-
-    for (const arg of node.args) {
-      checkSwingAmounts(arg, numerator, denominator, isAudio);
-    }
-  } else if ("left" in node) {
-    checkSwingAmounts(node.left, numerator, denominator, isAudio);
-    checkSwingAmounts(node.right, numerator, denominator, isAudio);
   }
 }
 

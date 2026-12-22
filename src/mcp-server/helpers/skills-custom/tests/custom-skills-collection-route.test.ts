@@ -3,12 +3,11 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { registerCustomSkillsCollectionRoutes } from "#src/mcp-server/routes/custom-skills-collection-route.ts";
 import {
-  type MarkdownRouteServer,
   putJson,
-  startMarkdownRouteServer,
+  useMarkdownRouteServer,
   useTempConfigDir,
 } from "#src/mcp-server/tests/config-dir-test-helpers.ts";
 
@@ -18,16 +17,10 @@ import {
 // no-type-validation buildInput.
 useTempConfigDir();
 
-let server: MarkdownRouteServer;
 let base = "";
 
-beforeAll(async () => {
-  server = await startMarkdownRouteServer(registerCustomSkillsCollectionRoutes);
-  base = `${server.baseUrl}/custom-skills`;
-});
-
-afterAll(async () => {
-  await server.close();
+useMarkdownRouteServer(registerCustomSkillsCollectionRoutes, (baseUrl) => {
+  base = `${baseUrl}/custom-skills`;
 });
 
 interface SkillEntry {

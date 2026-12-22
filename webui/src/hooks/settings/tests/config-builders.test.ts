@@ -60,6 +60,14 @@ describe("config-builders", () => {
       expect(mapThinkingToRealtimeEffort("Max")).toBe("high");
     });
 
+    it.each([
+      ["Minimal", "minimal"],
+      ["Medium", "medium"],
+      ["Extra high", "high"],
+    ])("fits %s to %s", (level, effort) => {
+      expect(mapThinkingToRealtimeEffort(level)).toBe(effort);
+    });
+
     it("returns undefined for Default so the API picks its own tier", () => {
       expect(mapThinkingToRealtimeEffort("Default")).toBeUndefined();
     });

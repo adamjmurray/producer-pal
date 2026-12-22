@@ -38,7 +38,10 @@ import {
 } from "../../tests/config-dir-test-helpers.ts";
 import { registerDeviceInstallRoutes } from "../device-install-route.ts";
 import { findUserLibraryPath } from "../../live-library/query/user-library-path.ts";
-import { expectBlankUserLibraryRejected } from "./user-library-route-test-helpers.ts";
+import {
+  expectBadUserLibraryRejected,
+  expectBlankUserLibraryRejected,
+} from "./user-library-route-test-helpers.ts";
 
 // The real lookup reads Live's browser database off the developer's machine.
 vi.mock(import("../../live-library/query/user-library-path.ts"), () => ({
@@ -168,6 +171,16 @@ describe("device-install routes", () => {
             path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[1]),
             state: "missing",
           },
+          {
+            name: "PPal MPE Adapter",
+            path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[2]),
+            state: "missing",
+          },
+          {
+            name: "PPal Listener",
+            path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[3]),
+            state: "missing",
+          },
         ],
       });
     });
@@ -193,6 +206,16 @@ describe("device-install routes", () => {
           name: "PPal Plug-in Instrument",
           path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[1]),
           state: "differs",
+        },
+        {
+          name: "PPal MPE Adapter",
+          path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[2]),
+          state: "current",
+        },
+        {
+          name: "PPal Listener",
+          path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[3]),
+          state: "current",
         },
       ]);
     });
@@ -237,10 +260,9 @@ describe("device-install routes", () => {
           path: installed,
           detail: expect.stringMatching(/^Installed the device\. /) as string,
           changed: true,
-          pluginHost: [
+          pluginHost: PLUGIN_HOST_WRAPPERS.map(() =>
             expect.objectContaining({ status: "installed" }),
-            expect.objectContaining({ status: "installed" }),
-          ],
+          ),
         }),
       );
       expect(readFileSync(installed).equals(bytes)).toBe(true);
@@ -259,7 +281,7 @@ describe("device-install routes", () => {
       const body = (await res.json()) as { detail: string };
 
       expect(body.detail).toBe(
-        "Installed the device. Plug-in wrapper devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed.",
+        "Installed the device. Companion devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed; PPal MPE Adapter installed; PPal Listener installed.",
       );
     });
 
@@ -292,6 +314,8 @@ describe("device-install routes", () => {
       expect(body.detail).toContain("PPal Plug-in Effect failed");
       expect(body.pluginHost.map((part) => part.ok)).toStrictEqual([
         false,
+        undefined,
+        undefined,
         undefined,
       ]);
       expect(existsSync(scratch().installed)).toBe(true);
@@ -341,13 +365,7 @@ describe("device-install routes", () => {
 
       runFromDownloads(frozenDevice(VERSION));
 
-      const missing = await postInstall({ userLibrary: join(library, "nope") });
-      const relative = await postInstall({ userLibrary: "User Library" });
-
-      expect(missing.status).toBe(400);
-      expect(await errorOf(missing)).toMatch(/^Not a folder/);
-      expect(relative.status).toBe(400);
-      expect(await errorOf(relative)).toMatch(/^Not an absolute path/);
+      await expectBadUserLibraryRejected(postInstall, library);
     });
 
     it("rejects a foreign browser origin", async () => {
@@ -463,11 +481,10 @@ describe("device-install routes", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toStrictEqual({
         detail:
-          "Plug-in wrapper devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed.",
-        pluginHost: [
+          "Companion devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed; PPal MPE Adapter installed; PPal Listener installed.",
+        pluginHost: PLUGIN_HOST_WRAPPERS.map(() =>
           expect.objectContaining({ status: "installed" }),
-          expect.objectContaining({ status: "installed" }),
-        ],
+        ),
       });
       expect(existsSync(installed)).toBe(false);
 
@@ -485,7 +502,7 @@ describe("device-install routes", () => {
       const body = (await res.json()) as { detail: string };
 
       expect(body.detail).toBe(
-        "Plug-in wrapper devices: PPal Plug-in Effect already installed; PPal Plug-in Instrument already installed.",
+        "Companion devices: PPal Plug-in Effect already installed; PPal Plug-in Instrument already installed; PPal MPE Adapter already installed; PPal Listener already installed.",
       );
     });
 
@@ -506,6 +523,8 @@ describe("device-install routes", () => {
       expect(body.pluginHost.map((part) => part.ok)).toStrictEqual([
         false,
         undefined,
+        undefined,
+        undefined,
       ]);
       expect(body.detail).toContain("PPal Plug-in Effect failed");
       expect(body.detail).toContain("click Install");
@@ -521,7 +540,7 @@ describe("device-install routes", () => {
       const res = await postWrappers({ userLibrary: scratch().library });
 
       expect(await res.json()).toStrictEqual({
-        detail: "This build has no plug-in wrapper devices to install.",
+        detail: "This build has no companion devices to install.",
         pluginHost: [],
       });
     });
@@ -531,15 +550,7 @@ describe("device-install routes", () => {
 
       await expectBlankUserLibraryRejected(postWrappers);
 
-      const missing = await postWrappers({
-        userLibrary: join(library, "nope"),
-      });
-      const relative = await postWrappers({ userLibrary: "User Library" });
-
-      expect(missing.status).toBe(400);
-      expect(await errorOf(missing)).toMatch(/^Not a folder/);
-      expect(relative.status).toBe(400);
-      expect(await errorOf(relative)).toMatch(/^Not an absolute path/);
+      await expectBadUserLibraryRejected(postWrappers, library);
       expect(existsSync(pluginHostPath(library, PLUGIN_HOST_WRAPPERS[0]))).toBe(
         false,
       );

@@ -3,13 +3,12 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { registerSystemPromptRoutes } from "#src/mcp-server/routes/config/system-prompt-route.ts";
 import { VERSION } from "#src/shared/config.ts";
 import {
-  type MarkdownRouteServer,
   putJson,
-  startMarkdownRouteServer,
+  useMarkdownRouteServer,
   useTempConfigDir,
 } from "../config-dir-test-helpers.ts";
 
@@ -22,16 +21,10 @@ import {
 // rather than the inert-under-Vitest path (env unset).
 useTempConfigDir();
 
-let server: MarkdownRouteServer;
 let url = "";
 
-beforeAll(async () => {
-  server = await startMarkdownRouteServer(registerSystemPromptRoutes);
-  url = `${server.baseUrl}/system-prompt`;
-});
-
-afterAll(async () => {
-  await server.close();
+useMarkdownRouteServer(registerSystemPromptRoutes, (baseUrl) => {
+  url = `${baseUrl}/system-prompt`;
 });
 
 describe("system-prompt route", () => {

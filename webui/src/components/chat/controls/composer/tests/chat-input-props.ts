@@ -18,5 +18,6 @@ export function chatInputProps() {
     onStop: vi.fn(),
     thinking: "Default",
     onThinkingChange: vi.fn(),
+    thinkingLevels: ["off", "low", "medium", "high"] as const,
   };
 }

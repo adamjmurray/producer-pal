@@ -77,13 +77,23 @@ export function withNextStep(
  */
 function nextStepBlock(config: NextStepConfig): string {
   const empty = emptyLayers(config);
-  const nextStep = isNewUser(config) ? ONBOARDING_NEXT_STEP : BASE_NEXT_STEP;
+  const nextStep = nextStepLine(config);
 
   if (empty.length === 0) {
     return nextStep;
   }
 
   return `Currently empty: ${empty.join(", ")}.\n\n${nextStep}`;
+}
+
+/**
+ * What to do now.
+ *
+ * @param config - Current device settings
+ * @returns The instruction line
+ */
+function nextStepLine(config: NextStepConfig): string {
+  return isNewUser(config) ? ONBOARDING_NEXT_STEP : BASE_NEXT_STEP;
 }
 
 /**

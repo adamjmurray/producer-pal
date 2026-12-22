@@ -15,7 +15,10 @@
 // (renderIndexSections), and any type-specific create-time validation +
 // frontmatter (buildStored).
 
+import { errorMessage } from "#src/shared/error-message.ts";
+import { nodeWarn } from "../../node-for-max-logger.ts";
 import {
+  ConfigDeleteError,
   deleteConfigMarkdown,
   listConfigMarkdownFiles,
   readConfigMarkdown,
@@ -313,7 +316,13 @@ export function makeMarkdownCollectionStore<
     const file = resolveFile(slug);
     const existed = readConfigMarkdown(file).trim() !== "";
 
-    deleteConfigMarkdown(file);
+    // The file stays, so the index (which still lists it) matches the folder.
+    if (!deleteConfigMarkdown(file)) {
+      throw new ConfigDeleteError(
+        `Couldn't delete ${config.noun.toLowerCase()} "${slug}": its file is still on disk`,
+      );
+    }
+
     regenerateIndex();
 
     return existed;
@@ -460,8 +469,18 @@ function makeCollectionWriteOps<
 
     const entry = validateAndWrite(newSlug, input, existing);
 
-    if (newSlug !== oldSlug) {
-      deleteConfigMarkdown(resolveFile(oldSlug));
+    if (newSlug !== oldSlug && !deleteConfigMarkdown(resolveFile(oldSlug))) {
+      // The new file is written and the old one stays. Index both so it
+      // matches the folder; if that fails too, the error below still wins.
+      try {
+        regenerateIndex();
+      } catch (error) {
+        nodeWarn(`Couldn't rebuild the index: ${errorMessage(error)}`);
+      }
+
+      throw new ConfigDeleteError(
+        `Saved "${newSlug}" but couldn't remove "${oldSlug}", so both exist now`,
+      );
     }
 
     regenerateIndex();

@@ -22,7 +22,7 @@ import {
   parseToolResultWithWarnings,
   setupMcpTestContext,
 } from "../mcp-test-helpers";
-import { EMPTY_MIDI_TRACK, RACKS_TRACK } from "../e2e-test-set.ts";
+import { EMPTY_MIDI_TRACK, LIVE_12_3, RACKS_TRACK } from "../e2e-test-set.ts";
 import {
   type AnyResult,
   CASES,
@@ -139,19 +139,22 @@ describe("hidden params at runtime", () => {
 
   // Old action spellings are hidden enum values, not hidden params, so they have
   // no entry in CASES and aren't covered by "has a case for every hidden param".
-  it("accepts an old camelCase action spelling, without a warning", async () => {
-    const { data, warnings } = parseToolResultWithWarnings<{
-      tags?: unknown;
-    }>(
-      await ctx.client!.callTool({
-        name: "ppal-library",
-        arguments: { action: "listTags", limit: 1 },
-      }),
-    );
+  it.skipIf(LIVE_12_3)(
+    "accepts an old camelCase action spelling, without a warning",
+    async () => {
+      const { data, warnings } = parseToolResultWithWarnings<{
+        tags?: unknown;
+      }>(
+        await ctx.client!.callTool({
+          name: "ppal-library",
+          arguments: { action: "listTags", limit: 1 },
+        }),
+      );
 
-    expect(data.tags).toBeDefined();
-    expect(warnings).toStrictEqual([]);
-  });
+      expect(data.tags).toBeDefined();
+      expect(warnings).toStrictEqual([]);
+    },
+  );
 
   it("still runs the fan-out for a caller on the retired searchBatch action", async () => {
     // One search answers ungrouped, the way a plain search does.

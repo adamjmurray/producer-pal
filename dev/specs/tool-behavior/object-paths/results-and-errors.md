@@ -97,6 +97,18 @@ A **drum pad** result needs none of this. A Drum Rack nested inside a drum pad
 has no pads of its own, so a rack with pads is always reachable without a pad
 segment above it, and the pad path a result derives has only one spelling.
 
+**A pad move's entry names the pad the chains landed on**, as a pad copy's does:
+its `id` and `path`, plus `chainIds`, the chains the move brought. So each entry
+of a swap names the pad its chains are on now. If the move stops partway, the
+entry still names the destination, `chainIds` holds only the chains that got
+there, and `detail` says why it stopped. If a later target moves some of those
+chains on, `chainIds` keeps only the ones still on the pad (it can be empty) and
+`detail` says
+`a later target in this call moved 1 of its chains to another pad`. A pad of a
+nested rack has no `id`, so its entry is `path` and `chainIds`. Moving one layer
+(`pC1/c1` to another pad) is a chain's move: the entry is that chain, with the
+path it has on its new pad.
+
 Beware the two chain orders. `pC1/cN` counts the rack's chains filtered by
 `in_note`, **not** `pad.chains` — measured on 12.4.3 the two disagree once a pad
 is layered, so reading a layer out of `pad.chains` labels it with another

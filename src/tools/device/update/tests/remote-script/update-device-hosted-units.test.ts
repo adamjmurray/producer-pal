@@ -16,6 +16,7 @@ import {
   installWrapper,
   registerWrapperDevice,
 } from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
+import { AUTOMATION_OVERRIDDEN } from "#src/tools/shared/arrangement/tracks/automation-override.ts";
 import { livePath, updateDevice } from "../update-device-test-helpers.ts";
 
 const PATH = String(livePath.track(0).device(0));
@@ -83,6 +84,7 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     ["3 kHz", { name: "Freq", text: "3 kHz", number: 3000 }],
     ["3000 Hz", { name: "Freq", text: "3000 Hz", number: 3000 }],
     ["0.8 s", { name: "Freq", text: "0.8 s", number: 800 }],
+    ["0.8 sec", { name: "Freq", text: "0.8 sec", number: 800 }],
     ["800 ms", { name: "Freq", text: "800 ms", number: 800 }],
     ["-6 dB", { name: "Freq", text: "-6 dB", number: -6 }],
     ["0.8k", { name: "Freq", text: "0.8k", number: 800 }],
@@ -140,11 +142,65 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     });
   });
 
+  it.each(["-inf dB", "-inf"])(
+    "says %s landed on the lowest value when the param has no -inf",
+    async (value) => {
+      wrapperAnswers({ ...ok, display: "-144.0 dB", floor: true });
+
+      expect(await setFreq(value)).toStrictEqual({
+        ...HIT,
+        params: [
+          {
+            id: "h3",
+            name: "Freq",
+            value: "-144.0 dB",
+            detail: "no -inf on this param; set to its lowest value",
+          },
+        ],
+      });
+    },
+  );
+
+  it("reports -inf with no detail when the param shows it", async () => {
+    wrapperAnswers({ ...ok, display: "-inf dB" });
+
+    expect(await setFreq("-inf dB")).toStrictEqual({
+      ...HIT,
+      params: [{ id: "h3", name: "Freq", value: "-inf dB" }],
+    });
+  });
+
+  it("joins the range onto what else the entry says", async () => {
+    wrapperAnswers({
+      ...ok,
+      display: "1.00",
+      range: { from: "0.00", to: "1.00" },
+      overrode: true,
+    });
+
+    expect(await setFreq("5")).toStrictEqual({
+      ...HIT,
+      params: [
+        {
+          id: "h3",
+          name: "Freq",
+          value: "1.00",
+          detail: `only goes from 0.00 to 1.00, so 5 was set to the nearest valid value; ${AUTOMATION_OVERRIDDEN}`,
+        },
+      ],
+    });
+  });
+
   it.each([
     ["99999 Hz", "30000 Hz"],
     ["3 kHz", "2.50 kHz"],
     ["0.5 s", "800 ms"],
     ["-inf dB", "-60.0 dB"],
+    // A digit off in the display's own last place
+    ["13 Hz", "12.5 Hz"],
+    ["12.6 Hz", "12.55 Hz"],
+    ["13 Hz", "12 Hz"],
+    ["3000.6 Hz", "3000 Hz"],
   ])("says so when %s landed on %s", async (value, display) => {
     wrapperAnswers({ ...ok, display });
 
@@ -161,7 +217,25 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     });
   });
 
+  it("reports the display without the spaces around it", async () => {
+    wrapperAnswers({ ...ok, display: "  99999 Hz  " });
+
+    expect(await setFreq("30000 Hz")).toStrictEqual({
+      ...HIT,
+      params: [
+        {
+          id: "h3",
+          name: "Freq",
+          value: "99999 Hz",
+          detail: "value read back as shown, not as sent",
+        },
+      ],
+    });
+  });
+
   it.each([
+    ["3000.4 Hz", "3000 Hz"],
+    ["12.54 Hz", "12.5 Hz"],
     ["3000 Hz", "3.00 kHz"],
     ["2999.7 Hz", "3.00 kHz"],
     ["800 ms", "0.80 s"],

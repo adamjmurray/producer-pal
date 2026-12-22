@@ -9,7 +9,7 @@
 import { isLoopbackHost } from "#src/shared/config.ts";
 import { canonicalManageAction } from "#src/tools/core/helpers/manage-contract.ts";
 import { type McpResponse } from "#src/shared/mcp-responses.ts";
-import { alteredReplyResponse } from "../device/detect-altered-reply.ts";
+import { alteredReplyResponse } from "../device/check-reply.ts";
 import { type OfflineDeps } from "./offline-deps.ts";
 import { offlineGuidance, remoteGuidance } from "./offline-guidance.ts";
 import { offlineManage } from "./offline-manage.ts";
@@ -30,6 +30,8 @@ export interface OfflineCall {
   remoteHost?: string | null;
   /** The device's MCP URL */
   mcpUrl: string;
+  /** Whether the device's replies arrive damaged. Never throws. */
+  replyAltered: () => Promise<boolean>;
 }
 
 /**
@@ -45,7 +47,7 @@ export async function answerOfflineCall(
   call: OfflineCall,
   deps: OfflineDeps,
 ): Promise<McpResponse> {
-  if (await deps.replyAltered(call.mcpUrl)) {
+  if (await call.replyAltered()) {
     return alteredReplyResponse(call.mcpUrl, call.remoteHost);
   }
 

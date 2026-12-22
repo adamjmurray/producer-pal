@@ -14,11 +14,13 @@ import { codeExecFailure } from "#src/tools/clip/code-exec/tests/code-exec-test-
 import {
   setupSingleArrangementClip,
   setupMidiClipMock,
-  setupMockProperties,
   setupUpdateClipMocks,
   type UpdateClipMocks,
 } from "#src/tools/clip/update/helpers/update-clip-test-helpers.ts";
-import { setupResizableClip } from "#src/tools/clip/update/helpers/arrangement/resizable-clip-test-helpers.ts";
+import {
+  makeResizable,
+  setupResizableClip,
+} from "#src/tools/clip/update/helpers/arrangement/resizable-clip-test-helpers.ts";
 import { updateClip } from "#src/tools/clip/update/update-clip.ts";
 import { applyCodeToWrittenClips } from "#src/tools/clip/update/helpers/call/apply-clip-code.ts";
 import { newClipReasons } from "#src/tools/clip/update/helpers/entries/clip-reasons.ts";
@@ -90,13 +92,10 @@ describe("updateClip - code failure on a re-created clip", () => {
     beforeEach(() => {
       const { sourceClip } = setupSingleArrangementClip(0);
 
-      setupMockProperties(sourceClip, {
-        is_arrangement_clip: 1,
-        is_midi_clip: 1,
-        start_time: 0,
+      makeResizable(sourceClip, {
         end_time: 16,
-        signature_numerator: 4,
-        signature_denominator: 4,
+        loop_end: 16,
+        end_marker: 16,
         trackIndex: 0,
       });
     });

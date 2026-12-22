@@ -44,8 +44,8 @@ import {
   parseArrangementLength,
 } from "../../clip/arrangement-length.ts";
 import { type ClipDestinations } from "../../clip/clip-destinations.ts";
-import { destinationPath } from "../../clip/copy-entries.ts";
-import { planCopies } from "../../clip/copy-plan.ts";
+import { destinationPath } from "../../clip/plan/copy-entries.ts";
+import { knownCopyLength, planCopies } from "../../clip/plan/copy-plan.ts";
 import {
   arrangementPositionToBeats,
   resolveArrangementPositions,
@@ -362,20 +362,21 @@ function arrangementCovers(
 ): Cover[] | undefined {
   const { numerator, denominator } = meter;
   // A re-created copy of a session clip is its loop length; a duplicate is
-  // what copyLengthBeats says. A duplicate takes the length asked for. A
-  // re-created copy lands at its own length and is resized after: on a lane
-  // that clears nothing, but promoted to the main lane it clears ahead.
-  const toTakeLane = target.takeLane != null;
-  const recreated = toTakeLane || isTakeLaneClip(clip);
+  // what copyLengthBeats says. Either takes the length asked for. What counts
+  // here is what the copy covers when it is done (copySpanBeats, for what it
+  // clears on the way): that is what a later copy can replace or cut, and what
+  // it replaces or cuts of an earlier one.
+  const recreated = target.takeLane != null || isTakeLaneClip(clip);
   const own =
     recreated && clip.sceneIndex != null
       ? clipLengthBeats(clip)
       : copyLengthBeats(clip);
-  const asked =
+  const span =
     label.length == null
-      ? own
+      ? label.sourceStart == null
+        ? own
+        : knownCopyLength(clip, label.sourceStart)
       : parseArrangementLength(label.length, numerator, denominator);
-  const span = toTakeLane ? own : recreated ? Math.max(own, asked) : asked;
 
   if (!Number.isFinite(span) || span <= 0) {
     return undefined;

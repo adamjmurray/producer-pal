@@ -3,13 +3,12 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { registerMemoryCollectionRoutes } from "#src/mcp-server/routes/memory-collection-route.ts";
 import {
-  type MarkdownRouteServer,
   errorOf,
   putJson,
-  startMarkdownRouteServer,
+  useMarkdownRouteServer,
   useTempConfigDir,
 } from "../config-dir-test-helpers.ts";
 import { sendRaw } from "../express-app-test-helpers.ts";
@@ -18,16 +17,10 @@ import { sendRaw } from "../express-app-test-helpers.ts";
 // rather than the inert-under-Vitest path (env unset).
 useTempConfigDir();
 
-let server: MarkdownRouteServer;
 let base = "";
 
-beforeAll(async () => {
-  server = await startMarkdownRouteServer(registerMemoryCollectionRoutes);
-  base = `${server.baseUrl}/memory`;
-});
-
-afterAll(async () => {
-  await server.close();
+useMarkdownRouteServer(registerMemoryCollectionRoutes, (baseUrl) => {
+  base = `${baseUrl}/memory`;
 });
 
 interface MemoryEntry {
@@ -237,7 +230,7 @@ describe("memory-collection route", () => {
   it("still allows a same-origin write under a DNS-name Host (remote webui)", async () => {
     // Only the User Library install routes refuse a DNS-name Host.
     const payload = JSON.stringify({ description: "hook", content: "x" });
-    const { status } = await sendRaw(Number(new URL(server.baseUrl).port), {
+    const { status } = await sendRaw(Number(new URL(base).port), {
       path: "/memory/tunnel-write",
       method: "PUT",
       headers: {

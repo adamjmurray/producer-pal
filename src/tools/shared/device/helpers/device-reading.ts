@@ -11,7 +11,7 @@ import {
   trimmedParamName,
 } from "./param-reading.ts";
 import { isUnusedHiddenMacro } from "./params/hidden-macros.ts";
-import { processDrumPads } from "./drum-pads-from-chains.ts";
+import { processDrumPads } from "./pads/drum-pads-from-chains.ts";
 import { MAX_READ_PARAMS } from "./params/param-read-cap.ts";
 import { buildChainInfo } from "./chain-info.ts";
 import { buildChainPath, buildReturnChainPath } from "./path/insertion-path.ts";

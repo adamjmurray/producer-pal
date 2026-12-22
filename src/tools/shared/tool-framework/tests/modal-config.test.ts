@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  type ModalDescription,
   type ParamModeMap,
   getParamModes,
   param,
@@ -357,6 +358,24 @@ describe("resolveModalDescription", () => {
       ),
     ).toBe("json");
   });
+
+  // barbeat is the default notation, so it never names a mode key. The cast
+  // stands in for a stray key the types would refuse.
+  it.each([
+    [{ notation: "barbeat" }, "base"],
+    [{ notation: "barbeat", smallModelMode: true }, "short"],
+  ] as const)(
+    "never treats barbeat as a mode key (%j)",
+    (context, expected) => {
+      const description = {
+        default: "base",
+        smallModel: "short",
+        barbeat: "stray",
+      } as unknown as ModalDescription;
+
+      expect(resolveModalDescription(description, context)).toBe(expected);
+    },
+  );
 
   it("falls back to default when the active notation has no entry", () => {
     expect(

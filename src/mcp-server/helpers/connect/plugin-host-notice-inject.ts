@@ -30,9 +30,9 @@ export interface WrapperReaders {
 }
 
 /**
- * Wrap a callLiveApi so a successful ppal-connect response says when a plug-in
- * wrapper device in the User Library is missing or differs from this build.
- * Wrappers that are in place add no line.
+ * Wrap a callLiveApi so a successful ppal-connect response says when a
+ * companion device (plug-in host wrapper, MPE adapter) in the User Library is
+ * missing or differs from this build. Devices in place add no line.
  *
  * @param inner - The underlying callLiveApi to wrap
  * @param getStatus - Reads the remote script status (shared per connect)
@@ -110,5 +110,5 @@ export function pluginHostLine(
     ? `To install them, call ${INSTALL_WITH_TOOL}.`
     : "Tell the user to install them (Chat UI > Settings > Installation).";
 
-  return `pluginWrappers: ${each}. Plug-ins load through these devices. ${fix}`;
+  return `companionDevices: ${each}. Hosted plug-ins and per-note expression need them. ${fix}`;
 }

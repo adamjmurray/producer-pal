@@ -34,5 +34,6 @@ const BRAND_NAMES: Record<Provider, string> = {
   vercel: "Vercel",
   lmstudio: "Bionic",
   ollama: "Ollama",
+  unsloth: "Unsloth",
   custom: "Custom",
 };

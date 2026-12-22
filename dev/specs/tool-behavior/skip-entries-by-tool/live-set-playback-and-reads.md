@@ -18,19 +18,21 @@ Part of [Skip entries, tool by tool](README.md).
   refusal throws only when no tempo, time signature or scale was sent; beside
   one it keeps its `ok: false` entry. Those whole-call params are written first
   and read back as before.
-- **playback answers per clip slot named** for `play-session-clips` and
-  `stop-session-clips`, in `clip` (unwrapped for one). An id naming no session
-  clip, a slot that isn't there, and a launch Live threw on hold their slot as
-  `{id | path, ok: false, detail}`, and the later slots still fire. A slot named
-  twice fires once, by its last mention; the earlier one is
-  `{id | path, detail}`. Slots the deadline never reached are skips. A lone skip
-  throws.
-- **play-session-clips fires one slot per track**, the last one named on it: a
-  track plays one clip at a time. An earlier slot on the same track isn't fired,
-  and its entry is `{id | path, detail}` with
-  `overwritten later in this call by t0/s1`. A later slot that is skipped (an
-  empty one, say) replaces nothing. A group track's slot and the slots of the
-  tracks inside it are not weighed against each other.
+- **playback answers per clip slot named** for `play-session-clips`,
+  `play-session-clips-synced` and `stop-session-clips`, in `clip` (unwrapped for
+  one). An id naming no session clip, a slot that isn't there, and a launch Live
+  threw on hold their slot as `{id | path, ok: false, detail}`, and the later
+  slots still fire. A slot named twice fires once, by its last mention; the
+  earlier one is `{id | path, detail}`. Slots the deadline never reached are
+  skips. A lone skip throws.
+- **play-session-clips fires one slot per track** (and so does
+  `play-session-clips-synced`, which also skips an empty slot the same way; a
+  call whose targets are all skipped plans no sync, so it has no `sync` and
+  waits for nothing), the last one named on it: a track plays one clip at a
+  time. An earlier slot on the same track isn't fired, and its entry is
+  `{id | path, detail}` with `overwritten later in this call by t0/s1`. A later
+  slot that is skipped (an empty one, say) replaces nothing. A group track's
+  slot and the slots of the tracks inside it are not weighed against each other.
 - **play-session-clips skips an empty slot** as
   `{path, ok: false, detail: "no clip to play"}`, with no `id`, and never fires
   it: Live answers a fired empty slot by stopping whatever its track is playing.
@@ -46,6 +48,15 @@ Part of [Skip entries, tool by tool](README.md).
   track's slot it stops every track inside, and the `detail` names those that
   were playing or queued:
   `stopped the tracks in this group track: t10 (id 7), t11 (id 8)`.
+- **play-session-clips with `record` records an empty slot on an armed track**
+  instead of skipping it: `{path, detail: "recording 1bar, then plays it"}` (or
+  `recording until stopped`). One on a track that isn't armed is skipped
+  unfired:
+  `{path, ok: false, detail: "empty slot not recorded: its track isn't armed"}`.
+  An empty slot on a track that can't be armed stays `no clip to play`. A slot
+  with a clip plays; its own entry in a per-slot `slotRecordLength` list adds
+  `slotRecordLength ignored: the slot has a clip, which plays`. See
+  [Recording into Session slots](../clips-playback-and-sends/playback-and-sends.md#recording-into-session-slots).
 - **playback fires and stops an envelope clip** (Live 13) by path or by id like
   any session clip: its entry is `{id, path: "rt0/s0"}`. A return track's slot
   stops through its track's `stop_all_clips`, like a regular track's, since the
@@ -69,3 +80,18 @@ Part of [Skip entries, tool by tool](README.md).
   is a miss: a lone `read-clip` throws `no clip at <path>` (or the group-track
   wording, for a group track's slot), a listed one is a skip, and `read-scene`
   and `read-track` leave it out of their clip lists.
+- **read-track's `audio` reading says how the level is spread, in two fields
+  after `cr`.** `spread` is the 10th, 50th and 95th percentile of the 400 ms
+  loudness in whole LUFS, windows under -70 LUFS left out. `above` is the share
+  of samples whose peak (either channel) is over -3, -6, ... -24 dBFS, with two
+  significant digits, listing only levels at 0.01% or more; with none it reads
+  `above none`. Both always show on a reading from a listener that sends them:
+  there is no opt-in, and each range of an `audioCompare` shows its own. A field
+  is left out, and nothing else changes, only when the listener didn't send a
+  valid one: it is older, it sent the wrong shape, or (`spread`) under two
+  windows are over the gate. Absent never means quiet. Neither is part of the
+  `audioCompare` differences.
+- **read-track's `audio` band levels are the mean of left and right power**, so
+  a band whose sides cancel (`all-side`) reads its real level, not the floor.
+  Tilt, the reference compare and its contributor shares follow the same rule.
+  An older listener sends mid only, and its levels are shown as sent.

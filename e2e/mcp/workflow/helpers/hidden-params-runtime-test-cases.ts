@@ -575,6 +575,9 @@ export const CASES: Case[] = [
     param: "queries",
     args: () => ({ action: "search", queries: [{ query: "kick", limit: 1 }] }),
   },
+  // Unlisted, not deprecated: a client that gets the result whole can still
+  // send it, and it must not reach the device as an unknown arg.
+  { tool: "ppal-connect", param: "page", args: () => ({ page: 1 }) },
 ];
 
 // --- Helpers below main exports ---

@@ -202,7 +202,7 @@ describe("update-producer-pal refusal wording by what happened to the library fi
 });
 
 describe("update-producer-pal when the swap may have happened", () => {
-  it.each([
+  it.each<[string, Error, string]>([
     ["no answer", SENT_TIMEOUT, "Live's browser did not answer within 20s"],
     [
       "a lost connection",

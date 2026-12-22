@@ -25,7 +25,7 @@ Three ways to get an AI:
   any AI model in the built-in chat UI, through an AI router like OpenRouter or
   your own API key
 - **[A local model](/installation#option-3-use-a-local-model)** - Free and
-  offline with Ollama or Bionic / LM Studio, on a powerful computer
+  offline with Unsloth, Ollama or Bionic / LM Studio, on a powerful computer
 
 No AI needed for these:
 

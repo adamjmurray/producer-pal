@@ -151,6 +151,21 @@ describe("buildCodeExecutionContext", () => {
   });
 });
 
+describe("buildCodeExecutionContext - an arrangement clip in an eighth-note meter", () => {
+  it("counts where it starts in the song's own beats, not Ableton's", () => {
+    registerLiveSet({ signature_numerator: 6, signature_denominator: 8 });
+    registerTrack(0);
+
+    const clip = makeClip(livePath.track(0).arrangementClip(0), {
+      trackIndex: 0,
+      props: { start_time: 12 },
+    });
+    const result = buildCodeExecutionContext(clip, "arrangement", 0, 1);
+
+    expect(result.location.arrangementStartBeats).toBe(24);
+  });
+});
+
 describe("getClipLocationInfo", () => {
   it("parses a two-digit scene index from a session clip path", () => {
     // `/clip_slots (\d)/` (no +) would capture "1" from "clip_slots 12".

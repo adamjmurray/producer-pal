@@ -142,6 +142,10 @@ Part of [Skip entries, tool by tool](README.md).
   with it, and the API can't delete a take-lane clip. So those stay in the
   copy's `clips`, and its `detail` says
   `the track was made, but its 2 take-lane clips are still there: Live only deletes those by hand`.
+- **duplicate: a `routeToSource` copy says what it did to the source** in its
+  `detail`: `source track t1 (id 5): armed it, set its input to "No Input"`. The
+  arm is read back, so one that didn't take is `could not arm it: <why>`, in
+  update-track's words. The copy still counts as made.
 - **duplicate: Live fails partway.** A copy that landed keeps its normal entry
   (`id`, where it is now) plus a `detail` of what landed and what didn't: a
   track or scene copy whose naming, coloring or clips failed, a copy Live threw
@@ -170,6 +174,76 @@ Part of [Skip entries, tool by tool](README.md).
   lane's copy skips just those clips. Copies Live makes itself (slot to slot,
   anything to the arrangement's main lane, split, lengthen) keep the clip a step
   sequencer clip.
+- **duplicate: a copy from partway into a clip (`sourceStart`).** A clip copy to
+  the arrangement can start at a bar|beat position inside the clip, in the
+  clip's own time and meter whether the source is a session or an arrangement
+  clip; an unwarped audio clip is measured at the song tempo.
+  `arrangementLength` is how much is copied, and without one the copy runs to
+  the clip's end. A length past what is left of the clip grows the copy as
+  `arrangementLength` always does, so a looping clip wraps around its loop: on a
+  looping clip, a position past the loop end is the same place a pass earlier,
+  and one before the start marker but inside the loop is reached after the first
+  pass. The copy keeps every note of the clip; its start and length say which
+  play. A copy's skips, on its own entry (thrown when it is the call's only
+  copy): `sourceStart 9|1 is at or past the clip's end` and
+  `sourceStart 1|3 is before the clip's start (2|1)`; either is found before a
+  take lane is made. A MIDI copy's `detail` counts the notes its edges cut:
+  `1 note crossed the range's start and is left out` and
+  `2 notes crossed the range's end and now end there`. A session clip's
+  automation is written to the lane for the range, as for another length below.
+  A copy to a clip slot ignores `sourceStart` with a warning, as it does
+  `arrangementLength`. A `sourceStart` at the clip's own start is a plain copy.
+  To a take lane, or from one, the range is cut on the main lane as above and
+  the lane clip is re-created from it, so the entry says what a re-create loses,
+  as any take-lane copy does. The pieces that make it (the holding copy, and for
+  a take-lane source a re-created stand-in on the main lane) are removed before
+  anything is grown, however the copy ends. One Live won't delete is said on the
+  entry (`couldn't remove the temp arrangement clip`), which then counts as
+  changed even when no clip landed. A take-lane copy carries no lane automation,
+  so a session clip's envelopes are cleared from a scratch copy first and the
+  entry says `automation envelopes aren't copied`. A take-lane stand-in Live
+  re-creates shorter than the range's start is skipped
+  (`the clip as re-created is shorter than the range's start: Live shortened it`).
+  A move out of the holding area that threw after placing the clip still lands
+  it, with `Live reported an error placing it (<why>)`. A promoted copy that
+  can't be read back after growing is no skip either: its entry is
+  `{path, detail: "Live made no copy there"}` plus anything left behind. A
+  length past the range grows the lane clip, which stops at the next clip on its
+  lane; its `detail` says where it landed.
+- **duplicate: a re-created copy asked for less than the clip.** A copy to a
+  take lane, or off one, is re-created. Asked for an `arrangementLength` shorter
+  than the clip, it is cut to that length in the holding area first (the way a
+  `sourceStart` range is) and re-created or moved from the cut piece, so it
+  clears only the span it ends up covering. The entry has the same texts as any
+  re-created copy (`re-created on the take lane`,
+  `promoted to the main lane by re-creating it`, what a re-create loses), with
+  two differences. The piece's cut notes aren't counted, as for a plain shorter
+  copy, and a promoted copy's stand-in being made shorter is not reported, since
+  the copy isn't the stand-in. A lane clip that lands shorter than asked says
+  `length is X, not Y` as ever, and nothing is "not resized" on a partial
+  failure, as nothing was resized. A length at or past what the re-create makes
+  (a clip's own length, a session clip's loop) is re-created at that length and
+  grown after, as before. What the copy is planned to clear (the order of a
+  fan-out, what a later copy says it overwrote or shortened) follows the same
+  split.
+- **duplicate: audio re-created onto a take lane clears the file's length.**
+  Audio is not cut first: `create_audio_clip` on a lane makes the whole file, at
+  the file's own warp, and clears that stretch of the lane, and a lane clip
+  can't be built elsewhere. A neighbour inside that stretch past the copy's end
+  is cut or overwritten, and the copy's entry says which clip
+  (`shortened the clip at ...`, `overwrote the clip at ...`), read from the lane
+  after the copy is made. The same holds for `sourceStart`. How far the copy
+  clears can't be known before it is made (a warped file is longer than its
+  seconds in a slower Set, shorter in a faster one), so the planner assumes the
+  rest of the lane: a call's own audio copies on one lane are made in ascending
+  order, so a copy never cuts a later copy of the same call, and one that starts
+  before its own source's end is made after that source's other copies. Entries
+  still come back in the order asked. It can't avoid clips already on the lane.
+  For the same reason the call is refused up front when a later source of it
+  sits on that lane anywhere past the copy's start (`could cut id "..."`), even
+  one the file wouldn't have reached: the copy would cut it before its turn. A
+  promoted audio copy is cut first like MIDI, since the main lane builds it
+  elsewhere.
 - **duplicate: automation written for another length.** A session clip with
   automation copied to the arrangement at an `arrangementLength` other than its
   own has its track automation lane written for the span first. If that stops
@@ -201,6 +275,12 @@ Part of [Skip entries, tool by tool](README.md).
   can't be read, so it can't tell whether anything was left, and checking every
   parameter on the track costs too much. The tool descriptions warn before the
   call instead.
+- **duplicate: a pad sent to `t+` goes through the remote script.** The pad's
+  chain is copied onto a new MIDI track after the last track, and the entry is
+  that track's `id` and `path`; `name` names the track. An empty pad, a rack
+  with no pads of its own, and a pad holding the Producer Pal device are skips
+  before anything is sent. A refusal or a missing remote script is a skip
+  (`not copied: …`); with no answer the skip says it _may have copied_.
 - **duplicate: a device copy's destination is checked before the copy.** A
   `toPath` that can't take the device is the target's skip before either route
   (the remote script's, a temp track) writes anything. It gives the reason the
@@ -257,4 +337,20 @@ Part of [Skip entries, tool by tool](README.md).
   every destination it was given, and a lone one throws. A copy that landed
   incomplete keeps its entry with a `detail` rather than being rolled back — a
   chain whose devices didn't all cross, a pad copy that layered onto chains
-  already there.
+  already there. The same source copied onto the same pad twice, in any
+  spelling, is named twice: the later copy is made and the earlier one is
+  `{path, detail}` with no `ok`, since a second `copy_pad` would layer the
+  chains again. Two different sources onto one pad still layer, and a device or
+  chain destination inserts, so a repeat there is two copies.
+- **A pad copy that layered names every layer.** When the pad already had
+  chains, its own or an earlier copy's, `detail` says how many layers it holds
+  once the call is done and which this copy brought:
+  `layered onto the pad, which now holds 2 layers: t0/d0/pE1/c0 (this copy), t0/d0/pE1/c1`.
+  A caller who didn't mean to stack can delete a layer by that path. A copy onto
+  an empty pad has no `detail`. update-device says the same of a pad or layer
+  move (`(this move)`); chains that were there but moved away in the same call
+  don't count, so a swap has no `detail`. On a pad with more than 8 layers the
+  entry lists only the ones it brought
+  (`…which now holds 17 layers; this copy: t0/d0/pE1/c0, t0/d0/pE1/c1`), and
+  when it brought more than 8, their count and the ends of the run
+  (`this copy: 9 layers, t0/d0/pE1/c0 to t0/d0/pE1/c8`).

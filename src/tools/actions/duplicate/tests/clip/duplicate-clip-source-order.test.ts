@@ -103,6 +103,20 @@ function registerRecordingLane(trackIndex: number, laneIndex: number): string {
   return label;
 }
 
+/** The holding-area copy a cut-short lane copy is re-created from. */
+function registerCutPiece(): void {
+  registerMockObject("holding_clip_id", {
+    path: livePath.track(0).arrangementClip(99),
+    properties: {
+      is_arrangement_clip: 1,
+      is_midi_clip: 1,
+      start_time: 400,
+      end_time: 404,
+      length: 4,
+    },
+  });
+}
+
 /**
  * Register the source clip and the tracks a fan-out will copy to.
  * @param isArrangementClip - Whether the source sits in the arrangement
@@ -283,12 +297,11 @@ describe("duplicate clip fan-out order", () => {
     expect(opOrder).toStrictEqual(["t1", "t0/l0"]);
   });
 
-  it("orders a take-lane source by its own length, not arrangementLength", async () => {
-    // Every copy of a take-lane source is re-created at the source's length,
-    // then resized. Ordering by a shorter length put a copy that really does
-    // reach the source into the safe bucket, ahead of the copy that then read
-    // the leftover.
+  // A copy asked for less than a take-lane source is cut to that before it is
+  // made, so only the length asked for can reach the source.
+  it("orders a take-lane source's copy by the length asked for", async () => {
     setupSource(true, LONG_SOURCE_AT_BAR_9, 0);
+    registerCutPiece();
 
     await duplicate({
       type: "clip",
@@ -298,7 +311,24 @@ describe("duplicate clip fan-out order", () => {
       arrangementLength: "1bar",
     });
 
-    expect(opOrder).toStrictEqual(["t1", "t0/l0"]);
+    // 5|1 for 1 bar stops short of the source at bar 9. The main lane's "t0" is
+    // the stand-in the take-lane source is cut from.
+    expect(opOrder).toStrictEqual(["t0", "t0/l0", "t1"]);
+  });
+
+  it("orders a shorter copy last when what it asks for reaches the take-lane source", async () => {
+    setupSource(true, LONG_SOURCE_AT_BAR_9, 0);
+    registerCutPiece();
+
+    await duplicate({
+      type: "clip",
+      id: "clip1",
+      toPath: "t0/l0,t1",
+      arrangementStart: "5|1",
+      arrangementLength: "5bar",
+    });
+
+    expect(opOrder).toStrictEqual(["t1", "t0", "t0/l0"]);
   });
 
   // The copy at bar 2 trims the source, so it goes last; the copy at bar 5

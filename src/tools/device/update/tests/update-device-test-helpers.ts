@@ -86,9 +86,14 @@ function relocateDevice(
     );
   }
 
-  const ids = deviceIds(target).filter((id) => id !== moved.id);
+  // Live reads the index against the container as it is, with the moving
+  // device still in it: it goes in before the device now at that index.
+  const current = deviceIds(target);
+  const was = current.indexOf(moved.id);
+  const asked = clamp(position, current.length);
+  const ids = current.filter((id) => id !== moved.id);
 
-  ids.splice(clamp(position, ids.length), 0, moved.id);
+  ids.splice(was >= 0 && asked > was ? asked - 1 : asked, 0, moved.id);
   setDeviceIds(target, ids);
 }
 

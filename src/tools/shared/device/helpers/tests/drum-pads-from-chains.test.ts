@@ -8,7 +8,7 @@ import { STATE } from "#src/tools/constants.ts";
 import {
   processDrumPads,
   updateDrumPadSoloStates,
-} from "../drum-pads-from-chains.ts";
+} from "../pads/drum-pads-from-chains.ts";
 import { deviceHasInstrument } from "../chain-info.ts";
 
 // Mock chain-info. Both builders surface a chain's `_state` (a

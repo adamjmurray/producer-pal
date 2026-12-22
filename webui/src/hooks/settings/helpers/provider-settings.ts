@@ -3,7 +3,8 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { THINKING_LEVELS } from "#webui/components/settings/controls/helpers/thinking-levels";
+import { LOCAL_AI_DEFAULT_URLS } from "#src/shared/config";
+import { THINKING_LEVELS } from "#webui/chat/sdk/provider/thinking-levels";
 import { decryptApiKey, encryptApiKey } from "#webui/lib/api-key-crypto";
 import { DEFAULT_MODELS } from "#webui/lib/constants/models";
 import { type Provider } from "#webui/types/settings";
@@ -16,6 +17,9 @@ export interface ProviderSettings {
   baseUrl?: string;
   port?: number;
   thinking: string;
+  /** LM Studio and Ollama: the context size applied to each model, in tokens.
+   * A model with no entry runs at the server's default. */
+  contextLengths?: Record<string, number>;
 }
 
 /**
@@ -63,13 +67,19 @@ export const DEFAULT_SETTINGS: Record<Provider, ProviderSettings> = {
   lmstudio: {
     apiKey: "",
     model: DEFAULT_MODELS.lmstudio,
-    baseUrl: "http://localhost:1234",
+    baseUrl: LOCAL_AI_DEFAULT_URLS.lmstudio,
     thinking: "Default",
   },
   ollama: {
     apiKey: "",
     model: DEFAULT_MODELS.ollama,
-    baseUrl: "http://localhost:11434",
+    baseUrl: LOCAL_AI_DEFAULT_URLS.ollama,
+    thinking: "Default",
+  },
+  unsloth: {
+    apiKey: "",
+    model: DEFAULT_MODELS.unsloth,
+    baseUrl: LOCAL_AI_DEFAULT_URLS.unsloth,
     thinking: "Default",
   },
   custom: {
@@ -223,6 +233,7 @@ export interface AllProviderSettings {
   vercel: ProviderSettings;
   lmstudio: ProviderSettings;
   ollama: ProviderSettings;
+  unsloth: ProviderSettings;
   custom: ProviderSettings;
 }
 
@@ -286,6 +297,7 @@ export function isValidProvider(value: unknown): value is Provider {
  * @param {ProviderSettings} vercel - Vercel AI Gateway settings
  * @param {ProviderSettings} lmstudio - LM Studio settings
  * @param {ProviderSettings} ollama - Ollama settings
+ * @param {ProviderSettings} unsloth - Unsloth settings
  * @param {ProviderSettings} custom - Custom provider settings
  * @returns {any} - Hook return value
  */
@@ -298,6 +310,7 @@ export function buildAllProviderSettings(
   vercel: ProviderSettings,
   lmstudio: ProviderSettings,
   ollama: ProviderSettings,
+  unsloth: ProviderSettings,
   custom: ProviderSettings,
 ): AllProviderSettings {
   return {
@@ -309,6 +322,7 @@ export function buildAllProviderSettings(
     vercel,
     lmstudio,
     ollama,
+    unsloth,
     custom,
   };
 }

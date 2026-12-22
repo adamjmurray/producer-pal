@@ -88,6 +88,9 @@ describe("readOneClip", () => {
         end: expectedEnd,
         length: expectedLength,
         notes: expectedNotes,
+        // The pickup note before the start marker never plays
+        unplayedNotes: 1,
+        plays: `${expectedStart}-${expectedEnd}`,
       });
     },
   );

@@ -187,6 +187,34 @@ describe("createShortenedClipInHolding", () => {
     expect(result.holdingClip.id).toBe("200");
   });
 
+  it("removes the holding copy when shortening it fails", () => {
+    const sourceClip = setupArrangementClip("100", 0, {
+      loop_start: 0,
+      loop_end: 16,
+    });
+    const track = setupTrackWithQueuedMethods(0, {
+      duplicate_clip_to_arrangement: [["id", "200"]],
+      // Live makes no temp clip, so the trim throws.
+      create_midi_clip: [["id", "0"]],
+      delete_clip: [null],
+    });
+
+    setupClip("200", { properties: { end_time: 1016 } });
+
+    expect(() =>
+      createShortenedClipInHolding(
+        sourceClip,
+        track,
+        8,
+        1000,
+        true,
+        mockContext,
+      ),
+    ).toThrow("Live created no clip");
+    // The caller never gets its id, so it goes here.
+    expect(track.call).toHaveBeenCalledWith("delete_clip", "id 200");
+  });
+
   it("calculates temp clip length correctly for different target lengths", () => {
     const { sourceClip, track } = setupShorteningMocks({
       loopEnd: 32,
@@ -330,7 +358,7 @@ describe("createShortenedClipInHolding", () => {
         true,
         mockContext,
       ),
-    ).toThrow(/duplicate_clip_to_arrangement returned no clip/);
+    ).toThrow("Live made no working copy of clip");
 
     // Trim step should never run because the holding copy was not created.
     expect(track.call).not.toHaveBeenCalledWith(
@@ -389,7 +417,7 @@ describe("moveClipFromHolding", () => {
 
     expect(() =>
       moveClipFromHolding("200", track, 500, true, mockContext),
-    ).toThrow(/move from holding \(id 200\) to 500/);
+    ).toThrow("Live made no final copy of the clip from its working copy");
 
     expect(track.call).not.toHaveBeenCalledWith("delete_clip", "id 200");
   });

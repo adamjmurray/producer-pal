@@ -11,6 +11,8 @@
 // the webui's useDocCollection hook.
 
 import { type Express, type Request, type Response } from "express";
+import { errorMessage } from "#src/shared/error-message.ts";
+import { ConfigDeleteError } from "../helpers/config-store/config-markdown-store.ts";
 import { requestBody } from "../helpers/http/request-body.ts";
 import { rejectForeignOriginWrite } from "../helpers/http/browser/request-origin.ts";
 
@@ -108,7 +110,11 @@ export function registerCollectionRoutes<TInput, TEntry>(
       return;
     }
 
-    res.json({ existed: config.forget(entryName(req)) });
+    try {
+      res.json({ existed: config.forget(entryName(req)) });
+    } catch (error) {
+      res.status(500).json({ error: errorMessage(error) });
+    }
   });
 
   registerRenameRoute(app, config);
@@ -211,7 +217,10 @@ function registerRenameRoute<TInput, TEntry>(
     try {
       res.json({ entry: rename(oldName, built) });
     } catch (error) {
-      res.status(400).json({ error: (error as Error).message });
+      // A file that wouldn't delete is a server-side failure, not a bad request.
+      res
+        .status(error instanceof ConfigDeleteError ? 500 : 400)
+        .json({ error: (error as Error).message });
     }
   });
 }

@@ -95,7 +95,8 @@ export interface UIMessage {
   role: "user" | "model";
   parts: UIPart[];
   rawHistoryIndex: number; // Maps back to the original index in the raw chat history (used for retry)
-  timestamp: number; // Unix timestamp in milliseconds
+  /** Unix timestamp in milliseconds. Absent when the message has no stored time. */
+  timestamp?: number;
   /** Model ID from the API response (assistant messages only) */
   responseModel?: string;
   /** Token usage from the API response (assistant messages only) */

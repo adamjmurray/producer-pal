@@ -12,6 +12,7 @@ import {
   MIN_LIVE_VERSION,
   SAME_TIME_EPSILON,
   SMALL_MODEL_MODE_HEADER,
+  contextModelName,
   VERSION,
   isIpLiteralHost,
   isLocalModelUrl,
@@ -301,5 +302,35 @@ describe("parseLocalModelUrl", () => {
 
   it("returns null for a refused URL", () => {
     expect(parseLocalModelUrl("http://evil.com")).toBeNull();
+  });
+});
+
+describe("contextModelName", () => {
+  it("puts the suffix after a bare id", () => {
+    expect(contextModelName("lfm2.5", 65536)).toBe("lfm2.5-ctx65536");
+  });
+
+  it("puts the suffix before the tag", () => {
+    expect(contextModelName("muse-glimmer:30b-mlx", 65536)).toBe(
+      "muse-glimmer-ctx65536:30b-mlx",
+    );
+    expect(contextModelName("lfm2.5:latest", 8192)).toBe(
+      "lfm2.5-ctx8192:latest",
+    );
+  });
+
+  it("keeps slashes in the name", () => {
+    expect(contextModelName("qwen/qwen3.8-27b", 65536)).toBe(
+      "qwen/qwen3.8-27b-ctx65536",
+    );
+    expect(contextModelName("qwen/qwen3.8-27b:q4", 65536)).toBe(
+      "qwen/qwen3.8-27b-ctx65536:q4",
+    );
+  });
+
+  it("doesn't mistake a registry port for a tag", () => {
+    expect(contextModelName("host:5000/model", 4096)).toBe(
+      "host:5000/model-ctx4096",
+    );
   });
 });

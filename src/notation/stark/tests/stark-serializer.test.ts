@@ -310,6 +310,94 @@ describe("stark serializer — warns when a note is too long to spell", () => {
   });
 });
 
+describe("stark serializer — warns when chord notes differ in length", () => {
+  it("warns when one chord tone is longer than the others", () => {
+    const out = formatNotation([
+      note(48, 0, 1),
+      note(52, 0, 1),
+      note(55, 0, 4),
+    ]);
+
+    expect(out).toContain("[");
+    expect(capturedWarnings()).toContainEqual(
+      expect.stringContaining("1 chord has notes of different lengths"),
+    );
+  });
+
+  it("names the lowest note's length as the one the chord keeps", () => {
+    formatNotation([note(67, 0, 1), note(60, 0, 2)]);
+
+    expect(capturedWarnings()).toContainEqual(
+      expect.stringContaining("lowest note's length"),
+    );
+  });
+
+  it("counts a ceiling clip on a chord tone that is not the first", () => {
+    // The lowest tone is exactly 6 beats (fits); the upper one is 7 and loses one.
+    const out = formatNotation([note(60, 0, 6), note(64, 0, 7)]);
+
+    expect(interpretNotation(out).map((n) => n.duration)).toStrictEqual([6, 6]);
+    expect(capturedWarnings()).toContainEqual(
+      expect.stringContaining("1 note longer than 6 beats"),
+    );
+  });
+
+  it("warns for a bass chord with a short upper note", () => {
+    formatNotation([note(38, 0, 2), note(45, 0, 0.5)]);
+
+    expect(capturedWarnings()).toContainEqual(
+      expect.stringContaining("different lengths"),
+    );
+  });
+
+  it("counts several mixed chords in one warning", () => {
+    formatNotation([
+      note(60, 0, 1),
+      note(64, 0, 2),
+      note(60, 4, 1),
+      note(64, 4, 2),
+    ]);
+
+    expect(capturedWarnings()).toContainEqual(
+      expect.stringContaining("2 chords have notes of different lengths"),
+    );
+  });
+
+  it("does not warn when every chord tone has the same length", () => {
+    formatNotation([note(60, 0, 2), note(64, 0, 2), note(67, 0, 2)]);
+
+    expect(capturedWarnings()).toHaveLength(0);
+  });
+
+  it("warns when a chord's notes fall in different dynamics", () => {
+    const out = formatNotation([
+      note(60, 0, 1, 127),
+      note(64, 0, 1, 40),
+      note(67, 0, 1, 100),
+    ]);
+
+    // Every note reads back at the lowest note's dynamic.
+    expect(new Set(interpretNotation(out).map((n) => n.velocity)).size).toBe(1);
+    expect(capturedWarnings()).toStrictEqual([
+      expect.stringContaining("1 chord has notes of different dynamics"),
+    ]);
+  });
+
+  it("does not warn for chord velocities within one dynamic", () => {
+    const out = formatNotation([note(60, 0, 1, 100), note(64, 0, 1, 101)]);
+
+    expect(out).toContain("[");
+    expect(capturedWarnings()).toHaveLength(0);
+  });
+
+  it("does not warn when a chord's notes are all trimmed to the next onset", () => {
+    // Both tones overrun the next onset (1 beat away), so both read back as 1.
+    formatNotation([note(60, 0, 2), note(64, 0, 4), note(62, 1, 1)]);
+
+    expect(capturedWarnings()).toHaveLength(0);
+  });
+});
+
 describe("stark serializer — dotted durations round-trip exactly", () => {
   it("a dotted-quarter melody note round-trips losslessly", () => {
     // 1.5 beats is now the grid value /4. — emitted exactly, no compensating rest.

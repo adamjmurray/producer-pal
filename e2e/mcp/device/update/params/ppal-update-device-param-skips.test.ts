@@ -31,6 +31,7 @@ import {
   setupMcpTestContext,
   sleep,
 } from "../../../mcp-test-helpers";
+import { paramName } from "../../helpers/param-name-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
 
@@ -164,13 +165,15 @@ async function sendActions(
 }
 
 describe("ppal-update-device actions", () => {
+  const FILTER_FREQ = paramName("Wavetable", "Flt 1 Freq");
+
   it("answers per action sent: one that ran, a no-op, bad args, unknown", async () => {
     const id = await createInstrument("Wavetable");
 
     const { entries, warnings } = await sendActions(id, [
-      "addModulationTarget('Flt 1 Freq')",
-      "addModulationTarget('Flt 1 Freq')",
-      "setModulation('Flt 1 Freq','LFO 1')",
+      `addModulationTarget('${FILTER_FREQ}')`,
+      `addModulationTarget('${FILTER_FREQ}')`,
+      `setModulation('${FILTER_FREQ}','LFO 1')`,
       "reverse",
     ]);
 
@@ -178,12 +181,12 @@ describe("ppal-update-device actions", () => {
     // unwritten, with no `ok`. Only the last two are refusals.
     expect(entries).toStrictEqual([
       {
-        action: "addModulationTarget('Flt 1 Freq')",
+        action: `addModulationTarget('${FILTER_FREQ}')`,
         detail: "named again later in this call",
       },
-      { action: "addModulationTarget('Flt 1 Freq')" },
+      { action: `addModulationTarget('${FILTER_FREQ}')` },
       {
-        action: "setModulation('Flt 1 Freq','LFO 1')",
+        action: `setModulation('${FILTER_FREQ}','LFO 1')`,
         ok: false,
         detail: "requires 3 arguments (target, source, amount)",
       },
@@ -196,12 +199,14 @@ describe("ppal-update-device actions", () => {
     expect(warnings).toStrictEqual([]);
 
     // Adding it again has nothing left to do: a normal entry with a reason.
-    const again = await sendActions(id, ["addModulationTarget('Flt 1 Freq')"]);
+    const again = await sendActions(id, [
+      `addModulationTarget('${FILTER_FREQ}')`,
+    ]);
 
     expect(again.entries).toStrictEqual([
       {
-        action: "addModulationTarget('Flt 1 Freq')",
-        detail: 'parameter "Flt 1 Freq" is already in the modulation matrix',
+        action: `addModulationTarget('${FILTER_FREQ}')`,
+        detail: `parameter "${FILTER_FREQ}" is already in the modulation matrix`,
       },
     ]);
   });

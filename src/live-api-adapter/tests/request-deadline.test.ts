@@ -9,6 +9,10 @@
 // timeout together and lose the whole response to it.
 
 import { describe, expect, it, vi } from "vitest";
+import {
+  poolShortfall,
+  raisePoolReserve,
+} from "#src/live-api-adapter/live-api-release.ts";
 import { LOOP_DEADLINE_BUFFER_MS } from "#src/tools/clip/helpers/loop-deadline.ts";
 
 vi.mock(import("#src/live-api-adapter/project-context-sync.ts"), () => ({
@@ -58,5 +62,40 @@ describe("request deadline", () => {
 
   it("is null when the request carries no timeout", async () => {
     expect(await deadlineFor({})).toBeNull();
+  });
+
+  // The pool fill runs before the tool, and its time is the request's too.
+  it("counts from before the pool fill", async () => {
+    let now = 1_000_000;
+
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    raisePoolReserve();
+
+    // Building an object reads its id: make the fill take 5 s.
+    const readId = Object.getOwnPropertyDescriptor(LiveAPI.prototype, "id")
+      ?.get as (this: LiveAPI) => string;
+
+    vi.spyOn(LiveAPI.prototype, "id", "get").mockImplementation(function (
+      this: LiveAPI,
+    ) {
+      now += 5_000;
+
+      return readId.call(this);
+    });
+
+    expect(await deadlineFor({ timeoutMs: 30_000 })).toBe(
+      1_000_000 + 30_000 - LOOP_DEADLINE_BUFFER_MS,
+    );
+  });
+});
+
+describe("request start", () => {
+  it("fills the pool up to its reserve", async () => {
+    raisePoolReserve();
+    raisePoolReserve();
+
+    await deadlineFor({});
+
+    expect(poolShortfall()).toBe(0);
   });
 });

@@ -7,6 +7,7 @@
 // toPath names, or one into the source's own rack when it names none.
 
 import { pathEntries } from "#src/tools/shared/validation/helpers/object-paths.ts";
+import { padCopyKey } from "../../sources/source-overwrites.ts";
 import { type SourceShare } from "../../sources/source-plan.ts";
 import { type CopyDraft } from "../duplicate-call-types.ts";
 
@@ -50,6 +51,12 @@ export function chainCopyDrafts(
         ? {
             named,
             atStart,
+            // A pad is a place: the same source copied onto it twice is one
+            // copy, the later. A device or chain inserts, so two are two.
+            key:
+              kind === "pad" && toPath != null
+                ? padCopyKey(source.id, toPath)
+                : undefined,
             make: () => ({
               body: {
                 kind,

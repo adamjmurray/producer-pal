@@ -30,7 +30,7 @@ import {
   seedGeminiContext,
   startGeminiMic,
 } from "#webui/hooks/voice/gemini/gemini-session-resources";
-import { extractErrorMessage } from "#webui/hooks/voice/helpers/response-failure";
+import { connectFailureMessage } from "#webui/hooks/voice/helpers/response-failure";
 import {
   type UseVoiceSessionReturn,
   type VoiceStatus,
@@ -297,7 +297,7 @@ export function useGeminiVoiceSession(
         }
 
         setStatus("error");
-        setError(extractErrorMessage(err));
+        setError(connectFailureMessage(err));
         await cleanup();
       }
     },

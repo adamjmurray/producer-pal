@@ -35,6 +35,7 @@ const LIMIT_ENTRY = {
   role: "assistant",
   content: expect.stringMatching(LIMIT_NOTICE) as unknown,
   isError: true,
+  createdAt: expect.any(Number) as unknown,
 };
 
 describe("empty reply from the provider", () => {

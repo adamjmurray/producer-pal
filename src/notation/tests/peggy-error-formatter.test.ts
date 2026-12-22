@@ -55,7 +55,7 @@ describe("formatSyntaxError", () => {
     );
 
     expect(message).toBe(
-      'demo syntax error at position 10 (line 2, column 4) near "x 1|2": the fix.',
+      'demo syntax error at position 10 (line 2, column 4) near "x 1|2": the fix. Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
     expect(seen).toStrictEqual({
       line: "E3 x 1|2",
@@ -68,10 +68,10 @@ describe("formatSyntaxError", () => {
 
   it("says where the input or the line ended", () => {
     expect(formatSyntaxError("e", syntaxError(3), "C3 ", () => "d")).toBe(
-      "e at position 3 (line 1, column 4) at end of input: d",
+      "e at position 3 (line 1, column 4) at end of input: d Full syntax: the Producer Pal Skills, returned by ppal-connect.",
     );
     expect(formatSyntaxError("e", syntaxError(3), "C3 \nD3", () => "d")).toBe(
-      "e at position 3 (line 1, column 4) at end of line: d",
+      "e at position 3 (line 1, column 4) at end of line: d Full syntax: the Producer Pal Skills, returned by ppal-connect.",
     );
   });
 

@@ -11,6 +11,7 @@ import {
   extractDevicePath,
   peekInsertionContainerPath,
 } from "#src/tools/shared/device/helpers/path/insertion-path.ts";
+import { positionBeforeKeepLast } from "#src/tools/device/placement/keep-last-listener.ts";
 import { joinDetails } from "#src/tools/shared/helpers/entry-details.ts";
 import {
   type TargetNotes,
@@ -164,6 +165,17 @@ function inPlaceTarget(
 
   const { container, position } = getDeviceInsertionPoint(device);
   const target = { container, index: position };
+
+  // Live's copy lands right after the original, past a listener that keeps
+  // itself last; the temp-track route places it through the move, which
+  // doesn't.
+  if (
+    positionBeforeKeepLast(container, position + 1, { device }) !==
+    position + 1
+  ) {
+    return null;
+  }
+
   const justAfter = calculateDefaultDestination(device.path);
   const destination = toPath == null ? justAfter : canonicalPath(toPath);
 

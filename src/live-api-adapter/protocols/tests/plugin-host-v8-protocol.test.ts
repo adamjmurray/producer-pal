@@ -4,11 +4,13 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
+import * as maxConsole from "#src/shared/max/v8-max-console.ts";
 import { MAX_SINGLE_MESSAGE_BYTES } from "#src/shared/mcp-responses.ts";
 import { plugin_host_response } from "#src/live-api-adapter/live-api-adapter.ts";
 import {
   probePluginHost,
   requestPluginHost,
+  unsavedPluginState,
 } from "../plugin-host-v8-protocol.ts";
 import {
   installCapturingTask,
@@ -84,6 +86,9 @@ describe("plugin-host-v8-protocol", () => {
       expect(result.error).toContain("No plug-in host answered");
       expect(result.error).toContain("device id 77");
       expect(result.error).toContain("3000ms");
+      expect(result.error).toContain(
+        "Check the device id and that the wrapper device is loaded.",
+      );
     } finally {
       restore();
     }
@@ -133,7 +138,7 @@ describe("plugin-host-v8-protocol", () => {
         expect(result).toStrictEqual({
           success: false,
           error: expect.stringMatching(
-            /^device id 42 \(write\) too large .*Nothing was sent/,
+            /^device id 42 \(write\) too large .*Nothing was sent\. Send less in one call\.$/,
           ),
           tooLarge: true,
         });
@@ -214,12 +219,67 @@ describe("plugin-host-v8-protocol", () => {
       }
     });
 
+    it("numbers each probe's request id after the one before", () => {
+      void probePluginHost("42", "info");
+      const first = latestBusMessage().requestId;
+
+      void probePluginHost("42", "info");
+      const second = latestBusMessage().requestId;
+
+      expect(first).toMatch(/^plugin-host-\d+$/);
+      expect(second).toBe(
+        `plugin-host-${Number(first.replace("plugin-host-", "")) + 1}`,
+      );
+    });
+
+    it("leaves nothing waiting once the probe is over", () => {
+      const maxError = vi.spyOn(maxConsole, "maxError");
+
+      void probePluginHost("42", "info");
+      const { requestId } = latestBusMessage();
+
+      plugin_host_response(requestId, JSON.stringify({ success: true }));
+
+      expect(maxError).toHaveBeenCalledWith(
+        `Received plugin_host_response for unknown request: ${requestId}`,
+      );
+    });
+
     it("lets a send failure through and leaves nothing waiting", () => {
+      const maxError = vi.spyOn(maxConsole, "maxError");
+
       vi.mocked(globalThis.messnamed).mockImplementationOnce(() => {
         throw new Error("bus down");
       });
 
       expect(() => probePluginHost("42", "info")).toThrow("bus down");
+
+      plugin_host_response(
+        latestBusMessage().requestId,
+        JSON.stringify({ success: true }),
+      );
+
+      expect(maxError).toHaveBeenCalledWith(
+        expect.stringContaining("for unknown request"),
+      );
+    });
+  });
+
+  describe("unsavedPluginState", () => {
+    it("gives the wrapper's reason when it didn't save", () => {
+      expect(
+        unsavedPluginState({ success: true, stateError: "no state saved" }),
+      ).toBe("no state saved");
+    });
+
+    it("is undefined when the state was saved", () => {
+      expect(unsavedPluginState({ success: true })).toBeUndefined();
+    });
+
+    it("ignores a reason that isn't text", () => {
+      expect(
+        unsavedPluginState({ success: true, stateError: 7 }),
+      ).toBeUndefined();
     });
   });
 });

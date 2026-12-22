@@ -1,0 +1,344 @@
+// Producer Pal
+// Copyright (C) 2026 Adam Murray
+// AI assistance: Claude (Anthropic)
+// SPDX-License-Identifier: MIT
+
+import {
+  askListener,
+  type AudioMetrics,
+  type AudioTarget,
+  barsHeard,
+  unheard,
+  findListenerReading,
+  heardVsChange,
+  isCeiling,
+  LISTENER_BANDS,
+  type ListenerBand,
+  type ListenerReading,
+  parseAudioTarget,
+  parseBarRange,
+  playBars,
+  sentence,
+  type SideMid,
+} from "./listener-reading.ts";
+import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
+import { notInMix } from "./not-in-mix.ts";
+import { type ReadTrackArgs } from "../read-track-targets.ts";
+import { compareToReference } from "./track-audio-reference.ts";
+import { bandShares } from "./track-audio-shares.ts";
+import { levelFields } from "./track-audio-levels.ts";
+import { sideChanges, sidesLine } from "./track-audio-sides.ts";
+
+// Models left listeners on in evals even with the Skill saying to remove them.
+const CLEAN_UP =
+  "When the user is done, delete the listeners you added (ppal-delete): they cost CPU while Live plays.";
+
+// It measures what reaches it, so it goes last in the chain.
+const ADD_LISTENER =
+  'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+".';
+
+const NOT_LAST =
+  "This listener isn't last in the chain, so it doesn't hear the devices after it: move it to the end (ppal-update-device toPath), unless you're measuring the input to the device after it.";
+
+// The fader comes after the listener, so a model that turns it sees no change.
+const FADER_AFTER =
+  "To change what a listener measures, use a device before it (a Utility for level or pan): the track's fader, pan and mute come after it.";
+
+const REPLAY = "Bars heard before your last change don't include it";
+
+const RECORDS = "it records whenever the transport runs.";
+
+const TO_MEASURE = "the bars to measure";
+
+/**
+ * The `audio` field of a track read: measurements from the PPal Listener on
+ * the track, when the call asks for them.
+ * @param track - The track read
+ * @param args - The read's params
+ * @param category - "regular", "return" or "master"
+ * @param canPlay - Whether the caller can use ppal-playback, to play bars itself
+ * @returns `{ audio }`, or nothing when the call didn't ask
+ */
+export function readTrackAudio(
+  track: LiveAPI,
+  args: ReadTrackArgs,
+  category: string,
+  canPlay: boolean,
+): { audio?: string } {
+  if (args.include?.includes("audio") !== true || !track.exists()) {
+    return {};
+  }
+
+  return { audio: audioReport(track, args, category, canPlay) };
+}
+
+function audioReport(
+  track: LiveAPI,
+  args: ReadTrackArgs,
+  category: string,
+  canPlay: boolean,
+): string {
+  const bad = badRange(args);
+
+  if (bad != null) {
+    return bad;
+  }
+
+  const devices = track.getChildren("devices");
+  const listener = findListenerReading(
+    devices,
+    parseAudioTarget(args.audioRange),
+  );
+
+  if (listener == null) {
+    return `${ADD_LISTENER} Then ${playBars(canPlay, TO_MEASURE)}.`;
+  }
+
+  const lines = [
+    notInMix(track, category),
+    measuredReport(track, listener, args, canPlay, category),
+    devices.at(-1)?.id === listener.id ? undefined : NOT_LAST,
+    FADER_AFTER,
+    CLEAN_UP,
+  ];
+
+  return lines.filter((line) => line != null).join("\n");
+}
+
+function measuredReport(
+  track: LiveAPI,
+  listener: { id: string; reading: ListenerReading },
+  args: ReadTrackArgs,
+  canPlay: boolean,
+  category: string,
+): string {
+  const mine = listener.reading;
+  // Others feed it, so its listener hears their pans: left vs right means
+  // something. A plain track's listener sits before its own pan.
+  const mix = category === "master" || isGroupTrack(track);
+
+  if (mine.allBars === "") {
+    const since = mine.moved ? "since it moved here" : "yet";
+
+    return `Listener has measured nothing ${since}: ${RECORDS} ${sentence(playBars(canPlay, TO_MEASURE))}, then read again.`;
+  }
+
+  if (mine.metrics == null) {
+    return unheard(mine, canPlay);
+  }
+
+  const compareRange = parseAudioTarget(args.audioCompare);
+  const other =
+    compareRange == null
+      ? undefined
+      : (askListener(listener.id, compareRange) ?? unmeasured(compareRange));
+  // Before and after a change, name both sides so the pair reads as one.
+  const timing =
+    other?.metrics != null && [mine, other].some(heardBefore)
+      ? "all"
+      : "before";
+  const lines = [describe(mine, mine.metrics, timing, mix)];
+
+  if (other?.metrics != null) {
+    lines.push(
+      describe(other, other.metrics, timing, mix),
+      `${span(mine)} → ${span(other)} (each change shown as first value → second value): ${diff(mine.metrics, other.metrics, mix)}`,
+    );
+  } else if (other != null) {
+    lines.push(unheard(other, canPlay));
+  } else if (heardBefore(mine)) {
+    lines.push(`${REPLAY}: ${playBars(canPlay, "them again")}, then read.`);
+  }
+
+  // A reference compare names the tracks behind each band it flags instead.
+  const shares =
+    mix && args.audioReference == null
+      ? bandShares(track.id, mine.metrics, mine.range)
+      : undefined;
+
+  if (shares != null) {
+    lines.push(shares);
+  }
+
+  if (args.audioReference != null) {
+    lines.push(
+      compareToReference(
+        track.id,
+        mine.metrics,
+        mine.range,
+        { path: args.audioReference, range: args.audioReferenceRange },
+        canPlay,
+      ),
+    );
+  }
+
+  return lines.join("\n");
+}
+
+// Every range param that is set must parse, or nothing is read.
+function badRange(args: ReadTrackArgs): string | undefined {
+  for (const [name, text] of [
+    ["audioRange", args.audioRange],
+    ["audioCompare", args.audioCompare],
+  ] as const) {
+    if (text != null && parseAudioTarget(text) == null) {
+      return `${name} "${text}" is not a bar range or clip slot. Use "5", "1-8" (bars start at 1) or "s2" (a Session clip slot).`;
+    }
+  }
+
+  const text = args.audioReferenceRange;
+
+  if (text != null && parseBarRange(text) == null) {
+    return `audioReferenceRange "${text}" is not a bar range. Use "5" or "1-8" (bars start at 1).`;
+  }
+
+  return undefined;
+}
+
+function unmeasured(target: AudioTarget): ListenerReading {
+  return "slot" in target
+    ? { range: [1, 1], measuredBars: "", allBars: "", slot: target.slot }
+    : { range: target, measuredBars: "", allBars: "" };
+}
+
+function span({ range: [from, to], slot }: ListenerReading): string {
+  if (slot != null) {
+    return `clip s${slot}`;
+  }
+
+  return from === to ? `bar ${from}` : `bars ${from}-${to}`;
+}
+
+function describe(
+  reading: ListenerReading,
+  m: AudioMetrics,
+  timing: "before" | "all",
+  mix: boolean,
+): string {
+  const sideMid = Object.entries(m.width)
+    .map(([band, db]) => `${band} ${sideMidLabel(db)}`)
+    .join(" ");
+  const dbfs = LISTENER_BANDS.map(
+    (band) => `${band} ${bandLevel(m, band, m.absBands)}`,
+  ).join(" ");
+  const flags = flagsOf(m).join(",") || "none";
+
+  return [
+    `${barsHeard(reading, timing)}: pk ${m.peak} lufs ${m.lufs} cr ${m.crest}`,
+    ...levelFields(m),
+    `corr ${m.corr} low ${m.lowCorr}`,
+    `S/M ${sideMid}`,
+    `dBFS ${dbfs}`,
+    mix ? sidesLine(m) : undefined,
+    `tilt ${m.tilt}`,
+    `flags ${flags}`,
+  ]
+    .filter((part) => part != null)
+    .join(" | ");
+}
+
+// No side reads as mono; no mid (L and R cancel) reads 100+ dB over the floor.
+function sideMidLabel(db: SideMid): string | number {
+  if (db == null) {
+    return "mono";
+  }
+
+  if (db === "silent") {
+    return db;
+  }
+
+  return db > 100 ? "all-side" : db;
+}
+
+function flagsOf(m: AudioMetrics): string[] {
+  if (m.lufs < -70) {
+    return ["silent"];
+  }
+
+  const flags: string[] = [];
+
+  if (m.clipped > 0 || m.peak >= -0.1) {
+    flags.push("clipping");
+  }
+
+  if (m.lowCorr < 0) {
+    flags.push("low_end_out_of_phase");
+  } else if (m.lowCorr < 0.5) {
+    flags.push("low_end_wide");
+  }
+
+  if (m.crest < 6) {
+    flags.push("overcompressed");
+  }
+
+  return flags;
+}
+
+function diff(a: AudioMetrics, b: AudioMetrics, mix: boolean): string {
+  const out: string[] = [];
+
+  const add = (
+    label: string,
+    x: number | null,
+    y: number | null,
+    limit = 1.5,
+    [shownX, shownY] = [x, y] as [unknown, unknown],
+  ): void => {
+    if (x != null && y != null && Math.abs(y - x) >= limit) {
+      out.push(`${label} ${String(shownX)}→${String(shownY)}`);
+    }
+  };
+
+  add("peak", a.peak, b.peak, 1);
+  add("lufs", a.lufs, b.lufs, 1);
+  add("crest", a.crest, b.crest);
+  add("corr", a.corr, b.corr, 0.1);
+  add("low corr", a.lowCorr, b.lowCorr, 0.1);
+
+  for (const band of ["lo", "mid", "hi"] as const) {
+    add(`S/M ${band}`, sideMidDb(a.width[band]), sideMidDb(b.width[band]));
+  }
+
+  for (const band of LISTENER_BANDS) {
+    for (const [label, key] of [
+      ["dBFS", "absBands"],
+      ["rel", "bands"],
+    ] as const) {
+      add(
+        `${band} ${label}`,
+        Math.round(a[key][band]),
+        Math.round(b[key][band]),
+        1.5,
+        [bandLevel(a, band, a[key]), bandLevel(b, band, b[key])],
+      );
+    }
+  }
+
+  if (mix) {
+    out.push(...sideChanges(a, b));
+  }
+
+  add("tilt", a.tilt, b.tilt, 0.5);
+
+  return out.join(", ") || "no change above thresholds";
+}
+
+function sideMidDb(db: SideMid): number | null {
+  return db === "silent" ? null : db;
+}
+
+function bandLevel(
+  m: AudioMetrics,
+  band: ListenerBand,
+  levels: Record<ListenerBand, number>,
+): string {
+  const level = Math.round(levels[band]);
+
+  return isCeiling(m, band) ? `≤${level}` : `${level}`;
+}
+
+function heardBefore(reading: ListenerReading): boolean {
+  const when = heardVsChange(reading);
+
+  return when === "before" || when === "partly before";
+}

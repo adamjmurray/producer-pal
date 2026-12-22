@@ -79,4 +79,37 @@ describe("normalizeErrorMessage", () => {
   it("prefixes 'Error: ' to other non-string values", () => {
     expect(normalizeErrorMessage(42)).toBe("Error: 42");
   });
+
+  it("explains a local server's unloaded-model error", () => {
+    const error = new Error(
+      "No model loaded. Call POST /inference/load first.",
+    );
+
+    expect(normalizeErrorMessage(error)).toMatch(
+      /^Error: The model isn't loaded\. Load it in Unsloth Desktop/,
+    );
+  });
+
+  // A stream's error part arrives as the server's plain error object.
+  it.each([
+    [
+      "No models loaded. Please load a model in the developer page or use " +
+        "the 'lms load' command.",
+      "Load it in Bionic / LM Studio",
+    ],
+    [
+      "No model loaded. Call POST /inference/load first. Or enable Model " +
+        "auto-switch (Settings > API) to load a requested model automatically.",
+      "Load it in Unsloth Desktop",
+    ],
+  ])("explains an unloaded-model error payload: %s", (message, fix) => {
+    const text = normalizeErrorMessage({
+      message,
+      type: "invalid_request_error",
+    });
+
+    expect(text).toMatch(/^Error: The model isn't loaded\./);
+    expect(text).toContain(fix);
+    expect(text).not.toContain("invalid_request_error");
+  });
 });

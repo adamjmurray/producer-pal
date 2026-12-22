@@ -72,6 +72,13 @@ describe("readLiveSet - track types", () => {
       include: ["tracks"],
     });
 
+    // Neither holds arrangement clips, so neither reports a count of them.
+    expect(resultAll.mainTrack).not.toHaveProperty("arrangementClipCount");
+    expect(resultAll.returnTracks).toStrictEqual([
+      expect.not.objectContaining({ arrangementClipCount: expect.anything() }),
+      expect.not.objectContaining({ arrangementClipCount: expect.anything() }),
+    ]);
+
     expect(resultAll).toStrictEqual(
       expect.objectContaining({
         tracks: [

@@ -17,12 +17,19 @@ import {
   createTestDevice,
   parseToolResult,
   parseToolResultWithWarnings,
+  setConfig,
   setupMcpTestContext,
   sleep,
 } from "../../mcp-test-helpers";
-import { readParam } from "../helpers/device-param-test-helpers.ts";
+import {
+  readParam,
+  writeThenReadRaw,
+} from "../helpers/device-param-test-helpers.ts";
+import { paramName } from "../helpers/param-name-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
+
+const OUTPUT = paramName("Utility", "Output");
 
 describe("ppal-update-device display values", () => {
   it("writes every 0.1 dB step of Utility's Output exactly", async () => {
@@ -31,7 +38,7 @@ describe("ppal-update-device display values", () => {
     // Every one of these read back a step low before the search rounded to the
     // nearest reachable step and aimed at the middle of it.
     for (const target of [-1.2, -0.9, -1.1, -2.3, -4.7, 0]) {
-      expect(await writeThenRead(deviceId, "Output", target)).toBe(target);
+      expect(await writeThenRead(deviceId, OUTPUT, target)).toBe(target);
     }
   });
 
@@ -61,7 +68,7 @@ describe("ppal-update-device display values", () => {
         name: "ppal-update-device",
         arguments: {
           id: deviceId,
-          params: [{ name: "Output", value: "-1.2 dB" }],
+          params: [{ name: OUTPUT, value: "-1.2 dB" }],
         },
       }),
     );
@@ -71,9 +78,9 @@ describe("ppal-update-device display values", () => {
     // "-1.2 dB" is a display value, not a number to compare a read-back with,
     // so the entry reports what the param reads now either way.
     expect(written.params).toStrictEqual([
-      { id: expect.any(String), name: "Output", value: -1.2 },
+      { id: expect.any(String), name: OUTPUT, value: -1.2 },
     ]);
-    expect((await readParam(ctx.client!, deviceId, "Output")).value).toBe(-1.2);
+    expect((await readParam(ctx.client!, deviceId, OUTPUT)).value).toBe(-1.2);
   });
 
   it("writes a display value through create-device too", async () => {
@@ -85,7 +92,7 @@ describe("ppal-update-device display values", () => {
         arguments: {
           deviceName: "Utility",
           path: "t0",
-          params: [{ name: "Output", value: "-1.2" }],
+          params: [{ name: OUTPUT, value: "-1.2" }],
         },
       }),
     );
@@ -95,11 +102,9 @@ describe("ppal-update-device display values", () => {
     // The param took the value asked for, so the entry only names it — the
     // read is what proves the write landed.
     expect(created.params).toStrictEqual([
-      { id: expect.any(String), name: "Output" },
+      { id: expect.any(String), name: OUTPUT },
     ]);
-    expect((await readParam(ctx.client!, created.id, "Output")).value).toBe(
-      -1.2,
-    );
+    expect((await readParam(ctx.client!, created.id, OUTPUT)).value).toBe(-1.2);
   });
 });
 
@@ -146,6 +151,30 @@ describe("ppal-update-device at the ends of a param's range", () => {
   });
 });
 
+describe("ppal-update-device -inf", () => {
+  it.each(["-inf", "-inf dB"])(
+    "writes %s to Utility's Output as its raw minimum",
+    async (value) => {
+      // The default e2e tools leave out ppal-live-api, which reads the raw value.
+      await setConfig({ liveApiEnabled: true });
+
+      const deviceId = await createTestDevice(ctx.client!, "Utility", "t0");
+      const { entries, raw } = await writeThenReadRaw(
+        ctx.client!,
+        deviceId,
+        OUTPUT,
+        value,
+      );
+
+      expect(raw.value).toBe(raw.min);
+      // The entry reports what a read shows.
+      expect(entries[0]?.value).toBe(
+        (await readParam(ctx.client!, deviceId, OUTPUT)).value,
+      );
+    },
+  );
+});
+
 /**
  * Create a Glue Compressor on the first track.
  * @returns The new device's id
@@ -183,13 +212,13 @@ async function createSaturator(): Promise<string> {
  * two in step — a caller trusting the write response must never need a read to
  * correct it.
  * @param deviceId - Device holding the parameter
- * @param paramName - Parameter to write
+ * @param name - Parameter to write
  * @param value - Display value to request
  * @returns The parameter's value after the write
  */
 async function writeThenRead(
   deviceId: string,
-  paramName: string,
+  name: string,
   value: number | string,
 ): Promise<number | string | undefined> {
   const written = parseToolResult<UpdateDeviceResult>(
@@ -197,7 +226,7 @@ async function writeThenRead(
       name: "ppal-update-device",
       arguments: {
         id: deviceId,
-        params: [{ name: paramName, value: `${value}` }],
+        params: [{ name, value: `${value}` }],
       },
     }),
   );
@@ -210,16 +239,16 @@ async function writeThenRead(
       arguments: {
         id: deviceId,
         include: ["param-values"],
-        paramSearch: paramName,
+        paramSearch: name,
       },
     }),
   );
 
-  const readValue = result.parameters?.find((p) => p.name === paramName)?.value;
+  const readValue = result.parameters?.find((p) => p.name === name)?.value;
   const [entry] = written.params ?? [];
 
   expect(entry?.id).toStrictEqual(expect.any(String));
-  expect(entry?.name).toBe(paramName);
+  expect(entry?.name).toBe(name);
 
   if (entry?.value == null) {
     // Silence means the param took the number asked for.

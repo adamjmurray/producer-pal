@@ -63,9 +63,9 @@ describe("InstallationTab device section: plug-in host devices", () => {
   it("offers to install them when only they are missing", async () => {
     await renderDevice({ pluginHost: [...MISSING] });
 
-    expect(installLabel()).toBe("Install the plug-in wrapper devices");
+    expect(installLabel()).toBe("Install the companion devices");
     expect(screen.getByTestId("device-plugin-host").textContent).toBe(
-      "Plug-in wrapper devices: PPal Plug-in Effect is not installed; PPal Plug-in Instrument is installed",
+      "Companion devices: PPal Plug-in Effect is not installed; PPal Plug-in Instrument is installed",
     );
   });
 
@@ -74,7 +74,7 @@ describe("InstallationTab device section: plug-in host devices", () => {
       pluginHost: [{ ...MISSING[0], state: "differs" }, MISSING[1]],
     });
 
-    expect(installLabel()).toBe("Install the plug-in wrapper devices");
+    expect(installLabel()).toBe("Install the companion devices");
     expect(screen.getByTestId("device-plugin-host").textContent).toContain(
       "PPal Plug-in Effect differs from this build",
     );
@@ -85,7 +85,7 @@ describe("InstallationTab device section: plug-in host devices", () => {
 
     expect(installLabel()).toBeNull();
     expect(screen.getByTestId("device-plugin-host").textContent).toBe(
-      "Plug-in wrapper devices: installed",
+      "Companion devices: installed",
     );
   });
 
@@ -103,7 +103,7 @@ describe("InstallationTab device section: plug-in host devices", () => {
     });
 
     expect(screen.getByTestId("device-plugin-host").textContent).toBe(
-      "Plug-in wrapper devices: PPal Plug-in Effect is not installed; PPal Plug-in Instrument is installed",
+      "Companion devices: PPal Plug-in Effect is not installed; PPal Plug-in Instrument is installed",
     );
   });
 
@@ -115,7 +115,7 @@ describe("InstallationTab device section: plug-in host devices", () => {
     });
 
     expect(screen.getByTestId("device-plugin-host").textContent).toBe(
-      "Plug-in wrapper devices: installed",
+      "Companion devices: installed",
     );
     expect(installLabel()).toBe("Copy");
     expect(
@@ -144,7 +144,7 @@ describe("InstallationTab device section: plug-in host devices", () => {
     await renderDevice({ pluginHost: [...MISSING] });
 
     const detail =
-      "The installed device is already this one. Plug-in wrapper devices: PPal Plug-in Effect installed; PPal Plug-in Instrument already installed.";
+      "The installed device is already this one. Companion devices: PPal Plug-in Effect installed; PPal Plug-in Instrument already installed.";
 
     routes.device(
       jsonResponse({
@@ -177,7 +177,7 @@ describe("InstallationTab device section: plug-in host devices", () => {
         outcome: "current",
         path: DEVICE_PATH,
         detail:
-          "Plug-in wrapper devices: PPal Plug-in Effect failed: close any Set that uses it, or quit Live, then click Install.",
+          "Companion devices: PPal Plug-in Effect failed: close any Set that uses it, or quit Live, then click Install.",
         pluginHost: [{ name: "PPal Plug-in Effect", ok: false, path: "/p" }],
       }),
       jsonResponse(
@@ -208,7 +208,7 @@ describe("InstallationTab device section: plug-in host devices", () => {
   });
 });
 
-describe("InstallationTab device section: plug-in wrapper devices on a development build", () => {
+describe("InstallationTab device section: companion devices on a development build", () => {
   const fetchMock = installFetchMock();
   let routes: ReturnType<typeof routeInstallationFetch>;
 
@@ -260,7 +260,7 @@ describe("InstallationTab device section: plug-in wrapper devices on a developme
     await renderDev();
 
     expect(screen.getByTestId("device-install").textContent).toBe(
-      "Install the plug-in wrapper devices",
+      "Install the companion devices",
     );
     expect(
       (screen.getByTestId("device-install") as HTMLButtonElement).disabled,
@@ -271,7 +271,7 @@ describe("InstallationTab device section: plug-in wrapper devices on a developme
 
     await clickInstall(
       jsonResponse({
-        detail: "Plug-in wrapper devices: PPal Plug-in Effect installed.",
+        detail: "Companion devices: PPal Plug-in Effect installed.",
         pluginHost: [{ name: "PPal Plug-in Effect", status: "installed" }],
       }),
       jsonResponse(deviceStatusBody({ ...DEV, pluginHost: CURRENT })),
@@ -287,7 +287,7 @@ describe("InstallationTab device section: plug-in wrapper devices on a developme
     const done = screen.getByTestId("device-installed-path");
 
     expect(done.textContent).toBe(
-      "Plug-in wrapper devices: PPal Plug-in Effect installed.",
+      "Companion devices: PPal Plug-in Effect installed.",
     );
     expect(done.className).not.toContain("amber");
     // The status is read again, and the button goes back to a disabled Copy.
@@ -304,7 +304,7 @@ describe("InstallationTab device section: plug-in wrapper devices on a developme
     await clickInstall(
       jsonResponse({
         detail:
-          "Plug-in wrapper devices: PPal Plug-in Effect failed: close any Set that uses it, or quit Live, then click Install.",
+          "Companion devices: PPal Plug-in Effect failed: close any Set that uses it, or quit Live, then click Install.",
         pluginHost: [{ name: "PPal Plug-in Effect", ok: false, path: "/p" }],
       }),
     );
@@ -314,7 +314,7 @@ describe("InstallationTab device section: plug-in wrapper devices on a developme
     expect(done.className).toContain("amber");
     expect(done.textContent).toContain("then click Install.");
     expect(screen.getByTestId("device-install").textContent).toBe(
-      "Install the plug-in wrapper devices",
+      "Install the companion devices",
     );
   });
 

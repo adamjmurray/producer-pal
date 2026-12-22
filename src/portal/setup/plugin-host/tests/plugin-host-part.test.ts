@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 describe("installPluginHostParts", () => {
-  it("installs the embedded wrappers and reports each", () => {
+  it("installs the embedded companion devices and reports each", () => {
     const parts = installPluginHostParts(library);
 
     expect(
@@ -50,6 +50,8 @@ describe("installPluginHostParts", () => {
     ).toStrictEqual([
       ["PPal Plug-in Effect", undefined, "installed"],
       ["PPal Plug-in Instrument", undefined, "installed"],
+      ["PPal MPE Adapter", undefined, "installed"],
+      ["PPal Listener", undefined, "installed"],
     ]);
 
     for (const wrapper of PLUGIN_HOST_WRAPPERS) {
@@ -60,7 +62,7 @@ describe("installPluginHostParts", () => {
 
     expect(
       installPluginHostParts(library).map((p) => "status" in p && p.status),
-    ).toStrictEqual(["current", "current"]);
+    ).toStrictEqual(["current", "current", "current", "current"]);
   });
 
   it("reports a wrapper that fails and still installs the other", () => {
@@ -95,7 +97,7 @@ describe("pluginHostPartsOf", () => {
         status: "updated",
         path: "/p",
         detail:
-          "Replaced the installed wrapper. A Set that's already open keeps the old one until it's reopened.",
+          "Replaced the installed file. A Set that's already open keeps the old one until it's reopened.",
       },
       { name: base.name, status: "installed", path: "/p" },
       { name: base.name, status: "current", path: "/p" },
@@ -116,7 +118,7 @@ describe("pluginHostPartsOf", () => {
       ok: false,
       path: "/p",
       detail:
-        "Couldn't install the wrapper (EBUSY: resource busy). The wrapper file was not changed. It may be open in Live: close any Set that uses it, or quit Live, then run install-producer-pal again.",
+        "Couldn't install it (EBUSY: resource busy). The file was not changed. It may be open in Live: close any Set that uses it, or quit Live, then run install-producer-pal again.",
     });
   });
 
@@ -136,7 +138,7 @@ describe("pluginHostPartsOf", () => {
       ok: false,
       path: "/p",
       detail:
-        "Couldn't install the wrapper (ENOSPC). The wrapper file was not changed. Try again: run install-producer-pal again. A temp file couldn't be deleted: /p.tmp-1.",
+        "Couldn't install it (ENOSPC). The file was not changed. Try again: run install-producer-pal again. A temp file couldn't be deleted: /p.tmp-1.",
     });
   });
 });
@@ -170,7 +172,7 @@ describe("pluginHostPartsOf for the chat UI", () => {
 });
 
 describe("pluginHostStates", () => {
-  it("reports missing, differing and current wrappers", () => {
+  it("reports missing, differing and current devices", () => {
     installPluginHostParts(library);
     writeFileSync(pluginHostPath(library, PLUGIN_HOST_WRAPPERS[0]), "other");
     rmSync(pluginHostPath(library, PLUGIN_HOST_WRAPPERS[1]));
@@ -178,11 +180,15 @@ describe("pluginHostStates", () => {
     expect(pluginHostStates(library)?.map((w) => w.state)).toStrictEqual([
       "differs",
       "missing",
+      "current",
+      "current",
     ]);
 
     installPluginHostParts(library);
 
     expect(pluginHostStates(library)?.map((w) => w.state)).toStrictEqual([
+      "current",
+      "current",
       "current",
       "current",
     ]);
@@ -198,7 +204,7 @@ describe("describePluginHostParts", () => {
     expect(describePluginHostParts([])).toBe("");
   });
 
-  it("names what became of each wrapper", () => {
+  it("names what became of each device", () => {
     expect(
       describePluginHostParts([
         { name: "A", status: "installed", path: "/a" },
@@ -206,7 +212,7 @@ describe("describePluginHostParts", () => {
         { name: "C", ok: false, path: "/c", detail: "No." },
       ]),
     ).toBe(
-      "Plug-in wrapper devices: A installed; B already installed; C failed: No.",
+      "Companion devices: A installed; B already installed; C failed: No.",
     );
   });
 });

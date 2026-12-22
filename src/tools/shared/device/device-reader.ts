@@ -18,6 +18,7 @@ import {
   readMacroVariations,
 } from "./helpers/device-reading.ts";
 import {
+  countHostedParams,
   detectHostedPlugin,
   type HostedPlugin,
 } from "./helpers/params/hosted-plugin-reading.ts";
@@ -50,6 +51,11 @@ export interface ReadDeviceOptions {
   paramSearch?: string;
   /** Matches to skip before the page of params. */
   paramOffset?: number;
+  /**
+   * Give a hosted plug-in's `paramCount` even when listing no params. Costs a
+   * wrapper probe, so a track read leaves it off.
+   */
+  includeParamCount?: boolean;
   depth?: number;
   maxDepth?: number;
   parentPath?: string | null;
@@ -398,6 +404,7 @@ export function readDevice(
     includeActions,
     paramSearch,
     paramOffset,
+    includeParamCount: options.includeParamCount,
   });
 
   return deviceInfo;
@@ -448,6 +455,7 @@ interface DeviceDetailOptions {
   includeActions: boolean;
   paramSearch: string | undefined;
   paramOffset: number | undefined;
+  includeParamCount: boolean | undefined;
 }
 
 /**
@@ -480,6 +488,8 @@ function appendDeviceDetails(
         opts.paramOffset,
       );
     }
+  } else if (opts.includeParamCount && opts.hosted?.label != null) {
+    addHostedParamCount(device, deviceInfo);
   }
 
   if (opts.includeSample) {
@@ -509,6 +519,22 @@ function appendDeviceDetails(
     if (actions.length > 0) {
       deviceInfo.actions = actions;
     }
+  }
+}
+
+/**
+ * Add a hosted plug-in's `paramCount`, left out when the wrapper gives none.
+ * @param device - The wrapper device
+ * @param deviceInfo - Device info object to mutate
+ */
+function addHostedParamCount(
+  device: LiveAPI,
+  deviceInfo: Record<string, unknown>,
+): void {
+  const paramCount = countHostedParams(device.id);
+
+  if (paramCount != null) {
+    deviceInfo.paramCount = paramCount;
   }
 }
 

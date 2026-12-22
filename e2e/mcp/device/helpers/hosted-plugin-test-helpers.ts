@@ -27,10 +27,21 @@ export interface HostedDevice {
   path: string;
   type: string;
   hosted?: boolean;
+  format?: string;
   paramCount?: number;
   name?: string;
   detail?: string;
   parameters?: { id: string; name: string; value?: string }[];
+}
+
+/**
+ * What a hosted device shows for a param.
+ * @param device - The device, read with that param
+ * @param name - The param's name
+ * @returns The shown value, or undefined when the device has no such param
+ */
+function shownValue(device: HostedDevice, name: string): string | undefined {
+  return device.parameters?.find((param) => param.name === name)?.value;
 }
 
 /**
@@ -70,12 +81,14 @@ export function hostedPluginHelpers(
     track: number;
     path: string;
     hosted?: boolean;
+    format?: string;
     paramCount?: number;
   }> {
     const track = await createMidiTrack(ctx.client!);
     const created = await call<{
       path: string;
       hosted?: boolean;
+      format?: string;
       paramCount?: number;
     }>("ppal-create-device", {
       deviceName,
@@ -88,8 +101,48 @@ export function hostedPluginHelpers(
       track,
       path: created.path,
       hosted: created.hosted,
+      format: created.format,
       paramCount: created.paramCount,
     };
+  }
+
+  /**
+   * Host a plug-in on a new MIDI track, with a four-bar clip in its first slot.
+   * @param deviceName - The plug-in's name in Live's browser
+   * @returns The track index, the device's path and the clip's id
+   */
+  async function hostWithClip(
+    deviceName: string,
+  ): Promise<{ track: number; path: string; clipId: string }> {
+    const { track, path } = await hostOnNewTrack(deviceName);
+    const clip = await call<{ id: string }>("ppal-create-clip", {
+      path: `t${track}/s0`,
+      notes: "C3 1|1",
+      length: "4bar",
+    });
+
+    return { track, path, clipId: clip.id };
+  }
+
+  /**
+   * List the plug-ins Live's browser shows for a search.
+   * @param query - Name filter
+   * @param format - Only this format, like "AU"
+   * @returns The plug-ins
+   */
+  async function listPlugins(
+    query: string,
+    format?: string,
+  ): Promise<{ name: string; format: string }[]> {
+    const { plugins } = await call<{
+      plugins: { name: string; format: string }[];
+    }>("ppal-library", {
+      action: "list-plugins",
+      query,
+      ...(format != null && { format }),
+    });
+
+    return plugins;
   }
 
   /**
@@ -103,6 +156,19 @@ export function hostedPluginHelpers(
       path,
       ...(paramSearch && { include: ["param-values"], paramSearch }),
     });
+  }
+
+  /**
+   * Read what a device shows for one param.
+   * @param path - The device's path
+   * @param name - The param's name
+   * @returns The shown value
+   */
+  async function readParam(
+    path: string,
+    name: string,
+  ): Promise<string | undefined> {
+    return shownValue(await readDevice(path, name), name);
   }
 
   /**
@@ -138,6 +204,22 @@ export function hostedPluginHelpers(
     return readDevice(`${copy}/${path.split("/").at(-1)}`, paramSearch);
   }
 
+  /**
+   * Duplicate a track, then read what the copy's counterpart of a device shows
+   * for one param.
+   * @param track - Index of the track to duplicate
+   * @param path - The original device's path
+   * @param name - The param's name
+   * @returns The shown value on the copy
+   */
+  async function readParamOnCopy(
+    track: number,
+    path: string,
+    name: string,
+  ): Promise<string | undefined> {
+    return shownValue(await readDeviceOnCopy(track, path, name), name);
+  }
+
   if (options.hosts !== false) {
     skipBeforeLive(ctx, "12.4", HOSTING_NEEDS);
   }
@@ -145,7 +227,11 @@ export function hostedPluginHelpers(
   return {
     call,
     hostOnNewTrack,
+    hostWithClip,
+    listPlugins,
     readDevice,
+    readParam,
+    readParamOnCopy,
     duplicateTrack,
     readDeviceOnCopy,
   };

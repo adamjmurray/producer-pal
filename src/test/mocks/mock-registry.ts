@@ -166,6 +166,25 @@ export function keepsParamValue(
 }
 
 /**
+ * Make an object ignore writes to one property, the way Live drops an `arm` it
+ * can't honor without an error.
+ * @param mock - The registered mock
+ * @param property - The property whose writes do nothing
+ */
+export function ignoresWritesTo(
+  mock: RegisteredMockObject,
+  property: string,
+): void {
+  const write = mock.set.getMockImplementation();
+
+  mock.set.mockImplementation((name: string, ...args: unknown[]) => {
+    if (name !== property) {
+      write?.(name, ...args);
+    }
+  });
+}
+
+/**
  * Give a parameter an arrangement automation state, and make writes to a
  * property other than its `value` move or keep its `value`, the way a real
  * write to a send level, gain or mute does. The state stays put: Live updates
@@ -448,8 +467,8 @@ function effectiveInNote(chain: RegisteredMockObject): unknown {
  * Kill a registered object the way Live does.
  *
  * A fresh lookup misses it, but anything already holding it keeps the stale id
- * — only its path clears and its property reads dry up. `confirmDeleted` in
- * `tools/actions/delete/helpers/delete-object-by-type.ts` depends on that split.
+ * — only its path clears and its property reads dry up. `watchObject` in
+ * `tools/actions/delete/helpers/confirm-deleted.ts` falls back on that split.
  *
  * Exported for the fixtures whose own `call` implementations destroy something
  * — an arrangement create clears the range it writes to — since those never

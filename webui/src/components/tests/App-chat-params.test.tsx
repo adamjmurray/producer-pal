@@ -6,7 +6,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { render } from "@testing-library/preact";
+import { render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, type vi } from "vitest";
 import "./App-mocks-test-helpers";
 import { useChat } from "#webui/hooks/chat/use-chat";
@@ -14,7 +14,11 @@ import { useSettings } from "#webui/hooks/settings/use-settings";
 import { SUBAGENT_PRESET_PARAM } from "#webui/hooks/settings/presets/preset-extra-params";
 import { PRESETS_STORAGE_KEY } from "#webui/hooks/settings/presets/preset-storage";
 import { setSystemPromptStatus } from "./App-context-mocks";
-import { installAppTestSetup, mockSettingsHook } from "./App-test-helpers";
+import {
+  installAppTestSetup,
+  mockChatHook,
+  mockSettingsHook,
+} from "./App-test-helpers";
 import { App } from "#webui/components/App";
 
 /**
@@ -27,6 +31,22 @@ function lastExtraParams(): Record<string, unknown> {
     | undefined;
 
   return props?.extraParams ?? {};
+}
+
+/**
+ * Render App with no conversation open, so only the saved model is in play.
+ * @param savedModel - The model saved in settings
+ */
+function renderWithSavedModelOnly(savedModel: string): void {
+  (useChat as ReturnType<typeof vi.fn>).mockReturnValue({
+    ...mockChatHook,
+    activeModel: null,
+  });
+  (useSettings as ReturnType<typeof vi.fn>).mockReturnValue({
+    ...mockSettingsHook,
+    savedModel,
+  });
+  render(<App />);
 }
 
 describe("App chat params", () => {
@@ -74,5 +94,19 @@ describe("App chat params", () => {
     expect(lastExtraParams()[SUBAGENT_PRESET_PARAM]).toStrictEqual(
       expect.objectContaining({ model: "gemini-worker", smallModelMode: true }),
     );
+  });
+
+  it("offers the saved model's thinking levels when no conversation is open", () => {
+    renderWithSavedModelOnly("gemini-2.5-flash");
+
+    expect(
+      screen.getByRole("button", { name: /Thinking level/ }),
+    ).toBeDefined();
+  });
+
+  it("offers no thinking levels when the saved model has none", () => {
+    renderWithSavedModelOnly("gemini-2.0-flash");
+
+    expect(screen.queryByRole("button", { name: /Thinking level/ })).toBeNull();
   });
 });

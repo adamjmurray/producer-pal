@@ -15,16 +15,19 @@ import {
   type JudgeDecidedBy,
 } from "../json-results/types.ts";
 
+/** The judge record or the live judge details. */
+interface DecidedJudge {
+  decidedBy?: JudgeDecidedBy;
+  decider?: JsonDeciderJudgment;
+}
+
 /**
  * One line on who decided a judge verdict and how sure the decider was.
  *
  * @param judge - The judge record or the live judge details
  * @returns The note, or undefined when the decider was not asked
  */
-export function deciderJudgeNote(judge: {
-  decidedBy?: JudgeDecidedBy;
-  decider?: JsonDeciderJudgment;
-}): string | undefined {
+export function deciderJudgeNote(judge: DecidedJudge): string | undefined {
   const { decider } = judge;
 
   if (decider == null) {
@@ -48,10 +51,7 @@ export function deciderJudgeNote(judge: {
  * @param judge - The judge record
  * @returns Who decided, or undefined when the decider was not asked
  */
-export function deciderJudgeTag(judge: {
-  decidedBy?: JudgeDecidedBy;
-  decider?: JsonDeciderJudgment;
-}): string | undefined {
+export function deciderJudgeTag(judge: DecidedJudge): string | undefined {
   const { decider } = judge;
 
   if (decider == null) {

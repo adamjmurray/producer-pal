@@ -1355,6 +1355,17 @@
         "typescript/no-unnecessary-type-parameters": "off"
       }
     },
+    // PERMANENT, 2. @google/genai declares its plain request shapes as classes,
+    // and its own docs pass object literals to `sendToolResponse`. Building
+    // them with `new` would add a runtime import that the genai test mocks
+    // don't provide, for no change on the wire.
+    {
+      "files": ["webui/src/hooks/voice/gemini/gemini-message-handler.ts"],
+      "plugins": ["typescript"],
+      "rules": {
+        "typescript/no-unsafe-class-instance-assignment": "off"
+      }
+    },
     // Enabling the oxc plugin (for `no-accumulating-spread`) turns its whole
     // category on, and two of its rules are wrong here.
     //

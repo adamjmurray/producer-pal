@@ -11,12 +11,16 @@ describe("snapToPalette", () => {
   it.each([
     ["red", "#FF0000", "#FF3636"],
     ["orange", "#FFA500", "#FFA529"],
+    ["light pink, onto the first entry", "#FFB6C1", "#FF94A6"],
     ["green", "#00FF00", "#1AFF2F"],
     ["blue", "#0000FF", "#1A2F96"],
     ["purple, not the pink-red Live snaps it to", "#800080", "#624BAD"],
     ["mid gray", "#808080", "#7B7B7B"],
     ["white", "#FFFFFF", "#FFFFFF"],
     ["black", "#000000", "#3C3C3C"],
+    ["near black, on the dark end of the sRGB curve", "#050505", "#3C3C3C"],
+    ["a very dark navy", "#000A3C", "#1A2F96"],
+    ["a green with no red or blue to speak of", "#00AF0A", "#539F31"],
   ])("maps %s %s to %s", (_name, requested, expected) => {
     expect(snapToPalette(requested)).toBe(expected);
   });

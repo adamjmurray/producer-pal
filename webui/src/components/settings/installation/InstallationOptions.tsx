@@ -6,7 +6,7 @@
 import { useGlobalSettings } from "#webui/hooks/connection/use-global-settings";
 import { useNetworkAccess } from "#webui/hooks/settings/installation/use-network-access";
 import { FINISH_INSTALLATION_DOCS_URL } from "#webui/lib/config";
-import { linkClass } from "./helpers/installation-classes";
+import { errorTextClass, linkClass } from "./helpers/installation-classes";
 
 /**
  * The machine-wide notices the Max for Live device can show: the unfinished
@@ -59,6 +59,15 @@ export function InstallationOptions() {
         />
         Automatically check for new versions
       </label>
+
+      {/* Always rendered, so a screen reader announces the text put into it. */}
+      <p
+        className={`text-xs empty:hidden ${errorTextClass}`}
+        role="alert"
+        data-testid="installation-options-error"
+      >
+        {settings.saveError}
+      </p>
     </div>
   );
 }

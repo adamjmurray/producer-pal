@@ -78,6 +78,32 @@ the write lands as asked, and the clip's entry says so in `detail`:
   can change the region after the notes are written.
 - Muted notes are never counted. `code` rewrites are not checked yet.
 
+### What plays
+
+The region is what the clip sounds, not what its markers span:
+
+- A session clip plays `start_marker`..`end_marker`, or when looping from the
+  earlier of `start_marker` and `loop_start` to `loop_end`.
+- An arrangement clip also stops where it ends on the timeline. Live keeps a
+  trimmed clip's notes and markers and only shortens the clip, so a 2-bar piece
+  cut from an 8-bar clip still holds 8 bars of notes and an `end` of `9|1`. This
+  is true of every trim: `arrangementSplit`, a shorter `arrangementLength` (on
+  `ppal-update-clip` or `ppal-duplicate`), a `sourceStart` copy, and a clip
+  trimmed by hand in Live. No tool deletes the notes it trims away, so dragging
+  the clip's edge back out in Live restores them.
+- A looping arrangement clip that ends partway round its loop plays two
+  stretches: `loop_start` up to where it stops, and `start_marker`..`loop_end`.
+
+Edits reach every note a read lists, silent ones included, so `read-clip` keeps
+listing them and says which ones sound. When any listed note starts outside what
+plays it adds:
+
+- `unplayedNotes`: how many do.
+- `plays`: the stretch that sounds, in the clip's meter with the end excluded
+  (`"3|1-5|1"`), or two comma-separated stretches.
+
+Neither field is shown when every listed note plays.
+
 ## Notes cut short by an overlap
 
 Live holds no two overlapping notes at one pitch: it cuts the earlier one at the
@@ -97,6 +123,46 @@ so in `detail`: `N notes shortened by the next note at the same pitch`.
 - A create-clip call with `code` reports the code's overlaps, not those of the
   `notes` it replaced.
 
+## A pitch list read as a scale
+
+In bar|beat, `C3 D3 E3 F3 1|1,2,3,4` plays all four pitches on every beat, but
+it's what a model writes when it means one pitch per beat. When a bare list of 3
+or more pitches sits over exactly as many positions, the notes land as written
+and the clip's entry says so in `detail`:
+`all 4 pitches play on each beat (16 notes). If you meant one pitch per beat, write [C3 D3 E3 F3] 1|1,2,3,4 instead`.
+
+- `ppal-create-clip` and `ppal-update-clip` notes writes check it; a create with
+  `code` doesn't, since code replaced the notes.
+- A pitch bracket, a repeat (`x3`) or a different count of positions isn't
+  flagged: those are how chords and lines are written. Two pitches aren't
+  either, since a dyad on two beats is common. A bracket after the group's
+  positions just ends the group (`C3 E3 G3 1|1,2,3 [C4 D4] 2|1,2` is flagged).
+- The positions in the rewrite are counted in the clip's own meter, so in 6/8 an
+  eighth is one beat.
+- Only flagged when the group is just distinct pitches then distinct plain
+  positions and the rewrite parses, so the count holds and the rewrite loses
+  nothing. A setting or bar copy among them, an out-of-range pitch, or any `v0`
+  in the string (it can delete the group's notes) means no hint.
+- Only the first such group in a string is reported. Stark and MIDI JSON have no
+  such shape.
+
+## A beat past the bar
+
+`1|5` in 4/4 lands at `2|1`, and `1|9` at `3|1`, which is rarely what was meant.
+The position is honored and the call warns:
+`Beat 9 exceeds the bar (beatsPerBar=4); it will land in a later bar — did you mean a higher bar number?`
+
+- The same check covers a standalone position (`start`, a locator time, an
+  envelope point), a transform range bound and a beat written in bar|beat
+  `notes`.
+- A transform range's end may be the next bar's downbeat (`1|1-1|5` in 4/4, the
+  whole of bar 1) and is quiet; anything later warns. Everywhere else the first
+  beat past the bar's last warns.
+- `notes` warns once per call, naming the first such beat, however many notes or
+  clips it covers. The meter is each clip's own.
+- A repeat or bar copy that runs over the bar line is normal and quiet; only the
+  repeat's written start is checked.
+
 ## Muted notes
 
 No note notation can spell a muted note, so a muted note read back as an
@@ -113,9 +179,19 @@ ordinary one and the model took it for a note that plays. Muted notes (Live's
   rewrites write them back as they were. A transform-only update on a clip of
   only muted notes is ignored, and says so.
 - **A note whose pitch is outside 0-127 is skipped with a warning** in every
-  notation (bar|beat, MIDI JSON, Stark notes and chord symbols). It is never
-  clamped: a clamped pitch is a note nobody wrote. A transform is not a
-  notation: its `pitch` result is clamped to 0-127, like its other values.
+  notation (bar|beat, MIDI JSON, Stark notes and chord symbols) and in the notes
+  `code` returns. It is never clamped: a clamped pitch is a note nobody wrote. A
+  transform is not a notation: its `pitch` result is clamped to 0-127, like its
+  other values.
+- **An out-of-range velocity, velocity deviation or probability is clamped with
+  a warning** in bar|beat, MIDI JSON and `code` notes. MIDI JSON and `code` warn
+  once per clip, counting each key (`v outside 1 to 127 (2)`), and report
+  malformed notes they dropped the same way. Two other changes are reported in
+  the same warning: a duration under 0.001 raised to it (`d below 0.001`; not on
+  a delete marker), and a `d`, `v` or `vd` replaced by its default because it
+  isn't a number (`non-numeric vd set to 0`). `vd` is coerced first, so a
+  numeric string like `"5"` is used and stays quiet; `d` and `v` take only real
+  numbers. An omitted value is no change and says nothing.
 - **A note written at a muted note's pitch and start replaces it**: the model
   asked for a note there. A delete marker aimed at one is a no-op, since the
   note doesn't exist to it. A transform that moves a note there replaces it too,

@@ -179,6 +179,8 @@ export function readOneDevice(
     maxDepth: drumMapReadDepth(maxDepth, includeDrumMap, chainsForDrumMap),
     paramSearch,
     paramOffset,
+    // Only a device read pays the wrapper probe; a track read doesn't.
+    includeParamCount: true,
   };
 
   const result = readDeviceTarget(deviceId, path, readOptions, targetNames);

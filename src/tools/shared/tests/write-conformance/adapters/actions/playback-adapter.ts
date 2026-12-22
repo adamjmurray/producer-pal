@@ -16,6 +16,7 @@ import {
 } from "#src/tools/session/tests/playback/playback-test-helpers.ts";
 import {
   LIVE_FAILURE,
+  failOnSet,
   manyScenario,
   repeatScenario,
 } from "../../write-conformance-fixtures.ts";
@@ -51,9 +52,23 @@ export const playbackAdapter: WriteToolAdapter = {
     replacedLater: "plays existing clips; nothing is created or moved",
     afterChange:
       "one fire per target, so nothing can have changed before a throw",
-    wrongLength:
-      "takes no per-target list: every other param applies to the call",
     countWithDestinations: "takes no count",
+  },
+
+  wrongLength: () => {
+    setUpClips(2);
+
+    return { id: "c0,c1", record: true, slotRecordLength: "1bar,2bar,4bar" };
+  },
+
+  wholeCallThrows: () => {
+    failOnSet(setupPlaybackLiveSet());
+
+    return {
+      args: { action: "stop", startTime: "5|1" },
+      message: LIVE_FAILURE,
+      landed: "transport stopped",
+    };
   },
 
   many: (n) => {
@@ -134,6 +149,39 @@ export const playbackAdapter: WriteToolAdapter = {
       setUpClips(2);
 
       return { action: "stop", startTime: "garbage" };
+    },
+    () => {
+      setUpClips(2);
+
+      return { action: "stop", record: true };
+    },
+    // An empty slot records only with record: true.
+    () => {
+      setUpClips(2);
+
+      return { id: "c0", slotRecordLength: "1bar" };
+    },
+    // Live's count-in would hold the transport still, so record is refused.
+    () => {
+      setupPlaybackLiveSet({ count_in_duration: 1 });
+
+      return { action: "play-arrangement", record: true };
+    },
+    // endTime and endAfter each stop the transport.
+    () => {
+      setUpClips(2);
+
+      return { action: "play-arrangement", endTime: "5|1", endAfter: "1bar" };
+    },
+    () => {
+      setUpClips(2);
+
+      return { action: "stop", endAfter: "1bar" };
+    },
+    () => {
+      setUpClips(2);
+
+      return { id: "c0", endAfter: "0bar" };
     },
   ],
 

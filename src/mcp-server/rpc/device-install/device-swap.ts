@@ -18,10 +18,12 @@ import { SETUP_BUDGET_MS } from "#src/portal/setup/setup-deadline.ts";
 import { SetupFailed } from "#src/portal/setup/setup-failure.ts";
 import {
   mayHaveSwapped,
+  replaceBody,
   type ReplacedTrack,
   trackOf,
 } from "#src/portal/update/replace-device-request.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
+import { type HostDevice } from "#src/shared/max/contracts/device-install-contract.ts";
 import {
   type RemoteScriptPing,
   remoteScriptPing,
@@ -33,6 +35,11 @@ import {
 import { RemoteScriptTimeout } from "../remote-script/remote-script-errors.ts";
 import { deviceSwapCheck } from "./device-swap-check.ts";
 import { deviceInstallStatus } from "./device-install-status.ts";
+import { askHostDevice } from "./host-device.ts";
+
+// Short: V8 answers at once unless Live is busy, and the swap can go ahead by
+// name without it.
+const HOST_DEVICE_WAIT_MS = 2000;
 
 /**
  * - `swapping`: Live swapped it, or answered as if it will.
@@ -48,6 +55,8 @@ export type DeviceSwap =
 export interface SwapDeps {
   ping: () => Promise<RemoteScriptPing>;
   request: (request: RemoteScriptRequest) => Promise<RemoteScriptReply>;
+  /** Where this device sits in the Set, or null when V8 doesn't say */
+  hostDevice: () => Promise<HostDevice | null>;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
 }
@@ -55,6 +64,7 @@ export interface SwapDeps {
 const REAL_DEPS: SwapDeps = {
   ping: remoteScriptPing,
   request: remoteScriptRequest,
+  hostDevice: () => askHostDevice(HOST_DEVICE_WAIT_MS),
   now: Date.now,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
@@ -82,11 +92,14 @@ export async function swapForLibraryCopy(
     return { status: "refused", error: check.reason };
   }
 
+  // By path, so a renamed device is found too.
+  const host = await deps.hostDevice();
+
   try {
     const reply = await requestWithBrowserRetry(
       {
         route: "/replace-producer-pal",
-        body: { path: check.copy },
+        body: replaceBody(check.copy, host),
         thrown: requestThrew,
         // Only the chat UI's Installation tab reaches this, so a person reads it:
         // no tool name.

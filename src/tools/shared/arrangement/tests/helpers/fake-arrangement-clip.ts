@@ -28,11 +28,16 @@ export interface FakeClipState {
   warping: boolean;
   /** Where the next clip on the lane starts; growth stops there. */
   nextClipStart: number;
-  /** Arrangement beats per second, for unwarped audio. */
+  /** Arrangement beats per second at no transpose, for unwarped audio. */
   beatsPerSecond: number;
+  /** Transpose; +12 halves what a second of unwarped audio covers. */
+  pitchCoarse: number;
+  pitchFine: number;
   /** The clip's track, or null for one with none. */
   trackIndex: number | null;
 }
+
+type SetProperty = (property: string, value: number) => void;
 
 export interface FakeClip {
   clip: LiveAPI;
@@ -59,6 +64,8 @@ export function fakeArrangementClip(
     warping: true,
     nextClipStart: Infinity,
     beatsPerSecond: DEFAULT_BEATS_PER_SECOND,
+    pitchCoarse: 0,
+    pitchFine: 0,
     trackIndex: 0,
     ...overrides,
   };
@@ -68,7 +75,9 @@ export function fakeArrangementClip(
       end,
       startMarker: state.startMarker,
       inSeconds: !state.warping,
-      beatsPerSecond: state.beatsPerSecond,
+      beatsPerSecond:
+        state.beatsPerSecond /
+        2 ** ((state.pitchCoarse + state.pitchFine / 100) / 12),
       room: state.nextClipStart - state.startTime,
     });
 
@@ -81,6 +90,8 @@ export function fakeArrangementClip(
     start_time: () => state.startTime,
     end_time: () => state.startTime + state.span,
     warping: () => (state.warping ? 1 : 0),
+    pitch_coarse: () => state.pitchCoarse,
+    pitch_fine: () => state.pitchFine,
   };
 
   const write: Record<string, (value: number) => void> = {
@@ -124,6 +135,37 @@ export function fakeArrangementClip(
   } as unknown as LiveAPI;
 
   return { clip, state, set };
+}
+
+/**
+ * Put a handler in front of the fake clip's `set`.
+ * @param fake - The fake clip
+ * @param handler - Handles each write; call `live` to let it through
+ */
+export function interceptSets(
+  { set }: Pick<FakeClip, "set">,
+  handler: (property: string, value: number, live: SetProperty) => void,
+): void {
+  const live = set.getMockImplementation() as SetProperty;
+
+  set.mockImplementation((property: string, value: number) => {
+    handler(property, value, live);
+  });
+}
+
+/**
+ * Make the fake clip ignore a `loop_end` it already has, as Live can.
+ * @param fake - The fake clip
+ */
+export function ignoreRepeatedLoopEnd({
+  state,
+  set,
+}: Pick<FakeClip, "state" | "set">): void {
+  interceptSets({ set }, (property, value, live) => {
+    if (!(property === "loop_end" && value === state.unloopedEnd)) {
+      live(property, value);
+    }
+  });
 }
 
 /**

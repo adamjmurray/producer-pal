@@ -4,7 +4,13 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { evaluateTransform } from "#src/notation/transform/transform-evaluator.ts";
+import { applyAudioTransform } from "#src/notation/transform/transform-audio-evaluator.ts";
+import {
+  applyTransforms,
+  evaluateTransform,
+  tryParseTransform,
+} from "#src/notation/transform/transform-evaluator.ts";
+import { createTestNotes } from "./transform-evaluator-test-helpers.ts";
 
 const CTX = { position: 0, timeSig: { numerator: 4, denominator: 4 } };
 
@@ -232,7 +238,7 @@ describe("Transform Evaluator - Math Functions", () => {
     });
   });
 
-  describe("negative literals and unary minus", () => {
+  describe("negative literals", () => {
     it("subtracting a negative literal adds (note.velocity - -1)", () => {
       const result = evaluateTransform("velocity = note.velocity - -1", CTX, {
         velocity: 10,
@@ -261,6 +267,89 @@ describe("Transform Evaluator - Math Functions", () => {
     });
   });
 });
+
+describe("Transform Evaluator - unary minus", () => {
+  // note.velocity is 10; cos(n/4) is 1 at position 0.
+  it.each([
+    ["20 * -cos(n/4)", -20],
+    ["-cos(n/4) * 20", -20],
+    ["-note.velocity", -10],
+    ["-abs(3)", -3],
+    ["-(2+3)", -5],
+    ["- n/4", -1],
+    ["- 2bar", -8],
+    ["- 5", -5],
+    ["- -note.velocity", 10],
+    ["--note.velocity", 10],
+    ["-(-(2+3))", 5],
+    ["max(-note.velocity, -20)", -10],
+  ])("evaluates %s = %d", (expression, expected) => {
+    expect(evaluateAtVelocity10(expression)).toBe(expected);
+  });
+
+  it.each([
+    ["3 - -note.velocity", 13],
+    ["3 - - 1", 4],
+    ["3 -note.velocity", -7],
+    ["2 * -note.velocity + 5", -15],
+    ["-note.velocity + 5", -5],
+    ["-note.velocity / 4", -2.5],
+    ["100 / -note.velocity / 2", -5],
+    // `%` wraps, so -(10 % 4) = -2 would be a different answer.
+    ["-note.velocity % 4", 2],
+    ["-(note.velocity % 4)", -2],
+  ])("binds tighter than binary operators: %s = %d", (expression, expected) => {
+    expect(evaluateAtVelocity10(expression)).toBe(expected);
+  });
+
+  it.each([
+    ["2 * -3", -6],
+    ["3 - -1", 4],
+    ["3-1", 2],
+    ["-1 - 1", -2],
+    ["-1 % 4", 3],
+    ["7 % -3", -2],
+    ["-n/4 * 2", -2],
+    ["1bar-n/4", 3],
+    ["pow(-2, 2)", 4],
+    ["-pow(2, 2)", -4],
+  ])("still evaluates %s = %d", (expression, expected) => {
+    expect(evaluateAtVelocity10(expression)).toBe(expected);
+  });
+
+  it("works on audio clips", () => {
+    expect(applyAudioTransform(6, 0, "gain = -audio.gain").gain).toBe(-6);
+  });
+
+  it("works in a where() predicate", () => {
+    const notes = createTestNotes([{ velocity: 30 }, { velocity: 90 }]);
+
+    applyTransforms(notes, "where(-note.velocity < -50): velocity = 1", 4, 4);
+
+    expect(notes.map((note) => note.velocity)).toStrictEqual([30, 1]);
+  });
+
+  it.each([
+    ["where(-note.index < 0): velocity = 1", "note.index"],
+    ["velocity = sin(-note.start)", "it can't use note.start"],
+    ["ratchet(- n/16)", "ratchet() grid must be greater than 0"],
+    ["merge(-(n/16))", "merge() gap tolerance can't be negative"],
+  ])("still checks what is behind the minus: %s", (transform, message) => {
+    expect(() => tryParseTransform(transform, 4, 4)).toThrow(message);
+  });
+});
+
+/**
+ * @param expression - The expression to evaluate
+ * @returns Its value at 1|1 in 4/4, on a note with velocity 10
+ */
+function evaluateAtVelocity10(expression: string): number {
+  const result = evaluateTransform(`deviation = ${expression}`, CTX, {
+    velocity: 10,
+  });
+
+  return result.deviation!.value;
+}
 
 describe("Transform Evaluator - Modulo Operator", () => {
   it.each([

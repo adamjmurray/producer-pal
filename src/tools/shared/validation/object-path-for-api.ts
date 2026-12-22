@@ -149,6 +149,28 @@ export function pathField(
 }
 
 /**
+ * Put an object's current path on an entry, keeping the old one when the object
+ * has none now. Ids don't shift when a call adds or removes tracks, so a path
+ * written earlier in the call is read again from the id.
+ * @param target - The entry, or a part of it, changed in place
+ * @param id - The object's id
+ */
+export function refreshPath(
+  target: { path?: string },
+  id: string | undefined,
+): void {
+  if (id == null) {
+    return;
+  }
+
+  const path = objectPathForApi(LiveAPI.from(id));
+
+  if (path != null) {
+    target.path = path;
+  }
+}
+
+/**
  * How a warning names the object it was working on. Both spellings, always: the
  * model addressed the object by one of them and can't be expected to map the
  * other back.

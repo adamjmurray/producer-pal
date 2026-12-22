@@ -13,21 +13,82 @@ Part of [Skip entries, tool by tool](README.md).
   entry plus `<error>; already changed: name, color, tempo, time signature`;
   later scenes still run, and the deadline skips the ones it never reached.
   `focus` selects the last scene written.
+- **update-track's `convert` runs last, through the remote script.** The track's
+  other writes land first. When it converts, the entry carries `converted.track`
+  (the new track's `id`, `path` and `name`). Live deletes a source track that
+  has no clips: the entry then says so in `detail`, has
+  `converted.sourceRemoved: true`, and drops its own `path`, which names another
+  track by then. The values the call wrote to the source went with it, so they
+  are written again on the new track (name, color, mixer, sends, routing, mute,
+  solo, arm, monitoring) and the entry reports what that track kept. A value the
+  new track won't take is a `detail` that names it and what landed before it
+  (`; already changed: …`); the conversion still reports as landed. A kept
+  source keeps its values. A conversion that didn't happen is a `detail`
+  (`not converted: …`): a return or main track, a track holding the Producer Pal
+  device (directly or inside a rack or pad: it would move or be deleted), a
+  group track, a track with no devices, a clip-less track that is its group's
+  only child (Live crashes on it), or no remote script. With nothing else asked
+  of the track it is a skip. With no answer the entry says it _may have
+  converted_.
+- **update-track names every track where it sits when the call ends.** Each
+  conversion shifts the tracks after it, so once every target is done each
+  written entry's `path` (a take lane's too) and each `converted.track.path` is
+  read again from its id, except a removed source, which drops its `path`. So
+  does any entry whose object is gone by then (a lost answer after Live removed
+  the source, a take lane of a removed track). A skipped track target keeps the
+  caller's `path` and adds `; that track is now <path> (id N)` or
+  `; nothing was there when the call began` when it has moved on; a take lane
+  skip adds nothing.
+- **update-track says when a listener can't hear a write.** A track whose own
+  devices include a PPal Listener (any Keep Last setting, renamed or not) gets a
+  `detail` when the call writes `gainDb`, `pan`, `leftPan`, `rightPan` or `mute`
+  on it, naming only the ones written, in that order. For `gainDb` alone it
+  reads:
+
+  > the PPal Listener at t6/d1 can't hear gainDb, so this change won't show in
+  > its readings
+
+  The fader, pan and mute come after every device, so the listener never hears
+  them. With `convert`, it is said after the conversion, so it names the
+  listener where it sits then; a track Live removed has none, since its devices
+  are inside the new Drum Rack. It states the fact and gives no instruction: the
+  audio read says where a change goes. It is information only: the write is
+  unchanged and never skipped. It joins any other `detail` on the entry, applies
+  to regular, return and main tracks, and goes only on a track that has a
+  listener. A param that did nothing (`pan` in split mode, `leftPan` and
+  `rightPan` in stereo mode, `mute` on the main track) isn't named. A call that
+  writes none of them asks no device anything.
+
 - **update-track answers per target named.** Its targets, tracks and take lanes,
-  resolve up front. A path that can't be parsed refuses the call (a lane on a
-  return or main track included); one that parses but names no track holds its
-  slot as a skip. The `name`, `color`, routing and (deprecated) `sendReturn`
-  lists pair by the target's place, so a skip doesn't slide them. A track named
-  twice (id and path, or an id repeated) and a take lane named twice (by id and
-  by path) are written as their last mention asks: the earlier keeps
-  `{ id | path, detail }` with no `ok`, and becomes `ok: false` when the last
-  one lands nothing. Two `l+` entries are two new lanes, not one. A throw after
-  part of a target landed keeps its normal entry plus
+  resolve up front: a lane is held by the id of its track, so a conversion
+  earlier in the call that shifts track indices doesn't move it. A path that
+  can't be parsed refuses the call (a lane on a return or main track included);
+  one that parses but names no track holds its slot as a skip. A lane whose
+  track an earlier conversion removed is a skip too
+  (`the track at path "t0/l0" was removed earlier in this call`). The `name`,
+  `color`, routing and (deprecated) `sendReturn` lists pair by the target's
+  place, so a skip doesn't slide them. A track named twice (id and path, or an
+  id repeated) and a take lane named twice (by id and by path) are written as
+  their last mention asks: the earlier keeps `{ id | path, detail }` with no
+  `ok`, and becomes `ok: false` when the last one lands nothing. Two `l+`
+  entries are two new lanes, not one. A throw after part of a target landed
+  keeps its normal entry plus
   `<error>; already changed: name, color, gainDb, send A-Reverb, take lane l0 made`;
   later targets still run, and the deadline skips the ones it never reached. A
   `sends` entry a later one replaced is `{ return, returnId, detail }` with no
   `ok`, the same for a rack chain's sends in update-device; `ok: false` stays
   for a send that really failed.
+- **`arm` is read back after the write**, in update-track and create-track,
+  because Live can say a track can be armed and then ignore the write (an audio
+  track with no audio input device selected). One that didn't take is
+  `arm had no effect: the track stayed unarmed` (or `stayed armed`). An audio
+  track asked to arm adds the likely reason:
+  `, probably because no audio input device is selected in Live's audio settings`.
+  In update-track it is refused like any write the track can't take: the call's
+  other writes still land, and with nothing else asked the entry is `ok: false`.
+- **`arm` on a frozen track isn't written**, since Live says it can't be armed:
+  `arm had no effect: the track is frozen; unfreeze it first`, or
+  `arm already off: the track is frozen`.
 - **create-track answers per path named.** A track Live didn't make (an insert
   it refused, an answer with no track, one the deadline never reached) holds its
   slot as `{path, ok: false, detail}` in the caller's spelling (`t+`, `t2`,
@@ -38,8 +99,8 @@ Part of [Skip entries, tool by tool](README.md).
   `inside group track t9 (id 12)`. A failed insert moves the tracks after it, so
   those are planned again from what the Set holds, and every entry names its
   track where it sits after the call. `arm` on a return track Live can't arm
-  (before Live 13) is a `detail` on its entry, in update-track's words, not a
-  failure: the track was made.
+  (before Live 13), or one Live ignored, is a `detail` on its entry, in
+  update-track's words, not a failure: the track was made.
 - **create-scene answers per path named, the same way.** A scene Live didn't
   make holds its slot as `{path, ok: false, detail}`; one that exists keeps its
   normal entry plus `<error>; already changed: scene created`. Empty scenes made

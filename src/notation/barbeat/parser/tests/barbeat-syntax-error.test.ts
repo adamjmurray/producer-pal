@@ -11,7 +11,7 @@ import { errorFor } from "./barbeat-parser-test-helpers.ts";
 describe("bar|beat syntax errors", () => {
   it("names where the parse stopped and the text there", () => {
     expect(errorFor("C3 1|1\nx 1|2")).toBe(
-      'bar|beat syntax error at position 7 (line 2, column 1) near "x 1|2": expected a note (C3), a position (1|1), a duration (n/4), a velocity (v100), a probability (p0.5), a [pattern] or an @ bar copy.',
+      'bar|beat syntax error at position 7 (line 2, column 1) near "x 1|2": expected a note (C3), a position (1|1), a duration (n/4), a velocity (v100), a probability (p0.5), a [pattern] or an @ bar copy. Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 
@@ -157,9 +157,9 @@ describe("bar|beat syntax errors", () => {
   });
 
   it("only says items need spaces when a space would fix it", () => {
-    expect(errorFor("C3 1|1;")).toMatch(/: unexpected ";"\.$/);
-    expect(errorFor("C3 2|3..")).toMatch(/: unexpected "\."\.$/);
-    expect(errorFor("C3 1|1,2,,3")).toMatch(/: unexpected ","\.$/);
+    expect(errorFor("C3 1|1;")).toMatch(/: unexpected ";"\. Full syntax: /);
+    expect(errorFor("C3 2|3..")).toMatch(/: unexpected "\."\. Full syntax: /);
+    expect(errorFor("C3 1|1,2,,3")).toMatch(/: unexpected ","\. Full syntax: /);
   });
 
   it.each([
@@ -209,7 +209,7 @@ describe("bar|beat syntax errors", () => {
 
   it("never doubles the period after a beat that ends in a dot", () => {
     expect(errorFor("C3 1|0.")).toMatch(/Got beat 0\.$/);
-    expect(errorFor("C3 1|-1.")).toMatch(/Got beat -1\.$/);
+    expect(errorFor("C3 1|-1.")).toMatch(/Got beat -1\. Full syntax: /);
   });
 
   it("names unusual spaces and invisible characters", () => {

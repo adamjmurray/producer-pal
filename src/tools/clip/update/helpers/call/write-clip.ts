@@ -122,10 +122,7 @@ export async function writeClip(
   try {
     // Something earlier in the call cleared it, and nothing it asked can land.
     if (objectIsGone(clip)) {
-      const by = writtenOverBy(
-        target.data.span ?? undefined,
-        run.landings.written,
-      );
+      const by = writtenOverBy(target.data.span, run.landings.written);
 
       throw new Error(
         `not updated: the clip was overwritten earlier in this call${by == null ? "" : " by " + by}`,

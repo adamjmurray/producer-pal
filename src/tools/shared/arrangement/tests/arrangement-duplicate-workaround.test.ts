@@ -593,7 +593,7 @@ describe("clearClipAtDuplicateTarget", () => {
     });
 
     expect(() => clearTargetForSource(trackMock, 8)).toThrow(
-      /dup-to-holding for clip 200/,
+      "Live made no working copy of clip 200",
     );
 
     expect(trackMock.call).not.toHaveBeenCalledWith("delete_clip", "id 200");
@@ -616,7 +616,7 @@ describe("clearClipAtDuplicateTarget", () => {
     });
 
     expect(() => clearTargetForSource(trackMock, 12)).toThrow(
-      /duplicate_clip_to_arrangement returned no clip/,
+      "Live made no working copy of clip",
     );
 
     expect(trackMock.call).not.toHaveBeenCalledWith(

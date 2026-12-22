@@ -18,6 +18,7 @@ import {
 } from "#src/tools/shared/validation/lists/list-pairing.ts";
 import { refuseArrangementLengthTooLong } from "#src/tools/shared/validation/helpers/arrangement-position-cap.ts";
 import { parseArrangementLength } from "../clip/arrangement-length.ts";
+import { refuseUnreadableSourceStart } from "../clip/source-range/source-start-offset.ts";
 import { readsArrangementLength } from "../duplicate-destinations.ts";
 import { type CopyLabel } from "../call/duplicate-call-types.ts";
 
@@ -30,8 +31,10 @@ import { type CopyLabel } from "../call/duplicate-call-types.ts";
  * @param values.arrangementLength - The raw arrangementLength param
  * @param count - How many copies the call makes, skipped ones included: a list
  *   pairs with what the caller named, not with what could be made
+ * @param values.sourceStart - The raw sourceStart param
  * @param lengthMeter - The song meter, when some copy reads arrangementLength.
  *   Without it the length is dropped, so its list can't refuse the call.
+ * @param readsSourceStart - Whether some copy reads sourceStart; dropped likewise
  * @returns What each copy is told, by its place in the call
  * @throws Error when a list doesn't match the copies
  */
@@ -40,17 +43,26 @@ export function pairCopyLabels(
     name,
     color,
     arrangementLength,
-  }: { name?: string; color?: string; arrangementLength?: string },
+    sourceStart,
+  }: {
+    name?: string;
+    color?: string;
+    arrangementLength?: string;
+    sourceStart?: string;
+  },
   count: number,
   lengthMeter: SongMeter | null,
+  readsSourceStart = false,
 ): (index: number) => CopyLabel {
   const length = lengthMeter == null ? undefined : arrangementLength;
+  const start = readsSourceStart ? sourceStart : undefined;
 
   validateListLengths([
     { param: "this call", count, noun: "copy" },
     { param: "name", value: name },
     { param: "color", value: color },
     { param: "arrangementLength", value: length },
+    { param: "sourceStart", value: start },
   ]);
 
   const { parsedNames, parsedColors } = pairLabels({
@@ -61,12 +73,20 @@ export function pairCopyLabels(
   });
   const lengths = splitList(length, count, "arrangementLength");
 
+  const starts = splitList(start, count, "sourceStart");
+
   refuseUnreadableLengths(length, lengths, lengthMeter);
+
+  // Checked for every copy first: a bad entry would strand the copies before it.
+  for (const entry of start == null ? [] : (starts ?? [start])) {
+    refuseUnreadableSourceStart(entry);
+  }
 
   return (index) => ({
     name: getNameForIndex(name, index, parsedNames),
     color: getColorForIndex(color, index, parsedColors),
     length: valueForIndex(length, index, lengths),
+    sourceStart: valueForIndex(start, index, starts),
   });
 }
 

@@ -19,6 +19,7 @@
 import { describe, expect, it } from "vitest";
 import { createTestDevice, setupMcpTestContext } from "../../mcp-test-helpers";
 import { readParam } from "../helpers/device-param-test-helpers.ts";
+import { paramName } from "../helpers/param-name-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
 
@@ -87,6 +88,8 @@ describe("a param whose label is a ratio", () => {
 });
 
 describe("a param whose label is a sync division", () => {
+  const LFO_SYNCED = paramName("Auto Filter", "LFO Synced");
+
   it("reads a spaced fraction as a division, not a number line", async () => {
     const deviceId = await createTestDevice(ctx.client!, "Auto Filter", "t2");
     const param = await readParam(ctx.client!, deviceId, "LFO S&H");
@@ -106,7 +109,7 @@ describe("a param whose label is a sync division", () => {
 
   it("reads a ladder that only turns into fractions at its far end", async () => {
     const deviceId = await createTestDevice(ctx.client!, "Auto Filter", "t2");
-    const param = await readParam(ctx.client!, deviceId, "LFO Synced");
+    const param = await readParam(ctx.client!, deviceId, LFO_SYNCED);
 
     // Bar counts at the bottom, fractions at the top. The current value and
     // the minimum are both bare numbers, so only the max end names a fraction.
@@ -117,7 +120,7 @@ describe("a param whose label is a sync division", () => {
   it("reaches a rung in the middle of the ladder", async () => {
     const deviceId = await createTestDevice(ctx.client!, "Auto Filter", "t2");
 
-    expect(await writeParam(deviceId, "LFO Synced", "1/4")).toBe("1/4");
-    expect(await writeParam(deviceId, "LFO Synced", "4")).toBe("4");
+    expect(await writeParam(deviceId, LFO_SYNCED, "1/4")).toBe("1/4");
+    expect(await writeParam(deviceId, LFO_SYNCED, "4")).toBe("4");
   });
 });

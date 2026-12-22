@@ -11,20 +11,19 @@ import {
   groupsHostTrack,
 } from "#src/tools/shared/arrangement/tracks/get-host-track-index.ts";
 import { targetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
+import { confirmDeletion } from "./confirm-deleted.ts";
 import { onlyTrackInGroupRefusal } from "./only-track-in-group.ts";
 
 /**
  * Deletes a track by its index
  * @param id - The object ID
  * @param object - The object to delete
- * @param confirmDeleted - Checks the object is actually gone afterwards
  * @param landed - Says that Live deleted the track although the call threw
  * @returns null if the track is gone, else why it wasn't deleted
  */
 export function deleteTrackObject(
   id: string,
   object: LiveAPI,
-  confirmDeleted: (type: string, id: string) => string | null,
   landed: (phrase: string) => void,
 ): string | null {
   // The main track is always there; Live has no call to remove it. Say that,
@@ -39,9 +38,12 @@ export function deleteTrackObject(
   const returnMatch = object.path.match(/live_set return_tracks (\d+)/);
 
   if (returnMatch) {
-    callDelete("delete_return_track", Number(returnMatch[1]), id, landed);
-
-    return confirmDeleted("track", id);
+    return callDelete(
+      "delete_return_track",
+      Number(returnMatch[1]),
+      confirmDeletion("track", id, object),
+      landed,
+    );
   }
 
   // Regular track
@@ -67,9 +69,12 @@ export function deleteTrackObject(
     return onlyInGroup;
   }
 
-  callDelete("delete_track", trackIndex, id, landed);
-
-  return confirmDeleted("track", id);
+  return callDelete(
+    "delete_track",
+    trackIndex,
+    confirmDeletion("track", id, object),
+    landed,
+  );
 }
 
 /**
@@ -77,23 +82,26 @@ export function deleteTrackObject(
  * before reporting a failure.
  * @param method - The Live Set's delete method
  * @param index - The track's index
- * @param id - The track's ID
+ * @param confirm - Checks the track is gone afterwards
  * @param landed - Says the track is gone
+ * @returns null if the track is gone, else why it wasn't deleted
  * @throws Error whatever Live threw
  */
 function callDelete(
   method: "delete_track" | "delete_return_track",
   index: number,
-  id: string,
+  confirm: () => string | null,
   landed: (phrase: string) => void,
-): void {
+): string | null {
   try {
     LiveAPI.from(livePath.liveSet).call(method, index);
   } catch (error) {
-    if (!LiveAPI.from(id).exists()) {
+    if (confirm() == null) {
       landed("deleted the track");
     }
 
     throw error;
   }
+
+  return confirm();
 }

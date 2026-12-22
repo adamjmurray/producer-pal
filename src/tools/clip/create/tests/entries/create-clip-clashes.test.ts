@@ -30,6 +30,18 @@ function createsMade(): number {
   ).length;
 }
 
+/** An audio lane where the second clip cuts the first one's tail. */
+function setupTailCutTrack(): void {
+  setupDisplacingAudioTrack(
+    [],
+    [{ id: "made", start: 16, end: 28 }],
+    [
+      { id: "made", start: 16, end: 24 },
+      { id: "made2", start: 24, end: 32 },
+    ],
+  );
+}
+
 // A later target that goes over an earlier one makes it pointless. The earlier
 // one is left unwritten and says so, and the later one reports only what it
 // really overwrote.
@@ -159,14 +171,7 @@ describe("createClip - a later clip over an earlier one", () => {
   // The tail is cut off, so the clip keeps its id and its path: only its end
   // says a later clip landed across it.
   it("says an audio clip whose tail a later one cut off was shortened", async () => {
-    setupDisplacingAudioTrack(
-      [],
-      [{ id: "made", start: 16, end: 28 }],
-      [
-        { id: "made", start: 16, end: 24 },
-        { id: "made2", start: 24, end: 32 },
-      ],
-    );
+    setupTailCutTrack();
 
     const result = await createClip({
       path: "t0[5|1],t0[7|1]",
@@ -190,6 +195,78 @@ describe("createClip - a later clip over an earlier one", () => {
         detail: "shortened the clip at t0[5|1]",
       },
     ]);
+  });
+
+  // Live gave no length for the later clip, so it may have reached anywhere on
+  // the lane: the cut is still put down to it, though not to a spot.
+  it("says a later clip cut an audio clip's tail even when it can't say how far it reached", async () => {
+    setupTailCutTrack();
+    hookCalls(lookupMockObject("track-0") as RegisteredMockObject, /^create_/, {
+      after: (nth) => {
+        if (nth === 2) {
+          const props = (lookupMockObject("made2") as RegisteredMockObject)
+            .properties;
+
+          delete props.start_time;
+          delete props.end_time;
+        }
+      },
+    });
+
+    const result = (await createClip({
+      path: "t0[5|1],t0[7|1]",
+      sampleFile: "/c.wav,/a.wav",
+    })) as Array<{ detail?: string }>;
+
+    expect(result[0]?.detail).toBe("shortened later in this call");
+  });
+
+  // The first clip cut into a clip already there, and then Live couldn't say
+  // how the lane stood. What the next clip reports starts from a fresh look.
+  it("doesn't blame a later clip for what an earlier one whose lane read failed did", async () => {
+    setupDisplacingTrack(
+      [{ id: "old", start: 0, end: 16 }],
+      [
+        { id: "old", start: 0, end: 4 },
+        { id: "made", start: 4, end: 8 },
+      ],
+      [
+        { id: "old", start: 0, end: 4 },
+        { id: "made", start: 4, end: 8 },
+        { id: "made2", start: 32, end: 36 },
+      ],
+    );
+    const track = lookupMockObject("track-0") as RegisteredMockObject;
+    let failNextLaneRead = false;
+    let clips = track.properties.arrangement_clips;
+
+    Object.defineProperty(track.properties, "arrangement_clips", {
+      get: () => {
+        if (failNextLaneRead) {
+          failNextLaneRead = false;
+
+          throw new Error(LIVE_FAILURE);
+        }
+
+        return clips;
+      },
+      set: (value) => {
+        clips = value;
+      },
+    });
+    hookCalls(track, /^create_/, {
+      after: (nth) => {
+        failNextLaneRead = nth === 1;
+      },
+    });
+
+    const result = (await createClip({
+      path: "t0[2|1],t0[9|1]",
+      length: "1bar",
+    })) as Array<{ id?: string; detail?: string }>;
+
+    expect(result[0]?.id).toBe("made");
+    expect(result[1]).toStrictEqual({ id: "made2", path: "t0[9|1]" });
   });
 
   it("names what is left of an audio clip a later one cut short", async () => {

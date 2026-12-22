@@ -37,7 +37,7 @@ describe("transform syntax errors for stand-in parameter names", () => {
 
   it("names the parameter when the value won't parse", () => {
     expect(errorFor("1|1: start = 2|1")).toBe(
-      'transform syntax error at position 5 (line 1, column 6) near "start = 2|1": start isn\'t a parameter — use timing.',
+      'transform syntax error at position 5 (line 1, column 6) near "start = 2|1": start isn\'t a parameter — use timing. Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 

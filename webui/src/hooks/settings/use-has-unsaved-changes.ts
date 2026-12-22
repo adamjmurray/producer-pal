@@ -29,6 +29,7 @@ function serialize(s: UseSettingsReturn, a: AppearanceSettings): string {
     provider: s.provider,
     apiKey: s.apiKey,
     baseUrl: s.baseUrl,
+    contextLengths: s.contextLengths,
     model: s.model,
     thinking: s.thinking,
     enabledTools: s.enabledTools,

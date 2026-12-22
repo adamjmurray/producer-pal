@@ -151,6 +151,17 @@ describe("warnings the tools still raise", () => {
       }),
     ).toStrictEqual(["WARNING: blank toPath ignored: leave it out instead"]);
   });
+
+  it("says once that a beat in notes is past the bar", async () => {
+    expect(
+      await warningsFrom("ppal-create-clip", {
+        path: `${SCRATCH}/s0,${SCRATCH}/s1`,
+        notes: "C3 1|9 D3 1|10",
+      }),
+    ).toStrictEqual([
+      "WARNING: Beat 9 exceeds the bar (beatsPerBar=4); it will land in a later bar — did you mean a higher bar number?",
+    ]);
+  });
 });
 
 describe("calls that report on the entry and warn about nothing", () => {

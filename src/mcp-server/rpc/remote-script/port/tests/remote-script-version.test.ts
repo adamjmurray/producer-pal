@@ -30,16 +30,28 @@ describe("outdatedScript", () => {
     );
   });
 
-  it.each(["2.6.0", "2.5.0", "2.4.9", "2.4.1-rc1", "2.4.0"])(
-    "refuses %s",
+  // Only versions far from the minimum are literals here, so a version bump
+  // that raises it can't break these. The boundary is tested on an override.
+  it("refuses a version far below the minimum", () => {
+    expect(outdatedScript("2.4.0")).not.toBeNull();
+  });
+
+  it.each([MIN_REMOTE_SCRIPT_VERSION, "99.0.0"])("accepts %s", (version) => {
+    expect(outdatedScript(version)).toBeNull();
+  });
+
+  it.each(["5.1.0", "5.0.9", "5.1.1-rc1", "4.9.9"])(
+    "refuses %s under a 5.1.1-rc2 minimum",
     (version) => {
+      setRemoteScriptMinVersion("5.1.1-rc2");
       expect(outdatedScript(version)).not.toBeNull();
     },
   );
 
-  it.each([MIN_REMOTE_SCRIPT_VERSION, "2.6.1", "3.0.0"])(
-    "accepts %s",
+  it.each(["5.1.1-rc2", "5.1.1-rc3", "5.1.1", "5.2.0", "6.0.0"])(
+    "accepts %s under a 5.1.1-rc2 minimum",
     (version) => {
+      setRemoteScriptMinVersion("5.1.1-rc2");
       expect(outdatedScript(version)).toBeNull();
     },
   );

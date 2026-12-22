@@ -35,6 +35,7 @@ import {
   TOOL_UPDATE_CLIP,
 } from "../helpers/clip-tool-constants.ts";
 import { readClipNotesFromTurn } from "../helpers/clip-turn-readers.ts";
+import { durationTransforms } from "../helpers/duration-transforms.ts";
 
 const LIVE_SET = "basic-with-drum-and-lead-clips";
 /** A note matches its pre-edit twin when pitch is equal and start within this. */
@@ -137,10 +138,11 @@ function assertSurgicalNotRewrite(
         throw new Error("could not read original clip notes");
       }
 
-      const scoped = calls.some((c) =>
-        /duration/i.test(
-          `${argText(c.args.preTransforms)} ${argText(c.args.transforms)}`,
-        ),
+      const scoped = calls.some(
+        (c) =>
+          durationTransforms(
+            `${argText(c.args.preTransforms)}\n${argText(c.args.transforms)}`,
+          ).length > 0,
       );
       const maxNotes = Math.max(
         0,

@@ -5,7 +5,10 @@
 
 import { execFileSync } from "node:child_process";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { liveAppMajorVersion } from "./live-app-major-version.ts";
+import {
+  liveAppMajorVersion,
+  liveAppVersion,
+} from "./live-app-major-version.ts";
 
 vi.mock(import("node:child_process"), () => ({ execFileSync: vi.fn() }));
 
@@ -57,5 +60,16 @@ describe("liveAppMajorVersion", () => {
     });
 
     expect(liveAppMajorVersion("Some Live", "darwin")).toBeNull();
+  });
+});
+
+describe("liveAppVersion", () => {
+  it.each([
+    ["12.3.8 (2026-04-20_abc123)\n", "12.3.8"],
+    ["13.0b25 (2026-11-03_abc123)\n", "13.0"],
+  ])("reads %j as %s", (printed, version) => {
+    vi.mocked(execFileSync).mockReturnValue(printed);
+
+    expect(liveAppVersion("Some Live", "darwin")).toBe(version);
   });
 });

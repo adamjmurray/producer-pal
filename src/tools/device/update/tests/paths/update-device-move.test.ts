@@ -31,7 +31,7 @@ describe("updateDevice - moving a drum chain", () => {
       properties: {
         can_have_drum_pads: 1,
         chains: children("chain-0", "chain-1", "chain-2"),
-        drum_pads: children("pad-36", "pad-38"),
+        drum_pads: children("pad-36", "pad-38", "pad-40"),
       },
     });
 
@@ -44,6 +44,12 @@ describe("updateDevice - moving a drum chain", () => {
       path: livePath.track(0).device(0).drumPad(38),
       type: "DrumPad",
       properties: { note: 38 },
+    });
+
+    registerMockObject("pad-40", {
+      path: livePath.track(0).device(0).drumPad(40),
+      type: "DrumPad",
+      properties: { note: 40 },
     });
 
     // Chain in_note values: chain-0 and chain-1 are on C1 (36), chain-2 is on D1 (38)
@@ -73,12 +79,12 @@ describe("updateDevice - moving a drum chain", () => {
     }
   });
 
-  // The result an unmoved C1 pad reports.
-  const unmovedPadC1 = {
-    id: "pad-36",
-    path: "t0/d0/pC1",
+  // What a pad entry holding C1's two chains reports, wherever they are.
+  const padC1ChainsOn = (id: string, path: string): object => ({
+    id,
+    path,
     chainIds: ["chain-0", "chain-1"],
-  };
+  });
 
   // Asks C1 to move to toPath and checks the move was refused: the move was
   // the whole call, so the lone pad throws and neither chain is re-mapped.
@@ -110,8 +116,8 @@ describe("updateDevice - moving a drum chain", () => {
       id: "chain-0",
       path: "t0/d0/pD1/c0",
       detail:
-        "drum pad t0/d0/pD1 (id pad-38) already had 1 chain(s), so the move " +
-        "layers on top of them rather than replacing them",
+        "layered onto the pad, which now holds 2 layers: " +
+        "t0/d0/pD1/c0 (this move), t0/d0/pD1/c1",
     });
   });
 
@@ -152,11 +158,8 @@ describe("updateDevice - moving a drum chain", () => {
     expect(chain1.set).toHaveBeenCalledWith("in_note", 40);
     // chain-2 has in_note=38 (D1), should not be affected
     expect(chain2.set).not.toHaveBeenCalledWith("in_note", expect.anything());
-    expect(result).toStrictEqual({
-      id: "pad-36",
-      path: "t0/d0/pC1",
-      chainIds: ["chain-0", "chain-1"],
-    });
+    // The pad the chains landed on, not the one they left.
+    expect(result).toStrictEqual(padC1ChainsOn("pad-40", "t0/d0/pE1"));
   });
 
   // Every pad resolves before the first move: resolved afterwards, pD1 would
@@ -212,7 +215,7 @@ describe("updateDevice - moving a drum chain", () => {
     expect((result as unknown[])[0]).toStrictEqual(
       expect.objectContaining({
         detail: expect.stringContaining(
-          "drum pad t0/d0/pD1 (id pad-38) already had 1 chain(s), so the move layers",
+          "layered onto the pad, which now holds 2 layers: t0/d0/pD1/c0 (this move)",
         ),
       }),
     );
@@ -229,7 +232,11 @@ describe("updateDevice - moving a drum chain", () => {
     expect(chain0.set).toHaveBeenCalledExactlyOnceWith("in_note", 38);
     expect(chain1.set).toHaveBeenCalledExactlyOnceWith("in_note", 38);
     expect(chain2.set).toHaveBeenCalledExactlyOnceWith("in_note", 36);
-    expect(JSON.stringify(result)).not.toContain("layers");
+    // Each entry names the pad its chains are on now.
+    expect(result).toStrictEqual([
+      padC1ChainsOn("pad-38", "t0/d0/pD1"),
+      { id: "pad-36", path: "t0/d0/pC1", chainIds: ["chain-2"] },
+    ]);
   });
 
   it("rotates three pads", () => {
@@ -246,7 +253,7 @@ describe("updateDevice - moving a drum chain", () => {
       properties: {
         can_have_drum_pads: 1,
         chains: children("chain-0", "chain-1", "chain-2", "chain-3"),
-        drum_pads: children("pad-36", "pad-38"),
+        drum_pads: children("pad-36", "pad-38", "pad-40"),
       },
     });
 
@@ -353,40 +360,33 @@ describe("updateDevice - moving a drum chain", () => {
     expect(chain0.set).toHaveBeenCalledWith("in_note", 38);
     expect(chain1.set).toHaveBeenCalledWith("in_note", 38);
     expect(result).toStrictEqual({
-      ...unmovedPadC1,
+      ...padC1ChainsOn("pad-38", "t0/d0/pD1"),
       detail:
-        "drum pad t0/d0/pD1 (id pad-38) already had 1 chain(s), so the move " +
-        "layers on top of them rather than replacing them",
+        "layered onto the pad, which now holds 3 layers: t0/d0/pD1/c0 (this " +
+        "move), t0/d0/pD1/c1 (this move), t0/d0/pD1/c2",
     });
   });
 
   it("stays quiet moving onto an empty pad", () => {
     const result = updateDevice({ path: "t0/d0/pC1", toPath: "t0/d0/pE1" });
 
-    expect(result).toStrictEqual(unmovedPadC1);
+    expect(result).toStrictEqual(padC1ChainsOn("pad-40", "t0/d0/pE1"));
   });
 
-  // A chain another move in the call brought wasn't there before it.
+  // The first onto an empty pad had nothing to layer with; the second had it.
   it.each([
-    ["empty", "t0/d0/pC1,t0/d0/pD1", "t0/d0/pE1", null],
-    ["occupied", "t0/d0/pC1/c0,t0/d0/pC1/c1", "t0/d0/pD1", 1],
+    ["empty", "t0/d0/pC1,t0/d0/pD1", "t0/d0/pE1", [false, true]],
+    ["occupied", "t0/d0/pC1/c0,t0/d0/pC1/c1", "t0/d0/pD1", [true, true]],
   ])(
-    "counts only earlier chains when two moves land on an %s pad",
-    (_case, path, to, had) => {
+    "says each of two moves onto an %s pad layers with what was there",
+    (_case, path, to, layers) => {
       const result = updateDevice({ path, toPath: `${to},${to}` }) as unknown[];
-      const layered =
-        had == null
-          ? []
-          : [`already had ${had} chain(s)`, `already had ${had} chain(s)`];
 
       expect(
-        result
-          .map(
-            (entry) =>
-              JSON.stringify(entry).match(/already had \d+ chain\(s\)/)?.[0],
-          )
-          .filter(Boolean),
-      ).toStrictEqual(layered);
+        result.map((entry) =>
+          JSON.stringify(entry).includes("now holds 3 layers"),
+        ),
+      ).toStrictEqual(layers);
     },
   );
 
@@ -394,7 +394,7 @@ describe("updateDevice - moving a drum chain", () => {
   it("stays quiet moving a pad onto itself", () => {
     const result = updateDevice({ path: "t0/d0/pC1", toPath: "t0/d0/pC1" });
 
-    expect(result).toStrictEqual(unmovedPadC1);
+    expect(result).toStrictEqual(padC1ChainsOn("pad-36", "t0/d0/pC1"));
   });
 
   it("should refuse a toPath that is not a drum pad path", () => {
@@ -480,11 +480,7 @@ describe("updateDevice - moving a drum chain", () => {
 
       expect(chain0.set).toHaveBeenCalledWith("in_note", 40);
       expect(chain1.set).toHaveBeenCalledWith("in_note", 40);
-      expect(result).toStrictEqual({
-        id: "pad-36",
-        path: "t0/d0/pC1",
-        chainIds: ["chain-0", "chain-1"],
-      });
+      expect(result).toStrictEqual(padC1ChainsOn("pad-40", "t0/d0/pE1"));
     });
 
     it("writes the pad-wide properties to every layer", () => {
@@ -539,6 +535,8 @@ describe("updateDevice - moving a drum chain", () => {
     beforeEach(() => {
       // Pad C1's first chain holds a Drum Rack of its own, with D1 and E1 pads.
       registerMockObject("chain-0", {
+        path: livePath.track(0).device(0).chain(0),
+        type: "DrumChain",
         properties: { in_note: 36, devices: children("nested-rack") },
       });
       registerMockObject("nested-rack", {
@@ -554,6 +552,7 @@ describe("updateDevice - moving a drum chain", () => {
         type: "DrumChain",
         properties: { in_note: 38 },
       });
+      writesThroughSets(subChainD);
       registerMockObject("sub-chain-e", {
         path: livePath.track(0).device(0).chain(0).device(0).chain(1),
         type: "DrumChain",
@@ -561,13 +560,33 @@ describe("updateDevice - moving a drum chain", () => {
       });
     });
 
+    // The chain-index spelling reaches the whole pad. A nested rack's pads have
+    // no id, so the path alone names the one its chains landed on. The pad
+    // spelling reaches the pad's first chain, whose own path names the pad.
     it.each([
-      ["pad", "t0/d0/pC1/c0/d0"],
-      ["chain-index", "t0/d0/c0/d0"],
-    ])("moves a nested pad named by the %s spelling", (_name, rack) => {
-      updateDevice({ path: `${rack}/pD1`, toPath: `${rack}/pE1` });
+      [
+        "pad",
+        "t0/d0/pC1/c0/d0",
+        { id: "sub-chain-d", path: "t0/d0/pC1/c0/d0/pE1/c0" },
+      ],
+      [
+        "chain-index",
+        "t0/d0/c0/d0",
+        { path: "t0/d0/pC1/c0/d0/pE1", chainIds: ["sub-chain-d"] },
+      ],
+    ])("moves a nested pad named by the %s spelling", (_name, rack, entry) => {
+      const result = updateDevice({
+        path: `${rack}/pD1`,
+        toPath: `${rack}/pE1`,
+      });
 
       expect(subChainD.set).toHaveBeenCalledWith("in_note", 40);
+      expect(result).toStrictEqual({
+        ...entry,
+        detail:
+          "layered onto the pad, which now holds 2 layers: " +
+          "t0/d0/pC1/c0/d0/pE1/c0 (this move), t0/d0/pC1/c0/d0/pE1/c1",
+      });
       expect(capturedWarnings()).not.toContainEqual(
         expect.stringContaining("does not name a pad in this rack"),
       );

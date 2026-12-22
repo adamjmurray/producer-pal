@@ -37,6 +37,7 @@ import {
 } from "#src/skills/skill-slots.ts";
 import { staleSplitLines } from "#src/skills/stale-split-lines.ts";
 import {
+  ConfigDeleteError,
   deleteConfigMarkdown,
   listConfigMarkdownFilesRecursive,
   readConfigMarkdown,
@@ -247,6 +248,8 @@ export function readSkillSlotState(name: SkillSlotName): SkillSlotState {
  * @param name - The slot to write
  * @param write - The body and/or flag to change ({@link SkillSlotWrite})
  * @returns The slot's new state
+ * @throws ConfigDeleteError when the file can't be deleted, so the override
+ *   still applies
  */
 export function writeSkillOverride(
   name: SkillSlotName,
@@ -258,7 +261,11 @@ export function writeSkillOverride(
   const enabled = write.enabled ?? isEnabled(data);
 
   if (!body && enabled) {
-    deleteConfigMarkdown(filename);
+    if (!deleteConfigMarkdown(filename)) {
+      throw new ConfigDeleteError(
+        `Couldn't reset skill "${name}": its file is still on disk`,
+      );
+    }
   } else {
     const provenance =
       write.content == null

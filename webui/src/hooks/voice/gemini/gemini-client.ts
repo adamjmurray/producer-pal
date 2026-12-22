@@ -107,8 +107,8 @@ function buildRealtimeInputConfig(vad: GeminiVadSettings): RealtimeInputConfig {
 
 /**
  * Construct the GoogleGenAI client for a Live session. Ephemeral tokens are only
- * valid on the v1alpha API, so the API version is pinned accordingly; a raw key
- * uses the default version.
+ * valid on the v1alpha API. A raw key needs v1beta: the SDK defaults to v1,
+ * which doesn't serve the Live API.
  *
  * @param credential - The Gemini voice credential (raw key or ephemeral token)
  * @returns A configured GoogleGenAI client
@@ -118,6 +118,6 @@ export function createGenAIClient(
 ): GoogleGenAI {
   return new GoogleGenAI({
     apiKey: credential.value,
-    ...(credential.ephemeral ? { httpOptions: { apiVersion: "v1alpha" } } : {}),
+    httpOptions: { apiVersion: credential.ephemeral ? "v1alpha" : "v1beta" },
   });
 }

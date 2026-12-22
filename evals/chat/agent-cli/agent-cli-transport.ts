@@ -41,6 +41,8 @@ export interface AgentCliArgsInput {
   /** The CLI's own reasoning-effort value (see `agentCliEffort`); absent keeps
    *  the CLI's default. */
   effort?: string;
+  /** What the transport's `prepareArgs` returned for this working directory. */
+  preparedArgs?: string[];
 }
 
 /** Inputs for one turn of an MCP-connected session. */
@@ -48,6 +50,14 @@ export interface AgentCliTurnArgsInput extends AgentCliArgsInput {
   mcpUrl: string;
   /** Session id captured from an earlier turn; absent on the first turn. */
   resumeSessionId?: string;
+}
+
+/** What a transport gets to set up a working directory. */
+export interface AgentCliPrepareInput {
+  /** System instructions for the session or judge call. */
+  instructions: string;
+  /** Producer Pal's MCP endpoint; absent for a judge call, which has no tools. */
+  mcpUrl?: string;
 }
 
 /** One parsed turn, in the shape the scenario runner grades. */
@@ -97,14 +107,36 @@ export interface AgentCliTransport {
   buildTurnArgs: (input: AgentCliTurnArgsInput) => string[];
   /** Build argv for an isolated judge call (no MCP, no tools). */
   buildJudgeArgs: (input: AgentCliArgsInput) => string[];
-  /** Parse one turn's JSONL stdout, throwing on a reported failure. */
-  parseStream: (stdout: string) => ParsedAgentTurn;
+  /**
+   * Parse one turn's JSONL stdout, throwing on a reported failure. The working
+   * directory is for a CLI that writes part of the turn to a file there; it is
+   * absent when only the stream is at hand.
+   */
+  parseStream: (stdout: string, workingDir?: string) => ParsedAgentTurn;
   /**
    * Count the model actions in one stream event — tool calls and replies — for
    * the turn's step budget. Read live off stdout, so it sees each event once,
    * in order, and cannot look at anything the turn hasn't emitted yet.
    */
   countSteps: (event: Record<string, unknown>) => number;
+  /**
+   * Check, after a turn, for a failure the stream can't show. Returns an error
+   * that fails the turn, or undefined.
+   */
+  checkTurn?: (sessionId: string) => Promise<string | undefined>;
+  /**
+   * Set up a session's or judge call's working directory before its first
+   * call. Returns arguments every call from it adds.
+   */
+  prepareArgs?: (
+    transport: AgentCliTransport,
+    workingDir: string,
+    input: AgentCliPrepareInput,
+  ) => Promise<string[]>;
+  /**
+   * Wrap the user message for a CLI that doesn't read a plain prompt on stdin.
+   */
+  encodePrompt?: (prompt: string) => string;
 }
 
 /**

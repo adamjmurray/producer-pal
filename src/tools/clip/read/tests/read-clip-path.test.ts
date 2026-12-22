@@ -3,7 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as maxConsole from "#src/shared/max/v8-max-console.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { children } from "#src/test/mocks/mock-live-api-property-helpers.ts";
@@ -65,6 +65,12 @@ function setupArrangementClipAt5_1(): void {
 }
 
 describe("readOneClip path param", () => {
+  it("tells a call that names no clip how to name one", () => {
+    expect(() => readOneClip({})).toThrow(
+      'id or path is required, e.g. path: "t0/s0"; ppal-read-track (include session-clips or arrangement-clips) lists them',
+    );
+  });
+
   it("reads the clip at a clip slot", () => {
     setupMidiClipMock({
       trackIndex: 1,
@@ -346,6 +352,33 @@ describe("readOneClip path param", () => {
     );
     await expect(readClip({ path: "t1/s1", sceneIndex: 3 })).rejects.toThrow(
       "path names the clip on its own - don't send sceneIndex with it",
+    );
+  });
+});
+
+describe("readOneClip path param - a return track's clip slot", () => {
+  beforeEach(() => {
+    mockNonExistentObjects();
+    registerMockObject("live_app", {
+      path: "live_app",
+      methods: { get_version_string: () => "13.0.0" },
+    });
+    setupMidiClipMock({
+      path: livePath.returnTrack(0).clipSlot(1).clip(),
+      clipId: "ret_clip",
+      clipProps: { name: "Send loop" },
+    });
+  });
+
+  it("reads the clip the id names when the path names its slot", () => {
+    expect(readOneClip({ id: "ret_clip", path: "rt0/s1" })).toStrictEqual(
+      expect.objectContaining({ id: "ret_clip", path: "rt0/s1" }),
+    );
+  });
+
+  it("leaves an id naming nothing to the id check", () => {
+    expect(() => readOneClip({ id: "ghost", path: "rt0/s1" })).toThrow(
+      'id "ghost" does not exist',
     );
   });
 });

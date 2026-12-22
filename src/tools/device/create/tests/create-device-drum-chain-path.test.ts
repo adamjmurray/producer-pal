@@ -24,20 +24,23 @@ vi.mock(import("#src/shared/max/v8-max-console.ts"), () => ({
   emitWarningOnce: vi.fn(),
 }));
 
-describe("createDevice — drum chain path spelling", () => {
-  beforeEach(() => {
-    registerLayeredDrumRack({
-      chainMethods: (index) => ({
-        insert_device: () => ["id", `device-in-chain-${String(index)}`],
-      }),
-    });
-
-    for (const index of LAYERED_CHAIN_NOTES.keys()) {
-      registerMockObject(`device-in-chain-${String(index)}`, {
-        path: livePath.track(0).device(0).chain(index).device(0),
-      });
-    }
+/** Register the layered rack, each chain's insert answering with its own device. */
+function registerLayeredPads(): void {
+  registerLayeredDrumRack({
+    chainMethods: (index) => ({
+      insert_device: () => ["id", `device-in-chain-${String(index)}`],
+    }),
   });
+
+  for (const index of LAYERED_CHAIN_NOTES.keys()) {
+    registerMockObject(`device-in-chain-${String(index)}`, {
+      path: livePath.track(0).device(0).chain(index).device(0),
+    });
+  }
+}
+
+describe("createDevice — drum chain path spelling", () => {
+  beforeEach(registerLayeredPads);
 
   it("echoes the pad spelling the call supplied", async () => {
     expect(
@@ -156,4 +159,29 @@ describe("createDevice — index into an existing drum pad", () => {
       1,
     );
   });
+});
+
+// A pad with no chain yet gets one when something is made on it, so a slot past
+// the start of that chain is refused: there is nothing before it.
+describe("createDevice — index into a drum pad that has no chain", () => {
+  beforeEach(registerLayeredPads);
+
+  it.each([
+    ["t0/d0/pE1/d1", "pad's chain"],
+    ["t0/d0/pE1/c0/d1", "pad's first layer"],
+    ["t0/d0/pC1/c1/d3", "layer that is there but empty"],
+  ])("refuses %s, a slot past the start of the %s", async (path) => {
+    await expect(createDevice({ device: "Simpler", path })).rejects.toThrow(
+      `"${path}" is past the end of a container holding 0 devices`,
+    );
+  });
+
+  it.each(["t0/d0/pE1/d0", "t0/d0/pE1/d+", "t0/d0/pE1/c1/d0"])(
+    "makes the chain for %s, which starts at the first slot or the end",
+    async (path) => {
+      expect(await createDevice({ device: "Simpler", path })).toStrictEqual(
+        expect.objectContaining({ created: expect.any(String) }),
+      );
+    },
+  );
 });

@@ -8,6 +8,13 @@
 
 import { describe, expect, it } from "vitest";
 import "../../duplicate-mocks-test-helpers.ts";
+import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { children } from "#src/test/mocks/mock-live-api.ts";
+import {
+  lookupMockObject,
+  registerMockObject,
+  type RegisteredMockObject,
+} from "#src/test/mocks/mock-registry.ts";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import {
   registerArrangementSource,
@@ -68,5 +75,52 @@ describe("duplicate - take lanes made on the way to a copy", () => {
     await expect(
       duplicate({ type: "clip", id: "src_clip", toPath: "t0/l0[1|1]" }),
     ).rejects.toThrow(/^Live is unhappy$/);
+  });
+
+  it("keeps the lane it made on a copy that cleared a clip, then failed", async () => {
+    registerLiveSet();
+    registerArrangementSource(true);
+
+    const track = registerTakeLaneTrack({ initialLanes: 0 });
+    const create = track.methods.create_take_lane as () => unknown;
+
+    // Live made the lane with a clip in it; the copy clears it, then throws.
+    track.methods.create_take_lane = () => {
+      const made = create();
+      const lanePath = livePath.track(0).takeLane(0);
+      const lane = lookupMockObject(
+        undefined,
+        lanePath,
+      ) as RegisteredMockObject;
+
+      registerMockObject("old", {
+        path: lanePath.arrangementClip(0),
+        type: "Clip",
+        properties: { start_time: 0, end_time: 4 },
+      });
+      lane.properties.arrangement_clips = children("old");
+
+      lane.methods.create_midi_clip = () => {
+        lane.properties.arrangement_clips = children();
+        registerMockObject("old", { path: "" });
+
+        throw new Error("Live is unhappy");
+      };
+
+      return made;
+    };
+
+    const result = await duplicate({
+      type: "clip",
+      id: "src_clip",
+      toPath: "t0/l0[1|1]",
+    });
+
+    expect(result).toStrictEqual({
+      path: "t0/l0[1|1]",
+      created: "l0",
+      detail:
+        "the take-lane copy failed: Live is unhappy; overwrote the clip at t0/l0[1|1]",
+    });
   });
 });

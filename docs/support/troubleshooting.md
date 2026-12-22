@@ -42,6 +42,25 @@ support tools.
 - For remote connections, verify your
   [tunnel](/installation/remote-access#web-tunnels) is active
 
+## Every Tool Call Times Out
+
+The AI app connects and lists the tools, but every call fails with "Tool call
+timed out" (or, since v2.7.0, "Producer Pal's device isn't answering its
+server"), even in an empty Live Set.
+
+Producer Pal needs Live's audio to be on. In Live's Settings → Audio, set
+**Driver Type** to anything other than "No Audio" (on macOS, "CoreAudio"). It
+starts working again right away, with no need to reload the device.
+
+Since v2.7.0 you can check from a terminal:
+
+```bash
+curl -s http://127.0.0.1:3350/status
+```
+
+`"deviceAnswered": false` means the server is running but can't reach the
+device.
+
 ## MCP Server Not Found
 
 - If using npx: Ensure Node.js 20+ is installed and accessible from your
@@ -94,6 +113,38 @@ shadowing `npx`, which is the problem in the first place. Pin `@latest` in the
 config instead.
 
 :::
+
+## The AI Misses Parts of the Skills
+
+Connecting loads Producer Pal's Skills, about 70,000 characters. Some apps cut a
+tool result that long, or save it to a file and show the AI only part of it. The
+AI then says the connect result was truncated, or ignores how-to guidance it
+should know, such as the mixing workflow.
+
+- **Unsloth:** raise **Settings** &rarr; **Chat** &rarr; **Tool output length**
+  to 128,000.
+- **Codex and the ChatGPT app:** Producer Pal hands them the Skills in several
+  smaller results. See [below](#codex-misses-parts-of-the-skills) if it still
+  happens.
+- **Mistral Vibe CLI:** it has no setting for this, so Producer Pal hands it the
+  Skills in several smaller results. Connecting takes a few calls.
+- **Google Antigravity:** it has no setting for this. Producer Pal asks the AI
+  to read the whole result. If it doesn't, tell it: "Read the whole connect
+  result."
+
+## Codex Misses Parts of the Skills
+
+In Codex (the CLI, the ChatGPT app's Codex mode, or the IDE extension), the AI
+says the connect result was truncated, or ignores how-to guidance it should
+know, such as the mixing workflow.
+
+Codex cuts long tool results to about 10,000 tokens. Producer Pal 2.7.0 and
+later hand Codex the Skills in several smaller results instead, so connecting
+takes a few calls and needs no Codex settings. If you still see this:
+
+- Update the Producer Pal device in Live to 2.7.0 or later.
+- If your Codex config runs Producer Pal with `npx`, make sure it says
+  `producer-pal@latest`, then restart Codex and start a new chat.
 
 ## Tools Not Appearing
 

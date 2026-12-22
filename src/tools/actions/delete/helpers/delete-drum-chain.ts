@@ -12,6 +12,7 @@ import {
   invalidateRackChains,
 } from "#src/tools/shared/device/helpers/path/device-drumpad-navigation.ts";
 import { targetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
+import { watchObject } from "./confirm-deleted.ts";
 
 /** What a throw leaves behind when the chain is still on the spare pad. */
 const PARKED = "moved the chain to a spare drum pad";
@@ -53,6 +54,7 @@ export function deleteDrumChain(
   }
 
   const originalInNote = chain.getProperty("in_note") as number;
+  const stillThere = watchObject(chain, id);
 
   chain.set("in_note", scratchPad.getProperty("note"));
 
@@ -66,13 +68,13 @@ export function deleteDrumChain(
     invalidateRackChains(rack);
   }
 
-  // Look the id up again: a dead one lands nowhere, while the object the clear
-  // ran through still reports its old id and path.
-  const survivor = LiveAPI.from(id);
-
-  if (!survivor.exists()) {
+  // Ask the rack's chain list: the object the clear ran through still reports
+  // its old id and path.
+  if (!stillThere()) {
     return null;
   }
+
+  const survivor = LiveAPI.from(id);
 
   // Leaving it parked would silently move the chain to a pad the user never
   // named, so put it back where it was.

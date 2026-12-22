@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import express, { type Express } from "express";
 import Max from "max-api";
-import { afterEach, beforeEach, expect, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 import { type CallLiveApiFunction } from "#src/mcp-server/create-mcp-server.ts";
 import { type McpResponse } from "#src/mcp-server/max-api-adapter.ts";
 import { VERSION } from "#src/shared/config.ts";
@@ -60,6 +60,7 @@ export function useTempConfigDir(): () => string {
 
   afterEach(() => {
     failingPaths.clear();
+    undeletablePaths.clear();
 
     for (const path of lockedPaths) {
       chmodSync(path, 0o700);
@@ -82,12 +83,15 @@ export function useTempConfigDir(): () => string {
 /** Paths whose reads and directory listings {@link withFsFaults} fails. */
 const failingPaths = new Set<string>();
 
+/** Paths whose deletion {@link withFsFaults} fails. */
+const undeletablePaths = new Set<string>();
+
 /** Paths chmod'ed shut, reopened after each test so the temp dir can go. */
 const lockedPaths = new Set<string>();
 
 /**
  * Wrap `node:fs` so reads and listings of paths passed to {@link failFsAt}
- * throw EACCES. For a `vi.mock(import("node:fs"), ...)` factory: unlike chmod,
+ * throw EACCES, and deletes of paths passed to {@link failDeleteAt} do too. For a `vi.mock(import("node:fs"), ...)` factory: unlike chmod,
  * it also blocks root.
  *
  * @param actual - The real `node:fs` module
@@ -110,11 +114,33 @@ export function withFsFaults(actual: typeof NodeFs): typeof actual {
       return real(path, ...rest);
     }) as Fn;
 
+  const guardDelete = (real: typeof actual.unlinkSync): typeof real =>
+    ((path: string) => {
+      if (undeletablePaths.has(path)) {
+        throw Object.assign(new Error(`EACCES: permission denied, ${path}`), {
+          code: "EACCES",
+        });
+      }
+
+      real(path);
+    }) as typeof real;
+
   return {
     ...actual,
     readFileSync: guard(actual.readFileSync),
     readdirSync: guard(actual.readdirSync),
+    unlinkSync: guardDelete(actual.unlinkSync),
   };
+}
+
+/**
+ * Make deleting this path fail with EACCES (see {@link withFsFaults}); cleared
+ * after each test.
+ *
+ * @param path - Absolute path that can't be deleted
+ */
+export function failDeleteAt(path: string): void {
+  undeletablePaths.add(path);
 }
 
 /**
@@ -183,6 +209,28 @@ export async function startMarkdownRouteServer(
     baseUrl: `http://localhost:${port}`,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
+}
+
+/**
+ * Run a {@link startMarkdownRouteServer} server for the enclosing suite.
+ *
+ * @param register - Registers the route(s) under test on the app
+ * @param onStart - Handed the base URL once the server is up
+ */
+export function useMarkdownRouteServer(
+  register: (app: Express) => void,
+  onStart: (baseUrl: string) => void,
+): void {
+  let server: MarkdownRouteServer;
+
+  beforeAll(async () => {
+    server = await startMarkdownRouteServer(register);
+    onStart(server.baseUrl);
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
 }
 
 /**

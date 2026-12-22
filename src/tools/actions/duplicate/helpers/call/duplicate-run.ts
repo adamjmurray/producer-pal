@@ -48,6 +48,7 @@ export function newDuplicateRun(context: Partial<ToolContext>): DuplicateRun {
     namesTakeLane: false,
     lastScene: new Map(),
     scenes: new Map(),
+    layeredPads: new Map(),
     meter: null,
     sources: [],
     clipDestinations: null,

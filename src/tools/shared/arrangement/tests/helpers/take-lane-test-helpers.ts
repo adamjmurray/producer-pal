@@ -61,6 +61,9 @@ export interface TakeLaneTrackOptions {
   clipLength?: number;
   /** Make each lane's create_*_clip return a non-existent ref (id 0) */
   clipCreationFails?: boolean;
+  /** Trim a clip a new one only partly covers, as Live does (it is left alone
+   * by default) */
+  trimsPartialOverlaps?: boolean;
   /** Live creates a real clip, then its add_new_notes throws — a post-creation failure. */
   postCreateFails?: boolean;
   /** Live creates a real clip, then writing its scale_mode throws. */
@@ -74,6 +77,8 @@ export interface TakeLaneTrackOptions {
    * clip time ranges (in beats) to register on initial lane i.
    */
   initialLaneClips?: Array<Array<{ start: number; end: number }>>;
+  /** Clips (in beats) to seed on the track's main lane. */
+  mainLaneClips?: Array<{ start: number; end: number }>;
 }
 
 /**
@@ -118,11 +123,13 @@ export function registerTakeLaneTrack(
     initialLanes = 0,
     clipLength = 4,
     clipCreationFails = false,
+    trimsPartialOverlaps = false,
     postCreateFails = false,
     scaleWriteFails = false,
     hasMidiInput = 1,
     isFoldable = 0,
     initialLaneClips = [],
+    mainLaneClips: seededMainLane = [],
   } = options;
   const laneIds: string[] = [];
 
@@ -136,12 +143,12 @@ export function registerTakeLaneTrack(
       arrangement_clips: children(),
     };
 
-    seedLaneClips(
+    seedClips(
       laneProps,
       laneClips,
-      trackIndex,
-      laneIndex,
-      initialLaneClips,
+      (index) =>
+        livePath.track(trackIndex).takeLane(laneIndex).arrangementClip(index),
+      initialLaneClips[laneIndex],
     );
 
     const owner: ClipOwner = {
@@ -151,6 +158,7 @@ export function registerTakeLaneTrack(
         livePath.track(trackIndex).takeLane(laneIndex).arrangementClip(index),
       clipLength,
       clipCreationFails,
+      trimsPartialOverlaps,
       postCreateFails,
       scaleWriteFails,
     };
@@ -193,12 +201,20 @@ export function registerTakeLaneTrack(
     take_lanes: children(...laneIds),
     arrangement_clips: children(),
   };
+
+  seedClips(
+    trackProps,
+    mainLaneClips,
+    (index) => livePath.track(trackIndex).arrangementClip(index),
+    seededMainLane,
+  );
   const mainLane: ClipOwner = {
     clips: mainLaneClips,
     props: trackProps,
     pathFor: (index) => livePath.track(trackIndex).arrangementClip(index),
     clipLength,
     clipCreationFails,
+    trimsPartialOverlaps,
     postCreateFails,
     scaleWriteFails,
   };
@@ -234,6 +250,7 @@ interface ClipOwner {
   pathFor: (index: number) => PathLike;
   clipLength: number;
   clipCreationFails: boolean;
+  trimsPartialOverlaps: boolean;
   postCreateFails: boolean;
   scaleWriteFails: boolean;
 }
@@ -301,22 +318,18 @@ function createOwnedClip(
 
 /**
  * Seed pre-existing clips into a lane's arrangement_clips for overlap testing.
- * No-op when the lane index has no seed entry (e.g. lanes created at runtime).
- * @param laneProps - The lane's mutable props object
- * @param laneClips - The lane's clip-id list (mutated in place)
- * @param trackIndex - Owning track index
- * @param laneIndex - 0-based lane index
- * @param initialLaneClips - Per-lane seed clip ranges
+ * No-op when there is nothing to seed (e.g. lanes created at runtime).
+ * @param props - The lane's (or track's) mutable props object
+ * @param clips - Its clip-id list (mutated in place)
+ * @param pathFor - The clip path for a given index in that list
+ * @param seeds - Clip ranges to seed
  */
-function seedLaneClips(
-  laneProps: Record<string, unknown>,
-  laneClips: string[],
-  trackIndex: number,
-  laneIndex: number,
-  initialLaneClips: Array<Array<{ start: number; end: number }>>,
+function seedClips(
+  props: Record<string, unknown>,
+  clips: string[],
+  pathFor: (index: number) => PathLike,
+  seeds: Array<{ start: number; end: number }> | undefined,
 ): void {
-  const seeds = initialLaneClips[laneIndex];
-
   if (seeds == null || seeds.length === 0) {
     return;
   }
@@ -325,17 +338,14 @@ function seedLaneClips(
     const clipId = `tl_seed_clip_${uid++}`;
 
     registerMockObject(clipId, {
-      path: livePath
-        .track(trackIndex)
-        .takeLane(laneIndex)
-        .arrangementClip(laneClips.length),
+      path: pathFor(clips.length),
       type: "Clip",
       properties: seededClipProperties(start, end),
     });
-    laneClips.push(clipId);
+    clips.push(clipId);
   }
 
-  laneProps.arrangement_clips = children(...laneClips);
+  props.arrangement_clips = children(...clips);
 }
 
 /**
@@ -378,6 +388,10 @@ function seededClipProperties(
  * @param end - The new clip's end, in beats
  */
 function clearCoveredClips(owner: ClipOwner, start: number, end: number): void {
+  if (owner.trimsPartialOverlaps) {
+    trimPartialOverlaps(owner, start, end);
+  }
+
   const survivors = owner.clips.filter((clipId) => {
     const props = lookupMockObject(clipId)?.properties;
     const clipStart = props?.start_time;
@@ -403,4 +417,37 @@ function clearCoveredClips(owner: ClipOwner, start: number, end: number): void {
   owner.clips.length = 0;
   owner.clips.push(...survivors);
   owner.props.arrangement_clips = children(...owner.clips);
+}
+
+/**
+ * Trim the clips a new one covers only partly: the front of one it runs into,
+ * the back of one that runs into it.
+ * @param owner - The lane or main lane the clip is created on
+ * @param start - The new clip's start, in beats
+ * @param end - The new clip's end, in beats
+ */
+function trimPartialOverlaps(
+  owner: ClipOwner,
+  start: number,
+  end: number,
+): void {
+  for (const clipId of owner.clips) {
+    const props = lookupMockObject(clipId)?.properties;
+    const clipStart = props?.start_time;
+    const clipEnd = props?.end_time;
+
+    if (
+      props == null ||
+      typeof clipStart !== "number" ||
+      typeof clipEnd !== "number"
+    ) {
+      continue;
+    }
+
+    if (clipStart >= start && clipStart < end && clipEnd > end) {
+      props.start_time = end;
+    } else if (clipStart < start && clipEnd > start && clipEnd <= end) {
+      props.end_time = start;
+    }
+  }
 }

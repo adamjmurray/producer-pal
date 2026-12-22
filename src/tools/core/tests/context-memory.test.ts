@@ -287,6 +287,20 @@ describe("context - memory scope", () => {
       expect(protocolMock.requestNode).not.toHaveBeenCalled();
     });
 
+    it("takes a write name of exactly 200 characters", async () => {
+      mockNodeContent("saved");
+
+      await expect(
+        context({
+          action: "write",
+          scope: "memory",
+          name: "a".repeat(200),
+          description: "d",
+          content: "c",
+        }),
+      ).resolves.toStrictEqual({ content: "saved" });
+    });
+
     it.each(["jungle, breaks", "a,b", "a\\,b", ","])(
       "refuses a write name with a comma: %s",
       async (name) => {

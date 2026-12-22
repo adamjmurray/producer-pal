@@ -3,38 +3,34 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { registerSkillOverridesRoutes } from "#src/mcp-server/routes/skill-overrides-route.ts";
 import { registerSkillsPreviewRoute } from "#src/mcp-server/routes/skills-preview-route.ts";
 import { buildSkills } from "#src/skills/build-skills.ts";
 import {
-  type MarkdownRouteServer,
   putJson,
-  startMarkdownRouteServer,
+  useMarkdownRouteServer,
   useTempConfigDir,
 } from "../config-dir-test-helpers.ts";
 
 // A fresh temp config dir per test so override writes don't leak across cases.
 useTempConfigDir();
 
-let server: MarkdownRouteServer;
 let base = "";
 let overridesBase = "";
 
-beforeAll(async () => {
-  // Register the preview route AND the override writes so a test can save an
-  // override and confirm the preview reflects it.
-  server = await startMarkdownRouteServer((app) => {
+// Register the preview route AND the override writes so a test can save an
+// override and confirm the preview reflects it.
+useMarkdownRouteServer(
+  (app) => {
     registerSkillsPreviewRoute(app);
     registerSkillOverridesRoutes(app);
-  });
-  base = `${server.baseUrl}/skills-preview`;
-  overridesBase = `${server.baseUrl}/skill-overrides`;
-});
-
-afterAll(async () => {
-  await server.close();
-});
+  },
+  (baseUrl) => {
+    base = `${baseUrl}/skills-preview`;
+    overridesBase = `${baseUrl}/skill-overrides`;
+  },
+);
 
 interface PreviewBody {
   notation: string;
@@ -148,24 +144,21 @@ describe("skills-preview route", () => {
 });
 
 describe("skills-preview route - tool gating", () => {
-  let gatedServer: MarkdownRouteServer;
   let gatedBase = "";
 
-  beforeAll(async () => {
-    gatedServer = await startMarkdownRouteServer((app) => {
+  useMarkdownRouteServer(
+    (app) => {
       // A read-only toolset: no library, no context, no clip writers.
       registerSkillsPreviewRoute(app, () => [
         "ppal-connect",
         "ppal-read-clip",
         "ppal-read-track",
       ]);
-    });
-    gatedBase = `${gatedServer.baseUrl}/skills-preview`;
-  });
-
-  afterAll(async () => {
-    await gatedServer.close();
-  });
+    },
+    (baseUrl) => {
+      gatedBase = `${baseUrl}/skills-preview`;
+    },
+  );
 
   it("names the fragments the device's toolset left out", async () => {
     const res = await fetch(`${gatedBase}?notation=barbeat`);

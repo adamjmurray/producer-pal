@@ -29,23 +29,33 @@ const UNWARPED_TWO_BARS = {
 
 const context = { silenceWavPath: "/path/to/silence.wav" };
 
+/**
+ * Shorten a clip to one bar and check its markers moved in seconds.
+ * @param clip - The clip's properties
+ */
+async function expectShortensToOneBar(
+  clip: Parameters<typeof setupResizableClip>[0],
+): Promise<void> {
+  const { sourceClip } = setupResizableClip(clip);
+
+  const result = await updateClip(
+    { id: "789", arrangementLength: "1bar" },
+    context,
+  );
+
+  expect(result).toStrictEqual({ id: "789", path: "t0[1|1]" });
+  expect(sourceClip.properties).toStrictEqual(
+    expect.objectContaining({ end_time: 4, loop_end: 2, end_marker: 2 }),
+  );
+}
+
 describe("updateClip - arrangementLength (unwarped audio)", () => {
   beforeEach(() => {
     setupUpdateClipMocks();
   });
 
   it("shortens the clip, moving its markers in seconds", async () => {
-    const { sourceClip } = setupResizableClip(UNWARPED_TWO_BARS);
-
-    const result = await updateClip(
-      { id: "789", arrangementLength: "1bar" },
-      context,
-    );
-
-    expect(result).toStrictEqual({ id: "789", path: "t0[1|1]" });
-    expect(sourceClip.properties).toStrictEqual(
-      expect.objectContaining({ end_time: 4, loop_end: 2, end_marker: 2 }),
-    );
+    await expectShortensToOneBar(UNWARPED_TWO_BARS);
   });
 
   it("lengthens the clip, moving its loop end in seconds", async () => {
@@ -60,5 +70,44 @@ describe("updateClip - arrangementLength (unwarped audio)", () => {
     expect(sourceClip.properties).toStrictEqual(
       expect.objectContaining({ end_time: 16, loop_end: 8 }),
     );
+  });
+
+  // Made before another clip, a clip spans less than its sample: 16 of the
+  // 20 beats that its 10 s markers cover.
+  describe("a clip that spans less than its sample", () => {
+    const CLIPPED = {
+      ...UNWARPED_TWO_BARS,
+      end_time: 16,
+      loop_end: 10,
+      end_marker: 10,
+    };
+
+    it("shortens to the length asked for", async () => {
+      await expectShortensToOneBar(CLIPPED);
+    });
+
+    it("lengthens to the whole sample", async () => {
+      const { sourceClip } = setupResizableClip(CLIPPED);
+
+      const result = await updateClip(
+        { id: "789", arrangementLength: "5bar" },
+        context,
+      );
+
+      expect(result).toStrictEqual({ id: "789", path: "t0[1|1]" });
+      expect(sourceClip.properties.end_time).toBe(20);
+    });
+
+    it("says it is unchanged when Live doesn't take the cut", async () => {
+      const { sourceClip } = setupResizableClip(CLIPPED);
+
+      sourceClip.set.mockImplementation(() => undefined);
+
+      await expect(
+        updateClip({ id: "789", arrangementLength: "1bar" }, context),
+      ).rejects.toThrow(
+        "arrangementLength unchanged: Live stopped the clip there",
+      );
+    });
   });
 });

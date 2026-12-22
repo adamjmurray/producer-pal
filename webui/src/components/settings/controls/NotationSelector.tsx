@@ -8,6 +8,7 @@ import {
   NOTATION_LABELS,
   NOTATIONS,
 } from "#src/shared/notation";
+import { BrowserOnlyNote } from "#webui/components/settings/helpers/BrowserOnlyNote";
 import { Tooltip } from "./Tooltip";
 
 interface NotationSelectorProps {
@@ -61,6 +62,7 @@ export function NotationSelector({
           </option>
         ))}
       </select>
+      <BrowserOnlyNote />
     </div>
   );
 }

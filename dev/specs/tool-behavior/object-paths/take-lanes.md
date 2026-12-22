@@ -51,16 +51,25 @@ main lane, the copy overwrites the clips in that span like any duplicate, and
 its entry names them. A lane can't be cleared, so there the copy stops at the
 next clip: `length is 2bar, not 4bar: the next clip on the lane starts there`.
 If Live stops it short for a reason of its own, the entry reports the length it
-got. An `arrangementLength` resizes the copy afterward, exactly as `update-clip`
-would. A `duplicate` with `type: "track"` and a lane destination copies a whole
-lane the same way — clips only, so the devices, routing, mixer settings and
-session clips a new-track copy carries stay behind. Its source is a track (`t2`,
-its main lane) or a lane (`t2/l0`, or that lane's id); `t2/l+` names no source,
-and a lane can't copy onto itself. A lane source with a bare track destination
-(`t2`, its own track or another) promotes the whole lane onto that track's main
-lane, replacing the clips already at those positions; it makes no lane, so its
-entry reports the track's path with no `created`. A track source has no such
-destination — a bare `toPath` there is the new-track copy's, and is ignored.
+got. An `arrangementLength` longer than the clip grows the copy afterward,
+exactly as `update-clip` would. A shorter one cuts the copy first, in the
+holding area as a `sourceStart` range is, so the copy never clears clips past
+its own end. Audio onto a lane is the exception: Live makes it the whole file
+long and clears that much of the lane before it is trimmed, and a lane clip
+can't be built elsewhere and moved in. So a clip that starts inside the file's
+warped length past the copy's end is cut, and the copy's entry says so
+(`shortened the clip at t5/l0[27|1]`). A call's own audio copies on one lane are
+made in ascending order, so none cuts into another, and the call is refused when
+a later source of it sits on that lane past such a copy. A `duplicate` with
+`type: "track"` and a lane destination copies a whole lane the same way — clips
+only, so the devices, routing, mixer settings and session clips a new-track copy
+carries stay behind. Its source is a track (`t2`, its main lane) or a lane
+(`t2/l0`, or that lane's id); `t2/l+` names no source, and a lane can't copy
+onto itself. A lane source with a bare track destination (`t2`, its own track or
+another) promotes the whole lane onto that track's main lane, replacing the
+clips already at those positions; it makes no lane, so its entry reports the
+track's path with no `created`. A track source has no such destination — a bare
+`toPath` there is the new-track copy's, and is ignored.
 
 **A lane is one-way**: nothing removes a take lane or a clip on one. A move of a
 lane clip gets as close as Live allows — `update-clip` copies the content to the

@@ -192,6 +192,20 @@ describe("gain-conversion", () => {
     // and both-null is also impossible. These are defensive guards only.
   });
 
+  describe("exact values at the ends of the table", () => {
+    it("returns the first real dB for a gain just above 0", () => {
+      expect(liveGainToDb(0.00005)).toBe(-69.7);
+    });
+
+    it("interpolates between the last two table entries", () => {
+      expect(liveGainToDb(0.9999)).toBe(23.99);
+    });
+
+    it("returns 0 for a dB between -70 and the lowest table dB", () => {
+      expect(dbToLiveGain(-69.8)).toBe(0);
+    });
+  });
+
   describe("dbToLiveGain upperIndex === -1 edge case", () => {
     it("should interpolate between last two entries for dB just under 24", () => {
       // 23.95 dB falls between the second-to-last entry (dB=23.9) and the

@@ -7,6 +7,13 @@ import { type PeggySyntaxError } from "./peggy-parser-types.ts";
 
 const NEAR_MAX_LENGTH = 24;
 
+// Ends every syntax error. A model that skipped ppal-connect has only the
+// one-line param hint and guesses at the syntax. The server keeps no per-chat
+// state, so it can't tell who connected: this states a fact, not an order, so a
+// connected model doesn't call again.
+export const SKILLS_POINTER =
+  "Full syntax: the Producer Pal Skills, returned by ppal-connect.";
+
 // A pitch name with its accidental after the octave (`A3b`, `A3#`) or, in
 // Stark, after an octave mark (`E'b`, `E/8'b`). The grammars refuse it; the
 // error names the fix. Linear-time: no nested quantifiers, and it runs on the
@@ -14,9 +21,10 @@ const NEAR_MAX_LENGTH = 24;
 const AFTER_OCTAVE =
   /(?<![\w#♯♭'])(?<letter>[A-Ga-g])(?<accidental>[#b♯♭]?)(?<octave>-?\d+)(?<glued>[#b♯♭])(?!\d)/gu;
 // Stark never takes parentheses, so a pitch inside them is not this either.
-// After a mark a new note may start (`e'D`), except a lowercase `b`.
+// After a mark a new note may start (`e'D`), except a lowercase `b`. An octave
+// with marks (`E3'b`) is left to Stark's own octave-and-marks hint.
 const AFTER_OCTAVE_OR_MARK =
-  /(?:(?<![\w#♯♭',(])|(?<=[',])(?=[A-Gacdefg]))(?<letter>[A-Ga-g])(?<accidental>[#b♯♭]?)(?<octave>-?\d+)?(?<marks>(?:[',!?]|\/(?:16|8|4|2|1)[.t]?)*[',])?(?<glued>[#b♯♭])(?!\d)/gu;
+  /(?:(?<![\w#♯♭',(])|(?<=[',])(?=[A-Gacdefg]))(?<letter>[A-Ga-g])(?<accidental>[#b♯♭]?)(?:(?<octave>-?\d+)|(?<marks>(?:[',!?]|\/(?:16|8|4|2|1)[.t]?)*[',]))?(?<glued>[#b♯♭])(?!\d)/gu;
 
 // A pitch with its octave, ending where a `#` would be glued on (`A3`).
 const PITCH_BEFORE_SHARP = /(?<![\w#♯♭'])[A-Ga-g][#b♯♭]?-?\d+$/u;
@@ -69,7 +77,7 @@ export function formatSyntaxError(
     offset,
   });
 
-  return `${label} at position ${offset} (line ${line}, column ${column}) ${near(lineText.slice(lineColumn), offset >= source.length)}: ${detail}`;
+  return `${label} at position ${offset} (line ${line}, column ${column}) ${near(lineText.slice(lineColumn), offset >= source.length)}: ${detail} ${SKILLS_POINTER}`;
 }
 
 /**

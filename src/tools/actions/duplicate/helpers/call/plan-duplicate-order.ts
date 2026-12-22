@@ -10,14 +10,22 @@
 // copy on the source clip's own span is made after the source's other copies,
 // which would otherwise copy what it left of the source. When a source has two
 // or more of those, each would also trim the source for the next, so the plan
-// tells them to copy a spare of it instead (see duplicate-run.ts).
+// tells them to copy a spare of it instead (see duplicate-run.ts). An audio copy
+// onto a take lane clears the file's warped length of the lane before it is
+// trimmed, and that length can't be known first. So it is made before every
+// copy of the call that starts past its own end on that lane, which it might
+// otherwise cut into.
 
 import {
   type Plan,
   type Superseded,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import { isTakeLaneClip } from "#src/tools/shared/arrangement/helpers/take-lanes.ts";
-import { copiesOverSource, copySpanBeats } from "../clip/copy-plan.ts";
+import {
+  copiesOverSource,
+  copySpanBeats,
+  laneClearUnknown,
+} from "../clip/plan/copy-plan.ts";
 import { liveObject, meterOf } from "./duplicate-run.ts";
 import {
   type ArrangementCopy,
@@ -49,6 +57,16 @@ interface Landing {
   trackIndex: number | null;
   /** How far every one of the copies reaches, on the track it lands on */
   reaches: Array<{ trackIndex: number; end: number }>;
+}
+
+/** One copy onto a take lane, and how far it clears the lane. */
+interface LaneWrite {
+  lane: string;
+  /** The stretch the finished copy covers */
+  from: number;
+  to: number;
+  /** How far it clears the lane while it is made; Infinity when unknown */
+  reachTo: number;
 }
 
 /**
@@ -89,7 +107,12 @@ export function planDuplicateOrder(
   const late = new Set(landings.flatMap(({ indexes }) => indexes));
 
   return {
-    order: scheduled(groups, late, superseded),
+    order: scheduled(
+      groups,
+      late,
+      superseded,
+      laneWrites(groups, targets, run),
+    ),
     each: spareNeeds(landings, targets.length),
   };
 }
@@ -134,13 +157,18 @@ function landingOnSource(group: Group, run: DuplicateRun): Landing {
       numerator,
       denominator,
       body.target.takeLane != null,
+      label.sourceStart,
     ),
   );
+  // An audio copy onto a take lane may clear any length past its start.
+  const unknown = laneClearUnknown(source);
   const over = copiesOverSource(
     source,
     copies.map(({ body }) => body.target),
     copies.map(({ body }) => body.startBeats),
-    spans,
+    spans.map((span, at) =>
+      unknown && copies[at]?.body.target.takeLane != null ? Infinity : span,
+    ),
   );
 
   return {
@@ -200,6 +228,7 @@ function spareNeeds(
  * @param groups - The copies that will be written, by source
  * @param late - The copies that land on their own source clip
  * @param superseded - What later copies do to earlier ones
+ * @param lanes - The copies onto take lanes
  * @returns The order to write in
  * @throws Error when no order does both
  */
@@ -207,6 +236,7 @@ function scheduled(
   groups: Map<string, Group>,
   late: ReadonlySet<number>,
   superseded: Superseded,
+  lanes: Map<number, LaneWrite>,
 ): number[] {
   const base = callOrder(groups);
   const copies = new Map(
@@ -227,17 +257,21 @@ function scheduled(
 
   const done = new Set<number>();
   const ordered: number[] = [];
-  // What a copy still waits for. A copy on its source clip waits for the rest
-  // of that source's copies.
+  // What a copy waits for. A copy on its source clip waits for the rest of that
+  // source's copies.
+  const pending = (index: number): number[] => [
+    ...(cuts.get(index) ?? []),
+    ...(late.has(index)
+      ? (copies.get(index) as { group: Group }).group
+          .map((other) => other.index)
+          .filter((other) => !late.has(other))
+      : []),
+  ];
+  const reaching = reachingWaits(lanes, pending);
   const blockers = (index: number): number[] =>
-    [
-      ...(cuts.get(index) ?? []),
-      ...(late.has(index)
-        ? (copies.get(index) as { group: Group }).group
-            .map((other) => other.index)
-            .filter((other) => !late.has(other))
-        : []),
-    ].filter((other) => !done.has(other));
+    [...pending(index), ...(reaching.get(index) ?? [])].filter(
+      (other) => !done.has(other),
+    );
 
   let from = 0;
 
@@ -269,6 +303,100 @@ function scheduled(
   }
 
   return ordered;
+}
+
+/**
+ * The copies onto take lanes, with how far each clears its lane.
+ * @param groups - The copies that will be written, by source
+ * @param targets - The call's copies
+ * @param run - The call's shared state
+ * @returns Each copy's lane, cover and reach, by its place in the call
+ */
+function laneWrites(
+  groups: Map<string, Group>,
+  targets: DuplicateTarget[],
+  run: DuplicateRun,
+): Map<number, LaneWrite> {
+  const writes = new Map<number, LaneWrite>();
+
+  for (const group of groups.values()) {
+    for (const { index, body } of group) {
+      const cover = targets[index]?.covers?.find((one) => "lane" in one);
+
+      if (body.kind !== "arrangement" || body.target.takeLane == null) {
+        continue;
+      }
+
+      if (cover != null && "lane" in cover) {
+        writes.set(index, {
+          lane: cover.lane,
+          from: cover.from,
+          to: cover.to,
+          reachTo: laneClearUnknown(liveObject(run, body.sourceId))
+            ? Infinity
+            : cover.to,
+        });
+      }
+    }
+  }
+
+  return writes;
+}
+
+/**
+ * What a copy that clears further than it covers has to be made before: the
+ * copies of the call that start past its own end but inside what it clears.
+ * One that would close a ring with what already has to wait is left out, and
+ * that copy's cut is then reported on the entries as it happens.
+ * @param lanes - The copies onto take lanes
+ * @param pending - What each copy already waits for
+ * @returns What each copy waits for on top of that
+ */
+function reachingWaits(
+  lanes: Map<number, LaneWrite>,
+  pending: (index: number) => number[],
+): Map<number, number[]> {
+  const extra = new Map<number, number[]>();
+  const waits = (index: number): number[] => [
+    ...pending(index),
+    ...(extra.get(index) ?? []),
+  ];
+
+  // Whether `index` already waits, through anything, for `target`.
+  const waitsThrough = (index: number, target: number): boolean => {
+    const seen = new Set<number>();
+    const stack = [index];
+
+    while (stack.length > 0) {
+      const next = stack.pop() as number;
+
+      if (next === target) {
+        return true;
+      }
+
+      if (!seen.has(next)) {
+        seen.add(next);
+        stack.push(...waits(next));
+      }
+    }
+
+    return false;
+  };
+
+  for (const [first, clears] of lanes) {
+    for (const [then, other] of lanes) {
+      if (
+        other.lane === clears.lane &&
+        other.from >= clears.to &&
+        other.from < clears.reachTo &&
+        !waitsThrough(first, then)
+      ) {
+        extra.set(then, [...(extra.get(then) ?? []), first]);
+      }
+    }
+  }
+
+  return extra;
 }
 
 /**

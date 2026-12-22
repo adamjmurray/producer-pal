@@ -26,7 +26,10 @@ import {
   storeConversationImages,
 } from "#webui/lib/conversations/conversation-images";
 import { exportConversation } from "#webui/lib/conversation-transfer";
-import { failImageDbOpens } from "#webui/test-utils/conversation-image-test-helpers";
+import {
+  ageImages,
+  failImageDbOpens,
+} from "#webui/test-utils/conversation-image-test-helpers";
 import { createTestRecord } from "#webui/test-utils/conversation-test-helpers";
 import { deleteIndexedDb } from "#webui/test-utils/indexeddb-test-helpers";
 
@@ -70,12 +73,17 @@ async function openWithoutImages(): Promise<ConversationRecord> {
 }
 
 /**
- * Make a sweep's age check pass, so an image no record uses may be deleted.
+ * The user carries on chatting once the database is back: save the opened
+ * conversation with one more message, then sweep unused images.
+ * @param loaded - The conversation as opened
  */
-async function ageImages(): Promise<void> {
-  const db = await getImageDb();
-
-  await db.clear("touched");
+async function continueAndSweep(loaded: ConversationRecord): Promise<void> {
+  await saveConversation({
+    ...loaded,
+    messages: [...loaded.messages, { role: "user", content: "more" }],
+  });
+  await ageImages();
+  await deleteConversation("other");
 }
 
 describe("a failed image database open", () => {
@@ -176,13 +184,7 @@ describe("a failed image database open", () => {
   it("keeps the stored images when the opened conversation is saved", async () => {
     const loaded = await openWithoutImages();
 
-    // The user carries on chatting once the database is back.
-    await saveConversation({
-      ...loaded,
-      messages: [...loaded.messages, { role: "user", content: "more" }],
-    });
-    await ageImages();
-    await deleteConversation("other");
+    await continueAndSweep(loaded);
 
     const reloaded = await loadConversation("a");
 
@@ -209,12 +211,7 @@ describe("a failed image database open", () => {
     // An export reads its own copy; the open conversation still has no images.
     await exportConversation("a");
     await loadConversation("a");
-    await saveConversation({
-      ...loaded,
-      messages: [...loaded.messages, { role: "user", content: "more" }],
-    });
-    await ageImages();
-    await deleteConversation("other");
+    await continueAndSweep(loaded);
 
     const reloaded = await loadConversation("a");
 

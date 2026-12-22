@@ -3,9 +3,9 @@ title: Limitations
 description:
   What Producer Pal can't do, and the workarounds. No control over the internals
   of VST/AU plug-ins it didn't add, arrangement automation written but not read,
-  no audio analysis or synthesis, no visibility into arrangement time signature
-  changes, no access to the steps in Live 13's step sequencer clips, one drum
-  pitch map per track, and backslashes in names read back changed.
+  no recognizing or synthesizing audio, no visibility into arrangement time
+  signature changes, no access to the steps in Live 13's step sequencer clips,
+  one drum pitch map per track, and backslashes in names read back changed.
 ---
 
 # Limitations
@@ -70,6 +70,16 @@ A move along a track's own arrangement lane is not affected. A re-created audio
 clip also loses any warp markers you edited by hand, and the result says which
 of the two applied.
 
+## Editing a Clip's Notes Removes Its MPE
+
+If a MIDI clip holds per-note expression (MPE: per-note pitch bend, pressure or
+slide, recorded from an MPE controller or drawn in Live), having the AI change
+that clip's notes removes it. That includes adding notes to the clip and
+transforms such as a velocity change. Producer Pal can't see MPE in a clip, so
+it can't warn you or put it back; Live's undo restores it.
+
+Keep a copy of a clip with MPE you care about before asking for note edits.
+
 ## Arrangement Automation Replaces the Lane Over the Clip
 
 Live's API can't read or draw a track's arrangement automation directly. With
@@ -83,13 +93,15 @@ clip's span. That comes with limits:
 - The clip is re-created to do it, so it comes back with a new ID.
 - Moving an arrangement clip leaves its automation where it was.
 
-## Audio Content Can't Be Analyzed or Generated
+## Audio Content Can't Be Recognized or Generated
 
 Producer Pal can manage audio clips (set gain, pitch, and warp settings, change
 clip length, arrange clips in the Arrangement, and load and manage samples on
-Simpler instruments, Drum Rack pads included), but it cannot listen to or
-analyze the audio itself. No detecting key or tempo from a waveform, no
-synthesizing audio from scratch. The one audio-to-MIDI route is Live's own
+Simpler instruments, Drum Rack pads included). With a PPal Listener on a track
+it can measure level, stereo width, phase and frequency balance while Live
+plays, for mixing advice. It can't recognize what the audio is: no detecting key
+or tempo from a waveform, no synthesizing audio from scratch. The one
+audio-to-MIDI route is Live's own
 [conversion of an audio clip to a new MIDI track](https://www.ableton.com/en/manual/converting-audio-to-midi/)
 (drums, melody or harmony), which needs the
 [remote script](/guide/remote-script).
@@ -99,9 +111,9 @@ synthesizing audio from scratch. The one audio-to-MIDI route is Live's own
 A coding agent runs outside Live, with a real runtime and a filesystem, so the
 [companion audio skills](/guide/skills#companion-skills) cover the whole round
 trip today: synthesize audio from scratch, render a MIDI track or the entire mix
-to a file (macOS only), and analyze what comes back. That's the better home for
-it: synthesis is open-ended enough that an agent writing real code beats any DSL
-Producer Pal could teach it.
+to a file, and analyze what comes back. That's the better home for it: synthesis
+is open-ended enough that an agent writing real code beats any DSL Producer Pal
+could teach it.
 
 :::
 
@@ -176,7 +188,8 @@ If the AI then writes that name somewhere else, the changed version is what gets
 saved. Leave backslashes out of names you want Producer Pal to work with.
 
 File paths aren't affected in practice. A Windows sample path reads back with
-forward slashes (`C:/Users/...`), which Live accepts.
+forward slashes (`C:/Users/...`), and one on a network share as
+`\\server\share\...`. Live accepts both.
 
 ---
 

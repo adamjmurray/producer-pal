@@ -28,6 +28,8 @@ interface ToolContext {
    * small-model mode is on.
    */
   manageAvailable?: boolean;
+  /** Whether this request's caller can use ppal-playback. Undefined ⇒ true. */
+  playbackAvailable?: boolean;
   silenceWavPath?: string;
   timeoutMs?: number;
   /**

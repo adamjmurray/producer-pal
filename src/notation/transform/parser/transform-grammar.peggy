@@ -30,6 +30,25 @@
   // Maps a multiplicative operator character to its AST node type.
   const MULTIPLICATIVE_OP_TYPES = { "*": "multiply", "/": "divide", "%": "modulo" };
 
+  // Apply a leading `-`. A number, note value or bar count stays one literal with
+  // a negative size, so a note op can still tell `-n/16` from an arithmetic
+  // expression; anything else becomes `0 - value`. A pitch name is refused:
+  // negated, it would escape the check that keeps `velocity = b2` from being read
+  // as a MIDI number.
+  function negate(operand) {
+    if (typeof operand === "number") return -operand;
+    switch (operand.type) {
+      case "nDuration":
+        return { type: "nDuration", wholeNoteFraction: -operand.wholeNoteFraction };
+      case "barDuration":
+        return { type: "barDuration", bars: -operand.bars };
+      case "pitchLiteral":
+        throw new Error(`a pitch name can't be negated (got -${operand.name}) — use a number instead.`);
+      default:
+        return { type: "subtract", left: 0, right: operand };
+    }
+  }
+
   // Every function name the expression grammar accepts, for the unknownFunction
   // error. Kept in step with the cyclicalFunctionName / otherFunctionName rules
   // and `swing` by a parity test — a name here that the grammar rejects, or a
@@ -703,12 +722,18 @@ additive
   }
 
 multiplicative
-  = head:primary tail:(_ op:[*/%] _ right:primary { return { op, right }; })* {
+  = head:unary tail:(_ op:[*/%] _ right:unary { return { op, right }; })* {
     return tail.reduce(
       (left, { op, right }) => ({ type: MULTIPLICATIVE_OP_TYPES[op], left, right }),
       head,
     );
   }
+
+// A leading `-` binds tighter than any binary operator, so `-1 % 4` is
+// `(-1) % 4`. That matters because `%` wraps: `-(1 % 4)` is a different number.
+unary
+  = "-" _ operand:unary { return negate(operand); }
+  / primary
 
 // Calls, variables and parenthesized groups stay unnamed so a failure inside
 // them is reported where it happens. Every other form is a single token, grouped
@@ -722,8 +747,7 @@ primary
 // Named on purpose: a failure inside a single token is reported as "expected
 // expression" at the token's start, not as a missing digit mid-token.
 valueToken "expression"
-  = negatedDuration
-  / nDuration
+  = nDuration
   / barDuration
   / pitchLiteral
   / badPeriod
@@ -731,20 +755,7 @@ valueToken "expression"
   / badDeleteInExpression
   / badVelocityShorthandInExpression
   / unknownFunction
-  / number
-
-// A leading `-` on a note value or bar count (`-n/1`, `-2bar`), so a backwards
-// waveform cycle can be written in musical units like a forward one. The result
-// is the same node with a negative size (`wholeNoteFraction` or `bars`), so
-// the evaluators need no new node type and a note op can tell a negative note
-// value from an arithmetic expression. A bare number carries its own sign (see
-// `number`), and binary `-` is handled by `additive`.
-negatedDuration
-  = "-" value:(nDuration / barDuration) {
-    return value.type === "nDuration"
-      ? { type: "nDuration", wholeNoteFraction: -value.wholeNoteFraction }
-      : { type: "barDuration", bars: -value.bars };
-  }
+  / unsignedDecimal
 
 // ratchet()/repeat()/merge() are note-count operations (whole statements), not
 // values. Matched here only to raise a targeted error when one is used in an
@@ -985,9 +996,6 @@ argumentList
 argument
   = expression
 
-number
-  = signedDecimal
-
 oneOrMoreDecimal
   = [1-9] [0-9]* ("." [0-9]*)? {
     return Number.parseFloat(text());
@@ -1026,11 +1034,6 @@ unsignedFraction
     const denominator = Number.parseInt(parts[1]);  // parseInt stops at a d/t suffix
     const value = numerator / denominator;
     return mod === "d" ? (value * 3) / 2 : mod === "t" ? (value * 2) / 3 : value;
-  }
-
-signedDecimal
-  = sign:"-"? value:unsignedDecimal {
-    return sign ? -value : value;
   }
 
 unsignedDecimal

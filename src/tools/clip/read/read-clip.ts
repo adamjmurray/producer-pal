@@ -6,12 +6,19 @@
 import { manageOffered } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 import { idOrPathRequired } from "#src/tools/shared/validation/id-validation.ts";
 import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
-import { abletonBeatsToDuration } from "#src/notation/barbeat/time/barbeat-time.ts";
+import {
+  abletonBeatsToBarBeat,
+  abletonBeatsToDuration,
+} from "#src/notation/barbeat/time/barbeat-time.ts";
 import { formatNotation } from "#src/notation/notation.ts";
 import { type NoteEvent } from "#src/notation/types.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { type Notation } from "#src/shared/notation.ts";
-import { readClipNotes } from "#src/tools/shared/clip/clip-notes.ts";
+import {
+  clipPlayRegion,
+  readClipNotes,
+  startsOutside,
+} from "#src/tools/shared/clip/clip-notes.ts";
 import { groupTrackHoldsNoClips } from "#src/tools/shared/clip/slot-contents/group-track-clips.ts";
 import { appendDetail } from "#src/tools/shared/helpers/entry-details.ts";
 import { liveGainToDb } from "#src/tools/shared/helpers/gain-conversion.ts";
@@ -132,6 +139,11 @@ export interface ReadClipResult {
   notes?: string;
   /** How many muted notes are hidden from `notes`; edits leave them alone. */
   mutedNotes?: number;
+  /** How many of `notes` start outside `plays`, so never sound. */
+  unplayedNotes?: number;
+  /** With `unplayedNotes`: the clip content that sounds, "3|1-5|1" (end
+   * excluded); two spans when a looping arrangement clip ends mid-loop. */
+  plays?: string;
 
   // Audio clip properties
   gainDb?: number;
@@ -443,6 +455,25 @@ function processMidiClip(
 
   if (muted.length > 0) {
     result.mutedNotes = muted.length;
+  }
+
+  if (notes.length === 0) {
+    return;
+  }
+
+  // Edits reach every listed note, so the silent ones stay listed and the
+  // read says which stretch sounds.
+  const region = clipPlayRegion(clip);
+  const unplayed = notes.filter((note) => startsOutside(note, region)).length;
+
+  if (unplayed > 0) {
+    const position = (beats: number): string =>
+      abletonBeatsToBarBeat(beats, timeSigNumerator, timeSigDenominator);
+
+    result.unplayedNotes = unplayed;
+    result.plays = region
+      .map((span) => `${position(span.from)}-${position(span.to)}`)
+      .join(",");
   }
 }
 

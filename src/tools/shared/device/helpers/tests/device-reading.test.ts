@@ -15,7 +15,7 @@ import {
   type RegisteredMockObject,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import { updateDrumPadSoloStates } from "../drum-pads-from-chains.ts";
+import { updateDrumPadSoloStates } from "../pads/drum-pads-from-chains.ts";
 
 // Types for tests (not exported from source modules)
 interface DrumPadInfo {

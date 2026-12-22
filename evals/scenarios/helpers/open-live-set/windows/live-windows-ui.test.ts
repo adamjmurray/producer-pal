@@ -7,13 +7,17 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  lastPowerShellScript,
+  powerShellReturns,
+} from "#evals/scenarios/helpers/open-live-set/windows/powershell-test-helpers.ts";
+import {
   launchLiveWindows,
   liveExePath,
   liveImageName,
   windowsDialogScan,
   windowsDialogText,
   windowsDismissDialog,
-  windowsLiveMajorVersion,
+  windowsLiveVersion,
   windowsWindowTitles,
 } from "./live-windows-ui.ts";
 
@@ -27,29 +31,6 @@ vi.mock(import("node:child_process"), () => ({
 const APP = "Ableton Live 12 Suite";
 const EXE =
   "C:\\ProgramData\\Ableton\\Live 12 Suite\\Program\\Ableton Live 12 Suite.exe";
-
-/**
- * Makes the next PowerShell call print `stdout`, or fail with `stderr`.
- * @param stdout - What the script prints
- * @param stderr - Error text; a non-empty value fails the call
- */
-function powerShellReturns(stdout: string, stderr = ""): void {
-  vi.mocked(execFile).mockImplementationOnce(((
-    _file: string,
-    _args: string[],
-    _options: unknown,
-    callback: (error: Error | null, stdout: string, stderr: string) => void,
-  ) => {
-    callback(stderr === "" ? null : new Error("exit 1"), stdout, stderr);
-  }) as unknown as typeof execFile);
-}
-
-/** @returns The decoded script of the last PowerShell call */
-function lastScript(): string {
-  const args = vi.mocked(execFile).mock.lastCall?.[1] as string[];
-
-  return Buffer.from(args.at(-1) ?? "", "base64").toString("utf16le");
-}
 
 describe("live-windows-ui", () => {
   beforeEach(() => {
@@ -107,7 +88,17 @@ describe("live-windows-ui", () => {
       output: "windows 1\nclicked unsaved",
       error: null,
     });
-    expect(lastScript()).toContain("Get-Process -Name 'Ableton Live 12 Suite'");
+    expect(lastPowerShellScript()).toContain(
+      "Get-Process -Name 'Ableton Live 12 Suite'",
+    );
+  });
+
+  it("clicks with a posted mouse click, which Live honours at startup", async () => {
+    powerShellReturns("windows 1\n");
+    await windowsDialogScan(APP);
+
+    expect(lastPowerShellScript()).toContain("PostMessage($h, 0x201");
+    expect(lastPowerShellScript()).not.toContain("InvokePattern");
   });
 
   it("keeps PowerShell's error text", async () => {
@@ -125,7 +116,7 @@ describe("live-windows-ui", () => {
     expect(await windowsDismissDialog(APP, "Live's newer")).toBe(
       "made with a newer version of Live",
     );
-    expect(lastScript()).toContain("-like '*Live''s newer*'");
+    expect(lastPowerShellScript()).toContain("-like '*Live''s newer*'");
   });
 
   it("treats Live not running as no dialog", async () => {
@@ -160,17 +151,17 @@ describe("live-windows-ui", () => {
     expect(await windowsWindowTitles(APP)).toStrictEqual([]);
   });
 
-  describe("windowsLiveMajorVersion", () => {
-    it("returns the leading number of the exe version", () => {
+  describe("windowsLiveVersion", () => {
+    it("returns the exe version without its beta suffix", () => {
       vi.mocked(execFileSync).mockReturnValueOnce("13.0b25\r\n");
 
-      expect(windowsLiveMajorVersion(APP)).toBe(13);
+      expect(windowsLiveVersion(APP)).toBe("13.0");
     });
 
     it("returns null for a version without a number", () => {
       vi.mocked(execFileSync).mockReturnValueOnce("beta\r\n");
 
-      expect(windowsLiveMajorVersion(APP)).toBeNull();
+      expect(windowsLiveVersion(APP)).toBeNull();
     });
 
     it("returns null when the exe can't be read", () => {
@@ -178,7 +169,7 @@ describe("live-windows-ui", () => {
         throw new Error("not found");
       });
 
-      expect(windowsLiveMajorVersion(APP)).toBeNull();
+      expect(windowsLiveVersion(APP)).toBeNull();
     });
   });
 });

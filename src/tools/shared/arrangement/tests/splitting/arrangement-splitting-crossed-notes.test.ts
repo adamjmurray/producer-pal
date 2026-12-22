@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 import {
   type MidiClipEra,
   setMidiClipType,
@@ -19,6 +20,7 @@ import {
   withEachLiveCallCostingASecond,
   type SplittingClipProps,
 } from "../helpers/arrangement-splitting-test-helpers.ts";
+import { reportCrossedNotes } from "#src/tools/shared/arrangement/crossed-notes/arrangement-crossed-notes.ts";
 import { recordClipReports } from "../helpers/clip-report-recorder.ts";
 
 interface TestNote {
@@ -395,5 +397,125 @@ describe("performSplitting with a note across a cut", () => {
 
     expect(reports).toStrictEqual([]);
     expect(callState.duplicateCount).toBeGreaterThan(0);
+  });
+
+  describe("at the edges Live rounds", () => {
+    it("counts a note that starts a rounding before the start marker", () => {
+      // Plays from beat 2; the note starts 0.001 before it and still plays.
+      const { said } = cutWithNotes(
+        UNLOOPED_12,
+        [{ start_time: 2 - SAME_TIME_EPSILON, duration: 4 }],
+        [101],
+        { startMarker: 2 },
+      );
+
+      expect(said).toStrictEqual(["1 note crossed a cut and now ends at it"]);
+    });
+
+    it("ignores a note that starts a rounding before the cut", () => {
+      const { said } = cutWithNotes(
+        UNLOOPED_12,
+        [{ start_time: 4 - SAME_TIME_EPSILON, duration: 8 }],
+        [104],
+      );
+
+      expect(said).toStrictEqual([]);
+    });
+
+    it("ignores a note that ends a rounding after the cut", () => {
+      const { said } = cutWithNotes(
+        UNLOOPED_12,
+        [{ start_time: 0, duration: 4 + SAME_TIME_EPSILON }],
+        [104],
+      );
+
+      expect(said).toStrictEqual([]);
+    });
+  });
+
+  describe("how the clip plays", () => {
+    it("plays an unlooped clip through, whatever its loop bounds say", () => {
+      // The loop is 4 beats, but the clip isn't looping: the note across the
+      // cut at 8 is a crossing note.
+      const { said } = cutWithNotes(
+        { ...UNLOOPED_12, loopEnd: 4 },
+        [{ start_time: 0, duration: 12 }],
+        [108],
+      );
+
+      expect(said).toStrictEqual(["1 note crossed a cut and now ends at it"]);
+    });
+
+    it("plays a looping clip with no loop length through, rather than guess a pass", () => {
+      const { said } = cutWithNotes(
+        {
+          looping: true,
+          startTime: 100,
+          endTime: 112,
+          loopStart: 4,
+          loopEnd: 4,
+        },
+        [{ start_time: 0, duration: 12 }],
+        [108],
+      );
+
+      expect(said).toStrictEqual(["1 note crossed a cut and now ends at it"]);
+    });
+
+    it("places a cut in a loop that doesn't start at 0, in every pass", () => {
+      // Loop 1 to 4, playing from 1. A cut 5 beats in is at 6: 2 into the
+      // loop's second pass, which is note time 3. A cut 7 beats in is at 8:
+      // 4 into it, a full pass and 1 more, which is note time 2.
+      const loop = {
+        looping: true,
+        startTime: 100,
+        endTime: 112,
+        loopStart: 1,
+        loopEnd: 4,
+      } as const;
+      const first = cutWithNotes(
+        loop,
+        [{ start_time: 2.5, duration: 1.5 }],
+        [105],
+        {
+          startMarker: 1,
+        },
+      );
+      const later = cutWithNotes(
+        loop,
+        [{ start_time: 1.5, duration: 1.5 }],
+        [107],
+        {
+          startMarker: 1,
+        },
+      );
+
+      expect(first.said).toStrictEqual([
+        "1 note crossed a cut and now ends at it",
+      ]);
+      expect(later.said).toStrictEqual([
+        "1 note crossed a cut and now ends at it",
+      ]);
+    });
+  });
+});
+
+describe("reportCrossedNotes", () => {
+  it("says how many notes the cuts that landed ended, when there is somewhere to say", () => {
+    const { reports, reportClip } = recordClipReports();
+
+    reportCrossedNotes(reportClip, "clip_1", [0, 0, 2], 2);
+
+    expect(reports).toStrictEqual([
+      {
+        kind: "note",
+        clipId: "clip_1",
+        reason: "2 notes crossed a cut and now end at it",
+      },
+    ]);
+  });
+
+  it("says nothing, and doesn't fail, with nowhere to say it", () => {
+    expect(() => reportCrossedNotes(undefined, "clip_1", [0], 1)).not.toThrow();
   });
 });

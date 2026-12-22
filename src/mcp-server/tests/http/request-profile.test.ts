@@ -107,6 +107,34 @@ describe("resolveRequestProfile — portal version", () => {
     expect(profile.portalVersion).toBe("2.5.0");
   });
 
+  it("flags a tool call from Codex, off the request body", () => {
+    const req = mockReq({}) as Request & { body: unknown };
+
+    req.body = {
+      params: {
+        _meta: { "x-codex-turn-metadata": {}, callId: "exec-1" },
+      },
+    };
+
+    expect(resolveRequestProfile(req, defaults()).codexCall).toBe(true);
+    expect(resolveRequestProfile(mockReq({}), defaults()).codexCall).toBe(
+      false,
+    );
+  });
+
+  it("flags a client that needs the connect result in parts", () => {
+    const direct = mockReq({ "User-Agent": "MistralAI-VibeCLI/3.2.3" });
+    const viaPortal = mockReq({ "x-producer-pal-client-name": "mistral-vibe" });
+
+    expect(resolveRequestProfile(direct, defaults()).pagedConnect).toBe(true);
+    expect(resolveRequestProfile(viaPortal, defaults()).pagedConnect).toBe(
+      true,
+    );
+    expect(resolveRequestProfile(mockReq({}), defaults()).pagedConnect).toBe(
+      false,
+    );
+  });
+
   it("has none when the header is absent", () => {
     expect(
       resolveRequestProfile(mockReq({}), defaults()).portalVersion,

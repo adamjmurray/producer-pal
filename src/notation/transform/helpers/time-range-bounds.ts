@@ -7,6 +7,21 @@ import { barBeatToMusicalBeats } from "#src/notation/barbeat/time/barbeat-time.t
 import { type TimeRange as ParserTimeRange } from "../parser/transform-parser.ts";
 import { SELECTOR_EPSILON } from "./transform-selector-epsilon.ts";
 
+/** A range's bounds in absolute musical beats. */
+interface RangeBounds {
+  start: number;
+  end: number;
+  endExclusive: boolean;
+}
+
+// The bounds are asked for once per note, and converting them warns about a
+// beat past its bar. Keeping them per parsed range says that once per call: a
+// new call parses a new range.
+const boundsByRange = new WeakMap<
+  ParserTimeRange,
+  { numerator: number; bounds: RangeBounds }
+>();
+
 /**
  * Convert a parser TimeRange (bar|beat bounds) to absolute musical-beats bounds.
  * Shared by calculateActiveTimeRange and the note-op selector so membership and
@@ -21,18 +36,18 @@ import { SELECTOR_EPSILON } from "./transform-selector-epsilon.ts";
 export function timeRangeBoundsInMusicalBeats(
   timeRange: ParserTimeRange,
   numerator: number,
-): { start: number; end: number; endExclusive: boolean } {
-  return {
-    start: barBeatToMusicalBeats(
-      `${timeRange.startBar}|${timeRange.startBeat}`,
-      numerator,
-    ),
-    end: barBeatToMusicalBeats(
-      `${timeRange.endBar}|${timeRange.endBeat}`,
-      numerator,
-    ),
-    endExclusive: timeRange.endExclusive === true,
-  };
+): RangeBounds {
+  const known = boundsByRange.get(timeRange);
+
+  if (known?.numerator === numerator) {
+    return known.bounds;
+  }
+
+  const bounds = convertBounds(timeRange, numerator);
+
+  boundsByRange.set(timeRange, { numerator, bounds });
+
+  return bounds;
 }
 
 /**
@@ -68,4 +83,31 @@ export function noteInTimeRange(
     : noteBeats > end + SELECTOR_EPSILON;
 
   return noteBeats >= start - SELECTOR_EPSILON && !pastEnd;
+}
+
+// --- Helpers below main exports ---
+
+/**
+ * Convert a range's bounds, warning about a beat past its bar.
+ * @param timeRange - Parser time range with bar|beat bounds
+ * @param numerator - Time signature numerator (musical beats per bar)
+ * @returns Absolute start/end in musical beats plus the endExclusive flag
+ */
+function convertBounds(
+  timeRange: ParserTimeRange,
+  numerator: number,
+): RangeBounds {
+  return {
+    start: barBeatToMusicalBeats(
+      `${timeRange.startBar}|${timeRange.startBeat}`,
+      numerator,
+    ),
+    end: barBeatToMusicalBeats(
+      `${timeRange.endBar}|${timeRange.endBeat}`,
+      numerator,
+      undefined,
+      true,
+    ),
+    endExclusive: timeRange.endExclusive === true,
+  };
 }

@@ -14,7 +14,7 @@ import { positionalDeleteOrder } from "../positional-delete-order.ts";
 function targetsAt(paths: string[]): { index: number; object: LiveAPI }[] {
   return paths.map((path, index) => ({
     index,
-    object: { path } as LiveAPI,
+    object: { path } as unknown as LiveAPI,
   }));
 }
 

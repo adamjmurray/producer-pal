@@ -9,6 +9,10 @@
 
 import { noteNameToMidi } from "#src/shared/pitch.ts";
 import {
+  layeredPadDetail,
+  padPathOnRack,
+} from "#src/tools/shared/device/helpers/pads/layered-pad-detail.ts";
+import {
   type EntryWithDetail,
   appendDetail,
 } from "#src/tools/shared/helpers/entry-details.ts";
@@ -17,24 +21,43 @@ import {
   noteLanded,
   refuseTargetWork,
 } from "#src/tools/shared/helpers/target-notes.ts";
-import { findDrumPadByNote } from "#src/tools/shared/device/helpers/path/device-drumpad-navigation.ts";
+import {
+  chainsForInNote,
+  findDrumPadByNote,
+} from "#src/tools/shared/device/helpers/path/device-drumpad-navigation.ts";
 import { nothingAtPath } from "#src/tools/shared/device/helpers/path/device-path-to-live-api.ts";
 import {
   resolveDrumPadFromPath,
   resolvePathToLiveApi,
 } from "#src/tools/shared/device/helpers/path/insertion-path.ts";
-import { pathTargetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
+
+/** Where a target's drum chains landed, for its entry and the call's settle. */
+export interface PadLanding {
+  rackId: string;
+  /** The other chains already on that pad, for a move that layers with them.
+   * Empty when its own were all there already. */
+  occupantIds: string[];
+  /** The note they landed on */
+  note: number;
+  /** The pad there. A nested rack's pads have no id. */
+  pad: { id?: string; path: string };
+  /** The chains moved so far */
+  chainIds: string[];
+}
 
 /**
  * Move drum chains to a different pad by updating their in_note
  * @param chains - The chains to move, all on one pad of one rack
  * @param toPath - Target drum pad path
  * @param notes - What the pad's entry has to say, added to
+ * @param onLanding - Told where the chains landed as each one does, so a throw
+ *   partway leaves it known
  */
 export function moveDrumChainToPath(
   chains: LiveAPI[],
   toPath: string,
   notes: TargetNotes,
+  onLanding?: (landing: PadLanding) => void,
 ): void {
   const chain = chains[0] as LiveAPI;
   const drumRackPath = chain.path.replace(/ chains \d+$/, "");
@@ -59,75 +82,122 @@ export function moveDrumChainToPath(
     return;
   }
 
-  const targetInNote = noteNameToMidi(targetNote) as number;
+  const note = noteNameToMidi(targetNote) as number;
+  const rack = LiveAPI.from(drumRackPath);
+  const pad = findDrumPadByNote(rack, note);
+  const landing: PadLanding = {
+    rackId: rack.id,
+    occupantIds: chains.some((c) => c.getProperty("in_note") !== note)
+      ? otherChainIds(rack, note, chains)
+      : [],
+    note,
+    pad: {
+      ...(pad != null && { id: pad.id }),
+      path: padPathOnRack(rack, note),
+    },
+    chainIds: [],
+  };
 
   for (const moving of chains) {
-    moving.set("in_note", targetInNote);
+    moving.set("in_note", note);
+    landing.chainIds.push(moving.id);
+    onLanding?.(landing);
     noteLanded(notes, "move");
   }
 }
 
-/** A target's drum chains moving to another pad, read before the first write. */
-export interface PadMove {
-  chains: LiveAPI[];
-  /** The note they start on */
-  fromNote: number;
+/** A moved pad's entry, or a moved layer's. */
+interface PadEntry extends EntryWithDetail {
+  id?: string;
+  path?: string;
+  /** A whole pad's entry only */
+  chainIds?: string[];
 }
 
 /**
- * Live layers a moved chain onto whatever the destination pad holds rather
- * than replacing it, so the pad ends up playing both. Say so — the caller asked
- * for a move and would otherwise read the result as a swap. Checked once every
- * target has run, since a later one may move the destination's chains away,
- * or fail to. Chains any written move in the call brought don't count: they
- * weren't there before the call.
- * @param entry - The target's entry, added to
- * @param move - Its chains and where they started
- * @param toPath - Destination pad path as written, for the detail
- * @param movedIds - Ids of the chains every written pad move in the call sent
+ * Finish the entries of targets whose drum chains moved to another pad, once
+ * every target has run: a later one may move the destination's chains away, or
+ * fail to, or move these chains on.
+ * @param entries - The call's entries, by target
+ * @param landings - Where each target's chains landed, by target
  */
-export function noteLayeredLanding(
-  entry: EntryWithDetail,
-  move: PadMove,
-  toPath: string,
-  movedIds: ReadonlySet<string>,
+export function settlePadMoves(
+  entries: object[],
+  landings: ReadonlyMap<number, PadLanding>,
 ): void {
-  const first = move.chains[0] as LiveAPI;
+  for (const [index, { rackId, occupantIds, note, chainIds }] of landings) {
+    const entry = entries[index] as PadEntry;
+    const rack = LiveAPI.from(rackId);
 
-  // A later target's preset can take the chains with their rack.
-  if (!first.exists()) {
-    return;
+    // A later target's preset can replace the rack.
+    if (!rack.exists()) {
+      continue;
+    }
+
+    // A nested rack's pad has no id to look its path up by.
+    if (entry.id == null) {
+      entry.path = padPathOnRack(rack, note);
+    }
+
+    const onPad = new Set(chainsForInNote(rack, note).map(({ id }) => id));
+
+    if (entry.chainIds != null) {
+      dropMovedOn(entry, entry.chainIds, onPad);
+    }
+
+    const detail = occupantIds.some((id) => onPad.has(id))
+      ? layeredPadDetail(rack, note, chainIds, "move")
+      : undefined;
+
+    if (detail != null) {
+      appendDetail(entry, detail);
+    }
   }
-
-  const landedOn = first.getProperty("in_note") as number;
-
-  // Not moved: refused, skipped, or already on that pad.
-  if (landedOn === move.fromNote) {
-    return;
-  }
-
-  const rack = LiveAPI.from(first.path.replace(/ chains \d+$/, ""));
-  const occupants = rack
-    .getChildren("chains")
-    .filter(
-      (chain) =>
-        !movedIds.has(chain.id) && chain.getProperty("in_note") === landedOn,
-    ).length;
-
-  if (occupants === 0) {
-    return;
-  }
-
-  const label = pathTargetLabel(findDrumPadByNote(rack, landedOn), toPath);
-
-  appendDetail(
-    entry,
-    `drum pad ${label} already had ${occupants} chain(s), ` +
-      `so the move layers on top of them rather than replacing them`,
-  );
 }
 
 // --- Helpers below main exports ---
+
+/**
+ * The chains on a pad other than the ones about to move there.
+ * @param rack - The pad's Drum Rack
+ * @param note - The pad's MIDI note
+ * @param moving - The chains about to move
+ * @returns The other chains' ids
+ */
+function otherChainIds(
+  rack: LiveAPI,
+  note: number,
+  moving: LiveAPI[],
+): string[] {
+  const movingIds = new Set(moving.map(({ id }) => id));
+
+  return chainsForInNote(rack, note)
+    .map(({ id }) => id)
+    .filter((id) => !movingIds.has(id));
+}
+
+/**
+ * Take off a pad's entry the chains a later target moved on, and say so.
+ * @param entry - The pad's entry
+ * @param chainIds - The chains it lists
+ * @param onPad - Ids of the chains on the pad now
+ */
+function dropMovedOn(
+  entry: PadEntry,
+  chainIds: string[],
+  onPad: ReadonlySet<string>,
+): void {
+  const left = chainIds.filter((id) => onPad.has(id));
+  const gone = chainIds.length - left.length;
+
+  if (gone > 0) {
+    entry.chainIds = left;
+    appendDetail(
+      entry,
+      `a later target in this call moved ${gone} of its chains to another pad`,
+    );
+  }
+}
 
 /**
  * The pad a toPath names, when it names one in this rack. Resolution is by path

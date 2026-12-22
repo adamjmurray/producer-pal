@@ -16,10 +16,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { setupMcpTestContext } from "../../../mcp-test-helpers";
-import {
-  type HostedDevice,
-  hostedPluginHelpers,
-} from "../../helpers/hosted-plugin-test-helpers";
+import { hostedPluginHelpers } from "../../helpers/hosted-plugin-test-helpers";
 import {
   REMOTE_SCRIPT_E2E,
   requireRemoteScript,
@@ -32,13 +29,17 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted VST2", () => {
   requireRemoteScript();
 
   const ctx = setupMcpTestContext();
-  const { call, hostOnNewTrack, readDevice, duplicateTrack } =
-    hostedPluginHelpers(ctx);
+  const {
+    call,
+    hostOnNewTrack,
+    listPlugins,
+    readDevice,
+    readParam,
+    readParamOnCopy,
+  } = hostedPluginHelpers(ctx);
 
   beforeEach(async ({ skip }) => {
-    const { plugins } = await call<{
-      plugins: { name: string; format: string }[];
-    }>("ppal-library", { action: "list-plugins", query: "Aalto" });
+    const plugins = await listPlugins("Aalto");
 
     skip(
       !plugins.some(
@@ -49,16 +50,19 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted VST2", () => {
   });
 
   it("reads a VST2 as the plug-in, with its own params", async () => {
-    const { path, hosted, paramCount } = await hostOnNewTrack(VST2_PATH);
-    const device = await call<HostedDevice>("ppal-read-device", { path });
+    const { path, hosted, format, paramCount } =
+      await hostOnNewTrack(VST2_PATH);
+    const device = await readDevice(path);
 
     expect(hosted).toBe(true);
+    expect(format).toBe("VST");
     expect(paramCount).toBeGreaterThan(0);
     expect(device).toStrictEqual(
       expect.objectContaining({
         path,
         type: "instrument: Aalto",
         hosted: true,
+        format: "VST",
       }),
     );
   });
@@ -70,15 +74,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted VST2", () => {
 
     await call("ppal-update-device", { path, params: [{ name, value: "2" }] });
 
-    const read = async (devicePath: string) =>
-      (await readDevice(devicePath, name)).parameters?.find(
-        (param) => param.name === name,
-      )?.value;
-
-    expect(await read(path)).toBe("2.00");
-
-    const copy = await duplicateTrack(track);
-
-    expect(await read(`${copy}/${path.split("/").at(-1)}`)).toBe("2.00");
+    expect(await readParam(path, name)).toBe("2.00");
+    expect(await readParamOnCopy(track, path, name)).toBe("2.00");
   });
 });

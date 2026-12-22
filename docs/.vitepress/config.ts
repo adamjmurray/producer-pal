@@ -195,6 +195,7 @@ export default defineConfig({
             link: "/installation/choose-local",
             items: [
               { text: "Built-in Chat UI", link: "/installation/local-ai" },
+              { text: "Unsloth", link: "/installation/unsloth" },
               { text: "Bionic / LM Studio", link: "/installation/bionic" },
             ],
           },

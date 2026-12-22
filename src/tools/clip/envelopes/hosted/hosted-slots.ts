@@ -26,7 +26,7 @@ import {
   trackObject,
   trackText,
 } from "../envelope-track.ts";
-import { type EnvelopeTarget } from "../envelope-targets.ts";
+import { type EnvelopeTarget } from "../targets/envelope-targets.ts";
 import {
   ENVELOPE_ROUTES,
   type EnvelopeListResult,
@@ -66,6 +66,14 @@ export interface HostedSlots {
    * @returns Its slot's Live parameter, or why it has none
    */
   place: (target: HostedTarget, forClear: boolean) => Promise<SlotPlacement>;
+  /**
+   * Looks only; changes nothing.
+   * @param target - The hosted param
+   * @returns The parameter index its write would carry: its own slot's when it
+   *   has one, else the highest the wrapper's slots have. None when the
+   *   wrapper can't be read, in which case placing it fails.
+   */
+  parameterIndex: (target: HostedTarget) => number | undefined;
 }
 
 /** What a call knows about one wrapper. */
@@ -100,6 +108,24 @@ export function hostedSlots(context: HostedSlotContext): HostedSlots {
       return forClear
         ? placeExisting(wrapper, target)
         : await placeForWrite(wrapper, target, context);
+    },
+    parameterIndex: (target) => {
+      const wrapper = wrapperFor(wrappers, target);
+
+      if (typeof wrapper === "string") {
+        return undefined;
+      }
+
+      const existing = slotOf(wrapper, target);
+      const found =
+        existing == null
+          ? [...slotParametersOf(wrapper).values()]
+          : [parameterOf(wrapper, existing.slot)];
+      const indexes = found.flatMap((slot) =>
+        slot == null ? [] : [slot.index],
+      );
+
+      return indexes.length === 0 ? undefined : Math.max(...indexes);
     },
   };
 }
@@ -227,9 +253,17 @@ function parameterOf(
   wrapper: WrapperSlots,
   slot: number,
 ): SlotParameter | undefined {
+  return slotParametersOf(wrapper).get(slot);
+}
+
+/**
+ * @param wrapper - The wrapper's slots
+ * @returns The wrapper's slot parameters, read once per call
+ */
+function slotParametersOf(wrapper: WrapperSlots): Map<number, SlotParameter> {
   wrapper.params ??= slotParameters(wrapper.device);
 
-  return wrapper.params.get(slot);
+  return wrapper.params;
 }
 
 /**

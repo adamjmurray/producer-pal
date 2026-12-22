@@ -55,7 +55,7 @@ interface ContextFollowSpec {
   id: string;
   description: string;
   /** Seeding for the layer under test. */
-  seed: Pick<EvalScenario, "setup" | "teardown">;
+  seed: Pick<EvalScenario, "setup">;
   /** Project context is the one layer seeded by plain config. */
   config?: EvalScenario["config"];
   /** The turn-1 request. */
@@ -96,7 +96,6 @@ export const contextFollowProject: EvalScenario = contextFollowScenario({
   id: "context-follow-project",
   description: "Honors the house-style rules in project context",
 
-  // The runner reverts the project layer, so it needs no teardown.
   config: { projectContext: PROJECT_CONTEXT },
   seed: seedContext({ clearSlots: [LEAD_SLOT] }),
 

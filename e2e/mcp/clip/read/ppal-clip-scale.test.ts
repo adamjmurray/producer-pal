@@ -20,7 +20,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { intervalsToPitchClasses } from "#src/shared/pitch.ts";
 import { VALID_SCALE_NAMES } from "#src/tools/constants.ts";
 import { SCALE_INTERVALS } from "#src/tools/shared/schema/scale/scale-intervals.ts";
-import { EMPTY_MIDI_TRACK } from "../../e2e-test-set.ts";
+import { EMPTY_MIDI_TRACK, LIVE_12_3 } from "../../e2e-test-set.ts";
 import {
   type CreateClipResult,
   type CreateTrackResult,
@@ -112,7 +112,7 @@ describe("ppal-clip-scale", () => {
     await setSongScale("C Major");
   });
 
-  describe("ppal-read-clip", () => {
+  describe.skipIf(LIVE_12_3)("ppal-read-clip", () => {
     it("shows a clip's scale only when it differs from the Live Set's", async () => {
       const id = await makeClip(0);
       const same = await readClipFully(ctx.client!, { id });
@@ -165,54 +165,67 @@ describe("ppal-clip-scale", () => {
   });
 
   describe("ppal-update-clip", () => {
-    it("sets one clip's scale and leaves the Live Set's and other clips' alone", async () => {
-      const id = await makeClip(3);
-      const other = await makeClip(4);
+    it.skipIf(LIVE_12_3)(
+      "sets one clip's scale and leaves the Live Set's and other clips' alone",
+      async () => {
+        const id = await makeClip(3);
+        const other = await makeClip(4);
 
-      const { data } = await updateClip(ctx.client!, id, { scale: "E Minor" });
+        const { data } = await updateClip(ctx.client!, id, {
+          scale: "E Minor",
+        });
 
-      expect(data).not.toHaveProperty("scale");
-      expect((await readClipFully(ctx.client!, { id })).scale).toBe("E Minor");
-      expect(
-        await readClipFully(ctx.client!, { id: other }),
-      ).not.toHaveProperty("scale");
+        expect(data).not.toHaveProperty("scale");
+        expect((await readClipFully(ctx.client!, { id })).scale).toBe(
+          "E Minor",
+        );
+        expect(
+          await readClipFully(ctx.client!, { id: other }),
+        ).not.toHaveProperty("scale");
 
-      const liveSet = parseToolResult<{ scale?: string }>(
-        await ctx.client!.callTool({
-          name: "ppal-read-live-set",
-          arguments: {},
-        }),
-      );
+        const liveSet = parseToolResult<{ scale?: string }>(
+          await ctx.client!.callTool({
+            name: "ppal-read-live-set",
+            arguments: {},
+          }),
+        );
 
-      expect(liveSet.scale).toBe("C Major");
-    });
+        expect(liveSet.scale).toBe("C Major");
+      },
+    );
 
-    it("gives each clip of a list its own scale", async () => {
-      const first = await makeClip(5);
-      const second = await makeClip(6);
+    it.skipIf(LIVE_12_3)(
+      "gives each clip of a list its own scale",
+      async () => {
+        const first = await makeClip(5);
+        const second = await makeClip(6);
 
-      await updateClip(ctx.client!, `${first},${second}`, {
-        scale: "E Minor,F Lydian",
-      });
+        await updateClip(ctx.client!, `${first},${second}`, {
+          scale: "E Minor,F Lydian",
+        });
 
-      expect((await readClipFully(ctx.client!, { id: first })).scale).toBe(
-        "E Minor",
-      );
-      expect((await readClipFully(ctx.client!, { id: second })).scale).toBe(
-        "F Lydian",
-      );
-    });
+        expect((await readClipFully(ctx.client!, { id: first })).scale).toBe(
+          "E Minor",
+        );
+        expect((await readClipFully(ctx.client!, { id: second })).scale).toBe(
+          "F Lydian",
+        );
+      },
+    );
 
-    it("reports a sharp root by the flat name Live stores", async () => {
-      const id = await makeClip(7);
+    it.skipIf(LIVE_12_3)(
+      "reports a sharp root by the flat name Live stores",
+      async () => {
+        const id = await makeClip(7);
 
-      const { data } = await updateClip(ctx.client!, id, {
-        scale: "F# Dorian",
-      });
+        const { data } = await updateClip(ctx.client!, id, {
+          scale: "F# Dorian",
+        });
 
-      expect(data.scale).toBe("Gb Dorian");
-      expect(data.detail).toContain("F# comes back as Gb");
-    });
+        expect(data.scale).toBe("Gb Dorian");
+        expect(data.detail).toContain("F# comes back as Gb");
+      },
+    );
 
     it("refuses a scale Live doesn't have, touching nothing", async () => {
       const id = await makeClip(8);
@@ -230,84 +243,96 @@ describe("ppal-clip-scale", () => {
       );
     });
 
-    it("keeps the scale on a clip moved to another slot in the same call", async () => {
-      const id = await makeClip(17);
-      const { data } = await updateClip(ctx.client!, id, {
-        scale: "D Dorian",
-        toPath: `t${EMPTY_MIDI_TRACK}/s18`,
-      });
+    it.skipIf(LIVE_12_3)(
+      "keeps the scale on a clip moved to another slot in the same call",
+      async () => {
+        const id = await makeClip(17);
+        const { data } = await updateClip(ctx.client!, id, {
+          scale: "D Dorian",
+          toPath: `t${EMPTY_MIDI_TRACK}/s18`,
+        });
 
-      expect(data.path).toBe(`t${EMPTY_MIDI_TRACK}/s18`);
+        expect(data.path).toBe(`t${EMPTY_MIDI_TRACK}/s18`);
 
-      await expectDDorian(data.id);
-    });
+        await expectDDorian(data.id);
+      },
+    );
 
-    it("keeps the scale on an arrangement clip moved in the same call", async () => {
-      const id = await makeArrangementClip("33|1");
-      const { data } = await updateClip(ctx.client!, id, {
-        scale: "E Minor",
-        toPath: "[41|1]",
-      });
-      const moved = await readClipFully(ctx.client!, { id: data.id });
+    it.skipIf(LIVE_12_3)(
+      "keeps the scale on an arrangement clip moved in the same call",
+      async () => {
+        const id = await makeArrangementClip("33|1");
+        const { data } = await updateClip(ctx.client!, id, {
+          scale: "E Minor",
+          toPath: "[41|1]",
+        });
+        const moved = await readClipFully(ctx.client!, { id: data.id });
 
-      expect(moved.path).toBe(`t${EMPTY_MIDI_TRACK}[41|1]`);
-      expect(moved.scale).toBe("E Minor");
-    });
+        expect(moved.path).toBe(`t${EMPTY_MIDI_TRACK}[41|1]`);
+        expect(moved.scale).toBe("E Minor");
+      },
+    );
 
-    it("keeps the scale on a looping clip an arrangementLength lengthens", async () => {
-      const id = await makeArrangementClip("49|1");
-      const { data } = await updateClip(ctx.client!, id, {
-        scale: "E Minor",
-        arrangementLength: "3bar",
-      });
+    it.skipIf(LIVE_12_3)(
+      "keeps the scale on a looping clip an arrangementLength lengthens",
+      async () => {
+        const id = await makeArrangementClip("49|1");
+        const { data } = await updateClip(ctx.client!, id, {
+          scale: "E Minor",
+          arrangementLength: "3bar",
+        });
 
-      // Resized in place: one entry, the same clip.
-      expect(Array.isArray(data)).toBe(false);
-      expect(data.id).toBe(id);
+        // Resized in place: one entry, the same clip.
+        expect(Array.isArray(data)).toBe(false);
+        expect(data.id).toBe(id);
 
-      const clip = await readClipFully(ctx.client!, { id });
+        const clip = await readClipFully(ctx.client!, { id });
 
-      expect(clip.scale).toBe("E Minor");
-      expect(clip.arrangementLength).toBe("3bar");
-    });
+        expect(clip.scale).toBe("E Minor");
+        expect(clip.arrangementLength).toBe("3bar");
+      },
+    );
 
-    it("ignores the scale on an audio clip and says so", async () => {
-      const track = parseToolResult<CreateTrackResult>(
-        await ctx.client!.callTool({
-          name: "ppal-create-track",
-          arguments: { type: "audio", name: "Clip Scale Audio" },
-        }),
-      );
+    it.skipIf(LIVE_12_3)(
+      "ignores the scale on an audio clip and says so",
+      async () => {
+        const track = parseToolResult<CreateTrackResult>(
+          await ctx.client!.callTool({
+            name: "ppal-create-track",
+            arguments: { type: "audio", name: "Clip Scale Audio" },
+          }),
+        );
 
-      await sleep(100);
+        await sleep(100);
 
-      const audioId = await createClipInSlot(ctx, `${track.path}/s0`, {
-        sampleFile: SAMPLE_FILE,
-      });
-      const midiId = await makeClip(9);
-      const result = parseToolResult<ReadClipResult[]>(
-        await ctx.client!.callTool({
-          name: "ppal-update-clip",
-          arguments: { id: `${midiId},${audioId}`, scale: "D Dorian" },
-        }),
-      );
+        const audioId = await createClipInSlot(ctx, `${track.path}/s0`, {
+          sampleFile: SAMPLE_FILE,
+        });
+        const midiId = await makeClip(9);
+        const result = parseToolResult<ReadClipResult[]>(
+          await ctx.client!.callTool({
+            name: "ppal-update-clip",
+            arguments: { id: `${midiId},${audioId}`, scale: "D Dorian" },
+          }),
+        );
 
-      expect(result[0]).not.toHaveProperty("ok");
-      expect(result[1]).toStrictEqual(
-        expect.objectContaining({
-          ok: false,
-          detail: "scale ignored: the clip is audio",
-        }),
-      );
-      expect((await readClipFully(ctx.client!, { id: midiId })).scale).toBe(
-        "D Dorian",
-      );
-    });
+        expect(result[0]).not.toHaveProperty("ok");
+        expect(result[1]).toStrictEqual(
+          expect.objectContaining({
+            ok: false,
+            detail: "scale ignored: the clip is audio",
+          }),
+        );
+        expect((await readClipFully(ctx.client!, { id: midiId })).scale).toBe(
+          "D Dorian",
+        );
+      },
+    );
   });
 
   // Live can't copy these, so the clip is rebuilt from its notes. A rebuilt clip
   // starts with the Live Set's scale, so its own has to be put back.
-  describe("a clip that is re-created", () => {
+  describe.skipIf(LIVE_12_3)("a clip that is re-created", () => {
     /**
      * Make an arrangement clip with its own scale.
      * @param position - Where it starts, in bar|beat
@@ -398,7 +423,7 @@ describe("ppal-clip-scale", () => {
     });
   });
 
-  describe("ppal-create-clip", () => {
+  describe.skipIf(LIVE_12_3)("ppal-create-clip", () => {
     it("makes a clip with the scale asked for", async () => {
       const result = parseToolResult<CreateClipResult>(
         await ctx.client!.callTool({
@@ -472,20 +497,23 @@ describe("ppal-clip-scale", () => {
   });
 
   describe("transforms", () => {
-    it("snap to the clip's scale, not the Live Set's", async () => {
-      const id = await makeClip(12);
+    it.skipIf(LIVE_12_3)(
+      "snap to the clip's scale, not the Live Set's",
+      async () => {
+        const id = await makeClip(12);
 
-      await updateClip(ctx.client!, id, { scale: "C Minor Pentatonic" });
-      await updateClip(ctx.client!, id, { transforms: SNAP });
+        await updateClip(ctx.client!, id, { scale: "C Minor Pentatonic" });
+        await updateClip(ctx.client!, id, { transforms: SNAP });
 
-      // The Live Set's C Major would send Db3 up to D3.
-      const { notes } = await readNotes(id);
+        // The Live Set's C Major would send Db3 up to D3.
+        const { notes } = await readNotes(id);
 
-      expect(notes).toContain("C3");
-      expect(notes).not.toContain("D3");
-    });
+        expect(notes).toContain("C3");
+        expect(notes).not.toContain("D3");
+      },
+    );
 
-    it("snap to a scale set in the same call", async () => {
+    it.skipIf(LIVE_12_3)("snap to a scale set in the same call", async () => {
       const id = await makeClip(13);
 
       await updateClip(ctx.client!, id, {
@@ -498,27 +526,33 @@ describe("ppal-clip-scale", () => {
       expect(notes).toContain("C3");
     });
 
-    it("do not snap a clip whose scale is off, though the Live Set's is on", async () => {
-      const id = await makeClip(14);
+    it.skipIf(LIVE_12_3)(
+      "do not snap a clip whose scale is off, though the Live Set's is on",
+      async () => {
+        const id = await makeClip(14);
 
-      await updateClip(ctx.client!, id, { scale: "", transforms: SNAP });
+        await updateClip(ctx.client!, id, { scale: "", transforms: SNAP });
 
-      const { notes } = await readNotes(id);
+        const { notes } = await readNotes(id);
 
-      expect(notes).toContain("Db3");
-    });
+        expect(notes).toContain("Db3");
+      },
+    );
 
-    it("snap a new clip's notes to the scale the same create asks for", async () => {
-      const id = await makeClip(15, {
-        scale: "C Minor Pentatonic",
-        transforms: SNAP,
-      });
+    it.skipIf(LIVE_12_3)(
+      "snap a new clip's notes to the scale the same create asks for",
+      async () => {
+        const id = await makeClip(15, {
+          scale: "C Minor Pentatonic",
+          transforms: SNAP,
+        });
 
-      const { notes } = await readNotes(id);
+        const { notes } = await readNotes(id);
 
-      expect(notes).toContain("C3");
-      expect(notes).not.toContain("D3");
-    });
+        expect(notes).toContain("C3");
+        expect(notes).not.toContain("D3");
+      },
+    );
 
     it("snap a new clip's notes to the Live Set's scale when none is asked for", async () => {
       const id = await makeClip(16, { transforms: SNAP });

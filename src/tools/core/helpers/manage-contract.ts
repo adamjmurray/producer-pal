@@ -34,8 +34,7 @@ export const MANAGE_ACTION_ALIASES = {
  *   anything else comes back as it was
  */
 export function canonicalManageAction(action: unknown): unknown {
-  return typeof action === "string" &&
-    Object.keys(MANAGE_ACTION_ALIASES).includes(action)
+  return Object.keys(MANAGE_ACTION_ALIASES).includes(action as string)
     ? MANAGE_ACTION_ALIASES[action as keyof typeof MANAGE_ACTION_ALIASES]
     : action;
 }

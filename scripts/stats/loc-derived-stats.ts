@@ -8,14 +8,9 @@
  */
 
 import { styleText } from "node:util";
-import {
-  type Styler,
-  makeCliRow,
-  makeCliSep,
-  mdRow,
-  printCliTitle,
-} from "./loc-printers.ts";
+import { type Styler, makeCliRow, makeCliSep } from "./loc-printers.ts";
 import { type GroupStats, CODE_GROUPS } from "./loc.ts";
+import { mdRow, printCliTitle } from "./stats-tables.ts";
 
 interface DerivedRow {
   tree: string;
@@ -137,7 +132,7 @@ export function printMarkdownDerivedStats(groups: GroupStats[]): void {
   const rows = computeDerivedStats(groups);
 
   console.log("\n## General Stats\n");
-  console.log(mdRow("Tree", "Avg Lines/Func", "Avg Lines/File", "Comment %"));
+  console.log(mdRow(["Tree", "Avg Lines/Func", "Avg Lines/File", "Comment %"]));
   console.log("| :-- | --: | --: | --: |");
 
   const lastIdx = rows.length - 1;
@@ -148,7 +143,7 @@ export function printMarkdownDerivedStats(groups: GroupStats[]): void {
     const vals = fmtRow(r);
     const wrapped = isOverall ? vals.map((s) => `**${s}**`) : vals;
 
-    console.log(mdRow(...wrapped));
+    console.log(mdRow(wrapped));
   }
 
   console.log();

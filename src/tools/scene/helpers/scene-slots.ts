@@ -111,9 +111,9 @@ export function padScenes(
  * @returns The scenes as paths ("s2-s3, s6"), or null when none are there
  */
 export function leftScenesAt(left: string[], all: string[]): string | null {
-  const indexes = all
-    .flatMap((id, index) => (left.includes(id) ? [index] : []))
-    .toSorted((a, b) => a - b);
+  const indexes = all.flatMap((id, index) =>
+    left.includes(id) ? [index] : [],
+  );
   const ranges: string[] = [];
   let first = 0;
 

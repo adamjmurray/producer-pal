@@ -12,7 +12,8 @@
 
 import { type DatabaseSync } from "node:sqlite";
 import { type LibrarySearchArgs } from "../../library-types.ts";
-import { buildCandidateWhere, CANDIDATE_FROM } from "../candidate-query.ts";
+import { buildCandidateWhere } from "../candidate-query.ts";
+import { countCandidates } from "../count-candidates.ts";
 
 /**
  * Say so when the default left matching files out of plug-in preset folders,
@@ -42,22 +43,16 @@ export function presetFolderNote(
     return undefined;
   }
 
-  const { where, params } = buildCandidateWhere(args, parentId, {
-    sourceShowsHidden,
-    presetFoldersOnly: true,
-  });
-  const join = analyzedOnly
-    ? "JOIN fe_values fv ON fv.file_id = f.file_id"
-    : "";
-  const row = db
-    .prepare(
-      `SELECT COUNT(DISTINCT f.file_id) AS n
-       FROM ${CANDIDATE_FROM} ${join}
-       WHERE ${where.join(" AND ")}`,
-    )
-    .get(...params) as { n: number };
+  const count = countCandidates(
+    db,
+    buildCandidateWhere(args, parentId, {
+      sourceShowsHidden,
+      presetFoldersOnly: true,
+    }),
+    analyzedOnly ? "JOIN fe_values fv ON fv.file_id = f.file_id" : "",
+  );
 
-  if (row.n === 0) {
+  if (count === 0) {
     return undefined;
   }
 
@@ -68,5 +63,5 @@ export function presetFolderNote(
     return `Files ${tail}`;
   }
 
-  return `${row.n} matching ${row.n === 1 ? "file" : "files"} ${tail}`;
+  return `${count} matching ${count === 1 ? "file" : "files"} ${tail}`;
 }

@@ -95,7 +95,7 @@ describe("deviceActions install", () => {
         expect(
           actions({ ...dev, pluginHost: [wrapper(state)] }).install,
         ).toStrictEqual({
-          label: "Install the plug-in wrapper devices",
+          label: "Install the companion devices",
           disabled: false,
           wrappersOnly: true,
         });
@@ -117,7 +117,7 @@ describe("deviceActions install", () => {
       expect(
         actions({ ...dev, pluginHost: [wrapper("current")] }, typed).install,
       ).toStrictEqual({
-        label: "Install the plug-in wrapper devices",
+        label: "Install the companion devices",
         disabled: false,
         wrappersOnly: true,
       });

@@ -3,7 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   expectValidTimestamps,
   stripTimestamps,
@@ -66,7 +66,9 @@ describe("formatChatMessages", () => {
   });
 
   it("formats a user message", () => {
-    const history: ChatMessage[] = [{ role: "user", content: "Hello" }];
+    const history: ChatMessage[] = [
+      { role: "user", content: "Hello", createdAt: 1000 },
+    ];
     const result = formatChatMessages(history);
 
     expect(result).toHaveLength(1);
@@ -78,6 +80,49 @@ describe("formatChatMessages", () => {
       },
     ]);
     expectValidTimestamps(result);
+  });
+
+  describe("timestamps", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("shows the stored time, however much later it is formatted", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(5000);
+      const history: ChatMessage[] = [
+        { role: "user", content: "Hi", createdAt: 1000 },
+        { role: "assistant", content: "Hello", createdAt: 2000 },
+      ];
+      const first = formatChatMessages(history).map((m) => m.timestamp);
+
+      vi.advanceTimersByTime(60_000);
+      const second = formatChatMessages(history).map((m) => m.timestamp);
+
+      expect(first).toStrictEqual([1000, 2000]);
+      expect(second).toStrictEqual(first);
+    });
+
+    it("shows no time for a message saved without one", () => {
+      const result = formatChatMessages([
+        { role: "user", content: "Hi" },
+        { role: "assistant", content: "Hello" },
+      ]);
+
+      expect(result.map((m) => m.timestamp)).toStrictEqual([
+        undefined,
+        undefined,
+      ]);
+    });
+
+    it("keeps the first step's time when assistant steps merge", () => {
+      const result = formatChatMessages(
+        toolStepThenTextStep({}).map((m, i) => ({ ...m, createdAt: 100 + i })),
+      );
+
+      expect(result).toHaveLength(1);
+      expect(result[0]?.timestamp).toBe(100);
+    });
   });
 
   it("formats an assistant text message", () => {

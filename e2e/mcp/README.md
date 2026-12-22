@@ -31,9 +31,14 @@ command to fix anything that's off:
 
 - the device is a debug build (`npm run build:debug`); it doesn't check the
   build is current
-- the User Library's remote script matches, and so does the one a running Live
-  loaded (`npm run install:remote-script -- --probe --reload`)
-- the plug-in wrappers match (`npm run install:plugin-host`)
+- the User Library's remote script is the plain copy from this checkout
+  (`npm run install:remote-script`), and a running Live loaded that copy (else
+  restart Live). The dev copy with `/probe` and `/reload` is refused: a model
+  that runs `install-producer-pal` overwrites it with the plain copy, and every
+  later connect then says to restart Live. A Live that is running but doesn't
+  answer fails too: select Producer Pal as a control surface, or quit Live
+- the companion devices (plug-in wrappers, MPE adapter) match
+  (`npm run install:plugin-host`)
 
 A version number can't catch this: two branches can share one. To test a
 different build on purpose, set `E2E_INSTALL_CHECK=false`. It's skipped when
@@ -48,9 +53,11 @@ Live that has already been through a run, that ends in a V8 out-of-memory crash
 part-way through. See
 [performance.md](../../dev/live-api/performance.md#v8-heap-grows-per-set-load).
 
-On Windows Live's memory grows much faster (about 0.1 GB a minute), and a full
-run crashes Live in V8 even from a fresh start. The harness relaunches it and
-carries on, so expect one crash, and a retry on the test it hit.
+On Windows an Analog in the test Set made Live grow about 10 MB per load, and a
+full run crashed Live even from a fresh start. It was swapped for a Drift, which
+leaves about 3 MB per load. A full run still crashes Live about once; the
+harness relaunches it and carries on, with a retry on the test it hit. See
+[performance.md](../../dev/live-api/performance.md#lives-own-memory-per-set-load-windows).
 
 Quit every other Live too. A second Live (another version, say) holds the MCP
 port, so the tests talk to the wrong one and every test times out.
@@ -200,6 +207,11 @@ A suite that opens a Live 13 Set skips itself on Live 12:
 `describe.skipIf(!LIVE_13_OR_NEWER)` from `e2e/mcp/e2e-test-set.ts`, with
 `setupMcpTestContext` called inside the `describe` so no hook opens the Set. It
 reads the version from the app bundle `ABLETON_APP` names.
+
+Tests of what Live 12.3 lacks skip on it with `it.skipIf(LIVE_12_3)` from the
+same file. Live renamed some device params after 12.3, so a test that sends or
+expects one gets its name from `paramName()` in
+`device/helpers/param-name-test-helpers.ts`.
 
 A Set opens only in the Live that saved it or a newer one. Point an older Live
 at a Set a newer one saved and Live puts up a modal instead of opening it — the

@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   countListEntries,
+  countPathEntries,
   requireDestinationPerSource,
   requireSameLength,
   validateListLengths,
@@ -349,5 +350,111 @@ describe("counting a path list", () => {
         { param: "name", value: "one,two,three" },
       ]),
     ).toThrow("toPath names 2 entries but name names 3 entries");
+  });
+});
+
+const SAME_NUMBER =
+  "Comma-separated params must name the same number of entries, or one value that covers them all.";
+const ESCAPE_HINT = " To keep a comma inside a value, write it as \\,";
+
+describe("validateListLengths text", () => {
+  it("says no more than the mismatch for lists that can't hold a comma in a value", () => {
+    expect(() =>
+      validateListLengths([
+        { param: "id", count: 2, target: true },
+        { param: "path", count: 3 },
+      ]),
+    ).toThrow(
+      new Error(`id names 2 entries but path names 3 entries. ${SAME_NUMBER}`),
+    );
+  });
+
+  it("hints at escaping a comma for a value list that was split", () => {
+    expect(() =>
+      validateListLengths([
+        { param: "id", value: "t0,t1,t2" },
+        { param: "name", value: "A,B" },
+      ]),
+    ).toThrow(
+      new Error(
+        `id names 3 entries but name names 2 entries. ${SAME_NUMBER}${ESCAPE_HINT}`,
+      ),
+    );
+  });
+
+  describe("for target lists", () => {
+    it("hints when one entry is a locator, which can hold a comma in its name", () => {
+      expect(() =>
+        validateListLengths([
+          { param: "id", value: "1,2,3", target: true },
+          { param: "position", value: "2|1, loc:Verse", target: true },
+        ]),
+      ).toThrow(
+        new Error(
+          `id names 3 entries but position names 2 entries. ${SAME_NUMBER}${ESCAPE_HINT}`,
+        ),
+      );
+    });
+
+    it("says no more than the mismatch when no entry is a locator", () => {
+      expect(() =>
+        validateListLengths([
+          { param: "id", value: "1,2,3", target: true },
+          { param: "position", value: "1|1,2|1", target: true },
+        ]),
+      ).toThrow(
+        new Error(
+          `id names 3 entries but position names 2 entries. ${SAME_NUMBER}`,
+        ),
+      );
+    });
+  });
+});
+
+describe("requireSameLength text", () => {
+  it("names both params and counts", () => {
+    expect(() =>
+      requireSameLength(
+        { param: "ids", count: 2 },
+        { param: "names", count: 3 },
+      ),
+    ).toThrow(
+      new Error(
+        `ids names 2 entries but names names 3 entries. ${SAME_NUMBER}`,
+      ),
+    );
+  });
+});
+
+describe("requireDestinationPerSource text", () => {
+  const destinations = { param: "toPath", count: 1 };
+  const sources = { param: "id", count: 3 };
+  const mismatch =
+    "toPath names 1 destination but id names 3 sources. A destination holds one object, so toPath must name one per source, in order.";
+
+  it("says only the mismatch when it has no hint", () => {
+    expect(() => requireDestinationPerSource(destinations, sources)).toThrow(
+      new Error(mismatch),
+    );
+  });
+
+  it("adds the hint after the mismatch", () => {
+    expect(() =>
+      requireDestinationPerSource(destinations, sources, "Name three."),
+    ).toThrow(new Error(`${mismatch} Name three.`));
+  });
+});
+
+describe("counting list entries", () => {
+  it("drops a trailing comma, even one followed by blanks", () => {
+    expect(countListEntries("A, B,")).toBe(2);
+    expect(countListEntries("A, B, ")).toBe(2);
+    expect(countPathEntries("t0, t1,  ")).toBe(2);
+  });
+
+  it("counts a blank or missing value as none", () => {
+    expect(countListEntries("  ")).toBe(0);
+    expect(countListEntries(null)).toBe(0);
+    expect(countPathEntries("")).toBe(0);
   });
 });

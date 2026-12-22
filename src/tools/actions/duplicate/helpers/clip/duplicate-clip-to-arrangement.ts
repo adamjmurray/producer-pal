@@ -9,11 +9,13 @@ import { duplicateToArrangementTarget } from "#src/tools/shared/arrangement/arra
 import { type ScratchClipContext } from "#src/tools/shared/arrangement/helpers/scratch-clips.ts";
 import { finishCopy, type MinimalClipInfo } from "../minimal-clip-info.ts";
 import { type CopyAttempt } from "./duplicate-one-copy.ts";
-import { withLaneWriteNote } from "./stamp-automation.ts";
+import { withLaneWriteNote } from "./lane-automation/stamp-automation.ts";
 import {
   createClipForLength,
   parseArrangementLength,
 } from "./arrangement-length.ts";
+import { copySourceRange } from "./source-range/copy-source-range.ts";
+import { sourceStartOffset } from "./source-range/source-start-offset.ts";
 import { requireTrackIndex } from "#src/tools/shared/validation/object-path-for-api.ts";
 
 /**
@@ -29,6 +31,7 @@ import { requireTrackIndex } from "#src/tools/shared/validation/object-path-for-
  * @param context - Context object with silenceWavPath
  * @param sourceClip - The clip, when the caller already resolved it
  * @param tracks - The destination tracks, keyed by index
+ * @param sourceStart - bar|beat in the clip where the copy starts
  * @returns The copy, or why the destination got none
  */
 export async function duplicateClipToArrangement(
@@ -43,6 +46,7 @@ export async function duplicateClipToArrangement(
   context: Partial<ToolContext & ScratchClipContext> = {},
   sourceClip: LiveAPI | null = null,
   tracks: Map<number, LiveAPI> = new Map(),
+  sourceStart?: string,
 ): Promise<CopyAttempt> {
   // Support "id {id}" (such as returned by childIds()) and id values directly.
   // A source hoisted across the copies of one call stays good: Live's
@@ -62,8 +66,33 @@ export async function duplicateClipToArrangement(
   const track =
     tracks.get(trackIndex) ?? LiveAPI.from(livePath.track(trackIndex));
   let copy: MinimalClipInfo | undefined;
+  // A start at the clip's own start is a plain copy.
+  const offsetBeats =
+    sourceStart == null ? 0 : sourceStartOffset(clip, sourceStart);
 
-  if (arrangementLength != null) {
+  if (offsetBeats > 0) {
+    copy = await copySourceRange({
+      source: clip,
+      track,
+      startBeats: arrangementStartBeats,
+      offsetBeats,
+      lengthBeats:
+        arrangementLength == null
+          ? undefined
+          : parseArrangementLength(
+              arrangementLength,
+              songTimeSigNumerator,
+              songTimeSigDenominator,
+            ),
+      meter: {
+        numerator: songTimeSigNumerator,
+        denominator: songTimeSigDenominator,
+      },
+      name,
+      color,
+      context,
+    });
+  } else if (arrangementLength != null) {
     // Resolve bars against the SONG meter, consistent with every other
     // arrangement-facing surface (create/update clip, read-clip read-back). The
     // clip's own meter governs its internal notation, not its arrangement span.

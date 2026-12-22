@@ -13,7 +13,9 @@ run 37 against 96.4% in run 34) is not a transport cost.
 restarted Live 12.4.16: the 9 scenarios Luna failed in run 34 plus 15 picked at
 random from the 122 it passed 3/3. Debug build of `ad572ecaf`, both at
 `--thinking high`, `--decider jev` with Luna at high effort judging escalations.
-The API run kept the pre-filled connect turn; Codex always runs it live.
+The API run kept the pre-filled connect turn; Codex always runs it live. Found
+later: Codex was cutting the middle out of that live connect result, so its side
+read only part of the Skills (see [recorded-runs.md](recorded-runs.md)).
 
 ```bash
 scripts/eval -m codex-code/luna --thinking high --decider jev -j codex-code/luna --judge-thinking high -r 3

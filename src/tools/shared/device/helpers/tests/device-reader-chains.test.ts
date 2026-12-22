@@ -476,6 +476,18 @@ describe("processDeviceChains", () => {
     expect(deviceInfo.chains).toStrictEqual([{ devices: [{ id: "dev-1" }] }]);
   });
 
+  it("reads a hidden chain's devices with no path when the rack has none", () => {
+    const readDeviceFn = vi.fn((device: { id: string }) => ({ id: device.id }));
+
+    const deviceInfo = readHiddenChain({ devicePath: undefined, readDeviceFn });
+
+    expect(readDeviceFn).toHaveBeenCalledWith(
+      { id: "dev-1" },
+      expect.objectContaining({ parentPath: null }),
+    );
+    expect(deviceInfo.chains).toStrictEqual([{ devices: [{ id: "dev-1" }] }]);
+  });
+
   it("gives a hidden chain nothing at the depth limit", () => {
     // The caller throws the chain away either way, so at the limit it is not
     // worth reading the devices the search would have descended into.

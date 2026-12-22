@@ -21,6 +21,7 @@ import {
 } from "#webui/lib/conversation-db";
 import { storeConversationImages } from "#webui/lib/conversations/conversation-images";
 import { IMAGE_DB_NAME, getImageDb } from "#webui/lib/conversations/image-db";
+import { ageImages } from "#webui/test-utils/conversation-image-test-helpers";
 import { createTestRecord } from "#webui/test-utils/conversation-test-helpers";
 import { deleteIndexedDb } from "#webui/test-utils/indexeddb-test-helpers";
 
@@ -69,16 +70,6 @@ async function storedImageKeys(): Promise<IDBValidKey[]> {
   const db = await getImageDb();
 
   return await db.getAllKeys("images");
-}
-
-/**
- * Make every stored image look old, so a sweep may take it. Sweeps spare an
- * image saved in the last minute.
- */
-async function ageImages(): Promise<void> {
-  const db = await getImageDb();
-
-  await db.clear("touched");
 }
 
 /**

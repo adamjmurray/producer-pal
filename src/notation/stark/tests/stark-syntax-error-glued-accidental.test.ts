@@ -5,26 +5,12 @@
 
 import { describe, expect, it } from "vitest";
 import { interpretNotation } from "#src/notation/stark/stark-interpreter.ts";
-import { errorMessage } from "#src/shared/error-message.ts";
-
-/**
- * @param stark - Stark text that must fail to parse
- * @returns The error message a model would read
- */
-function errorFor(stark: string): string {
-  try {
-    interpretNotation(stark);
-  } catch (error) {
-    return errorMessage(error);
-  }
-
-  throw new Error(`"${stark}" parsed`);
-}
+import { starkErrorFor as errorFor } from "./stark-error-message.ts";
 
 describe("Stark: an accidental glued after the octave", () => {
   it("names the fix in the whole message", () => {
     expect(errorFor("melody: G3 A3b Bb3")).toBe(
-      'Stark notation parse error at position 13 (line 1, column 14) near "b Bb3": "A3b": the accidental goes right after the letter — write Ab3.',
+      'Stark notation parse error at position 13 (line 1, column 14) near "b Bb3": "A3b": the accidental goes right after the letter — write Ab3. Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 
@@ -48,11 +34,9 @@ describe("Stark: an accidental glued after the octave", () => {
   });
 
   it.each([
-    ["an octave and a mark", "melody: E3'b", "E3'b", "Eb3'"],
     ["a sharp after a mark", "melody: E'#", "E'#", "E#'"],
     ["a flat glyph after a mark", "melody: E'♭", "E'♭", "E♭'"],
     ["a sharp after a lower mark", "melody: e,g,#", "g,#", "g#,"],
-    ["a bracket voicing with an octave", "melody: [C3 E3,#]", "E3,#", "E#3,"],
   ])("refuses it after an octave mark on %s", (_name, stark, token, fix) => {
     expect(errorFor(stark)).toContain(
       `"${token}": the accidental goes right after the letter — write ${fix}`,
@@ -79,7 +63,7 @@ describe("Stark: an accidental glued after the octave", () => {
   // The letter already has an accidental, so a lowercase b can only be a note.
   it.each([
     ["melody: Ab3b", '"Ab3b": write Ab3 b for two notes.'],
-    ["melody: Eb3''b", "\"Eb3''b\": write Eb3'' b for two notes."],
+    ["melody: Eb''b", "\"Eb''b\": write Eb'' b for two notes."],
     ["melody: Ab3#", '"Ab3#": one accidental, right after the letter.'],
     ["melody: F#3♭", '"F#3♭": one accidental, right after the letter.'],
   ])("gives no flat rewrite for %s", (stark, message) => {
@@ -107,10 +91,6 @@ describe("Stark: an accidental glued after the octave", () => {
     ],
     ["melody: E!'b", `"E!'b": write Eb!' for a flat, or E!' b for two notes.`],
     ["melody: e'B'b", `"B'b": write Bb' for a flat, or B' b for two notes.`],
-    [
-      "melody: d3?'b",
-      `"d3?'b": the accidental goes right after the letter — write db3?'.`,
-    ],
     [
       "melody: E/4t,#",
       `"E/4t,#": the accidental goes right after the letter — write E#/4t,.`,
@@ -212,7 +192,7 @@ describe("Stark: an accidental glued after the octave", () => {
     ["an uppercase B after an octave", "melody: A3 B3 B"],
     ["chord symbols", "chords: Bb7 Ebm7 Cb Bbmaj7/Eb"],
     ["a drum pitch header", "Bb1: X x"],
-    ["marks, a duration and an accent", "melody: Eb3'' E,, Bb'/8!"],
+    ["marks, a duration and an accent", "melody: Eb'' E,, Bb'/8!"],
   ])("still parses %s", (_name, stark) => {
     expect(() => interpretNotation(stark)).not.toThrow();
   });

@@ -101,6 +101,14 @@ describe("update-clip - envelope clips", () => {
       ["gainDb, pitchShift", { gainDb: 2, pitchShift: 1 }],
       ["warpMode, warping", { warpMode: "beats", warping: true }],
       ["warpOp, warpBeatTime", { warpOp: "add", warpBeatTime: 1 }],
+      [
+        "warpOp, warpBeatTime, warpSampleTime",
+        { warpOp: "add", warpBeatTime: 1, warpSampleTime: 2 },
+      ],
+      [
+        "warpOp, warpBeatTime, warpDistance",
+        { warpOp: "move", warpBeatTime: 1, warpDistance: 1 },
+      ],
       ["convert", { convert: "drums" }],
     ])("says %s did nothing and lands the rest", async (names, params) => {
       const result = (await updateClip({
@@ -151,6 +159,13 @@ describe("update-clip - envelope clips", () => {
       await expect(updateClip({ ids: "no-envs", gainDb: 2 })).rejects.toThrow(
         `gainDb ignored: ${IS_ENVELOPE}`,
       );
+      expect(written(world)).toStrictEqual([]);
+    });
+
+    it("throws for a lone clip whose only ask is a conversion", async () => {
+      await expect(
+        updateClip({ ids: "no-envs", convert: "drums" }),
+      ).rejects.toThrow(`convert ignored: ${IS_ENVELOPE}`);
       expect(written(world)).toStrictEqual([]);
     });
 

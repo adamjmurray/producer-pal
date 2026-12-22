@@ -71,6 +71,17 @@ export function useBulkDeletes(params: BulkDeleteParams): BulkDeletes {
     ],
   );
 
+  return useSweepHandlers(sweep);
+}
+
+/**
+ * The two bulk-delete handlers (all, unbookmarked) over one sweep function.
+ * @param sweep - Runs the sweep for a scope
+ * @returns The two bulk-delete handlers
+ */
+export function useSweepHandlers(
+  sweep: (scope: SweepScope) => Promise<void>,
+): BulkDeletes {
   const deleteAllConversations = useCallback(() => sweep("all"), [sweep]);
   const deleteUnbookmarkedConversations = useCallback(
     () => sweep("unbookmarked"),

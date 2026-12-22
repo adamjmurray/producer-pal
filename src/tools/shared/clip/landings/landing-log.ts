@@ -151,7 +151,7 @@ export function recordResize(
  *   write can be named
  */
 export function writtenOverBy(
-  span: LandedSpan | undefined,
+  span: LandedSpan | null | undefined,
   written: readonly LandedSpan[],
 ): string | undefined {
   const over = writesOver(span, written)
@@ -185,7 +185,7 @@ export function wroteOver(
  * @returns The overlapping later writes
  */
 function writesOver(
-  span: LandedSpan | undefined,
+  span: LandedSpan | null | undefined,
   written: readonly LandedSpan[],
 ): LandedSpan[] {
   const lane = JSON.stringify(span?.lane);

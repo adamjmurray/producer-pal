@@ -83,6 +83,17 @@ describe("prepareClipData", () => {
     expect(result.notes).toStrictEqual([]);
   });
 
+  // No notes sent is no notation to read, whatever notation the call writes in.
+  it.each(["barbeat", "stark", "midi-json"] as const)(
+    "makes an empty %s clip when no notes are sent",
+    (notation) => {
+      const result = prepareClipData(null, null, null, 4, 4, notation, null);
+
+      expect(result.notes).toStrictEqual([]);
+      expect(result.notesHint).toBeNull();
+    },
+  );
+
   it("computes MIDI clip length from notes (not the audio path)", () => {
     const result = prepareClipData(null, "C3 1|1", null, 4, 4, undefined, null);
 
@@ -232,6 +243,20 @@ describe("createClip - code execution wiring (createClipAtIndex)", () => {
     expect(applyCodeToSingleClip).toHaveBeenCalledOnce();
     // buildClipResult read back 1 note; the null code result leaves it intact.
     expect((result as { noteCount?: number }).noteCount).toBe(1);
+  });
+
+  // Code replaces the notes, so a hint about how they were written is moot.
+  it("leaves out the notes hint when code replaces the notes", async () => {
+    setupSessionMocks({ liveSet: FOUR_FOUR });
+    vi.mocked(applyCodeToSingleClip).mockResolvedValue(null);
+
+    const result = (await createClip({
+      slot: "0/0",
+      notes: "C3 D3 E3 F3 1|1,2,3,4",
+      code: "return notes",
+    })) as { detail?: string };
+
+    expect(result.detail).toBeUndefined();
   });
 });
 

@@ -129,6 +129,28 @@ describe("abletonBeatsToDuration", () => {
     });
   });
 
+  describe("a whole bar read back through seconds", () => {
+    it.each([
+      [7.9999999, 4, 4, "2bar"],
+      [8.00001, 4, 4, "2bar"],
+      [3.99999, 4, 4, "1bar"],
+      [16.0000001, 4, 4, "4bar"],
+      [8.0004, 3, 4, "n8.0004/4"],
+      [5.9999995, 3, 4, "2bar"],
+      [2.9999995, 6, 8, "1bar"],
+    ])("spells %d beats in %d/%d as %s", (beats, num, den, expected) => {
+      expect(abletonBeatsToDuration(beats, num, den)).toBe(expected);
+    });
+
+    it("keeps a length that is nearly nothing off-grid, not 0bar", () => {
+      expect(abletonBeatsToDuration(0.0004, 4, 4)).toBe("n0.0004/4");
+    });
+
+    it("keeps a length a little past a whole bar off-grid", () => {
+      expect(abletonBeatsToDuration(8.01, 4, 4)).toBe("n8.01/4");
+    });
+  });
+
   it("clamps negative durations to 0 and warns instead of throwing", () => {
     expect(abletonBeatsToDuration(-1, 4, 4)).toBe("0bar");
     expect(capturedWarnings()).toContainEqual(

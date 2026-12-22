@@ -3,16 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type GenUiEvent, type Widget } from "#src/shared/gen-ui-types.ts";
 import { setClipResolverForTesting } from "../clip-ref.ts";
 import { resetHubForTesting } from "../gen-ui-hub.ts";
@@ -22,19 +13,16 @@ import {
   errorOf,
   postJson,
   putJson,
-  startMarkdownRouteServer,
-  type MarkdownRouteServer,
+  useMarkdownRouteServer,
 } from "../../../tests/config-dir-test-helpers.ts";
 import { openEventStream } from "./gen-ui-test-helpers.ts";
 
-let server: MarkdownRouteServer;
 let widgets = "";
 let events = "";
 
-beforeAll(async () => {
-  server = await startMarkdownRouteServer(registerGenUiRoutes);
-  widgets = `${server.baseUrl}/api/ui/widgets`;
-  events = `${server.baseUrl}/api/ui/events`;
+useMarkdownRouteServer(registerGenUiRoutes, (baseUrl) => {
+  widgets = `${baseUrl}/api/ui/widgets`;
+  events = `${baseUrl}/api/ui/events`;
 });
 
 beforeEach(() => {
@@ -52,10 +40,6 @@ beforeEach(() => {
 
 afterEach(() => {
   setClipResolverForTesting(null);
-});
-
-afterAll(async () => {
-  await server.close();
 });
 
 interface Snapshot {

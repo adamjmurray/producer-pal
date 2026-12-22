@@ -36,8 +36,8 @@ features:
   - title: Bring Your Own AI, or None
     details: >
       Use cloud AI (Claude, Gemini, ChatGPT), run free and private with local
-      models (Ollama, Bionic), or skip AI entirely and script Live through the
-      open REST API. No lock-in.
+      models (Unsloth, Ollama, Bionic), or skip AI entirely and script Live
+      through the open REST API. No lock-in.
     link: /installation
     linkText: Setup guide
 
@@ -96,6 +96,7 @@ server command</a>
 <div class="quick-install-device-text">
 <h3 class="quick-install-name">No AI app? Use the built-in chat</h3>
 <p>Download the Max for Live device and drop it on a MIDI track. It works with API keys and local models.</p>
+<p><a class="quick-install-more" href="/installation/chat-ui">Built-in chat guide</a></p>
 </div>
 <a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">
 <span class="quick-install-download-label">Download the device</span>
@@ -192,11 +193,12 @@ real edits in your Live Set: creating tracks, writing MIDI and audio clips,
 tweaking instruments and effects, building arrangements.
 
 It works with any MCP-compatible AI: Claude, Gemini, ChatGPT, Mistral, and local
-models via Ollama or Bionic / LM Studio. The AI is optional. The same device
-exposes an open [REST API](/guide/rest-api), so anything that can make an HTTP
-request (scripts, coding agents, your own tools) can read and edit a Live Set
-with no AI involved. There's also a portable [Agent Skill](/guide/skills) for
-Claude Code, Codex CLI, Antigravity CLI, and any SKILL.md-compatible runtime.
+models via Unsloth, Ollama or Bionic / LM Studio. The AI is optional. The same
+device exposes an open [REST API](/guide/rest-api), so anything that can make an
+HTTP request (scripts, coding agents, your own tools) can read and edit a Live
+Set with no AI involved. There's also a portable [Agent Skill](/guide/skills)
+for Claude Code, Codex CLI, Antigravity CLI, and any SKILL.md-compatible
+runtime.
 
 Producer Pal is free, open-source (MIT), and developed in the open, with updates
 for new Ableton Live features.

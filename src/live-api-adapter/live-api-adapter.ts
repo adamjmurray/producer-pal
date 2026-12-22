@@ -7,10 +7,7 @@
 import "./live-api-extensions.ts";
 import "#src/polyfills/es2023-array.ts";
 
-import {
-  DEVICE_REPORT_ROUTE,
-  type DeviceReportArgs,
-} from "#src/shared/max/device-install-contract.ts";
+import { V8_STARTED_ROUTE } from "#src/shared/max/contracts/v8-started-contract.ts";
 import { toCompactJSLiteral } from "#src/shared/compact/compact-serializer.ts";
 import { MIN_LIVE_VERSION, VERSION } from "#src/shared/config.ts";
 import {
@@ -34,6 +31,7 @@ import {
 import {
   beginWarningCapture,
   changedNothing,
+  mayHaveChanged,
   detachWarningCapture,
   endWarningCapture,
   resumeWarningCapture,
@@ -63,14 +61,18 @@ import { library } from "#src/tools/session/library.ts";
 import { playback } from "#src/tools/session/playback.ts";
 import { select } from "#src/tools/session/select.ts";
 import { createTrack } from "#src/tools/track/create/create-track.ts";
+import { noteMixChange } from "#src/tools/track/read/helpers/audio/mix-change.ts";
 import { readTrack } from "#src/tools/track/read/read-track.ts";
 import { updateTrack } from "#src/tools/track/update/update-track.ts";
 import { handleCodeExecResult } from "./protocols/code-exec-v8-protocol.ts";
+import { reportDeviceFile } from "./protocols/device-file-report.ts";
+import { answerHostDevice } from "./protocols/host-device-answer.ts";
+import { answerLinkCheck } from "./protocols/link-check-answer.ts";
 import {
   beginLiveApiBuildStats,
   reportLiveApiBuildStats,
 } from "./live-api-build-stats.ts";
-import { prepareHostDevice } from "./live-api-build.ts";
+import { prepareHostDevice, topUpPool } from "./live-api-build.ts";
 import { beginLiveApiScope, endLiveApiScope } from "./live-api-release.ts";
 import {
   handleNodeResponse,
@@ -117,9 +119,13 @@ const sessionState: SessionState = {
  * update via the `update_project_context` outlet round-trip).
  *
  * @param incoming - Per-request fields parsed from the contextJSON arg
+ * @param startedAt - When the request arrived
  * @returns Fresh ToolContext owned by the calling request
  */
-function buildRequestContext(incoming: Partial<ToolContext>): ToolContext {
+function buildRequestContext(
+  incoming: Partial<ToolContext>,
+  startedAt: number,
+): ToolContext {
   const context: ToolContext = {
     projectContext: sessionState.projectContext,
     smallModelMode: sessionState.smallModelMode,
@@ -131,7 +137,7 @@ function buildRequestContext(incoming: Partial<ToolContext>): ToolContext {
   // that calls another (duplicate -> updateClip) would otherwise hand the nested
   // call a fresh full budget, so N of them can overrun the timeout together and
   // lose the response to it.
-  context.deadline = computeLoopDeadline(context.timeoutMs);
+  context.deadline = computeLoopDeadline(context.timeoutMs, startedAt);
 
   return context;
 }
@@ -385,33 +391,28 @@ export function allowNetwork(): void {}
 export function installNotice(): void {}
 
 /**
- * Tell Node where this device's file is. Only the device's patcher knows, and
- * the Live Set references the device by that path. Node asks (as the
- * `reportDevice` config key) when it starts, since V8 is up long before it is.
- * Best-effort: a device with no file path just stays unknown.
+ * Tell Node where this device's file is. Node asks (as the `reportDevice`
+ * config key) when it starts, since V8 is up long before it is.
  */
 export function reportDevice(): void {
-  const patcher = (globalThis as { patcher?: { filepath?: unknown } }).patcher;
-  const filepath = patcher?.filepath;
+  reportDeviceFile();
+}
 
-  if (typeof filepath !== "string" || filepath === "") {
-    emitWarning("Could not read this device's file path.");
+/**
+ * The server's `linkCheck` config key lands here. Declared here, not
+ * re-exported: Max calls the bundle's global by this name, and a renaming
+ * re-export leaves only the original name in the bundle.
+ */
+export function linkCheck(): void {
+  answerLinkCheck();
+}
 
-    return;
-  }
-
-  const args: DeviceReportArgs = { filepath };
-
-  // Detached: a void-ed async call outlives any request that might be running.
-  detachWarningCapture(async () => {
-    const response = await requestNode(DEVICE_REPORT_ROUTE, args);
-
-    if (!response.success) {
-      emitWarning(
-        `Could not report this device's file path: ${response.error}`,
-      );
-    }
-  });
+/**
+ * The server's `reportHostDevice` config key lands here, declared here for the
+ * same reason as linkCheck.
+ */
+export function reportHostDevice(): void {
+  answerHostDevice();
 }
 
 /**
@@ -556,6 +557,9 @@ export async function mcp_request(
   argsJSON: string,
   contextJSON?: string | null,
 ): Promise<void> {
+  // Read first: the deadline counts the pool fill below.
+  const startedAt = Date.now();
+
   beginLiveApiScope();
 
   try {
@@ -568,7 +572,10 @@ export async function mcp_request(
       maxError(`Could not hold the device's object: ${errorMessage(error)}`);
     }
 
-    await handleRequest(requestId, tool, argsJSON, contextJSON);
+    // Here too, before any await: code after one may not be able to pool.
+    topUpPool();
+
+    await handleRequest(requestId, tool, argsJSON, contextJSON, startedAt);
   } finally {
     endLiveApiScope();
   }
@@ -582,20 +589,23 @@ export async function mcp_request(
  * @param tool - Tool name to execute
  * @param argsJSON - JSON string of arguments
  * @param contextJSON - JSON string of context
+ * @param startedAt - When the request arrived, for its deadline
  */
 async function handleRequest(
   requestId: string,
   tool: string,
   argsJSON: string,
-  contextJSON?: string | null,
+  contextJSON: string | null | undefined,
+  startedAt: number,
 ): Promise<void> {
   // Opened before the arg parse so a warning from any part of the request —
   // including the contextJSON fallback below — reaches this request's response.
   const warnings = beginWarningCapture();
   let result;
+  let args: Record<string, unknown> = {};
 
   try {
-    const args = JSON.parse(argsJSON) as Record<string, unknown>;
+    args = JSON.parse(argsJSON) as Record<string, unknown>;
 
     // Build a fresh per-request context so concurrent in-flight requests
     // (possible whenever a tool awaits, e.g. code_exec) don't share state.
@@ -611,7 +621,7 @@ async function handleRequest(
       }
     }
 
-    const requestContext = buildRequestContext(incomingContext);
+    const requestContext = buildRequestContext(incomingContext, startedAt);
 
     // Best-effort: keep the on-disk project-context backup in sync with the
     // current Live Set, and restore it into an empty param after a device
@@ -676,6 +686,10 @@ async function handleRequest(
   // Read before the capture ends. Node uses it to leave the undo step open.
   const unchanged = changedNothing(warnings);
 
+  if (mayHaveChanged(warnings)) {
+    noteMixChange(tool, args);
+  }
+
   // Send response back to Node for Max
   sendResponse(requestId, result, endWarningCapture(warnings), unchanged);
 }
@@ -690,6 +704,10 @@ maxLog(`[${now()}] Producer Pal ${VERSION} Live API adapter ready`);
 // re-entrantly: this call returns before that echo arrives, which is why the
 // load-vs-edit split in projectContext() can't be scoped to this statement.
 outlet(0, "started");
+
+// Tell Node too, so it stops waiting on calls this load dropped. Nothing hears
+// it when Node isn't up yet, and then there is nothing to drop.
+detachWarningCapture(() => requestNode(V8_STARTED_ROUTE));
 
 /**
  * Check the Live version meets the minimum requirement.

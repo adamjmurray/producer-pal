@@ -3,8 +3,6 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   ListToolsRequestSchema,
@@ -18,6 +16,7 @@ import {
   type FallbackToolsOptions,
   listRegisteredTools,
 } from "#src/portal/fallback-tools.ts";
+import { listWireTools } from "./mcp-client-test-helpers.ts";
 import { trimListedInputSchema } from "#src/tools/shared/schema/listed-input-schema.ts";
 
 // A client that lists tools while Live is unreachable caches the offline list,
@@ -38,46 +37,13 @@ interface JsonSchemaObject {
 }
 
 /**
- * List tools through a real MCP client, which validates the result.
- * @param server - The server to list
- * @returns The tools as they came off the wire, JSON-encoded and decoded as
- *   the device's HTTP transport does
- */
-async function wireTools(
-  server: Pick<McpServer, "connect">,
-): Promise<ListToolsResult["tools"]> {
-  const [clientTransport, serverTransport] =
-    InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "test", version: "0" });
-
-  await Promise.all([
-    server.connect(serverTransport),
-    client.connect(clientTransport),
-  ]);
-
-  const received: unknown[] = [];
-  const onmessage = clientTransport.onmessage;
-
-  // Keep the raw message: the client's own parse may reshape it.
-  clientTransport.onmessage = (message, extra) => {
-    received.push(JSON.parse(JSON.stringify(message)));
-    onmessage?.(message, extra);
-  };
-
-  await client.listTools();
-  await client.close();
-
-  return (received.at(-1) as { result: ListToolsResult }).result.tools;
-}
-
-/**
  * @param options - Server options
  * @returns The tools the device lists with these options
  */
 async function deviceTools(
   options: FallbackToolsOptions,
 ): Promise<ListToolsResult["tools"]> {
-  return await wireTools(createMcpServer(vi.fn(), options));
+  return await listWireTools(createMcpServer(vi.fn(), options));
 }
 
 describe("buildFallbackTools", () => {
@@ -108,7 +74,9 @@ describe("buildFallbackTools", () => {
         buildFallbackTools(options),
       );
 
-      expect(await wireTools(server)).toStrictEqual(await deviceTools(options));
+      expect(await listWireTools(server)).toStrictEqual(
+        await deviceTools(options),
+      );
     },
   );
 
@@ -171,7 +139,7 @@ describe("listRegisteredTools", () => {
       .registerTool("off", { description: "Disabled" }, () => ({ content: [] }))
       .disable();
 
-    const device = await wireTools(server);
+    const device = await listWireTools(server);
 
     // createMcpServer adds this trim to the device's listing.
     for (const tool of device) {

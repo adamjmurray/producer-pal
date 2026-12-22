@@ -179,6 +179,9 @@ describe("ppal-plugin-host", () => {
     await expect(
       pluginHost({ deviceId: "9", action: "set", params: [] }),
     ).rejects.toThrow("needs `params`");
+    await expect(pluginHost({ deviceId: "9", action: "set" })).rejects.toThrow(
+      "needs `params`",
+    );
     await expect(pluginHost({ deviceId: "9", action: "raw" })).rejects.toThrow(
       "needs `message`",
     );

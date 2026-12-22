@@ -11,7 +11,10 @@ import {
 } from "#src/tools/shared/validation/helpers/object-paths.ts";
 import { clearMockRegistry } from "#src/test/mocks/mock-registry.ts";
 import { registerLiveVersion } from "#src/tools/shared/schema/scale/tests/scale-test-helpers.ts";
-import { resolveMoveDestinations } from "../../helpers/move/move-destinations.ts";
+import {
+  moveDestinationParam,
+  resolveMoveDestinations,
+} from "../../helpers/move/move-destinations.ts";
 
 describe("resolveMoveDestinations", () => {
   beforeEach(() => {
@@ -170,5 +173,48 @@ describe("resolveMoveDestinations", () => {
       'invalid toSlot "1/2/3" - expected trackIndex/sceneIndex format (e.g., "0/1")',
     );
     expect(capturedWarnings()).toStrictEqual([]);
+  });
+});
+
+describe("moveDestinationParam", () => {
+  it.each([
+    ["toPath alone", "t0", undefined, "toPath"],
+    ["toSlot alone", undefined, "0/1", "toSlot"],
+    ["a blank toPath beside a toSlot", " ", "0/1", "toSlot"],
+    ["both", "t0", "0/1", "toPath"],
+    ["neither", undefined, undefined, "toPath"],
+    ["a blank toSlot", undefined, ",", "toPath"],
+  ])("names %s", (_label, toPath, toSlot, expected) => {
+    expect(moveDestinationParam(toPath, toSlot)).toBe(expected);
+  });
+});
+
+describe("resolveMoveDestinations - what each clip gets", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("gives every clip nothing when no destination was sent", () => {
+    expect(resolveMoveDestinations(undefined, undefined, 3)).toStrictEqual({
+      destinations: [null, null, null],
+      positions: [null, null, null],
+      refusals: [null, null, null],
+    });
+  });
+
+  it("names the param that came up short, and what the clips past it get", () => {
+    resolveMoveDestinations("t2/s3", undefined, 3);
+    resolveMoveDestinations(undefined, "2/3", 3);
+
+    expect(capturedWarnings()).toStrictEqual([
+      "toPath: 1 destination for 3 clips; the clips past the last destination have nowhere to go",
+      "toSlot: 1 destination for 3 clips; the clips past the last destination have nowhere to go",
+    ]);
+  });
+
+  it("gives each of two bare positions its own clip, and leaves the third alone", () => {
+    expect(
+      resolveMoveDestinations("[5|1],[6|1]", undefined, 3).positions,
+    ).toStrictEqual(["5|1", "6|1", null]);
   });
 });

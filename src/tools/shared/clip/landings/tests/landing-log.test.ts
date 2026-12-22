@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import { type ArrangementTrack } from "#src/tools/shared/arrangement/helpers/take-lanes.ts";
@@ -153,6 +154,23 @@ describe("recordResize", () => {
     ]);
   });
 
+  it.each([
+    ["start", { start_time: null, end_time: 24 }],
+    ["end", { start_time: 16, end_time: null }],
+  ])("takes a clip with an unreadable %s as the whole lane", (_edge, props) => {
+    const log = newLandingLog();
+
+    registerMockObject("resized", {
+      path: livePath.track(0).arrangementClip(0),
+      properties: props,
+    });
+    recordResize(log, LiveAPI.from("resized"), 4);
+
+    expect(log.written).toStrictEqual([
+      { ...wholeLane(0), resizes: "resized" },
+    ]);
+  });
+
   it("records nothing for a clip on no track", () => {
     const log = newLandingLog();
 
@@ -211,6 +229,30 @@ describe("writtenOverBy", () => {
 
     expect(writtenOverBy(sat, log.written)).toBeUndefined();
     expect(writtenOverBy({ ...sat, order: 1e9 }, log.written)).toBeUndefined();
+  });
+
+  it("names the earliest write however the log is ordered", () => {
+    const lane = { kind: "track", trackIndex: 0 } as const;
+    const written = [
+      { lane, start: 18, end: 20, order: 3 },
+      { lane, start: 20, end: 28, order: 1 },
+      { lane, start: 16, end: 20, order: 2 },
+    ];
+
+    expect(writtenOverBy(sat, written)).toBe("t0[6|1]");
+    expect(writtenOverBy(sat, written.toReversed())).toBe("t0[6|1]");
+  });
+
+  it("doesn't count a write that stops within a hair of the span's edges", () => {
+    const lane = { kind: "track", trackIndex: 0 } as const;
+
+    expect(
+      writtenOverBy(sat, [
+        { lane, start: 24 - SAME_TIME_EPSILON, end: 32, order: 0 },
+        { lane, start: 8, end: 16, order: 0 },
+        { lane, start: 8, end: 16 + SAME_TIME_EPSILON, order: 0 },
+      ]),
+    ).toBeUndefined();
   });
 
   it("names nothing for a span it doesn't know, or a write of the whole lane", () => {

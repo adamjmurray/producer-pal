@@ -3,6 +3,7 @@
 // AI assistance: Claude (Anthropic)
 // SPDX-License-Identifier: MIT
 
+import { modelThinkingLevels } from "#webui/chat/sdk/provider/model-thinking-levels";
 import {
   AppShell,
   type ConversationPanelState,
@@ -128,6 +129,10 @@ export function VoiceApp(props: VoiceAppProps) {
         savedVoice={savedVoice}
         thinking={props.settings.thinking}
         onThinkingChange={props.settings.setThinking}
+        thinkingLevels={modelThinkingLevels(
+          props.settings.savedProvider,
+          props.settings.savedModel,
+        )}
       />
     </AppShell>
   );

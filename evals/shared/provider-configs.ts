@@ -11,6 +11,7 @@
  */
 
 import { type EvalProvider } from "#evals/scenarios/types.ts";
+import { isLoopbackHost } from "#src/shared/config.ts";
 
 /** Provider configuration interface */
 export interface ProviderConfig {
@@ -26,6 +27,14 @@ export const ANTHROPIC_CONFIG: ProviderConfig = {
   apiKeyEnvVar: "ANTHROPIC_KEY",
   providerName: "Anthropic",
   defaultModel: "claude-sonnet-5-5",
+};
+
+/** Antigravity CLI subscription provider configuration */
+export const ANTIGRAVITY_CONFIG: ProviderConfig = {
+  apiKeyEnvVar: "",
+  providerName: "Antigravity CLI",
+  defaultModel: "gemini-helium",
+  apiKeyOptional: true,
 };
 
 /** Claude Code CLI subscription provider configuration */
@@ -75,7 +84,7 @@ export const VERCEL_CONFIG: ProviderConfig = {
   defaultModel: "google/gemini-4-neon",
 };
 
-/** Local OpenAI-compatible server configuration (Ollama, LM Studio, etc.) */
+/** Local OpenAI-compatible server configuration (Ollama, LM Studio, Unsloth, etc.) */
 export const LOCAL_CONFIG: ProviderConfig = {
   apiKeyEnvVar: "LOCAL_API_KEY",
   providerName: "Local",
@@ -94,6 +103,7 @@ export const LOCAL_DEFAULT_BASE_URL = "http://localhost:11434/v1";
  * @throws Error if API key is not set and not optional
  */
 export function validateApiKey(config: ProviderConfig): string {
+  // An empty value counts as unset.
   const apiKey = process.env[config.apiKeyEnvVar];
 
   if (!apiKey) {
@@ -107,9 +117,52 @@ export function validateApiKey(config: ProviderConfig): string {
   return apiKey;
 }
 
+/** Unsloth Studio's default port. */
+const UNSLOTH_PORT = "8888";
+
+/**
+ * The API key for a local server. `LOCAL_API_KEY` goes to any server;
+ * `UNSLOTH_LOCAL_API_KEY` only to Unsloth Studio, which refuses every request
+ * without a key, so it never reaches Ollama, LM Studio or a LAN host. Unsloth
+ * is recognized by its default address, `localhost:8888`; for one elsewhere,
+ * set `LOCAL_API_KEY`.
+ *
+ * @param baseUrl - The local server's base URL
+ * @returns The key, or "local" when none applies
+ */
+export function localApiKey(baseUrl: string): string {
+  const keys = [process.env.LOCAL_API_KEY];
+
+  if (isUnslothUrl(baseUrl)) {
+    keys.push(process.env.UNSLOTH_LOCAL_API_KEY);
+  }
+
+  // An empty value counts as unset.
+  return keys.find((key) => key != null && key !== "") ?? "local";
+}
+
+function isUnslothUrl(baseUrl: string): boolean {
+  try {
+    const { host, port } = new URL(baseUrl);
+
+    return port === UNSLOTH_PORT && isLoopbackHost(host);
+  } catch {
+    return false;
+  }
+}
+
+/** Mistral Vibe CLI subscription provider configuration */
+export const VIBE_CONFIG: ProviderConfig = {
+  apiKeyEnvVar: "",
+  providerName: "Mistral Vibe CLI",
+  defaultModel: "mistral-5-flash",
+  apiKeyOptional: true,
+};
+
 /** All provider configs keyed by provider id (registry order) */
 export const PROVIDER_CONFIGS: Record<EvalProvider, ProviderConfig> = {
   anthropic: ANTHROPIC_CONFIG,
+  antigravity: ANTIGRAVITY_CONFIG,
   "claude-code": CLAUDE_CODE_CONFIG,
   "codex-code": CODEX_CODE_CONFIG,
   google: GEMINI_CONFIG,
@@ -117,6 +170,7 @@ export const PROVIDER_CONFIGS: Record<EvalProvider, ProviderConfig> = {
   openai: OPENAI_CONFIG,
   openrouter: OPENROUTER_CONFIG,
   vercel: VERCEL_CONFIG,
+  vibe: VIBE_CONFIG,
 };
 
 /** All valid provider ids (registry order) */

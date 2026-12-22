@@ -73,7 +73,7 @@ describe("transform syntax errors name the mistake", () => {
 
   it("names the fix for math on a shorthand", () => {
     expect(errorFor("1|1: n/4*0.85")).toBe(
-      'transform syntax error at position 8 (line 1, column 9) near "*0.85": a shorthand can\'t take math — write "1|1: duration = n/4 * 0.85".',
+      'transform syntax error at position 8 (line 1, column 9) near "*0.85": a shorthand can\'t take math — write "1|1: duration = n/4 * 0.85". Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 
@@ -177,7 +177,7 @@ describe("transform syntax error details", () => {
 
   it("says there is no pi and what a waveform takes", () => {
     expect(errorFor("velocity = 64 + 30*sin(note.start * 2 * pi)")).toBe(
-      'transform syntax error at position 40 (line 1, column 41) near "pi)": there is no pi: sin(), cos(), saw(), tri() and square() take a cycle length, not an angle — e.g. sin(1bar) or sin(n/4).',
+      'transform syntax error at position 40 (line 1, column 41) near "pi)": there is no pi: sin(), cos(), saw(), tri() and square() take a cycle length, not an angle — e.g. sin(1bar) or sin(n/4). Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 
@@ -302,7 +302,12 @@ describe("errors inside a call point at the failure", () => {
     [
       "lone minus",
       "velocity = -",
-      'near "-": nothing after "-" — add a value or remove it.',
+      'at end of input: nothing after "-" — add a value or remove it.',
+    ],
+    [
+      "lone operator that can't start a value",
+      "velocity = *",
+      'near "*": nothing after "*" — add a value or remove it.',
     ],
     ["trailing /* */ comment", "velocity = 1 + /* x */", 'nothing after "+"'],
     [
@@ -372,7 +377,7 @@ describe("formatTransformSyntaxError", () => {
     } as PeggySyntaxError;
 
     expect(formatTransformSyntaxError(error, "@")).toBe(
-      'transform syntax error at position 0 (line 1, column 1) near "@": unexpected text.',
+      'transform syntax error at position 0 (line 1, column 1) near "@": unexpected text. Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 });

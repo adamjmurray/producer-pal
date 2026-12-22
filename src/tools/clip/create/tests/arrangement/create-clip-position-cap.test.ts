@@ -46,6 +46,12 @@ describe("validateArrangementPositions", () => {
     ).toThrow(PAST_CAP);
   });
 
+  it("gives the 1-indexing steer before the cap", () => {
+    expect(() =>
+      validateArrangementPositions(at("999999|0"), 4, 4, "arrangementStart"),
+    ).toThrow(/1-indexed/);
+  });
+
   it("states the last position in the song's meter", () => {
     // 1,576,800 beats is 262,800 bars of 6/4
     expect(MAX_ARRANGEMENT_POSITION_BEATS / 6).toBe(262_800);

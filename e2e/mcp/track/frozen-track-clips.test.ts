@@ -4,10 +4,10 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * E2E tests for clip writes aimed at a frozen track: create-clip, duplicate
- * and update-clip moves are refused with a reason that names the freeze, the
- * source stays put, and the other targets in the same call still land and are
- * reported. ppal-read-track flags the frozen tracks. Freezing has no Live API,
+ * E2E tests for writes aimed at a frozen track: create-clip, duplicate and
+ * update-clip moves are refused with a reason that names the freeze, the source
+ * stays put, and the other targets in the same call still land and are
+ * reported. Arming one is refused the same way. ppal-read-track flags the frozen tracks. Freezing has no Live API,
  * so the frozen tracks come from the Set.
  * Uses: tracks-test (t0 "Source MIDI" and t1 "Source Audio" hold a clip in s0
  * and at 1|1; t2 "Frozen MIDI" and t3 "Frozen Audio" are frozen, each with a
@@ -109,6 +109,25 @@ describe("ppal-read-track on a frozen track", () => {
     );
 
     expect(flags).toStrictEqual([undefined, undefined, true, true]);
+  });
+});
+
+describe("ppal-update-track arming a frozen track", () => {
+  it("refuses, naming the freeze, and the track stays unarmed", async () => {
+    for (const index of [FROZEN_MIDI, FROZEN_AUDIO]) {
+      const path = `t${index}`;
+
+      expectRefused(
+        await call("ppal-update-track", { path, arm: true }),
+        "arm had no effect: the track is frozen; unfreeze it first",
+      );
+
+      const track = parseToolResult<{ isArmed?: boolean }>(
+        await call("ppal-read-track", { path }),
+      );
+
+      expect(track.isArmed ?? false).toBe(false);
+    }
   });
 });
 

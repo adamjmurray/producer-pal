@@ -96,6 +96,12 @@ export const toolDefDuplicate = defineTool("ppal-duplicate", {
         "clip/scene copies to the arrangement only. duration: <count>bar (e.g., '4bar'), n<fraction> note value (e.g., 'n/4'), or <count>bar+n<fraction> (e.g., '1bar+n/4'), or comma-separated one per copy; song meter. " +
         "Shorter than the source trims the copy; longer extends it, a looping one repeating its loop",
     }),
+    sourceStart: param(z.coerce.string().optional(), {
+      default:
+        "clip copies to the arrangement only. bar|beat in the clip (clip meter) where the copy starts, or comma-separated one per copy. " +
+        "arrangementLength says how much to copy (default: to the clip's end); past a loop's end it wraps, so '3|1' with '4bar' on a 4-bar loop plays bars 3-4 then 1-2",
+      smallModel: null,
+    }),
     toSlot: deprecatedParam(z.coerce.string().optional(), {
       replacedBy: "toPath",
     }),
@@ -110,10 +116,10 @@ export const toolDefDuplicate = defineTool("ppal-duplicate", {
         "Scenes: '[5|1]' = that spot on the arrangement, across every track. " +
         "Tracks: 't2/l0' (or 't2/l+') copies the source's arrangement clips onto that take lane at their own positions; " +
         "a 't2/l0' source copies that lane, and onto a bare 't2' it promotes the lane's clips to the main lane, over what's there. No toPath otherwise. " +
-        "Pads: 't0/d0/pD1', required, same rack. " +
+        "Pads: 't0/d0/pD1' (same rack), or 't+' = the pad's chain on a new MIDI track after the last, no clips copied (needs the remote script; Live selects and arms it). Required. " +
         "Comma-separated, one per copy; several sources need one each, except a bare '[5|1]' for clips",
       smallModel:
-        "destination(s): clip slot 't2/s1', clip arrangement spot 't2[5|1]' (a session clip's automation goes to the track's lane; an arrangement clip's isn't copied), device 't1/d0', drum pad 't0/d0/pD1'",
+        "destination(s): clip slot 't2/s1', clip arrangement spot 't2[5|1]' (a session clip's automation goes to the track's lane; an arrangement clip's isn't copied), device 't1/d0', drum pad 't0/d0/pD1' (or 't+' for a new track holding the pad's chain)",
     }),
 
     routeToSource: param(z.boolean().optional(), {

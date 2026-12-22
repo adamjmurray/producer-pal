@@ -97,11 +97,16 @@ function overriddenParams(
     return new Map();
   }
 
+  // The lookup builds an object per parameter, so skip it when the keys alone
+  // decide. A hosted plug-in's wrapper would otherwise walk its slots for
+  // entries it has already settled.
+  const lookup =
+    device != null && mayReachOneParamTwice(device, params) ? device : null;
   // Read once for the whole list: every entry matches against these.
-  const parameters = device?.getChildren("parameters") ?? [];
+  const parameters = lookup?.getChildren("parameters") ?? [];
   const overriddenBy = lastWins(
     params.map((entry) =>
-      applies(entry) ? entryClaims(parameters, device, entry) : [],
+      applies(entry) ? entryClaims(parameters, lookup, entry) : [],
     ),
   );
 
@@ -113,6 +118,60 @@ function overriddenParams(
       return [index, { detail: namedAgain(label), by, label }];
     }),
   );
+}
+
+/**
+ * Whether two entries with different keys could reach one parameter, which
+ * only looking them up on the device can tell. Keys arrive trimmed and not
+ * blank, so a name reaches a parameter only by its name in any case or by
+ * "name (original_name)". Two different names meet only as a name and that
+ * name plus " (...)"; an id or all-digit name only if the device lists it.
+ * Keep in step with {@link paramForEntry}.
+ * @param device - The device the entries are looked up on
+ * @param params - The params list as the caller sent it
+ * @returns false when the keys alone decide which entries override which
+ */
+function mayReachOneParamTwice(device: LiveAPI, params: ParamEntry[]): boolean {
+  let ids: Set<string> | undefined;
+  const names = new Set<string>();
+
+  for (const entry of params) {
+    const { key, byId } = paramEntryKey(entry);
+
+    if (byId || /^\d+$/.test(key)) {
+      ids ??= new Set(device.getChildIds("parameters"));
+
+      if (ids.has(`id ${key}`)) {
+        return true;
+      }
+    }
+
+    if (!byId) {
+      names.add(key.toLowerCase());
+    }
+  }
+
+  return [...names].some((name) => extendsName(name, names));
+}
+
+/**
+ * @param name - A name as sent, lowercased
+ * @param names - Every name sent, lowercased
+ * @returns Whether it is another name plus " (...)", as "Reverb (Macro 1)" is
+ *   to "Reverb"
+ */
+function extendsName(name: string, names: Set<string>): boolean {
+  for (
+    let at = name.indexOf(" (");
+    at !== -1;
+    at = name.indexOf(" (", at + 1)
+  ) {
+    if (names.has(name.slice(0, at))) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**

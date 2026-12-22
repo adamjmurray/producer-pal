@@ -19,7 +19,9 @@ import {
 } from "#src/tools/clip/update/helpers/entries/clip-reasons.ts";
 import { clearAheadOfClip } from "./clear-ahead-of-clip.ts";
 import {
+  checkClearedGrowth,
   handleUnloopedLengthening,
+  landedOffTarget,
   LIVE_STOPPED_IT,
   noteLandedShort,
 } from "./unlooped-lengthening.ts";
@@ -91,16 +93,27 @@ export function handleArrangementLengthening({
   };
 
   if ((clip.getProperty("looping") as number) === 0) {
-    const grown = handleUnloopedLengthening({
-      clip,
-      isAudioClip,
-      arrangementLengthBeats,
-      currentArrangementLength,
-      currentEndTime,
-      track,
-      clearAhead,
-      reasons,
-    });
+    let grown: ClipIdResult[];
+
+    try {
+      grown = handleUnloopedLengthening({
+        clip,
+        isAudioClip,
+        arrangementLengthBeats,
+        currentArrangementLength,
+        currentEndTime,
+        track,
+        clearAhead,
+        reasons,
+      });
+    } catch (error) {
+      // A throw after the span moved still says the clip changed.
+      if (spanChangedFrom(clip, currentArrangementLength)) {
+        noteLanded(reasons, "lengthened", { id: clip.id });
+      }
+
+      throw error;
+    }
 
     // It returns the clip only when it grew.
     if (grown.length > 0) {
@@ -119,19 +132,16 @@ export function handleArrangementLengthening({
     () => noteLanded(reasons, "lengthened", { id: clip.id }),
   );
 
-  // Clearing leaves nothing to stop it, so this is Live refusing the span.
-  if (landed <= currentArrangementLength + SAME_TIME_EPSILON) {
-    refuseClipWork(
+  if (
+    !checkClearedGrowth(
       reasons,
       clip.id,
-      `arrangementLength unchanged: ${LIVE_STOPPED_IT}`,
-    );
-
+      landed,
+      currentArrangementLength,
+      arrangementLengthBeats,
+    )
+  ) {
     return [];
-  }
-
-  if (landed < arrangementLengthBeats - SAME_TIME_EPSILON) {
-    noteLandedShort(reasons, clip.id, landed, LIVE_STOPPED_IT);
   }
 
   noteLanded(reasons, "lengthened", { id: clip.id });
@@ -144,6 +154,8 @@ interface HandleArrangementShorteningArgs {
   isAudioClip: boolean;
   arrangementLengthBeats: number;
   context: ArrangementContext;
+  /** What each clip has to say beyond its result. */
+  reasons: ClipReasons;
   /** Called once the clip is cut, even if a step after it throws */
   onCut?: () => void;
 }
@@ -155,6 +167,7 @@ interface HandleArrangementShorteningArgs {
  * @param options.isAudioClip - Whether the clip is an audio clip
  * @param options.arrangementLengthBeats - Target length in beats
  * @param options.context - Tool execution context
+ * @param options.reasons - What each clip has to say beyond its result
  * @param options.onCut - Called once the clip is cut
  */
 export function handleArrangementShortening({
@@ -162,13 +175,36 @@ export function handleArrangementShortening({
   isAudioClip,
   arrangementLengthBeats,
   context,
+  reasons,
   onCut,
 }: HandleArrangementShorteningArgs): void {
   context.lanes?.clipChanged(clip);
-  resizeSayingChange(clip, arrangementLengthBeats, isAudioClip, () =>
-    onCut?.(),
+
+  const before = arrangementSpanOf(clip);
+  const landed = resizeSayingChange(
+    clip,
+    arrangementLengthBeats,
+    isAudioClip,
+    () => onCut?.(),
   );
+
+  // A clip Live left as it was isn't cut.
+  if (Math.abs(landed - before) <= SAME_TIME_EPSILON) {
+    refuseClipWork(
+      reasons,
+      clip.id,
+      `arrangementLength unchanged: ${LIVE_STOPPED_IT}`,
+    );
+
+    return;
+  }
+
   onCut?.();
+
+  // Live can land a cut elsewhere than asked; the entry says where.
+  if (landedOffTarget(landed, arrangementLengthBeats)) {
+    noteLandedShort(reasons, clip.id, landed, LIVE_STOPPED_IT);
+  }
 }
 
 /**

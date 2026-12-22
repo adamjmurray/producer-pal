@@ -13,15 +13,22 @@
 // a setting a newer one added.
 
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { nodeWarn } from "../../node-for-max-logger.ts";
 import {
-  isConfigDirInert,
-  resolveConfigPath,
+  homeConfigDir,
+  isHomeConfigDirInert,
   writeConfigFileAtomic,
 } from "./config-markdown-store.ts";
 
 const FILENAME = "settings.json";
+
+// Machine settings (network access, dismissed notices), not content a model
+// sees, so they stay in the real folder while an eval uses a scratch one.
+function settingsPath(): string {
+  return join(homeConfigDir(), FILENAME);
+}
 
 export interface GlobalSettings {
   /**
@@ -83,15 +90,17 @@ export function readGlobalSettings(): GlobalSettings {
  *
  * @param patch - Fields to change; omitted fields keep their stored value
  * @returns The settings after the merge
+ * @throws When the file exists but can't be read or parsed, so a save never
+ *   replaces a file it couldn't read
  */
 export function updateGlobalSettings(
   patch: Partial<GlobalSettings>,
 ): GlobalSettings {
-  if (isConfigDirInert()) {
+  if (isHomeConfigDirInert()) {
     return readGlobalSettings();
   }
 
-  writeRaw({ ...readRaw(), ...patch });
+  writeRaw({ ...readRawForWrite(), ...patch });
 
   return readGlobalSettings();
 }
@@ -111,59 +120,98 @@ export function readAllowNetwork(): boolean {
  * Save the network access setting, keeping every other key.
  *
  * @param allowNetwork - Whether other computers may connect
+ * @throws When the file exists but can't be read or parsed
  */
 export function writeAllowNetwork(allowNetwork: boolean): void {
-  if (isConfigDirInert()) {
+  if (isHomeConfigDirInert()) {
     return;
   }
 
-  writeRaw({ ...readRaw(), allowNetwork });
+  writeRaw({ ...readRawForWrite(), allowNetwork });
 }
 
 function writeRaw(settings: Record<string, unknown>): void {
   writeConfigFileAtomic(
-    resolveConfigPath(FILENAME),
+    settingsPath(),
     `${JSON.stringify(settings, null, 2)}\n`,
   );
 }
 
 /**
- * Read the settings file as a plain object, unknown keys and all. A missing
- * file is the normal empty-by-default case; anything else (unparseable JSON, a
- * non-object payload, an I/O error) warns and yields {} so callers fall back to
- * defaults instead of failing.
+ * Read the settings file for display: a missing, unreadable or malformed file
+ * warns (except when missing) and yields {} so callers use defaults.
  *
  * @returns The parsed file contents, or {} when absent or unusable
  */
 function readRaw(): Record<string, unknown> {
-  if (isConfigDirInert()) {
+  try {
+    return readRawStrict();
+  } catch (error) {
+    nodeWarn(errorMessage(error));
+
+    return {};
+  }
+}
+
+/**
+ * Read the settings file before overwriting it. Unlike readRaw, a file that
+ * exists but can't be read or parsed is an error: writing {...{}, patch} would
+ * erase everything else in it.
+ *
+ * @returns The parsed file contents, or {} when the file is absent
+ * @throws When the file exists but can't be read or parsed into an object
+ */
+function readRawForWrite(): Record<string, unknown> {
+  try {
+    return readRawStrict();
+  } catch (error) {
+    throw new Error(
+      `${errorMessage(error)}. Nothing was saved: fix or delete ${settingsPath()} and try again.`,
+      { cause: error },
+    );
+  }
+}
+
+// A missing file is the normal empty-by-default case ({}); anything else
+// throws.
+function readRawStrict(): Record<string, unknown> {
+  if (isHomeConfigDirInert()) {
     return {};
   }
 
-  const target = resolveConfigPath(FILENAME);
+  const target = settingsPath();
   let text: string;
 
   try {
     text = readFileSync(target, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      nodeWarn(`Failed to read ${target}: ${errorMessage(error)}`);
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return {};
     }
 
+    throw new Error(`Failed to read ${target}: ${errorMessage(error)}`, {
+      cause: error,
+    });
+  }
+
+  // An empty file holds no settings, like a missing one.
+  if (text.trim() === "") {
     return {};
   }
+
+  let parsed: unknown;
 
   try {
-    const parsed: unknown = JSON.parse(text);
-
-    if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new Error("not a JSON object");
-    }
-
-    return parsed as Record<string, unknown>;
+    parsed = JSON.parse(text);
   } catch (error) {
-    nodeWarn(`Ignoring malformed ${target}: ${errorMessage(error)}`);
-
-    return {};
+    throw new Error(`Malformed ${target}: ${errorMessage(error)}`, {
+      cause: error,
+    });
   }
+
+  if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(`Malformed ${target}: not a JSON object`);
+  }
+
+  return parsed as Record<string, unknown>;
 }

@@ -131,7 +131,9 @@ export function formatChatMessages(history: ChatMessage[]): UIMessage[] {
         role: msg.role === "user" ? "user" : "model",
         parts: [],
         rawHistoryIndex: rawIndex,
-        timestamp: Date.now(),
+        // Only a message that carries its own time shows one. Never "now": this
+        // runs on every chunk and every restore.
+        ...(msg.createdAt != null && { timestamp: msg.createdAt }),
       };
       messages.push(currentMessage);
     }

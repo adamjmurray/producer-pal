@@ -24,7 +24,11 @@ describe("runCorrectnessAssertion", () => {
   it("scores an unknown assertion type as a failure, not a vacuous pass", async () => {
     const assertion = { type: "mystery" } as unknown as EvalAssertion;
 
-    const result = await runCorrectnessAssertion(assertion, [], {} as Client);
+    const result = await runCorrectnessAssertion(
+      assertion,
+      [],
+      {} as unknown as Client,
+    );
 
     expect(result.maxScore).toBe(1);
     expect(result.earned).toBe(0);

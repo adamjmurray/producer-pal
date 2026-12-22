@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { SAME_TIME_EPSILON as EPS } from "#src/shared/config.ts";
 import {
   arrangementLaneOf,
   type ClipSpan,
@@ -108,6 +109,46 @@ describe("describeWriteEffects", () => {
         [],
       ),
     ).toBe("shortened the clip at t0[1|1]; overwrote the clip at t0[5|1]");
+  });
+});
+
+describe("describeWriteEffects at the edges Live rounds", () => {
+  /**
+   * @param was - The clip's span before
+   * @param now - Its span after, or undefined when it is gone
+   * @param tail - A new clip Live made, if any
+   * @returns What the write did to the clip
+   */
+  function effect(
+    was: ClipSpan,
+    now: ClipSpan | undefined,
+    tail?: ClipSpan,
+  ): string | undefined {
+    return describeWriteEffects(
+      LANE,
+      [was],
+      new Map(now == null ? [] : [[now.id, now]]),
+      tail == null ? [] : [tail],
+    );
+  }
+
+  it("takes a new clip a rounding past the start or short of the end for a neighbour, not a tail", () => {
+    const was = span("a", 0, 32);
+
+    expect(effect(was, was, span("t", EPS, 40))).toBeUndefined();
+    expect(effect(was, was, span("t", 32 - EPS, 40))).toBeUndefined();
+    expect(effect(was, was, span("t", 32, 40))).toBeUndefined();
+  });
+
+  it("calls a clip's own rest only a new clip that ends where it ended", () => {
+    expect(effect(span("a", 8, 24), undefined, span("other", 16, 20))).toBe(
+      "overwrote the clip at t0[3|1]",
+    );
+  });
+
+  it("ignores a change of a rounding in a clip's start or end", () => {
+    expect(effect(span("a", 0, 16), span("a", EPS, 16))).toBeUndefined();
+    expect(effect(span("a", 0, 2 * EPS), span("a", 0, EPS))).toBeUndefined();
   });
 });
 

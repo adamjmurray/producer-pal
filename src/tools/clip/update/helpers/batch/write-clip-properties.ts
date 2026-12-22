@@ -13,6 +13,7 @@ import { buildClipPropertiesToSet } from "../clip-properties-to-set.ts";
 import { calculateBeatPositions } from "../clip-beat-positions.ts";
 import { noteClipColor, noteLanded } from "../entries/clip-reasons.ts";
 import { type ProcessSingleClipUpdateParams } from "./process-single-clip-update.ts";
+import { arrangementSpanOf } from "#src/tools/shared/arrangement/arrangement-clip-resize.ts";
 import { noteRegionReadBack } from "./region-read-back.ts";
 
 /**
@@ -84,6 +85,15 @@ export function writeClipProperties(
   const landed = (property: string): void =>
     noteLanded(reasons, landedPhrase(property), { id: clip.id });
 
+  // The region can move an arrangement clip's end on the timeline, so read the
+  // span first. A call that sets the span itself reports it its own way.
+  const spanBefore =
+    (start != null || length != null) &&
+    params.arrangementLengthBeats == null &&
+    (clip.getProperty("is_arrangement_clip") as number) > 0
+      ? arrangementSpanOf(clip)
+      : null;
+
   clip.setAll(
     buildClipPropertiesToSet({
       name,
@@ -120,6 +130,7 @@ export function writeClipProperties(
     },
     { timeSigNumerator, timeSigDenominator },
     isLooping,
+    spanBefore,
   );
 }
 

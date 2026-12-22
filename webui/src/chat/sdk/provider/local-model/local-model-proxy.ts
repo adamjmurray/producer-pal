@@ -8,11 +8,12 @@ import { getLocalModelProxyUrl } from "#webui/utils/mcp-url";
 
 /**
  * The fetch a provider should use for its base URL: one that goes through the
- * Producer Pal server when the provider is `custom` and its URL is on this
- * computer, or undefined to call the URL directly. A local model server
- * (DwarfStar's ds4-server, for one) may send no CORS headers, which blocks the
- * browser from calling it. LM Studio and Ollama send them, so they stay direct,
- * and so does any URL that isn't on this computer.
+ * Producer Pal server when the provider is `custom` or `unsloth` and its URL is
+ * on this computer, or undefined to call the URL directly. A local model server
+ * may send no CORS headers (DwarfStar's ds4-server) or refuse the chat page's
+ * origin (Unsloth), which blocks the browser from calling it. LM Studio and
+ * Ollama allow it, so they stay direct, and so does any URL that isn't on this
+ * computer.
  *
  * The page must be on this computer too: the proxy only answers a page served
  * from loopback, and a page opened over the LAN or a tunnel means `localhost`
@@ -25,7 +26,7 @@ export function proxyFetchFor(
   provider: string,
   baseUrl: string | undefined,
 ): typeof fetch | undefined {
-  return provider === "custom" &&
+  return (provider === "custom" || provider === "unsloth") &&
     baseUrl != null &&
     isLocalModelUrl(baseUrl) &&
     pageIsOnThisComputer()

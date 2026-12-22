@@ -355,8 +355,8 @@ describe("mock staleness", () => {
 
       expect(held.path).toBe("");
       expect(held.id).toBe("t0");
-      // exists() is derived from the id, so it lies too. confirmDeleted in
-      // tools/actions/delete/delete.ts uses a fresh look-up for that reason.
+      // exists() is derived from the id, so it lies too. watchObject
+      // (delete/helpers/confirm-deleted.ts) falls back to a look-up for that.
       expect(held.exists()).toBe(true);
       expect(held.getProperty("name")).toBeUndefined();
     });

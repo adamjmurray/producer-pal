@@ -141,16 +141,22 @@ describe("deleteConfigMarkdown", () => {
     expect(nodeWarn).not.toHaveBeenCalled();
   });
 
-  it("warns and continues when unlink fails for a non-ENOENT reason", () => {
+  it("warns, returns false and carries on when unlink fails for a non-ENOENT reason", () => {
     // Unlinking a directory throws EISDIR (Linux) / EPERM (macOS) — a real
     // non-ENOENT failure with no mocking. The old file surviving on such an
     // error is the rename phantom-duplicate case, so it must warn rather than
-    // swallow silently.
+    // swallow silently, and say so to the caller.
     mkdirSync(join(getDir(), "adir.md"), { recursive: true });
 
-    deleteConfigMarkdown("adir.md");
-
+    expect(deleteConfigMarkdown("adir.md")).toBe(false);
     expect(nodeWarn).toHaveBeenCalledWith(expect.stringContaining("adir.md"));
+  });
+
+  it("returns true for a deleted file and for a missing one", () => {
+    writeFileSync(join(getDir(), "gone.md"), "x");
+
+    expect(deleteConfigMarkdown("gone.md")).toBe(true);
+    expect(deleteConfigMarkdown("gone.md")).toBe(true);
   });
 
   it("is inert under Vitest without a dir override", () => {

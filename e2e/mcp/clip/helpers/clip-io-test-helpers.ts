@@ -34,20 +34,33 @@ export async function createArrangementClip(
   position: string,
   args: { name: string; length?: string; laneSuffix?: string },
 ): Promise<CreateClipResult> {
+  return createClipAndSettle(client, {
+    path: `t${trackIndex}${args.laneSuffix ?? ""}[${position}]`,
+    name: args.name,
+    notes: "C3 D3 E3 F3 1|1",
+    length: args.length ?? "1bar",
+  });
+}
+
+/**
+ * Create a clip with the given ppal-create-clip arguments and let Live settle.
+ * Warnings are tolerated: creating on a take lane always warns that the lane is
+ * hidden until the track's arrow is expanded.
+ * @param client - The connected MCP client
+ * @param args - The ppal-create-clip arguments
+ * @returns The created clip
+ */
+export async function createClipAndSettle(
+  client: Client,
+  args: Record<string, unknown>,
+): Promise<CreateClipResult> {
   const result = await client.callTool({
     name: "ppal-create-clip",
-    arguments: {
-      path: `t${trackIndex}${args.laneSuffix ?? ""}[${position}]`,
-      name: args.name,
-      notes: "C3 D3 E3 F3 1|1",
-      length: args.length ?? "1bar",
-    },
+    arguments: args,
   });
 
   await sleep(100);
 
-  // Warnings are tolerated: creating on a take lane always warns that the lane
-  // is hidden until the track's arrow is expanded.
   return parseToolResultWithWarnings<CreateClipResult>(result).data;
 }
 
@@ -110,6 +123,30 @@ export async function updateAndRead(
   const { data, warnings } = await updateClip(client, id, args);
 
   return { clip: await readClipFully(client, { id }), entry: data, warnings };
+}
+
+/**
+ * Duplicate one clip and let Live settle.
+ * @param client - The connected MCP client
+ * @param id - The source clip
+ * @param args - The rest of the ppal-duplicate arguments
+ * @returns The copy's entry
+ */
+export async function duplicateClipAndSettle(
+  client: Client,
+  id: string,
+  args: Record<string, unknown>,
+): Promise<{ id: string; path?: string; detail?: string }> {
+  const result = await client.callTool({
+    name: "ppal-duplicate",
+    arguments: { type: "clip", id, ...args },
+  });
+
+  await sleep(100);
+
+  return parseToolResult<{ id: string; path?: string; detail?: string }>(
+    result,
+  );
 }
 
 /**
@@ -279,4 +316,29 @@ export async function createClipWithMutedNote(
   await sleep(100);
 
   return created.id;
+}
+
+/** A track's clips: its main lane's, and each take lane's. */
+export interface TrackClips {
+  arrangementClips?: Array<{ id: string; arrangementLength?: string }>;
+  takeLanes?: Array<{ clips: Array<{ id: string }> }>;
+}
+
+/**
+ * @param client - The connected MCP client
+ * @param trackIndex - The track to read
+ * @returns The track's main-lane clips and take lanes
+ */
+export async function readTrackClips(
+  client: Client,
+  trackIndex: number,
+): Promise<TrackClips> {
+  const result = await client.callTool({
+    name: "ppal-read-track",
+    arguments: { path: `t${trackIndex}`, include: ["arrangement-clips"] },
+  });
+
+  await sleep(100);
+
+  return parseToolResult<TrackClips>(result);
 }

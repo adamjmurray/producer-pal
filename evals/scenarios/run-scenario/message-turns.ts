@@ -139,7 +139,7 @@ export async function runMessageTurns(
  * @param turnStart - When the turn started (ms since epoch)
  * @returns The turn as the runner stores it
  */
-function toEvalTurn(
+export function toEvalTurn(
   turnIndex: number,
   userMessage: string,
   turnResult: TurnResult,

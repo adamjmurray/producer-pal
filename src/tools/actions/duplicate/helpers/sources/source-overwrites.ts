@@ -17,11 +17,12 @@ import {
 } from "#src/tools/shared/validation/helpers/object-paths.ts";
 import { type NamedTarget } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { type DuplicateTarget } from "../call/duplicate-call-types.ts";
+import { laneClearUnknown } from "../clip/plan/copy-plan.ts";
 import {
   resolvePadTarget,
   resolveSourcePad,
   type PadTarget,
-} from "../device/duplicate-drum-pad.ts";
+} from "../device/pad/duplicate-drum-pad.ts";
 import { type SourceShare } from "./source-plan.ts";
 
 /** A lane copy's source, and where its clips go. */
@@ -32,7 +33,10 @@ export interface LaneCopySource {
   place: string | null;
   clips: LiveAPI[];
   /** Its planned destinations; one with no target gets no copy. */
-  copies: { entry: string; target?: { label: string } }[];
+  copies: {
+    entry: string;
+    target?: { label: string; laneIndex?: number | null };
+  }[];
 }
 
 /**
@@ -65,6 +69,15 @@ export function refuseClipOverwrites(
       place: "slot" in cover ? cover.slot : cover.lane,
       spans: () =>
         "slot" in cover ? null : [{ start: cover.from, end: cover.to }],
+      clears:
+        "lane" in cover &&
+        body.kind === "arrangement" &&
+        body.target.takeLane != null
+          ? () =>
+              laneClearUnknown(LiveAPI.from(body.sourceId))
+                ? [{ start: cover.from, end: Infinity }]
+                : []
+          : undefined,
     }));
   });
 
@@ -120,6 +133,14 @@ export function refuseLaneOverwrites(sources: LaneCopySource[]): void {
                 destination: entry,
                 place: target.label,
                 spans: spansOf(clips),
+                clears:
+                  target.laneIndex == null
+                    ? undefined
+                    : () =>
+                        clips.filter(laneClearUnknown).map((clip) => ({
+                          start: clipSpan(clip).start,
+                          end: Infinity,
+                        })),
               },
             ],
       ),
@@ -165,10 +186,15 @@ interface CopyPlace {
   destination: string;
   place: string;
   spans: () => Span[] | null;
+  /** What it may clear on the way, past where it ends. Audio onto a take lane
+   * is made the whole file long, and how long can't be known before it is
+   * made, so it may clear the rest of the lane. */
+  clears?: () => Span[];
 }
 
 /**
- * Throws for the first copy that lands on a source whose turn is still to come.
+ * Throws for the first copy that lands on a source whose turn is still to come,
+ * or that may cut one on the way.
  * A source's copy onto its own place is not this: each copier handles that
  * one.
  * @param sources - Where each source sits
@@ -176,18 +202,27 @@ interface CopyPlace {
  */
 function refuseOverlaps(sources: SourcePlace[], copies: CopyPlace[]): void {
   for (const copy of copies) {
-    const hit = sources.find(
+    const later = sources.filter(
       (source) =>
         source.id !== copy.sourceId &&
         source.turn > copy.turn &&
-        source.place === copy.place &&
-        overlaps(source.spans(), copy.spans()),
+        source.place === copy.place,
     );
+    const hit = later.find((source) => overlaps(source.spans(), copy.spans()));
+    const cut =
+      hit ??
+      later.find((source) => overlaps(source.spans(), copy.clears?.() ?? []));
 
-    if (hit != null) {
+    if (cut != null) {
+      const harm =
+        hit == null
+          ? "is audio onto a take lane, which clears the lane past the " +
+            "copy's end, and could cut"
+          : "would overwrite";
+
       throw new Error(
-        `a copy to "${copy.destination}" would overwrite ${hit.named.param} ` +
-          `"${hit.named.value}", another source of this call; list it ` +
+        `a copy to "${copy.destination}" ${harm} ${cut.named.param} ` +
+          `"${cut.named.value}", another source of this call; list it ` +
           `before this one, or duplicate it in its own call first`,
       );
     }
@@ -293,6 +328,23 @@ function padCopyPlaces(share: SourceShare, turn: number): CopyPlace[] {
           },
         ];
   });
+}
+
+/**
+ * What two pad copies share when they copy the same pad onto the same pad,
+ * whatever the spelling of the destination. The pipeline keeps the later one.
+ * @param sourceId - The source pad's id
+ * @param entry - One toPath entry
+ * @returns The key, or undefined when the entry names no pad (`t+`, or a pad
+ *   that isn't there): that copy answers on its own
+ */
+export function padCopyKey(
+  sourceId: string,
+  entry: string,
+): string | undefined {
+  const pad = padAt(entry);
+
+  return pad == null ? undefined : `${sourceId} to ${padPlace(pad)}`;
 }
 
 /**

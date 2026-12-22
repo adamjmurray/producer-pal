@@ -173,19 +173,39 @@ export function updateDeviceSelection({
   deviceId,
   resolvedDevice,
 }: UpdateDeviceSelectionOptions): LiveAPI | undefined {
-  if (deviceId != null) {
-    const deviceAPI = validateIdType(deviceId, "device");
+  const device =
+    deviceId != null ? validateIdType(deviceId, "device") : resolvedDevice;
 
-    songView.call("select_device", toLiveApiId(deviceId));
-
-    return deviceAPI;
-  } else if (resolvedDevice != null) {
-    songView.call("select_device", toLiveApiId(resolvedDevice.id));
-
-    return resolvedDevice;
+  if (device != null) {
+    selectDevice(songView, device);
   }
 
-  return undefined;
+  return device;
+}
+
+/**
+ * Select a device and show the track it's on. Live's select_device only picks
+ * the device within its own track, and leaves another track on screen.
+ * @param songView - LiveAPI instance for live_set view
+ * @param device - The device to select
+ */
+export function selectDevice(songView: LiveAPI, device: LiveAPI): void {
+  selectOwnerTrack(songView, device);
+  songView.call("select_device", toLiveApiId(device.id));
+}
+
+/**
+ * Where an object's track lives, the way `buildTrackPath` spells it.
+ * @param object - A clip, device, or rack target
+ * @returns The track's path, or null when the object sits on none
+ */
+export function ownerTrackPath(object: LiveAPI): TrackPath | null {
+  const category = object.category;
+
+  return buildTrackPath(
+    category,
+    category === "return" ? object.returnTrackIndex : object.trackIndex,
+  );
 }
 
 /** Live before 12.4 has no `is_editor_open`, and setting it does nothing. */
@@ -362,6 +382,13 @@ export function updateClipSelection({
     appView.call("show_view", toLiveApiView(requiredView));
   }
 
+  // Setting detail_clip moves Live to an arrangement clip's track without
+  // updating selected_track, and Live then ignores a later write that names the
+  // track selected before. A session clip's slot updates it below.
+  if (slot == null) {
+    selectOwnerTrack(songView, clipAPI);
+  }
+
   songView.setProperty("detail_clip", toLiveApiId(clipAPI.id));
 
   // For session clips, also highlight the clip slot
@@ -370,4 +397,20 @@ export function updateClipSelection({
   }
 
   return requiredView;
+}
+
+/**
+ * Select the track an object sits on.
+ * @param songView - LiveAPI instance for live_set view
+ * @param object - A clip or device
+ */
+function selectOwnerTrack(songView: LiveAPI, object: LiveAPI): void {
+  const trackPath = ownerTrackPath(object);
+
+  if (trackPath != null) {
+    songView.setProperty(
+      "selected_track",
+      toLiveApiId(LiveAPI.from(trackPath).id),
+    );
+  }
 }

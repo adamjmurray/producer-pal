@@ -271,7 +271,7 @@ describe("createClip - code execution", () => {
       code: "return notes",
     });
 
-    expect((result as { detail?: string }).detail).toBeUndefined();
+    expect(result).not.toHaveProperty("detail");
   });
 
   it("should apply code to multiple created clips", async () => {

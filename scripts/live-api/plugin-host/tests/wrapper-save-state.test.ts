@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadWrapper, type Rig } from "./wrapper-test-helpers.ts";
+import { loadWrapper, makeNormal, type Rig } from "./wrapper-test-helpers.ts";
 
 describe("wrapper saveState clears the pending edit", () => {
   let rig: Rig;
@@ -93,30 +93,68 @@ describe("wrapper saveState clears the pending edit", () => {
 describe("wrapper change wait", () => {
   let rig: Rig;
 
-  // Start a write's wait and hand back its "done yet?" check.
+  // Start a write's wait (it sent a param) and hand back its "done yet?" check.
   const startWait = (): (() => unknown) => {
     rig.run(
       "var waitDone; finishWhen = (ms, id, result, done) => { waitDone = done; };",
     );
-    rig.run("changeThenFinish(1, {}, readState());");
+    rig.run(
+      "sentParams.set(1, { index: 1, old: 0.1, value: 0.5, steps: 9 }); lastWriter.set(1, writeSeq);",
+    );
+    rig.run('changeThenFinish(1, {}, readState(), { op: "set" });');
 
     return () => rig.run("waitDone()");
   };
 
   beforeEach(() => {
     rig = loadWrapper();
+    // Learned to show a write on time: the fast path.
+    makeNormal(rig);
   });
 
   it("keeps waiting while the state is unchanged", () => {
     expect(startWait()()).toBe(false);
   });
 
-  it("ends when the state changes", () => {
+  it("ends when the state has changed on two polls in a row", () => {
     const done = startWait();
 
     rig.mirror.state = '{"snapshot":{"a":2}}';
 
+    expect(done()).toBe(false);
     expect(done()).toBe(true);
+  });
+
+  it("doesn't end on a change that goes away, or keeps changing", () => {
+    const done = startWait();
+    const before = rig.mirror.state;
+
+    rig.mirror.state = '{"snapshot":{"a":2}}';
+
+    expect(done()).toBe(false);
+
+    rig.mirror.state = before;
+
+    expect(done()).toBe(false);
+
+    rig.mirror.state = '{"snapshot":{"a":2}}';
+
+    expect(done()).toBe(false);
+
+    rig.mirror.state = '{"snapshot":{"a":3}}';
+
+    expect(done()).toBe(false);
+    expect(done()).toBe(true);
+  });
+
+  it("waits as before when nothing was sent", () => {
+    rig.run(
+      "var waitDone; finishWhen = (ms, id, result, done) => { waitDone = done; };",
+    );
+    rig.run('changeThenFinish(1, {}, readState(), { op: "write" });');
+    rig.mirror.state = '{"snapshot":{"a":2}}';
+
+    expect(rig.run("waitDone()")).toBe(true);
   });
 
   it("keeps waiting when the state can't be read", () => {

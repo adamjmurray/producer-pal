@@ -25,6 +25,8 @@ export interface LiveApiBuildStats {
   distinct: number;
   /** How many asks had to build an object instead of reusing one */
   constructed: number;
+  /** How many objects the pool fill built before the call, for later asks */
+  builtAhead: number;
   /** Resolutions per target shape, most-resolved first */
   byShape: [string, number][];
 }
@@ -47,12 +49,23 @@ export function recordLiveApiConstruct(): void {
   // Build stats are disabled at build time
 }
 
+/** Stub: no-op since build stats are disabled. */
+export function recordLiveApiBuildAhead(): void {
+  // Build stats are disabled at build time
+}
+
 /**
  * Stub: always zero since nothing is counted.
  * @returns Empty counts
  */
 export function liveApiBuildStats(): LiveApiBuildStats {
-  return { resolved: 0, distinct: 0, constructed: 0, byShape: [] };
+  return {
+    resolved: 0,
+    distinct: 0,
+    constructed: 0,
+    builtAhead: 0,
+    byShape: [],
+  };
 }
 
 /** Stub: no-op since there is nothing to report. */
