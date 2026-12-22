@@ -105,6 +105,8 @@ function convertBounds(
     end: barBeatToMusicalBeats(
       `${timeRange.endBar}|${timeRange.endBeat}`,
       numerator,
+      undefined,
+      true,
     ),
     endExclusive: timeRange.endExclusive === true,
   };

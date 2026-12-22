@@ -155,14 +155,14 @@ describe("bar|beat interpretNotation() - a beat past the bar", () => {
     ).toStrictEqual(fromStart);
   });
 
-  it("stays quiet for a beat list ending on the next downbeat", () => {
-    expect(startsOf("C3 1|1,2,3,4", 3, 4)).toStrictEqual([0, 1, 2, 3]);
+  it("stays quiet for a beat list that fills the bar", () => {
+    expect(startsOf("C3 1|1,2,3,3.5", 3, 4)).toStrictEqual([0, 1, 2, 2.5]);
     expect(capturedWarnings()).toStrictEqual([]);
   });
 
-  it("warns for a beat list reaching past the next downbeat", () => {
-    expect(startsOf("C3 1|1,2,3,4,5", 3, 4)).toStrictEqual([0, 1, 2, 3, 4]);
-    expect(capturedWarnings()).toStrictEqual([warningFor(5, 3)]);
+  it("warns for a beat list reaching the next downbeat", () => {
+    expect(startsOf("C3 1|1,2,3,4", 3, 4)).toStrictEqual([0, 1, 2, 3]);
+    expect(capturedWarnings()).toStrictEqual([warningFor(4, 3)]);
   });
 
   it("stays quiet for repeats and bar copies that run over the bar line", () => {

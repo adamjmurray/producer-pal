@@ -140,16 +140,18 @@ export function musicalBeatsToBarBeat(
  * @param barBeat - Bar|beat string like "1|2", "2|3.5", "1|1+n/12", or "1|1.5+n/4"
  * @param beatsPerBar - Beats per bar
  * @param timeSigDenominator - Time signature denominator (for the `±n` offset unit)
+ * @param isRangeEnd - True for a range's end bound, where the next bar's downbeat is fine
  * @returns Number of beats
  */
 export function barBeatToMusicalBeats(
   barBeat: string,
   beatsPerBar: number,
   timeSigDenominator?: number,
+  isRangeEnd = false,
 ): number {
   const { bar, beat } = readBarBeat(barBeat, timeSigDenominator);
 
-  const pastBar = beatPastBarMessage(beat, beatsPerBar);
+  const pastBar = beatPastBarMessage(beat, beatsPerBar, isRangeEnd);
 
   if (pastBar != null) {
     emitWarning(pastBar);
@@ -166,17 +168,22 @@ export function barBeatToMusicalBeats(
 
 /**
  * What to say about a written beat that runs past its bar. Beats are 1-based,
- * so beatsPerBar + 1 is the next bar's downbeat, which an end bound or a `+n`
- * offset reaches on purpose. Anything later is almost certainly a mistake.
+ * so beatsPerBar + 1 is the next bar's downbeat: a mistake where something
+ * starts, but the usual way to write where a range ends.
  * @param beat - The 1-based beat as written
  * @param beatsPerBar - Beats per bar
+ * @param isRangeEnd - True for a range's end bound
  * @returns The warning text, or null when the beat is fine
  */
 export function beatPastBarMessage(
   beat: number,
   beatsPerBar: number,
+  isRangeEnd = false,
 ): string | null {
-  return beat > beatsPerBar + 1
+  const nextDownbeat = beatsPerBar + 1;
+  const isPast = isRangeEnd ? beat > nextDownbeat : beat >= nextDownbeat;
+
+  return isPast
     ? `Beat ${beat} exceeds the bar (beatsPerBar=${beatsPerBar}); it will land in a later bar — did you mean a higher bar number?`
     : null;
 }
