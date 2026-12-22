@@ -9,6 +9,7 @@
 import { render, screen, fireEvent } from "@testing-library/preact";
 import { describe, expect, it, vi } from "vitest";
 import { ConnectionTab } from "#webui/components/settings/ConnectionTab";
+import { AI_COSTS_DOCS_URL } from "#webui/lib/config";
 import { makeVoiceSettingsProps } from "./helpers/settings-voice-props-test-helpers";
 
 // Mock child components
@@ -179,6 +180,31 @@ describe("ConnectionTab", () => {
         screen.getByText(/encrypted at rest in your browser/i),
       ).toBeDefined();
     });
+  });
+
+  describe("usage charges note", () => {
+    it.each(["gemini", "openrouter", "custom"] as const)(
+      "says %s may charge for usage and links to the docs",
+      (provider) => {
+        render(<ConnectionTab {...defaultProps} provider={provider} />);
+
+        expect(screen.getByTestId("usage-charges-note").textContent).toContain(
+          "may charge for usage",
+        );
+        expect(
+          screen.getByRole("link", { name: "About AI costs" }),
+        ).toHaveProperty("href", AI_COSTS_DOCS_URL);
+      },
+    );
+
+    it.each(["unsloth", "ollama", "lmstudio"] as const)(
+      "is not shown for %s, which runs locally",
+      (provider) => {
+        render(<ConnectionTab {...defaultProps} provider={provider} />);
+
+        expect(screen.queryByTestId("usage-charges-note")).toBeNull();
+      },
+    );
   });
 
   describe("API key links", () => {

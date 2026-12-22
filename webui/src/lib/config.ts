@@ -31,6 +31,9 @@ export const FINISH_INSTALLATION_DOCS_URL =
 export const SUBSCRIPTION_INSTALL_DOCS_URL =
   "https://producer-pal.org/installation#option-1-use-your-subscription";
 
+export const AI_COSTS_DOCS_URL =
+  "https://producer-pal.org/support#ai-costs-and-results";
+
 export const PLAIN_HTTP_KEYS_DOCS_URL =
   "https://producer-pal.org/installation/remote-access#api-keys-over-plain-http";
 
