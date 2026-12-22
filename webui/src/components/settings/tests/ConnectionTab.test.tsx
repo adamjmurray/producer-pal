@@ -184,12 +184,12 @@ describe("ConnectionTab", () => {
 
   describe("usage charges note", () => {
     it.each(["gemini", "openrouter", "custom"] as const)(
-      "says %s may charge for usage and links to the docs",
+      "says %s charges for usage and links to the docs",
       (provider) => {
         render(<ConnectionTab {...defaultProps} provider={provider} />);
 
         expect(screen.getByTestId("usage-charges-note").textContent).toContain(
-          "may charge for usage",
+          "charges for usage",
         );
         expect(
           screen.getByRole("link", { name: "About AI costs" }),
