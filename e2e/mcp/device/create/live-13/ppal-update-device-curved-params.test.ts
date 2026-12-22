@@ -28,7 +28,7 @@ import { LIVE_13_OR_NEWER, LIVE_13_TEST_PATH } from "../../../e2e-test-set.ts";
 import {
   callForParams,
   readParam,
-  readRawParam,
+  writeThenReadRaw,
 } from "../../helpers/device-param-test-helpers.ts";
 
 // Set inside the describe, so nothing opens the Live 13 Set on Live 12.
@@ -79,16 +79,12 @@ describe.skipIf(!LIVE_13_OR_NEWER)("curved params (Live 13)", () => {
         "Looplet",
         `t${await createMidiTrack(ctx.client!)}`,
       );
-      const { entries } = await callForParams(
+      const { entries, paramId, raw } = await writeThenReadRaw(
         ctx.client!,
-        "ppal-update-device",
-        { id, params: [{ name: "Volume 2", value }] },
+        id,
+        "Volume 2",
+        value,
       );
-
-      await sleep(100);
-
-      const paramId = String(entries[0]?.id);
-      const raw = await readRawParam(ctx.client!, paramId);
 
       expect(raw.value).toBe(raw.min);
       // The bottom reads "-inf dB", so no "no -inf" detail, and the entry

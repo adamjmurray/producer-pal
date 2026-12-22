@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { readOneTrack } from "../../../read-track.ts";
 import {
   CLEAN_UP,
@@ -14,9 +13,8 @@ import {
   NOT_LAST,
   reading,
   setupListenerTracks,
+  T0,
 } from "./listener-fixtures.ts";
-
-const T0 = String(livePath.track(0));
 
 const LINE =
   "bars 1-4 (7.3 s): pk -3 lufs -16 cr 15 | corr 0.8 low 1 | S/M lo -20 mid -10 hi -8 | dBFS sub -30 bass -24 lmid -26 mid -27 pres -30 bril -33 air -36 | tilt -3 | flags none";

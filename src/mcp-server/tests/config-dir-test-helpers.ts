@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import express, { type Express } from "express";
 import Max from "max-api";
-import { afterEach, beforeEach, expect, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 import { type CallLiveApiFunction } from "#src/mcp-server/create-mcp-server.ts";
 import { type McpResponse } from "#src/mcp-server/max-api-adapter.ts";
 import { VERSION } from "#src/shared/config.ts";
@@ -209,6 +209,28 @@ export async function startMarkdownRouteServer(
     baseUrl: `http://localhost:${port}`,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
+}
+
+/**
+ * Run a {@link startMarkdownRouteServer} server for the enclosing suite.
+ *
+ * @param register - Registers the route(s) under test on the app
+ * @param onStart - Handed the base URL once the server is up
+ */
+export function useMarkdownRouteServer(
+  register: (app: Express) => void,
+  onStart: (baseUrl: string) => void,
+): void {
+  let server: MarkdownRouteServer;
+
+  beforeAll(async () => {
+    server = await startMarkdownRouteServer(register);
+    onStart(server.baseUrl);
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
 }
 
 /**

@@ -22,9 +22,8 @@ import {
   sleep,
 } from "../../mcp-test-helpers";
 import {
-  callForParams,
   readParam,
-  readRawParam,
+  writeThenReadRaw,
 } from "../helpers/device-param-test-helpers.ts";
 import { paramName } from "../helpers/param-name-test-helpers.ts";
 
@@ -160,16 +159,12 @@ describe("ppal-update-device -inf", () => {
       await setConfig({ liveApiEnabled: true });
 
       const deviceId = await createTestDevice(ctx.client!, "Utility", "t0");
-      const { entries } = await callForParams(
+      const { entries, raw } = await writeThenReadRaw(
         ctx.client!,
-        "ppal-update-device",
-        { id: deviceId, params: [{ name: OUTPUT, value }] },
+        deviceId,
+        OUTPUT,
+        value,
       );
-
-      await sleep(100);
-
-      const paramId = String(entries[0]?.id);
-      const raw = await readRawParam(ctx.client!, paramId);
 
       expect(raw.value).toBe(raw.min);
       // The entry reports what a read shows.

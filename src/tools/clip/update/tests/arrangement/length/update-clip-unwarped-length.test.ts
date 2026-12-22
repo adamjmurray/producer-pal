@@ -29,23 +29,33 @@ const UNWARPED_TWO_BARS = {
 
 const context = { silenceWavPath: "/path/to/silence.wav" };
 
+/**
+ * Shorten a clip to one bar and check its markers moved in seconds.
+ * @param clip - The clip's properties
+ */
+async function expectShortensToOneBar(
+  clip: Parameters<typeof setupResizableClip>[0],
+): Promise<void> {
+  const { sourceClip } = setupResizableClip(clip);
+
+  const result = await updateClip(
+    { id: "789", arrangementLength: "1bar" },
+    context,
+  );
+
+  expect(result).toStrictEqual({ id: "789", path: "t0[1|1]" });
+  expect(sourceClip.properties).toStrictEqual(
+    expect.objectContaining({ end_time: 4, loop_end: 2, end_marker: 2 }),
+  );
+}
+
 describe("updateClip - arrangementLength (unwarped audio)", () => {
   beforeEach(() => {
     setupUpdateClipMocks();
   });
 
   it("shortens the clip, moving its markers in seconds", async () => {
-    const { sourceClip } = setupResizableClip(UNWARPED_TWO_BARS);
-
-    const result = await updateClip(
-      { id: "789", arrangementLength: "1bar" },
-      context,
-    );
-
-    expect(result).toStrictEqual({ id: "789", path: "t0[1|1]" });
-    expect(sourceClip.properties).toStrictEqual(
-      expect.objectContaining({ end_time: 4, loop_end: 2, end_marker: 2 }),
-    );
+    await expectShortensToOneBar(UNWARPED_TWO_BARS);
   });
 
   it("lengthens the clip, moving its loop end in seconds", async () => {
@@ -73,17 +83,7 @@ describe("updateClip - arrangementLength (unwarped audio)", () => {
     };
 
     it("shortens to the length asked for", async () => {
-      const { sourceClip } = setupResizableClip(CLIPPED);
-
-      const result = await updateClip(
-        { id: "789", arrangementLength: "1bar" },
-        context,
-      );
-
-      expect(result).toStrictEqual({ id: "789", path: "t0[1|1]" });
-      expect(sourceClip.properties).toStrictEqual(
-        expect.objectContaining({ end_time: 4, loop_end: 2, end_marker: 2 }),
-      );
+      await expectShortensToOneBar(CLIPPED);
     });
 
     it("lengthens to the whole sample", async () => {

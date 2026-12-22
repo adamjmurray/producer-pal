@@ -8,9 +8,13 @@ import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import { readOneTrack } from "../../../read-track.ts";
 import { type ListenerBand } from "../../../helpers/audio/listener-reading.ts";
-import { BANDS, listenerOf, setupListenerTracks } from "./listener-fixtures.ts";
+import {
+  BANDS,
+  listenerOf,
+  setupListenerTracks,
+  MAIN,
+} from "./listener-fixtures.ts";
 
-const MAIN = String(livePath.masterTrack());
 const REF = String(livePath.track(3));
 
 // The mix is the main track; the reference is t3, muted unless a test says.

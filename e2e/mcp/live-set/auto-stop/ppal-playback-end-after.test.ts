@@ -11,14 +11,12 @@
  *
  * Run with: npm run e2e:mcp -- live-set/auto-stop/ppal-playback-end-after
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { liveApi } from "../../clip/helpers/arrangement-lane-test-helpers.ts";
 import {
-  type CreateTrackResult,
   getToolErrorMessage,
   isToolError,
   parseToolResult,
-  setConfig,
   setupMcpTestContext,
   sleep,
 } from "../../mcp-test-helpers";
@@ -28,8 +26,8 @@ import {
 } from "../../control/helpers/playback-test-helpers.ts";
 import {
   createTestTrack,
-  deleteTestTracks,
   skipWithCountIn,
+  usePlaybackTestTracks,
 } from "../recording/armed-track-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
@@ -40,7 +38,7 @@ type StopResult = PlaybackResult & { autoStop?: string };
 const BAR_MS = 2222;
 const TEST_MS = 30_000;
 
-const tracks: CreateTrackResult[] = [];
+const tracks = usePlaybackTestTracks(ctx);
 
 /**
  * Run a playback call that stops by itself, timing it.
@@ -66,17 +64,6 @@ async function stoppedAfterwards(): Promise<boolean> {
 }
 
 describe("ppal-playback endAfter", () => {
-  beforeEach(async () => {
-    // The config resets before each test, which hides ppal-live-api.
-    await setConfig({ liveApiEnabled: true });
-    await sleep(50);
-  });
-
-  afterEach(async () => {
-    await callPlayback({ action: "stop" });
-    await deleteTestTracks(ctx.client!, tracks);
-  });
-
   it(
     "plays the arrangement for one bar from a stopped transport",
     async () => {

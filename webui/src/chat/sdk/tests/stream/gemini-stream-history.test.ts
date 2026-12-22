@@ -13,6 +13,7 @@ import {
   expectEmptyArgsStep,
   expectFailedToolRun,
   expectCutOffWithNotice,
+  expectFilteredWithNotice,
   expectHttpFailure,
   expectStreamFailure,
   httpError,
@@ -21,7 +22,6 @@ import {
   startChat,
   stubProviderFetch,
   toolLimitReachedAfter,
-  FILTER_NOTICE,
 } from "./raw-stream-harness";
 
 vi.mock(import("#webui/chat/sdk/mcp-tools"), async () => {
@@ -396,17 +396,7 @@ describe("Gemini stream to history", () => {
       async (_name, events) => {
         stubProviderFetch([events]);
 
-        const history = await say(await gemini(), "Hmm");
-
-        expect(history).toStrictEqual([
-          { role: "user", content: "Hmm", createdAt: expect.any(Number) },
-          {
-            role: "assistant",
-            content: FILTER_NOTICE,
-            isError: true,
-            createdAt: expect.any(Number),
-          },
-        ]);
+        expectFilteredWithNotice(await say(await gemini(), "Hmm"), "Hmm");
       },
     );
 

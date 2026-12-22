@@ -11,6 +11,7 @@ import {
   isToolError,
   parseToolResult,
   parseToolResultWithWarnings,
+  sleep,
 } from "../../mcp-test-helpers.ts";
 
 export interface ParamInfo {
@@ -169,4 +170,36 @@ export async function readRawParam(
   const [value, min, max] = results.map(Number) as [number, number, number];
 
   return { value, min, max };
+}
+
+/**
+ * Write one param with ppal-update-device, then read its raw value back. Needs
+ * ppal-live-api on, as {@link readRawParam} does.
+ * @param client - Connected MCP client
+ * @param deviceId - The device
+ * @param name - The param's name
+ * @param value - The value to write
+ * @returns The call's `params` entries, the param's id, and its raw value and
+ *   range
+ */
+export async function writeThenReadRaw(
+  client: Client,
+  deviceId: string,
+  name: string,
+  value: string,
+): Promise<{
+  entries: ParamResultEntry[];
+  paramId: string;
+  raw: { value: number; min: number; max: number };
+}> {
+  const { entries } = await callForParams(client, "ppal-update-device", {
+    id: deviceId,
+    params: [{ name, value }],
+  });
+
+  await sleep(100);
+
+  const paramId = String(entries[0]?.id);
+
+  return { entries, paramId, raw: await readRawParam(client, paramId) };
 }

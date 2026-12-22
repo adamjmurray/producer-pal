@@ -26,7 +26,11 @@ vi.mock(import("#src/shared/max/v8-max-console.ts"), () => ({
 }));
 
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
-import { cutCopiesInHolding } from "./duplicate-cut-short-test-helpers.ts";
+import {
+  clipStartsOn,
+  cutCopiesInHolding,
+  expectCutInHolding,
+} from "./duplicate-cut-short-test-helpers.ts";
 import {
   registerArrangementSource,
   registerLiveSet,
@@ -60,20 +64,11 @@ const NEIGHBOUR = { start: 24, end: 28 };
  * @returns Where each clip on the lane starts, in order, holding area aside
  */
 function laneStarts(laneIndex: number | null = 0): number[] {
-  const lane = lookupMockObject(
-    undefined,
-    laneIndex == null
-      ? livePath.track(0)
-      : livePath.track(0).takeLane(laneIndex),
-  );
+  const track = livePath.track(0);
 
-  const ids = (lane?.properties.arrangement_clips ?? []) as string[];
-
-  return ids
-    .filter((id) => id !== "id")
-    .map((id) => lookupMockObject(id)?.properties.start_time as number)
-    .filter((start) => start < 100)
-    .toSorted((x, y) => x - y);
+  return clipStartsOn(
+    laneIndex == null ? track : track.takeLane(laneIndex),
+  ).filter((start) => start < 100);
 }
 
 /**
@@ -172,14 +167,7 @@ describe("a take-lane clip promoted to the main lane, asked for less than its le
 
     expect(copy?.detail).toBe(PROMOTED);
     // The copy is cut to 2 bars, not made at the clip's 8 and shrunk.
-    expect(createShortenedClipInHoldingMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      8,
-      expect.any(Number),
-      true,
-      expect.anything(),
-    );
+    expectCutInHolding(8);
     expect(track.call).not.toHaveBeenCalledWith("create_midi_clip", 16, 32);
     expect(laneStarts(null)).toStrictEqual([16, 24]);
   });
@@ -200,17 +188,11 @@ describe("a take-lane clip promoted to the main lane, asked for less than its le
     expect(track.call).not.toHaveBeenCalledWith("create_midi_clip", 64, 32);
   });
 
-  it("promotes an audio clip the same way", async () => {
-    promoteSetup(false);
-
-    const [copy] = await copyAll("t0[5|1]", "2bar", "tl_src_clip");
-
-    expect(copy?.detail).toBe(PROMOTED);
-    expect(laneStarts(null)).toStrictEqual([16, 24]);
-  });
-
-  it("promotes a looping clip the same way", async () => {
-    promoteSetup(true, { looping: 1 });
+  it.each([
+    ["an audio", false, {}],
+    ["a looping", true, { looping: 1 }],
+  ])("promotes %s clip the same way", async (_, midi, props) => {
+    promoteSetup(midi, props);
 
     const [copy] = await copyAll("t0[5|1]", "2bar", "tl_src_clip");
 
@@ -282,14 +264,7 @@ describe("a clip re-created on a take lane, asked for less than its length", () 
     const [copy] = await copyAll("t0/l0[5|1]", "2bar", "src_clip");
 
     expect(copy?.detail).toBe(ON_LANE);
-    expect(createShortenedClipInHoldingMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      8,
-      expect.any(Number),
-      true,
-      expect.anything(),
-    );
+    expectCutInHolding(8);
     expect(laneStarts()).toStrictEqual([16, 24]);
     // Only the 2-bar piece is made on the lane.
     const lane = lookupMockObject(undefined, livePath.track(0).takeLane(0));

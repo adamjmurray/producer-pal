@@ -4,15 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { request as httpRequest } from "node:http";
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type CallLiveApiFunction,
   TOOL_NAMES,
@@ -33,8 +25,7 @@ import {
 } from "#src/shared/config.ts";
 import { NOTATION_HEADER } from "#src/shared/notation.ts";
 import {
-  type MarkdownRouteServer,
-  startMarkdownRouteServer,
+  useMarkdownRouteServer,
   useTempConfigDir,
 } from "../config-dir-test-helpers.ts";
 
@@ -43,7 +34,7 @@ useTempConfigDir();
 
 const LIVE_SET_TEXT = "connected: true, tempo: 96, timeSignature: 6/8";
 
-let server: MarkdownRouteServer;
+let origin = "";
 let base = "";
 let config: SubagentBriefingConfig;
 let liveSet: McpResponse;
@@ -52,12 +43,15 @@ const callLiveApi: CallLiveApiFunction = vi.fn(
   async (): Promise<McpResponse> => liveSet,
 );
 
-beforeAll(async () => {
-  server = await startMarkdownRouteServer((app) => {
+useMarkdownRouteServer(
+  (app) => {
     registerSubagentBriefingRoute(app, () => config, callLiveApi);
-  });
-  base = `${server.baseUrl}/subagent-briefing`;
-});
+  },
+  (baseUrl) => {
+    origin = baseUrl;
+    base = `${baseUrl}/subagent-briefing`;
+  },
+);
 
 beforeEach(() => {
   config = {
@@ -69,10 +63,6 @@ beforeEach(() => {
   };
   liveSet = { content: [{ type: "text", text: LIVE_SET_TEXT }] };
   vi.mocked(callLiveApi).mockClear();
-});
-
-afterAll(async () => {
-  await server.close();
 });
 
 /**
@@ -96,7 +86,7 @@ function briefingFetch(
  * @returns The response status
  */
 function rawBriefingGet(headers: Record<string, string>): Promise<number> {
-  const { port } = new URL(server.baseUrl);
+  const { port } = new URL(origin);
 
   return new Promise((resolve, reject) => {
     const req = httpRequest(
@@ -308,7 +298,7 @@ describe("subagent-briefing route", () => {
   });
 
   it("still serves a browser on the same server", async () => {
-    const res = await briefingFetch({ Origin: server.baseUrl });
+    const res = await briefingFetch({ Origin: origin });
 
     expect(res.status).toBe(200);
   });

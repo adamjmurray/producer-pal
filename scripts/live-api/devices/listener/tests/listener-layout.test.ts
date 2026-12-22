@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { code } from "./listener-rig-test-helpers.ts";
+import { constant } from "./listener-rig-test-helpers.ts";
 
 // listener.genexpr and listener.js share the stats buffer's layout by hand:
 // this holds the two in step.
@@ -17,16 +17,6 @@ const genexpr = readFileSync(
   ),
   "utf8",
 );
-
-function constant(name: string): number {
-  const match = new RegExp(`^const ${name} = (\\d+);`, "m").exec(code);
-
-  if (match == null) {
-    throw new Error(`listener.js has no const ${name}`);
-  }
-
-  return Number(match[1]);
-}
 
 // Every `poke(stats, <value>, <index>)` with a literal index: index -> value.
 function pokes(): Map<number, string> {

@@ -8,7 +8,7 @@
 
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   forgetMemory,
   listMemoryEntries,
@@ -17,11 +17,10 @@ import {
 } from "#src/mcp-server/helpers/memory/memory-store.ts";
 import { registerMemoryCollectionRoutes } from "#src/mcp-server/routes/memory-collection-route.ts";
 import {
-  type MarkdownRouteServer,
   errorOf,
   failDeleteAt,
   putJson,
-  startMarkdownRouteServer,
+  useMarkdownRouteServer,
   useTempConfigDir,
 } from "../config-dir-test-helpers.ts";
 
@@ -121,16 +120,10 @@ describe("renameMemory when the old file can't be deleted", () => {
 });
 
 describe("memory routes when the file can't be deleted", () => {
-  let server: MarkdownRouteServer;
   let base = "";
 
-  beforeAll(async () => {
-    server = await startMarkdownRouteServer(registerMemoryCollectionRoutes);
-    base = `${server.baseUrl}/memory`;
-  });
-
-  afterAll(async () => {
-    await server.close();
+  useMarkdownRouteServer(registerMemoryCollectionRoutes, (baseUrl) => {
+    base = `${baseUrl}/memory`;
   });
 
   it("DELETE answers 500 with the reason", async () => {

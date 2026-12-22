@@ -5,8 +5,10 @@
 
 /** Mocks for a re-created copy that is cut to its length in the holding area. */
 
+import { expect } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import {
+  lookupMockObject,
   registerMockObject,
   type RegisteredMockObject,
 } from "#src/test/mocks/mock-registry.ts";
@@ -81,4 +83,39 @@ export function cutCopiesInHolding(
 
     return LiveAPI.from(id) as never;
   });
+}
+
+/**
+ * Check the holding area was asked to cut a MIDI copy to a length.
+ * @param lengthBeats - The length it is cut to
+ * @param holdingStart - Where in the holding area it goes; any beat by default
+ */
+export function expectCutInHolding(
+  lengthBeats: number,
+  holdingStart: unknown = expect.any(Number),
+): void {
+  expect(createShortenedClipInHoldingMock).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.anything(),
+    lengthBeats,
+    holdingStart,
+    true,
+    expect.anything(),
+  );
+}
+
+/**
+ * @param lanePath - A track (its main lane) or a take lane
+ * @returns Where each arrangement clip on it starts, in order
+ */
+export function clipStartsOn(
+  lanePath: Parameters<typeof lookupMockObject>[1],
+): number[] {
+  const lane = lookupMockObject(undefined, lanePath);
+  const ids = (lane?.properties.arrangement_clips ?? []) as string[];
+
+  return ids
+    .filter((id) => id !== "id")
+    .map((id) => lookupMockObject(id)?.properties.start_time as number)
+    .toSorted((x, y) => x - y);
 }

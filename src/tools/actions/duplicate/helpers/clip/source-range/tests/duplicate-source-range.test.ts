@@ -17,6 +17,7 @@ import {
   moveClipFromHoldingMock,
   updateClipMock,
 } from "../../../../tests/setup.ts";
+import { expectCutInHolding } from "../../../../tests/take-lane/duplicate-cut-short-test-helpers.ts";
 
 const COPY_ID = livePath.track(0).arrangementClip(0);
 const TEMP_PATH = livePath.track(0).arrangementClip(9);
@@ -36,14 +37,7 @@ describe("duplicate - sourceStart", () => {
 
     expect(result).toStrictEqual({ id: COPY_ID, path: "t0[5|1]" });
     // Kept to the range's end (offset 8 + 8 beats), past where the copy lands.
-    expect(createShortenedClipInHoldingMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      16,
-      124,
-      true,
-      expect.anything(),
-    );
+    expectCutInHolding(16, 124);
     // The front trim: a temp clip over the 8 beats before the range.
     expect(track.call).toHaveBeenCalledWith("create_midi_clip", 124, 8);
     expect(moveClipFromHoldingMock).toHaveBeenCalledWith(
@@ -67,14 +61,7 @@ describe("duplicate - sourceStart", () => {
       sourceStart: "7|1",
     });
 
-    expect(createShortenedClipInHoldingMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      32,
-      expect.any(Number),
-      true,
-      expect.anything(),
-    );
+    expectCutInHolding(32);
   });
 
   it("is a plain copy when sourceStart is the clip's own start", async () => {
@@ -104,14 +91,7 @@ describe("duplicate - sourceStart", () => {
     });
 
     // The 2 bars left of the loop are placed, then lengthened to the 4 asked.
-    expect(createShortenedClipInHoldingMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      16,
-      expect.any(Number),
-      true,
-      expect.anything(),
-    );
+    expectCutInHolding(16);
     expect(updateClipMock).toHaveBeenCalledWith(
       expect.objectContaining({ ids: COPY_ID, arrangementLength: "4bar" }),
       expect.anything(),
@@ -120,30 +100,13 @@ describe("duplicate - sourceStart", () => {
   });
 
   it("says which notes the range's edges cut", async () => {
-    const source = registerSource();
-
-    source.call.mockImplementation((method: string) =>
-      method === "get_notes_extended"
-        ? JSON.stringify({
-            notes: [
-              // Crosses the start (beat 8), the end (beat 16), neither.
-              { pitch: 60, start_time: 6, duration: 4, mute: 0 },
-              { pitch: 61, start_time: 4, duration: 6, mute: 0 },
-              { pitch: 62, start_time: 14, duration: 4, mute: 0 },
-              { pitch: 63, start_time: 9, duration: 1, mute: 0 },
-            ],
-          })
-        : null,
-    );
-    registerTrack();
-
-    const result = await duplicate({
-      type: "clip",
-      id: "clip1",
-      toPath: "[5|1]",
-      sourceStart: "3|1",
-      arrangementLength: "2bar",
-    });
+    // Two cross the start (beat 8), one the end (beat 16), one neither.
+    const result = await copyBars3To4WithNotes([
+      { pitch: 60, start_time: 6, duration: 4, mute: 0 },
+      { pitch: 61, start_time: 4, duration: 6, mute: 0 },
+      { pitch: 62, start_time: 14, duration: 4, mute: 0 },
+      { pitch: 63, start_time: 9, duration: 1, mute: 0 },
+    ]);
 
     expect(result).toStrictEqual({
       id: COPY_ID,
@@ -155,28 +118,11 @@ describe("duplicate - sourceStart", () => {
   });
 
   it("counts one note at the start and several at the end", async () => {
-    const source = registerSource();
-
-    source.call.mockImplementation((method: string) =>
-      method === "get_notes_extended"
-        ? JSON.stringify({
-            notes: [
-              { pitch: 60, start_time: 6, duration: 4, mute: 0 },
-              { pitch: 61, start_time: 12, duration: 6, mute: 0 },
-              { pitch: 62, start_time: 14, duration: 4, mute: 0 },
-            ],
-          })
-        : null,
-    );
-    registerTrack();
-
-    const result = await duplicate({
-      type: "clip",
-      id: "clip1",
-      toPath: "[5|1]",
-      sourceStart: "3|1",
-      arrangementLength: "2bar",
-    });
+    const result = await copyBars3To4WithNotes([
+      { pitch: 60, start_time: 6, duration: 4, mute: 0 },
+      { pitch: 61, start_time: 12, duration: 6, mute: 0 },
+      { pitch: 62, start_time: 14, duration: 4, mute: 0 },
+    ]);
 
     expect(result).toStrictEqual({
       id: COPY_ID,
@@ -342,6 +288,26 @@ describe("duplicate - sourceStart", () => {
     ).rejects.toThrow("sourceStart");
   });
 });
+
+/**
+ * Copy bars 3-4 of an 8-bar clip that holds the given notes to bar 5.
+ * @param notes - The clip's notes, as Live gives them
+ * @returns The copy's result
+ */
+async function copyBars3To4WithNotes(notes: object[]): Promise<object> {
+  registerSource().call.mockImplementation((method: string) =>
+    method === "get_notes_extended" ? JSON.stringify({ notes }) : null,
+  );
+  registerTrack();
+
+  return await duplicate({
+    type: "clip",
+    id: "clip1",
+    toPath: "[5|1]",
+    sourceStart: "3|1",
+    arrangementLength: "2bar",
+  });
+}
 
 /**
  * An unlooped 8-bar MIDI session clip, as "clip1".

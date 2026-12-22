@@ -4,15 +4,13 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { readOneTrack } from "../../../read-track.ts";
 import {
   listenerOf,
   reading,
   setupListenerTracks,
+  T0,
 } from "./listener-fixtures.ts";
-
-const T0 = String(livePath.track(0));
 
 // Everything in a plain track's line before the first level field, and after.
 const HEAD = "bars 1-4 (7.3 s): pk -3 lufs -16 cr 15";

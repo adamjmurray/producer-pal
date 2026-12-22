@@ -24,6 +24,7 @@ import {
   setupUpdateClipMocks,
 } from "#src/tools/clip/update/helpers/update-clip-test-helpers.ts";
 import { updateClip } from "#src/tools/clip/update/update-clip.ts";
+import { registerVolumeParam } from "./volume-param-test-helpers.ts";
 
 vi.mock(
   import("#src/live-api-adapter/protocols/node-request-v8-protocol.ts"),
@@ -72,22 +73,7 @@ describe("updateClip - envelope points written as display values", () => {
 
     setupMidiClipMock(setupUpdateClipMocks().clip123);
     // A fader that reads -60..0 dB over raw 0..1, so nothing maps straight across.
-    volume = registerMockObject("volume", {
-      type: "DeviceParameter",
-      path: `${livePath.track(0).mixerDevice()} volume`,
-      properties: {
-        name: "Track Volume",
-        original_name: "Track Volume",
-        is_quantized: 0,
-        value: 0.5,
-        min: 0,
-        max: 1,
-      },
-      methods: {
-        str_for_value: (raw: unknown) =>
-          `${(Number(raw) * 60 - 60).toFixed(1)} dB`,
-      },
-    });
+    volume = registerVolumeParam((raw) => `${(raw * 60 - 60).toFixed(1)} dB`);
     registerMockObject("device", {
       type: "Device",
       path: device,
