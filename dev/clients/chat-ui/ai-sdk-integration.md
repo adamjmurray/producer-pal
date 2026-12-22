@@ -141,6 +141,16 @@ context size on `/v1`, so a model with a size is chatted with as its
 Studio's size lives on the server, so its model id doesn't change. The context
 meter's 70% and 90% marks (`step-usage.ts`) are guesses, not measured.
 
+**When the context fills (LM Studio):** a chat that grows past the window still
+gets a normal 200 reply. The server keeps the system prompt, the first exchange
+and the newest messages and drops the rest, down to about half the window (a
+4,530-token chat at a 4,096 context was sent as 2,030), and `prompt_tokens`
+counts what was left. That fall is what `looksTruncated` watches for. One
+message bigger than the window is refused with a 400. Probed on the server alone
+(LM Studio 0.4.31, Gemma, no tools). Not tried: the app's Context Overflow
+options (Rolling Window, Truncate Middle, Stop at Limit) and whether they reach
+server requests, or a request with tool definitions.
+
 LM Studio's `/api/v1/models` can call a loaded model unloaded: with two
 quantizations downloaded and the one that isn't selected loaded, it answers
 `loaded_instances: []` and the wrong `quantization`, while `lms ps` shows it
