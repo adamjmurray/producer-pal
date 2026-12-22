@@ -1,6 +1,4 @@
-# Producer Pal
-# Copyright (C) 2026 Adam Murray
-# AI assistance: Claude (Anthropic)
+# Copyright (C) Producer Pal contributors
 # SPDX-License-Identifier: MIT
 
 """A request's `expires_in_ms` or `expires_at_ms`: Live skips a job it gets to too late.

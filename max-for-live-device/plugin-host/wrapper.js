@@ -1,7 +1,6 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray, joyshmitz
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
+// Copyright (C) 2026 Adam Murray, joyshmitz
 
 // Embedded in the plug-in host device's v8.codebox. Answers Producer Pal's
 // requests about the plug-in hosted by this device's vst~.

@@ -1,7 +1,6 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray, joyshmitz
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
+// Copyright (C) 2026 Adam Murray, joyshmitz
 
 import { describe, expect, it } from "vitest";
 import { loadWrapper, type Rig } from "../wrapper-test-helpers.ts";

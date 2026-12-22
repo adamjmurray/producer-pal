@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { MIN_REMOTE_SCRIPT_VERSION } from "#src/mcp-server/rpc/remote-script/port/remote-script-version.ts";

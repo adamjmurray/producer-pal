@@ -1,3 +1,6 @@
+// Copyright (C) Producer Pal contributors
+// SPDX-License-Identifier: MIT
+
 import { defineConfig } from "vitepress";
 import { VERSION } from "../../src/shared/config.ts";
 import { movedAnchorsScript } from "./moved-anchors.ts";

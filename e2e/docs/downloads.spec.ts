@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Codex (OpenAI)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { readdirSync, readFileSync } from "node:fs";

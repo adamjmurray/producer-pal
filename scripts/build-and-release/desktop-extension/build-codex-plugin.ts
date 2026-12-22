@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Codex (OpenAI)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { mkdirSync, readFileSync } from "node:fs";

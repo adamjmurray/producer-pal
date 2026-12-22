@@ -1,7 +1,6 @@
-// Producer Pal
-// Copyright (C) 2026 joyshmitz, Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
+// Copyright (C) 2026 joyshmitz, Adam Murray
 
 import { beforeEach, describe, expect, it } from "vitest";
 import {

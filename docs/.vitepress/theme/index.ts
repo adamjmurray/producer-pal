@@ -1,3 +1,6 @@
+// Copyright (C) Producer Pal contributors
+// SPDX-License-Identifier: MIT
+
 import { inBrowser, useRoute } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { defineComponent, h, nextTick, onMounted, watch } from "vue";

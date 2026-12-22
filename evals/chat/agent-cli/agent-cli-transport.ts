@@ -1,7 +1,6 @@
-// Producer Pal
-// Copyright (C) 2026 Taylor Haun, Adam Murray
-// AI assistance: Codex (OpenAI), Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
+// Copyright (C) 2026 Taylor Haun, Adam Murray
 
 /**
  * The contract every agent-CLI eval transport implements.
