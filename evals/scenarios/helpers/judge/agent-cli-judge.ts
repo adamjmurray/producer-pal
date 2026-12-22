@@ -1,6 +1,5 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 Taylor Haun, Adam Murray
 
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

@@ -1,6 +1,5 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 Taylor Haun, Adam Murray
 
 /**
  * The Codex CLI's half of the agent-CLI transport contract: `codex exec --json`

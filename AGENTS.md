@@ -78,8 +78,7 @@ UI.
   // SPDX-License-Identifier: MIT
   ```
 
-  Use it as is: no years, names or AI tools. A few files have another copyright
-  line below it. Never remove those.
+  Use it as is: no years, names or AI tools.
 
 - **File naming**: React components are PascalCase (`ChatHeader.tsx`);
   everything else is kebab-case (`use-chat.ts`).

@@ -1,6 +1,5 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 joyshmitz
 
 import { beforeEach, describe, expect, it } from "vitest";
 import {

@@ -1,6 +1,5 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 Taylor Haun, Adam Murray
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { MAX_TOOL_STEPS } from "#evals/shared/step-budget.ts";

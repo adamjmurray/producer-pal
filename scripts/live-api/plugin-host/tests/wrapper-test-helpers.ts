@@ -1,6 +1,5 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 Adam Murray, joyshmitz
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
