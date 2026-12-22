@@ -63,7 +63,8 @@ const HOST_NOTES = "v100 n/4 C3 1|1\nD3 2|1\nE3 3|1\nF3 4|1";
 
 /**
  * The 4-bar host after a 1-bar G3 clip lands at bar 2, as 12.4 leaves it: both
- * sides keep the host's loop, and the tail plays on from bar 3 of it.
+ * sides keep the host's loop and all its notes, and the tail plays on from bar 3
+ * of it.
  */
 const SPLIT_HOST = [
   {
@@ -74,6 +75,8 @@ const SPLIT_HOST = [
     end: "5|1",
     length: "4bar",
     notes: HOST_NOTES,
+    unplayedNotes: 3,
+    plays: "1|1-2|1",
   },
   {
     ...MIDI_CLIP,
@@ -93,6 +96,8 @@ const SPLIT_HOST = [
     end: "5|1",
     length: "4bar",
     notes: HOST_NOTES,
+    unplayedNotes: 2,
+    plays: "3|1-5|1",
   },
 ];
 
