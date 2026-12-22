@@ -69,6 +69,37 @@ function mcpStep(
 }
 
 /**
+ * Build a `read_file` step on the file a tool result was saved to.
+ *
+ * @param index - The step's index
+ * @param savedStep - Index of the step whose result was saved
+ * @param range - `StartLine`, `EndLine` and `ByteOffset`, when sent
+ * @param state - ACTIVE, DONE or ERROR
+ * @returns The event
+ */
+function readStep(
+  index: number,
+  savedStep: number,
+  range: Record<string, number> = {},
+  state = "DONE",
+): unknown {
+  return step(index, {
+    state,
+    step_type: "tool",
+    tool_name: "read_file",
+    tool_info: {
+      name: "read_file",
+      parameters: {
+        ...range,
+        Path: `/home/.gemini/antigravity-cli/brain/${CONVERSATION}/.system_generated/steps/${savedStep}/output.txt`,
+      },
+      // The file's size, not what the read returned.
+      ...(state === "DONE" ? { output: "4 lines, 60 bytes" } : {}),
+    },
+  });
+}
+
+/**
  * Build a finished generation step.
  *
  * @param index - The step's index
@@ -254,6 +285,7 @@ describe("parseAntigravityStream", () => {
       INIT,
       mcpStep(4, "ACTIVE", { name: "ppal-connect" }),
       mcpStep(4, "DONE", { name: "ppal-connect" }),
+      readStep(6, 4),
       result({ response: "Connected." }),
     ]);
     const reads: unknown[] = [];
@@ -277,8 +309,65 @@ describe("parseAntigravityStream", () => {
     expect(parsed.text).toBe("Connected.");
   });
 
+  describe("when a result was saved to a file", () => {
+    const saved = (): string => "{connected:true}\n# Skills\nNotes\nDevices";
+    const parse = (events: unknown[]): unknown =>
+      parseAntigravityStream(jsonl([INIT, ...events]), saved).toolCalls;
+    const connect = mcpStep(4, "DONE", { name: "ppal-connect" });
+    const unread =
+      "agy CLI error: the agy CLI saved the ppal-connect result to a file " +
+      "the model didn't read to the end, so the model never read all of the " +
+      "Skills. This run would grade something else. (Read to byte ";
+
+    it.each([
+      ["never read it", []],
+      ["read its first lines", [readStep(6, 4, { StartLine: 1, EndLine: 3 })]],
+      ["read another file", [readStep(6, 14)]],
+      ["had its read fail", [readStep(6, 4, {}, "ERROR")]],
+      ["only started the read", [readStep(6, 4, {}, "ACTIVE")]],
+    ])("throws when the model %s", (_label, reads) => {
+      expect(() => parse([connect, ...reads, result()])).toThrow(unread);
+    });
+
+    it("passes when the reads add up to the whole file", () => {
+      expect(
+        parse([
+          connect,
+          readStep(6, 4, { StartLine: 3, EndLine: 4 }),
+          readStep(8, 4, { StartLine: 1, EndLine: 3 }),
+          result(),
+        ]),
+      ).toHaveLength(1);
+    });
+
+    it("passes a connect result that came back inline", () => {
+      const inline = mcpStep(
+        4,
+        "DONE",
+        { name: "ppal-connect" },
+        { output: "{connected:true}" },
+      );
+
+      expect(parse([inline, result()])).toHaveLength(1);
+    });
+
+    it("does not check any other tool's result", () => {
+      const other = mcpStep(4, "DONE", { name: "ppal-read-live-set" });
+
+      expect(parse([other, result()])).toHaveLength(1);
+    });
+
+    it("keeps the calls of a turn stopped before it finished reading", () => {
+      expect(parse([connect])).toHaveLength(1);
+    });
+  });
+
   it("leaves the result unset when the saved file is gone", () => {
-    const stdout = jsonl([INIT, mcpStep(4, "DONE", { name: "ppal-connect" })]);
+    const stdout = jsonl([
+      INIT,
+      mcpStep(4, "DONE", { name: "ppal-connect" }),
+      result(),
+    ]);
 
     expect(parseAntigravityStream(stdout, noSpill).toolCalls).toStrictEqual([
       { name: "ppal-connect", args: {}, isError: false },

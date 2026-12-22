@@ -314,11 +314,12 @@ connect: `ppal-connect` raises Claude Code's limit for itself
 Any other result over the limit still fails; `--tools` a subset then. No env var
 raises Claude Code's limit (`MAX_MCP_OUTPUT_TOKENS` is a different cap).
 
-Antigravity is not covered: the transport records the whole saved file, but the
-model may have read only its first lines, and its file reads are dropped from
-the transcript, so a score can stand for a model that saw part of the Skills.
-The raw `step_update` events carry each read's `StartLine` and `EndLine`, which
-would show it.
+Antigravity always saves the connect result to a file, so its transport fails
+the turn when the model didn't read that file to the end, which happens at low
+effort. It adds up the file reads in the raw `step_update` events (`StartLine`,
+`EndLine`, `ByteOffset`), counting only the 46,080 bytes one read returns at
+most. Only `ppal-connect` is checked, and if the model connects twice, one whole
+read is enough.
 
 Give a subset every tool the scenario's RECOVERY path needs, not just the ones
 it grades. Leaving `read-device` out of that list is what a model uses to find a

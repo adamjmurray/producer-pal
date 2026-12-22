@@ -14,6 +14,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { TOOLS } from "#evals/shared/tool-names.ts";
 import { type TokenUsage } from "#webui/chat/sdk/types.ts";
 import {
   type AgentStreamState,
@@ -35,6 +36,11 @@ import {
   prepareAntigravityWorkspace,
 } from "./antigravity-workspace.ts";
 import { splitFlatToolResult } from "./flat-tool-result.ts";
+import {
+  type FileRead,
+  type SavedResult,
+  unreadConnectError,
+} from "./unread-connect-result.ts";
 
 /**
  * Base ids, which take `--effort`. An id with the effort in it
@@ -129,12 +135,14 @@ export function countAntigravitySteps(event: Record<string, unknown>): number {
  * @param stdout - Antigravity JSONL stdout
  * @param readSpilledOutput - Reads a tool result saved to a file
  * @returns Parsed assistant text, MCP calls, conversation ID, and token usage
+ * @throws Error when the turn failed, or the model read only part of a saved
+ *   ppal-connect result
  */
 export function parseAntigravityStream(
   stdout: string,
   readSpilledOutput: ReadSpilledOutput = readSpilledOutputFile,
 ): ParsedAgentTurn {
-  const turn: TurnTotals = { modelSeconds: 0 };
+  const turn: TurnTotals = { modelSeconds: 0, savedConnects: [], reads: [] };
   const parsed = parseAgentCliStream(stdout, {
     label: "agy CLI",
     textSeparator: "",
@@ -142,6 +150,17 @@ export function parseAntigravityStream(
       handleEvent(event, state, turn, readSpilledOutput);
     },
   });
+  // A turn the step budget stopped has no `result` event. It already fails, and
+  // the model may not have been done reading.
+  const unread =
+    turn.finished === true
+      ? unreadConnectError(turn.savedConnects, turn.reads)
+      : undefined;
+
+  if (unread != null) {
+    throw new Error(`agy CLI error: ${unread}`);
+  }
+
   const timing = turnTiming(
     parsed.usage?.outputTokens,
     turn.modelSeconds * 1000,
@@ -156,6 +175,12 @@ interface TurnTotals {
   modelSeconds: number;
   /** The step the last text delta belonged to. */
   textStep?: unknown;
+  /** `ppal-connect` results saved to a file. */
+  savedConnects: SavedResult[];
+  /** Files the model read, saved results among them. */
+  reads: FileRead[];
+  /** True once the closing `result` event arrived. */
+  finished?: boolean;
 }
 
 /**
@@ -180,8 +205,9 @@ function handleEvent(
   if (step?.step_type === "agent_response") {
     handleResponseStep(step, state, turn);
   } else if (step?.step_type === "tool") {
-    handleToolStep(step, state, readSpilledOutput);
+    handleToolStep(step, state, turn, readSpilledOutput);
   } else if (event.event === "result") {
+    turn.finished = true;
     handleResult(event.result, state);
   }
 }
@@ -263,19 +289,31 @@ function addUsage(
  * Record a Producer Pal tool call and, once it finishes, its result.
  *
  * Antigravity calls every MCP tool through its own `call_mcp_tool`. Its other
- * tool (`view_file`, on a saved result) is not a Producer Pal call.
+ * tool (`view_file`, streamed as `read_file`) is not a Producer Pal call, but
+ * shows how much of a saved result the model read.
  *
  * @param step - A `tool` step update
  * @param state - Mutable turn accumulator
+ * @param turn - Totals kept across the turn's steps
  * @param readSpilledOutput - Reads a tool result saved to a file
  */
 function handleToolStep(
   step: Record<string, unknown>,
   state: AgentStreamState,
+  turn: TurnTotals,
   readSpilledOutput: ReadSpilledOutput,
 ): void {
   const info = asRecord(step.tool_info);
   const parameters = asRecord(info?.parameters);
+
+  if (
+    info?.name === "read_file" &&
+    parameters != null &&
+    step.state === "DONE" &&
+    info.error == null
+  ) {
+    turn.reads.push(parameters);
+  }
 
   if (
     info?.name !== "call_mcp_tool" ||
@@ -302,9 +340,15 @@ function handleToolStep(
   }
 
   state.openCalls.delete(key);
-  recordResult(call, info, () =>
-    readSpilledOutput(state.sessionId ?? "", Number(step.step_index)),
+
+  const stepIndex = Number(step.step_index);
+  const saved = recordResult(call, info, () =>
+    readSpilledOutput(state.sessionId ?? "", stepIndex),
   );
+
+  if (saved != null && call.name === TOOLS.connect) {
+    turn.savedConnects.push({ stepIndex, text: saved });
+  }
 }
 
 /**
@@ -317,12 +361,13 @@ function handleToolStep(
  * @param call - The call the result belongs to
  * @param info - The step's `tool_info`
  * @param readSpilled - Reads this step's saved result
+ * @returns The saved file's text, when the result came from one
  */
 function recordResult(
   call: ToolCall,
   info: Record<string, unknown>,
   readSpilled: () => string | undefined,
-): void {
+): string | undefined {
   const error = asRecord(info.error);
 
   if (error != null) {
@@ -334,16 +379,19 @@ function recordResult(
     Object.assign(call, parts, { result: `ERROR: ${parts.result ?? ""}` });
     call.isError = true;
 
-    return;
+    return undefined;
   }
 
-  const output = typeof info.output === "string" ? info.output : readSpilled();
+  const saved = typeof info.output === "string" ? undefined : readSpilled();
+  const output = saved ?? info.output;
 
   call.isError = false;
 
-  if (output != null) {
+  if (typeof output === "string") {
     Object.assign(call, splitFlatToolResult(output));
   }
+
+  return saved;
 }
 
 /**
