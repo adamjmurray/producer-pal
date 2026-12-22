@@ -118,12 +118,12 @@ it.
     which stays armed. The dial's automation stays in Live and drives nothing
     until the slot is mapped again, so a slot that had some shows "Automation
     inactive" on its name line (and says why in its Info View text) until then.
-    Not saved: a reopened Set shows a plain unmapped slot. Arrangement
-    automation is read from the dial's `automation_state` (0 while the track
-    plays from Session); Max can't see a Session clip's envelope, so the wrapper
-    asks the remote script (`/plugin-host/slot-automation`, over the same
-    channel follow uses). Without the remote script, only arrangement automation
-    is caught.
+    Only the panel says so: the `unmap` op's reply doesn't. Not saved: a
+    reopened Set shows a plain unmapped slot. Arrangement automation is read
+    from the dial's `automation_state` (0 while the track plays from Session);
+    Max can't see a Session clip's envelope, so the wrapper asks the remote
+    script (`/plugin-host/slot-automation`, over the same channel follow uses).
+    Without the remote script, only arrangement automation is caught.
   - An armed knob shows a border, and "Move a control" while it is unmapped.
     There is no timeout and no Esc.
 - **Name row**: the `pluginname` comment, between the buttons and the tabs. The
@@ -280,7 +280,10 @@ it.
   byte-swapped) and macOS as written; the wrapper is given both ids and tries
   both. `plug_vst` and `plug_vst3` take no path. Checked on Windows with both
   kinds of scan, though only with a class id of bytes below 0x80 (Serum 2); on
-  macOS with one that has bytes above it (Repro-5).
+  macOS with one that has bytes above it (Repro-5). A load by path works even
+  with Live's VST3 system folders switched off and the plug-in missing from
+  Live's list (seen on macOS, Live 12.4.16, with a saved wrapper preset for
+  Diva).
 - **Coming back after a reload.** On Windows `vst~` doesn't bring the plug-in
   back from the stored state after a Set reload (it does after a duplicate), and
   nowhere can it bring back one loaded by path. So `vstname` also keeps the
@@ -372,7 +375,14 @@ dropped: on Diva it sounded the same and a write took as long (about 0.2 s
 either way). A plug-in can change what a param shows (a rate going from Hz to
 1/16 when sync turns on), so kept samples have to be read again before they're
 trusted, and a stale one sets a wrong value silently. Worth another look only if
-a sweep is audible on some plug-in.
+a sweep is audible on some plug-in. Other ways to quiet it, none built:
+
+- Never tried: for a number, skip the samples and bisect (7 to 10 moves). Text
+  like `1/16` would still need the samples.
+- Rejected: searching on a hidden second instance of the plug-in, the only
+  silent way, since it doubles load time and memory; muting during the sweep,
+  since a dropout is as bad as the blip; and a Skill line warning the model,
+  which spends context and relies on the model.
 
 ### Params the plug-in names alike
 
@@ -399,6 +409,9 @@ param) and leaves a playing slot's automation alone, but the plug-in does sweep
 the param while it runs. A plug-in can echo the sweep after the reply, so for
 250 ms after a find, echoes aren't counted as window edits or slot writes: as an
 edit, one would save the plug-in's defaults over a stored state it hasn't taken.
+The overwrite was shown in the test rig only, and how late a find's echoes
+arrive in Live wasn't measured, so 250 ms is a guess. A real window edit in that
+time is caught only by the 2 s poll.
 
 ### Naming the plug-in
 
@@ -1189,3 +1202,12 @@ applies to all three; user-facing text calls them "companion devices".
   back?), an edit in the plug-in window moving the knob, and knobs during
   automation playback.
 - Opening a shared Set without Max for Live.
+- A Set with hosted VST3s saved on macOS and opened on Windows, or the reverse.
+  The stored plug-in id is hashed differently per OS, and the wrapper refreshes
+  a state's stored names only when the ids match, so the state would reach
+  `vst~` with the other OS's names, which may unload the plug-in (read from the
+  code, not seen).
+- Numbered names for repeated params ("Attack (2)") in Live with a plug-in that
+  repeats names, such as Diva. Unit tests only.
+- Saving and reopening a Set after a write to a late plug-in. Only write then
+  duplicate was checked; reopen uses the same restore path.

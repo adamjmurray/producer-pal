@@ -127,14 +127,14 @@ tool name.
   lands under
   `~/.gemini/antigravity-cli/brain/<conversation>/.system_generated/steps/<n>/output.txt`.
 - **Vibe CLI:**
-  `vibe -p "<prompt>" --trust --approval-policy smart-approve --session-id <uuid> --output json`,
-  then `vibe --resume <uuid> -p "<question>"`. Headless runs refuse calls that
-  need approval, and per-tool `permission` doesn't apply to MCP tools, so the
-  prompt must say outright that the user authorizes the call; even then
-  smart-approve sometimes refuses, and remembers a refusal per folder. A project
-  config goes in `<dir>/.vibe/config.toml` under `[[mcp_servers]]`. Vibe calls
-  MCP tools from a `run_typescript` cell and names them with underscores
-  (`ppal_connect`).
+  `vibe -p "<prompt>" --trust --auto-approve --enabled-tools '<server>_*' --session-id <uuid> --output json`,
+  then `vibe --resume <uuid> -p "<question>"`. `--enabled-tools` (hyphens in the
+  server name as underscores) runs only that server's tools and denies the rest,
+  so `--auto-approve` is safe. `--approval-policy smart-approve` instead needs
+  the prompt to say the user authorizes the call, and still sometimes refuses,
+  remembering a refusal per folder. A project config goes in
+  `<dir>/.vibe/config.toml` under `[[mcp_servers]]`. Vibe calls MCP tools from a
+  `run_typescript` cell and names them with underscores (`ppal_connect`).
 
 ### Driving the desktop apps
 

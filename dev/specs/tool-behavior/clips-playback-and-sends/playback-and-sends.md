@@ -147,9 +147,10 @@ position, so `startTime` and `endTime` record an exact range.
   is written. With none armed the call still runs, and `armed` is empty.
 - **A take is a new arrangement clip.** An audio take's file is its sample
   (`sampleFile` with read-clip's `sample` include), which may be outside the
-  project folder. With the loop on, each pass is its own take lane, all in one
-  file. Session clips launched while recording are written into the arrangement
-  too.
+  project folder. Every take also leaves a copy on a take lane, which the API
+  can't delete. With the loop on, each pass is its own take lane, all in one
+  file, and the main lane shows the latest pass over the earlier ones. Session
+  clips launched while recording are written into the arrangement too.
 - **A take replaces what was in its range** on an armed track: an existing
   arrangement clip there is cut.
 - **The `endTime` stop lands about 20 to 80 ms late**, so a take runs that much
@@ -157,6 +158,9 @@ position, so `startTime` and `endTime` record an exact range.
 - **After the action lands, an error names it**: `arrangement record on`, then
   `recording started` once the transport is started.
 - **`record: false` plays without recording**, and turns nothing off.
+- **Exclusive arm.** The API can arm several tracks even with Live's exclusive
+  arm on, but arming one can disarm a track the user had armed.
+- **Not probed**: Live's punch-in with a start before the punch point.
 
 ## Recording into Session slots
 
@@ -168,7 +172,9 @@ always, so nothing records by accident.
   `slotRecordLength`, plain `fire` without. With a length, Live records that
   long, stops recording and plays the new clip; the transport runs on. Without
   one it records until something stops it: a transport `stop` ends the take and
-  keeps the clip, and a `play-arrangement` cuts it at that call.
+  keeps the clip, and a `play-arrangement` cuts it at that call. Not
+  `Song.session_record`: that records every armed track into the selected scene,
+  tracks the caller didn't name included.
 - **`slotRecordLength` is a duration** like clip `length` (`4bar`, `n/4`,
   `1bar+n/4`), read in the song meter: one value for every slot, or one per slot
   named (ids then paths, as entries are). It needs `record: true`.

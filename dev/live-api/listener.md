@@ -203,7 +203,8 @@ Pal device reloads.
 
 - `audioCompare` adds a second range and the changes worth naming. A before and
   after pair told models which track changed every time in evals; a single
-  snapshot didn't.
+  snapshot didn't
+  ([the numbers](../quality/eval-findings/listener-comparisons.md)).
 - `audioReference` compares the track (normally the main track) with a reference
   track's listener, such as a muted track holding a reference song. It names
   each band that differs by 1.5 dB or more and the tracks behind most of it.
@@ -231,7 +232,9 @@ numbers and takes the change as failed makes it twice. So the Skill's workflow
 has the model change the sound on devices just before the listener (a Utility,
 EQ Eight, a compressor), read again to confirm, and keep those devices when the
 listeners come off. The fader, pan and mute stay the user's. Contributor shares
-need no change: the listener hears the Utility, and the fader is still added.
+need no change: the listener hears the Utility, and the fader is still added. In
+evals, models rarely read again after a change, though the workflow asks for it;
+nothing checks for it.
 
 Models that get the Skill follow it, but evals showed about half still set the
 fader. Two notes cover it, the second where the model decides:
@@ -270,7 +273,9 @@ ignores other listeners after it, so two of them stay put.
   sets the count. This is load-bearing: undoing the automatic move **reloads the
   device**, so its script starts over. A device that moved on every report would
   move again straight after each undo, and undo would never get past it. With
-  the baseline and the rise rule, undo and redo both work.
+  the baseline and the rise rule, undo and redo both work. Undoing or redoing
+  any move of a listener, the user's own included, reloads it the same way and
+  loses its measured bars.
 - **The move is deferred** (`Task.schedule(0)`). Live refuses a change made
   inside an observer callback ("Changes cannot be triggered by notifications").
   The device keeps its id and script state across the move. The setting is read
@@ -343,6 +348,11 @@ The main track's own pan comes after its listener, so it isn't applied.
 
 Known gaps:
 
+- **Band levels are mid only**, so they miss what cancels between left and
+  right: a track with one side's polarity flipped reads -200 dBFS in every band
+  (a model took that as "no bass"), and wide material reads low. Tilt and the
+  reference compare use the same levels. Only the `all-side` label covers it.
+  The fix is to add each band's side power at read time; not done.
 - **Sends** aren't counted, by choice: a send's audio gets its share at the
   return's listener, not at the track that feeds it. A return with no listener
   is named as not counted.

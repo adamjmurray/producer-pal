@@ -17,6 +17,12 @@ between runs. Later runs give each scenario an empty scratch folder. Where a
 scenario's result could hinge on memory (context, onboarding, how a model edits
 notes), compare across that line with care.
 
+**Luna on Codex read only part of the Skills before run 46.** Codex kept about
+10,000 of the connect result's 17,454 tokens, the head and the tail, and dropped
+the middle (devices and mixing among it). Which run that began at isn't known.
+Run 46's re-runs with the Skills cut short did no better than with them whole,
+so it is a caveat on those runs, not a reason to discard them.
+
 | #   | model              | mode              | commit       | trials | ran | pass      | input  | wall   |
 | --- | ------------------ | ----------------- | ------------ | ------ | --- | --------- | ------ | ------ |
 | 1   | gpt-5.6-luna       | default           | not recorded | 3      | 231 | 186 (81%) | 84.4M  | 2h05m  |

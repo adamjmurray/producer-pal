@@ -14,7 +14,9 @@ remote script. A line it can't write is a `detail` on that clip's entry
   says to add a CC Control device and use its param ids: that data has no
   envelope target of its own.
 - **A device param is named by id, or by its device's path and its name**
-  (`t0/d0/Filter Freq`). The leading `dN`/`cN` segments are the path and the
+  (`t0/d0/Filter Freq`). Never by a bare name that is unique on the track: the
+  same call would stop working once another device is added, and it would scan
+  every device on the track. The leading `dN`/`cN` segments are the path and the
   rest is the name, matched as `ppal-update-device` matches one, so a name may
   hold a `/` or a `:` (`t0/d1/c0/d0/Dry/Wet`). A line splits at its last colon
   outside parentheses, since a display value can hold one (`(4.00 : 1)`). A name

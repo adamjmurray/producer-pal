@@ -62,6 +62,9 @@ where the track lands for a source inside a group.
 `/device/simpler/to-drum-rack`. Measured on Live 12.4.16 with 1-bar and 8-bar
 drum loops.
 
+- **No MIDI clip is written** to play the slices in order, the other half of
+  Live's "Slice to New MIDI Track". That command has an options dialog, so the
+  API can't call it.
 - **It works at once**, unlike the clip conversions: the Drum Rack is there
   before the call returns.
 - **It replaces the Simpler in place.** Same track, same device position, no new
