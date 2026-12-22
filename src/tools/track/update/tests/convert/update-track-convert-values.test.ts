@@ -15,6 +15,7 @@ import {
   type RegisteredMockObject,
   clearMockRegistry,
   deleteMockObject,
+  ignoresWritesTo,
   keepsParamValue,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
@@ -201,6 +202,33 @@ describe("updateTrack - convert, values the call set", () => {
       converted: expect.objectContaining({ sourceRemoved: true }),
       detail: `the new track didn't take pan: ${LIVE_FAILURE}; already changed: name, gainDb; the track had no clips, so Live removed it: its devices and name are on the new track`,
     });
+  });
+
+  it("blames the value that failed, not an arm Live ignored before it", async () => {
+    liveConverts(true, (kit) => {
+      kit.track.properties.arm = 0;
+      ignoresWritesTo(kit.track, "arm");
+      kit.volume.set.mockImplementation(() => {
+        throw new Error(LIVE_FAILURE);
+      });
+    });
+
+    expect(
+      await updateTrack({
+        id: "src",
+        arm: true,
+        gainDb: -6,
+        convert: "drum-rack",
+      }),
+    ).toStrictEqual(
+      expect.objectContaining({
+        detail: expect.stringMatching(
+          new RegExp(
+            `^arm had no effect: the track stayed unarmed; the new track didn't take gainDb: ${LIVE_FAILURE}; the track`,
+          ),
+        ),
+      }),
+    );
   });
 
   it("says so plainly when the first value fails, or the failing one has no name", async () => {

@@ -142,6 +142,10 @@ Part of [Skip entries, tool by tool](README.md).
   with it, and the API can't delete a take-lane clip. So those stay in the
   copy's `clips`, and its `detail` says
   `the track was made, but its 2 take-lane clips are still there: Live only deletes those by hand`.
+- **duplicate: a `routeToSource` copy says what it did to the source** in its
+  `detail`: `source track t1 (id 5): armed it, set its input to "No Input"`. The
+  arm is read back, so one that didn't take is `could not arm it: <why>`, in
+  update-track's words. The copy still counts as made.
 - **duplicate: Live fails partway.** A copy that landed keeps its normal entry
   (`id`, where it is now) plus a `detail` of what landed and what didn't: a
   track or scene copy whose naming, coloring or clips failed, a copy Live threw

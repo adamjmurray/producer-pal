@@ -224,7 +224,7 @@ function reportRemovedSource(
   try {
     fields = writeTrackValues(made, step, ask, movedNotes);
   } catch (error) {
-    const failed = firstUnwritten(asked, landed);
+    const failed = firstUnwritten(asked, landed.concat(movedNotes.refused));
     const done =
       landed.length === 0 ? "" : `; already changed: ${landed.join(", ")}`;
 
@@ -263,17 +263,17 @@ const WRITE_ORDER = [
 ];
 
 /**
- * The first param a write that threw hadn't landed yet, which is the one it
+ * The first param a write that threw hadn't got to yet, which is the one it
  * threw on: the params are written in {@link WRITE_ORDER}.
  * @param asked - What the call asked of the track
- * @param landed - What landed before the throw, as the notes were told
+ * @param settled - What landed or was refused before the throw
  * @returns The param, or undefined when the write asked for none of them
  */
-function firstUnwritten(asked: object, landed: string[]): string | undefined {
+function firstUnwritten(asked: object, settled: string[]): string | undefined {
   const sent = asked as Record<string, unknown>;
 
   return WRITE_ORDER.find(
-    (param) => isParamSent(sent[param]) && !landed.includes(param),
+    (param) => isParamSent(sent[param]) && !settled.includes(param),
   );
 }
 

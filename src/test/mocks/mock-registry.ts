@@ -166,6 +166,25 @@ export function keepsParamValue(
 }
 
 /**
+ * Make an object ignore writes to one property, the way Live drops an `arm` it
+ * can't honor without an error.
+ * @param mock - The registered mock
+ * @param property - The property whose writes do nothing
+ */
+export function ignoresWritesTo(
+  mock: RegisteredMockObject,
+  property: string,
+): void {
+  const write = mock.set.getMockImplementation();
+
+  mock.set.mockImplementation((name: string, ...args: unknown[]) => {
+    if (name !== property) {
+      write?.(name, ...args);
+    }
+  });
+}
+
+/**
  * Give a parameter an arrangement automation state, and make writes to a
  * property other than its `value` move or keep its `value`, the way a real
  * write to a send level, gain or mute does. The state stays put: Live updates

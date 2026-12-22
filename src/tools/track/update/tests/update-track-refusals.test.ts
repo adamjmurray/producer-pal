@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import {
   type RegisteredMockObject,
+  ignoresWritesTo,
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
@@ -29,6 +30,9 @@ const NO_MAIN_SWITCH = "the main track has no mute or solo";
 const RETURN_CANT_ARM = "a return track can't be armed";
 const NOT_ARMABLE = `arm had no effect: ${RETURN_CANT_ARM}`;
 const MAIN_NOT_ARMABLE = "arm had no effect: the main track can't be armed";
+const AUDIO_NOT_ARMED =
+  "arm had no effect: the track stayed unarmed, probably because no audio " +
+  "input device is selected in Live's audio settings";
 
 // A write the track can't take is refused on its entry: ok:false when it was
 // all the call asked of that track, a throw when that track was the only one,
@@ -257,6 +261,23 @@ describe("updateTrack - refused mute, solo and arm", () => {
     );
   });
 
+  it("names the freeze on a frozen track, and the fix only when arming", () => {
+    const frozen = registerMockObject("ice1", {
+      path: livePath.track(6),
+      properties: { can_be_armed: 0, is_foldable: 0, is_frozen: 1 },
+    });
+
+    expect(() => updateTrack({ id: "ice1", arm: true })).toThrow(
+      /^arm had no effect: the track is frozen; unfreeze it first$/,
+    );
+    expect(updateTrack({ id: "ice1", arm: false })).toStrictEqual({
+      id: "ice1",
+      path: "t6",
+      detail: "arm already off: the track is frozen",
+    });
+    expect(frozen.set).not.toHaveBeenCalledWith("arm", expect.anything());
+  });
+
   it("throws for a lone arm on a group track", () => {
     const group = registerMockObject("grp1", {
       path: livePath.track(5),
@@ -285,6 +306,105 @@ describe("updateTrack - refused mute, solo and arm", () => {
       { id: "ret1", ok: false, detail: NOT_ARMABLE },
       { id: "main", ok: false, detail: MAIN_NOT_ARMABLE },
     ]);
+  });
+});
+
+// Live can say a track can be armed, then ignore the write.
+describe("updateTrack - arm Live ignored", () => {
+  let audioTrack: RegisteredMockObject;
+
+  /**
+   * Register an armable track whose arm never changes.
+   * @param id - The track's id
+   * @param path - Where it sits
+   * @param properties - Its arm state and kind
+   * @returns The track
+   */
+  function stuckTrack(
+    id: string,
+    path: { toString: () => string },
+    properties: Record<string, unknown>,
+  ): RegisteredMockObject {
+    const track = registerMockObject(id, {
+      path: String(path),
+      properties,
+    });
+
+    ignoresWritesTo(track, "arm");
+
+    return track;
+  }
+
+  beforeEach(() => {
+    registerMockObject("ok1", {
+      path: livePath.track(0),
+      properties: { arm: 0 },
+    });
+    audioTrack = stuckTrack("aud1", livePath.track(1), {
+      arm: 0,
+      has_midi_input: 0,
+    });
+  });
+
+  it("throws for a lone arm on an audio track, with the likely reason", () => {
+    expect(() => updateTrack({ id: "aud1", arm: true })).toThrow(
+      AUDIO_NOT_ARMED,
+    );
+    expect(audioTrack.set).toHaveBeenCalledWith("arm", true);
+    expect(capturedWarnings()).toStrictEqual([]);
+  });
+
+  it.each([
+    ["a MIDI track", livePath.track(2), 1],
+    ["a return track", livePath.returnTrack(0), 0],
+  ])("gives no reason for %s", (_kind, path, hasMidiInput) => {
+    stuckTrack("odd1", path, { arm: 0, has_midi_input: hasMidiInput });
+
+    expect(() => updateTrack({ id: "odd1", arm: true })).toThrow(
+      /^arm had no effect: the track stayed unarmed$/,
+    );
+  });
+
+  it("says a track asked to disarm stayed armed", () => {
+    stuckTrack("aud2", livePath.track(2), { arm: 1, has_midi_input: 0 });
+
+    expect(() => updateTrack({ id: "aud2", arm: false })).toThrow(
+      /^arm had no effect: the track stayed armed$/,
+    );
+  });
+
+  it("applies the rest of what the call asked", () => {
+    expect(
+      updateTrack({ id: "aud1", name: "Vox", mute: true, arm: true }),
+    ).toStrictEqual({ id: "aud1", path: "t1", detail: AUDIO_NOT_ARMED });
+    expect(audioTrack.set).toHaveBeenCalledWith("name", "Vox");
+    expect(audioTrack.set).toHaveBeenCalledWith("mute", true);
+  });
+
+  it("marks only the track that stayed unarmed", () => {
+    expect(updateTrack({ id: "ok1,aud1", arm: true })).toStrictEqual([
+      { id: "ok1", path: "t0" },
+      { id: "aud1", ok: false, detail: AUDIO_NOT_ARMED },
+    ]);
+  });
+
+  it("doesn't count the arm as changed when a later write throws", () => {
+    registerMockObject("aud1-mixer", {
+      path: livePath.track(1).mixerDevice(),
+    });
+    registerMockObject("aud1-volume", {
+      path: `${livePath.track(1).mixerDevice()} volume`,
+    }).set.mockImplementation(() => {
+      throw new Error("Live refused the write");
+    });
+
+    expect(
+      updateTrack({ id: "aud1", name: "Vox", arm: true, gainDb: -6 }),
+    ).toStrictEqual({
+      id: "aud1",
+      path: "t1",
+      detail: "Live refused the write; already changed: name",
+    });
   });
 });
 

@@ -78,6 +78,17 @@ Part of [Skip entries, tool by tool](README.md).
   `sends` entry a later one replaced is `{ return, returnId, detail }` with no
   `ok`, the same for a rack chain's sends in update-device; `ok: false` stays
   for a send that really failed.
+- **`arm` is read back after the write**, in update-track and create-track,
+  because Live can say a track can be armed and then ignore the write (an audio
+  track with no audio input device selected). One that didn't take is
+  `arm had no effect: the track stayed unarmed` (or `stayed armed`). An audio
+  track asked to arm adds the likely reason:
+  `, probably because no audio input device is selected in Live's audio settings`.
+  In update-track it is refused like any write the track can't take: the call's
+  other writes still land, and with nothing else asked the entry is `ok: false`.
+- **`arm` on a frozen track isn't written**, since Live says it can't be armed:
+  `arm had no effect: the track is frozen; unfreeze it first`, or
+  `arm already off: the track is frozen`.
 - **create-track answers per path named.** A track Live didn't make (an insert
   it refused, an answer with no track, one the deadline never reached) holds its
   slot as `{path, ok: false, detail}` in the caller's spelling (`t+`, `t2`,
@@ -88,8 +99,8 @@ Part of [Skip entries, tool by tool](README.md).
   `inside group track t9 (id 12)`. A failed insert moves the tracks after it, so
   those are planned again from what the Set holds, and every entry names its
   track where it sits after the call. `arm` on a return track Live can't arm
-  (before Live 13) is a `detail` on its entry, in update-track's words, not a
-  failure: the track was made.
+  (before Live 13), or one Live ignored, is a `detail` on its entry, in
+  update-track's words, not a failure: the track was made.
 - **create-scene answers per path named, the same way.** A scene Live didn't
   make holds its slot as `{path, ok: false, detail}`; one that exists keeps its
   normal entry plus `<error>; already changed: scene created`. Empty scenes made

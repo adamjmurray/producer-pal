@@ -23,7 +23,8 @@ export interface TrackSwitches {
 
 /**
  * Set a track's mute, solo and arm, skipping the ones it doesn't have: the main
- * track has no mute or solo, and only an armable track takes arm.
+ * track has no mute or solo, and only an armable track takes arm. An arm that
+ * didn't take is refused on the entry.
  * @param track - Track object
  * @param switches - The switches the call sent
  * @param notes - What the track's entry has to say, added to
@@ -35,7 +36,7 @@ export function applyTrackSwitches(
 ): void {
   const { mute, solo, arm } = switches;
   const isMain = track.category === "master";
-  const armable = arm == null || canBeArmed(track);
+  const armable = arm != null && canBeArmed(track);
 
   if (isMain) {
     noteMissingSwitches(
@@ -45,8 +46,8 @@ export function applyTrackSwitches(
     );
   }
 
-  if (!armable) {
-    noteMissingSwitches(notes, { arm }, cantArmReason(track));
+  if (arm != null && !armable) {
+    noteMissingSwitches(notes, { arm }, cantArmReason(track, arm));
   }
 
   const write = (): void => {
@@ -54,7 +55,6 @@ export function applyTrackSwitches(
       {
         mute: isMain ? undefined : mute,
         solo: isMain ? undefined : solo,
-        arm: armable ? arm : undefined,
       },
       (property) => noteLanded(notes, property),
     );
@@ -68,15 +68,53 @@ export function applyTrackSwitches(
   } else {
     write();
   }
+
+  if (armable) {
+    const failure = writeArm(track, arm);
+
+    if (failure == null) {
+      noteLanded(notes, "arm");
+    } else {
+      refuseTargetWork(notes, ["arm"], `arm had no effect: ${failure}`);
+    }
+  }
+}
+
+/**
+ * Arm or disarm a track, then read it back: with no audio input device, Live
+ * says an audio track can be armed but ignores the write.
+ * @param track - A track Live says can be armed (see canBeArmed)
+ * @param arm - Whether to arm it
+ * @returns Why it didn't take, or null when it did
+ */
+export function writeArm(track: LiveAPI, arm: boolean): string | null {
+  track.set("arm", arm);
+
+  if ((track.getProperty("arm") as number) > 0 === arm) {
+    return null;
+  }
+
+  if (!arm) {
+    return "the track stayed armed";
+  }
+
+  const isAudioTrack =
+    track.category === "regular" &&
+    (track.getProperty("has_midi_input") as number) === 0;
+
+  return isAudioTrack
+    ? "the track stayed unarmed, probably because no audio input device is selected in Live's audio settings"
+    : "the track stayed unarmed";
 }
 
 /**
  * Why Live won't arm this track. Names only the track's own kind: which kinds
  * can't be armed differs by Live version (a return track can from Live 13).
  * @param track - A track Live can't arm
+ * @param arm - Whether the call asked to arm it, so a fix is worth naming
  * @returns The reason
  */
-function cantArmReason(track: LiveAPI): string {
+export function cantArmReason(track: LiveAPI, arm: boolean): string {
   if (track.category === "master") {
     return "the main track can't be armed";
   }
@@ -85,9 +123,15 @@ function cantArmReason(track: LiveAPI): string {
     return "a return track can't be armed";
   }
 
-  return (track.getProperty("is_foldable") as number) > 0
-    ? "a group track can't be armed"
-    : "this track can't be armed";
+  if ((track.getProperty("is_foldable") as number) > 0) {
+    return "a group track can't be armed";
+  }
+
+  if ((track.getProperty("is_frozen") as number) > 0) {
+    return `the track is frozen${arm ? "; unfreeze it first" : ""}`;
+  }
+
+  return "this track can't be armed";
 }
 
 /**

@@ -57,7 +57,7 @@ A target the call couldn't carry out keeps its slot as a skip entry:
   `pan` in split mode, `leftPan`/`rightPan` in stereo, a gain Live has disabled,
   `mute`/`solo` on the main track, `arm` on a track that can't be armed, a rack
   chain's disabled gain. Turning one of those _off_ is a no-op (a `detail`, no
-  `ok`).
+  `ok`). An `arm` Live ignored, on or off, is refused too.
 - **Live fails partway through a target:** if nothing of it landed, its entry is
   `ok: false` with a `detail`; if some of it landed, it keeps its normal entry
   plus a `detail` saying what landed and what didn't. Earlier targets keep their

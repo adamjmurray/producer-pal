@@ -239,8 +239,8 @@ export function storedParamValue(raw: number): number {
 let keepAllWrites = false;
 
 /**
- * Create a set() mock. Writes to `value`, `display_value` and `color` land in
- * `properties` so a later get() sees them: code that reads a value back to
+ * Create a set() mock. Writes to `value`, `display_value`, `color` and `arm`
+ * land in `properties` so a later get() sees them: code that reads a value back to
  * check the write took would otherwise see every write as rejected. Every other
  * property stays a pure spy unless simulateMockWrites() is on.
  *
@@ -273,6 +273,8 @@ function createSetMock(mock: RegisteredMockObject): Mock {
 
     if (typeof written === "number" && property === "value") {
       mock.properties.value = storedParamValue(written);
+    } else if (property === "arm") {
+      mock.properties.arm = Number(written);
     } else if (keptVerbatim || keptByOptIn) {
       mock.properties[property] = written;
     }

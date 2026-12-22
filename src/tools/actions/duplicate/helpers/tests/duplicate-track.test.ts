@@ -5,6 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { ignoresWritesTo } from "#src/test/mocks/mock-registry.ts";
 import {
   children,
   expectDeleteDeviceCalls,
@@ -255,7 +256,7 @@ describe("duplicate-track", () => {
       duplicateWithRouteToSource();
 
       // Should arm source track
-      expect(sourceTrack.set).toHaveBeenCalledWith("arm", 1);
+      expect(sourceTrack.set).toHaveBeenCalledWith("arm", true);
     });
 
     interface SourceConfig {
@@ -381,6 +382,36 @@ describe("duplicate-track", () => {
 
       expect(result.detail).toBe(expectedReason);
       expect(capturedWarnings()).toStrictEqual([]);
+    });
+
+    it.each([
+      {
+        desc: "says a source that ignored the arm stayed unarmed",
+        track: { can_be_armed: 1 },
+        reason: "the track stayed unarmed",
+      },
+      {
+        desc: "says a source that can't be armed wasn't",
+        track: { can_be_armed: 0 },
+        reason: "this track can't be armed",
+      },
+      {
+        desc: "says a frozen source wasn't armed",
+        track: { can_be_armed: 0, is_frozen: 1 },
+        reason: "the track is frozen; unfreeze it first",
+      },
+    ])("$desc", ({ track, reason }) => {
+      const { sourceTrack } = setupRoutingMocks(
+        { arm: 0, input_routing_type: { display_name: "No Input" } },
+        [{ display_name: "Source Track", identifier: "source_track_id" }],
+      );
+
+      Object.assign(sourceTrack.properties, track);
+      ignoresWritesTo(sourceTrack, "arm");
+
+      expect(duplicateWithRouteToSource().detail).toBe(
+        `source track t0 (id live_set/tracks/0): could not arm it: ${reason}`,
+      );
     });
 
     it("should delete session clips when withoutClips is true", () => {

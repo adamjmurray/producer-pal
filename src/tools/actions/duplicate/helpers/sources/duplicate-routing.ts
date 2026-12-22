@@ -13,6 +13,11 @@ import {
   type TargetNotes,
 } from "#src/tools/shared/helpers/target-notes.ts";
 import { targetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
+import {
+  canBeArmed,
+  cantArmReason,
+  writeArm,
+} from "#src/tools/track/update/helpers/track-switch-updates.ts";
 
 export interface RoutingType {
   display_name: string;
@@ -112,12 +117,13 @@ function configureSourceTrackInput(
   notes: TargetNotes,
 ): void {
   const wasArmed = sourceTrack.getProperty("arm") === 1;
-
-  sourceTrack.set("arm", 1);
-
+  const armFailure = canBeArmed(sourceTrack)
+    ? writeArm(sourceTrack, true)
+    : cantArmReason(sourceTrack, true);
   const did = [
-    ...(wasArmed ? [] : ["armed it"]),
+    ...(wasArmed || armFailure != null ? [] : ["armed it"]),
     ...(silenceInput(sourceTrack) ?? []),
+    ...(armFailure == null ? [] : [`could not arm it: ${armFailure}`]),
   ];
 
   if (did.length > 0) {
