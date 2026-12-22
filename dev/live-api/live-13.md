@@ -42,6 +42,14 @@ Max's allowlist (`_MxDCore/LomTypes`) adds only `midi_clip_type` and
 [python-remote-script-api/](python-remote-script-api/README.md)), so trust one
 only from a real list read or after a version check.
 
+## Changed behavior
+
+- **Turning `looping` off moves an arrangement clip's end to its `end_marker`**
+  (13.0b32). Live 12.4 keeps the `loop_end` it had. If another clip is right
+  behind, that clip is left alone and this one slides to other content instead.
+  To unloop a clip and keep its region, set `end_marker` to `loop_end` first and
+  write the real `end_marker` after; that ends the same on 12.4.
+
 ## Limits as of 13.0b28
 
 - **`midi_clip_type` is read-only**, so a clip can't be converted between notes

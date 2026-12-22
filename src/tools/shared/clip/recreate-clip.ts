@@ -66,6 +66,8 @@ interface ClipSnapshot {
   /** The source's own color, read only when there is no override to use. */
   color: unknown;
   properties: Record<string, unknown>;
+  /** The source's `end_marker`, when it has to be written after `properties`. */
+  lateEndMarker?: number;
   /** The source's own scale, or null where Live gives clips none */
   scale: ScaleState | null;
 }
@@ -324,6 +326,11 @@ function recreateInto(
       }
 
       newClip.setAll(snapshot.properties);
+
+      if (snapshot.lateEndMarker != null) {
+        newClip.set("end_marker", snapshot.lateEndMarker);
+      }
+
       applyColor(newClip, color, snapshot.color);
       noteGrooveLoss(newClip, snapshot.properties.groove, losses);
       noteSpanLoss(
@@ -460,10 +467,18 @@ function snapshotClip(
   // source to several positions.
   const notes = rawNotesToCopiedNotes(readEveryClipNote(sourceClip));
   const length = span ?? (sourceClip.getProperty("length") as number);
+  const looping = sourceClip.getProperty("looping");
+  const loopEnd = sourceClip.getProperty("loop_end") as number;
+  const endMarker = sourceClip.getProperty("end_marker") as number;
+  // Live 13 moves a clip's end out to its end_marker as looping goes off, and
+  // with a clip right behind it, shows the wrong bars instead. A trimmed clip's
+  // end_marker is past its end, so it is held there until looping is off.
+  const holdsEnd = looping !== 1 && endMarker !== loopEnd;
 
   return {
     length,
     notes,
+    ...(holdsEnd && { lateEndMarker: endMarker }),
     color: color == null ? sourceClip.getProperty("color") : null,
     // The copy is created `length` long, so its ends start there. Name falls
     // back to the source so an un-overridden duplicate matches it (as native
@@ -473,12 +488,12 @@ function snapshotClip(
         { loop_end: length, end_marker: length },
         {
           loop_start: sourceClip.getProperty("loop_start") as number,
-          loop_end: sourceClip.getProperty("loop_end") as number,
+          loop_end: loopEnd,
           start_marker: sourceClip.getProperty("start_marker") as number,
-          end_marker: sourceClip.getProperty("end_marker") as number,
+          end_marker: holdsEnd ? loopEnd : endMarker,
         },
       ),
-      looping: sourceClip.getProperty("looping"),
+      looping,
       signature_numerator: sourceClip.getProperty("signature_numerator"),
       signature_denominator: sourceClip.getProperty("signature_denominator"),
       // No tool writes `muted`, so a copy that arrives unmuted can only be

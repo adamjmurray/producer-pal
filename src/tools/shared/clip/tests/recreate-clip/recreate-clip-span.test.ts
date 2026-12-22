@@ -90,6 +90,70 @@ function recreate(): string[] {
   return losses;
 }
 
+/** @returns The copy's region and looping writes, in order */
+function regionWrites(): unknown[][] {
+  const region = /^(loop_|start_marker|end_marker|looping)/;
+
+  return (lookupMockObject("copy")?.set.mock.calls ?? []).filter(([name]) =>
+    region.test(name as string),
+  );
+}
+
+describe("recreateClip on a trimmed, unlooped MIDI clip", () => {
+  // Bars 3-4 of an 8-bar clip: Live keeps the end marker at bar 9.
+  const TRIMMED = {
+    is_midi_clip: 1,
+    end_time: 24,
+    length: 8,
+    start_marker: 8,
+    loop_start: 8,
+    loop_end: 16,
+    end_marker: 32,
+    looping: 0,
+  };
+
+  it("writes the far end marker only once looping is off", () => {
+    registerWorld(TRIMMED, "create_midi_clip", 8);
+
+    expect(recreate()).toStrictEqual([]);
+    expect(regionWrites()).toStrictEqual([
+      ["loop_end", 16],
+      ["end_marker", 16],
+      ["start_marker", 8],
+      ["loop_start", 8],
+      ["looping", 0],
+      ["end_marker", 32],
+    ]);
+  });
+
+  it("does the same for an end marker before the clip's end", () => {
+    registerWorld({ ...TRIMMED, end_marker: 12 }, "create_midi_clip", 8);
+    recreate();
+
+    const writes = regionWrites();
+
+    expect(writes).toContainEqual(["end_marker", 16]);
+    expect(writes.at(-1)).toStrictEqual(["end_marker", 12]);
+  });
+
+  it("writes the end marker once when it is the clip's end", () => {
+    registerWorld({ ...TRIMMED, end_marker: 16 }, "create_midi_clip", 8);
+    recreate();
+
+    expect(
+      regionWrites().filter(([name]) => name === "end_marker"),
+    ).toStrictEqual([["end_marker", 16]]);
+  });
+
+  it("writes a looping clip's far end marker with the rest", () => {
+    registerWorld({ ...TRIMMED, looping: 1 }, "create_midi_clip", 8);
+    recreate();
+
+    expect(regionWrites().at(-1)).toStrictEqual(["looping", 1]);
+    expect(regionWrites()).toContainEqual(["end_marker", 32]);
+  });
+});
+
 describe("recreateClip on a looping arrangement MIDI clip", () => {
   it("creates the copy at the arrangement span, not the loop length", () => {
     const lane = registerWorld({ is_midi_clip: 1 }, "create_midi_clip", 16);

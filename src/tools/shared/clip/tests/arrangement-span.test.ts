@@ -100,6 +100,16 @@ describe("noteSpanLoss", () => {
     expect(losses).toStrictEqual(["length is 3bar, not 4bar: Live said so"]);
     expect(isSpanLoss(losses[0] as string)).toBe(true);
   });
+
+  it("doesn't blame a shortening when the copy came out longer", () => {
+    const losses: string[] = [];
+
+    noteSpanLoss(clipSpanning(40, 64), 16, METER, "Live said so", losses);
+
+    expect(losses).toStrictEqual([
+      "length is 6bar, not 4bar: Live made the new clip longer",
+    ]);
+  });
 });
 
 describe("keptSpan", () => {

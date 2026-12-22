@@ -28,6 +28,7 @@ import {
 import {
   createClipAndSettle,
   duplicateClipAndSettle,
+  moveOffTakeLane,
   readClipFully,
   readTrackClips,
 } from "../../helpers/clip-io-test-helpers.ts";
@@ -43,19 +44,41 @@ const ctx = setupMcpTestContext();
 const BAR_NOTES = "C3 1|1 D3 2|1 E3 3|1 F3 4|1 G3 5|1 A3 6|1 B3 7|1 C4 8|1";
 const MIDI = `t${EMPTY_MIDI_TRACK}`;
 
+/**
+ * An unlooped 8-bar MIDI clip, one note to a bar.
+ * @param path - Where it goes
+ * @returns The created clip
+ */
+function makeEightBars(path: string): Promise<{ id: string }> {
+  return createClipAndSettle(ctx.client!, {
+    path,
+    notes: BAR_NOTES,
+    length: "8bar",
+    looping: false,
+  });
+}
+
+/**
+ * Copy bars 3-4 of a clip.
+ * @param id - The source clip
+ * @param toPath - Where the copy goes
+ * @returns The copy's entry
+ */
+function copyBars3To4(
+  id: string,
+  toPath: string,
+): ReturnType<typeof duplicateClipAndSettle> {
+  return duplicateClipAndSettle(ctx.client!, id, {
+    toPath,
+    sourceStart: "3|1",
+    arrangementLength: "2bar",
+  });
+}
+
 describe("duplicate a range of a clip to and from a take lane", () => {
   it("puts bars 3-4 of an 8-bar clip on a take lane", async () => {
-    const source = await createClipAndSettle(ctx.client!, {
-      path: `${MIDI}[1|1]`,
-      notes: BAR_NOTES,
-      length: "8bar",
-      looping: false,
-    });
-    const copy = await duplicateClipAndSettle(ctx.client!, source.id, {
-      toPath: `${MIDI}/l0[9|1]`,
-      sourceStart: "3|1",
-      arrangementLength: "2bar",
-    });
+    const source = await makeEightBars(`${MIDI}[1|1]`);
+    const copy = await copyBars3To4(source.id, `${MIDI}/l0[9|1]`);
     const read = await readClipFully(ctx.client!, { id: copy.id });
 
     expect(copy.path).toBe(`${MIDI}/l0[9|1]`);
@@ -75,18 +98,41 @@ describe("duplicate a range of a clip to and from a take lane", () => {
     ]);
   });
 
+  // Live 13 shows other bars of a clip that is held in by the one behind it.
+  it("plays bars 3-4 with a clip right behind the copy", async () => {
+    const source = await makeEightBars(`${MIDI}[1|1]`);
+    const neighbour = await createClipAndSettle(ctx.client!, {
+      path: `${MIDI}/l0[11|1]`,
+      notes: "C3 1|1",
+      length: "1bar",
+    });
+    const copy = await copyBars3To4(source.id, `${MIDI}/l0[9|1]`);
+    const read = await readClipFully(ctx.client!, { id: copy.id });
+    const behind = await readClipFully(ctx.client!, { id: neighbour.id });
+
+    expect(read.arrangementLength).toBe("2bar");
+    expect(read.start).toBe("3|1");
+    expect(read).toHaveProperty("plays", "3|1-5|1");
+    expect(behind.path).toBe(`${MIDI}/l0[11|1]`);
+    expect(behind.arrangementLength).toBe("1bar");
+  });
+
+  // The lane copy keeps an end marker past its end, so moving it is the same
+  // trap through update-clip.
+  it("keeps a trimmed take whole when update-clip moves it to the main lane", async () => {
+    const source = await makeEightBars(`${MIDI}[1|1]`);
+    const take = await copyBars3To4(source.id, `${MIDI}/l0[9|1]`);
+    const moved = await moveOffTakeLane(ctx.client!, take, `${MIDI}[17|1]`);
+    const read = await readClipFully(ctx.client!, { id: moved.id });
+
+    expect(read.path).toBe(`${MIDI}[17|1]`);
+    expect(read.arrangementLength).toBe("2bar");
+    expect(read).toHaveProperty("plays", "3|1-5|1");
+  });
+
   it("puts bars 3-4 of a take-lane clip on the main lane", async () => {
-    const source = await createClipAndSettle(ctx.client!, {
-      path: `${MIDI}/l0[1|1]`,
-      notes: BAR_NOTES,
-      length: "8bar",
-      looping: false,
-    });
-    const copy = await duplicateClipAndSettle(ctx.client!, source.id, {
-      toPath: `${MIDI}[9|1]`,
-      sourceStart: "3|1",
-      arrangementLength: "2bar",
-    });
+    const source = await makeEightBars(`${MIDI}/l0[1|1]`);
+    const copy = await copyBars3To4(source.id, `${MIDI}[9|1]`);
     const read = await readClipFully(ctx.client!, { id: copy.id });
 
     expect(copy.path).toBe(`${MIDI}[9|1]`);
@@ -107,17 +153,8 @@ describe("duplicate a range of a clip to and from a take lane", () => {
   });
 
   it("puts bars 3-4 of a take-lane clip on another take lane", async () => {
-    const source = await createClipAndSettle(ctx.client!, {
-      path: `${MIDI}/l0[1|1]`,
-      notes: BAR_NOTES,
-      length: "8bar",
-      looping: false,
-    });
-    const copy = await duplicateClipAndSettle(ctx.client!, source.id, {
-      toPath: `${MIDI}/l1[9|1]`,
-      sourceStart: "3|1",
-      arrangementLength: "2bar",
-    });
+    const source = await makeEightBars(`${MIDI}/l0[1|1]`);
+    const copy = await copyBars3To4(source.id, `${MIDI}/l1[9|1]`);
     const read = await readClipFully(ctx.client!, { id: copy.id });
 
     expect(copy.path).toBe(`${MIDI}/l1[9|1]`);
@@ -180,11 +217,7 @@ describe("duplicate a range of a clip to and from a take lane", () => {
       sampleFile: DRUM_LOOP_8BAR_FILE,
       warping: true,
     });
-    const copy = await duplicateClipAndSettle(ctx.client!, source.id, {
-      toPath: `t${AUDIO_TRACK}/l0[17|1]`,
-      sourceStart: "3|1",
-      arrangementLength: "2bar",
-    });
+    const copy = await copyBars3To4(source.id, `t${AUDIO_TRACK}/l0[17|1]`);
     const read = await readClipFully(ctx.client!, { id: copy.id });
 
     expect(copy.path).toBe(`t${AUDIO_TRACK}/l0[17|1]`);
@@ -198,12 +231,7 @@ describe("duplicate a range of a clip to and from a take lane", () => {
   });
 
   it("doesn't say copies that never touch shorten each other", async () => {
-    const source = await createClipAndSettle(ctx.client!, {
-      path: `${MIDI}/l0[1|1]`,
-      notes: BAR_NOTES,
-      length: "8bar",
-      looping: false,
-    });
+    const source = await makeEightBars(`${MIDI}/l0[1|1]`);
     // Each copy is 2 bars, re-created from an 8-bar clip: 9|1 ends at 11|1.
     const result = await ctx.client!.callTool({
       name: "ppal-duplicate",
