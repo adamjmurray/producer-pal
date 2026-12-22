@@ -11,12 +11,15 @@ import {
   type ListenerBand,
   type ListenerReply,
 } from "../../../helpers/audio/listener-reading.ts";
-import { BANDS, listenerOf, setupListenerTracks } from "./listener-fixtures.ts";
-
-const MAIN = String(livePath.masterTrack());
-const T0 = String(livePath.track(0));
-const T1 = String(livePath.track(1));
-const T2 = String(livePath.track(2));
+import {
+  BANDS,
+  listenerOf,
+  setupListenerTracks,
+  MAIN,
+  T0,
+  T1,
+  T2,
+} from "./listener-fixtures.ts";
 
 // Every band at the default level plus the given dB.
 const shifted = (db: number): Record<ListenerBand, number> =>

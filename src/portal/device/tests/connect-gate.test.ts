@@ -171,13 +171,8 @@ describe("ConnectGate, a setup call while others wait", () => {
 
   it("joins the connect a call is waiting on instead of closing it", async () => {
     const { gate, connect, closeClient, ends } = gateWithManualConnects();
-    const toolCall = outcome(gate.run());
+    const { toolCall, setupCall } = await joinAfter100Ms(gate);
 
-    await vi.advanceTimersByTimeAsync(100);
-
-    const setupCall = outcome(gate.run(5000));
-
-    await vi.advanceTimersByTimeAsync(400);
     ends[0]?.resolve();
 
     expect(await toolCall).toBe("ok");
@@ -188,13 +183,8 @@ describe("ConnectGate, a setup call while others wait", () => {
 
   it("tries its own connect with what is left when the joined one fails", async () => {
     const { gate, connect, ends } = gateWithManualConnects();
-    const toolCall = outcome(gate.run());
+    const { toolCall, setupCall } = await joinAfter100Ms(gate);
 
-    await vi.advanceTimersByTimeAsync(100);
-
-    const setupCall = outcome(gate.run(5000));
-
-    await vi.advanceTimersByTimeAsync(400);
     ends[0]?.reject(new Error("refused"));
     await vi.advanceTimersByTimeAsync(0);
 
@@ -351,12 +341,7 @@ describe("ConnectGate, limits", () => {
 
     await vi.advanceTimersByTimeAsync(1100);
     expect(await setupCall).toContain("Timed out");
-
-    const toolCall = outcome(gate.run());
-
-    await vi.advanceTimersByTimeAsync(100);
-    expect(await toolCall).toContain("Timed out");
-    expect(connect).toHaveBeenCalledTimes(1);
+    await expectSlotStillTaken(gate, connect);
   });
 
   it("keeps the old connect in the slot when closing its client throws", async () => {
@@ -371,12 +356,7 @@ describe("ConnectGate, limits", () => {
 
     await vi.advanceTimersByTimeAsync(1000);
     expect(await setupCall).toContain("Timed out");
-
-    const toolCall = outcome(gate.run());
-
-    await vi.advanceTimersByTimeAsync(100);
-    expect(await toolCall).toContain("Timed out");
-    expect(connect).toHaveBeenCalledTimes(1);
+    await expectSlotStillTaken(gate, connect);
   });
 
   it("never has two connects in flight, whoever comes when", async () => {
@@ -502,6 +482,43 @@ function gateWithManualConnects(
 }
 
 type Ends = Array<{ resolve: () => void; reject: (error: Error) => void }>;
+
+/**
+ * Start a tool call, then a setup call 100 ms later that joins its connect.
+ * @param gate - The gate both calls run on
+ * @returns Both calls' outcomes, still pending 500 ms in
+ */
+async function joinAfter100Ms(gate: ConnectGate): Promise<{
+  toolCall: Promise<string>;
+  setupCall: Promise<string>;
+}> {
+  const toolCall = outcome(gate.run());
+
+  await vi.advanceTimersByTimeAsync(100);
+
+  const setupCall = outcome(gate.run(5000));
+
+  await vi.advanceTimersByTimeAsync(400);
+
+  return { toolCall, setupCall };
+}
+
+/**
+ * Check that the first connect still holds the slot: a new call times out
+ * without starting another.
+ * @param gate - A gate whose calls wait 100 ms
+ * @param connect - The gate's connect hook
+ */
+async function expectSlotStillTaken(
+  gate: ConnectGate,
+  connect: ReturnType<typeof vi.fn>,
+): Promise<void> {
+  const toolCall = outcome(gate.run());
+
+  await vi.advanceTimersByTimeAsync(100);
+  expect(await toolCall).toContain("Timed out");
+  expect(connect).toHaveBeenCalledTimes(1);
+}
 
 /**
  * @param promise - A call on the gate

@@ -26,7 +26,10 @@ vi.mock(import("#src/shared/max/v8-max-console.ts"), () => ({
 
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import { createShortenedClipInHoldingMock, updateClipMock } from "../setup.ts";
-import { cutCopiesInHolding } from "./duplicate-cut-short-test-helpers.ts";
+import {
+  clipStartsOn,
+  cutCopiesInHolding,
+} from "./duplicate-cut-short-test-helpers.ts";
 
 type Entry = { id: string; path: string; detail?: string };
 
@@ -121,13 +124,7 @@ async function copyTo(
 
 /** @returns Where each clip on the first take lane starts */
 function laneStarts(): number[] {
-  const lane = lookupMockObject(undefined, livePath.track(0).takeLane(0));
-  const ids = (lane?.properties.arrangement_clips ?? []) as string[];
-
-  return ids
-    .filter((id) => id !== "id")
-    .map((id) => lookupMockObject(id)?.properties.start_time as number)
-    .toSorted((x, y) => x - y);
+  return clipStartsOn(livePath.track(0).takeLane(0));
 }
 
 /** @returns The starts the first take lane was told to make audio clips at */

@@ -37,11 +37,15 @@ vi.mock(
 import { MessageRow } from "#webui/components/chat/assistant/MessageRow";
 
 /**
- * Render the last message of a conversation, with token usage shown.
+ * Render the last message of a conversation.
  * @param messages - The conversation; the last one is rendered
+ * @param overrides - Props that differ from an idle row's
  * @returns The render result
  */
-function renderLastRow(messages: UIMessage[]) {
+function renderRow(
+  messages: UIMessage[],
+  overrides: Partial<Parameters<typeof MessageRow>[0]> = {},
+) {
   const last = messages.length - 1;
 
   return render(
@@ -51,15 +55,25 @@ function renderLastRow(messages: UIMessage[]) {
       messages={messages}
       isAssistantResponding={false}
       showTimestamps={false}
-      showTokenUsage={true}
+      showTokenUsage={false}
       handleRetry={vi.fn()}
       handleEdit={vi.fn()}
       editingIndex={null}
       setEditingIndex={vi.fn()}
       editText=""
       setEditText={vi.fn()}
+      {...overrides}
     />,
   );
+}
+
+/**
+ * Render the last message of a conversation, with token usage shown.
+ * @param messages - The conversation; the last one is rendered
+ * @returns The render result
+ */
+function renderLastRow(messages: UIMessage[]) {
+  return renderRow(messages, { showTokenUsage: true });
 }
 
 /**
@@ -107,22 +121,7 @@ function renderUser(
     timestamp: 0,
   };
 
-  return render(
-    <MessageRow
-      message={message}
-      originalIdx={0}
-      messages={[message]}
-      isAssistantResponding={false}
-      showTimestamps={false}
-      showTokenUsage={false}
-      handleRetry={vi.fn()}
-      handleEdit={handleEdit}
-      editingIndex={editingIndex}
-      setEditingIndex={vi.fn()}
-      editText={editText}
-      setEditText={vi.fn()}
-    />,
-  );
+  return renderRow([message], { handleEdit, editingIndex, editText });
 }
 
 /**
@@ -413,25 +412,9 @@ describe("MessageRow retry target", () => {
       rawHistoryIndex: index,
       timestamp: 0,
     });
-    const messages = [user, assistant(1), assistant(2)];
     const handleRetry = vi.fn();
 
-    render(
-      <MessageRow
-        message={messages[2]!}
-        originalIdx={2}
-        messages={messages}
-        isAssistantResponding={false}
-        showTimestamps={false}
-        showTokenUsage={false}
-        handleRetry={handleRetry}
-        handleEdit={vi.fn()}
-        editingIndex={null}
-        setEditingIndex={vi.fn()}
-        editText=""
-        setEditText={vi.fn()}
-      />,
-    );
+    renderRow([user, assistant(1), assistant(2)], { handleRetry });
 
     fireEvent.click(screen.getByLabelText("Retry from your last message"));
 
@@ -453,22 +436,7 @@ describe("MessageRow timestamp", () => {
       timestamp,
     };
 
-    render(
-      <MessageRow
-        message={message}
-        originalIdx={0}
-        messages={[message]}
-        isAssistantResponding={false}
-        showTimestamps={true}
-        showTokenUsage={false}
-        handleRetry={vi.fn()}
-        handleEdit={vi.fn()}
-        editingIndex={null}
-        setEditingIndex={vi.fn()}
-        editText=""
-        setEditText={vi.fn()}
-      />,
-    );
+    renderRow([message], { showTimestamps: true });
 
     return screen.getByTestId("message-timestamp");
   }

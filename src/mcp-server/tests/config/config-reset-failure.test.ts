@@ -9,7 +9,7 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   deleteSkillOverride,
   writeSkillOverride,
@@ -21,11 +21,10 @@ import {
 import { registerSystemPromptRoutes } from "#src/mcp-server/routes/config/system-prompt-route.ts";
 import { registerSkillOverridesRoutes } from "#src/mcp-server/routes/skill-overrides-route.ts";
 import {
-  type MarkdownRouteServer,
   errorOf,
   failDeleteAt,
   putJson,
-  startMarkdownRouteServer,
+  useMarkdownRouteServer,
   useTempConfigDir,
 } from "../config-dir-test-helpers.ts";
 
@@ -85,24 +84,23 @@ describe("the stores when the file can't be deleted", () => {
 });
 
 describe("the routes when the file can't be deleted", () => {
-  let server: MarkdownRouteServer;
+  let base = "";
 
-  beforeAll(async () => {
-    server = await startMarkdownRouteServer((app) => {
+  useMarkdownRouteServer(
+    (app) => {
       registerSystemPromptRoutes(app);
       registerSkillOverridesRoutes(app);
-    });
-  });
-
-  afterAll(async () => {
-    await server.close();
-  });
+    },
+    (baseUrl) => {
+      base = baseUrl;
+    },
+  );
 
   it("PUT /system-prompt with blank content answers 500 with the reason", async () => {
     writeSystemPrompt("mine");
     failDeleteAt(promptPath());
 
-    const res = await putJson(`${server.baseUrl}/system-prompt`, {
+    const res = await putJson(`${base}/system-prompt`, {
       content: "",
     });
 
@@ -114,7 +112,7 @@ describe("the routes when the file can't be deleted", () => {
     writeSkillOverride("library", { content: "mine" });
     failDeleteAt(skillPath());
 
-    const res = await fetch(`${server.baseUrl}/skill-overrides/library`, {
+    const res = await fetch(`${base}/skill-overrides/library`, {
       method: "DELETE",
     });
 
@@ -126,7 +124,7 @@ describe("the routes when the file can't be deleted", () => {
     writeSkillOverride("library", { enabled: false });
     failDeleteAt(skillPath());
 
-    const res = await putJson(`${server.baseUrl}/skill-overrides/library`, {
+    const res = await putJson(`${base}/skill-overrides/library`, {
       enabled: true,
     });
 

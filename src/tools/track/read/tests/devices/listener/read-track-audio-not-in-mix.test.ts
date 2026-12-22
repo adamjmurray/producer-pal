@@ -6,11 +6,13 @@
 import { describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { readOneTrack } from "../../../read-track.ts";
-import { listenerOf, setupListenerTracks } from "./listener-fixtures.ts";
-
-const T0 = String(livePath.track(0));
-const T1 = String(livePath.track(1));
-const T2 = String(livePath.track(2));
+import {
+  listenerOf,
+  setupListenerTracks,
+  T0,
+  T1,
+  T2,
+} from "./listener-fixtures.ts";
 
 const AFTER =
   ". A listener hears it before the mute, so these numbers aren't what the mix gets from it.";

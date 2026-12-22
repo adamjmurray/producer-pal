@@ -215,8 +215,12 @@ describe("stageAndPlace", () => {
     );
   });
 
-  it("throws when the failed move placed nothing", () => {
-    clipOnTrack(40, 48);
+  it.each([
+    ["nothing was placed", 40, 48],
+    ["the clip there was there already", 16, 24],
+    ["the clip at the start has another length", 16, 40],
+  ])("throws when the move failed and %s", (_, start, end) => {
+    clipOnTrack(start, end);
     vi.mocked(moveClipFromHolding).mockImplementation(() => {
       throw new Error("Live made no clip");
     });
@@ -225,27 +229,5 @@ describe("stageAndPlace", () => {
       "Live made no clip",
     );
     expect(removeTempArrangementClip).toHaveBeenCalledOnce();
-  });
-
-  it("doesn't take a clip that was already there for its own", () => {
-    clipOnTrack(16, 24);
-    vi.mocked(moveClipFromHolding).mockImplementation(() => {
-      throw new Error("Live made no clip");
-    });
-
-    expect(() => stageAndPlace(eightBars(true), 8, edges(0))).toThrow(
-      "Live made no clip",
-    );
-  });
-
-  it("doesn't take a clip of another length at the start for its own", () => {
-    clipOnTrack(16, 40);
-    vi.mocked(moveClipFromHolding).mockImplementation(() => {
-      throw new Error("Live made no clip");
-    });
-
-    expect(() => stageAndPlace(eightBars(true), 8, edges(0))).toThrow(
-      "Live made no clip",
-    );
   });
 });

@@ -5,7 +5,10 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
-import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
+import {
+  type RegisteredMockObject,
+  registerMockObject,
+} from "#src/test/mocks/mock-registry.ts";
 import {
   openScratchSlot,
   removeSessionClip,
@@ -75,6 +78,23 @@ function sessionClip(props: Record<string, unknown> = {}): LiveAPI {
   return LiveAPI.from("session_clip");
 }
 
+/**
+ * Make the copy to the scratch slot land as "scratch_copy".
+ * @returns The registered copy
+ */
+function mockScratchCopy(): RegisteredMockObject {
+  const scratchCopy = registerMockObject("scratch_copy", {
+    path: livePath.track(0).clipSlot(9).clip(),
+    type: "Clip",
+  });
+
+  vi.mocked(copyClipToSlot).mockReturnValue(
+    LiveAPI.from(scratchCopy.id) as LiveAPI,
+  );
+
+  return scratchCopy;
+}
+
 describe("withPlayableSource", () => {
   beforeEach(() => {
     registerMockObject("live_set/tracks/0", { path: livePath.track(0) });
@@ -102,15 +122,8 @@ describe("withPlayableSource", () => {
 
   it("cuts a take-lane copy of a session clip from a scratch copy with no envelopes", () => {
     const source = sessionClip({ has_envelopes: 1 });
-    const scratchCopy = registerMockObject("scratch_copy", {
-      path: livePath.track(0).clipSlot(9).clip(),
-      type: "Clip",
-    });
 
-    vi.mocked(copyClipToSlot).mockReturnValue(
-      LiveAPI.from(scratchCopy.id) as LiveAPI,
-    );
-
+    const scratchCopy = mockScratchCopy();
     const request = requestFor(source, true);
     const use = vi.fn(() => "cut");
 
@@ -124,14 +137,7 @@ describe("withPlayableSource", () => {
   });
 
   it("removes the scratch copy when the cut throws", () => {
-    const scratchCopy = registerMockObject("scratch_copy", {
-      path: livePath.track(0).clipSlot(9).clip(),
-      type: "Clip",
-    });
-
-    vi.mocked(copyClipToSlot).mockReturnValue(
-      LiveAPI.from(scratchCopy.id) as LiveAPI,
-    );
+    mockScratchCopy();
 
     expect(() =>
       withPlayableSource(

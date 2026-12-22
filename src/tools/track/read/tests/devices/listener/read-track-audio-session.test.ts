@@ -13,9 +13,8 @@ import {
   type ListenerAnswer,
   reading,
   setupListenerTracks,
+  T0,
 } from "./listener-fixtures.ts";
-
-const T0 = String(livePath.track(0));
 
 // Slot 2 last ran in bars 12-15, slot 3 in bars 17-18.
 const RUNS: Record<number, [number, number]> = { 2: [12, 15], 3: [17, 18] };

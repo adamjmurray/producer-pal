@@ -4,16 +4,17 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { readOneTrack } from "../../../read-track.ts";
 import { LISTENER_BANDS } from "../../../helpers/audio/listener-reading.ts";
-import { listenerOf, setupListenerTracks } from "./listener-fixtures.ts";
-
-const MAIN = String(livePath.masterTrack());
-const T0 = String(livePath.track(0));
-const T1 = String(livePath.track(1));
-const T2 = String(livePath.track(2));
-const T3 = String(livePath.track(3));
+import {
+  listenerOf,
+  setupListenerTracks,
+  MAIN,
+  T0,
+  T1,
+  T2,
+  T3,
+} from "./listener-fixtures.ts";
 
 type Tracks = Parameters<typeof setupListenerTracks>[0];
 
@@ -31,6 +32,23 @@ function sharesLine(text: string, unheard = ""): string {
   const bands = LISTENER_BANDS.map((band) => `${band} ${text}`);
 
   return `Tracks behind each band (after fader and pan): ${bands.join(" | ")}.${unheard}`;
+}
+
+/**
+ * A track in a group, with a listener.
+ * @param path - Its Live path
+ * @param name - Its name; the id is the same in lower case
+ * @param groupId - The group's id
+ * @returns The track
+ */
+function member(path: string, name: string, groupId: string): Tracks[number] {
+  return {
+    path,
+    id: name.toLowerCase(),
+    name,
+    groupId,
+    listener: listenerOf(),
+  };
 }
 
 const main = { path: MAIN, id: "main", listener: listenerOf() };
@@ -54,21 +72,8 @@ describe("readOneTrack include audio, the tracks a mix hears", () => {
       sharesOf("mt", [
         main,
         { path: T0, id: "bus", name: "Bus", group: true },
-        {
-          path: T1,
-          id: "in",
-          name: "In",
-          groupId: "bus",
-          listener: listenerOf(),
-        },
-        {
-          path: T2,
-          id: "beside",
-          name: "Beside",
-          groupId: "bus",
-          soloedOut: true,
-          listener: listenerOf(),
-        },
+        member(T1, "In", "bus"),
+        { ...member(T2, "Beside", "bus"), soloedOut: true },
         {
           path: T3,
           id: "out",
@@ -85,20 +90,8 @@ describe("readOneTrack include audio, the tracks a mix hears", () => {
       sharesOf("t0", [
         { path: T0, id: "bus", group: true, listener: listenerOf() },
         { path: T1, id: "sub", group: true, groupId: "bus", soloedOut: true },
-        {
-          path: T2,
-          id: "in",
-          name: "In",
-          groupId: "sub",
-          listener: listenerOf(),
-        },
-        {
-          path: T3,
-          id: "kept",
-          name: "Kept",
-          groupId: "bus",
-          listener: listenerOf(),
-        },
+        member(T2, "In", "sub"),
+        member(T3, "Kept", "bus"),
       ]),
     ).toBe(sharesLine("Kept 100%"));
   });
@@ -107,21 +100,8 @@ describe("readOneTrack include audio, the tracks a mix hears", () => {
     expect(
       sharesOf("t0", [
         { path: T0, id: "bus", group: true, listener: listenerOf() },
-        {
-          path: T1,
-          id: "in",
-          name: "In",
-          groupId: "bus",
-          listener: listenerOf(),
-        },
-        {
-          path: T2,
-          id: "beside",
-          name: "Beside",
-          groupId: "bus",
-          soloedOut: true,
-          listener: listenerOf(),
-        },
+        member(T1, "In", "bus"),
+        { ...member(T2, "Beside", "bus"), soloedOut: true },
       ]),
     ).toBe(sharesLine("In 100%"));
   });
@@ -153,20 +133,8 @@ describe("readOneTrack include audio, the tracks a mix hears", () => {
       sharesOf("mt", [
         main,
         { path: T0, id: "drums", name: "Drums", group: true },
-        {
-          path: T1,
-          id: "kick",
-          name: "Kick",
-          groupId: "drums",
-          listener: listenerOf(),
-        },
-        {
-          path: T2,
-          id: "snare",
-          name: "Snare",
-          groupId: "drums",
-          listener: listenerOf(),
-        },
+        member(T1, "Kick", "drums"),
+        member(T2, "Snare", "drums"),
       ]),
     ).toBe(sharesLine("Kick 50%, Snare 50%"));
   });
@@ -176,13 +144,7 @@ describe("readOneTrack include audio, the tracks a mix hears", () => {
       sharesOf("mt", [
         main,
         { path: T0, id: "drums", name: "Drums", group: true },
-        {
-          path: T1,
-          id: "kick",
-          name: "Kick",
-          groupId: "drums",
-          listener: listenerOf(),
-        },
+        member(T1, "Kick", "drums"),
         { path: T2, id: "snare", name: "Snare", groupId: "drums" },
       ]),
     ).toBe(sharesLine("Kick 100%", " Not counted (nothing measured): Snare."));
@@ -193,13 +155,7 @@ describe("readOneTrack include audio, the tracks a mix hears", () => {
       sharesOf("t0", [
         { path: T0, id: "bus", group: true, listener: listenerOf() },
         { path: T1, id: "sub", name: "Sub", group: true, groupId: "bus" },
-        {
-          path: T2,
-          id: "hat",
-          name: "Hat",
-          groupId: "sub",
-          listener: listenerOf(),
-        },
+        member(T2, "Hat", "sub"),
       ]),
     ).toBe(sharesLine("Hat 100%"));
   });

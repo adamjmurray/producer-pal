@@ -30,7 +30,7 @@ export const code = readFileSync(
  * @param name - A numeric constant declared in listener.js
  * @returns Its value
  */
-function constant(name: string): number {
+export function constant(name: string): number {
   const match = new RegExp(`^const ${name} = (\\d+);`, "m").exec(code);
 
   if (match == null) {

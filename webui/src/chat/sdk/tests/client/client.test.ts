@@ -4,11 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import {
-  type ChatMessage,
-  type StepPerformance,
-  type UserMessage,
-} from "#webui/chat/sdk/types";
+import { type ChatMessage, type StepPerformance } from "#webui/chat/sdk/types";
 
 // Mock streamText from ai
 vi.mock(import("ai"), async (importOriginal) => {
@@ -46,6 +42,7 @@ import {
   connectToolCallHistory,
   createConfig,
   mockStreamParts,
+  sendWithParts,
 } from "#webui/chat/sdk/tests/client-test-helpers";
 
 /**
@@ -66,29 +63,6 @@ async function sendAndGetClient(
   }
 
   return client;
-}
-
-/**
- * Send a message through a new client with mocked stream parts.
- * Returns the final chat history snapshot.
- * @param parts - Stream parts to emit
- * @param message - User message text, or text plus attached images
- * @returns Final chat history
- */
-async function sendWithParts(
-  parts: Record<string, unknown>[],
-  message: UserMessage = "Hello",
-): Promise<ChatMessage[]> {
-  mockStreamParts(parts);
-
-  const client = new ChatSdkClient("key", createConfig());
-  let last: ChatMessage[] = [];
-
-  for await (const history of client.sendMessage(message)) {
-    last = history;
-  }
-
-  return last;
 }
 
 /**

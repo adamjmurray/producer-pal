@@ -109,6 +109,23 @@ async function readRecordMode(): Promise<number> {
   return read.results[0] as number;
 }
 
+/**
+ * Check recording is off and the track holds one take, starting at bar 3.
+ * @param trackPath - The track, e.g. "t12"
+ * @returns The take
+ */
+async function expectOneTakeAtBar3(trackPath: string): Promise<Take> {
+  // Live turns recording off when the transport stops.
+  expect(await readRecordMode()).toBe(0);
+
+  const takes = await readTakes(trackPath);
+
+  expect(takes).toHaveLength(1);
+  expect(takes[0]!.startBeats).toBeCloseTo(8, 2);
+
+  return takes[0]!;
+}
+
 describe("ppal-playback play-arrangement with record", () => {
   beforeEach(async () => {
     // The config resets before each test, which hides ppal-live-api.
@@ -143,17 +160,12 @@ describe("ppal-playback play-arrangement with record", () => {
 
       await sleep(500);
       expect(await isPlaying()).toBeFalsy();
-      // Live turns recording off when the transport stops.
-      expect(await readRecordMode()).toBe(0);
+      const take = await expectOneTakeAtBar3(track.path!);
 
-      const takes = await readTakes(track.path!);
-
-      expect(takes).toHaveLength(1);
-      expect(takes[0]!.startBeats).toBeCloseTo(8, 2);
       // The stop lands 20 to 80 ms late, so the take runs a little long.
-      expect(takes[0]!.endBeats - takes[0]!.startBeats).toBeGreaterThan(3.9);
-      expect(takes[0]!.endBeats - takes[0]!.startBeats).toBeLessThan(4.3);
-      expect(takes[0]!.sampleFile).toMatch(/\.(wav|aif|aiff)$/i);
+      expect(take.endBeats - take.startBeats).toBeGreaterThan(3.9);
+      expect(take.endBeats - take.startBeats).toBeLessThan(4.3);
+      expect(take.sampleFile).toMatch(/\.(wav|aif|aiff)$/i);
     },
     TEST_MS,
   );
@@ -178,12 +190,7 @@ describe("ppal-playback play-arrangement with record", () => {
       expect(result.autoStop).toBe("stopped at 4|1");
 
       await sleep(500);
-      expect(await readRecordMode()).toBe(0);
-
-      const takes = await readTakes(track.path!);
-
-      expect(takes).toHaveLength(1);
-      expect(takes[0]!.startBeats).toBeCloseTo(8, 2);
+      await expectOneTakeAtBar3(track.path!);
     },
     TEST_MS,
   );

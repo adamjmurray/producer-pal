@@ -19,34 +19,10 @@ vi.mock(import("#webui/utils/mcp-url"), () => ({
   getMcpUrl: vi.fn(() => "http://localhost:3000/mcp"),
 }));
 
-import { ChatSdkClient } from "#webui/chat/sdk/client";
 import {
   createConfig,
-  mockStreamParts,
+  sendWithParts,
 } from "#webui/chat/sdk/tests/client-test-helpers";
-import { type ChatMessage, type UserMessage } from "#webui/chat/sdk/types";
-
-/**
- * Send a message through a new client whose mocked stream yields `parts`.
- * @param parts - Stream parts to emit
- * @param message - User message text, or text plus attached images
- * @returns Final chat history
- */
-async function sendWithParts(
-  parts: Record<string, unknown>[],
-  message: UserMessage = "Hello",
-): Promise<ChatMessage[]> {
-  mockStreamParts(parts);
-
-  const client = new ChatSdkClient("key", createConfig());
-  let last: ChatMessage[] = [];
-
-  for await (const history of client.sendMessage(message)) {
-    last = history;
-  }
-
-  return last;
-}
 
 describe("the user turn and message creation time", () => {
   afterEach(() => {
@@ -77,7 +53,10 @@ describe("the user turn and message creation time", () => {
 
   it("records attached images on the user turn", async () => {
     const images = [{ mediaType: "image/png", data: "AAA" }];
-    const last = await sendWithParts([], { text: "match this", images });
+    const last = await sendWithParts([], createConfig(), {
+      text: "match this",
+      images,
+    });
 
     expect(last).toStrictEqual([
       {

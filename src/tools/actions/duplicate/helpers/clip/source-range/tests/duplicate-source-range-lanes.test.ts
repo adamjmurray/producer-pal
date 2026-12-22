@@ -35,6 +35,7 @@ import {
   moveClipFromHoldingMock,
   updateClipMock,
 } from "../../../../tests/setup.ts";
+import { expectCutInHolding } from "../../../../tests/take-lane/duplicate-cut-short-test-helpers.ts";
 
 const PIECE_ID = "holding_clip_id";
 const PIECE_DELETE = `id ${PIECE_ID}`;
@@ -115,14 +116,7 @@ describe("sourceStart to a take lane", () => {
       detail: "re-created on the take lane",
     });
     // The piece is cut to the range's end (offset 8 + 8 beats), as on the main lane.
-    expect(createShortenedClipInHoldingMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      16,
-      expect.any(Number),
-      true,
-      expect.anything(),
-    );
+    expectCutInHolding(16);
     expect(track.call).toHaveBeenCalledWith(
       "create_midi_clip",
       expect.any(Number),
@@ -138,21 +132,9 @@ describe("sourceStart to a take lane", () => {
     registerArrangementSource(true, undefined, { extraProps: EIGHT_BARS });
     registerTakeLaneTrack({ initialLanes: 0 });
 
-    await duplicate({
-      type: "clip",
-      id: "src_clip",
-      toPath: "t0/l0[5|1]",
-      sourceStart: "7|1",
-    });
+    await copyToLane({ sourceStart: "7|1", arrangementLength: undefined });
 
-    expect(createShortenedClipInHoldingMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      32,
-      expect.any(Number),
-      true,
-      expect.anything(),
-    );
+    expectCutInHolding(32);
   });
 
   it("is a plain re-create when sourceStart is the clip's own start", async () => {

@@ -8,13 +8,16 @@
  * armed with ppal-update-track.
  */
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { type TestContext } from "vitest";
+import { type TestContext, afterEach, beforeEach } from "vitest";
 import { liveApi } from "../../clip/helpers/arrangement-lane-test-helpers.ts";
 import {
   type CreateTrackResult,
+  type McpTestContext,
   parseToolResult,
+  setConfig,
   sleep,
 } from "../../mcp-test-helpers.ts";
+import { playbackCalls } from "../../control/helpers/playback-test-helpers.ts";
 
 /**
  * Skip a test that records when Live's Count-In is on: it is a Live
@@ -75,7 +78,7 @@ export async function createTestTrack(
  * @param client - Connected MCP client
  * @param tracks - The tracks; emptied once they are gone
  */
-export async function deleteTestTracks(
+async function deleteTestTracks(
   client: Client,
   tracks: CreateTrackResult[],
 ): Promise<void> {
@@ -88,4 +91,29 @@ export async function deleteTestTracks(
     arguments: { id: tracks.map(({ id }) => id).join(","), type: "track" },
   });
   tracks.length = 0;
+}
+
+/**
+ * Set up a playback suite: ppal-live-api on before each test, and after each
+ * the transport stopped and the suite's tracks deleted.
+ * @param ctx - The MCP test context the suite set up
+ * @returns The list to add each track the test makes to
+ */
+export function usePlaybackTestTracks(
+  ctx: McpTestContext,
+): CreateTrackResult[] {
+  const tracks: CreateTrackResult[] = [];
+
+  beforeEach(async () => {
+    // The config resets before each test, which hides ppal-live-api.
+    await setConfig({ liveApiEnabled: true });
+    await sleep(50);
+  });
+
+  afterEach(async () => {
+    await playbackCalls(ctx).callPlayback({ action: "stop" });
+    await deleteTestTracks(ctx.client!, tracks);
+  });
+
+  return tracks;
 }

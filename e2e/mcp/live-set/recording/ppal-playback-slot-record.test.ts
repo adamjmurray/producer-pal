@@ -11,22 +11,20 @@
  *
  * Run with: npm run e2e:mcp -- live-set/recording/ppal-playback-slot-record
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { liveApi } from "../../clip/helpers/arrangement-lane-test-helpers.ts";
 import {
-  type CreateTrackResult,
   getToolErrorMessage,
   isToolError,
   parseToolResult,
-  setConfig,
   setupMcpTestContext,
   sleep,
 } from "../../mcp-test-helpers";
 import { playbackCalls } from "../../control/helpers/playback-test-helpers.ts";
 import {
   createTestTrack,
-  deleteTestTracks,
   skipWithCountIn,
+  usePlaybackTestTracks,
 } from "./armed-track-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
@@ -36,7 +34,7 @@ const TEST_MS = 30_000;
 const PLAY = "play-session-clips";
 const UNARMED = "empty slot not recorded: its track isn't armed";
 
-const tracks: CreateTrackResult[] = [];
+const tracks = usePlaybackTestTracks(ctx);
 
 /**
  * Make a track for this test, deleted after it.
@@ -97,17 +95,6 @@ async function slotHasClip(path: string): Promise<boolean> {
 }
 
 describe("ppal-playback play-session-clips with record", () => {
-  beforeEach(async () => {
-    // The config resets before each test, which hides ppal-live-api.
-    await setConfig({ liveApiEnabled: true });
-    await sleep(50);
-  });
-
-  afterEach(async () => {
-    await callPlayback({ action: "stop" });
-    await deleteTestTracks(ctx.client!, tracks);
-  });
-
   it(
     "records two armed audio tracks for their own lengths",
     async (testCtx) => {

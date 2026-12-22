@@ -19,9 +19,9 @@ import {
   listenerOf,
   reading,
   setupListenerTracks,
+  T0,
 } from "./listener-fixtures.ts";
 
-const T0 = String(livePath.track(0));
 const REPLAY =
   "Bars heard before your last change don't include it: play them again (ppal-playback play-arrangement with endTime; Session clips: ask the user), then read.";
 

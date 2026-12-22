@@ -76,6 +76,21 @@ function write(
   return { raw: expectValueSet(param), entry: paramsOf(result)[0] as object };
 }
 
+/**
+ * Write a value and check it landed on raw 0, the param's -inf end.
+ * @param param - The registered param
+ * @param value - The value to write
+ */
+function expectLandsOnInfinity(
+  param: RegisteredMockObject,
+  value: string,
+): void {
+  const { raw, entry } = write(param, value);
+
+  expect(raw).toBe(0);
+  expect(entry).toStrictEqual({ id: "gain-param", name: "Gain", value: -70 });
+}
+
 describe("updateDevice - writing -inf to a native param", () => {
   it.each(["-inf dB", "-inf", "-Inf dB", "-infinity", "-∞ dB", "−inf dB"])(
     "lands %s on the bottom when the param's lowest value reads -inf dB",
@@ -179,30 +194,14 @@ describe("updateDevice - writing -inf to a native param", () => {
   it.each(["-inf", "-inf dB", "-∞ dB"])(
     "lands %s on the -inf end of a param that shows numbers below -70 dB",
     (value) => {
-      const param = registerGain(-144, true);
-      const { raw, entry } = write(param, value);
-
-      expect(raw).toBe(0);
-      expect(entry).toStrictEqual({
-        id: "gain-param",
-        name: "Gain",
-        value: -70,
-      });
+      expectLandsOnInfinity(registerGain(-144, true), value);
     },
   );
 
   it.each(["-inf", "-inf dB", "-∞ dB"])(
     "lands %s on the -inf end of a 20·log10 curve",
     (value) => {
-      const param = registerLabels(amplitudeLabel);
-      const { raw, entry } = write(param, value);
-
-      expect(raw).toBe(0);
-      expect(entry).toStrictEqual({
-        id: "gain-param",
-        name: "Gain",
-        value: -70,
-      });
+      expectLandsOnInfinity(registerLabels(amplitudeLabel), value);
     },
   );
 

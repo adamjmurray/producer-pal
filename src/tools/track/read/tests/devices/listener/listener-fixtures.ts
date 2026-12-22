@@ -20,6 +20,13 @@ import { mockTrackProperties } from "../../helpers/read-track-test-helpers.ts";
 /** Answers a `listener_read` request, or null to stay silent. */
 export type ListenerAnswer = (request: WrapperMessage) => object | null;
 
+/** Live paths of the main track and the first tracks. */
+export const MAIN = String(livePath.masterTrack());
+export const T0 = String(livePath.track(0));
+export const T1 = String(livePath.track(1));
+export const T2 = String(livePath.track(2));
+export const T3 = String(livePath.track(3));
+
 interface ListenerTrack {
   /** Live path of the track */
   path: string;

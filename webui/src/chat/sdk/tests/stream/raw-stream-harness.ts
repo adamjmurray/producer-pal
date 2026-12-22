@@ -252,6 +252,27 @@ export function expectCutOffWithNotice(history: ChatMessage[]): void {
 }
 
 /**
+ * Check that a filtered reply left only the message sent and the
+ * content-filter notice.
+ * @param history - Chat history after the filtered reply
+ * @param message - The user message sent
+ */
+export function expectFilteredWithNotice(
+  history: ChatMessage[],
+  message: string,
+): void {
+  expect(history).toStrictEqual([
+    { role: "user", content: message, createdAt: expect.any(Number) },
+    {
+      role: "assistant",
+      content: FILTER_NOTICE,
+      isError: true,
+      createdAt: expect.any(Number),
+    },
+  ]);
+}
+
+/**
  * The call and result of the fixtures' successful `ppal-read-live-set` step.
  * @param id - The call id both entries carry
  * @returns `toolCalls` and `toolResults` to spread into a turn
@@ -391,7 +412,7 @@ export function restoreSdkWarnings(): void {
 }
 
 /** The notice the chat adds when a content filter ends a reply. */
-export const FILTER_NOTICE =
+const FILTER_NOTICE =
   "The provider stopped this reply because of its content filter. Use Retry, or edit your message and rephrase it.";
 
 /** The notice the chat adds when the output limit cuts a reply off. */

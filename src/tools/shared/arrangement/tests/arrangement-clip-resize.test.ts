@@ -6,7 +6,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
-import { fakeArrangementClip } from "./helpers/fake-arrangement-clip.ts";
+import {
+  fakeArrangementClip,
+  ignoreRepeatedLoopEnd,
+  interceptSets,
+} from "./helpers/fake-arrangement-clip.ts";
 import { resizeArrangementClip } from "../arrangement-clip-resize.ts";
 
 /**
@@ -75,12 +79,8 @@ describe("resizeArrangementClip", () => {
 
     it("loops the clip again when setting the span throws", () => {
       const { clip, state, set } = fakeArrangementClip();
-      const live = set.getMockImplementation() as (
-        p: string,
-        v: number,
-      ) => void;
 
-      set.mockImplementation((property: string, value: number) => {
+      interceptSets({ set }, (property, value, live) => {
         if (property === "end_marker") {
           throw new Error("refused");
         }
@@ -231,16 +231,8 @@ describe("resizeArrangementClip", () => {
           span: 8,
           pitchCoarse: 12,
         });
-        const live = set.getMockImplementation() as (
-          property: string,
-          value: number,
-        ) => void;
 
-        set.mockImplementation((property: string, value: number) => {
-          if (!(property === "loop_end" && value === state.unloopedEnd)) {
-            live(property, value);
-          }
-        });
+        ignoreRepeatedLoopEnd({ state, set });
 
         expect(
           resizeArrangementClip({ clip, spanBeats: 10, isAudioClip: true }),
@@ -276,16 +268,8 @@ describe("resizeArrangementClip", () => {
 
       it("lengthens past its span when Live ignores a loop_end it already has", () => {
         const { clip, state, set } = clipped();
-        const live = set.getMockImplementation() as (
-          property: string,
-          value: number,
-        ) => void;
 
-        set.mockImplementation((property: string, value: number) => {
-          if (!(property === "loop_end" && value === state.unloopedEnd)) {
-            live(property, value);
-          }
-        });
+        ignoreRepeatedLoopEnd({ state, set });
 
         expect(
           resizeArrangementClip({ clip, spanBeats: 36, isAudioClip: true }),
@@ -300,13 +284,9 @@ describe("resizeArrangementClip", () => {
 
       it("writes the old loop_end back when the target write throws after the half", () => {
         const { clip, state, set } = clipped();
-        const live = set.getMockImplementation() as (
-          property: string,
-          value: number,
-        ) => void;
         let writes = 0;
 
-        set.mockImplementation((property: string, value: number) => {
+        interceptSets({ set }, (property, value, live) => {
           if (property !== "loop_end") {
             live(property, value);
 
@@ -339,13 +319,9 @@ describe("resizeArrangementClip", () => {
 
       it("still throws the target's error when the write back throws too", () => {
         const { clip, set } = clipped();
-        const live = set.getMockImplementation() as (
-          property: string,
-          value: number,
-        ) => void;
         let writes = 0;
 
-        set.mockImplementation((property: string, value: number) => {
+        interceptSets({ set }, (property, value, live) => {
           if (property === "loop_end" && ++writes > 1) {
             throw new Error(`refused ${writes}`);
           }
