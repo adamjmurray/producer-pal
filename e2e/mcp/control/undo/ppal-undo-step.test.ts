@@ -11,7 +11,7 @@
  *
  * Every test opens a fresh Set and only undoes its own track creations.
  *
- * Run with: npm run e2e:mcp -- control/ppal-undo-step
+ * Run with: npm run e2e:mcp -- control/undo/ppal-undo-step
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -19,14 +19,14 @@ import {
   setConfig,
   setupMcpTestContext,
   sleep,
-} from "../mcp-test-helpers.ts";
+} from "../../mcp-test-helpers.ts";
 import {
   appendTracksInOneCall,
   REMOTE_SCRIPT_E2E,
   requireRemoteScript,
-} from "../device/helpers/remote-script-test-helpers.ts";
-import { connectTimingClient } from "../device/helpers/in-flight-calls-test-helpers.ts";
-import { readTrackCount } from "../device/helpers/track-count-test-helpers.ts";
+} from "../../device/helpers/remote-script-test-helpers.ts";
+import { connectTimingClient } from "../../device/helpers/in-flight-calls-test-helpers.ts";
+import { readTrackCount } from "../../device/helpers/track-count-test-helpers.ts";
 
 describe.skipIf(!REMOTE_SCRIPT_E2E)("one undo step per write call", () => {
   requireRemoteScript();

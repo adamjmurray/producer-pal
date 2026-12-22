@@ -119,5 +119,7 @@ stored clip MPE is the clip's XML in the saved `.als`.
 - A clip with MPE of its own playing through the adapter.
 - Which parameters Live lists first for a device this size (where Bend Range
   lands in the device's parameter order).
-- Saving and reopening the Set, duplicating the device, and undo.
+- Saving and reopening the Set, and duplicating the device alone. (Copying its
+  track, copying a clip on the track, and undo are covered by
+  `e2e/mcp/clip/remote-script/ppal-mpe-adapter.test.ts`.)
 - More held notes than MPE channels (15), and the adapter inside a rack.

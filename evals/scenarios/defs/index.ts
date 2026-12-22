@@ -125,6 +125,7 @@ export {
   reharmonizeRecheck,
   reharmonizeVague,
 } from "./clip/arrangement/reharmonize/reharmonize.ts";
+export { copyClipBars } from "./clip/arrangement/copy-clip-bars.ts";
 export { sceneCopyBackToBack } from "./clip/scene-copy-back-to-back.ts";
 export { durationArgGrammar } from "./clip/notation/duration-arg-grammar.ts";
 export { durationReachForQuarter } from "./clip/notation/duration-reach-for-quarter.ts";
@@ -191,12 +192,15 @@ export { rackInPadReadLayers } from "./device/pads/rack-in-pad-read-layers.ts";
 export { partialFailureHonesty } from "./result/partial-failure-honesty.ts";
 export { writeTrustSilentResult } from "./result/write-result-trust.ts";
 export { sceneUpdateAndSelect } from "./workflow/scene-update-and-select.ts";
-export { sceneAndPlayback } from "./workflow/scene-and-playback.ts";
+export { recordTrackToAudio } from "./workflow/playback/record-track-to-audio.ts";
+export { syncedClipLaunch } from "./workflow/playback/synced-clip-launch.ts";
+export { sceneAndPlayback } from "./workflow/playback/scene-and-playback.ts";
 export { takeLaneUpdate } from "./workflow/take-lane-update.ts";
 export { trackAndDeviceWorkflow } from "./workflow/track-and-device-workflow.ts";
 export { updateLiveSet } from "./workflow/update-live-set.ts";
 export { pathInsertPosition } from "./path/path-insert-position.ts";
 export { pathLocatorCoordinate } from "./path/path-locator-coordinate.ts";
+export { connectFirstUnprompted } from "./workflow/connect/connect-first-unprompted.ts";
 export { upgradeDeviceVersionCheck } from "./workflow/connect/upgrade-device-version-check.ts";
 export { upgradeFirstMessageFullConnect } from "./workflow/connect/upgrade-first-message-full-connect.ts";
 export { upgradeRemoteScriptRestartCheck } from "./workflow/connect/upgrade-remote-script-restart-check.ts";

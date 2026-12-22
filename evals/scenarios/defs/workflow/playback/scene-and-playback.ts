@@ -7,8 +7,8 @@
  * Scenario: Create scene with tempo, play and stop
  */
 
-import { type EvalScenario } from "../../types.ts";
-import { assertNamesTarget } from "../path/path-assertions.ts";
+import { type EvalScenario } from "../../../types.ts";
+import { assertNamesTarget } from "../../path/path-assertions.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 
 const TOOL_PLAYBACK = TOOLS.playback;
