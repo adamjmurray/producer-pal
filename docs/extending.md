@@ -72,10 +72,11 @@ to an audio file in real time through Producer Pal (any platform).
 how it actually sounds (any platform, needs a `GEMINI_API_KEY`; it's one small
 script, so pointing it at a different audio-capable API is a short edit).
 
-None of these belong in Producer Pal. Driving another app's UI and calling an
-external API need a real runtime the Max for Live device doesn't have. The
-device could technically do DSP, but synthesis is open-ended enough that an
-agent writing real code beats any DSL Producer Pal would have to teach.
+None of these could be built into Producer Pal. Driving another app's UI,
+calling an external API and working with files on disk need a real runtime the
+Max for Live device doesn't have. The device could technically do DSP, but
+synthesis is open-ended enough that an agent writing real code beats any DSL
+Producer Pal would have to teach.
 
 [Set up the Agent Skill →](/guide/skills)
 

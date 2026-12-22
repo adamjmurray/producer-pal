@@ -6,16 +6,21 @@
 ## Decision
 
 Producer Pal manages audio clips (gain, pitch, warp, samples on Simpler) but
-never touches audio content. Generating a sample and analyzing audio both live
-outside the device, in the companion Agent Skills (`examples/skills/`
+never reads or writes an audio file. Generating a sample and analyzing audio
+both live outside the device, in the companion Agent Skills (`examples/skills/`
 `ableton-audio-generator`, `ableton-export-audio`, `ableton-record-audio`,
 `ableton-analyze-audio`). The agent writes DSP for the request and hands
 Producer Pal a finished file to load.
 
-The two halves differ. Analysis is impossible from the device: the Live API
-exposes no audio content, Live has no render API, and V8 has no filesystem.
+The two halves differ. Analyzing a file is impossible from the device: the Live
+API exposes no audio content, Live has no render API, and V8 has no filesystem.
 Generation is possible (a sample is arithmetic and a WAV header), so it needed a
 real decision.
+
+Two later features stay inside this: a PPal Listener device measures a track's
+level, width, phase and band balance while Live plays, and `ppal-playback` can
+record. Neither reads or writes a file from the device, and what the audio is
+(key, tempo, how it sounds) still takes a companion skill.
 
 This is stated as settled in the Features and Extending docs. Reversing it means
 updating both.

@@ -3,9 +3,9 @@ title: Limitations
 description:
   What Producer Pal can't do, and the workarounds. No control over the internals
   of VST/AU plug-ins it didn't add, arrangement automation written but not read,
-  no audio analysis or synthesis, no visibility into arrangement time signature
-  changes, no access to the steps in Live 13's step sequencer clips, one drum
-  pitch map per track, and backslashes in names read back changed.
+  no recognizing or synthesizing audio, no visibility into arrangement time
+  signature changes, no access to the steps in Live 13's step sequencer clips,
+  one drum pitch map per track, and backslashes in names read back changed.
 ---
 
 # Limitations
