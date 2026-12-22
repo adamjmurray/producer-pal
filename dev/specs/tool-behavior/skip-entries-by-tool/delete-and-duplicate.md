@@ -235,7 +235,10 @@ Part of [Skip entries, tool by tool](README.md).
   order, so a copy never cuts a later copy of the same call, and one that starts
   before its own source's end is made after that source's other copies. Entries
   still come back in the order asked. It can't avoid clips already on the lane.
-  A promoted audio copy is cut first like MIDI, since the main lane builds it
+  For the same reason the call is refused up front when a later source of it
+  sits on that lane anywhere past the copy's start (`could cut id "..."`), even
+  one the file wouldn't have reached: the copy would cut it before its turn. A
+  promoted audio copy is cut first like MIDI, since the main lane builds it
   elsewhere.
 - **duplicate: automation written for another length.** A session clip with
   automation copied to the arrangement at an `arrangementLength` other than its

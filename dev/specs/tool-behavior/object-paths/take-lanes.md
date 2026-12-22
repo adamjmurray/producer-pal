@@ -59,7 +59,8 @@ long and clears that much of the lane before it is trimmed, and a lane clip
 can't be built elsewhere and moved in. So a clip that starts inside the file's
 warped length past the copy's end is cut, and the copy's entry says so
 (`shortened the clip at t5/l0[27|1]`). A call's own audio copies on one lane are
-made in ascending order, so none cuts into another. A `duplicate` with
+made in ascending order, so none cuts into another, and the call is refused when
+a later source of it sits on that lane past such a copy. A `duplicate` with
 `type: "track"` and a lane destination copies a whole lane the same way — clips
 only, so the devices, routing, mixer settings and session clips a new-track copy
 carries stay behind. Its source is a track (`t2`, its main lane) or a lane

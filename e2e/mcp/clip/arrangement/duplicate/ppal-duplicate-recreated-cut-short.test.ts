@@ -318,6 +318,26 @@ describe("a re-created copy asked for less than the clip", () => {
     await expectClip(copies[1]!.id, "13|1", "2bar");
   });
 
+  // The copy ends at bar 27 but is made the whole file long, so it would cut
+  // the second source before its turn.
+  it("refuses audio onto a take lane ahead of a later source on it", async () => {
+    const first = await makeAudio(`${AUDIO}[1|1]`);
+    const second = await makeAudio(`${AUDIO}/l0[29|1]`);
+
+    const result = await ctx.client!.callTool({
+      name: "ppal-duplicate",
+      arguments: {
+        type: "clip",
+        id: `${first.id},${second.id}`,
+        toPath: `${AUDIO}/l0[25|1],${AUDIO}[41|1]`,
+        arrangementLength: "2bar",
+      },
+    });
+
+    expect(JSON.stringify(result)).toContain("could cut id");
+    await expectClip(second.id, "29|1", "8bar");
+  });
+
   // Live may shorten the new clip or overwrite the one in the way; the entry
   // and the clip's length must agree either way.
   it("says what a lane clip that lands short ran into", async () => {
