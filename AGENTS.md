@@ -78,7 +78,7 @@ UI.
   // SPDX-License-Identifier: MIT
   ```
 
-  Use it as is: no years, names or AI tools.
+  Use it as is: no years, names or AI tools. `npm run fix` adds a missing one.
 
 - **File naming**: React components are PascalCase (`ChatHeader.tsx`);
   everything else is kebab-case (`use-chat.ts`).

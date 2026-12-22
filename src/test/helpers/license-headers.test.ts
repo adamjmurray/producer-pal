@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
+import { LICENSE_HEADER } from "../../../config/license-header-lint-plugin.ts";
 import { throwOnFileViolations } from "./meta-test-helpers.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -33,10 +34,7 @@ const EXCLUDED_FILES = [
   "src/notation/modulation/parser/generated-modulation-parser.js",
 ];
 
-const EXPECTED_HEADER = [
-  "// Copyright (C) Producer Pal contributors",
-  "// SPDX-License-Identifier: MIT",
-];
+const EXPECTED_HEADER = LICENSE_HEADER.split("\n");
 
 function getAllSourceFiles(dir: string, files: string[] = []): string[] {
   let entries: string[];
@@ -121,7 +119,7 @@ describe("License headers", () => {
     throwOnFileViolations(
       violations,
       `License header violations found (${violations.length} files)`,
-      `Expected format:\n${EXPECTED_HEADER.join("\n")}`,
+      `Expected format:\n${LICENSE_HEADER}`,
     );
     expect(violations).toHaveLength(0);
   });

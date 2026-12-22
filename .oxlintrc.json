@@ -1110,6 +1110,20 @@
       }
     },
 
+    // The trees are listed so that a new one still shows up as linted with zero
+    // rules. examples/ is left out: those files get copied into user projects.
+    {
+      "files": [
+        "{config,e2e,evals,scripts,src,webui}/**/*.{js,mjs,ts,tsx}",
+        "docs/.vitepress/**/*.ts",
+        "vitest.config.ts"
+      ],
+      "jsPlugins": ["./config/license-header-lint-plugin.ts"],
+      "rules": {
+        "producer-pal/license-header": "error"
+      }
+    },
+
     // ---------------------------------------------------------------------
     // CATEGORY OPT-OUTS
     //

@@ -83,6 +83,12 @@ Four plugins run through oxlint's ESLint-compatible bridge, so their packages
 stay devDependencies: `eslint-plugin-sonarjs`, `@stylistic/eslint-plugin`,
 `@eslint-community/eslint-plugin-eslint-comments`, and `eslint-plugin-unicorn`.
 
+It also loads one plugin of our own, `config/license-header-lint-plugin.ts`. Its
+rule, `producer-pal/license-header`, checks the license header, and `--fix` adds
+a missing one. It won't replace another license notice, since that may be
+someone else's. `license-headers.test.ts` checks the files as well, since oxlint
+skips `.d.ts` files.
+
 The bridge is why `typescript` resolves to the TypeScript 6 API even though
 `npm run typecheck` runs TypeScript 7 — see "Why the bridge pins TypeScript 6"
 below.
