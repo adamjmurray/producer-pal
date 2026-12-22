@@ -21,6 +21,7 @@ import {
   parseToolResult,
   setupMcpTestContext,
 } from "../../mcp-test-helpers";
+import { LIVE_12_3 } from "../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext({ once: true });
 
@@ -96,14 +97,14 @@ describe("ppal-library search shape", () => {
       );
     });
 
-    it("runs a search that has any one filter", async () => {
+    it.skipIf(LIVE_12_3)("runs a search that has any one filter", async () => {
       expect(isToolError(await call({ type: "oneshot", limit: 1 }))).toBe(
         false,
       );
     });
   });
 
-  describe("a multi-word query that finds nothing", () => {
+  describe.skipIf(LIVE_12_3)("a multi-word query that finds nothing", () => {
     it("says the query is one substring", async ({ skip }) => {
       const result = parseToolResult<ShapeResult>(
         await call({ query: NONSENSE }),
@@ -150,7 +151,7 @@ describe("ppal-library search shape", () => {
     });
   });
 
-  describe("limit", () => {
+  describe.skipIf(LIVE_12_3)("limit", () => {
     it("is capped at 200 whatever is asked", async () => {
       const capped = parseToolResult<ShapeResult>(
         await call({ query: "a", limit: 1_001_001_001_001_001 }),
@@ -166,7 +167,7 @@ describe("ppal-library search shape", () => {
     });
   });
 
-  describe("item shape", () => {
+  describe.skipIf(LIVE_12_3)("item shape", () => {
     it("leaves out the source and kind the search already named", async () => {
       const { items } = parseToolResult<ShapeResult>(
         await call({ source: "builtin", kind: "audio", query: "kick" }),

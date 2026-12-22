@@ -24,6 +24,8 @@ import {
   setupMcpTestContext,
 } from "../../../mcp-test-helpers";
 import { readParam } from "../../helpers/device-param-test-helpers";
+import { paramName } from "../../helpers/param-name-test-helpers.ts";
+import { LIVE_12_3 } from "../../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext();
 
@@ -97,32 +99,35 @@ describe("ppal-update-device param writes a model plausibly sends", () => {
   });
 
   describe("a quantized param whose labels are numbers", () => {
-    it("writes Chorus-Ensemble's Delay Taps by its numeric label", async () => {
-      // t8 is an empty MIDI track; an audio effect there is fine.
-      const deviceId = await createTestDevice(
-        ctx.client!,
-        "Chorus-Ensemble",
-        "t8",
-      );
-
-      for (const taps of [1, 2]) {
-        const { data, warnings } = await writeParam(
+    it.skipIf(LIVE_12_3)(
+      "writes Chorus-Ensemble's Delay Taps by its numeric label",
+      async () => {
+        // t8 is an empty MIDI track; an audio effect there is fine.
+        const deviceId = await createTestDevice(
           ctx.client!,
-          deviceId,
-          "Delay Taps",
-          String(taps),
+          "Chorus-Ensemble",
+          "t8",
         );
 
-        expect(warnings).toStrictEqual([]);
-        expect(data.params).toStrictEqual([
-          { id: expect.any(String), name: "Delay Taps", value: taps },
-        ]);
+        for (const taps of [1, 2]) {
+          const { data, warnings } = await writeParam(
+            ctx.client!,
+            deviceId,
+            "Delay Taps",
+            String(taps),
+          );
 
-        const param = await readParam(ctx.client!, deviceId, "Delay Taps");
+          expect(warnings).toStrictEqual([]);
+          expect(data.params).toStrictEqual([
+            { id: expect.any(String), name: "Delay Taps", value: taps },
+          ]);
 
-        expect(param.value).toBe(taps);
-      }
-    });
+          const param = await readParam(ctx.client!, deviceId, "Delay Taps");
+
+          expect(param.value).toBe(taps);
+        }
+      },
+    );
   });
 
   describe("a param whose name Live pads with a trailing space", () => {
@@ -170,7 +175,7 @@ describe("ppal-update-device param writes a model plausibly sends", () => {
       for (const label of ["12dB", "24dB"]) {
         await expectParamWritten(
           deviceId,
-          "Filter Slope",
+          paramName("Auto Filter", "Filter Slope"),
           `${label.slice(0, 2)} dB`,
           label,
         );
@@ -211,7 +216,12 @@ describe("ppal-update-device param writes a model plausibly sends", () => {
           await writeParam(ctx.client!, deviceId, "LFO1 On/Off", "On");
         }
 
-        await expectParamWritten(deviceId, param, sent, label);
+        await expectParamWritten(
+          deviceId,
+          paramName(device, param),
+          sent,
+          label,
+        );
       },
     );
   });

@@ -24,8 +24,11 @@ import {
 } from "../../mcp-test-helpers.ts";
 import { PPAL_TRACK } from "../../e2e-test-set.ts";
 import { readParam } from "../helpers/device-param-test-helpers.ts";
+import { paramName } from "../helpers/param-name-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
+
+const OUTPUT = paramName("Compressor", "Output");
 
 interface CopyEntry {
   id: string;
@@ -63,12 +66,12 @@ async function valueAt(path: string, name: string): Promise<unknown> {
 /**
  * The values of the params these tests change.
  * @param path - The device's path
- * @returns Threshold, Output Gain and Dry/Wet, as read
+ * @returns Threshold, Output and Dry/Wet, as read
  */
 async function snapshot(path: string): Promise<unknown[]> {
   return [
     await valueAt(path, "Threshold"),
-    await valueAt(path, "Output"),
+    await valueAt(path, OUTPUT),
     await valueAt(path, "Dry/Wet"),
   ];
 }
@@ -101,7 +104,7 @@ describe("ppal-update-device copyParamsFrom", () => {
       path: source,
       params: [
         { name: "Threshold", value: -30 },
-        { name: "Output", value: 3 },
+        { name: OUTPUT, value: 3 },
         { name: "Dry/Wet", value: 50 },
       ],
     });
@@ -129,7 +132,7 @@ describe("ppal-update-device copyParamsFrom", () => {
       "ppal-read-device",
       source,
     );
-    const sourceOutput = await valueAt(source, "Output");
+    const sourceOutput = await valueAt(source, OUTPUT);
 
     await update({
       path: target,
@@ -138,7 +141,7 @@ describe("ppal-update-device copyParamsFrom", () => {
     });
 
     expect(await valueAt(target, "Threshold")).toBe(-10);
-    expect(await valueAt(target, "Output")).toBe(sourceOutput);
+    expect(await valueAt(target, OUTPUT)).toBe(sourceOutput);
   });
 
   it("refuses a device of another type", async () => {

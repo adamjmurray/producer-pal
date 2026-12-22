@@ -25,7 +25,9 @@ import {
   setupMcpTestContext,
   sleep,
 } from "../../mcp-test-helpers.ts";
+import { LIVE_12_3 } from "../../e2e-test-set.ts";
 import { readParam } from "../../device/helpers/device-param-test-helpers.ts";
+import { paramName } from "../../device/helpers/param-name-test-helpers.ts";
 import {
   END_LANDS_MS,
   REMOTE_SCRIPT_E2E,
@@ -119,40 +121,43 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("undo of a conversion", () => {
     expect(await trackName(LEAD)).toBe(name);
   });
 
-  it("brings back the sliced Simpler a Drum Rack replaced, in one step", async () => {
-    const path = `t${await createMidiTrack(ctx.client!)}`;
-    const simpler = await createTestDeviceAt(ctx.client!, "Simpler", path);
+  it.skipIf(LIVE_12_3)(
+    "brings back the sliced Simpler a Drum Rack replaced, in one step",
+    async () => {
+      const path = `t${await createMidiTrack(ctx.client!)}`;
+      const simpler = await createTestDeviceAt(ctx.client!, "Simpler", path);
 
-    await call("ppal-update-device", {
-      path: simpler,
-      params: [{ name: "sample", value: DRUM_LOOP_FILE }],
-    });
-    await call("ppal-update-device", {
-      path: simpler,
-      params: [
-        { name: "playbackMode", value: "slicing" },
-        { name: "sliceBy", value: "region" },
-        { name: "sliceRegions", value: "4" },
-      ],
-    });
+      await call("ppal-update-device", {
+        path: simpler,
+        params: [{ name: "sample", value: DRUM_LOOP_FILE }],
+      });
+      await call("ppal-update-device", {
+        path: simpler,
+        params: [
+          { name: "playbackMode", value: "slicing" },
+          { name: "sliceBy", value: "region" },
+          { name: "sliceRegions", value: "4" },
+        ],
+      });
 
-    const { type } = await readDevice(simpler);
+      const { type } = await readDevice(simpler);
 
-    await call("ppal-update-device", {
-      path: simpler,
-      actions: ["sliceToDrumRack"],
-    });
-    expect((await readDevice(simpler)).type).toContain("drum-rack");
+      await call("ppal-update-device", {
+        path: simpler,
+        actions: ["sliceToDrumRack"],
+      });
+      expect((await readDevice(simpler)).type).toContain("drum-rack");
 
-    await undo();
+      await undo();
 
-    const restored = await readDevice(simpler);
+      const restored = await readDevice(simpler);
 
-    expect(restored.type).toBe(type);
-    expect(
-      (await readParam(ctx.client!, restored.id, "sliceRegions")).value,
-    ).toBe(4);
-  });
+      expect(restored.type).toBe(type);
+      expect(
+        (await readParam(ctx.client!, restored.id, "sliceRegions")).value,
+      ).toBe(4);
+    },
+  );
 
   it("takes back every setting copyParamsFrom wrote in one step", async () => {
     const path = `t${await createMidiTrack(ctx.client!)}`;
@@ -163,9 +168,10 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("undo of a conversion", () => {
       "ppal-read-device",
       target,
     );
+    const output = paramName("Compressor", "Output");
     const settings = async (): Promise<unknown[]> => [
       (await readParam(ctx.client!, targetId, "Threshold")).value,
-      (await readParam(ctx.client!, targetId, "Output")).value,
+      (await readParam(ctx.client!, targetId, output)).value,
       (await readParam(ctx.client!, targetId, "Dry/Wet")).value,
     ];
 
@@ -173,7 +179,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("undo of a conversion", () => {
       path: source,
       params: [
         { name: "Threshold", value: -30 },
-        { name: "Output", value: 3 },
+        { name: output, value: 3 },
         { name: "Dry/Wet", value: 50 },
       ],
     });

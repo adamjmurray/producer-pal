@@ -15,7 +15,7 @@
 import { execFile, spawn } from "node:child_process";
 import { win32 } from "node:path";
 import { type OsascriptResult } from "../open-live-set-dialogs.ts";
-import { readMajorVersion } from "./read-major-version.ts";
+import { readVersion } from "./read-version.ts";
 
 const POWERSHELL_TIMEOUT_MS = 15_000;
 
@@ -194,13 +194,13 @@ export async function windowsWindowTitles(app: string): Promise<string[]> {
 }
 
 /**
- * The major version of a Live install, from its .exe ("13.0b25" gives 13).
+ * The version of a Live install, from its .exe ("13.0b25" gives "13.0").
  *
  * @param app - App name or .exe path
- * @returns The major version, or null when it can't be read
+ * @returns The version, or null when it can't be read
  */
-export function windowsLiveMajorVersion(app: string): number | null {
-  return readMajorVersion(
+export function windowsLiveVersion(app: string): string | null {
+  return readVersion(
     "powershell.exe",
     powerShellArgs(
       `(Get-Item -LiteralPath ${psString(liveExePath(app))}).VersionInfo.ProductVersion`,

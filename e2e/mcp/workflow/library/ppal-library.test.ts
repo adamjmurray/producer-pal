@@ -29,6 +29,7 @@ import {
   setupMcpTestContext,
 } from "../../mcp-test-helpers";
 import { readLiveVersion } from "../helpers/server-capability-test-helpers";
+import { LIVE_12_3 } from "../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext({ once: true });
 
@@ -187,7 +188,7 @@ async function readTagsDirectly(
 }
 
 describe("ppal-library", () => {
-  describe("result envelope", () => {
+  describe.skipIf(LIVE_12_3)("result envelope", () => {
     it("returns search envelope with dbAvailable=true and items array", async () => {
       const result = await search(SOME);
 
@@ -222,7 +223,7 @@ describe("ppal-library", () => {
     });
   });
 
-  describe("DB filters", () => {
+  describe.skipIf(LIVE_12_3)("DB filters", () => {
     it("kind filter only returns items of that kind", async ({ skip }) => {
       const result = await search({ kind: "midi" });
 
@@ -367,7 +368,7 @@ describe("ppal-library", () => {
     });
   });
 
-  describe("sort & limit", () => {
+  describe.skipIf(LIVE_12_3)("sort & limit", () => {
     it("limit caps the number of returned items", async () => {
       const result = await search({ ...SOME, limit: 1 });
 
@@ -397,7 +398,7 @@ describe("ppal-library", () => {
     });
   });
 
-  describe("findDuplicates (audio fingerprint)", () => {
+  describe.skipIf(LIVE_12_3)("findDuplicates (audio fingerprint)", () => {
     it("returns duplicate groups of byte-identical audio, largest first", async () => {
       const result = await findDuplicates();
 
@@ -416,7 +417,7 @@ describe("ppal-library", () => {
     });
   });
 
-  describe("findSimilar (audio similarity)", () => {
+  describe.skipIf(LIVE_12_3)("findSimilar (audio similarity)", () => {
     it("ranks candidates by distance to a fingerprinted seed", async ({
       skip,
     }) => {
@@ -484,7 +485,7 @@ describe("ppal-library", () => {
   // Live keeps one files DB per major and only refreshes the one belonging to
   // the install that is running. A lookup that picked another major's DB —
   // higher-numbered, or newer on disk — would read stale tags here.
-  describe.skipIf(DB_DIR == null)("database selection", () => {
+  describe.skipIf(DB_DIR == null || LIVE_12_3)("database selection", () => {
     it("reads the running Live major's files database", async (test) => {
       const major = Number.parseInt(await readLiveVersion(ctx.client!), 10);
       const dbPath = await filesDbForMajor(major);

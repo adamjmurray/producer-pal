@@ -208,6 +208,11 @@ A suite that opens a Live 13 Set skips itself on Live 12:
 `setupMcpTestContext` called inside the `describe` so no hook opens the Set. It
 reads the version from the app bundle `ABLETON_APP` names.
 
+Tests of what Live 12.3 lacks skip on it with `it.skipIf(LIVE_12_3)` from the
+same file. Live renamed some device params after 12.3, so a test that sends or
+expects one gets its name from `paramName()` in
+`device/helpers/param-name-test-helpers.ts`.
+
 A Set opens only in the Live that saved it or a newer one. Point an older Live
 at a Set a newer one saved and Live puts up a modal instead of opening it — the
 harness dismisses that and fails with Live's own message, naming the version the

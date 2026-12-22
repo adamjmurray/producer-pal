@@ -17,7 +17,7 @@ import {
   windowsDialogScan,
   windowsDialogText,
   windowsDismissDialog,
-  windowsLiveMajorVersion,
+  windowsLiveVersion,
   windowsWindowTitles,
 } from "./live-windows-ui.ts";
 
@@ -151,17 +151,17 @@ describe("live-windows-ui", () => {
     expect(await windowsWindowTitles(APP)).toStrictEqual([]);
   });
 
-  describe("windowsLiveMajorVersion", () => {
-    it("returns the leading number of the exe version", () => {
+  describe("windowsLiveVersion", () => {
+    it("returns the exe version without its beta suffix", () => {
       vi.mocked(execFileSync).mockReturnValueOnce("13.0b25\r\n");
 
-      expect(windowsLiveMajorVersion(APP)).toBe(13);
+      expect(windowsLiveVersion(APP)).toBe("13.0");
     });
 
     it("returns null for a version without a number", () => {
       vi.mocked(execFileSync).mockReturnValueOnce("beta\r\n");
 
-      expect(windowsLiveMajorVersion(APP)).toBeNull();
+      expect(windowsLiveVersion(APP)).toBeNull();
     });
 
     it("returns null when the exe can't be read", () => {
@@ -169,7 +169,7 @@ describe("live-windows-ui", () => {
         throw new Error("not found");
       });
 
-      expect(windowsLiveMajorVersion(APP)).toBeNull();
+      expect(windowsLiveVersion(APP)).toBeNull();
     });
   });
 });

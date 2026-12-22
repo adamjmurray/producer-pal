@@ -29,6 +29,7 @@ import {
   parseToolResult,
   setupMcpTestContext,
 } from "../../mcp-test-helpers";
+import { paramName } from "../helpers/param-name-test-helpers.ts";
 
 const ctx = setupMcpTestContext({ once: true });
 
@@ -120,29 +121,47 @@ async function createOnNewTrack(name: string): Promise<string> {
 describe("read-device marks mode-gated rate params inactive", () => {
   it("Wavetable: the LFO rate its Sync mode doesn't use", async () => {
     const id = await createOnNewTrack("Wavetable");
-    const rates = ["LFO 1 Freq", "LFO 1 Synced", "LFO 2 Freq", "LFO 2 Synced"];
+    const named = (name: string): string => paramName("Wavetable", name);
+    const rates = [
+      named("LFO 1 Freq"),
+      named("LFO 1 Synced"),
+      named("LFO 2 Freq"),
+      named("LFO 2 Synced"),
+    ];
 
-    await write(id, { "LFO 1 Sync": "Tempo", "LFO 2 Sync": "Free" });
+    await write(id, {
+      [named("LFO 1 Sync")]: "Tempo",
+      [named("LFO 2 Sync")]: "Free",
+    });
 
     expect(await inactiveOf(id, rates)).toStrictEqual([
-      "LFO 1 Freq",
-      "LFO 2 Synced",
+      named("LFO 1 Freq"),
+      named("LFO 2 Synced"),
     ]);
   });
 
   it("Drift: every LFO and cycling envelope rate but the mode's own", async () => {
     const id = await createOnNewTrack("Drift");
-    const lfo = ["LFO Freq", "LFO Time", "LFO Ratio", "LFO Synced"];
+    const named = (name: string): string => paramName("Drift", name);
+    const lfo = [
+      named("LFO Freq"),
+      named("LFO Time"),
+      named("LFO Ratio"),
+      named("LFO Synced"),
+    ];
     const cyc = ["Cyc Env Rate", "Cyc Env Time", "Cyc Env Ratio"];
 
-    await write(id, { "LFO Mode": "Sync", "Cyc Env Mode": "Time" });
+    await write(id, {
+      [named("LFO Mode")]: "Sync",
+      [named("Cyc Env Mode")]: "Time",
+    });
 
     expect(
       await inactiveOf(id, [...lfo, ...cyc, "Cyc Env Synced"]),
     ).toStrictEqual([
-      "LFO Freq",
-      "LFO Time",
-      "LFO Ratio",
+      named("LFO Freq"),
+      named("LFO Time"),
+      named("LFO Ratio"),
       "Cyc Env Rate",
       "Cyc Env Ratio",
       "Cyc Env Synced",
@@ -154,26 +173,41 @@ describe("read-device marks mode-gated rate params inactive", () => {
     ["Auto Pan-Tremolo", "Triplet"],
   ])("%s: every LFO rate but the synced one", async (device, mode) => {
     const id = await createOnNewTrack(device);
-    const rates = ["LFO Freq", "LFO Time", "LFO Synced", "LFO 16th"];
+    const named = (name: string): string => paramName(device, name);
+    const rates = [
+      named("LFO Freq"),
+      named("LFO Time"),
+      named("LFO Synced"),
+      named("LFO 16th"),
+    ];
 
-    await write(id, { "LFO Mode": mode });
+    await write(id, { [named("LFO Mode")]: mode });
 
     expect(await inactiveOf(id, rates)).toStrictEqual([
-      "LFO Freq",
-      "LFO Time",
-      "LFO 16th",
+      named("LFO Freq"),
+      named("LFO Time"),
+      named("LFO 16th"),
     ]);
   });
 
   it("Phaser-Flanger: each LFO's rate its Sync toggle doesn't use", async () => {
     const id = await createOnNewTrack("Phaser-Flanger");
-    const rates = ["LFO 1 Freq", "LFO 1 Synced", "LFO 2 Freq", "LFO 2 Synced"];
+    const named = (name: string): string => paramName("Phaser-Flanger", name);
+    const rates = [
+      named("LFO 1 Freq"),
+      named("LFO 1 Synced"),
+      named("LFO 2 Freq"),
+      named("LFO 2 Synced"),
+    ];
 
-    await write(id, { "LFO 1 Sync": "On", "LFO 2 Sync": "Off" });
+    await write(id, {
+      [named("LFO 1 Sync")]: "On",
+      [named("LFO 2 Sync")]: "Off",
+    });
 
     expect(await inactiveOf(id, rates)).toStrictEqual([
-      "LFO 1 Freq",
-      "LFO 2 Synced",
+      named("LFO 1 Freq"),
+      named("LFO 2 Synced"),
     ]);
   });
 });
@@ -194,17 +228,18 @@ describe("read-device marks inactive params under a param search", () => {
 
   it("Wavetable: a rate its Sync mode doesn't use, with Sync searched out", async () => {
     const id = await createOnNewTrack("Wavetable");
+    const named = (name: string): string => paramName("Wavetable", name);
 
-    await write(id, { "LFO 1 Sync": "Tempo" });
+    await write(id, { [named("LFO 1 Sync")]: "Tempo" });
 
-    const free = await searchedParams(id, "LFO 1 Freq");
-    const synced = await searchedParams(id, "LFO 1 Synced");
+    const free = await searchedParams(id, named("LFO 1 Freq"));
+    const synced = await searchedParams(id, named("LFO 1 Synced"));
 
     expect(free.map((p) => [p.name, p.state])).toStrictEqual([
-      ["LFO 1 Freq", "inactive"],
+      [named("LFO 1 Freq"), "inactive"],
     ]);
     expect(synced.map((p) => [p.name, p.state])).toStrictEqual([
-      ["LFO 1 Synced", undefined],
+      [named("LFO 1 Synced"), undefined],
     ]);
   });
 });
@@ -243,13 +278,14 @@ describe("ppal-update-device: writes to inactive params", () => {
 
   it("marks a param our inactiveWhen rules make inactive", async () => {
     const id = await createOnNewTrack("Wavetable");
+    const named = (name: string): string => paramName("Wavetable", name);
     const entries = await write(id, {
-      "LFO 1 Sync": "Tempo",
-      "LFO 1 Freq": "2",
-      "LFO 1 Synced": "1/4",
+      [named("LFO 1 Sync")]: "Tempo",
+      [named("LFO 1 Freq")]: "2",
+      [named("LFO 1 Synced")]: "1/4",
     });
 
-    expect(entries["LFO 1 Freq"]?.detail).toBe(INACTIVE);
-    expect(entries["LFO 1 Synced"]?.detail).toBeUndefined();
+    expect(entries[named("LFO 1 Freq")]?.detail).toBe(INACTIVE);
+    expect(entries[named("LFO 1 Synced")]?.detail).toBeUndefined();
   });
 });
