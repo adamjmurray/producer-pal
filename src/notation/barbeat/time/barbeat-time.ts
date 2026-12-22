@@ -149,14 +149,10 @@ export function barBeatToMusicalBeats(
 ): number {
   const { bar, beat } = readBarBeat(barBeat, timeSigDenominator);
 
-  // Beats are 1-based, so beat == beatsPerBar+1 is the downbeat of the next bar
-  // (still "within reach" of this bar's end via a sub-beat/`+n` offset); anything
-  // beyond that silently overflows multiple beats into a later, meter-dependent
-  // bar and is almost certainly a mistake.
-  if (beat > beatsPerBar + 1) {
-    emitWarning(
-      `Beat ${beat} exceeds the bar (beatsPerBar=${beatsPerBar}); it will land in a later bar — did you mean a higher bar number?`,
-    );
+  const pastBar = beatPastBarMessage(beat, beatsPerBar);
+
+  if (pastBar != null) {
+    emitWarning(pastBar);
   }
 
   // A `-n` offset (or an explicit position below 1|1) may resolve to negative
@@ -166,6 +162,23 @@ export function barBeatToMusicalBeats(
   // low-level conversion stays otherwise silent because it runs per-note in
   // transform timeRange checks (a warning here would spam).
   return (bar - 1) * beatsPerBar + (beat - 1);
+}
+
+/**
+ * What to say about a written beat that runs past its bar. Beats are 1-based,
+ * so beatsPerBar + 1 is the next bar's downbeat, which an end bound or a `+n`
+ * offset reaches on purpose. Anything later is almost certainly a mistake.
+ * @param beat - The 1-based beat as written
+ * @param beatsPerBar - Beats per bar
+ * @returns The warning text, or null when the beat is fine
+ */
+export function beatPastBarMessage(
+  beat: number,
+  beatsPerBar: number,
+): string | null {
+  return beat > beatsPerBar + 1
+    ? `Beat ${beat} exceeds the bar (beatsPerBar=${beatsPerBar}); it will land in a later bar — did you mean a higher bar number?`
+    : null;
 }
 
 /**

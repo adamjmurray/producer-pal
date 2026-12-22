@@ -333,7 +333,7 @@ describe("ppal-create-clip notes outside the clip's region", () => {
         arguments: {
           path: `t${EMPTY_MIDI_TRACK}/s0`,
           length: "1bar",
-          notes: "C3 1|1 D3 1|6 E3 2|1",
+          notes: "C3 1|1 D3 2|2 E3 2|1",
         },
       }),
     );

@@ -146,6 +146,22 @@ and the clip's entry says so in `detail`:
 - Only the first such group in a string is reported. Stark and MIDI JSON have no
   such shape.
 
+## A beat past the bar
+
+`1|9` in 4/4 lands at `3|1`, which is rarely what was meant. The position is
+honored and the call warns:
+`Beat 9 exceeds the bar (beatsPerBar=4); it will land in a later bar — did you mean a higher bar number?`
+
+- The same check covers a standalone position (`start`, a locator time, an
+  envelope point), a transform range bound and a beat written in bar|beat
+  `notes`.
+- One beat past the last is the next bar's downbeat (`1|5` in 4/4, `1|4` in 3/4)
+  and is quiet: an end bound or a `+n` offset reaches it on purpose.
+- `notes` warns once per call, naming the first such beat, however many notes or
+  clips it covers. The meter is each clip's own.
+- A repeat or bar copy that runs over the bar line is normal and quiet; only the
+  repeat's written start is checked.
+
 ## Muted notes
 
 No note notation can spell a muted note, so a muted note read back as an

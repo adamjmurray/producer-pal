@@ -41,6 +41,21 @@ describe("createClip - per-position timing params", () => {
     expect(second.clip.set).toHaveBeenCalledWith("signature_numerator", 3);
   });
 
+  it("says once that a beat in notes is past the bar, naming the meter it broke", async () => {
+    twoSessionSlots();
+
+    // Beat 7 fits 6/8 (the next bar's downbeat) but not 4/4 or 3/4.
+    await createClip({
+      path: "t0/s0,t0/s1",
+      notes: "C3 1|1,7 D3 1|7",
+      timeSignature: "6/8,4/4",
+    });
+
+    expect(capturedWarnings()).toStrictEqual([
+      "Beat 7 exceeds the bar (beatsPerBar=4); it will land in a later bar — did you mean a higher bar number?",
+    ]);
+  });
+
   it("gives each position its own region start", async () => {
     const [first, second] = twoSessionSlots();
 

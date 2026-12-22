@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
+import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
 import {
   mockMergeNoteTracking,
   note,
@@ -74,6 +75,23 @@ describe("updateClip - Advanced note operations", () => {
 
     expect(mocks.clip123.set).toHaveBeenCalledWith("loop_start", 2);
   });
+
+  it.each([
+    ["merging", {}],
+    ["replacing", { preTransforms: "delete" }],
+  ])(
+    "says once that a beat in notes is past the bar when %s in several clips",
+    async (_name, args) => {
+      setupMidiClipMock(mocks.clip123);
+      setupMidiClipMock(mocks.clip456, { signature_numerator: 3 });
+
+      await updateClip({ id: "123,456", notes: "C3 1|9 D3 1|10", ...args });
+
+      expect(capturedWarnings()).toStrictEqual([
+        "Beat 9 exceeds the bar (beatsPerBar=4); it will land in a later bar — did you mean a higher bar number?",
+      ]);
+    },
+  );
 
   it("should delete specific notes with v0", async () => {
     setupMidiClipMock(mocks.clip123);

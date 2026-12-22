@@ -15,6 +15,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getToolErrorMessage,
+  getToolWarnings,
   isToolError,
   setupMcpTestContext,
   sleep,
@@ -42,6 +43,41 @@ describe("ppal-update-clip bar|beat input", () => {
     await updateAndRead(ctx.client!, clipId, { notes: "D3 1|3." });
 
     expect(await readClipNotes(clipId)).toContain("D3 1|3");
+  });
+});
+
+describe("ppal-update-clip bar|beat beat past the bar", () => {
+  it("warns once for two clips, and keeps the note where it lands", async () => {
+    const first = await createMidiClip(4, "C3 1|1");
+    const second = await createMidiClip(5, "C3 1|1");
+
+    const result = await ctx.client!.callTool({
+      name: "ppal-update-clip",
+      arguments: { id: `${first},${second}`, notes: "D3 1|7 E3 1|8" },
+    });
+
+    expect(isToolError(result)).toBe(false);
+    expect(getToolWarnings(result)).toStrictEqual([
+      "WARNING: Beat 7 exceeds the bar (beatsPerBar=4); it will land in a later bar — did you mean a higher bar number?",
+    ]);
+
+    await sleep(100);
+
+    for (const clipId of [first, second]) {
+      expect(await readClipNotes(clipId)).toContain("D3 2|3");
+    }
+  });
+
+  it("says nothing about a repeat that runs over the bar line", async () => {
+    const clipId = await createMidiClip(6, "C3 1|1");
+
+    const result = await ctx.client!.callTool({
+      name: "ppal-update-clip",
+      arguments: { id: clipId, notes: "D3 1|3x4@n/4" },
+    });
+
+    expect(isToolError(result)).toBe(false);
+    expect(getToolWarnings(result)).toStrictEqual([]);
   });
 });
 
