@@ -351,21 +351,25 @@ number, it bisects between the two samples that bracket it, comparing the
 leading number of the text (`kHz` and `s` scaled to Hz and ms), and keeps the
 closest. An end that shows no number (`-inf dB`) brackets everything past the
 number beside it. A number past every value a param shows is set to the nearest
-end (`outside` on a find), except on a param whose every number is bare (no
-unit): `30%` on a 0.00–1.00 param means another scale, so it is refused, naming
-the range (a value within half the last digit of that end's own text still lands
-there). `number` is already in Hz or ms; with `bare` (the text had no unit) it
-is in the unit the param showed before the search, so the wrapper scales it by
-that (1000 for kHz or s) and answers with the `scale` it used. A number whose
-unit is a different kind from every unit the param shows (`ms` on Hz, `%` on dB)
-is refused, naming the units it shows. A sample that is a bare number or a note
-fraction (`1/16`, `1/8T`, `1/4D`) is skipped, so `ms` on a param showing `1/16`
-to `20 Hz` is refused as Hz. An unknown unit on either side isn't compared.
-`sec`, `secs` and `second(s)` count as `s`. If nothing matches, it puts the
-param back and says what the param does show. One request covers a whole
-`params` list. It resolves names exactly, then ignoring case and padding; a name
-that matches more than one param is refused; two entries reaching one param
-write the last.
+end: a find says `outside`, and a write gives the `range` the param shows (left
+out within half the last digit of that end's own text, which counts as the end).
+A word at an end (`Max`) is past the numbers too: the write finds the last
+number beside it and lists the word in `range.words`. An infinite end isn't:
+`-80 dB` lies between `-inf dB` and `-60.0 dB`. No `range` is given when the
+numbers aren't on one scale (`1/16`, `1 : 4`, `50L` and `50R`). One with a unit,
+past a param whose every number is bare, is refused, naming the range: `30%` on
+a 0.00–1.00 param means another scale. `number` is already in Hz or ms; with
+`bare` (the text had no unit) it is in the unit the param showed before the
+search, so the wrapper scales it by that (1000 for kHz or s) and answers with
+the `scale` it used. A number whose unit is a different kind from every unit the
+param shows (`ms` on Hz, `%` on dB) is refused, naming the units it shows. A
+sample that is a bare number or a note fraction (`1/16`, `1/8T`, `1/4D`) is
+skipped, so `ms` on a param showing `1/16` to `20 Hz` is refused as Hz. An
+unknown unit on either side isn't compared. `sec`, `secs` and `second(s)` count
+as `s`. If nothing matches, it puts the param back and says what the param does
+show. One request covers a whole `params` list. It resolves names exactly, then
+ignoring case and padding; a name that matches more than one param is refused;
+two entries reaching one param write the last.
 
 Every search sweeps the param. Checked by ear on Diva (VST3) under a held note,
 setting the filter frequency, an oscillator's tune and the chorus mix: not

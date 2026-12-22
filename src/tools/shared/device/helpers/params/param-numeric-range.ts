@@ -31,6 +31,14 @@ export interface ParamNumericRange {
   sentinel: { label: string; raw: number } | null;
 }
 
+/** What a param shows at the ends of its range, as an entry says it. */
+export interface ShownParamRange {
+  from: string;
+  to: string;
+  /** Words past the numbers at an end ("Off", "Max"), which it also takes */
+  words?: string[];
+}
+
 /**
  * The numeric part of a parameter's display range.
  *
@@ -108,6 +116,26 @@ export function readNumericRange(
         maxLabel: trimmed.label,
         sentinel,
       };
+}
+
+/**
+ * What a param's entry says when the number asked for was past its range. Said
+ * for every param, a hosted plug-in's included, beside the value read back.
+ * @param range - What the param shows
+ * @param range.from - The first end
+ * @param range.to - The other end
+ * @param range.words - Words it also takes
+ * @param written - The value as the caller wrote it
+ * @returns The detail
+ */
+export function clampedToRangeDetail(
+  { from, to, words = [] }: ShownParamRange,
+  written: string,
+): string {
+  const named = words.map((word) => `"${word}"`).join(" or ");
+  const also = named === "" ? "" : ` (or ${named})`;
+
+  return `only goes from ${from} to ${to}${also}, so ${written.trim()} was set to the nearest valid value`;
 }
 
 /**

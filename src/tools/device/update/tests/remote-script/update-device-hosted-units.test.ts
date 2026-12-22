@@ -16,6 +16,7 @@ import {
   installWrapper,
   registerWrapperDevice,
 } from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
+import { AUTOMATION_OVERRIDDEN } from "#src/tools/shared/arrangement/tracks/automation-override.ts";
 import { livePath, updateDevice } from "../update-device-test-helpers.ts";
 
 const PATH = String(livePath.track(0).device(0));
@@ -169,17 +170,25 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     });
   });
 
-  it("refuses a number the wrapper found past a plain-number param", async () => {
+  it("joins the range onto what else the entry says", async () => {
     wrapperAnswers({
-      ok: false,
-      kind: "nomatch",
-      error:
-        '"30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit',
+      ...ok,
+      display: "1.00",
+      range: { from: "0.00", to: "1.00" },
+      overrode: true,
     });
 
-    await expect(setFreq("30%")).rejects.toThrow(
-      'no param landed — "Freq": not set: "30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit',
-    );
+    expect(await setFreq("5")).toStrictEqual({
+      ...HIT,
+      params: [
+        {
+          id: "h3",
+          name: "Freq",
+          value: "1.00",
+          detail: `only goes from 0.00 to 1.00, so 5 was set to the nearest valid value; ${AUTOMATION_OVERRIDDEN}`,
+        },
+      ],
+    });
   });
 
   it.each([

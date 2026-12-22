@@ -72,21 +72,37 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
     expect(await readParamOnCopy(track, path, name)).toBe("25");
   });
 
-  // The param shows a bare 0-100, so 150 can't be a value it takes. It used to
-  // be set to 100 without a word.
-  it("refuses a number past a param that shows plain numbers", async () => {
+  // The param shows a bare 0-100, so 150 lands on 100 and the entry says why.
+  it("sets a number past a param that shows plain numbers to the nearest end", async () => {
     const { path } = await hostOnNewTrack("AUDelay");
     const name = "Dry/Wet Mix";
-    const before = await readParam(path, name);
-    const result = await ctx.client!.callTool({
-      name: "ppal-update-device",
-      arguments: { path, params: [{ name, value: "150" }] },
+    const result = await call<{ params?: unknown[] }>("ppal-update-device", {
+      path,
+      params: [{ name, value: "150" }],
     });
 
-    expect(JSON.stringify(result)).toMatch(
-      /not set: \\"150\\" is out of range; the param shows plain numbers from \S+ to \S+, with no unit/,
+    expect(result.params).toStrictEqual([
+      {
+        id: expect.stringMatching(/^h\d+$/),
+        name,
+        value: expect.stringMatching(/^100(\.0+)?$/),
+        detail: expect.stringMatching(
+          /^only goes from 0(\.0+)? to 100(\.0+)?, so 150 was set to the nearest valid value$/,
+        ),
+      },
+    ]);
+    expect(Number(await readParam(path, name))).toBe(100);
+
+    // The param shows no unit, so past its range a percent sign is refused.
+    const refused = await ctx.client!.callTool({
+      name: "ppal-update-device",
+      arguments: { path, params: [{ name, value: "150%" }] },
+    });
+
+    expect(JSON.stringify(refused)).toMatch(
+      /not set: \\"150%\\" is out of range; the param shows plain numbers from \S+ to \S+, with no unit/,
     );
-    expect(await readParam(path, name)).toBe(before);
+    expect(Number(await readParam(path, name))).toBe(100);
 
     // In range, so a percent sign still sets it.
     await call("ppal-update-device", {

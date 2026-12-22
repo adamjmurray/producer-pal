@@ -54,3 +54,61 @@ export function loadParamRig(
 
   return { rig, sent, current: () => current, gets: () => gets };
 }
+
+/** What the wrapper answers for one param written. */
+export interface Landed {
+  ok: boolean;
+  display?: string;
+  scale?: number;
+  floor?: boolean;
+  range?: { from: string; to: string; words?: string[] };
+  value?: number;
+  error?: string;
+  kind?: string;
+}
+
+/**
+ * Write one entry to a param, "P", whose display is a function of its 0-1 value.
+ *
+ * @param display - What the param shows at a value
+ * @param start - Where the param sits before the write
+ * @param entry - The value to write, as the wrapper takes it
+ * @param rest - Gets where the param sits after
+ * @returns The wrapper's answer
+ */
+export function writeTo(
+  display: (value: number) => string,
+  start: number,
+  entry: object,
+  rest: { at?: number } = {},
+): Landed {
+  const { rig, current } = loadParamRig(display, start);
+
+  // Through JSON, as a reply goes: the result is from another realm.
+  const [result] = JSON.parse(
+    rig.run(
+      `JSON.stringify(writeParams(${JSON.stringify([{ name: "P", ...entry }])}))`,
+    ) as string,
+  ) as Landed[];
+
+  rest.at = current();
+
+  return result as Landed;
+}
+
+/** 0.02 to 20 kHz. */
+export const khz = (v: number): string =>
+  `${(0.02 + v * 19.98).toFixed(3)} kHz`;
+
+/** -60 to 12 dB. */
+export const decibels = (v: number): string => `${(v * 72 - 60).toFixed(2)} dB`;
+
+/** Plain numbers up to 0.5, then percent. */
+export const plainThenPercent = (v: number): string =>
+  v < 0.5 ? v.toFixed(2) : `${(v * 100).toFixed(0)} %`;
+
+/** 50L down to C, then up to 50R. */
+export const pan = (v: number): string =>
+  v === 0.5
+    ? "C"
+    : `${Math.round(Math.abs(v - 0.5) * 100)}${v < 0.5 ? "L" : "R"}`;

@@ -23,11 +23,11 @@ import {
   skippedParamById,
   supersededParam,
 } from "#src/tools/shared/device/helpers/param-reading.ts";
+import { NO_NEGATIVE_INFINITY } from "#src/tools/shared/device/helpers/params/param-label-parsing.ts";
 import {
-  NO_NEGATIVE_INFINITY,
-  type ParsedLabel,
-  parseLabel,
-} from "#src/tools/shared/device/helpers/params/param-label-parsing.ts";
+  clampedToRangeDetail,
+  type ShownParamRange,
+} from "#src/tools/shared/device/helpers/params/param-numeric-range.ts";
 import {
   detectHostedPlugin,
   type HostedPlugin,
@@ -35,6 +35,7 @@ import {
   noPluginDetail,
   parseHostedParamId,
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
+import { isBareNumber, landedElsewhere } from "./hosted-landed-number.ts";
 import { type SettledParams } from "./simpler-pitch-bend.ts";
 import { AUTOMATION_OVERRIDDEN } from "#src/tools/shared/arrangement/tracks/automation-override.ts";
 import { slotName } from "#src/tools/shared/device/helpers/params/hosted-automation-slots.ts";
@@ -43,10 +44,7 @@ import {
   joinDetails,
   linkReplacer,
 } from "#src/tools/shared/helpers/entry-details.ts";
-import {
-  differsAtPublishedResolution,
-  readBackDetail,
-} from "#src/tools/shared/helpers/read-back-comparison.ts";
+import { readBackDetail } from "#src/tools/shared/helpers/read-back-comparison.ts";
 import {
   NO_ANSWER,
   type PluginHostResponse,
@@ -86,6 +84,9 @@ type WrapperResult =
       scale?: number;
       /** "-inf" landed on the lowest number the param shows, not on "-inf" */
       floor?: boolean;
+      /** What the param goes from and to, when the number was past it and
+       * landed on the nearest end. Left out by a wrapper from before this. */
+      range?: ShownParamRange;
       /** A slot's dial with automation moved, so Live ignores the automation */
       overrode?: true;
       /** The slots that drive the param whose dial didn't move */
@@ -150,7 +151,7 @@ export function hostedValueRequest(
 ): { text: string; number?: number; bare?: true } {
   const text = written.trim();
   const value = normalizeParamValue(text, undefined, key);
-  const bare = text !== "" && Number.isFinite(Number(text));
+  const bare = isBareNumber(text);
 
   return {
     text,
@@ -432,6 +433,7 @@ function failureReason(
  * @param result.display - What the plug-in shows for the value
  * @param result.scale - What the wrapper multiplied a bare number by (kHz, s)
  * @param result.floor - Whether "-inf" landed on the lowest number shown
+ * @param result.range - What the param goes from and to, for a number past it
  * @param notes - What else to say of it: that the plug-in's state wasn't
  *   saved, that slot automation may take the value back
  * @returns The outcome
@@ -444,6 +446,7 @@ function landed(
     display?: string;
     scale?: number;
     floor?: boolean;
+    range?: ShownParamRange;
   },
   notes: Array<string | undefined>,
 ): ParamOutcome {
@@ -452,14 +455,16 @@ function landed(
   const id = hostedParamId(index);
   const shown = (result.display ?? "").trim();
   const asked = entry.value.trim();
-  const bare = asked !== "" && Number.isFinite(Number(asked));
+  const bare = isBareNumber(asked);
   const floor = result.floor === true;
   const moved =
     !floor &&
-    (bare
-      ? bareMoved(Number(asked) * (result.scale ?? 1), shown)
-      : unitMoved(asked, shown));
+    result.range == null &&
+    landedElsewhere(asked, shown, result.scale);
   const detail = joinDetails([
+    result.range == null
+      ? undefined
+      : clampedToRangeDetail(result.range, asked),
     moved ? readBackDetail(["value"]) : undefined,
     floor ? NO_NEGATIVE_INFINITY : undefined,
     ...notes,
@@ -470,68 +475,6 @@ function landed(
       : { id, name, value: shown, ...(detail != null && { detail }) };
 
   return { id, name, reported };
-}
-
-/**
- * @param requested - The bare number asked for, in the unit compared in
- * @param shown - What the plug-in shows
- * @returns Whether it shows another number, or none
- */
-function bareMoved(requested: number, shown: string): boolean {
-  return differsAtPublishedResolution(requested, parseLabel(shown).value);
-}
-
-/**
- * Whether a number sent with a unit shows as another number. Text, a unit
- * parseLabel doesn't know, a display in another unit or with no number can't
- * be compared, so they count as landed: a false detail is worse than none.
- * @param asked - What was sent, unit and all ("99999 Hz")
- * @param shown - What the plug-in shows ("30000 Hz", "3.00 kHz")
- * @returns Whether it landed on a different number
- */
-function unitMoved(asked: string, shown: string): boolean {
-  const sent = parseLabel(asked);
-  const read = parseLabel(shown);
-  const step = displayStep(shown);
-
-  if (
-    sent.unit == null ||
-    sent.unit !== read.unit ||
-    sent.unit === "pan" ||
-    typeof sent.value !== "number" ||
-    typeof read.value !== "number" ||
-    typeof step !== "number"
-  ) {
-    return false;
-  }
-
-  const landedAt = read.value;
-  // Within half the display's last digit (plus float noise) shows as what
-  // landed: "3.00 kHz" is anything from 2995 to 3005 Hz.
-  const half = step / 2 + step * 1e-9;
-  const asShown = (value: number): number =>
-    Math.abs(value - landedAt) <= half ? landedAt : value;
-
-  return differsAtPublishedResolution(sent.value, landedAt, asShown);
-}
-
-/**
- * The display's last digit, in the unit compared in: 10 for "3.00 kHz", 0.1
- * for "-6.0 dB".
- * @param shown - What the plug-in shows
- * @returns The step, or null for a display that doesn't start with a number
- */
-function displayStep(shown: string): ParsedLabel["value"] {
-  const number = /^[+-]?\d+(?:\.(\d+))?/.exec(shown);
-
-  if (number == null) {
-    return null;
-  }
-
-  const decimals = number[1]?.length ?? 0;
-  const digit = decimals === 0 ? "1" : `0.${"1".padStart(decimals, "0")}`;
-
-  return parseLabel(digit + shown.slice(number[0].length)).value;
 }
 
 /**

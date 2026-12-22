@@ -18,6 +18,7 @@ import {
   trimmedParamName,
 } from "#src/tools/shared/device/helpers/param-reading.ts";
 import {
+  clampedToRangeDetail,
   isDisplayCollapsed,
   readNumericRange,
   sentinelRawValue,
@@ -130,7 +131,7 @@ export function rawValueForParam(
   const currentLabel = strForValue(param, currentValue);
 
   if (isPanLabel(currentLabel)) {
-    return panRawValue(param, inputValue, requested);
+    return panRawValue(param, inputValue, requested, writtenText);
   }
 
   // 5. Division params - string input matching fraction format (e.g., "1/8")
@@ -201,9 +202,10 @@ export function rawValueForParam(
 }
 
 /**
- * The raw value for a param whose display gives nothing to convert from.
- * Out-of-range values are refused, not clamped: 30 here most likely means
- * 30 % on the plug-in's display, not "as high as it goes".
+ * The raw value for a param whose display gives nothing to convert from. The
+ * range it displays can't be read, so a value past the raw one is refused, not
+ * clamped: 30 here most likely means 30 % on the plug-in's display, not "as
+ * high as it goes".
  * @param requested - The value asked for, when the call wrote a bare number
  * @param rawMin - Raw minimum value
  * @param rawMax - Raw maximum value
@@ -231,12 +233,14 @@ function rawValueInRange(
  * @param param - Parameter to set
  * @param inputValue - Value to set
  * @param requested - The value asked for, when the call wrote a bare number
+ * @param writtenText - The value as the caller wrote it
  * @returns The raw value, or why there is none
  */
 function panRawValue(
   param: LiveAPI,
   inputValue: string | number,
   requested: number | undefined,
+  writtenText: string,
 ): RawParamValue {
   const min = param.getProperty("min") as number;
   const max = param.getProperty("max") as number;
@@ -269,7 +273,10 @@ function panRawValue(
   const changed =
     clamped === numValue
       ? undefined
-      : `only goes from ${strForValue(param, min)} to ${strForValue(param, max)}, so ${String(inputValue)} was set to the nearest valid value`;
+      : clampedToRangeDetail(
+          { from: strForValue(param, min), to: strForValue(param, max) },
+          writtenText,
+        );
 
   // Convert -1 to 1 → internal range
   return {

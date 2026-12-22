@@ -117,6 +117,36 @@ Part of [Skip entries, tool by tool](README.md).
     and no `ok`. A lone one is a result, not a throw.
   - Any other path read back is a plain `value`, even with another file name: a
     `reverse` or `crop` in the same call moves the Simpler to a new file.
+- **update-device's `params` set a number past the param's range to the nearest
+  end.** Native and hosted alike, wherever the range can be read and the number
+  is bare or in a unit the param shows. The entry reports the `value` read back
+  and says why it isn't the one sent, naming any word the param takes past its
+  numbers:
+  `only goes from 0.1 to 1.2 (or "A"), so 9999 was set to the nearest valid value`.
+  A hosted param whose numbers aren't on one scale (note fractions, ratios, a
+  pan's `50L` to `50R`) takes the nearest number it shows and names no range:
+  the `detail` is `value read back as shown, not as sent`. So does a level
+  between `-inf` and the lowest number shown. A value on an end gets no
+  `detail`. These are skipped instead, with `ok: false`, nothing written, and
+  the call's other params still written:
+  - A unit that isn't the param's. Native: refused, in range or not. Hosted: a
+    param that shows another unit refuses it (a unit the wrapper doesn't know
+    isn't compared, so its number is used); one that shows only plain numbers
+    takes the number when it is in range (`30%` on `0` to `100` sets `30`) and
+    refuses it past the range:
+    `not set: "30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit`.
+  - No range to read. Native, the same text at every value:
+    `has no readable display range, so it takes a plain number from 0 to 1 — "30" was not written`.
+    Native, words at both ends: Live ignores the write (`was not changed — …`).
+    Hosted, no numbers shown: `not set: nothing displays as …`.
+  - Native option lists and note divisions refuse a value that isn't one of
+    theirs. A hosted param doesn't say it is an option list, so a bare `16` on
+    options `1`, `2`, `4`, `8` sets `8`.
+
+  create-device's `params` follow the same rule. The settings a specialized
+  device keeps beside its params (`pitchBendRange`, `voices`) refuse a number
+  they don't take, naming the ones they do.
+
 - **update-device's `params` take `-inf` as the param's lowest value.** `-inf`
   and `-inf dB` (also `-∞`, `-infinity`, a Unicode minus) on a param that shows
   a number line go to the end that reads `-inf` (`-inf dB`, `-∞ dB`), else to
@@ -147,10 +177,13 @@ Part of [Skip entries, tool by tool](README.md).
   refuse a name two params share. Entries answer as any param's do:
   `{ id, name }` for a bare number that displays as asked, otherwise the display
   text as `value`, and always the text when text or a number with a unit was
-  sent. A number, bare or with a unit, that doesn't show as that number also
-  gets a `detail` (a clamp). A number with a unit is compared in its unit family
-  (`3000 Hz` on `3.00 kHz`, `800 ms` on `0.80 s`) and to within half the
-  display's last digit; one that can't be compared (an unknown unit, another
+  sent. A number past the param's range takes the nearest end, by the rule
+  above; within half the last digit of an end's text isn't past it. Any other
+  number that doesn't show as that number gets the `detail`
+  `value read back as shown, not as sent`. A bare number is compared exactly, so
+  `1.004` landing on `1.00` gets it. A number with a unit is compared in its
+  unit family (`3000 Hz` on `3.00 kHz`, `800 ms` on `0.80 s`) and to within half
+  the display's last digit; one that can't be compared (an unknown unit, another
   family, a display with no number) gets none. `ok: false` says why: a Live
   param id (not an `h` id) is refused unsent; no such param
   (`not found on <target>`); a name that reaches more than one param only once
@@ -158,18 +191,13 @@ Part of [Skip entries, tool by tool](README.md).
   (`not set:` plus what it does show), or a number has a unit the param doesn't
   show (`800 ms` on a Hz param:
   `not set: wrong unit: the param shows Hz/kHz, not ms`; bare numbers and note
-  fractions like `1/16` in the param's display don't count as a unit), or the
-  param shows plain numbers with no unit and the value is past them (`30%` on a
-  `0.00` to `1.00` param:
-  `not set: "30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit`;
-  within half the display's last digit still lands on the end), and the param is
-  left as it was. A value past the range of a param that shows a unit still
-  lands on the nearest end, with a `detail` when the unit's number differs.
-  `-inf` / `-inf dB` is the sample that shows it, else the lowest number the
-  param shows, if its numbers only rise or only fall (`value` is that number,
-  `detail` is `no -inf on this param; set to its lowest value`); a unit it
-  doesn't show is refused as above. A param the plug-in gives no value for isn't
-  searched or moved
+  fractions like `1/16` in the param's display don't count as a unit; a param
+  that shows only plain numbers goes by the rule above), and the param is left
+  as it was. `-inf` / `-inf dB` is the sample that shows it, else the lowest
+  number the param shows, if its numbers only rise or only fall (`value` is that
+  number, `detail` is `no -inf on this param; set to its lowest value`); a unit
+  it doesn't show is refused as above. A param the plug-in gives no value for
+  isn't searched or moved
   (`not set: the plug-in gave no value for this param, so it wasn't moved`). A
   plug-in error on one param fails only that entry, and the others still land:
   `not set: <error>` with the param put back, or

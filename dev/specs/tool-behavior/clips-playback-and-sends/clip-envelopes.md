@@ -35,8 +35,8 @@ remote script. A line it can't write is a `detail` on that clip's entry
   straight in raw values. For a hosted plug-in's param the wrapper is asked: it
   moves the param to find each value and then puts it back, so the plug-in's
   sound can change for an instant, and a number between two values the param
-  shows takes the nearest, except a param that shows plain numbers with no unit:
-  a value past them is refused, saying what it shows. `(-inf dB)` on a param
+  shows takes the nearest. One with a unit, past a param that shows only plain
+  numbers, skips the line, saying what the param shows. `(-inf dB)` on a param
   with no `-inf` takes its lowest number and is noted as past the range. A param
   the plug-in gives no value for isn't moved: the line is skipped
   (`couldn't convert a display value: …`).

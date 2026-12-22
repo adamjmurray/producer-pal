@@ -123,7 +123,9 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
           id: expect.stringMatching(/^h\d+$/),
           name: "Env 1 Release",
           value: expect.stringMatching(/ m?s$/),
-          detail: "value read back as shown, not as sent",
+          detail: expect.stringMatching(
+            /^only goes from .+ to .+ s, so 999 s was set to the nearest valid value$/,
+          ),
         },
       ]);
     });

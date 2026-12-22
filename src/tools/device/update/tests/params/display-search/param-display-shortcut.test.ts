@@ -41,7 +41,7 @@ function aim(
     display(rawMax),
   );
 
-  return findRawValueForDisplay(param, target, range!);
+  return findRawValueForDisplay(param, target, range!, String(target));
 }
 
 /**

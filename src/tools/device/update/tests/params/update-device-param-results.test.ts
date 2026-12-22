@@ -204,7 +204,7 @@ describe("updateDevice - written param values", () => {
           name: "Attack",
           value: 30,
           detail:
-            "only goes from 0.01 ms to 30 ms, so 5000 was set to the nearest valid value",
+            "only goes from 0.01 ms to 30 ms, so 5000 ms was set to the nearest valid value",
         },
       ],
     });

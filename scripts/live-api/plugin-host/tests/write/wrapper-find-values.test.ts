@@ -140,20 +140,50 @@ describe("wrapper find", () => {
     expect(current()).toBe(START);
   });
 
-  it("refuses a number past a param that shows plain numbers", () => {
+  it("on plain numbers, flags a bare number past them and refuses one with a unit", () => {
     const { found, current } = find(
       [
         { text: "30%", number: 30 },
+        { text: "30", number: 30, bare: true },
         { text: "0.3", number: 0.3, bare: true },
       ],
       "Plug",
       (v) => v.toFixed(2),
     );
 
-    expect(found.values[0]?.error).toBe(
-      '"30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit',
+    expect(found.values[0]).toStrictEqual({
+      error:
+        '"30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit',
+    });
+    expect(found.values[1]).toStrictEqual({
+      value: 1,
+      display: "1.00",
+      outside: true,
+    });
+    expect(found.values[2]?.display).toBe("0.30");
+    expect(found.values[2]?.outside).toBeUndefined();
+    expect(current()).toBe(START);
+  });
+
+  it("does the same for numbers past the one beside a word", () => {
+    const { found, current } = find(
+      [
+        { text: "30%", number: 30 },
+        { text: "30", number: 30, bare: true },
+      ],
+      "Plug",
+      (v) => (v > 0.9999 ? "Max" : (v * 10).toFixed(1)),
     );
-    expect(found.values[1]?.display).toBe("0.30");
+
+    expect(found.values[0]).toStrictEqual({
+      error:
+        '"30%" is out of range; the param shows plain numbers from 0.0 to 10.0, with no unit',
+    });
+    expect(found.values[1]).toStrictEqual({
+      value: expect.any(Number),
+      display: "10.0",
+      outside: true,
+    });
     expect(current()).toBe(START);
   });
 

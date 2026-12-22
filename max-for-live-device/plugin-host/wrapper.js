@@ -3340,10 +3340,11 @@ function setParams(changes) {
 // Entry: {index | name, text?, number?, bare?}. `number` is in the units
 // Producer Pal compares in (Hz, ms). `bare` says the text had no unit, so the
 // number is in the unit the param shows now: 3 on "2.50 kHz" means 3 kHz.
-// Result per entry: {ok, index, name, value, display, scale?, floor?}, where
+// Result per entry: {ok, index, name, value, display, scale?, floor?, range?}.
 // `scale` is what a bare number was multiplied by to reach the compare units,
-// and `floor` says "-inf" landed on the lowest number the param shows because
-// no value shows "-inf".
+// `floor` says "-inf" landed on the lowest number the param shows because no
+// value shows "-inf", and `range` is what the param goes from and to, as
+// {from, to, words?}, when the number was past it and landed on the nearest end.
 // | {ok: false, kind: "missing" | "ambiguous" | "nomatch" | "unreadable" |
 //   "failed" | "changed", error, matches?}
 // | {superseded: <position of the entry that replaces it>, index, name}.
@@ -3487,6 +3488,7 @@ function writeOne(target, entry) {
         ...dials,
         ...(found.scale ? { scale: found.scale } : {}),
         ...(found.floor ? { floor: true } : {}),
+        ...(found.range ? { range: found.range } : {}),
       };
     });
   } catch (error) {
@@ -3699,11 +3701,10 @@ function searchValue(index, { text, number, bare }, before, samples = samplePara
   const found = bisect(index, samples, target);
 
   if (found) {
-    const range = found.outside ? bareRange(samples) : null;
+    const unitPast =
+      found.range && !bare ? unitPastPlainNumbers(samples, text, found.range) : null;
 
-    if (range && pastBareRange(range, target)) {
-      return { error: outOfBareRange(range, text ?? String(number)) };
-    }
+    if (unitPast) return { error: unitPast };
 
     return scale === 1 ? found : { ...found, scale };
   }
@@ -3769,11 +3770,18 @@ function matchesText(display, wanted) {
   return shown === wanted || shown.includes(`[${wanted}]`);
 }
 
+const LEADING_NUMBER = /^\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*/;
+
 // A display's leading number and the unit after it, or null if it has no number.
 function splitDisplay(display) {
-  const match = /^\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*(\S*)/.exec(display);
+  const number = LEADING_NUMBER.exec(display);
 
-  return match ? { number: Number(match[1]), unit: match[2] } : null;
+  if (!number) return null;
+
+  return {
+    number: Number(number[1]),
+    unit: /^\S*/.exec(display.slice(number[0].length))[0],
+  };
 }
 
 // The number a display starts with, in the units Producer Pal compares in:
@@ -3840,6 +3848,17 @@ function wrongUnit(samples, text) {
   return `wrong unit: the param shows ${shown.join("/")}, not ${asked}`;
 }
 
+// A number with a unit, past every number of a param that shows only plain ones,
+// likely means another scale (30% for 0.3), so it is refused, not set to an end.
+// Null when the text has no unit or the param shows one.
+function unitPastPlainNumbers(samples, text, { from, to }) {
+  const plain = samples.every(({ display }) => !splitDisplay(display)?.unit);
+
+  if (!plain || !splitDisplay(String(text ?? ""))?.unit) return null;
+
+  return `"${text}" is out of range; the param shows plain numbers from ${from} to ${to}, with no unit`;
+}
+
 function bisect(index, samples, target) {
   const shown = samples.map((s) => displayNumber(s.display));
   const numeric = shown.filter((n) => n != null);
@@ -3850,18 +3869,23 @@ function bisect(index, samples, target) {
   let best = closest(samples, shown, target);
 
   // Past every number the param shows: the closest sample.
-  if (bracket == null) return { value: best.value, outside: best.diff > 0 };
+  if (bracket == null) {
+    const range = rangePassed(index, samples, best, target);
+
+    return { value: best.value, outside: best.number !== target, ...(range ? { range } : {}) };
+  }
 
   const { from, to, loIsLow } = bracket;
   let lo = samples[from].value;
   let hi = samples[to].value;
 
-  for (let step = 0; step < BISECT_STEPS && best.diff > 0; step++) {
+  for (let step = 0; step < BISECT_STEPS && best.number !== target; step++) {
     const mid = (lo + hi) / 2;
 
     outlet(0, index, mid);
 
-    const n = displayNumber(String(readParam(index).display ?? ""));
+    const display = String(readParam(index).display ?? "");
+    const n = displayNumber(display);
 
     // No number: past the last one, toward the end that shows none. Between
     // two numbers it's a gap ("Off"), and the closest so far stands.
@@ -3872,14 +3896,37 @@ function bisect(index, samples, target) {
       continue;
     }
 
-    const diff = Math.abs(n - target);
-
-    if (diff < best.diff) best = { value: mid, diff };
+    if (isCloser(n, best.number, target)) best = { value: mid, number: n, display };
     if ((n < target) === loIsLow) lo = mid;
     else hi = mid;
   }
 
-  return { value: best.value };
+  // The end shows no number: past the last one, toward a word ("Max").
+  const end = shown[from] == null ? from : shown[to] == null ? to : null;
+  const range =
+    end == null || beforeInfinity(samples[end].display, best, target)
+      ? null
+      : rangePassed(index, samples, best, target);
+
+  return { value: best.value, ...(range ? { outside: true, range } : {}) };
+}
+
+// Whether a target past the last number still lies before an infinite end, as
+// -80 does between "-60.0 dB" and "-inf dB".
+function beforeInfinity(display, best, target) {
+  const infinite = INFINITE.exec(display);
+
+  if (!infinite) return false;
+
+  return isMinus(infinite[1]) ? target < best.number : target > best.number;
+}
+
+// The param's range when the target is past the closest number it shows, not
+// just within its last digit. Null when it isn't, or there is no range to name.
+function rangePassed(index, samples, best, target) {
+  return Math.abs(best.number - target) > halfLastDigit(best.display)
+    ? shownRange(index, samples)
+    : null;
 }
 
 // The samples the target lies between, as {from, to, loIsLow}: the first two
@@ -3925,63 +3972,111 @@ function isMonotonic(samples) {
   );
 }
 
-// What a param that shows plain numbers (no unit) goes from and to, as
-// {low, high, lowText, highText}; null if any number it shows has a unit.
-function bareRange(samples) {
-  let range = null;
+// What a param goes from and to, as the texts it shows, and any words it shows
+// past its numbers. An infinite end is an end, not a word. Null when its numbers
+// aren't on one scale (a pan's "50L" and "50R", note fractions).
+function shownRange(index, samples) {
+  const numeric = samples.map((s) => displayNumber(s.display) != null);
+  const texts = samples.filter((_, i) => numeric[i]).map((s) => s.display);
+  const scales = new Set(texts.map(scaleOf));
+  const words = [];
 
-  for (const { display } of samples) {
-    const parts = splitDisplay(display);
+  if (scales.size !== 1 || scales.has(null)) return null;
 
-    if (parts == null) continue;
-    if (parts.unit !== "") return null;
+  for (const end of [0, SAMPLES]) {
+    if (numeric[end]) continue;
 
-    const end = { number: parts.number, text: display.trim() };
+    const infinite = INFINITE.test(samples[end].display);
+    const word = samples[end].display.trim();
+    const at = end === 0 ? numeric.indexOf(true) : numeric.lastIndexOf(true);
+    const beside = samples[end === 0 ? at - 1 : at + 1];
+    const text = infinite ? word : endBeside(index, beside, samples[at]);
 
-    range = range ?? { low: end, high: end };
-    if (end.number < range.low.number) range.low = end;
-    if (end.number > range.high.number) range.high = end;
+    if (end === 0) texts.unshift(text);
+    else texts.push(text);
+    if (!infinite && word !== "") words.push(word);
   }
 
-  return range && {
-    low: range.low.number,
-    high: range.high.number,
-    lowText: range.low.text,
-    highText: range.high.text,
+  if (!isMonotonic(samples)) texts.sort((a, b) => placeOf(a) - placeOf(b));
+
+  return {
+    from: texts[0].trim(),
+    to: texts[texts.length - 1].trim(),
+    ...(words.length > 0 ? { words } : {}),
   };
 }
 
-// The display's last digit: 0.01 for "1.00", 1 for "10".
-function lastDigit(text) {
-  return 10 ** -(/\.(\d+)/.exec(text)?.[1].length ?? 0);
+// Where a number or an infinite end sorts.
+function placeOf(display) {
+  const huge = isMinus(INFINITE.exec(display)?.[1]) ? -Number.MAX_VALUE : Number.MAX_VALUE;
+
+  return displayNumber(display) ?? huge;
 }
 
-// Whether a target is past the plain numbers a param shows by more than half
-// the last digit of the end's own text, so 1.004 on a param ending at "1.00"
-// is still 1, and 10.2 on one ending at "10" is still 10.
-function pastBareRange({ low, high, lowText, highText }, target) {
-  return (
-    target < low - lastDigit(lowText) / 2 ||
-    target > high + lastDigit(highText) / 2
-  );
+// The last number shown between a sample that shows one and the next, a word:
+// "10.0", where the samples go from "9.9" to "Max".
+function endBeside(index, wordAt, numberAt) {
+  let word = wordAt.value;
+  let { value: number, display: end } = numberAt;
+
+  for (let step = 0; step < BISECT_STEPS; step++) {
+    const mid = (word + number) / 2;
+
+    outlet(0, index, mid);
+
+    const display = String(readParam(index).display ?? "");
+
+    if (displayNumber(display) == null) word = mid;
+    else {
+      number = mid;
+      end = display;
+    }
+  }
+
+  return end;
 }
 
-// Said instead of setting an end: a number past a unitless range most likely
-// means another scale (30 for 30%), not "as far as it goes".
-function outOfBareRange({ lowText, highText }, wanted) {
-  return `"${wanted}" is out of range; the param shows plain numbers from ${lowText} to ${highText}, with no unit`;
+// What a display's number is measured in: "" for none (a bare k is thousands,
+// not a unit). Null when more digits follow, as in "1/16" or "1 : 4": the first
+// number alone doesn't place the display on a scale.
+function scaleOf(display) {
+  const rest = display.replace(LEADING_NUMBER, "").trim();
+
+  if (/\d/.test(rest)) return null;
+
+  return unitKind(rest) ?? rest.toLowerCase().replace(/^k$/, "");
+}
+
+// Half the last digit a display shows, in the compare units: 0.005 for "1.00",
+// 5 for "3.00 kHz". A number no further than this from an end is that end, so
+// 1.004 on a param ending at "1.00" is still 1. The hair more is float noise.
+function halfLastDigit(display) {
+  const decimals = /^\s*[-+]?\d*\.(\d+)/.exec(display)?.[1].length ?? 0;
+  const digit = 10 ** -decimals * unitScale(splitDisplay(display)?.unit ?? "");
+
+  return digit / 2 + digit * 1e-9;
 }
 
 function closest(samples, shown, target) {
-  let best = { value: samples[0].value, diff: Infinity };
+  let best = null;
 
   shown.forEach((n, i) => {
-    if (n != null && Math.abs(n - target) < best.diff) {
-      best = { value: samples[i].value, diff: Math.abs(n - target) };
+    if (n != null && (best == null || isCloser(n, best.number, target))) {
+      best = { ...samples[i], number: n };
     }
   });
 
   return best;
+}
+
+// Whether `a` is closer to the target than `b`. Two numbers on one side of it
+// are compared directly: from a huge target (1e16) their distances round to the
+// same float.
+function isCloser(a, b, target) {
+  if (a <= target && b <= target) return a > b;
+  if (a >= target && b >= target) return a < b;
+
+  return Math.abs(a - target) < Math.abs(b - target);
 }
 
 // Say what the param does show, so the next try can use it.

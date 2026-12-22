@@ -48,7 +48,12 @@ export function numericRawValue(write: NumericWrite): RawParamValue {
   const target: ParamStep<number> =
     write.range == null
       ? { value: display.value }
-      : findRawValueForDisplay(write.param, display.value, write.range);
+      : findRawValueForDisplay(
+          write.param,
+          display.value,
+          write.range,
+          write.writtenText,
+        );
 
   if (!("value" in target)) {
     return target;

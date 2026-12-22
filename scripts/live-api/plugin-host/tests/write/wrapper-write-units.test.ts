@@ -5,39 +5,16 @@
 
 import { describe, expect, it } from "vitest";
 import { type Rig } from "../wrapper-test-helpers.ts";
-import { loadParamRig, type ParamRig } from "./param-rig-test-helpers.ts";
-
-interface Landed {
-  ok: boolean;
-  display?: string;
-  scale?: number;
-  floor?: boolean;
-  value?: number;
-  error?: string;
-  kind?: string;
-}
-
-// One param, "P", whose display is a function of its 0-1 value. `start` is
-// where it sits before the write; `rest` gets where it sits after.
-function writeTo(
-  display: (value: number) => string,
-  start: number,
-  entry: object,
-  rest: { at?: number } = {},
-): Landed {
-  const { rig, current } = loadParamRig(display, start);
-
-  // Through JSON, as a reply goes: the result is from another realm.
-  const [result] = JSON.parse(
-    rig.run(
-      `JSON.stringify(writeParams(${JSON.stringify([{ name: "P", ...entry }])}))`,
-    ) as string,
-  ) as Landed[];
-
-  rest.at = current();
-
-  return result as Landed;
-}
+import {
+  type Landed,
+  decibels,
+  khz,
+  loadParamRig,
+  pan,
+  plainThenPercent,
+  type ParamRig,
+  writeTo,
+} from "./param-rig-test-helpers.ts";
 
 const fixed = (n: number): string => n.toFixed(2);
 
@@ -48,18 +25,13 @@ const hzOrKhz = (v: number): string => {
   return hz < 1000 ? `${hz.toFixed(1)} Hz` : `${(hz / 1000).toFixed(2)} kHz`;
 };
 
-const khz = (v: number): string => `${(0.02 + v * 19.98).toFixed(3)} kHz`;
 const seconds = (v: number): string => `${(v * 4).toFixed(3)} s`;
-const decibels = (v: number): string => `${(v * 72 - 60).toFixed(2)} dB`;
 const plain = (v: number): string => (v * 100).toFixed(2);
 const secs = (v: number): string => `${(v * 4).toFixed(3)} sec`;
 
 // A synced rate: note fractions up to 0.5, then Hz.
 const fractionsThenHz = (v: number): string =>
   v < 0.25 ? "1/16" : v < 0.5 ? "1/8T" : `${(20 + v * 100).toFixed(1)} Hz`;
-// Plain numbers up to 0.5, then percent.
-const plainThenPercent = (v: number): string =>
-  v < 0.5 ? v.toFixed(2) : `${(v * 100).toFixed(0)} %`;
 
 function shownNumber(landed: Landed): number {
   return Number.parseFloat(landed.display ?? "NaN");
@@ -131,6 +103,7 @@ describe("wrapper write of a bare number", () => {
     const landed = writeTo(khz, 0.5, { text: "50", number: 50, bare: true });
 
     expect(landed.display).toBe("20.000 kHz");
+    expect(landed.range).toStrictEqual({ from: "0.020 kHz", to: "20.000 kHz" });
   });
 
   it("leaves a dB display alone", () => {
@@ -366,83 +339,6 @@ describe("wrapper write on a param that shows sec", () => {
   });
 });
 
-// 0-1 shown as a bare number, like Valhalla Supermassive's Mix in its AU build.
-const mix = (v: number): string => v.toFixed(2);
-
-describe("wrapper write of a number past a param that shows plain numbers", () => {
-  const through = (entry: object): { landed: Landed; at: () => number } => {
-    const rest: { at?: number } = {};
-    const landed = writeTo(mix, 0.5, entry, rest);
-
-    return { landed, at: () => rest.at as number };
-  };
-
-  it("refuses 30% instead of setting the maximum, naming what it shows", () => {
-    const { landed, at } = through({ text: "30%", number: 30 });
-
-    expect(landed).toStrictEqual({
-      ok: false,
-      kind: "nomatch",
-      error:
-        '"30%" is out of range; the param shows plain numbers from 0.00 to 1.00, with no unit',
-    });
-    expect(at()).toBe(0.5);
-  });
-
-  it("refuses a bare number past the range the same way", () => {
-    const { landed, at } = through({ text: "5", number: 5, bare: true });
-
-    expect(landed.ok).toBe(false);
-    expect(landed.error).toContain('"5" is out of range');
-    expect(at()).toBe(0.5);
-  });
-
-  it("refuses a number below the range", () => {
-    const { landed } = through({ text: "-3", number: -3, bare: true });
-
-    expect(landed.error).toContain("from 0.00 to 1.00");
-  });
-
-  it("still takes a number inside the range", () => {
-    const { landed } = through({ text: "0.3", number: 0.3, bare: true });
-
-    expect(landed.display).toBe("0.30");
-  });
-
-  it("takes a number past the end by less than half the last digit", () => {
-    const { landed } = through({ text: "1.004", number: 1.004, bare: true });
-
-    expect(landed.ok).toBe(true);
-    expect(landed.display).toBe("1.00");
-  });
-
-  it("judges how far past an end by that end's own last digit", () => {
-    // 0.000 at the bottom, a whole number at the top.
-    const wide = (v: number): string => (v === 1 ? "10" : (v * 10).toFixed(3));
-    const landed = writeTo(wide, 0.5, {
-      text: "10.2",
-      number: 10.2,
-      bare: true,
-    });
-
-    expect(landed.ok).toBe(true);
-    expect(landed.display).toBe("10");
-    expect(writeTo(wide, 0.5, { text: "11", number: 11, bare: true }).ok).toBe(
-      false,
-    );
-  });
-
-  it("still takes the nearest end on a param that shows a unit", () => {
-    const landed = writeTo((v) => `${(v * 100).toFixed(1)} %`, 0.5, {
-      text: "150 %",
-      number: 150,
-    });
-
-    expect(landed.ok).toBe(true);
-    expect(landed.display).toBe("100.0 %");
-  });
-});
-
 describe("wrapper write of -inf", () => {
   // -144 dB at 0 up to 6 dB at 1: nothing shows -inf.
   const floorDb = (v: number): string => `${(v * 150 - 144).toFixed(1)} dB`;
@@ -499,11 +395,6 @@ describe("wrapper write of -inf", () => {
   });
 
   it("doesn't look for a lowest end on a display that rises and falls", () => {
-    // 50L down to C, then up to 50R.
-    const pan = (v: number): string =>
-      v === 0.5
-        ? "C"
-        : `${Math.round(Math.abs(v - 0.5) * 100)}${v < 0.5 ? "L" : "R"}`;
     const landed = writeTo(pan, 0.25, { text: "-inf" });
 
     expect(landed.ok).toBe(false);
