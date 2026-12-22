@@ -101,6 +101,42 @@ describe("hostedPluginFromInfo", () => {
   });
 });
 
+describe("hostedPluginFromInfo — the plug-in's format", () => {
+  it.each([
+    ["a VST3", "C74_VST3:/Serum2 -125317540", "VST3"],
+    ["a file without its id yet", "C74_VST3:/Serum2", "VST3"],
+    ["an AU", "C74_AU:/Serum 2 FX 7", "AU"],
+    ["a VST2, as list-plugins names it", "C74_VST:/Kaivo 7", "VST"],
+    ["a VST3 loaded by path", "Pianoteq 9.vst3", "VST3"],
+    ["a VST3 loaded by path and id", "Serum2.vst3 -472297922", "VST3"],
+    ["a macOS VST2 loaded by path", "Kaivo.vst", "VST"],
+    ["a Windows VST2 loaded by path", "Aalto_x64.dll", "VST"],
+    ["a prefix over a name like a file", "C74_AU:/Odd.vst3", "AU"],
+  ])("tells %s", (_, loaded, format) => {
+    installWrapper({ info: () => ({ ...infoReply("Synth"), loaded }) });
+
+    expect(hostedPluginFromInfo("9")).toStrictEqual({
+      label: "Synth",
+      format,
+      missing: null,
+    });
+  });
+
+  it.each([
+    ["a wrapper that doesn't say what it loaded", undefined],
+    ["nothing readable", 5],
+    ["a prefix it doesn't know", "C74_CLAP:/Synth 7"],
+    ["a bare name", "Synth"],
+  ])("leaves the format out for %s", (_, loaded) => {
+    installWrapper({ info: () => ({ ...infoReply("Synth"), loaded }) });
+
+    expect(hostedPluginFromInfo("9")).toStrictEqual({
+      label: "Synth",
+      missing: null,
+    });
+  });
+});
+
 describe("parseHostedParamId", () => {
   it.each([
     ["h5", 5],

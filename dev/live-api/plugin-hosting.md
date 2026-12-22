@@ -211,10 +211,11 @@ it.
   sends `plug_vst3 <bundle>`, `plug_au <AU name>` or `plug_vst <bundle>` (bundle
   names without the extension). `currentplug` then reads `C74_VST3:/Serum2`,
   `C74_AU:/Serum 2 FX` or `C74_VST:/Kaivo`, each with a number after it that
-  varies and can be missing right after a load. `plug_au "Apple: AUDelay"` (with
-  the vendor) loads nothing, and a bundle holding two AUs needs nothing extra,
-  because the name picks one. `subname` is VST3 only. Saving state works the
-  same for all three.
+  varies and can be missing right after a load. Reads take the plug-in's
+  `format` from this (`info`'s `loaded`), or from the file extension after a
+  load by path. `plug_au "Apple: AUDelay"` (with the vendor) loads nothing, and
+  a bundle holding two AUs needs nothing extra, because the name picks one.
+  `subname` is VST3 only. Saving state works the same for all three.
 - **VST2.** Live's plug-in database has VST2 rows (`device:vst:instr:…?n=Kaivo`,
   path `…/VST/Kaivo.vst`), so VST2 resolves like VST3. A VST2 _shell_ plug-in
   (several in one module, like Waves' WaveShell) is refused because none was on

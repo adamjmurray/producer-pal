@@ -43,7 +43,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
   });
 
   it("reads an AU as the plug-in, with its own params", async () => {
-    const { path } = await hostOnNewTrack("AUDelay");
+    const { path, format } = await hostOnNewTrack("AUDelay");
     const device = await call<HostedDevice>("ppal-read-device", {
       path,
       include: ["params"],
@@ -54,8 +54,10 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
         path,
         type: "audio-effect: AUDelay",
         hosted: true,
+        format: "AU",
       }),
     );
+    expect(format).toBe("AU");
     expect(device.parameters?.length).toBeGreaterThan(0);
   });
 

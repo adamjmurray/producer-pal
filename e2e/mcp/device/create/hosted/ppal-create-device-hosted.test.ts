@@ -69,14 +69,16 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
         path,
         type: "instrument: Serum 2",
         hosted: true,
+        format: "VST3",
         parameters: expect.arrayContaining([
           { id: "h1", name: "Main Vol", value: expect.any(String) },
         ]),
       });
     });
 
-    it("says it is hosted, with the param count every read gives", async () => {
-      const { path, hosted, paramCount } = await hostOnNewTrack("Serum 2");
+    it("says it is hosted, with the format and param count every read gives", async () => {
+      const { path, hosted, format, paramCount } =
+        await hostOnNewTrack("Serum 2");
       const listed = await call<HostedDevice>("ppal-read-device", {
         path,
         include: ["params"],
@@ -84,6 +86,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
       const plain = await call<HostedDevice>("ppal-read-device", { path });
 
       expect(hosted).toBe(true);
+      expect(format).toBe("VST3");
       expect(paramCount).toBeGreaterThan(0);
       expect(listed.paramCount).toBe(paramCount);
       expect(plain).toStrictEqual({
@@ -91,6 +94,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
         path,
         type: "instrument: Serum 2",
         hosted: true,
+        format: "VST3",
         paramCount,
       });
     });
@@ -154,6 +158,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
         path: expect.any(String),
         type: "audio-effect: Serum 2 FX",
         hosted: true,
+        format: "VST3",
         name: "My FX",
       });
     });

@@ -50,7 +50,10 @@ function setupWrapperTrack(
 
 describe("readOneTrack on a wrapper", () => {
   it("lists a loaded plug-in without counting its params", () => {
-    const heard = setupWrapperTrack(infoReply("Serum 2"));
+    const heard = setupWrapperTrack({
+      ...infoReply("Serum 2"),
+      loaded: "C74_AU:/Serum 2 7",
+    });
 
     const result = readOneTrack({ trackIndex: 0, include: ["devices"] });
 
@@ -60,6 +63,7 @@ describe("readOneTrack on a wrapper", () => {
         path: "t0/d0",
         type: "instrument: Serum 2",
         hosted: true,
+        format: "AU",
       },
     ]);
     expect(heard.map((request) => request.op)).not.toContain("params");

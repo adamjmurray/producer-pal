@@ -36,8 +36,8 @@ export function deviceClassName(
  * @param identity.className - The class it reads as
  * @param identity.path - The device's path, if it has one
  * @param identity.hosted - The plug-in the device hosts, if it is a wrapper
- * @returns The device's id, path, type, hosted marker, custom name and, for a
- *   wrapper with no plug-in loaded, why
+ * @returns The device's id, path, type, hosted marker and format, custom name
+ *   and, for a wrapper with no plug-in loaded, why
  */
 export function describeDevice(
   device: LiveAPI,
@@ -56,6 +56,7 @@ export function describeDevice(
     ...(path && { path }),
     type: isRedundant ? deviceType : `${deviceType}: ${className}`,
     ...(hosted && { hosted: true }),
+    ...(hosted?.format != null && { format: hosted.format }),
   };
 
   if (isCustomName(userDisplayName, className, hosted)) {

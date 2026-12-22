@@ -50,16 +50,19 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted VST2", () => {
   });
 
   it("reads a VST2 as the plug-in, with its own params", async () => {
-    const { path, hosted, paramCount } = await hostOnNewTrack(VST2_PATH);
+    const { path, hosted, format, paramCount } =
+      await hostOnNewTrack(VST2_PATH);
     const device = await readDevice(path);
 
     expect(hosted).toBe(true);
+    expect(format).toBe("VST");
     expect(paramCount).toBeGreaterThan(0);
     expect(device).toStrictEqual(
       expect.objectContaining({
         path,
         type: "instrument: Aalto",
         hosted: true,
+        format: "VST",
       }),
     );
   });

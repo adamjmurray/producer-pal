@@ -27,6 +27,7 @@ export interface HostedDevice {
   path: string;
   type: string;
   hosted?: boolean;
+  format?: string;
   paramCount?: number;
   name?: string;
   detail?: string;
@@ -80,12 +81,14 @@ export function hostedPluginHelpers(
     track: number;
     path: string;
     hosted?: boolean;
+    format?: string;
     paramCount?: number;
   }> {
     const track = await createMidiTrack(ctx.client!);
     const created = await call<{
       path: string;
       hosted?: boolean;
+      format?: string;
       paramCount?: number;
     }>("ppal-create-device", {
       deviceName,
@@ -98,6 +101,7 @@ export function hostedPluginHelpers(
       track,
       path: created.path,
       hosted: created.hosted,
+      format: created.format,
       paramCount: created.paramCount,
     };
   }

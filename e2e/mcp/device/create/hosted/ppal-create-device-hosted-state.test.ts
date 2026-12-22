@@ -450,6 +450,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted plug-in state", () => {
         path: expect.any(String),
         type: "audio-effect: Pro-Q 4",
         hosted: true,
+        format: "VST3",
         name: "My EQ",
         paramCount: expect.any(Number),
       });

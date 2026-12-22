@@ -204,6 +204,11 @@ Part of [Skip entries, tool by tool](README.md).
   a track is duplicated, while the wrapper is still bringing the plug-in back,
   it is `plug-in still loading; try again in a moment`. Every device listing
   carries it, and a write to such a wrapper is refused with the same words.
+- **A read of a hosted plug-in gives its `format`.** `VST3`, `AU` or `VST`, the
+  same words as create-device's entry, for the format actually loaded. It costs
+  no extra request, so every device listing that shows `hosted` has it. A
+  wrapper with no plug-in loaded (or still loading), or one that doesn't say
+  what it loaded, leaves it out without a `detail` or a warning.
 - **read-device gives a hosted plug-in's `paramCount` on every read without a
   `paramSearch`.** It is the total a params read pages through (the same count
   create-device gives), even when the params fit on one page. With no params

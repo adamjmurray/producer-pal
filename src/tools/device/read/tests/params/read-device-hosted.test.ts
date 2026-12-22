@@ -68,6 +68,25 @@ describe("readOneDevice on a plug-in host wrapper", () => {
     });
   });
 
+  it("gives the plug-in's format on a plain read, with no extra request", () => {
+    registerMaxDevice();
+    const heard = installWrapper({
+      info: () => ({ ...info("Serum 2"), loaded: "C74_VST3:/Serum2 1234567" }),
+    });
+
+    expect(readOneDevice({ path: "t0/d0" })).toStrictEqual({
+      id: "device-123",
+      path: "t0/d0",
+      type: "audio-effect: Serum 2",
+      hosted: true,
+      format: "VST3",
+    });
+    expect(
+      heard.map((request) => request.op),
+      "the format comes with `info`",
+    ).toStrictEqual(["info", "params"]);
+  });
+
   it("gives the plug-in's param count on a plain read", () => {
     registerMaxDevice();
     const heard = installWrapper({
