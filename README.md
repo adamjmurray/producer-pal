@@ -112,6 +112,7 @@ Thanks to everyone who has contributed to Producer Pal:
 - Eike Haß ([@eike-hass](https://github.com/eike-hass))
 - Taylor Haun ([@taylorhaun](https://github.com/taylorhaun))
 - Guido Macchi (outside contributor)
+- Roman ([@romanr](https://github.com/romanr))
 - Bart Saunders ([@Trabz2020](https://github.com/Trabz2020))
 - Serhii ([@joyshmitz](https://github.com/joyshmitz))
 - Dominik Zeman
