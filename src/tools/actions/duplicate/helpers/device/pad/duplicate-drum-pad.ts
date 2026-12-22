@@ -10,8 +10,11 @@
 
 import { errorMessage } from "#src/shared/error-message.ts";
 import { midiToNoteName, noteNameToMidi } from "#src/shared/pitch.ts";
-import { joinDetails } from "#src/tools/shared/helpers/entry-details.ts";
+import { fromLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
+import { layeredPadDetail } from "#src/tools/shared/device/helpers/pads/layered-pad-detail.ts";
+import { appendDetail } from "#src/tools/shared/helpers/entry-details.ts";
 import {
+  drumRackOfPad,
   findDrumPadByNote,
   invalidateRackChains,
   nestedDrumRackHint,
@@ -36,6 +39,13 @@ export interface DuplicateDrumPadResult {
   path: string;
   /** What the copy did that wasn't asked for, when it did. */
   detail?: string;
+}
+
+/** A pad copy, and what it layered with chains the pad already had. */
+export interface PadCopy {
+  entry: DuplicateDrumPadResult;
+  /** Ids of the chains it brought, when the pad already had others */
+  layeredIds?: string[];
 }
 
 export interface PadTarget {
@@ -76,14 +86,14 @@ export function resolveSourcePad(pad: LiveAPI): PadTarget {
  * @param source - The pad to copy from
  * @param toPath - Destination pad path in the same rack, e.g. "t0/d0/pD1"
  * @param name - Optional name for the chain(s) the copy creates
- * @returns The destination pad
+ * @returns The destination pad's entry, and the chains it layered
  * @throws Error when nothing was copied
  */
 export function duplicateDrumPad(
   source: PadTarget,
   toPath: string,
   name?: string,
-): DuplicateDrumPadResult {
+): PadCopy {
   const destination = resolvePadTarget(toPath, "toPath");
 
   if (source.rackPath !== destination.rackPath) {
@@ -126,6 +136,29 @@ export function duplicateDrumPad(
   invalidateRackChains(rack);
 
   return finishPadCopy(rack, destination, toPath, chainsBefore, name);
+}
+
+/**
+ * Say on each pad copy that layered what its pad holds, once every copy is
+ * made: a later copy onto the same pad renumbers its layers.
+ * @param layered - Each such copy's entry, and the ids of the chains it brought
+ */
+export function noteLayeredCopies(
+  layered: ReadonlyMap<DuplicateDrumPadResult, string[]>,
+): void {
+  for (const [entry, chainIds] of layered) {
+    const pad = LiveAPI.from(entry.id);
+    const detail = layeredPadDetail(
+      drumRackOfPad(pad),
+      pad.getProperty("note") as number,
+      chainIds,
+      "copy",
+    );
+
+    if (detail != null) {
+      appendDetail(entry, detail);
+    }
+  }
 }
 
 /**
@@ -219,7 +252,7 @@ export function resolvePadTarget(path: string, label: string): PadTarget {
  * @param toPath - Destination path as written, for the reason
  * @param chainsBefore - Chain count on the destination pad before the copy
  * @param name - Optional name for the chain(s) the copy created
- * @returns The destination pad
+ * @returns The destination pad's entry, and the chains it layered
  * @throws Error when nothing was copied
  */
 function finishPadCopy(
@@ -228,7 +261,7 @@ function finishPadCopy(
   toPath: string,
   chainsBefore: number,
   name?: string,
-): DuplicateDrumPadResult {
+): PadCopy {
   const pad = findDrumPadByNote(rack, destination.midi);
   const chainIds = pad?.getChildIds("chains") ?? [];
 
@@ -236,34 +269,33 @@ function finishPadCopy(
     throw new Error(`copying onto drum pad "${toPath}" had no effect`);
   }
 
+  // Live lists the chains a copy adds last.
+  const added = chainIds.slice(chainsBefore);
   // The copy has landed, so a name that won't take is on its entry.
-  let naming: string | undefined;
+  let detail: string | undefined;
 
   if (name != null) {
     try {
       // Only the chains the copy added, and only when there's a name to set —
       // the rest never need building.
-      for (const chainId of chainIds.slice(chainsBefore)) {
+      for (const chainId of added) {
         LiveAPI.from(chainId).set("name", name);
       }
     } catch (error) {
-      naming = `the pad was copied, but naming its chains failed: ${errorMessage(error)}`;
+      detail = `the pad was copied, but naming its chains failed: ${errorMessage(error)}`;
     }
   }
 
   const devicePath = extractDevicePath(rack.path);
   const noteName = midiToNoteName(destination.midi) as string;
-  // Live layers rather than replaces, matching a device-based pad move onto an
-  // occupied pad. Say so, because the pad now plays both.
-  const layered =
-    chainsBefore > 0
-      ? `the pad already had ${chainsBefore} chain(s), so the copy layers on top of them rather than replacing them`
-      : undefined;
-  const detail = joinDetails([layered, naming]);
 
   return {
-    id: pad.id,
-    path: devicePath == null ? toPath : buildDrumPadPath(devicePath, noteName),
-    ...(detail != null && { detail }),
+    entry: {
+      id: pad.id,
+      path:
+        devicePath == null ? toPath : buildDrumPadPath(devicePath, noteName),
+      ...(detail != null && { detail }),
+    },
+    ...(chainsBefore > 0 && { layeredIds: added.map(fromLiveApiId) }),
   };
 }

@@ -13,7 +13,7 @@ import { isProducerPalDevice } from "#src/tools/shared/device/is-producer-pal-de
 import { type WrittenContainer } from "#src/tools/shared/validation/object-path-for-api.ts";
 import { withChainsLeft } from "#src/tools/shared/device/helpers/path/chains-left.ts";
 import { checkMoveDestination, moveDeviceToPath } from "./move-device.ts";
-import { moveDrumChainToPath } from "./move-drum-chain.ts";
+import { type PadLanding, moveDrumChainToPath } from "./move-drum-chain.ts";
 import { type PresetOutcome } from "./call/device-presets.ts";
 import { type SettledParams } from "./call/simpler-pitch-bend.ts";
 import { writtenContainer } from "./call/resolve-device-target.ts";
@@ -72,6 +72,7 @@ export interface TargetUpdate {
  * @param landed - Told what has changed as it does, for a throw to say so
  * @param settled - Params already written by the caller, by entry
  * @param early - The `copyParamsFrom` copy, when the caller already ran it
+ * @param onLanding - Told where a drum chain landed, when it moves
  * @returns Result with ID and any params written, and the container spelling
  *   it was named by
  * @throws Error when this kind of object can't be written to
@@ -84,6 +85,7 @@ export function updateDeviceTarget(
   landed?: (phrase: string) => void,
   settled?: SettledParams,
   early?: EarlyCopy,
+  onLanding?: (landing: PadLanding) => void,
 ): TargetUpdate {
   const type = target.type;
 
@@ -100,7 +102,7 @@ export function updateDeviceTarget(
   const moved: TargetMove =
     options.toPath == null
       ? {}
-      : moveTargetToPath(target, type, options.toPath, notes);
+      : moveTargetToPath(target, type, options.toPath, notes, onLanding);
 
   // A moved device is named where it landed: the call's toPath spelling can
   // name a chain to make ("c+") rather than the one it made.
@@ -207,6 +209,7 @@ function notePresetOutcome(
  * @param type - Its Live API type
  * @param toPath - Where the call asked to move it
  * @param notes - What the target's entry has to say, added to
+ * @param onLanding - Told where a drum chain landed
  * @returns Whether it moved, plus any chains the path made
  */
 function moveTargetToPath(
@@ -214,6 +217,7 @@ function moveTargetToPath(
   type: string,
   toPath: string,
   notes: TargetNotes,
+  onLanding?: (landing: PadLanding) => void,
 ): TargetMove {
   if (isProducerPalDevice(target)) {
     refuseTargetWork(
@@ -230,7 +234,7 @@ function moveTargetToPath(
   }
 
   if (type === "DrumChain") {
-    moveDrumChainToPath([target], toPath, notes);
+    moveDrumChainToPath([target], toPath, notes, onLanding);
 
     return {};
   }

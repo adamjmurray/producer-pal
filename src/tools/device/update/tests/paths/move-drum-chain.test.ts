@@ -13,8 +13,9 @@ import {
 } from "#src/test/mocks/mock-registry.ts";
 import { newTargetNotes } from "#src/tools/shared/helpers/target-notes.ts";
 import {
+  type PadLanding,
   moveDrumChainToPath,
-  noteLayeredLanding,
+  settlePadMoves,
 } from "../../helpers/move-drum-chain.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 
@@ -130,31 +131,20 @@ describe("moveDrumChainToPath", () => {
     expect(notes.said).toStrictEqual([]);
   });
 
-  it("says nothing about layering when a chain didn't move", () => {
-    const entry: { id: string; detail?: string } = { id: "chain-0" };
-
-    noteLayeredLanding(
-      entry,
-      { chains: [LiveAPI.from(chain.path)], fromNote: 36 },
-      "t0/d0/pC1",
-      new Set(),
-    );
-
-    expect(entry).toStrictEqual({ id: "chain-0" });
-  });
-
-  it("says nothing about layering for chains that are gone by the end of the call", () => {
+  it("leaves an entry alone when its rack is gone by the end of the call", () => {
     mockNonExistentObjects();
 
-    const entry: { id: string; detail?: string } = { id: "chain-0" };
+    const entry = { id: "pad-38", path: "t0/d0/pD1" };
+    const landing: PadLanding = {
+      rackId: "gone",
+      occupantIds: [],
+      note: 38,
+      pad: { ...entry },
+      chainIds: ["chain-0"],
+    };
 
-    noteLayeredLanding(
-      entry,
-      { chains: [LiveAPI.from("gone")], fromNote: 36 },
-      "t0/d0/pD1",
-      new Set(),
-    );
+    settlePadMoves([entry], new Map([[0, landing]]));
 
-    expect(entry).toStrictEqual({ id: "chain-0" });
+    expect(entry).toStrictEqual({ id: "pad-38", path: "t0/d0/pD1" });
   });
 });

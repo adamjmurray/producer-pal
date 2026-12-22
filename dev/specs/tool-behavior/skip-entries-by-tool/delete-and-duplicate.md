@@ -342,3 +342,15 @@ Part of [Skip entries, tool by tool](README.md).
   `{path, detail}` with no `ok`, since a second `copy_pad` would layer the
   chains again. Two different sources onto one pad still layer, and a device or
   chain destination inserts, so a repeat there is two copies.
+- **A pad copy that layered names every layer.** When the pad already had
+  chains, its own or an earlier copy's, `detail` says how many layers it holds
+  once the call is done and which this copy brought:
+  `layered onto the pad, which now holds 2 layers: t0/d0/pE1/c0 (this copy), t0/d0/pE1/c1`.
+  A caller who didn't mean to stack can delete a layer by that path. A copy onto
+  an empty pad has no `detail`. update-device says the same of a pad or layer
+  move (`(this move)`); chains that were there but moved away in the same call
+  don't count, so a swap has no `detail`. On a pad with more than 8 layers the
+  entry lists only the ones it brought
+  (`…which now holds 17 layers; this copy: t0/d0/pE1/c0, t0/d0/pE1/c1`), and
+  when it brought more than 8, their count and the ends of the run
+  (`this copy: 9 layers, t0/d0/pE1/c0 to t0/d0/pE1/c8`).

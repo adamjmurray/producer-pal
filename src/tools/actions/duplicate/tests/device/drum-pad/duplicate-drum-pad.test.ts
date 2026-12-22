@@ -269,20 +269,6 @@ describe("duplicate - drum pad", () => {
     expectNoCopy(rack);
   });
 
-  it("reports on the copy's own entry that an occupied destination layers", async () => {
-    const rack = registerCopyReadyRack(["snare", "kickCopy"]);
-
-    const result = await copyC1ToD1();
-
-    expect(rack.call).toHaveBeenCalledWith("copy_pad", 36, 38);
-    expect(result).toStrictEqual({
-      id: "pad38",
-      path: "t0/d0/pD1",
-      detail: expect.stringContaining("layers on top of them"),
-    });
-    expect(consoleMock.emitWarning).not.toHaveBeenCalled();
-  });
-
   it("names only the chains the copy created", async () => {
     registerCopyReadyRack(["snare", "kickCopy"]);
 

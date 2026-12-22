@@ -16,7 +16,7 @@ import {
   buildDrumPadFields,
   buildDrumPadFromChains,
   drumPadChainSummary,
-} from "#src/tools/shared/device/helpers/drum-pads-from-chains.ts";
+} from "#src/tools/shared/device/helpers/pads/drum-pads-from-chains.ts";
 import {
   buildAddressedChainInfo,
   buildChainInfo,

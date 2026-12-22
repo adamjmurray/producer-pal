@@ -64,7 +64,7 @@ import {
   copyParamsEarly,
 } from "./helpers/update-device-properties.ts";
 import { updateDeviceTarget } from "./helpers/update-device-target.ts";
-import { noteLayeredLanding } from "./helpers/move-drum-chain.ts";
+import { type PadLanding, settlePadMoves } from "./helpers/move-drum-chain.ts";
 import { updateDrumPadGroup } from "./helpers/update-drum-pad-group.ts";
 import { wrapDevicesInRack } from "./helpers/wrap/wrap-devices-in-rack.ts";
 
@@ -396,17 +396,35 @@ function updateResolved(
   step: Step<DeviceChecked>,
   presetOutcome?: PresetOutcome,
 ): MaybePromise<DeviceEntry> {
+  const { padLandings } = step.checked;
+
+  const onLanding = (landing: PadLanding): void => {
+    padLandings.set(step.index, landing);
+  };
+
   if (resolved.kind === "drum-pad") {
     const id = resolved.group.pad?.id;
 
-    // A virtual pad has no id, so its entry has none to keep if this throws.
+    // A move leaves the pad where it is, so the entry names the pad the chains
+    // landed on. A nested rack's pad has no id to name.
+    const address = (): DeviceEntry => {
+      const landing = padLandings.get(step.index);
+
+      return landing == null
+        ? { ...(id != null && { id }) }
+        : { ...landing.pad, chainIds: [...landing.chainIds] };
+    };
+
     return {
       ...updateDrumPadGroup(
         resolved.group,
         resolved.padPath,
         options,
-        (phrase) => step.landed(phrase, id == null ? {} : { id }),
+        (phrase) => step.landed(phrase, address()),
+        onLanding,
       ),
+      // Read once the chains have moved.
+      ...address(),
     };
   }
 
@@ -427,6 +445,7 @@ function updateResolved(
       landed,
       settled,
       early,
+      onLanding,
     );
 
     step.checked.written.set(update.entry, update.written);
@@ -466,13 +485,6 @@ function settleDeviceUpdate(
 ): void {
   const { checked, entries, outcomes, targets } = done;
   const written: Array<{ id: string }> = [];
-  const movedIds = new Set(
-    checked.padMoves.flatMap((move, index) =>
-      move != null && outcomes[index] === "written"
-        ? move.chains.map((chain) => chain.id)
-        : [],
-    ),
-  );
 
   // A later move can push an earlier target along, so name each one once every
   // target has had its turn. A wrap names its own rack.
@@ -494,17 +506,12 @@ function settleDeviceUpdate(
       );
     }
 
-    const move = checked.padMoves[index];
-    const toPath = checked.lists.destinations[index];
-
-    if (outcomes[index] === "written" && move != null && toPath != null) {
-      noteLayeredLanding(entry, move, toPath, movedIds);
-    }
-
     if (outcomes[index] === "written" && typeof id === "string") {
       written.push({ id });
     }
   }
+
+  settlePadMoves(entries, checked.padLandings);
 
   // Said once the writes are done: it claims what the call did.
   for (const { param, why } of blankTargetIgnores(
@@ -537,11 +544,13 @@ function renamePath(
   before: string | undefined,
 ): void {
   const { path } = pathField(LiveAPI.from(id), container);
+  // A pad its chains moved to has its path already.
+  const was = entry.path ?? before;
 
   if (path != null) {
     entry.path = path;
-  } else if (before != null) {
-    entry.path = before;
+  } else if (was != null) {
+    entry.path = was;
     appendDetail(
       entry,
       "no longer exists: a later target in this call replaced it",

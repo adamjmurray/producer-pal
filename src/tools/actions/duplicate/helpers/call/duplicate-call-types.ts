@@ -20,6 +20,7 @@ import { type NamedTarget } from "#src/tools/shared/validation/lists/named-targe
 import { type TargetNames } from "#src/tools/shared/validation/lists/target-lists.ts";
 import { type ClipDestinations } from "../clip/clip-destinations.ts";
 import { type SlotCopySource } from "../clip/slot-copy/duplicate-clip-slot.ts";
+import { type DuplicateDrumPadResult } from "../device/pad/duplicate-drum-pad.ts";
 import { type ScenePass } from "../sources/scene-clips.ts";
 import { type LaneTarget } from "../sources/copy-clip-to-lane.ts";
 import { type SourceShare } from "../sources/source-plan.ts";
@@ -202,6 +203,8 @@ export interface DuplicateRun {
   lastScene: Map<string, string>;
   /** Each source scene as read, by its id: its clips and length */
   scenes: Map<string, ScenePass>;
+  /** Each pad copy that layered, by its entry: the ids of the chains it brought */
+  layeredPads: Map<DuplicateDrumPadResult, string[]>;
   /** The song meter, read when the call first needs it */
   meter: SongMeter | null;
   sources: SourceShare[];

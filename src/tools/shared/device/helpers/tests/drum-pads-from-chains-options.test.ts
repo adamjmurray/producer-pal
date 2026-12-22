@@ -14,7 +14,7 @@ import {
   drumPadPitch,
   processDrumPads,
   updateDrumPadSoloStates,
-} from "../drum-pads-from-chains.ts";
+} from "../pads/drum-pads-from-chains.ts";
 
 // The chain builders echo their options and a test-only `_state` marker, as the
 // sibling suite's mock does; "active" is STATE.ACTIVE spelled out because a

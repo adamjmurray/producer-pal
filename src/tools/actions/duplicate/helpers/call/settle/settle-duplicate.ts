@@ -16,6 +16,7 @@ import {
   settleDevicePaths,
   type DeviceCopy,
 } from "../../device/device-copy-entry.ts";
+import { noteLayeredCopies } from "../../device/pad/duplicate-drum-pad.ts";
 import { focusIfRequested } from "../../focus-if-requested.ts";
 import { groupCopyMembersDetail } from "./group-copy-members.ts";
 import { releaseSpares } from "../spare/source-spare.ts";
@@ -72,6 +73,8 @@ export async function settleDuplicate(
     settleCopyPaths(withPaths(copies), "scene");
   } else if (type === "device") {
     settleDevicePaths(copies as DeviceCopy[]);
+  } else if (type === "drum-pad") {
+    noteLayeredCopies(run.layeredPads);
   } else if (type === "clip" || type === "scene") {
     // A copy can land on one an earlier copy in this call just made. Say so in
     // that copy's own entry, before anything downstream spends an id that now

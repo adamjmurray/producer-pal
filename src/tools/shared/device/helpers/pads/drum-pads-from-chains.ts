@@ -6,13 +6,13 @@
 import { assertDefined } from "#src/shared/error-message.ts";
 import { midiToNoteName } from "#src/shared/pitch.ts";
 import { STATE } from "#src/tools/constants.ts";
-import { drumPadIdsByNote } from "./path/device-drumpad-navigation.ts";
+import { drumPadIdsByNote } from "../path/device-drumpad-navigation.ts";
 import {
   buildChainInfo,
   computeState,
   deviceHasInstrument,
-} from "./chain-info.ts";
-import { buildDrumPadPath } from "./path/device-path-builders.ts";
+} from "../chain-info.ts";
+import { buildDrumPadPath } from "../path/device-path-builders.ts";
 import { objectPathForApi } from "#src/tools/shared/validation/object-path-for-api.ts";
 
 // A drum pad is reached three ways — as a read target with its DrumPad object,

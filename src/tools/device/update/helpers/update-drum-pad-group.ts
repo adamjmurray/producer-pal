@@ -38,7 +38,7 @@ import {
   refuseIfNoParamLanded,
   updateNonDeviceProperties,
 } from "./update-device-properties.ts";
-import { moveDrumChainToPath } from "./move-drum-chain.ts";
+import { type PadLanding, moveDrumChainToPath } from "./move-drum-chain.ts";
 
 // Settings that belong to one layer. Writing one absolute value to every layer
 // of a stacked pad flattens the balance between them, and `name` has no pad-wide
@@ -87,6 +87,7 @@ export interface DrumPadUpdateResult extends NonDeviceWrites {
  * @param padPath - The pad path as written, e.g. "t0/d0/pC1"
  * @param options - Update options
  * @param landed - Told what has changed as it does, for a throw to say so
+ * @param onLanding - Told where the chains landed, when they move
  * @returns The pad's id and path, and the ids of the chains written to
  * @throws Error for a pad with no chains, which Live ignores every write to
  */
@@ -95,6 +96,7 @@ export function updateDrumPadGroup(
   padPath: string,
   options: UpdateTargetOptions,
   landed?: (phrase: string) => void,
+  onLanding?: (landing: PadLanding) => void,
 ): DrumPadUpdateResult {
   const { pad } = group;
   const padLabel = pathTargetLabel(pad, padPath);
@@ -146,7 +148,13 @@ export function updateDrumPadGroup(
 
   // Only a single-layer pad reaches the chain mixer — the per-layer settings
   // are dropped above once a pad is stacked — so this is one chain's read-back.
-  const mixer = applyToChains(chains, chainOptions, notes, chainsMade);
+  const mixer = applyToChains(
+    chains,
+    chainOptions,
+    notes,
+    chainsMade,
+    onLanding,
+  );
 
   const result: DrumPadUpdateResult = { ...mixer };
 
@@ -239,6 +247,7 @@ function createChainForSample(
  * @param options - Update options, already filtered for this pad
  * @param notes - What the pad's entry has to say, added to
  * @param chainsMade - How many chains the call made on the pad for its sample
+ * @param onLanding - Told where the chains landed, when they move
  * @returns The first chain's mixer read-back; the rest only take pad-wide props
  */
 function applyToChains(
@@ -246,13 +255,14 @@ function applyToChains(
   options: UpdateTargetOptions,
   notes: TargetNotes,
   chainsMade: number,
+  onLanding?: (landing: PadLanding) => void,
 ): NonDeviceWrites {
   const first = chains[0] as LiveAPI;
 
   // Moves the chains the pad held when the call began, not whatever shares the
   // note now: an earlier move in the same call may have landed on this pad.
   if (options.toPath != null) {
-    moveDrumChainToPath(chains, options.toPath, notes);
+    moveDrumChainToPath(chains, options.toPath, notes, onLanding);
   }
 
   // Only reachable on a single-chain pad; a stacked pad drops `name` above.

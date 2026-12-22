@@ -315,12 +315,20 @@ function writeChainCopy(
     // Never undefined: a pad with no destination was refused up front.
     const toPath = body.toPath as string;
 
-    return toPath.trim() === PAD_TO_NEW_TRACK
-      ? duplicateDrumPadToTrack(source, label.name, {
-          deadline: run.context.deadline,
-          manage: manageOffered(run.context),
-        })
-      : duplicateDrumPad(source, toPath, label.name);
+    if (toPath.trim() === PAD_TO_NEW_TRACK) {
+      return duplicateDrumPadToTrack(source, label.name, {
+        deadline: run.context.deadline,
+        manage: manageOffered(run.context),
+      });
+    }
+
+    const { entry, layeredIds } = duplicateDrumPad(source, toPath, label.name);
+
+    if (layeredIds != null) {
+      run.layeredPads.set(entry, layeredIds);
+    }
+
+    return entry;
   }
 
   return body.kind === "chain"
