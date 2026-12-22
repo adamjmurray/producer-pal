@@ -132,8 +132,9 @@ describe("duplicate a range of a clip to the arrangement", () => {
     const read = await readClip(copy.id);
 
     expect(read.arrangementLength).toBe("2bar");
-    // A warped clip loops, so where it starts playing is its firstStart.
-    expect(read.firstStart).toBe("3|1");
+    // Live's "Loop/Warp Short Samples" decides whether the clip loops, and a
+    // looping clip says where it starts playing in firstStart.
+    expect(read.looping ? read.firstStart : read.start).toBe("3|1");
   });
 
   it("copies from partway into an unwarped audio clip", async () => {

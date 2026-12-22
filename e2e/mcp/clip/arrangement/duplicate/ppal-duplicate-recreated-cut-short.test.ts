@@ -36,6 +36,7 @@ import {
   readClipFully,
   readTrackClips,
 } from "../../helpers/clip-io-test-helpers.ts";
+import { lengthBeats } from "../../helpers/arrangement-clip-query-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
 
@@ -78,7 +79,7 @@ function makeOneBar(path: string): Promise<{ id: string }> {
 }
 
 /**
- * A warped 8-bar audio clip.
+ * A warped audio clip of the 8-bar loop. See loopBars for its real length.
  * @param path - Where it goes
  * @returns The created clip
  */
@@ -88,6 +89,17 @@ function makeAudio(path: string): Promise<{ id: string }> {
     sampleFile: DRUM_LOOP_8BAR_FILE,
     warping: true,
   });
+}
+
+/**
+ * How many bars Live made the loop. Never assume 8: with "Loop/Warp Short
+ * Samples" on Auto, Live finds the loop's own tempo and makes 8 bars. With it
+ * unwarped, the loop's 20 seconds fill 9 bars at 108 BPM and 5 at 60 BPM.
+ * @param id - A clip from makeAudio
+ * @returns Its length in bars of 4/4
+ */
+async function loopBars(id: string): Promise<number> {
+  return lengthBeats(await readClipFully(ctx.client!, { id })) / 4;
 }
 
 /**
@@ -121,6 +133,24 @@ async function expectClip(
 
   expect(read.path).toContain(`[${start}]`);
   expect(read.arrangementLength).toBe(length);
+}
+
+/**
+ * Check a copy on the audio lane is 2 bars long, and says it cut the clip that
+ * was inside the loop's full length. The note names that clip by its new start.
+ * @param copy - The copy's entry
+ * @param start - The bar the copy starts at
+ * @param bars - The loop's full length, from loopBars
+ */
+async function expectCutNeighbour(
+  copy: { id: string; detail?: string },
+  start: number,
+  bars: number,
+): Promise<void> {
+  expect(copy.detail).toContain(
+    `shortened the clip at ${AUDIO}/l0[${start + bars}|1]`,
+  );
+  await expectClip(copy.id, `${start}|1`, "2bar");
 }
 
 /**
@@ -215,6 +245,7 @@ describe("a re-created copy asked for less than the clip", () => {
 
   it("keeps an audio clip just past the copy's end whole, off a take lane", async () => {
     const source = await makeAudio(`${AUDIO}[1|1]`);
+    const bars = await loopBars(source.id);
     // A take-lane source to promote from.
     const take = await duplicateClipAndSettle(ctx.client!, source.id, {
       toPath: `${AUDIO}/l0[1|1]`,
@@ -224,37 +255,39 @@ describe("a re-created copy asked for less than the clip", () => {
 
     expect(copy.detail).not.toContain("shortened");
     await expectClip(copy.id, "25|1", "2bar");
-    await expectClip(neighbour.id, "27|1", "8bar");
+    await expectClip(neighbour.id, "27|1", `${bars}bar`);
   });
 
   // Live makes audio on a lane the whole sample long, so a neighbour inside
   // that stretch is cut, and the copy's entry says so.
   it("says the clip it cut, for audio onto a take lane", async () => {
     const source = await makeAudio(`${AUDIO}[1|1]`);
+    const bars = await loopBars(source.id);
 
     await makeAudio(`${AUDIO}/l0[27|1]`);
 
     const copy = await copyOne(source.id, `${AUDIO}/l0[25|1]`);
 
-    // The note names the cut clip where it now starts.
-    expect(copy.detail).toContain(`shortened the clip at ${AUDIO}/l0[33|1]`);
-    await expectClip(copy.id, "25|1", "2bar");
+    await expectCutNeighbour(copy, 25, bars);
   });
 
-  // The loop is 8 bars warped but 9 bars of seconds at the Set's tempo. Live
-  // makes it 8 bars long, so a clip in the ninth bar is untouched.
+  // On Auto the loop is 8 bars warped but 9 bars of seconds at the Set's tempo.
+  // Live makes it 8 bars long, so a clip in the ninth bar is untouched. With the
+  // setting unwarped both are 9 bars, so only Auto tells them apart.
   it("leaves alone a clip past the warped length, for audio onto a take lane", async () => {
     const source = await makeAudio(`${AUDIO}[1|1]`);
-    const neighbour = await makeAudio(`${AUDIO}/l0[33|1]`);
+    const bars = await loopBars(source.id);
+    const neighbour = await makeAudio(`${AUDIO}/l0[${25 + bars}|1]`);
     const copy = await copyOne(source.id, `${AUDIO}/l0[25|1]`);
 
     expect(copy.detail ?? "").not.toMatch(/overwrote|shortened/);
-    await expectClip(neighbour.id, "33|1", "8bar");
+    await expectClip(neighbour.id, `${25 + bars}|1`, `${bars}bar`);
     await expectClip(copy.id, "25|1", "2bar");
   });
 
   // At a slow tempo the sample's seconds are fewer beats than its warped
-  // length, and Live still clears the warped length.
+  // length, and Live still clears the warped length. This too needs Auto to tell
+  // the two apart.
   it("says the clip it cut past the sample's seconds, at a slow tempo", async () => {
     await ctx.client!.callTool({
       name: "ppal-update-live-set",
@@ -262,13 +295,14 @@ describe("a re-created copy asked for less than the clip", () => {
     });
 
     const source = await makeAudio(`${AUDIO}[1|1]`);
+    const bars = await loopBars(source.id);
 
-    await makeAudio(`${AUDIO}/l0[31|1]`);
+    // Two bars before the copy's full length ends: 31|1 on Auto.
+    await makeAudio(`${AUDIO}/l0[${23 + bars}|1]`);
 
     const copy = await copyOne(source.id, `${AUDIO}/l0[25|1]`);
 
-    expect(copy.detail).toContain(`shortened the clip at ${AUDIO}/l0[33|1]`);
-    await expectClip(copy.id, "25|1", "2bar");
+    await expectCutNeighbour(copy, 25, bars);
   });
 
   it("makes audio copies in reverse order at a slow tempo, none cut", async () => {
@@ -289,6 +323,7 @@ describe("a re-created copy asked for less than the clip", () => {
 
   it("says the clip it cut, for part of audio onto a take lane", async () => {
     const source = await makeAudio(`${AUDIO}[1|1]`);
+    const bars = await loopBars(source.id);
 
     await makeAudio(`${AUDIO}/l0[47|1]`);
 
@@ -298,9 +333,7 @@ describe("a re-created copy asked for less than the clip", () => {
       arrangementLength: "2bar",
     });
 
-    // The note names the cut clip where it now starts.
-    expect(copy.detail).toContain(`shortened the clip at ${AUDIO}/l0[53|1]`);
-    await expectClip(copy.id, "45|1", "2bar");
+    await expectCutNeighbour(copy, 45, bars);
   });
 
   it("makes audio copies in reverse order onto a take lane, none cut", async () => {
@@ -322,6 +355,7 @@ describe("a re-created copy asked for less than the clip", () => {
   // the second source before its turn.
   it("refuses audio onto a take lane ahead of a later source on it", async () => {
     const first = await makeAudio(`${AUDIO}[1|1]`);
+    const bars = await loopBars(first.id);
     const second = await makeAudio(`${AUDIO}/l0[29|1]`);
 
     const result = await ctx.client!.callTool({
@@ -335,7 +369,7 @@ describe("a re-created copy asked for less than the clip", () => {
     });
 
     expect(JSON.stringify(result)).toContain("could cut id");
-    await expectClip(second.id, "29|1", "8bar");
+    await expectClip(second.id, "29|1", `${bars}bar`);
   });
 
   // Live may shorten the new clip or overwrite the one in the way; the entry

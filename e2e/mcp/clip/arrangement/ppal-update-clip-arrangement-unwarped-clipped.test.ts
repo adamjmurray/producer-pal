@@ -7,8 +7,10 @@
  * E2E tests for resizing an unwarped audio clip that spans less than its
  * sample.
  *
- * An unwarped clip made 6 bars before another clip is created at its warped
- * length (8 bars) while its markers still cover the whole 9-bar sample. A
+ * With Live's "Loop/Warp Short Samples" on Auto, an unwarped clip made 6 bars
+ * before another clip is created at its warped length (8 bars) while its markers
+ * still cover the whole 9-bar sample. With the setting unwarped, it is made 9
+ * bars long, so the tests lay a clip over its ninth bar for the same result. A
  * resize that converted seconds to beats at span / markers landed a 2-bar ask
  * at 2 bars and a quarter note. Read-back is the oracle.
  *
@@ -48,8 +50,8 @@ function makeLoop(path: string, warping: boolean): Promise<{ id: string }> {
 }
 
 /**
- * Make an unwarped clip 6 bars before a warped one, so Live creates it shorter
- * than its sample.
+ * Make an unwarped clip that spans less than its sample, whichever way Live's
+ * "Loop/Warp Short Samples" is set.
  * @param lane - "" for the main lane, or "/l0" for the first take lane
  * @returns The unwarped clip's id
  */
@@ -58,12 +60,17 @@ async function makeClippedClip(lane: string): Promise<string> {
 
   const made = await makeLoop(`${AUDIO}${lane}[21|1]`, false);
   const { id } = made;
-  const clip = await readClipFully(ctx.client!, { id });
+  let clip = await readClipFully(ctx.client!, { id });
 
-  // create-clip says so itself: the sample's length, and the shorter span.
-  expect(made).toStrictEqual(
-    expect.objectContaining({ length: "9bar", arrangementLength: "8bar" }),
-  );
+  if (clip.arrangementLength === "9bar") {
+    await makeLoop(`${AUDIO}${lane}[29|1]`, true);
+    clip = await readClipFully(ctx.client!, { id });
+  } else {
+    // create-clip says so itself: the sample's length, and the shorter span.
+    expect(made).toStrictEqual(
+      expect.objectContaining({ length: "9bar", arrangementLength: "8bar" }),
+    );
+  }
 
   // The whole point: it spans 8 bars of a 9-bar sample.
   expect(clip.arrangementLength).toBe("8bar");

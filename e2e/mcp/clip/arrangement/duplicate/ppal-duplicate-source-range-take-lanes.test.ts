@@ -222,7 +222,9 @@ describe("duplicate a range of a clip to and from a take lane", () => {
 
     expect(copy.path).toBe(`t${AUDIO_TRACK}/l0[17|1]`);
     expect(read.arrangementLength).toBe("2bar");
-    expect(read.firstStart).toBe("3|1");
+    // Live's "Loop/Warp Short Samples" decides whether the clip loops, and a
+    // looping clip says where it starts playing in firstStart.
+    expect(read.looping ? read.firstStart : read.start).toBe("3|1");
 
     // Nothing is left on the main lane but the source.
     expect(

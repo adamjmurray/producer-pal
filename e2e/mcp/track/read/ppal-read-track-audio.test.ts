@@ -104,6 +104,16 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     }
   }
 
+  // Set to loop, since Live's "Loop/Warp Short Samples" can make it a one-shot
+  // that plays once and stops. create-clip ignores `looping` for audio.
+  async function createLoopingClip(path: string): Promise<void> {
+    await call("ppal-create-clip", {
+      path,
+      sampleFile: DRUM_LOOP_FILE_REPORTED,
+    });
+    await call("ppal-update-clip", { path, looping: true });
+  }
+
   it("measures a playing track, reads it, and deletes the listener", async () => {
     const mix = `t${AUDIO_TRACK}`;
     const reference = await createBareAudioTrack();
@@ -344,10 +354,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
     // Both loop: a one-shot clip stops, and the bars after it have no clip.
     for (const slot of ["s1", "s2"]) {
-      await call("ppal-create-clip", {
-        path: `${track}/${slot}`,
-        sampleFile: DRUM_LOOP_FILE_REPORTED,
-      });
+      await createLoopingClip(`${track}/${slot}`);
     }
 
     await createTestDeviceAt(ctx.client!, LISTENER, track);
@@ -384,10 +391,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
   it("reads a Session clip that was playing before the listener was added", async () => {
     const track = `t${AUDIO_TRACK}`;
 
-    await call("ppal-create-clip", {
-      path: `${track}/s1`,
-      sampleFile: DRUM_LOOP_FILE_REPORTED,
-    });
+    await createLoopingClip(`${track}/s1`);
     await call("ppal-playback", {
       action: "play-session-clips",
       path: `${track}/s1`,
