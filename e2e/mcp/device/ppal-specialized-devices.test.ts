@@ -703,6 +703,19 @@ describe("specialized devices: Simpler", () => {
     },
   );
 
+  // Only a Windows path that climbs above its root is refused.
+  it.runIf(process.platform === "darwin" && !LIVE_12_3)(
+    "loads a macOS path that climbs above its root",
+    async () => {
+      const id = await createInstrument("Simpler");
+      const path = `/..${SAMPLE_FILE}`;
+
+      expect(await writeSample(id, path)).toStrictEqual([
+        { name: "sample", value: path },
+      ]);
+    },
+  );
+
   it.skipIf(LIVE_12_3)(
     "reports a sample reloaded from its own path as a value",
     async () => {

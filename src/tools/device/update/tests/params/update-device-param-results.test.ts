@@ -469,8 +469,6 @@ describe("updateDevice - written param values", () => {
 
   it.each([
     ["a missing file on a share", "\\\\nas\\Audio\\missing.aif"],
-    ["a '..' at the share's root", "\\\\nas\\Audio\\..\\kick.aif"],
-    ["another share reached by '..'", "\\\\nas\\Other\\..\\Audio\\kick.aif"],
     ["a trailing separator", "\\\\nas\\Audio\\kick.aif\\"],
   ])("still refuses %s while a share's sample stays", (_label, value) => {
     const { sample } = registerSimplerWithSample();

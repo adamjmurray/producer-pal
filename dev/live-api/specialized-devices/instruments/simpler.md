@@ -44,8 +44,14 @@ State / mode selectors:
 
 - `crop()` — destructive: trims the sample to its current start/end markers
 - `guess_playback_length()` — heuristic: sets playback length from transients
-- `replace_sample(file_path)` — undocumented; loads a new sample file
-- `reverse()` — destructive: reverses the sample
+- `replace_sample(file_path)` — undocumented; loads a new sample file. Reports
+  success for a path it can't load. On macOS (12.4.17) a missing file, a folder
+  and `/` each leave the old sample, and `/../<path>` loads, reading back with
+  the `/../` still in it. On Windows a path above the drive's root
+  (`C:\..\kick.aif`) drops the old sample, and `file_path` then reads a bare
+  `C:/`, so a bare root counts as no sample.
+- `reverse()` — destructive: reverses the sample. This and `crop()` change the
+  sample's file path and name (`…/Samples/Processed/Reverse/sample R.aif`)
 - `warp_as(beats: int)` — sets warp tempo so the sample spans `beats` beats
 - `warp_double()` — doubles the warp tempo (halves length)
 - `warp_half()` — halves the warp tempo (doubles length)
@@ -66,10 +72,10 @@ Read-only fields in `read-device`'s `params` output:
 Writable via `update-device`'s `params` arg:
 
 - `sample` (string path) — set via the `params` arg only; there is no top-level
-  `sample` argument on create/update-device. Reads back as `null` when no sample
-  loaded. The focused `include: ["sample"]` read surfaces it as a flat top-level
-  `sample` field (discovery view, e.g. scanning every pad in a drum rack); the
-  full `include: ["params"]` set also includes it.
+  `sample` argument on create/update-device. Left out of a read when no sample
+  is loaded. The focused `include: ["sample"]` read surfaces it as a flat
+  top-level `sample` field (discovery view, e.g. scanning every pad in a drum
+  rack); the full `include: ["params"]` set also includes it.
 - `gainDb` (float dB) — the loaded sample's gain, using the same linear↔dB
   mapping as track/clip gain (`gain-conversion`). Reads/writes only when a
   single sample is loaded (refused with a reason otherwise). A normal

@@ -101,6 +101,22 @@ Part of [Skip entries, tool by tool](README.md).
   to re-run. Where the sync param write is all there is (create-device, a rack's
   `pC1/d0/` shortcut) the entry says to use update-device on the Simpler's own
   path.
+- **A Simpler `sample` write says whether the file loaded.** Live reports
+  success for a path it can't load, so the entry goes by the path read back. The
+  same holds through a pad's `sample`, create-device and `copyParamsFrom` (which
+  puts the reason in `skipped`).
+  - Refused before the write (`ok: false`): a path that isn't absolute, and a
+    drive or `\\server\share` path that climbs above its root (`C:\..\kick.aif`)
+    or resolves to its root or ends in `.` or `..` (`C:\`, `C:\kits\..`).
+  - The read-back didn't move and isn't the file sent: `ok: false`, and the old
+    sample `is still there`. An empty Simpler that stays empty is `ok: false`
+    too.
+  - The Simpler held a sample and now reads empty or a bare root (`C:/`): the
+    write changed it, so the entry is `value: null` with the `detail`
+    `not loaded — check the path; the Simpler lost "<path>" and is now empty`,
+    and no `ok`. A lone one is a result, not a throw.
+  - Any other path read back is a plain `value`, even with another file name: a
+    `reverse` or `crop` in the same call moves the Simpler to a new file.
 - **update-device's `params` take `-inf` as the param's lowest value.** `-inf`
   and `-inf dB` (also `-∞`, `-infinity`, a Unicode minus) on a param that shows
   a number line go to the end that reads `-inf` (`-inf dB`, `-∞ dB`), else to

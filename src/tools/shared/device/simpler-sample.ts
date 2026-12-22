@@ -5,6 +5,10 @@
 
 import { isAbsolutePath } from "#src/tools/shared/remote-script/absolute-path.ts";
 import { DEVICE_CLASS } from "#src/tools/constants.ts";
+import {
+  isSampleFilePath,
+  samplePathRefusal,
+} from "#src/tools/shared/device/helpers/params/sample-path.ts";
 import { dbToLiveGain } from "#src/tools/shared/helpers/gain-conversion.ts";
 import { liveVersionAtLeast } from "#src/tools/shared/helpers/live-api-values.ts";
 
@@ -51,9 +55,9 @@ export function probeSimplerSample(
     return { kind: "empty" };
   }
 
-  const path = firstSample.getProperty("file_path") as string | undefined;
+  const path = loadedFilePath(firstSample);
 
-  if (!path) {
+  if (path == null) {
     return { kind: "empty" };
   }
 
@@ -81,6 +85,12 @@ export function setSimplerSample(
 
   if (!isAbsolutePath(trimmed)) {
     return `'sample' must be an absolute file path (got "${trimmed}")`;
+  }
+
+  const refusal = samplePathRefusal(trimmed);
+
+  if (refusal != null) {
+    return refusal;
   }
 
   const unwritable = unwritableSimplerReason(device, "sample");
@@ -119,7 +129,7 @@ export function setSimplerGain(device: LiveAPI, dB: number): string | null {
 
   const sample = device.getChildAt("sample", 0);
 
-  if (sample?.getProperty("file_path") == null) {
+  if (sample == null || loadedFilePath(sample) == null) {
     return `'gainDb' requires a loaded sample`;
   }
 
@@ -146,6 +156,17 @@ export function isSingleSampleSimpler(
     className === DEVICE_CLASS.SIMPLER &&
     !((device.getProperty("multi_sample_mode") as number) > 0)
   );
+}
+
+/**
+ * The file a Simpler's sample child holds.
+ * @param sample - The Sample object
+ * @returns Its path, or undefined when no file is loaded
+ */
+function loadedFilePath(sample: LiveAPI): string | undefined {
+  const path = sample.getProperty("file_path") as string | null | undefined;
+
+  return path != null && isSampleFilePath(path) ? path : undefined;
 }
 
 /** Simpler's `replace_sample` function was added in Live 12.4. */

@@ -244,6 +244,33 @@ describe("setSimplerSample", () => {
   });
 });
 
+describe("setSimplerSample with a path that names no file", () => {
+  it.each([
+    [String.raw`C:\..\Samples\kick.aif`, "climbs above its root"],
+    ["C:/../Samples/kick.aif", "climbs above its root"],
+    [String.raw`\\nas\Audio\..\kick.aif`, "climbs above its root"],
+    ["C:/", "must name a file"],
+  ])("refuses %s before the write", (path, reason) => {
+    const device = registerSimpler();
+
+    expectSampleRefused(
+      setSimplerSample(LiveAPI.from("id simpler-1"), path),
+      device,
+      reason,
+    );
+  });
+
+  it.each(["/../Users/a/kick.aif", "/a/b/../../../kick.aif"])(
+    "sends %s to Live, which loads it on macOS",
+    (path) => {
+      const device = registerSimpler();
+
+      expect(setSimplerSample(LiveAPI.from("id simpler-1"), path)).toBeNull();
+      expect(device.call).toHaveBeenCalledWith("replace_sample", path);
+    },
+  );
+});
+
 describe("probeSimplerSample", () => {
   it("reports not-simpler for a non-Simpler device class", () => {
     const device = registerMockObject("op-1", {
@@ -283,6 +310,15 @@ describe("probeSimplerSample", () => {
     ).toStrictEqual({ kind: "empty" });
   });
 
+  // What Live on Windows reports once it has dropped the sample.
+  it("reports empty when the path is a bare root", () => {
+    registerSimplerWithSample({ filePath: "C:/" });
+
+    expect(
+      probeSimplerSample(LiveAPI.from("id simpler-1"), "Simpler"),
+    ).toStrictEqual({ kind: "empty" });
+  });
+
   it("reports single with the sample path and gain when a sample is loaded", () => {
     registerSimplerWithSample({ gain: 0.5 });
 
@@ -299,6 +335,15 @@ describe("setSimplerGain", () => {
     expect(setSimplerGain(LiveAPI.from("id simpler-1"), 0)).toBeNull();
 
     expect(sample.set).toHaveBeenCalledWith("gain", dbToLiveGain(0));
+  });
+
+  it("refuses a sample child that holds no file", () => {
+    const sample = registerSimplerWithSample({ filePath: "C:/" });
+
+    expect(setSimplerGain(LiveAPI.from("id simpler-1"), 0)).toBe(
+      "'gainDb' requires a loaded sample",
+    );
+    expect(sample.set).not.toHaveBeenCalled();
   });
 
   it("refuses a non-numeric value", () => {

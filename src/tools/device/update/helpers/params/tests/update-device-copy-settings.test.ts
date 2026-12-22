@@ -208,6 +208,55 @@ describe("updateDevice - copyParamsFrom settings", () => {
         }),
       );
     });
+
+    it("says so when Live drops the target's own sample", () => {
+      registerSimpler("101", 0, "/Library/kick.aif");
+
+      const { device, sample } = registerSimpler(
+        "102",
+        1,
+        "/Library/snare.aif",
+      );
+
+      device.call.mockImplementation((method: string) => {
+        if (method === "replace_sample") {
+          sample.properties.file_path = "/";
+        }
+      });
+
+      const result = copyOnto("102");
+
+      expect(result).toStrictEqual(
+        entryFor("102", {
+          copied: {
+            params: 0,
+            skipped: [
+              'sample: not loaded — check the path; the Simpler lost "/Library/snare.aif" and is now empty',
+              "gainDb: 'gainDb' requires a loaded sample",
+            ],
+          },
+        }),
+      );
+    });
+
+    it("says so when an empty target stays empty", () => {
+      registerSimpler("101", 0, "/Library/kick.aif");
+      registerSimpler("102", 1, "");
+
+      const result = copyOnto("102");
+
+      expect(result).toStrictEqual(
+        entryFor("102", {
+          copied: {
+            params: 0,
+            skipped: [
+              "sample: not loaded — check the path",
+              "gainDb: 'gainDb' requires a loaded sample",
+            ],
+          },
+        }),
+      );
+    });
   });
 
   it("says when a copy overrode arrangement automation", () => {

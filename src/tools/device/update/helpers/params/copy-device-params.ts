@@ -83,7 +83,7 @@ export function copyDeviceParams(
   }
 
   const skipped: string[] = [];
-  const settings = copySettings(source, target, skipped);
+  const settings = copySettings(source, target, skipped, notes);
   // Only a wrapper's slots were read, by the refusal check above.
   const leave =
     seen.targetSlots == null
@@ -141,12 +141,14 @@ function copyRefusal(
  * @param source - The device to copy from
  * @param target - The device to copy onto
  * @param skipped - Settings that did not copy, added to with the reason
+ * @param notes - Marked when a setting that did not copy lost its old value
  * @returns The settings that took a new value
  */
 function copySettings(
   source: LiveAPI,
   target: LiveAPI,
   skipped: string[],
+  notes: TargetNotes,
 ): string[] {
   const changed: string[] = [];
 
@@ -171,15 +173,18 @@ function copySettings(
         ? value
         : JSON.stringify(value),
     ) as [UnresolvedParam | WrittenPseudoParam];
-    const reason =
+    const failed =
       "ok" in written
         ? written.detail
         : written.writeFailed?.(setting.read(target));
 
-    if (reason == null) {
+    if (failed == null) {
       changed.push(setting.name);
+    } else if (typeof failed === "string") {
+      skipped.push(`${setting.name}: ${failed}`);
     } else {
-      skipped.push(`${setting.name}: ${reason}`);
+      noteLanded(notes, "copyParamsFrom");
+      skipped.push(`${setting.name}: ${failed.detail}`);
     }
   }
 

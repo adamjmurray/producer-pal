@@ -9,6 +9,8 @@ import {
   setSimplerGain,
   setSimplerSample,
 } from "#src/tools/shared/device/simpler-sample.ts";
+import { isSameSamplePath } from "#src/tools/shared/device/helpers/params/sample-path.ts";
+import { type ClearedWrite } from "#src/tools/shared/device/helpers/param-reading.ts";
 import { liveGainToDb } from "#src/tools/shared/helpers/gain-conversion.ts";
 import {
   NOTE_PITCH_BEND_RANGE_MAX,
@@ -110,71 +112,34 @@ function sampleAction(method: string) {
 }
 
 /**
- * Why a `sample` write left the sample that was already loaded. Live takes
- * `replace_sample` for a path naming no loadable file, loads nothing and
- * reports success, so a read-back that never moved is the only sign it failed.
- * A path that reads back as itself landed, even where it was already loaded.
+ * Why a `sample` write didn't load the file. Live takes `replace_sample` for a
+ * path it can't load and reports success; it then either keeps the old sample
+ * or drops it, so the read-back is the only sign. Any other path read back is a
+ * write that landed: a later reverse or crop moves the Simpler to a new file.
  * @param write - The requested path, and the path before and after the write
- * @returns The reason the sample never loaded, or undefined when it did
+ * @returns Why it failed, or undefined when it landed
  */
-function sampleWriteFailed(write: PseudoParamWrite): string | undefined {
-  const { before, after } = write;
+function sampleWriteFailed(
+  write: PseudoParamWrite,
+): string | ClearedWrite | undefined {
+  const before = write.before as string | undefined;
+  const after = write.after as string | undefined;
 
-  if (after !== before || samePath(after, write.requested)) {
-    return undefined;
+  if (after == null) {
+    return before == null
+      ? NOT_LOADED
+      : {
+          detail: `${NOT_LOADED}; the Simpler lost "${before}" and is now empty`,
+        };
   }
 
-  return `not loaded — check the path; "${String(before)}" is still there`;
+  return after !== before ||
+    isSameSamplePath(after, String(write.requested).trim())
+    ? undefined
+    : `${NOT_LOADED}; "${before}" is still there`;
 }
 
-/**
- * Whether Live's read-back is the path the call asked for.
- * @param readBack - The path Live reports
- * @param requested - The path the call asked for
- * @returns True when both name the same file
- */
-function samePath(readBack: unknown, requested: string | number): boolean {
-  return (
-    readBack === requested ||
-    (typeof requested === "string" && readBack === reportedPath(requested))
-  );
-}
-
-/**
- * A path as `file_path` reads it back after Live loads the file. Live resolves
- * "." and ".." in a Windows path, and keeps the case it was sent. A drive path
- * comes back with forward slashes, a share as `\\server\share\…`.
- * @param path - The path the call asked for
- * @returns The path `file_path` reads back
- */
-function reportedPath(path: string): string {
-  const [, drive, server, rest] =
-    /^(?:([a-z]:)|[\\/]{2}([^\\/]+))[\\/](.*[^\\/])$/i.exec(path) ?? [];
-
-  if (rest == null) {
-    return path;
-  }
-
-  const folders: string[] = [];
-  const rootFolders = drive == null ? 1 : 0; // the share's own name
-
-  for (const folder of rest.split(/[\\/]+/)) {
-    if (folder === "..") {
-      // Live can't load a path that climbs above its root.
-      if (folders.length <= rootFolders) {
-        return path;
-      }
-
-      folders.pop();
-    } else if (folder !== "" && folder !== ".") {
-      folders.push(folder);
-    }
-  }
-
-  return drive == null
-    ? [`\\\\${server}`, ...folders].join("\\")
-    : [drive, ...folders].join("/");
-}
+const NOT_LOADED = "not loaded — check the path";
 
 // Max can't reach the pitch bend ranges: ppal-update-device writes them through
 // the remote script and ppal-read-device lists them, so the sync dispatch here
