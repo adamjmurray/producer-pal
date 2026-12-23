@@ -1,8 +1,13 @@
 # AI Routers
 
 One account gets you AI models from every big company: Claude, Gemini, GPT and
-more. Add some credit, then switch models whenever you like. You pay only for
-what you use. Not sure which? Use OpenRouter.
+more. Add some credit, then switch models whenever you like. Not sure which
+router? Use OpenRouter.
+
+The router charges for what you use (see
+[AI Costs and Results](/support#ai-costs-and-results)). Many routers also offer
+free models, but their rate limits are tight: expect long waits between replies,
+which makes Producer Pal slow to use.
 
 ## What You Need
 
