@@ -1,7 +1,7 @@
 # Desktop Apps
 
 Already pay for Claude, ChatGPT, Gemini or Mistral? Add Producer Pal to its
-desktop app at no extra cost.
+desktop app. Usage counts toward your plan's limits.
 
 ## Claude Desktop
 

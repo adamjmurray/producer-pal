@@ -53,6 +53,7 @@ features:
 <div class="quick-install">
 <h2 class="quick-install-title" id="install">Install in one step</h2>
 <p class="quick-install-subtitle">Add Producer Pal to your AI app, open Ableton Live, and say <strong>"connect to ableton"</strong>. The AI sets up the rest.</p>
+<p class="quick-install-cost">Producer Pal is free. The AI is not, unless you run a local model: your AI provider charges for usage, including mistakes and results you don't keep.</p>
 <div class="quick-install-grid">
 <div class="quick-install-card">
 <h3 class="quick-install-name">Claude Code</h3>
@@ -115,6 +116,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 <a class="quick-install-more" href="/guide/rest-api">REST API guide</a>
 </div>
 <p class="quick-install-footnote">Needs Ableton Live 12.3+ with Max for Live. The commands need Node.js 20+. ChatGPT, Antigravity, Mistral Vibe and every other option are in the <a href="/installation">Installation Guide</a>.</p>
+<p class="quick-install-footnote">Results vary by model and task and aren't guaranteed. See <a href="/support#ai-costs-and-results">AI Costs and Results</a>.</p>
 </div>
 
 ## Demos

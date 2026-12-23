@@ -1,7 +1,9 @@
 ::: tip Keep an eye on cost
 
-Online AI charges for what you use. Long chats with the smartest models cost the
-most, so check your balance on the service's website now and then.
+Online AI charges for what you use, including mistakes and results you don't
+keep. Long chats with the smartest models cost the most, so check your balance
+on the service's website now and then. See
+[AI Costs and Results](/support#ai-costs-and-results).
 
 :::
 
