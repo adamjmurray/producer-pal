@@ -27,7 +27,7 @@ export function UsageChargesNote({ provider }: UsageChargesNoteProps) {
       data-testid="usage-charges-note"
     >
       Your provider charges for usage, including mistakes and results you don't
-      use.{" "}
+      keep.{" "}
       <a
         href={AI_COSTS_DOCS_URL}
         target="_blank"
