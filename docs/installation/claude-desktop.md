@@ -3,6 +3,8 @@
 Anthropic's Claude Desktop app is an easy way to use Producer Pal with a Claude
 account.
 
+<!--@include: ../_partials/plan-usage-note.md-->
+
 ## Requirements
 
 <div class="download-band download-band-compact download-band-dual">

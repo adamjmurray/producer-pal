@@ -4,6 +4,8 @@ Use Producer Pal in your web browser at
 [chat.mistral.ai](https://chat.mistral.ai/), the Mistral Vibe web app (formerly
 Le Chat).
 
+<!--@include: ../_partials/plan-usage-note.md-->
+
 <!--@include: ../_partials/web-chat-warning.md-->
 
 ## Requirements

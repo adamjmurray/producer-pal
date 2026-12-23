@@ -3,6 +3,8 @@
 OpenAI's ChatGPT desktop app is an easy way to use Producer Pal with an OpenAI
 account.
 
+<!--@include: ../_partials/plan-usage-note.md-->
+
 ::: warning Use Codex mode, not ChatGPT
 
 Producer Pal only works in the app's **Codex** mode. MCP servers are configured

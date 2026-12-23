@@ -4,6 +4,8 @@ Google's agent app for Gemini models. Setup takes one extra step compared to the
 other desktop apps, because custom MCP servers are added by editing a config
 file instead of filling in a form.
 
+<!--@include: ../_partials/plan-usage-note.md-->
+
 ## Requirements
 
 <!--@include: ../_partials/live-requirement.md-->
