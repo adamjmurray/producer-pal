@@ -2,6 +2,8 @@
 
 Use Producer Pal with Google's command line coding assistant.
 
+<!--@include: ../_partials/plan-usage-note.md-->
+
 ::: warning Best with a subscription
 
 Antigravity CLI works best with a

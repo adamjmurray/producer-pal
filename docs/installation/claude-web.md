@@ -3,6 +3,8 @@
 Use Producer Pal in your web browser at [claude.ai](https://claude.ai/),
 Anthropic's Claude web app.
 
+<!--@include: ../_partials/plan-usage-note.md-->
+
 <!--@include: ../_partials/web-chat-warning.md-->
 
 ## Requirements

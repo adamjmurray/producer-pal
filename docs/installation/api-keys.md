@@ -1,9 +1,9 @@
 # API Keys
 
 Use a key straight from one AI company. An API key is a password-like code that
-lets Producer Pal use your account, and the company charges for what you use.
-Want models from every company in one account? [Use an AI router](./ai-routers)
-instead.
+lets Producer Pal use your account, and the company charges for what you use
+(see [AI Costs and Results](/support#ai-costs-and-results)). Want models from
+every company in one account? [Use an AI router](./ai-routers) instead.
 
 ## What You Need
 
