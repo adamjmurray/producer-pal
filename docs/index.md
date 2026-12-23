@@ -202,6 +202,13 @@ Set with no AI involved. There's also a portable [Agent Skill](/guide/skills)
 for Claude Code, Codex CLI, Antigravity CLI, and any SKILL.md-compatible
 runtime.
 
+It goes beyond what one Max for Live device can do. A Python
+[remote script](/guide/remote-script) (a Live control surface) adds clip
+automation, undo, and loading plug-ins and presets. Small companion devices give
+[full control of third-party plug-ins](/guide/plugins), add per-note (MPE)
+expression, and listen to a track to measure its level, stereo image and
+spectrum for mixing advice.
+
 Producer Pal is free, open-source (MIT), and developed in the open, with updates
 for new Ableton Live features.
 
