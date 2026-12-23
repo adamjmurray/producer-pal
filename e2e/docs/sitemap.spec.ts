@@ -228,6 +228,20 @@ function normalizeUrlForSitemap(
   }
 }
 
+/**
+ * Whether a console message came from a frame on another site.
+ * @param sourceUrl - Where the message was logged; empty when unknown
+ * @param pageUrl - The page under test
+ * @returns True only for a known http(s) source on a different origin
+ */
+function isFromAnotherSite(sourceUrl: string, pageUrl: string): boolean {
+  if (!sourceUrl.startsWith("http")) {
+    return false;
+  }
+
+  return new URL(sourceUrl).origin !== new URL(pageUrl).origin;
+}
+
 let sitemapUrls: string[] = [];
 let anchorIndex: Map<string, Set<string>> = new Map();
 let consoleErrors: string[] = [];
@@ -245,6 +259,11 @@ test.describe("Docs Site Sitemap Tests", () => {
 
     // Listen to console events
     page.on("console", (msg) => {
+      // Embedded players (YouTube) log their own warnings, which vary by machine.
+      if (isFromAnotherSite(msg.location().url, page.url())) {
+        return;
+      }
+
       const type = msg.type();
       const text = msg.text();
 

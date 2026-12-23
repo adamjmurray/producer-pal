@@ -25,21 +25,26 @@ Upgrading from a previous version? See the
 
 ## Step 1: Choose Your AI {#choose-how-you-want-to-use-it}
 
-Producer Pal is free. The AI it talks to usually isn't. There are three ways to
-get one:
+Producer Pal is free. The AI it talks to is not, unless you run a local model:
+its provider charges for usage, including mistakes and results you don't keep.
+Results vary by model and task and aren't guaranteed. See
+[AI Costs and Results](/support#ai-costs-and-results).
 
-| Option                                                     | Cost                 | Best for                           | The catch                                     |
-| ---------------------------------------------------------- | -------------------- | ---------------------------------- | --------------------------------------------- |
-| [1. Your AI subscription](#option-1-use-your-subscription) | Nothing extra        | Anyone who already pays for an AI  | You use that company's models and app         |
-| [2. Pay-as-you-go API keys](#option-2-use-api-keys)        | Pay for what you use | Trying lots of different AI models | Costs more than a subscription                |
-| [3. A local model](#option-3-use-a-local-model)            | Free                 | Privacy, offline use, full control | Needs a powerful computer; slower, less smart |
+There are three ways to get an AI:
+
+| Option                                                     | Cost                    | Best for                           | The catch                                     |
+| ---------------------------------------------------------- | ----------------------- | ---------------------------------- | --------------------------------------------- |
+| [1. Your AI subscription](#option-1-use-your-subscription) | Uses your plan's limits | Anyone who already pays for an AI  | You use that company's models and app         |
+| [2. Pay-as-you-go API keys](#option-2-use-api-keys)        | Pay for what you use    | Trying lots of different AI models | Costs more than a subscription                |
+| [3. A local model](#option-3-use-a-local-model)            | Free                    | Privacy, offline use, full control | Needs a powerful computer; slower, less smart |
 
 Not sure? If you already have an AI subscription, use it.
 
 ### Option 1: Use Your AI Subscription {#option-1-use-your-subscription}
 
 **Recommended if you already pay for Claude, ChatGPT, Gemini or Mistral.** You
-add Producer Pal to the app you already have, at no extra cost.
+add Producer Pal to the app you already have, and usage counts toward your
+plan's limits.
 
 #### Desktop Apps
 

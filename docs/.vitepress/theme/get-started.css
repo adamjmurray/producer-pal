@@ -172,6 +172,13 @@
     font-size: 17px;
     color: var(--vp-c-text-2);
     text-align: center;
+    margin: 0 0 10px;
+  }
+
+  .quick-install-cost {
+    font-size: 15px;
+    color: var(--vp-c-text-2);
+    text-align: center;
     margin: 0 0 28px;
   }
 
