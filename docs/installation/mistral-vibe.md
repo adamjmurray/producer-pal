@@ -3,6 +3,8 @@
 Mistral's desktop app (formerly Le Chat). Custom MCP servers are added by
 editing a config file instead of filling in a form.
 
+<!--@include: ../_partials/plan-usage-note.md-->
+
 ::: warning Code tab only
 
 Producer Pal works in the **Code** tab, not the **Work** tab. The Work tab can

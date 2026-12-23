@@ -2,6 +2,9 @@
 
 Use Producer Pal with Mistral's open-source command line coding assistant.
 
+Usage counts toward your plan's limits, or is billed to your API key. See
+[AI Costs and Results](/support#ai-costs-and-results).
+
 ## Requirements
 
 <!--@include: ../_partials/live-requirement.md-->

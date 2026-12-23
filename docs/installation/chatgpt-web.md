@@ -3,6 +3,8 @@
 Use Producer Pal in your web browser at [chatgpt.com](https://chatgpt.com/),
 OpenAI's ChatGPT web app.
 
+<!--@include: ../_partials/plan-usage-note.md-->
+
 <!--@include: ../_partials/web-chat-warning.md-->
 
 ## Requirements

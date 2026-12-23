@@ -2,6 +2,8 @@
 
 Use Producer Pal with OpenAI's command line coding assistant.
 
+<!--@include: ../_partials/plan-usage-note.md-->
+
 ::: tip Prefer a Desktop App?
 
 The [ChatGPT App](./chatgpt-app), which now includes Codex, offers an easier
