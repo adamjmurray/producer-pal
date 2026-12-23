@@ -20,8 +20,8 @@ Three ways to get an AI:
 
 - **[Your AI subscription](/installation#option-1-use-your-subscription)** -
   Already pay for Claude, ChatGPT, Gemini or Mistral? Use its desktop app or
-  [CLI coding agent](/installation#command-line). It counts toward your plan's
-  limits
+  [CLI coding agent](/installation#command-line). Usage counts toward your
+  plan's limits
 - **[Pay-as-you-go API keys](/installation#option-2-use-api-keys)** - Try nearly
   any AI model in the built-in chat UI, through an AI router like OpenRouter or
   your own API key

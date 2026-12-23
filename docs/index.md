@@ -114,7 +114,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 <a class="quick-install-more" href="/guide/rest-api">REST API guide</a>
 </div>
 <p class="quick-install-footnote">Needs Ableton Live 12.3+ with Max for Live. The commands need Node.js 20+. ChatGPT, Antigravity, Mistral Vibe and every other option are in the <a href="/installation">Installation Guide</a>.</p>
-<p class="quick-install-footnote">Producer Pal is free, but your AI provider may charge you, even for mistakes and results you don't use. Results vary by model and task and aren't guaranteed. <a href="/support#ai-costs-and-results">About AI costs and results</a></p>
+<p class="quick-install-footnote">Producer Pal is free. The AI is not, unless you run a local model: your AI provider charges for usage, including mistakes and results you don't keep. Results vary by model and task and aren't guaranteed. See <a href="/support#ai-costs-and-results">AI Costs and Results</a>.</p>
 </div>
 
 ## Demos
