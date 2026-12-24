@@ -15,6 +15,7 @@ import { InsecurePageNote } from "./helpers/InsecurePageNote";
 import { ModelDocsLink } from "./helpers/ModelDocsLink";
 import { SmallModelToggle } from "./helpers/SmallModelToggle";
 import { ThinkingSelector } from "./helpers/ThinkingSelector";
+import { UsageChargesNote } from "./helpers/UsageChargesNote";
 import {
   VoiceSettings,
   type VoiceSettingsProps,
@@ -108,6 +109,7 @@ export function ConnectionTab({
             API keys are encrypted at rest in your browser; this is not a
             substitute for OS-level protection.
           </p>
+          <UsageChargesNote provider={provider} />
           <InsecurePageNote />
         </div>
       )}
