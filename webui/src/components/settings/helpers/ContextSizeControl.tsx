@@ -22,7 +22,7 @@ const BUTTON =
 
 const TOOLTIP: Record<LocalProvider, string> = {
   lmstudio:
-    "How many tokens of conversation the model holds. Applying loads the model at that size; if it is loaded at another size, it is reloaded after you confirm. Empty leaves the model as LM Studio has it.",
+    "How many tokens of conversation the model holds. Applying loads the model at that size, or reloads it if it is loaded at another size, after you confirm. Empty leaves the model as LM Studio has it.",
   ollama:
     "How many tokens of conversation the model holds. Applying makes a copy of the model at that size (no download; it shares the model's files), and new conversations chat with the copy. Empty uses the model as it is.",
 };
@@ -167,7 +167,7 @@ function Status({
       <div
         className="mt-2 rounded border border-amber-400 bg-amber-50 p-3 text-sm dark:border-amber-500 dark:bg-amber-950"
         role="alertdialog"
-        aria-label="Confirm reload"
+        aria-label={`Confirm ${phase.button.toLowerCase()}`}
         data-testid="context-size-confirm"
       >
         <p>{phase.text}</p>
@@ -178,7 +178,7 @@ function Status({
             className={BUTTON}
             data-testid="context-size-confirm-yes"
           >
-            Reload
+            {phase.button}
           </button>
           <button
             type="button"

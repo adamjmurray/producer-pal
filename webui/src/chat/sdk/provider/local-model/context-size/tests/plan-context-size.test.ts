@@ -51,7 +51,7 @@ describe("planContextSize for LM Studio", () => {
     vi.unstubAllGlobals();
   });
 
-  it("loads a model that isn't loaded without asking", async () => {
+  it("asks before loading a model listed as not loaded, since the list can be wrong", async () => {
     const calls = stubServer({
       ...lmModels([]),
       "/api/v1/models/load": { body: { instance_id: "qwen3" } },
@@ -62,10 +62,13 @@ describe("planContextSize for LM Studio", () => {
     expect(plan).toStrictEqual(
       expect.objectContaining({
         kind: "action",
+        confirm: {
+          text: "qwen3 is listed as not loaded, but that can be wrong. Check Bionic / LM Studio first, and unload the model there if it's loaded: loading it again may start a second copy and use more memory.",
+          button: "Load",
+        },
         start: "Loading qwen3 at 65536 tokens...",
       }),
     );
-    expect("confirm" in plan).toBe(false);
     // Planning changes nothing.
     expect(calls).toStrictEqual(["/api/v1/models"]);
 
@@ -89,8 +92,10 @@ describe("planContextSize for LM Studio", () => {
     expect(plan).toStrictEqual(
       expect.objectContaining({
         kind: "action",
-        confirm:
-          "This reloads qwen3 at 65536 tokens. Anything else using it is affected.",
+        confirm: {
+          text: "This reloads qwen3 at 65536 tokens. Anything else using it is affected.",
+          button: "Reload",
+        },
         start: "Reloading qwen3 at 65536 tokens...",
       }),
     );

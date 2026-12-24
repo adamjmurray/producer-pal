@@ -21,8 +21,8 @@ export type ContextPlan =
   /** Something to run, after the user agrees when `confirm` is set. */
   | {
       kind: "action";
-      /** Asked before running; absent when nothing in use is affected */
-      confirm?: string;
+      /** Asked before running; absent when nothing in use can be affected */
+      confirm?: { text: string; button: "Load" | "Reload" };
       /** Shown while it runs, until the first step reports */
       start: string;
       /** Runs it, reporting steps; resolves to the message for when it's done */
@@ -82,9 +82,17 @@ async function planLmStudio(
 
   return {
     kind: "action",
-    ...(reloads && {
-      confirm: `This reloads ${model} at ${tokens} tokens. Anything else using it is affected.`,
-    }),
+    // Ask even when nothing is listed as loaded: LM Studio can list a loaded
+    // model as unloaded, and loading it again may start a second copy.
+    confirm: reloads
+      ? {
+          text: `This reloads ${model} at ${tokens} tokens. Anything else using it is affected.`,
+          button: "Reload",
+        }
+      : {
+          text: `${model} is listed as not loaded, but that can be wrong. Check Bionic / LM Studio first, and unload the model there if it's loaded: loading it again may start a second copy and use more memory.`,
+          button: "Load",
+        },
     start: reloads
       ? `Reloading ${model} at ${tokens} tokens...`
       : `Loading ${model} at ${tokens} tokens...`,

@@ -15,10 +15,12 @@ export type ContextSizePhase =
   | { step: "idle" }
   /** Reading the server to see what it takes */
   | { step: "checking" }
-  /** Waiting for the user to agree to a reload */
+  /** Waiting for the user to agree to a load or reload */
   | {
       step: "confirm";
       text: string;
+      /** What the button that agrees says */
+      button: string;
       tokens: number;
       action: Extract<ContextPlan, { kind: "action" }>;
     }
@@ -30,17 +32,16 @@ export interface ContextSizeApply {
   phase: ContextSizePhase;
   /** Apply what was typed; empty clears the size. */
   apply: (typed: string) => void;
-  /** Agree to the reload being asked about. */
+  /** Agree to what is being asked about. */
   confirm: () => void;
-  /** Decline the reload being asked about. */
+  /** Decline what is being asked about. */
   cancel: () => void;
 }
 
 /**
  * Apply a context size to a local model: read what the server needs, ask
- * before reloading a model that's loaded at another size, then run it with
- * progress. Records the size once it landed. Starts over when the provider,
- * URL or model changes.
+ * first when the plan says to, then run it with progress. Records the size
+ * once it lands. Starts over when the provider, URL or model changes.
  *
  * @param provider - Local provider
  * @param baseUrl - The provider's URL setting
@@ -138,7 +139,7 @@ export function useContextSize(
           } else if (plan.confirm != null) {
             setPhase({
               step: "confirm",
-              text: plan.confirm,
+              ...plan.confirm,
               tokens,
               action: plan,
             });

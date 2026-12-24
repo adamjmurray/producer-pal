@@ -38,7 +38,7 @@ function heldPlan(confirm?: string) {
   const steps: ((m: string) => void)[] = [];
   const plan: ContextPlan = {
     kind: "action",
-    ...(confirm != null && { confirm }),
+    ...(confirm != null && { confirm: { text: confirm, button: "Reload" } }),
     start: "Starting...",
     run: (onStep) => {
       steps.push(onStep);
@@ -169,6 +169,7 @@ describe("useContextSize", () => {
       expect.objectContaining({
         step: "confirm",
         text: "This reloads qwen3. Anything else using it is affected.",
+        button: "Reload",
       }),
     );
     expect(held.steps).toHaveLength(0);

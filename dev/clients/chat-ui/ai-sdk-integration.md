@@ -131,15 +131,17 @@ so the server can't know them. The server side is
 
 **Context size (LM Studio and Ollama):** Settings → Connection has a size box
 and **Apply** (`ContextSizeControl`). `planContextSize` reads the server and
-returns either "already done" or an action, with a confirm message when LM
-Studio would reload a loaded model. The server logic is shared with the eval
-scripts' `--context` in `chat/sdk/provider/local-model/context-size/` (those
-files import nothing, so the scripts can run them). The applied size is stored
-per model in the provider's settings (`contextLengths`). Ollama ignores a
-context size on `/v1`, so a model with a size is chatted with as its
-`<model>-ctx<N>` copy (`chatModelId`), and the conversation locks that id. LM
-Studio's size lives on the server, so its model id doesn't change. The context
-meter's 70% and 90% marks (`step-usage.ts`) are guesses, not measured.
+returns either "already done" or an action. LM Studio actions always carry a
+confirm message: one for reloading a loaded model, one for loading a model
+listed as not loaded, since that list can be wrong (below). The server logic is
+shared with the eval scripts' `--context` in
+`chat/sdk/provider/local-model/context-size/` (those files import nothing, so
+the scripts can run them). The applied size is stored per model in the
+provider's settings (`contextLengths`). Ollama ignores a context size on `/v1`,
+so a model with a size is chatted with as its `<model>-ctx<N>` copy
+(`chatModelId`), and the conversation locks that id. LM Studio's size lives on
+the server, so its model id doesn't change. The context meter's 70% and 90%
+marks (`step-usage.ts`) are guesses, not measured.
 
 **When the context fills (LM Studio):** a chat that grows past the window still
 gets a normal 200 reply. The server keeps the system prompt, the first exchange
@@ -154,8 +156,9 @@ server requests, or a request with tool definitions.
 LM Studio's `/api/v1/models` can call a loaded model unloaded: with two
 quantizations downloaded and the one that isn't selected loaded, it answers
 `loaded_instances: []` and the wrong `quantization`, while `lms ps` shows it
-running. Not fixed here, so `planLmStudioContext` would likely skip the confirm
-and load a second copy (not tested). The `lmstudio-js` SDK's
+running. Loading it then likely starts a second copy (not tested), so **Apply**
+asks first. The eval scripts' `--context` doesn't ask: check `lms ps` before
+using it with two quantizations. The `lmstudio-js` SDK's
 `client.llm.listLoaded()` was right in every case tried. `/api/v0/models` is no
 way out: it is legacy and lists loaded instances only.
 

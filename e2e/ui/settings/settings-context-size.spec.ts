@@ -94,12 +94,27 @@ test.describe("context size in Settings", () => {
     expectNoConsoleOutput(captured);
   });
 
-  test("loads a model that isn't loaded without asking", async ({ page }) => {
+  test("asks before loading a model listed as not loaded", async ({ page }) => {
     const lm = await stubLmStudio(page, []);
 
     await openConnection(page, "lmstudio", "qwen3");
     await page.getByLabel("Context size (tokens)").fill("32768");
     await page.getByLabel("Context size (tokens)").press("Enter");
+
+    const confirm = page.getByTestId("context-size-confirm");
+
+    await expect(confirm).toContainText(
+      "qwen3 is listed as not loaded, but that can be wrong.",
+    );
+    expect(lm.calls).toStrictEqual([]);
+
+    // Declining loads nothing.
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm).toBeHidden();
+    expect(lm.calls).toStrictEqual([]);
+
+    await page.getByTestId("context-size-apply").click();
+    await confirm.getByRole("button", { name: "Load", exact: true }).click();
 
     await expect(page.getByTestId("context-size-done")).toHaveText(
       "qwen3 is loaded at 32768 tokens.",

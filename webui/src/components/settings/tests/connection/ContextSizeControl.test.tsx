@@ -119,44 +119,46 @@ describe("ContextSizeControl", () => {
     expect(planContextSize).toHaveBeenCalledTimes(1);
   });
 
-  it("asks before reloading, and reloads only on Reload", async () => {
-    const run = vi.fn(async () => "Reloaded.");
+  it.each(["Load", "Reload"] as const)(
+    "asks, and runs only on %s",
+    async (button) => {
+      const run = vi.fn(async () => "Done.");
 
-    vi.mocked(planContextSize).mockResolvedValue({
-      kind: "action",
-      confirm:
-        "This reloads qwen3 at 65536 tokens. Anything else using it is affected.",
-      start: "Reloading...",
-      run,
-    } satisfies ContextPlan);
-    renderControl();
+      vi.mocked(planContextSize).mockResolvedValue({
+        kind: "action",
+        confirm: { text: "This affects qwen3.", button },
+        start: "Working...",
+        run,
+      } satisfies ContextPlan);
+      renderControl();
 
-    fireEvent.input(input(), { target: { value: "65536" } });
-    fireEvent.click(screen.getByTestId("context-size-apply"));
-    await settle();
+      fireEvent.input(input(), { target: { value: "65536" } });
+      fireEvent.click(screen.getByTestId("context-size-apply"));
+      await settle();
 
-    expect(screen.getByTestId("context-size-confirm").textContent).toContain(
-      "This reloads qwen3 at 65536 tokens. Anything else using it is affected.",
-    );
-    expect(run).not.toHaveBeenCalled();
-    expect(input().disabled).toBe(true);
+      const dialog = screen.getByRole("alertdialog", {
+        name: `Confirm ${button.toLowerCase()}`,
+      });
 
-    fireEvent.click(screen.getByTestId("context-size-confirm-yes"));
-    await settle();
+      expect(dialog.textContent).toContain("This affects qwen3.");
+      expect(run).not.toHaveBeenCalled();
+      expect(input().disabled).toBe(true);
 
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("context-size-done").textContent).toBe(
-      "Reloaded.",
-    );
-    expect(input().disabled).toBe(false);
-  });
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      await settle();
+
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("context-size-done").textContent).toBe("Done.");
+      expect(input().disabled).toBe(false);
+    },
+  );
 
   it("leaves the model alone when the reload is declined", async () => {
     const run = vi.fn(async () => "x");
 
     vi.mocked(planContextSize).mockResolvedValue({
       kind: "action",
-      confirm: "Reload?",
+      confirm: { text: "Reload?", button: "Reload" },
       start: "...",
       run,
     });

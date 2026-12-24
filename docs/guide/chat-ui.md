@@ -376,10 +376,12 @@ in Unsloth under **Settings** &rarr; **API & Deploy**.
   model holds. Type a size and click **Apply**; leave it empty to use the
   server's own size. The model's maximum, and the size it's loaded at, are shown
   under the box. A size above the maximum is refused. Applying works like this:
-  - **Bionic / LM Studio**: loads the model at that size. If the model is loaded
-    at a different size, you're asked first: it reloads, and anything else using
-    the model is affected. Progress shows while it loads, and if it fails (not
-    enough memory, say) LM Studio's error is shown.
+  - **Bionic / LM Studio**: loads the model at that size, after asking you. If
+    the model is loaded at a different size, it reloads, and anything else using
+    it is affected. If it's listed as not loaded, check the app before you
+    agree: the list can be wrong, and loading the model again may start a second
+    copy that uses more memory. Progress shows while it loads, and if it fails
+    (not enough memory, say) LM Studio's error is shown.
   - **Ollama**: makes a copy of the model at that size (named like
     `qwen3-ctx32768:30b`, sharing the model's files; nothing is downloaded).
     Once you **Save**, new conversations chat with the copy. Ollama ignores a
