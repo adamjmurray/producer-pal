@@ -311,7 +311,7 @@ export const demoMessages: UIMessage[] = [
         name: TOOL_READ_TRACK,
         args: { path: "t0", include: ["arrangement-clips"] },
         result: JSON.stringify(
-          "Tool call 'ppal-read-track' timed out after 45000ms. Live may still be applying it — wait, then re-read before acting.",
+          "Tool call 'ppal-read-track' timed out after 120000ms. Live may still be applying it — wait, then re-read before acting.",
         ),
         isError: true,
       },

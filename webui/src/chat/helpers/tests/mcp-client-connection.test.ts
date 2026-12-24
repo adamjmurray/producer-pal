@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
+  BUILT_IN_CLIENT_HEADER,
   DISABLED_TOOLS_HEADER,
   SMALL_MODEL_MODE_HEADER,
 } from "#src/shared/config";
@@ -28,6 +29,17 @@ vi.mock(import("@modelcontextprotocol/sdk/client/streamableHttp.js"), () => ({
 }));
 
 const mockTransport = vi.mocked(StreamableHTTPClientTransport);
+
+/**
+ * Assert what the connection sends on every request.
+ * @param headers - The expected headers, besides the built-in client one
+ */
+function expectHeaders(headers: Record<string, string>): void {
+  expect(mockTransport.mock.calls[0]?.[1]?.requestInit?.headers).toStrictEqual({
+    ...headers,
+    [BUILT_IN_CLIENT_HEADER]: "true",
+  });
+}
 
 const tools: McpToolDefinition[] = [
   { name: "tool-a", inputSchema: {} },
@@ -78,28 +90,24 @@ describe("createConnectedMcpClient", () => {
     expect(mockConnect).toHaveBeenCalledOnce();
   });
 
-  it("sends no per-request header when smallModelMode is omitted", async () => {
+  it("always marks itself a built-in client, and sends no profile header when smallModelMode is omitted", async () => {
     await createConnectedMcpClient("http://localhost:3000/mcp");
 
     // Voice paths omit the flag and must fall back to the global config value.
-    expect(mockTransport.mock.calls[0]?.[1]).toBeUndefined();
+    expectHeaders({});
   });
 
   it("sends the small-model-mode header true when enabled", async () => {
     await createConnectedMcpClient("http://localhost:3000/mcp", true);
 
-    expect(
-      mockTransport.mock.calls[0]?.[1]?.requestInit?.headers,
-    ).toStrictEqual({ [SMALL_MODEL_MODE_HEADER]: "true" });
+    expectHeaders({ [SMALL_MODEL_MODE_HEADER]: "true" });
   });
 
   it("sends the small-model-mode header false when explicitly disabled", async () => {
     // Explicit false is authoritative for this caller, overriding the global.
     await createConnectedMcpClient("http://localhost:3000/mcp", false);
 
-    expect(
-      mockTransport.mock.calls[0]?.[1]?.requestInit?.headers,
-    ).toStrictEqual({ [SMALL_MODEL_MODE_HEADER]: "false" });
+    expectHeaders({ [SMALL_MODEL_MODE_HEADER]: "false" });
   });
 
   it("lists only the explicitly disabled tools in the disabled-tools header", async () => {
@@ -109,9 +117,7 @@ describe("createConnectedMcpClient", () => {
       "tool-c": false,
     });
 
-    expect(
-      mockTransport.mock.calls[0]?.[1]?.requestInit?.headers,
-    ).toStrictEqual({ [DISABLED_TOOLS_HEADER]: "tool-b,tool-c" });
+    expectHeaders({ [DISABLED_TOOLS_HEADER]: "tool-b,tool-c" });
   });
 
   it("sends both headers when both apply", async () => {
@@ -119,9 +125,7 @@ describe("createConnectedMcpClient", () => {
       "tool-b": false,
     });
 
-    expect(
-      mockTransport.mock.calls[0]?.[1]?.requestInit?.headers,
-    ).toStrictEqual({
+    expectHeaders({
       [SMALL_MODEL_MODE_HEADER]: "true",
       [DISABLED_TOOLS_HEADER]: "tool-b",
     });
@@ -133,7 +137,7 @@ describe("createConnectedMcpClient", () => {
       "tool-a": true,
     });
 
-    expect(mockTransport.mock.calls[0]?.[1]).toBeUndefined();
+    expectHeaders({});
   });
 
   it("sends the notation header when a notation is given", async () => {
@@ -144,16 +148,14 @@ describe("createConnectedMcpClient", () => {
       "stark",
     );
 
-    expect(
-      mockTransport.mock.calls[0]?.[1]?.requestInit?.headers,
-    ).toStrictEqual({ [NOTATION_HEADER]: "stark" });
+    expectHeaders({ [NOTATION_HEADER]: "stark" });
   });
 
   it("sends no notation header when it is omitted", async () => {
     // The main chat leaves notation to the device's global setting.
     await createConnectedMcpClient("http://localhost:3000/mcp");
 
-    expect(mockTransport.mock.calls[0]?.[1]).toBeUndefined();
+    expectHeaders({});
   });
 
   it("sends all three per-request headers together", async () => {
@@ -164,9 +166,7 @@ describe("createConnectedMcpClient", () => {
       "midi-json",
     );
 
-    expect(
-      mockTransport.mock.calls[0]?.[1]?.requestInit?.headers,
-    ).toStrictEqual({
+    expectHeaders({
       [SMALL_MODEL_MODE_HEADER]: "true",
       [DISABLED_TOOLS_HEADER]: "tool-b",
       [NOTATION_HEADER]: "midi-json",

@@ -51,9 +51,9 @@ export async function createMcpTools(
         t.inputSchema as Parameters<typeof jsonSchema>[0],
       ),
       execute: async (args: Record<string, unknown>) => {
-        // Explicit timeout, not the SDK's 60s default: that default ties the
-        // client's deadline to the device's ceiling, and the device's answer
-        // (partial results plus a warning) has to win that race.
+        // Explicit timeout, not the SDK's 60s default: the device may take up
+        // to 120s, and its answer (partial results plus a warning) has to come
+        // before we give up.
         const result = await mcpClient.callTool(
           { name: t.name, arguments: args },
           undefined,

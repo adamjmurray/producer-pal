@@ -33,6 +33,7 @@ import {
   resolveRequestProfile,
   type RequestProfile,
 } from "../helpers/http/request-profile.ts";
+import { toolTimeouts } from "../helpers/request-overrides/tool-timeouts.ts";
 import {
   isOfferedInMode,
   registeredInputSchema,
@@ -415,28 +416,19 @@ function parseTimeoutQuery(raw: unknown): number | "invalid" | undefined {
 }
 
 /**
- * Build the RequestOverrides object from parsed query params, or undefined
- * when no overrides were supplied.
+ * Build the RequestOverrides object from parsed query params.
  *
  * @param format - Result of parseFormatQuery (always resolved to a concrete
  *   format; the REST default is `json`)
- * @param timeoutMs - Result of parseTimeoutQuery
- * @returns RequestOverrides with compactOutput always set, plus timeoutMs when
- *   provided
+ * @param timeoutMs - Result of parseTimeoutQuery; absent means the built-in
+ *   timeout, since a REST caller has no MCP client's limit
+ * @returns RequestOverrides with both set
  */
 function buildOverrides(
   format: "json" | "compact",
-  timeoutMs: number | undefined,
+  timeoutMs = toolTimeouts().builtInMs,
 ): RequestOverrides {
-  const overrides: RequestOverrides = {
-    compactOutput: format === "compact",
-  };
-
-  if (timeoutMs !== undefined) {
-    overrides.timeoutMs = timeoutMs;
-  }
-
-  return overrides;
+  return { compactOutput: format === "compact", timeoutMs };
 }
 
 /**

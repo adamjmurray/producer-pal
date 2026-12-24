@@ -45,6 +45,7 @@ describe("startResumeToolOverrides", () => {
       expect.stringContaining("/mcp"),
       OVERRIDES,
       true,
+      "local",
     );
   });
 

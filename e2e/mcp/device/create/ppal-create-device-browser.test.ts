@@ -275,10 +275,10 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
       return track.devices?.length ?? 0;
     }
 
-    // Too short a Timeout can't finish a load: the call must say so, and leave
+    // Too short a timeout can't finish a load: the call must say so, and leave
     // no temp track or device behind. A new track may already hold devices from
     // the user's default track preset, so compare counts.
-    it("under a short Timeout says it ran out of time, leaving nothing behind", async () => {
+    it("under a short timeout says it ran out of time, leaving nothing behind", async () => {
       const trackIndex = await createTrack("audio");
       const before = await trackCount();
       const devicesBefore = await deviceCount(trackIndex);
@@ -302,7 +302,9 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
       };
 
       expect(body.isError).toBe(true);
-      expect(String(body.result)).toMatch(/ran out of time|Timeout setting/);
+      expect(String(body.result)).toMatch(
+        /ran out of time|raise mcpTimeoutSeconds/,
+      );
 
       await sleep(100);
 

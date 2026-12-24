@@ -7,6 +7,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
+  BUILT_IN_CLIENT_HEADER,
   DISABLED_TOOLS_HEADER,
   SMALL_MODEL_MODE_HEADER,
 } from "#src/shared/config";
@@ -30,13 +31,13 @@ export interface McpToolDefinition {
  * per-request small-model-mode header, so the server shrinks tool schemas and
  * serves the basic skills variant for THIS caller (the built-in chat, or a
  * subagent worker) independent of the global default. Omit it — as the voice
- * paths do, passing only their toolset — to send no header and let the server
- * fall back to the global.
+ * paths do, passing only their toolset — to let the server fall back to the
+ * global.
  *
  * `enabledTools` likewise rides along as a header, listing only what this caller
  * turned OFF: the server then neither registers those tools nor sends the skills
- * fragments that teach them. The settings connection (which needs the full
- * catalog to draw the toggles) passes neither argument and sends no headers.
+ * fragments that teach them. A connection given none of these three still sends
+ * BUILT_IN_CLIENT_HEADER.
  *
  * `notation` is the third such header, and the one with teeth beyond context: it
  * selects the notation this caller's skills teach AND the notation the server
@@ -56,14 +57,16 @@ export async function createConnectedMcpClient(
   enabledTools?: Record<string, boolean>,
   notation?: Notation,
 ): Promise<Client> {
-  const headers = perRequestHeaders(smallModelMode, enabledTools, notation);
+  const headers = {
+    ...perRequestHeaders(smallModelMode, enabledTools, notation),
+    // Asks for the longer built-in timeout; every caller passes
+    // CLIENT_TOOL_TIMEOUT_MS on its tool calls to match.
+    [BUILT_IN_CLIENT_HEADER]: "true",
+  };
 
-  const transport = new StreamableHTTPClientTransport(
-    new URL(mcpUrl),
-    Object.keys(headers).length === 0
-      ? undefined
-      : { requestInit: { headers } },
-  );
+  const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
+    requestInit: { headers },
+  });
   const client = new Client({
     name: MCP_CLIENT_NAME,
     version: MCP_CLIENT_VERSION,

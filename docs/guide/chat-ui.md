@@ -644,7 +644,8 @@ on the device:
 Both checkboxes apply immediately (no Save) and are machine-wide: they are
 stored in `~/.producer-pal/settings.json` and also govern the device's own
 notices. The `×` beside the `(update)` link dismisses that version's notice in
-both places; a later release brings it back.
+both places; a later release brings it back. The same file holds the
+[tool timeouts](/guide/timeouts), which you edit by hand.
 
 Under **Remote Control**, **Allow other computers to connect** is the same
 setting as the **Remote Control** toggle on the device (see the

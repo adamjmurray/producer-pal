@@ -14,7 +14,6 @@ import {
   WARNING_PREFIX,
   type McpErrorCode,
 } from "#src/shared/mcp-responses.ts";
-import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
 import { ensureSilenceWav } from "./rpc/silent-wav-generator.ts";
 import { markChangedNothing } from "./rpc/remote-script/forwarded/changed-nothing.ts";
 import {
@@ -27,6 +26,7 @@ import {
 } from "./rpc/link-check/link-check.ts";
 import { handleCodeExecRequest } from "./code-exec-protocol.ts";
 import { type RequestOverrides } from "./helpers/request-overrides/request-overrides.ts";
+import { toolTimeouts } from "./helpers/request-overrides/tool-timeouts.ts";
 import {
   disconnectedResponse,
   withWriteQueue,
@@ -79,42 +79,23 @@ interface PendingRequest {
 // Generate silent WAV on module load
 const silenceWavPath = ensureSilenceWav();
 
-// Under MAX_TIMEOUT_MS, which is itself under the MCP SDK's client-side
-// default — see MAX_TIMEOUT_MS for why that matters.
-const DEFAULT_LIVE_API_CALL_TIMEOUT_MS = 45_000;
-
 // Map to store pending requests and their resolve functions
 const pendingRequests = new Map<string, PendingRequest>();
 
 /**
  * How long to wait for V8 to answer a timed-out call before giving up on it.
- * No single wait inside V8 runs longer than this, so a late answer that hasn't
- * come by then isn't coming (V8's script was reloaded, or V8 is stuck).
+ * Every wait inside V8 ends by the call's deadline or within 45s, so a late
+ * answer that hasn't come by then isn't coming (V8's script was reloaded, or V8
+ * is stuck).
  */
-const LATE_ANSWER_CAP_MS = MAX_TIMEOUT_MS;
+export const LATE_ANSWER_CAP_MS = 55_000;
 
 /** Timed-out calls V8 may still be running; each entry takes the late answer. */
 const lateRequests = new Map<string, (answer: McpResponse | null) => void>();
 
-let timeoutMs = DEFAULT_LIVE_API_CALL_TIMEOUT_MS;
-
-Max.addHandler("timeoutMs", (input: unknown) => {
-  const n = Number(input);
-
-  if (!(n > 0)) {
-    nodeError(`Invalid Live API timeoutMs: ${String(input)}`);
-
-    return;
-  }
-
-  // Clamp rather than discard: dropping the value left the old timeout in
-  // place with nothing the user could see to explain it.
-  if (n > MAX_TIMEOUT_MS) {
-    nodeWarn(`Live API timeoutMs ${n} capped at ${MAX_TIMEOUT_MS}`);
-  }
-
-  timeoutMs = Math.min(n, MAX_TIMEOUT_MS);
-});
+// Ignored: the device still sends its Timeout value, but the timeouts come from
+// settings.json (tool-timeouts.ts).
+Max.addHandler("timeoutMs", () => {});
 
 /**
  * Send a tool call to the Max v8 environment
@@ -134,13 +115,12 @@ function sendToolCall(
   waitedMs = 0,
 ): Promise<McpResponse> {
   const argsJSON = JSON.stringify(args);
-  const effectiveTimeoutMs = overrides?.timeoutMs ?? timeoutMs;
+  const effectiveTimeoutMs = overrides?.timeoutMs ?? toolTimeouts().mcpMs;
   const remainingMs = effectiveTimeoutMs - waitedMs;
   const contextJSON = JSON.stringify({
-    timeoutMs,
     ...overrides,
     // V8 sets its deadline from this, so it gets only what is left.
-    ...(waitedMs > 0 && { timeoutMs: remainingMs }),
+    timeoutMs: remainingMs,
     silenceWavPath,
   });
   const waitedText =
@@ -303,7 +283,11 @@ export function registerV8StartedRoute(): void {
  * Every tool call into V8 goes through here, MCP and REST alike. Write calls
  * run one at a time (see write-queue.ts), each closed as its own undo step.
  */
-const queuedCall = withWriteQueue(sendToolCall, () => timeoutMs, endUndoStep);
+const queuedCall = withWriteQueue(
+  sendToolCall,
+  () => toolTimeouts().mcpMs,
+  endUndoStep,
+);
 
 /**
  * Send a tool call, first checking the link if the device didn't answer its
@@ -326,7 +310,7 @@ async function callLiveApi(
   }
 
   const signal = overrides?.signal;
-  const limitMs = overrides?.timeoutMs ?? timeoutMs;
+  const limitMs = overrides?.timeoutMs ?? toolTimeouts().mcpMs;
   const startedAt = Date.now();
   const answered = await linkCheck(Math.min(LINK_RECHECK_MS, limitMs), signal);
 
@@ -459,15 +443,6 @@ Max.addHandler("node_request", (...args: unknown[]) => {
     nodeError(`Error handling node_request: ${String(error)}`);
   });
 });
-
-/**
- * Set the timeout for testing purposes
- *
- * @param ms - Timeout in milliseconds
- */
-export function setTimeoutForTesting(ms: number): void {
-  timeoutMs = ms;
-}
 
 // Export individual functions for testing
 export { callLiveApi, handleLiveApiResult };

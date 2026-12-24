@@ -263,6 +263,7 @@ export default defineConfig({
           { text: "Context & Memory", link: "/guide/context" },
           { text: "Customizing Skills", link: "/guide/customizing-skills" },
           { text: "Optimizing Cost & Context", link: "/guide/optimizing" },
+          { text: "Tool Timeouts", link: "/guide/timeouts" },
         ],
       },
       {

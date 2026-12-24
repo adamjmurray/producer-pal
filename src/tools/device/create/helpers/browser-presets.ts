@@ -107,7 +107,7 @@ export async function resolveBrowserPreset(
 
   // Whoever ran out of time, nothing was loaded yet.
   if (!response.success && Date.now() - started >= waitMs) {
-    throw lookUpFailed(lookupOutOfTime("nothing changed"));
+    throw lookUpFailed(lookupOutOfTime("nothing changed", waitMs));
   }
 
   if (!response.success || response.result == null) {
@@ -124,7 +124,7 @@ export async function resolveBrowserPreset(
 
   if ("error" in resolution) {
     throw "outOfTime" in resolution
-      ? lookUpFailed(lookupOutOfTime("nothing changed"))
+      ? lookUpFailed(lookupOutOfTime("nothing changed", waitMs))
       : new Error(resolution.error);
   }
 

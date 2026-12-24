@@ -128,6 +128,22 @@ export function writeAllowNetwork(allowNetwork: boolean): void {
   writeRaw({ ...readRawForWrite(), allowNetwork });
 }
 
+/**
+ * The tool timeouts as written in the file, unchecked (tool-timeouts.ts checks
+ * them). Kept out of GlobalSettings so /settings can neither show nor change
+ * them: they are edited by hand.
+ *
+ * @returns Each value, or undefined when absent
+ */
+export function readTimeoutSettings(): {
+  mcpTimeoutSeconds: unknown;
+  builtInTimeoutSeconds: unknown;
+} {
+  const { mcpTimeoutSeconds, builtInTimeoutSeconds } = readRaw();
+
+  return { mcpTimeoutSeconds, builtInTimeoutSeconds };
+}
+
 function writeRaw(settings: Record<string, unknown>): void {
   writeConfigFileAtomic(
     settingsPath(),

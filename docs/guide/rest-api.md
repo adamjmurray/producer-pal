@@ -170,9 +170,11 @@ clients.
 
 ### Per-request timeout: `?timeoutMs=N`
 
-Override the configured tool-call timeout for a single request. Useful for
-long-running operations (e.g. bulk clip generation) that need more headroom than
-the global timeout, or for short polling calls that should fail fast.
+Override the tool-call timeout for a single request. REST calls get 120 seconds
+unless you change `builtInTimeoutSeconds` (see
+[Tool Timeouts](/guide/timeouts)). Useful for short polling calls that should
+fail fast, or for a long operation (e.g. bulk clip generation) when you've
+lowered that setting.
 
 ```bash
 curl -X POST 'http://localhost:3350/api/tools/ppal-create-clip?timeoutMs=10000' \
@@ -185,10 +187,10 @@ at a time, across all clients. A write that runs out of time while waiting
 answers **200** with `isError: true` and a `Not run ...` result, having changed
 nothing.
 
-`timeoutMs` must be a positive integer up to **55000** (55 seconds). Other
-values return **400**. The cap stays under 60 seconds because that is where most
-MCP clients give up. Past that, you lose the partial results and warnings
-Producer Pal returns on a timeout. Combinable with `?format=`:
+`timeoutMs` must be a positive integer up to **120000** (120 seconds). Other
+values return **400**. Make sure your HTTP client waits longer than that, or you
+lose the partial results and warnings Producer Pal returns when a call runs out
+of time. Combinable with `?format=`:
 
 ```
 POST /api/tools/{name}?format=json&timeoutMs=10000
@@ -282,11 +284,11 @@ and names it there does not get it.
 query params aren't something MCP clients send. REST callers use the query
 param; it is already per-request there.
 
-::: tip The timeout is REST-only
+::: tip The per-request timeout is REST-only
 
-`?timeoutMs=` above has no MCP equivalent, on purpose: it exists for slow
-machines, a fact about the device, not about one call. Set it on the device's
-**Setup** tab.
+`?timeoutMs=` above has no MCP equivalent. MCP clients all share one timeout,
+`mcpTimeoutSeconds` in `~/.producer-pal/settings.json`. See
+[Tool Timeouts](/guide/timeouts).
 
 :::
 

@@ -12,6 +12,8 @@ import {
   startStatelessMcpServer,
   type StatelessMcpServer,
 } from "#src/mcp-server/helpers/http/stateless-mcp.ts";
+import { BUILT_IN_CLIENT_HEADER } from "#src/shared/config.ts";
+import { type EvalProvider } from "../types.ts";
 import {
   startToolOverrideProxy,
   type ToolOverrides,
@@ -26,11 +28,14 @@ const REAL = [{ type: "text" as const, text: "real" }];
 
 /** Arguments the real server received. */
 let received: unknown[] = [];
+/** The built-in client header on the last call the real server received. */
+let builtInHeader: unknown;
 let upstream: StatelessMcpServer;
 let proxy: StatelessMcpServer | undefined;
 
 beforeEach(async () => {
   received = [];
+  builtInHeader = undefined;
   upstream = await startStatelessMcpServer(() => {
     const mcp = new McpServer(
       { name: "real", version: "9.9.9" },
@@ -43,8 +48,9 @@ beforeEach(async () => {
         { name: "b-tool", description: "B", inputSchema: SCHEMA },
       ],
     }));
-    mcp.server.setRequestHandler(CallToolRequestSchema, (request) => {
+    mcp.server.setRequestHandler(CallToolRequestSchema, (request, extra) => {
       received.push(request.params.arguments);
+      builtInHeader = extra.requestInfo?.headers[BUILT_IN_CLIENT_HEADER];
 
       return request.params.name === "b-tool"
         ? { content: [{ type: "text", text: "Error: no" }], isError: true }
@@ -64,13 +70,20 @@ afterEach(async () => {
 /**
  * @param overrides - The proxy's overrides
  * @param smallModelMode - Whether the run is in small-model mode
+ * @param provider - Who runs the scenario
  * @returns A client connected to a proxy in front of the fake server
  */
 async function clientFor(
   overrides: ToolOverrides,
   smallModelMode = false,
+  provider: EvalProvider = "local",
 ): Promise<Awaited<ReturnType<typeof connectMcp>>["client"]> {
-  proxy = await startToolOverrideProxy(upstream.url, overrides, smallModelMode);
+  proxy = await startToolOverrideProxy(
+    upstream.url,
+    overrides,
+    smallModelMode,
+    provider,
+  );
 
   const { client } = await connectMcp(proxy.url);
 
@@ -162,8 +175,25 @@ describe("startToolOverrideProxy", () => {
     expect(result.isError).toBe(true);
   });
 
+  it.each<[EvalProvider, string | undefined]>([
+    ["local", "true"],
+    ["claude-code", undefined],
+  ])("for %s sends the built-in client header %s", async (provider, header) => {
+    const client = await clientFor({}, false, provider);
+
+    await client.callTool({ name: "a-tool", arguments: {} });
+
+    expect(received).toHaveLength(1);
+    expect(builtInHeader).toBe(header);
+  });
+
   it("stops serving on close", async () => {
-    const started = await startToolOverrideProxy(upstream.url, {}, false);
+    const started = await startToolOverrideProxy(
+      upstream.url,
+      {},
+      false,
+      "local",
+    );
 
     await started.close();
 

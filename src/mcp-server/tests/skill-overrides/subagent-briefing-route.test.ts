@@ -18,6 +18,7 @@ import {
 } from "#src/mcp-server/routes/subagent-briefing-route.ts";
 import {
   BRIEFING_REQUEST_HEADER,
+  DEFAULT_BUILT_IN_TIMEOUT_MS,
   DISABLED_TOOLS_HEADER,
   SMALL_MODEL_MODE_HEADER,
 } from "#src/shared/config.ts";
@@ -128,6 +129,7 @@ describe("subagent-briefing route", () => {
       {},
       {
         compactOutput: true,
+        timeoutMs: DEFAULT_BUILT_IN_TIMEOUT_MS,
       },
     );
   });

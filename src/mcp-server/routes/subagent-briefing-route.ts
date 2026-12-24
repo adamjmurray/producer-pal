@@ -31,6 +31,7 @@ import {
 } from "../helpers/global-context/global-context-inject.ts";
 import { rejectForeignOriginWrite } from "../helpers/http/browser/request-origin.ts";
 import { resolveRequestProfile } from "../helpers/http/request-profile.ts";
+import { toolTimeouts } from "../helpers/request-overrides/tool-timeouts.ts";
 import { readSkillOverrides } from "../helpers/skill-overrides-store.ts";
 import { withRemoteScriptAnswer } from "../helpers/skills-inject.ts";
 import { type McpResponse } from "../max-api-adapter.ts";
@@ -223,7 +224,7 @@ async function readLiveSetOverview(
   const result = (await callLiveApi(
     "ppal-connect",
     {},
-    { compactOutput: true },
+    { compactOutput: true, timeoutMs: toolTimeouts().builtInMs },
   )) as McpResponse;
   const text = result.content[0]?.text ?? "";
 

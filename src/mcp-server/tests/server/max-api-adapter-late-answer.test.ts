@@ -6,11 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
 import { END_OF_CHUNKS } from "#src/shared/mcp-responses.ts";
 import { V8_STARTED_ROUTE } from "#src/shared/max/contracts/v8-started-contract.ts";
+import { setTimeoutForTesting } from "../../helpers/request-overrides/tool-timeouts.ts";
 import {
   callLiveApi,
   handleLiveApiResult,
+  LATE_ANSWER_CAP_MS,
   registerV8StartedRoute,
-  setTimeoutForTesting,
 } from "../../max-api-adapter.ts";
 import {
   clearNodeRoutes,
@@ -53,7 +54,7 @@ function startTimedOutWrite(): {
     second: callLiveApi(
       "ppal-update-clip",
       {},
-      { timeoutMs: MAX_TIMEOUT_MS * 2 },
+      { timeoutMs: LATE_ANSWER_CAP_MS * 2 },
     ),
   };
 }
@@ -115,7 +116,7 @@ describe("Max API Adapter: a timed-out write", () => {
 
     await vi.advanceTimersByTimeAsync(FIRST_TIMEOUT_MS);
     await first;
-    await vi.advanceTimersByTimeAsync(MAX_TIMEOUT_MS - 1);
+    await vi.advanceTimersByTimeAsync(LATE_ANSWER_CAP_MS - 1);
     expect(outlet).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(1);

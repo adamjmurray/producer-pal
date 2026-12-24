@@ -104,7 +104,7 @@ describe("createDevice — chains left by a refused insert", () => {
     ]);
   });
 
-  it("makes no chain for a browser load the Timeout is too short for", async () => {
+  it("makes no chain for a browser load the timeout is too short for", async () => {
     vi.mocked(requestNode).mockResolvedValue({
       success: true,
       result: { available: true, item: PLUGIN },
@@ -118,7 +118,7 @@ describe("createDevice — chains left by a refused insert", () => {
         { timeoutMs: 4000, deadline: Date.now() + 2000 },
       ),
     ).rejects.toThrow(
-      /^could not load "Pro-Q 4": the Timeout setting \(4s\) is too short to load it; ask the user to raise it$/,
+      /^could not load "Pro-Q 4": the tool timeout \(4s\) is too short to load it; ask the user to raise mcpTimeoutSeconds [^;]+$/,
     );
     expect(rack.call).not.toHaveBeenCalledWith("insert_chain");
   });

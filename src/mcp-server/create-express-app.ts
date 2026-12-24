@@ -13,15 +13,11 @@ import {
   type Notation,
 } from "#src/shared/notation.ts";
 import { type ProducerPalConfig, VERSION } from "#src/shared/config.ts";
-import {
-  manageToolOffered,
-  playbackToolOffered,
-  withLiveApiTool,
-} from "#src/shared/tool-groups.ts";
+import { withLiveApiTool } from "#src/shared/tool-groups.ts";
 import { toolDefLiveApi } from "#src/tools/advanced/live-api.def.ts";
 import { TOOL_NAMES, createMcpServer } from "./create-mcp-server.ts";
+import { buildEnrichedCall } from "./helpers/request-overrides/build-enriched-call.ts";
 import { type WrappedCallLiveApi } from "./helpers/connect/connect-append.ts";
-import { enrichConnect } from "./helpers/connect/enrich-connect.ts";
 import {
   internalError,
   rejectStatelessMcpMethods,
@@ -29,7 +25,6 @@ import {
 } from "./helpers/http/stateless-mcp.ts";
 import { startLiveWatcher } from "./rpc/gen-ui/live-watcher.ts";
 import { connectWidgetsToSet } from "./rpc/gen-ui/set-storage.ts";
-import { withGenUi } from "./rpc/gen-ui/with-gen-ui.ts";
 import { corsMiddleware } from "./helpers/http/browser/cors-middleware.ts";
 import { errorHandlerMiddleware } from "./helpers/http/error-handler-middleware.ts";
 import {
@@ -52,8 +47,6 @@ import { rejectNonLocalTestSwitches } from "./helpers/http/test-switch-guard.ts"
 import { getUpdate } from "./helpers/http/update-check.ts";
 import { dismissUpdate } from "./helpers/http/update-dismissal.ts";
 import { registerProjectContextBackupNodeRoutes } from "./helpers/project-context-backup/project-context-backup-node-routes.ts";
-import { type RequestOverrides } from "./helpers/request-overrides/request-overrides.ts";
-import { withDefaultOverrides } from "./helpers/request-overrides/default-overrides.ts";
 import { callLiveApi } from "./max-api-adapter.ts";
 import { nodeError, nodeInfo } from "./node-for-max-logger.ts";
 import { registerCustomSkillsCollectionRoutes } from "./routes/custom-skills-collection-route.ts";
@@ -171,84 +164,20 @@ function applyLiveApiEnabled(next: boolean): void {
 }
 
 /**
- * Enrich ppal-connect Node-side with the skills, context, memory, and next-step
- * blocks (see enrich-connect.ts for the block order and why it matters).
- * config.projectContext is the per-Live Set context blob. smallModelMode, the
- * toolset, and notation arrive through getters (not config directly) so a
- * request can supply its own per-request values — the same values that shrink
- * its tool schemas and its registered tools. POST /mcp and the REST tool
- * endpoints both override them, off the same headers.
- *
- * Notation is also pushed down as a request override (withDefaultOverrides), so
- * the notation the skills teach is the one V8 actually parses and formats notes
- * in. It wraps the inner call, inside the connect-enrichment chain.
- *
- * @param getSmallModelMode - Reads the small-model mode for this wrapper's calls
- * @param getTools - Reads the toolset skills fragments are gated on
- * @param getNotation - Reads the notation for this wrapper's calls
- * @param getCompactOutput - Reads the output format, or undefined to leave the
- *   device's own setting alone
- * @param getPortalVersion - Reads the portal's version when the request came
- *   through one, so ppal-connect can flag a version mismatch
- * @param getCodexCall - Reads whether this is a tool call from Codex
- * @param getPagedConnect - Reads whether the caller needs the result in parts
- * @returns A callLiveApi whose ppal-connect results carry every block
- */
-function buildEnrichedCall(
-  getSmallModelMode: () => boolean,
-  getTools: () => readonly string[],
-  getNotation: () => Notation,
-  getCompactOutput: () => boolean | undefined = () => undefined,
-  getPortalVersion: () => string | undefined = () => undefined,
-  getCodexCall: () => boolean = () => false,
-  getPagedConnect: () => boolean = () => false,
-): WrappedCallLiveApi {
-  const enriched = enrichConnect(
-    withDefaultOverrides(callLiveApi, () => {
-      const overrides: RequestOverrides = {
-        notation: getNotation(),
-        manageAvailable: manageToolOffered(getSmallModelMode(), getTools()),
-        playbackAvailable: playbackToolOffered(getTools()),
-      };
-      const compactOutput = getCompactOutput();
-
-      // Only when a header asked: an absent one must leave V8 on its own
-      // global rather than pin it to Node's mirror of the device setting.
-      if (compactOutput !== undefined) {
-        overrides.compactOutput = compactOutput;
-      }
-
-      return overrides;
-    }),
-    () => ({
-      notation: getNotation(),
-      smallModelMode: getSmallModelMode(),
-      projectContext: config.projectContext,
-      tools: getTools(),
-      portalVersion: getPortalVersion(),
-      codexCall: getCodexCall(),
-      pagedConnect: getPagedConnect(),
-    }),
-  );
-
-  // Outermost: serves ppal-ui itself and announces finished writes to the UI.
-  return isGenUiEnabled() ? withGenUi(enriched) : enriched;
-}
-
-/**
  * Build the enriched call for one REST request from that request's profile —
  * the same per-request values POST /mcp resolves, off the same headers. The
- * output format is left out: REST already has `?format=`, which the route
- * passes as an explicit override on each call.
+ * output format and timeout are left out: the route passes them as explicit
+ * overrides on each call, from `?format=` and `?timeoutMs=`.
  *
  * @param profile - The resolved settings for this request
  * @returns A callLiveApi for this one request
  */
 function buildRestCall(profile: RequestProfile): WrappedCallLiveApi {
+  const { smallModelMode, tools, notation } = profile;
+
   return buildEnrichedCall(
-    () => profile.smallModelMode,
-    () => profile.tools,
-    () => profile.notation,
+    { smallModelMode, tools, notation },
+    () => config.projectContext,
   );
 }
 
@@ -309,21 +238,13 @@ export function createExpressApp(): Express {
       // unaffected. See resolveRequestProfile for what each one drives.
       //
       // The output format arrives as a header rather than the REST endpoints'
-      // ?format= — query params on /mcp are not something MCP clients do. Still
-      // no per-request timeout: that exists for slow machines, which is a
-      // device-wide fact, not a per-call one.
+      // ?format= — query params on /mcp are not something MCP clients do. A
+      // caller can't pick its timeout here, only say it is one of our own
+      // clients, which wait longer than most MCP clients do.
       const profile = resolveRequestProfile(req, config);
 
       const server = createMcpServer(
-        buildEnrichedCall(
-          () => profile.smallModelMode,
-          () => profile.tools,
-          () => profile.notation,
-          () => profile.compactOutput,
-          () => profile.portalVersion,
-          () => profile.codexCall,
-          () => profile.pagedConnect,
-        ),
+        buildEnrichedCall(profile, () => config.projectContext),
         {
           smallModelMode: profile.smallModelMode,
           notation: profile.notation,

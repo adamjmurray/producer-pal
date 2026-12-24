@@ -15,11 +15,10 @@ export const LOOP_DEADLINE_BUFFER_MS = CODE_EXEC_TIMEOUT_MS * 2;
  * Subtracts a safety buffer so the loop finishes before the Node-side
  * MCP timeout fires.
  *
- * The buffer never takes more than half the budget. The Timeout setting goes
- * down to 1 second, and a flat 4-second buffer put the deadline in the past
- * before the first iteration — every deadline-guarded loop then did nothing at
- * all and reported "ran out of time after 0 of N". Half a short budget is still
- * enough to land some of the batch.
+ * The buffer never takes more than half the budget. The timeout can be 1 second
+ * or less, and a flat 4-second buffer would put the deadline in the past before
+ * the first iteration, so no loop would do anything. Half a short budget is
+ * still enough to land some of the batch.
  *
  * @param timeoutMs - The MCP request timeout from ToolContext (undefined when not available)
  * @param startedAt - When the request's clock started

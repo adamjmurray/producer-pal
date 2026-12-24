@@ -16,6 +16,7 @@ const ALLOWED_EXTERNAL_DOMAINS = [
   "claude.ai",
   "cline.bot",
   "cloudflare.com",
+  "code.claude.com",
   "docs.claude.com",
   "docs.cycling74.com",
   "console.mistral.ai",

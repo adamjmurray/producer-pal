@@ -78,11 +78,9 @@ editor, the same one the **Open Editor** button opens. See
   and for the `npx producer-pal` bridge set the `MCP_SERVER_ORIGIN` environment
   variable (e.g. `MCP_SERVER_ORIGIN=http://127.0.0.1:3400`), which defaults to
   `http://127.0.0.1:3350`.
-- **Timeout** - Maximum time for AI operations (default: 45 sec, max 55 sec;
-  increase on slow computers if experiencing timeouts during complex
-  operations). The cap stays under 60 sec because that is where most AI clients
-  give up. Past that, you lose the partial results Producer Pal returns when it
-  times out
+- **Timeout** - No longer used. How long a tool call may run is now set for this
+  computer in `~/.producer-pal/settings.json`: see
+  [Tool Timeouts](/guide/timeouts)
 
 ### Global
 

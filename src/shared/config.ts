@@ -112,28 +112,47 @@ export const LIVE_FLOAT_EPSILON = 1e-6;
 // --- Tool-call timeouts ---
 
 /**
- * Ceiling on a tool call's server-side deadline: the max for the device's
- * Timeout setting and for the REST `?timeoutMs=` override.
- *
- * Held under 60s on purpose — that is the MCP SDK's client-side default. At 60s
- * the client's timer wins the race (it starts first) and the user gets a generic
- * abort instead of the partial results and warnings our timeout returns. The gap
- * is room to serialize that response.
- *
- * Lowering our ceiling is the only lever that works for external clients: the
- * 60s belongs to whoever built the client, and nothing in the protocol lets a
- * server ask for longer.
+ * Ceiling on a tool call's server-side deadline: the max for both timeout
+ * settings (tool-timeouts.ts) and for the REST `?timeoutMs=` override.
  */
-export const MAX_TIMEOUT_MS = 55_000;
+export const MAX_TIMEOUT_MS = 120_000;
+
+/** When most MCP clients give up on a tool call; also the MCP SDK's default. */
+export const MCP_CLIENT_LIMIT_MS = 60_000;
 
 /**
- * Tool-call timeout for the MCP clients we DO own — the built-in chat and the
- * voice bridges. A backstop for a wedged connection, not the normal way a long
- * call ends: the server always answers by MAX_TIMEOUT_MS with whatever landed.
- *
- * Derived, so it can never collide with the ceiling the way a hardcoded 60s did.
+ * Default timeout for calls from MCP clients. Must stay under
+ * MCP_CLIENT_LIMIT_MS: past that the client gives up first, and the user gets a
+ * generic abort instead of our partial results and warnings.
+ */
+export const DEFAULT_MCP_TIMEOUT_MS = 58_000;
+
+/** Default timeout for REST calls and for clients that send BUILT_IN_CLIENT_HEADER. */
+export const DEFAULT_BUILT_IN_TIMEOUT_MS = MAX_TIMEOUT_MS;
+
+/**
+ * Client-side timeout for the MCP connections we own: the built-in chat, voice,
+ * evals, and the portal's connection to the device. A backstop for a wedged
+ * connection: the server always answers by MAX_TIMEOUT_MS with whatever landed.
+ * Must stay above MAX_TIMEOUT_MS, so it is derived from it.
  */
 export const CLIENT_TOOL_TIMEOUT_MS = MAX_TIMEOUT_MS + 10_000;
+
+/**
+ * Header our own MCP clients (chat UI, voice, evals) send as "true" to get the
+ * built-in timeout instead of the MCP one. Only for a client that waits
+ * CLIENT_TOOL_TIMEOUT_MS. The portal must not send it: the app behind the
+ * portal has its own limit.
+ */
+export const BUILT_IN_CLIENT_HEADER = "x-producer-pal-built-in-client";
+
+/**
+ * @param headerValue - The request's header value, or undefined when absent
+ * @returns Whether the request came from one of our own clients
+ */
+export function resolveBuiltInClient(headerValue: string | undefined): boolean {
+  return resolveBooleanHeader(headerValue, false);
+}
 
 // --- Web UI chat system instruction ---
 

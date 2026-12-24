@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { MAX_TIMEOUT_MS, SMALL_MODEL_MODE_HEADER } from "#src/shared/config.ts";
+import {
+  DEFAULT_BUILT_IN_TIMEOUT_MS,
+  MAX_TIMEOUT_MS,
+  SMALL_MODEL_MODE_HEADER,
+} from "#src/shared/config.ts";
 import { ensureSilenceWav } from "../../rpc/silent-wav-generator.ts";
 import {
   lastMcpContext,
@@ -461,7 +465,7 @@ describe("REST API Routes", () => {
         manageAvailable: true,
         playbackAvailable: true,
         silenceWavPath: SILENCE_WAV_PATH,
-        timeoutMs: 45000,
+        timeoutMs: DEFAULT_BUILT_IN_TIMEOUT_MS,
         compactOutput: false,
       });
     });
@@ -494,7 +498,7 @@ describe("REST API Routes", () => {
         manageAvailable: true,
         playbackAvailable: true,
         silenceWavPath: SILENCE_WAV_PATH,
-        timeoutMs: 45000,
+        timeoutMs: DEFAULT_BUILT_IN_TIMEOUT_MS,
         compactOutput: false,
       });
     });
@@ -646,7 +650,7 @@ describe("REST API Routes", () => {
         manageAvailable: true,
         playbackAvailable: true,
         silenceWavPath: SILENCE_WAV_PATH,
-        timeoutMs: 45000,
+        timeoutMs: DEFAULT_BUILT_IN_TIMEOUT_MS,
         compactOutput: true,
       });
     });

@@ -43,7 +43,7 @@ describe("computeLoopDeadline", () => {
     expect(isDeadlineExceeded(deadline!)).toBe(true);
   });
 
-  // The Timeout setting bottoms out at 1 second. Subtracting a flat 4s buffer
+  // The timeout settings bottom out at 1 second. Subtracting a flat 4s buffer
   // put the deadline in the past, so every loop stopped before its first
   // iteration and the whole call did nothing.
   it.each([1000, 2000, 4000])(

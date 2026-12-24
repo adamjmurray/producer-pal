@@ -3,6 +3,7 @@
 
 import { type Request } from "express";
 import {
+  BUILT_IN_CLIENT_HEADER,
   CLIENT_NAME_HEADER,
   DISABLED_TOOLS_HEADER,
   FORMAT_HEADER,
@@ -10,6 +11,7 @@ import {
   LIVE_API_HEADER,
   PORTAL_VERSION_HEADER,
   SMALL_MODEL_MODE_HEADER,
+  resolveBuiltInClient,
   resolveCompactOutput,
   resolveEnabledTools,
   resolveLiveApiEnabled,
@@ -47,6 +49,8 @@ export interface RequestProfile {
   codexCall: boolean;
   /** A client that needs the connect result in parts. */
   pagedConnect: boolean;
+  /** One of our own MCP clients, which waits longer than most. */
+  builtInClient: boolean;
 }
 
 /**
@@ -103,5 +107,6 @@ export function resolveRequestProfile(
       req.get("user-agent"),
       req.get(CLIENT_NAME_HEADER),
     ),
+    builtInClient: resolveBuiltInClient(req.get(BUILT_IN_CLIENT_HEADER)),
   };
 }

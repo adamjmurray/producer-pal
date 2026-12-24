@@ -19,6 +19,7 @@ import {
   type BrowserItemResolution,
   PRODUCER_PAL_REMOVED,
   REMOTE_SCRIPT_EXPIRY_MARGIN_MS,
+  REMOTE_SCRIPT_REQUEST_TIMEOUT_MS,
   REMOTE_SCRIPT_ROUTES,
 } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import {
@@ -61,15 +62,23 @@ import {
 } from "#src/tools/shared/device/helpers/path/device-fit.ts";
 import { checkCreationPath } from "./check-creation-path.ts";
 
+/** How the user gives a call longer. */
+const RAISE_TIMEOUT =
+  "ask the user to raise mcpTimeoutSeconds (builtInTimeoutSeconds for Producer Pal's own chat or REST) in ~/.producer-pal/settings.json, max 120";
+
 /**
- * Why a browser search stopped: it used up its share of the request's time. A
- * re-run is quicker, since Live keeps what it scanned, so only a repeat points
- * at the Timeout setting.
+ * Why a browser search stopped. A re-run is quicker, since Live keeps what it
+ * scanned, so only a repeat points at the tool timeout, and only when the
+ * request's deadline cut the search short: a longer timeout can't help one that
+ * had the longest wait there is.
  * @param nothingDone - What is still undone, e.g. "nothing was created"
+ * @param waitMs - How long the search was given
  * @returns The reason, worded for the model
  */
-export function lookupOutOfTime(nothingDone: string): string {
-  return `${REQUEST_OUT_OF_TIME} searching Live's browser; ${nothingDone}, re-run it. If it keeps happening, ask the user to raise the Timeout setting`;
+export function lookupOutOfTime(nothingDone: string, waitMs: number): string {
+  return waitMs < REMOTE_SCRIPT_REQUEST_TIMEOUT_MS
+    ? `${REQUEST_OUT_OF_TIME} searching Live's browser; ${nothingDone}, re-run it. If it keeps happening, ${RAISE_TIMEOUT}`
+    : `Live's browser took too long to search; ${nothingDone}, re-run it`;
 }
 
 /** A browser lookup found nothing by that name. */
@@ -203,7 +212,7 @@ export async function resolveBrowserDevice(
 
   // Whoever ran out of time, nothing was created yet.
   if (!response.success && Date.now() - started >= waitMs) {
-    throw lookUpFailed(lookupOutOfTime("nothing was created"));
+    throw lookUpFailed(lookupOutOfTime("nothing was created", waitMs));
   }
 
   if (!response.success || response.result == null) {
@@ -218,7 +227,7 @@ export async function resolveBrowserDevice(
 
   if ("error" in resolution) {
     if ("outOfTime" in resolution) {
-      throw lookUpFailed(lookupOutOfTime("nothing was created"));
+      throw lookUpFailed(lookupOutOfTime("nothing was created", waitMs));
     }
 
     if (resolution.candidates != null) {
@@ -320,14 +329,14 @@ function loadWait(deviceName: string, timing: RequestTiming): number {
 
 /**
  * Why a load didn't start for lack of time. When the whole budget can't cover
- * the arrival poll, a re-run fails the same way, so the Timeout must go up.
+ * the arrival poll, a re-run fails the same way, so the timeout must go up.
  * @param timeoutMs - The request timeout, when known
  * @returns The reason, worded for the model
  */
 function outOfTime(timeoutMs: number | undefined): string {
   return timeoutMs != null &&
     loopBudgetMs(timeoutMs) < ARRIVAL_WAIT_MS + MIN_LOAD_WAIT_MS
-    ? `the Timeout setting (${timeoutMs / 1000}s) is too short to load it; ask the user to raise it`
+    ? `the tool timeout (${timeoutMs / 1000}s) is too short to load it; ${RAISE_TIMEOUT}`
     : unreachedDetail("path");
 }
 

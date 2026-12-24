@@ -297,25 +297,6 @@ describe("createDevice — a plug-in or Max for Live device", () => {
     expect(liveSet.call).not.toHaveBeenCalled();
   });
 
-  it("says the lookup ran out of time, and what to do", async () => {
-    answerRemoteScript({
-      resolution: {
-        available: true,
-        error: "Live's browser did not answer within 8.5s",
-        outOfTime: true,
-      },
-    });
-
-    await expect(
-      createDevice({ device: "Pro-Q 4", path: "t0" }),
-    ).rejects.toThrow(
-      `could not look up "Pro-Q 4" in Live's browser: the request ran out of ` +
-        `time searching Live's browser; nothing was created, re-run it. If it ` +
-        `keeps happening, ask the user to raise the Timeout setting`,
-    );
-    expect(liveSet.call).not.toHaveBeenCalled();
-  });
-
   it("says when the lookup got no answer", async () => {
     vi.mocked(requestNode).mockResolvedValue({
       success: false,
@@ -698,15 +679,15 @@ describe("createDevice — a plug-in or Max for Live device", () => {
       expectCleanedUp(1);
     });
 
-    it("says to raise a Timeout setting too short for any load", async () => {
+    it("says to raise a tool timeout too short for any load", async () => {
       await expect(
         createDevice(
           { device: "Pro-Q 4", path: "t0" },
           { timeoutMs: 4000, deadline: START + 2000 },
         ),
       ).rejects.toThrow(
-        `could not load "Pro-Q 4": the Timeout setting (4s) is too short to ` +
-          `load it; ask the user to raise it`,
+        `could not load "Pro-Q 4": the tool timeout (4s) is too short to ` +
+          `load it; ask the user to raise mcpTimeoutSeconds`,
       );
       expect(liveSet.call).not.toHaveBeenCalled();
     });

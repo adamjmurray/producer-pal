@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lastMcpContext, neverRespondToMcp } from "#src/test/mocks/mock-max.ts";
 import { isChangedNothing } from "#src/mcp-server/rpc/remote-script/forwarded/changed-nothing.ts";
 import { LINK_CHECK_ROUTE } from "#src/shared/max/contracts/link-check-contract.ts";
-import { callLiveApi, setTimeoutForTesting } from "../../max-api-adapter.ts";
+import { setTimeoutForTesting } from "../../helpers/request-overrides/tool-timeouts.ts";
+import { callLiveApi } from "../../max-api-adapter.ts";
 import {
   clearNodeRoutes,
   handleNodeRequest,

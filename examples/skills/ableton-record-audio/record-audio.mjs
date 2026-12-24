@@ -27,9 +27,9 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const PPAL_API = `http://localhost:${process.env.PPAL_PORT ?? 3350}/api/tools`;
-// The longest the server lets a call run. play-arrangement and wait-for-stop
-// hold for the stop up to ~30 s inside it, and a cleanup call can queue behind
-// such a hold, so cleanup calls get it too.
+// play-arrangement and wait-for-stop hold for the stop up to ~30 s inside this,
+// and a cleanup call can queue behind such a hold, so cleanup calls get it too.
+// Kept under 60 s so a Producer Pal older than 2.7.0 accepts it too.
 const HOLD_TIMEOUT_MS = 55_000;
 // Cleanup deletes every track matching this without asking, so the pattern has
 // to be one no human would name a track.

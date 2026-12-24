@@ -194,8 +194,8 @@ export class StdioHttpBridge {
     return deadline != null && this.offlineDeps.now() >= deadline;
   }
 
-  // Explicit timeout rather than the SDK's 60s default, which would sit too
-  // close to the device's ceiling. The upstream client's own deadline still
+  // Explicit timeout rather than the SDK's 60s default, since the MCP timeout
+  // setting can go above that. The upstream client's own deadline still
   // binds first — this only keeps our leg out of the way. A setup call gets
   // what is left of its budget instead, so handshake and call share one limit.
   private async _callOnDevice(

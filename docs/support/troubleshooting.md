@@ -61,6 +61,8 @@ curl -s http://127.0.0.1:3350/status
 `"deviceAnswered": false` means the server is running but can't reach the
 device.
 
+If only big operations run out of time, see [Tool Timeouts](/guide/timeouts).
+
 ## MCP Server Not Found
 
 - If using npx: Ensure Node.js 20+ is installed and accessible from your

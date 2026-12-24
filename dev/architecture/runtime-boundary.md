@@ -208,6 +208,24 @@ is built — before `listTools` could reveal the catalog a whitelist would need.
 Together these are what lets one server serve a full-strength orchestrator and
 several narrowly-scoped subagent workers concurrently.
 
+## Tool timeouts
+
+How long a call may run is a fact about the computer, so it lives in
+`~/.producer-pal/settings.json`, not in the Live Set. `loadToolTimeouts`
+(`src/mcp-server/helpers/request-overrides/tool-timeouts.ts`) reads it once,
+when the server starts. Both values are capped at `MAX_TIMEOUT_MS` (120 s):
+
+- `mcpTimeoutSeconds` (default 58) — MCP clients. Many give up after 60 s, and
+  then the partial results are lost, so a higher value warns in the Max console.
+- `builtInTimeoutSeconds` (default 120) — our own clients and REST. They wait
+  `CLIENT_TOOL_TIMEOUT_MS`, which must stay above the cap.
+
+The chat UI, voice and evals use `/mcp` like everyone else, so they mark
+themselves with `BUILT_IN_CLIENT_HEADER` (`src/shared/config.ts`). The portal
+must not send it: the app behind the portal has its own limit.
+
+The device's old Timeout control still sends `timeoutMs`; the server ignores it.
+
 ## Portal version
 
 The portal and the device are updated separately, so they drift. The portal

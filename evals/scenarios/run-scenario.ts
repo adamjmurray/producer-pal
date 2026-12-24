@@ -125,13 +125,11 @@ export async function runScenario(
       options.thinking,
     );
 
-    if (scenario.toolOverrides != null) {
-      proxy = await startToolOverrideProxy(
-        MCP_URL,
-        scenario.toolOverrides,
-        mergedConfig.smallModelMode === true,
-      );
-    }
+    proxy = await startProxy(
+      scenario,
+      mergedConfig.smallModelMode === true,
+      provider,
+    );
 
     session = await createEvalSession({
       provider,
@@ -226,6 +224,27 @@ export async function runScenario(
 
     await resetAfterScenario(proxy, liveSetPath);
   }
+}
+
+/**
+ * @param scenario - The scenario being run
+ * @param smallModelMode - Whether small-model mode is on for the run
+ * @param provider - LLM provider being used
+ * @returns The scenario's tool-override proxy, or null when it has no overrides
+ */
+async function startProxy(
+  scenario: EvalScenario,
+  smallModelMode: boolean,
+  provider: EvalProvider,
+): Promise<StatelessMcpServer | null> {
+  return scenario.toolOverrides == null
+    ? null
+    : await startToolOverrideProxy(
+        MCP_URL,
+        scenario.toolOverrides,
+        smallModelMode,
+        provider,
+      );
 }
 
 /**

@@ -18,12 +18,17 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { getAgentCliTransport } from "#evals/chat/agent-cli/agent-cli-registry.ts";
 import { connectMcp } from "#evals/chat/mcp.ts";
-import { CLIENT_TOOL_TIMEOUT_MS } from "#src/shared/config.ts";
+import {
+  BUILT_IN_CLIENT_HEADER,
+  CLIENT_TOOL_TIMEOUT_MS,
+} from "#src/shared/config.ts";
 import {
   startStatelessMcpServer,
   type StatelessMcpServer,
 } from "#src/mcp-server/helpers/http/stateless-mcp.ts";
+import { type EvalProvider } from "../types.ts";
 
 /** The content blocks of an MCP tool result: what the model is shown. */
 export type McpContent = Array<{ type: string; text?: string }>;
@@ -56,14 +61,23 @@ export type ToolOverrides = Record<string, ToolOverride>;
  * @param upstreamUrl - The real MCP server
  * @param overrides - Tools to answer from an override
  * @param smallModelMode - Whether small-model mode is on for the run
+ * @param provider - Who runs the scenario. An agent CLI has its own tool-call
+ *   limit, so only the others get the longer built-in timeout, as they do
+ *   without a proxy
  * @returns The proxy's URL, and a close that also drops the upstream connection
  */
 export async function startToolOverrideProxy(
   upstreamUrl: string,
   overrides: ToolOverrides,
   smallModelMode: boolean,
+  provider: EvalProvider,
 ): Promise<StatelessMcpServer> {
-  const { client } = await connectMcp(upstreamUrl);
+  const { client } = await connectMcp(
+    upstreamUrl,
+    getAgentCliTransport(provider) == null
+      ? { headers: { [BUILT_IN_CLIENT_HEADER]: "true" } }
+      : {},
+  );
 
   try {
     const { tools } = await client.listTools();

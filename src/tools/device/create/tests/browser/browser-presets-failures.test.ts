@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
-import { lookupOutOfTime } from "#src/tools/device/create/helpers/browser-devices.ts";
 import {
   hotswapPreset,
   presetScopeForDevice,
@@ -35,7 +34,13 @@ const PRESET: BrowserItem = {
   name: "AG Bass.adv",
 };
 
-const OUT_OF_TIME = `could not look up preset "AG Bass": ${lookupOutOfTime("nothing changed")}`;
+const TOO_LONG =
+  'could not look up preset "AG Bass": Live\'s browser took too long to ' +
+  "search; nothing changed, re-run it";
+const CUT_SHORT =
+  'could not look up preset "AG Bass": the request ran out of time searching ' +
+  "Live's browser; nothing changed, re-run it. If it keeps happening, ask " +
+  "the user to raise mcpTimeoutSeconds";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -55,22 +60,35 @@ function driftDevice(): LiveAPI {
 }
 
 describe("resolveBrowserPreset", () => {
-  it("says the lookup ran out of time when V8 stopped waiting for it", async () => {
+  // At the longest wait there is, a longer tool timeout can't help.
+  it.each([
+    ["the longest wait", REMOTE_SCRIPT_REQUEST_TIMEOUT_MS, TOO_LONG],
+    ["a wait the deadline cut short", 10_000, CUT_SHORT],
+  ])("says why when V8 stopped after %s", async (_, waitMs, message) => {
     let now = 1000;
 
     vi.spyOn(Date, "now").mockImplementation(() => now);
     vi.mocked(requestNode).mockImplementation(async () => {
-      now += REMOTE_SCRIPT_REQUEST_TIMEOUT_MS;
+      now += waitMs;
 
       return { success: false, error: "timed out" };
     });
 
-    await expect(
-      resolveBrowserPreset("AG Bass", undefined, null, true),
-    ).rejects.toThrow(OUT_OF_TIME);
+    const lookup = resolveBrowserPreset(
+      "AG Bass",
+      undefined,
+      now + waitMs,
+      true,
+    );
+
+    await expect(lookup).rejects.toThrow(message);
   });
 
-  it("says the lookup ran out of time when the search did", async () => {
+  it.each([
+    ["the longest wait", null, TOO_LONG],
+    ["a wait the deadline cut short", 11_000, CUT_SHORT],
+  ])("says why when the search ran out of %s", async (_, deadline, message) => {
+    vi.spyOn(Date, "now").mockReturnValue(1000);
     vi.mocked(requestNode).mockResolvedValue({
       success: true,
       result: {
@@ -81,8 +99,8 @@ describe("resolveBrowserPreset", () => {
     });
 
     await expect(
-      resolveBrowserPreset("AG Bass", undefined, null, true),
-    ).rejects.toThrow(OUT_OF_TIME);
+      resolveBrowserPreset("AG Bass", undefined, deadline, true),
+    ).rejects.toThrow(message);
   });
 
   it("says there was no answer when a success carries none", async () => {

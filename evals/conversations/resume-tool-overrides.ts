@@ -43,5 +43,6 @@ export async function startResumeToolOverrides(
     MCP_URL,
     scenario.toolOverrides,
     saved.config.smallModelMode === true,
+    saved.provider,
   );
 }

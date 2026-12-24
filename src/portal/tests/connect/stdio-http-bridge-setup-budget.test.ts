@@ -378,7 +378,7 @@ describe("StdioHttpBridge setup calls the device accepts and never answers", () 
     ).then((result) => responseText(result as never));
 
     await vi.advanceTimersByTimeAsync(SETUP_BUDGET_MS - 1000);
-    // Not answered yet: the old 65 s wait is gone, the new one isn't up.
+    // Not answered yet, and bounded by the budget, not CLIENT_TOOL_TIMEOUT_MS.
     expect(timeouts).toStrictEqual([SETUP_BUDGET_MS]);
 
     await vi.advanceTimersByTimeAsync(1000 + FLOOR_MS);
@@ -432,7 +432,7 @@ describe("StdioHttpBridge setup calls the device accepts and never answers", () 
     expect(text).not.toContain("may or may not");
   });
 
-  it("keeps the 65 s timeout on every other tool call", async () => {
+  it("keeps CLIENT_TOOL_TIMEOUT_MS on every other tool call", async () => {
     const { timeouts } = deviceThatNeverAnswersTools();
     const handler = await handlerFor(clockedDeps().deps, true);
 

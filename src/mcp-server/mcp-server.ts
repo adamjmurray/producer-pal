@@ -18,6 +18,7 @@ import {
 } from "./helpers/http/http-listeners.ts";
 import { getUpdate } from "./helpers/http/update-check.ts";
 import { registerMemoryNodeRoutes } from "./helpers/memory/memory-node-routes.ts";
+import { loadToolTimeouts } from "./helpers/request-overrides/tool-timeouts.ts";
 import { registerCustomSkillsNodeRoutes } from "./helpers/skills-custom/custom-skills-node-routes.ts";
 import { registerLibraryRoutes } from "./live-library/library-routes.ts";
 import {
@@ -83,6 +84,8 @@ if (isConfigDirInert()) {
       "empty and writes will be dropped.",
   );
 }
+
+loadToolTimeouts();
 
 // Generous: V8 can be busy loading a big Set when the server comes up.
 const STARTUP_LINK_CHECK_MS = 15_000;

@@ -13,8 +13,8 @@ import {
   callLiveApi,
   handleLiveApiResult,
   type RequestOverrides,
-  setTimeoutForTesting,
 } from "../../max-api-adapter.ts";
+import { setTimeoutForTesting } from "../../helpers/request-overrides/tool-timeouts.ts";
 
 // The adapter puts this in every contextJSON. Asked for rather than spelled
 // out: it sits under the OS temp dir, which differs per machine.
@@ -516,56 +516,19 @@ describe("Max API Adapter", () => {
   });
 
   describe("timeoutMs handler", () => {
-    it("should set timeout when valid value is provided", () => {
-      expect(timeoutMsHandler).toBeDefined();
+    it.each([5000, 0, "invalid"])(
+      "ignores the device's Timeout control sending %s",
+      (value) => {
+        vi.clearAllMocks();
+        setTimeoutForTesting(1234);
 
-      // Call the handler with a valid timeout
-      timeoutMsHandler!(5000);
+        expect(timeoutMsHandler).toBeDefined();
+        timeoutMsHandler!(value);
 
-      // Verify it doesn't log an error
-      expect(Max.post).not.toHaveBeenCalled();
-    });
-
-    it("should clamp timeout values above the cap instead of dropping them", () => {
-      vi.clearAllMocks();
-
-      timeoutMsHandler!(70000);
-
-      expect(Max.post).toHaveBeenCalledWith(
-        expect.stringContaining(
-          `Live API timeoutMs 70000 capped at ${MAX_TIMEOUT_MS}`,
-        ),
-        "warn",
-      );
-      expect(captureContextJSON()).toStrictEqual({
-        silenceWavPath: SILENCE_WAV_PATH,
-        timeoutMs: MAX_TIMEOUT_MS,
-      });
-    });
-
-    it("should reject timeout values at or below 0", () => {
-      vi.clearAllMocks();
-
-      // Call with invalid timeout (zero)
-      timeoutMsHandler!(0);
-
-      expect(Max.post).toHaveBeenCalledWith(
-        expect.stringContaining("Invalid Live API timeoutMs: 0"),
-        "error",
-      );
-    });
-
-    it("should reject non-numeric timeout values", () => {
-      vi.clearAllMocks();
-
-      // Call with non-numeric value
-      timeoutMsHandler!("invalid");
-
-      expect(Max.post).toHaveBeenCalledWith(
-        expect.stringContaining("Invalid Live API timeoutMs: invalid"),
-        "error",
-      );
-    });
+        expect(Max.post).not.toHaveBeenCalled();
+        expect(captureContextJSON().timeoutMs).toBe(1234);
+      },
+    );
   });
 
   describe("handleLiveApiResult", () => {
