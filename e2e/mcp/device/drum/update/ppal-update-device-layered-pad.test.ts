@@ -18,6 +18,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createTestDeviceAt,
+  getToolErrorMessage,
   parseToolResult,
   parseToolResultWithWarnings,
   setupMcpTestContext,
@@ -248,6 +249,17 @@ describe("ppal-update-device layered drum pad", () => {
 
     expect(pad.chains?.map((c) => c.id)).toStrictEqual(layers);
     expect(pad.chains?.map((c) => c.chokeGroup)).toStrictEqual([4, 4]);
+
+    // Where a chain is wanted the same path leaves a choice open, so it is
+    // refused and no layer is taken.
+    const asChain = await ctx.client!.callTool({
+      name: "ppal-delete",
+      arguments: { type: "chain", path },
+    });
+
+    expect(getToolErrorMessage(asChain)).toContain(
+      `names a drum pad holding 2 layers; name one: "${path}/c0", "${path}/c1"`,
+    );
   });
 
   it("mutes the whole pad through the DrumPad object", async () => {

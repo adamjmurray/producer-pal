@@ -167,14 +167,23 @@ describe("deleteObject chain deletion", () => {
     });
   });
 
-  it("refuses a bare pad path, which names the whole pad", () => {
+  it("takes a bare pad path as the pad's only layer", () => {
+    const { chains } = registerDrumRack([36]);
+
+    const result = deleteObject({ path: "t0/d0/pC1", type: "chain" });
+
+    expect(chains[0]?.set).toHaveBeenCalledWith("in_note", 37);
+    expect(result).toStrictEqual({ id: "chain-0", deletedPath: "t0/d0/pC1" });
+  });
+
+  it("refuses a bare pad path on a stacked pad, listing the layers", () => {
     const consoleSpy = vi.spyOn(maxConsole, "emitWarning");
 
-    registerDrumRack([36]);
+    registerDrumRack([36, 36]);
 
     expect(() => deleteObject({ path: "t0/d0/pC1", type: "chain" })).toThrow(
-      'path "t0/d0/pC1" names a whole drum pad; use type="drum-pad", ' +
-        'or name one layer like "t0/d0/pC1/c0"',
+      'path "t0/d0/pC1" names a drum pad holding 2 layers; name one: ' +
+        '"t0/d0/pC1/c0", "t0/d0/pC1/c1"',
     );
     expect(consoleSpy).not.toHaveBeenCalled();
   });

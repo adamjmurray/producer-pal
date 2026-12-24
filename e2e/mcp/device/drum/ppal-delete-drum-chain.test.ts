@@ -86,13 +86,14 @@ describe("ppal-delete drum rack chain", () => {
     ]);
   });
 
+  // A bare pad path names the pad's only layer.
   it("removes the last chain, emptying the pad", async () => {
     const { rackPath } = await createTrackWithDrumRack(ctx.client!);
 
     const result = parseToolResult<DeleteResult>(
       await ctx.client!.callTool({
         name: "ppal-delete",
-        arguments: { type: "chain", path: `${rackPath}/pC1/c0` },
+        arguments: { type: "chain", path: `${rackPath}/pC1` },
       }),
     );
 
@@ -111,7 +112,7 @@ describe("ppal-delete drum rack chain", () => {
     expect(rack.drumPads?.map((p) => p.pitch)).not.toContain("C1");
   });
 
-  it("refuses a bare pad path, pointing at the whole-pad delete", async () => {
+  it("refuses a bare pad path on a stacked pad, listing the layers", async () => {
     const { rackPath } = await createLayeredPad(ctx.client!);
 
     // The only target named, so the reason is the error rather than an entry.
@@ -121,7 +122,9 @@ describe("ppal-delete drum rack chain", () => {
     });
 
     expect(isToolError(result)).toBe(true);
-    expect(getToolErrorMessage(result)).toContain('use type="drum-pad"');
+    expect(getToolErrorMessage(result)).toContain(
+      `names a drum pad holding 2 layers; name one: "${rackPath}/pD1/c0", "${rackPath}/pD1/c1"`,
+    );
     expect(getToolWarnings(result)).toStrictEqual([]);
 
     await sleep(200);

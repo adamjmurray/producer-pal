@@ -7,7 +7,7 @@ import {
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import { sceneIdAtPath, trackIdAtPath } from "../path-target-lookup.ts";
+import { sceneIdAtPath, trackIdAtPath } from "../../path-target-lookup.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 
 describe("trackIdAtPath", () => {
