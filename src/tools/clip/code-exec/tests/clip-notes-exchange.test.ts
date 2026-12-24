@@ -14,8 +14,10 @@ import {
   validateAndSanitizeNote,
   validateCodeNotes,
 } from "../clip-notes-exchange.ts";
+import { notesHeldBy } from "#src/test/mocks/mock-clip-notes.ts";
 import {
   codeNote,
+  createClipHolding,
   createMockClip,
   mockGetProperty,
   toLiveApiNote,
@@ -274,6 +276,37 @@ describe("clip-notes-exchange", () => {
       );
     });
 
+    it("modifies the notes code hands back at the same pitch and start, and replaces the rest", () => {
+      const raw = (note_id: number, note: CodeNote) => ({
+        note_id,
+        ...toLiveApiNote(note),
+        mute: 0,
+        release_velocity: 64,
+      });
+      const mockClip = createClipHolding([
+        raw(1, codeNote(60, 0)),
+        raw(2, codeNote(62, 1)),
+        raw(3, codeNote(64, 2)),
+      ]);
+
+      applyNotesToClip(mockClip as unknown as LiveAPI, [
+        codeNote(60, 0, { velocity: 20 }), // louder or softer: still note 1
+        codeNote(62, 1), // unchanged
+        codeNote(65, 2), // another pitch: a new note
+      ]);
+
+      expect(
+        mockClip.call.mock.calls.filter(([m]) => m !== "get_notes_extended"),
+      ).toStrictEqual([
+        ["remove_notes_by_id", 3],
+        [
+          "apply_note_modifications",
+          { notes: [raw(1, codeNote(60, 0, { velocity: 20 }))] },
+        ],
+        ["add_new_notes", { notes: [toLiveApiNote(codeNote(65, 2))] }],
+      ]);
+    });
+
     describe("with muted notes in the clip", () => {
       const MUTED = {
         note_id: 9,
@@ -288,25 +321,25 @@ describe("clip-notes-exchange", () => {
       };
       const { note_id: _id, ...MUTED_WRITTEN } = MUTED;
 
-      it("puts them back untouched beside the user's notes", () => {
-        const mockClip = createMockClip(4, JSON.stringify({ notes: [MUTED] }));
+      it("leaves them untouched beside the user's notes", () => {
+        const mockClip = createClipHolding([MUTED]);
         const late = codeNote(60, 2, { velocity: 100 });
 
         applyNotesToClip(mockClip as unknown as LiveAPI, [late]);
 
-        expect(mockClip.call).toHaveBeenCalledWith("add_new_notes", {
-          notes: [MUTED_WRITTEN, toLiveApiNote(late)],
-        });
+        expect(notesHeldBy(mockClip)).toStrictEqual([
+          MUTED_WRITTEN,
+          toLiveApiNote(late),
+        ]);
       });
 
       it("keeps them when user code returns no notes", () => {
-        const mockClip = createMockClip(4, JSON.stringify({ notes: [MUTED] }));
+        const visible = { ...MUTED, note_id: 10, pitch: 60, mute: 0 };
+        const mockClip = createClipHolding([MUTED, visible]);
 
         applyNotesToClip(mockClip as unknown as LiveAPI, []);
 
-        expect(mockClip.call).toHaveBeenCalledWith("add_new_notes", {
-          notes: [MUTED_WRITTEN],
-        });
+        expect(notesHeldBy(mockClip)).toStrictEqual([MUTED_WRITTEN]);
       });
 
       it("replaces one with a user note at the same pitch and start, without a warning", () => {

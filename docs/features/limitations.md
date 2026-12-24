@@ -70,15 +70,21 @@ A move along a track's own arrangement lane is not affected. A re-created audio
 clip also loses any warp markers you edited by hand, and the result says which
 of the two applied.
 
-## Editing a Clip's Notes Removes Its MPE
+## Replacing a Note Removes Its MPE
 
-If a MIDI clip holds per-note expression (MPE: per-note pitch bend, pressure or
-slide, recorded from an MPE controller or drawn in Live), having the AI change
-that clip's notes removes it. That includes adding notes to the clip and
-transforms such as a velocity change. Producer Pal can't see MPE in a clip, so
-it can't warn you or put it back; Live's undo restores it.
+Per-note expression in a MIDI clip (MPE: per-note pitch bend, pressure or slide,
+recorded from an MPE controller or drawn in Live) stays with its note. Adding
+notes, or changing a note's velocity, pitch, timing or length, keeps it. A note
+loses its MPE when an edit replaces it:
 
-Keep a copy of a clip with MPE you care about before asking for note edits.
+- splitting it, ratcheting it or merging it with others
+- clearing notes and writing them again, even the same ones
+- moving or duplicating its clip onto or off a take lane, or moving an
+  arrangement clip back into a session slot
+
+Producer Pal can't see MPE in a clip, so it can't warn you or put it back;
+Live's undo restores it. Keep a copy of a clip with MPE you care about before
+asking for edits like these.
 
 ## Arrangement Automation Replaces the Lane Over the Clip
 

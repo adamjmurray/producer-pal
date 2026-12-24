@@ -17,18 +17,21 @@ import { type ClipResultObject } from "./created-clip-result.ts";
  * @param code - The code to run
  * @param index - The clip's place in the whole create call
  * @param count - How many clips the call creates
+ * @param onLanded - Called once the code's notes have changed the clip
  */
 export async function applyCodeToCreatedClip(
   clipResult: ClipResultObject,
   code: string,
   index: number,
   count: number,
+  onLanded: () => void,
 ): Promise<void> {
   const applied = await applyCodeToSingleClip(
     clipResult.id,
     code,
     index,
     count,
+    onLanded,
   );
 
   if (applied == null) {

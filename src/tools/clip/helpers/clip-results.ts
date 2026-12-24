@@ -15,7 +15,7 @@ import {
 import {
   type ScratchSlot,
   withScratchSlot,
-} from "#src/tools/shared/clip/scratch-slot.ts";
+} from "#src/tools/shared/clip/slot-contents/scratch-slot.ts";
 import { objectPathForApi } from "#src/tools/shared/validation/object-path-for-api.ts";
 import { markSetChanged } from "#src/tools/shared/write-pipeline/set-changed.ts";
 import { type ArrangementLane } from "#src/tools/shared/validation/helpers/object-path-position.ts";

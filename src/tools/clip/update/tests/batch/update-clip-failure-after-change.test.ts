@@ -47,7 +47,11 @@ import {
   failOnSet,
   LIVE_FAILURE,
 } from "#src/tools/shared/tests/write-conformance/write-conformance-fixtures.ts";
-import { codeExecSuccess } from "#src/tools/clip/code-exec/tests/code-exec-test-helpers.ts";
+import {
+  codeExecSuccess,
+  codeNote,
+  toLiveApiNote,
+} from "#src/tools/clip/code-exec/tests/code-exec-test-helpers.ts";
 
 describe("updateClip - Live throws after something of a clip landed", () => {
   let mocks: UpdateClipMocks;
@@ -55,6 +59,32 @@ describe("updateClip - Live throws after something of a clip landed", () => {
   beforeEach(() => {
     mocks = setupUpdateClipMocks();
     vi.mocked(executeNoteCode).mockReset();
+  });
+
+  it("keeps the entry when code's notes landed only in part", async () => {
+    setupMidiClipMock(mocks.clip123);
+    mocks.clip123.call("add_new_notes", {
+      notes: [codeNote(60, 0), codeNote(62, 1)].map(toLiveApiNote),
+    });
+    vi.mocked(executeNoteCode).mockResolvedValue(
+      codeExecSuccess([codeNote(60, 0), codeNote(64, 2)]),
+    );
+    // The D3 is gone by the time adding the E3 fails
+    overrideCall(mocks.clip123, (method) => {
+      if (method === "add_new_notes") {
+        throw new Error(LIVE_FAILURE);
+      }
+
+      return USE_CALL_FALLBACK;
+    });
+
+    const result = await updateClip({ id: "123", code: "x" });
+
+    expect(result).toStrictEqual({
+      id: "123",
+      path: "t0/s0",
+      detail: `${LIVE_FAILURE}; already changed: notes`,
+    });
   });
 
   describe("properties", () => {

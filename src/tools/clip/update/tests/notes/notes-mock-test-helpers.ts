@@ -1,7 +1,8 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { vi } from "vitest";
+import { type Mock, vi } from "vitest";
+import { mockClipNotes } from "#src/test/mocks/mock-clip-notes.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 
 /**
@@ -39,39 +40,26 @@ export function clipRegionProperty(length = 4): (prop: string) => number {
 }
 
 /**
- * Build a mock clip that returns `existingNotes` from get_notes_extended and
- * captures every note passed to add_new_notes into the returned `addedNotes`.
- * @param existingNotes - Notes the mock returns from get_notes_extended
+ * Build a mock clip that holds notes. Read the outcome with `notesHeldBy`.
+ * @param existingNotes - Notes the clip starts with
  * @param length - Clip length in beats
- * @returns The mock clip plus the captured addedNotes array
+ * @returns The mock clip
  */
-export function makeNotesMockClip<T extends object = Record<string, number>>(
+export function makeNotesMockClip(
   existingNotes: object[],
   length = 4,
 ): {
-  mockClip: {
-    getProperty: ReturnType<typeof vi.fn>;
-    call: ReturnType<typeof vi.fn>;
-  };
-  addedNotes: T[];
+  getProperty: Mock;
+  call: Mock<(method: string, ...args: unknown[]) => unknown>;
 } {
-  const addedNotes: T[] = [];
-  const mockClip = {
+  const { methods } = mockClipNotes(existingNotes);
+
+  return {
     getProperty: vi.fn(clipRegionProperty(length)),
-    call: vi.fn((method: string, ...args: unknown[]) => {
-      if (method === "get_notes_extended") {
-        return JSON.stringify({ notes: existingNotes });
-      }
-
-      if (method === "add_new_notes") {
-        addedNotes.push(...(args[0] as { notes: T[] }).notes);
-      }
-
-      return "[]";
-    }),
+    call: vi.fn(
+      (method: string, ...args: unknown[]) => methods[method]?.(...args) ?? {},
+    ),
   };
-
-  return { mockClip, addedNotes };
 }
 
 /**
@@ -115,60 +103,13 @@ export const held = (
 });
 
 /**
- * What Live keeps when notes are added: whichever of two same-pitch notes
- * starts earlier is cut at the later one's start.
- * @param notes - Notes as written
- * @returns The notes as Live would hold them
- */
-export function liveKeeps(notes: HeldNote[]): HeldNote[] {
-  const sorted = notes.toSorted(
-    (a, b) => a.pitch - b.pitch || a.start_time - b.start_time,
-  );
-
-  return sorted.map((note, i) => {
-    const next = sorted[i + 1];
-
-    return next?.pitch === note.pitch &&
-      next.start_time < note.start_time + note.duration
-      ? { ...note, duration: next.start_time - note.start_time }
-      : note;
-  });
-}
-
-/**
- * A clip that holds notes the way Live does: the write goes through liveKeeps.
+ * {@link makeNotesMockClip} as the LiveAPI object of clip 123.
  * @param existing - Notes the clip starts with
  * @returns The clip
  */
 export function liveClip(existing: HeldNote[]): LiveAPI {
-  let notesInClip = existing;
-
   return {
     id: "123",
-    getProperty: vi.fn(clipRegionProperty()),
-    call: vi.fn((method: string, ...args: unknown[]) => {
-      if (method === "get_notes_extended") {
-        return JSON.stringify({ notes: notesInClip });
-      }
-
-      if (method === "remove_notes_extended") {
-        notesInClip = [];
-      }
-
-      if (method === "add_new_notes") {
-        const notes = (args[0] as { notes: Partial<HeldNote>[] }).notes;
-
-        notesInClip = liveKeeps(
-          notes.map((n) => ({ ...writtenDefaults(), ...n }) as HeldNote),
-        );
-      }
-
-      return "[]";
-    }),
+    ...makeNotesMockClip(existing),
   } as unknown as LiveAPI;
-}
-
-/** @returns Defaults for the fields a freshly written note leaves out */
-function writtenDefaults(): Partial<HeldNote> {
-  return { mute: 0, probability: 1, velocity_deviation: 0 };
 }

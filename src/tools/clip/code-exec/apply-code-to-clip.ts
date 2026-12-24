@@ -17,6 +17,7 @@ import { getClipLocationInfo } from "#src/tools/clip/code-exec/code-execution-co
  * @param code - User-provided JavaScript code body
  * @param clipIndex - 0-based position in the current batch (for clip.index in user code)
  * @param clipCount - Total clips in the current batch (for clip.count in user code)
+ * @param onLanded - Called once the clip has changed, so a later throw can say so
  * @returns The updated note count, how many duplicate notes were dropped and
  *   what the write did beside the clip's muted notes, the error the code failed
  *   with (the clip is left as it was), or null if the clip doesn't exist
@@ -26,6 +27,7 @@ export async function applyCodeToSingleClip(
   code: string,
   clipIndex: number,
   clipCount: number,
+  onLanded?: () => void,
 ): Promise<
   | { noteCount: number; droppedDuplicates: number; applied: AppliedNotes }
   | { error: string }
@@ -51,7 +53,7 @@ export async function applyCodeToSingleClip(
     return { error: result.error };
   }
 
-  const applied = applyNotesToClip(clip, result.notes);
+  const applied = applyNotesToClip(clip, result.notes, onLanded);
 
   return {
     noteCount: getClipNoteCount(clip),

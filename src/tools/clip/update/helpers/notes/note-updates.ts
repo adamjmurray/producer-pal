@@ -30,10 +30,12 @@ import {
   clipNoteScanWindow,
   clipPlayRegion,
   getClipNoteCount,
-  rawNotesToCopiedNotes,
   readClipNotes,
-  removeAllClipNotes,
 } from "#src/tools/shared/clip/clip-notes.ts";
+import {
+  readNotesToEdit,
+  writeClipNotes,
+} from "#src/tools/shared/clip/notes/write-clip-notes.ts";
 import {
   applyTransformsToExistingNotes,
   buildClipContext,
@@ -117,13 +119,12 @@ export function handleNoteUpdates(
     );
   }
 
-  // Read the same window as read-clip, so a pickup before the clip start is
-  // carried into the merge. Copied whole, so a note the call doesn't touch is
-  // written back exactly as it was. Muted notes sit out and are put back.
-  const { visible, muted } = readClipNotes(clip);
+  // Muted notes sit out
+  const current = readNotesToEdit(clip);
+  const { visible, mutedNotes, origins } = current;
   const { notes: existingNotes, outcome: preOutcome } =
     applyPreTransformsToExisting(
-      rawNotesToCopiedNotes(visible),
+      current.notes,
       preTransformString,
       timeSigNumerator,
       timeSigDenominator,
@@ -152,7 +153,6 @@ export function handleNoteUpdates(
 
   // Muted notes the new notes already sit on, by what the call wrote: that is
   // an asked-for overwrite. Only a replacement a transform adds is reported.
-  const mutedNotes = rawNotesToCopiedNotes(muted);
   const existingSet = new Set(existingNotes);
   const mutedHitBefore = mutedNotesHit(
     notes.filter((note) => !existingSet.has(note)),
@@ -168,22 +168,22 @@ export function handleNoteUpdates(
     clipContext,
   );
 
-  // Dedupe same-pitch+start collisions (new wins, over a muted note too), then
-  // sort by start so Live truncates same-pitch overlaps instead of deleting the
-  // earlier write. See note-sort.ts.
   // Read before anything is written, so a failed read leaves the clip alone.
   const region = clipPlayRegion(clip);
 
-  removeAllClipNotes(clip);
-
+  // Dedupe same-pitch+start collisions (new wins, over a muted note too), then
+  // sort by start so Live truncates same-pitch overlaps instead of deleting the
+  // earlier write. See note-sort.ts.
   const { notes: mergedNotes, collisions } = dedupeAndSortNotes(
     notes,
     mutedNotes,
   );
 
-  if (mergedNotes.length > 0) {
-    clip.call("add_new_notes", { notes: mergedNotes });
-  }
+  writeClipNotes(clip, origins, {
+    edited: notes,
+    written: mergedNotes,
+    onLanded: () => noteLanded(reasons, "notes", { id: clip.id }),
+  });
 
   // Restating an existing note is a deliberate overwrite, so it isn't reported.
   // Reported: input duplicates, preTransform pile-ups, and what a transform

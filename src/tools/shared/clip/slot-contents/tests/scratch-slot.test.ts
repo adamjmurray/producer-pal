@@ -3,9 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import { changedNothing } from "#src/shared/max/v8-warning-capture.ts";
-import { withScratchSlot } from "#src/tools/shared/clip/scratch-slot.ts";
+import { withScratchSlot } from "#src/tools/shared/clip/slot-contents/scratch-slot.ts";
 import { provedUnchangedRequest } from "#src/tools/shared/write-pipeline/tests/helpers/proved-unchanged-request.ts";
-import { registerTrackSlots } from "./track-slots-test-helpers.ts";
+import { registerTrackSlots } from "../../tests/track-slots-test-helpers.ts";
 
 describe("withScratchSlot", () => {
   it("hands out an empty slot other than the destination", () => {

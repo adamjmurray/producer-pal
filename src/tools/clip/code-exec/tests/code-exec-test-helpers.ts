@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { type Mock, vi } from "vitest";
+import { mockClipNotes } from "#src/test/mocks/mock-clip-notes.ts";
 import { type CodeExecutionResult, type CodeNote } from "../code-exec-types.ts";
 
 interface MockClip {
@@ -37,6 +38,23 @@ export function createMockClip(
           )
         : vi.fn().mockReturnValue(callReturn),
   };
+}
+
+/**
+ * {@link createMockClip} for a one-bar clip that holds notes, and changes them
+ * as Live would.
+ * @param notes - Notes the clip starts with
+ * @returns The clip mock
+ */
+export function createClipHolding(notes: object[]): MockClip {
+  const { methods } = mockClipNotes(notes);
+  const clip = createMockClip();
+
+  clip.call.mockImplementation((method: string, ...args: unknown[]) =>
+    methods[method]?.(...args),
+  );
+
+  return clip;
 }
 
 /**

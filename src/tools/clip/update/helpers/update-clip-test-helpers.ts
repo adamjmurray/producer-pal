@@ -9,6 +9,7 @@ import {
   createNoteTrackingMethods,
   requireMockTrack,
 } from "#src/test/helpers/mock-registry-test-helpers.ts";
+import { mockClipNotes } from "#src/test/mocks/mock-clip-notes.ts";
 import {
   lookupMockObject,
   type RegisteredMockObject,
@@ -77,35 +78,20 @@ export interface UpdateClipMocks {
 }
 
 /**
- * Set up a clip mock's call method to track merge-mode note operations.
- * get_notes_extended returns existing notes initially, then added notes after add_new_notes is called.
+ * Make a clip mock hold notes: every note call reads or changes what it holds.
+ * Read the outcome with `notesHeldBy(clip)`.
  * @param clip - Registered mock clip
- * @param existingNotes - Notes to return on first get_notes_extended call (default: empty)
- * @returns Object with getter for the added notes array
+ * @param existingNotes - Notes the clip starts with (default: empty)
  */
 export function mockMergeNoteTracking(
   clip: RegisteredMockObject,
-  existingNotes: unknown[] = [],
-): { getAddedNotes: () => unknown[] } {
-  let addedNotes: unknown[] = [];
+  existingNotes: object[] = [],
+): void {
+  const { methods } = mockClipNotes(existingNotes);
 
-  clip.call.mockImplementation((method: string, ...args: unknown[]) => {
-    if (method === "add_new_notes") {
-      const arg = args[0] as { notes?: unknown[] } | undefined;
-
-      addedNotes = arg?.notes ?? [];
-    } else if (method === "get_notes_extended") {
-      if (addedNotes.length === 0) {
-        return JSON.stringify({ notes: existingNotes });
-      }
-
-      return JSON.stringify({ notes: addedNotes });
-    }
-
-    return {};
-  });
-
-  return { getAddedNotes: () => addedNotes };
+  clip.call.mockImplementation(
+    (method: string, ...args: unknown[]) => methods[method]?.(...args) ?? {},
+  );
 }
 
 /**

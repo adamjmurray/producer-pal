@@ -56,6 +56,19 @@ after:
   its own before and after, the report is their sum, and a note changed in both
   counts twice.
 
+## Notes an edit keeps
+
+`ppal-update-clip` changes the notes it keeps in place, so they keep their MPE
+(per-note pitch bend, pressure and slide). It adds new notes, and removes only
+the ones that are gone.
+
+- A note restated at its pitch and start is the same note. It takes the new
+  note's values and keeps its MPE. With `code`, this is how every returned note
+  is matched.
+- A note that `split`, `ratchet` or `merge` replaces loses its MPE. So does a
+  note cleared by `preTransforms`, even when `notes` writes it again.
+- The result doesn't mention MPE: the Live API can't see it.
+
 ## Notes outside the region
 
 Live keeps a note that starts before the clip's region or at or after its end,
@@ -176,8 +189,8 @@ ordinary one and the model took it for a note that plays. Muted notes (Live's
 - **Edits treat them as absent and leave them in place.** Transforms don't
   select, change, delete or count them, and neighbor functions (`legato`,
   `note.index`, ...) skip them. Merges, transform-only updates and `code`
-  rewrites write them back as they were. A transform-only update on a clip of
-  only muted notes is ignored, and says so.
+  rewrites leave them as they were. A transform-only update on a clip of only
+  muted notes is ignored, and says so.
 - **A note whose pitch is outside 0-127 is skipped with a warning** in every
   notation (bar|beat, MIDI JSON, Stark notes and chord symbols) and in the notes
   `code` returns. It is never clamped: a clamped pitch is a note nobody wrote. A

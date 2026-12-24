@@ -122,7 +122,7 @@ describe("updateClip - Note updates", () => {
     });
 
     expect((result as { detail?: string }).detail).toBe(
-      "all 3 pitches play on each beat (9 notes). If you meant one pitch per beat, write [C3 E3 G3] 1|1,2,3 instead",
+      "all 3 pitches play on each beat (9 notes). If you meant one pitch per beat, write [C3 E3 G3] 1|1,2,3 instead; 6 notes shortened by the next note at the same pitch",
     );
   });
 
@@ -184,8 +184,6 @@ describe("updateClip - Note updates", () => {
   it("merges midi-json notes onto existing notes", async () => {
     setupMidiClipMock(mocks.clip123);
 
-    // Seed with an existing C3; the merged write is captured, so the post-merge
-    // note count reads back the combined set.
     mockMergeNoteTracking(mocks.clip123, [DEFAULT_C3_NOTE]);
 
     const result = await updateClip(
@@ -196,18 +194,9 @@ describe("updateClip - Note updates", () => {
       { notation: "midi-json" },
     );
 
+    // The existing C3 stays as it is, so only the E3 is written
     expect(mocks.clip123.call).toHaveBeenCalledWith("add_new_notes", {
-      notes: [
-        DEFAULT_C3_NOTE,
-        {
-          pitch: 64,
-          start_time: 1,
-          duration: 1,
-          velocity: 100,
-          velocity_deviation: 0,
-          probability: 1,
-        },
-      ],
+      notes: [note(64, 1)],
     });
     expect(result).toStrictEqual({ id: "123", path: "t0/s0", noteCount: 2 });
   });
@@ -269,8 +258,6 @@ describe("updateClip - Note updates", () => {
   it("should apply transforms to existing notes without notes param", async () => {
     setupMidiClipMock(mocks.clip123);
 
-    // Seed the mock with pre-existing notes in Live API format (with extra properties)
-    // The Live API returns note_id, mute, release_velocity which must be stripped
     const existingNotes = [
       {
         note_id: 100,
@@ -296,25 +283,7 @@ describe("updateClip - Note updates", () => {
       },
     ];
 
-    let currentNotes: unknown[] = [...existingNotes];
-
-    mocks.clip123.call.mockImplementation(
-      (method: string, ...args: unknown[]) => {
-        if (method === "get_notes_extended") {
-          return JSON.stringify({ notes: currentNotes });
-        }
-
-        if (method === "remove_notes_extended") {
-          currentNotes = [];
-        }
-
-        if (method === "add_new_notes") {
-          currentNotes = (args[0] as { notes: typeof existingNotes }).notes;
-        }
-
-        return {};
-      },
-    );
+    mockMergeNoteTracking(mocks.clip123, existingNotes);
 
     const result = await updateClip({
       id: "123",
@@ -330,30 +299,9 @@ describe("updateClip - Note updates", () => {
       transformed: 2,
     });
 
-    // Verify add_new_notes was called with modified notes
-    expect(mocks.clip123.call).toHaveBeenCalledWith("add_new_notes", {
-      notes: [
-        {
-          pitch: 60,
-          start_time: 0,
-          duration: 1,
-          velocity: 50,
-          probability: 1,
-          velocity_deviation: 0,
-          mute: 0,
-          release_velocity: 64,
-        },
-        {
-          pitch: 64,
-          start_time: 1,
-          duration: 1,
-          velocity: 50,
-          probability: 1,
-          velocity_deviation: 0,
-          mute: 0,
-          release_velocity: 64,
-        },
-      ],
-    });
+    expect(mocks.clip123.call).toHaveBeenCalledWith(
+      "apply_note_modifications",
+      { notes: existingNotes.map((n) => ({ ...n, velocity: 50 })) },
+    );
   });
 });

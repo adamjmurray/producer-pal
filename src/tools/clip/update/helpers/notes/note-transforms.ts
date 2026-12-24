@@ -25,10 +25,11 @@ import {
   clipPlayRegion,
   countPutOutside,
   getClipNoteCount,
-  rawNotesToCopiedNotes,
-  readClipNotes,
-  removeAllClipNotes,
 } from "#src/tools/shared/clip/clip-notes.ts";
+import {
+  readNotesToEdit,
+  writeClipNotes,
+} from "#src/tools/shared/clip/notes/write-clip-notes.ts";
 import {
   type ClipReasons,
   noteClipReason,
@@ -71,7 +72,7 @@ export function applyTransformsToExistingNotes(
   // Read the same window as read-clip, so a pickup before the clip start is
   // transformed too — `preTransforms: "v0"` must clear it.
   // Muted notes are absent to the transforms and put back after.
-  const { visible, muted } = readClipNotes(clip);
+  const { visible, notes, mutedNotes, origins } = readNotesToEdit(clip);
 
   // A no-op, not a refusal: there was nothing to transform, so the clip is
   // already how the call asked for it and the entry keeps its noteCount.
@@ -84,15 +85,11 @@ export function applyTransformsToExistingNotes(
     noteClipReason(
       reasons,
       clip.id,
-      transformsIgnoredNoNotesNote(sent, muted.length > 0),
+      transformsIgnoredNoNotesNote(sent, mutedNotes.length > 0),
     );
 
     return { noteCount: 0 };
   }
-
-  // Copied whole (only note_id goes), so a note the transforms don't change is
-  // written back exactly as it was, release velocity included.
-  const notes: NoteEvent[] = rawNotesToCopiedNotes(visible);
 
   // applyTransforms mutates notes in place (and no-ops on an undefined string).
   const preOutcome = applyTransforms(
@@ -113,19 +110,17 @@ export function applyTransformsToExistingNotes(
   // Read before anything is written, so a failed read leaves the clip alone.
   const region = clipPlayRegion(clip);
 
-  removeAllClipNotes(clip);
-  noteLanded(reasons, "notes", { id: clip.id });
-
-  // Dedupe then sort before re-adding, identically to the merge path: a
+  // Dedupe then sort before writing, identically to the merge path: a
   // transform can collapse two notes onto the same pitch+exact-onset (dedupe
   // keep-last resolves that deterministically instead of letting Live drop
   // one), and any remaining tail overlap is made safe by ascending order.
-  const mutedNotes = rawNotesToCopiedNotes(muted);
   const { notes: written, collisions } = dedupeAndSortNotes(notes, mutedNotes);
 
-  if (written.length > 0) {
-    clip.call("add_new_notes", { notes: written });
-  }
+  writeClipNotes(clip, origins, {
+    edited: notes,
+    written,
+    onLanded: () => noteLanded(reasons, "notes", { id: clip.id }),
+  });
 
   noteDroppedDuplicates(reasons, clip.id, collisions);
 

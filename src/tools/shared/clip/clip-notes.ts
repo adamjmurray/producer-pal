@@ -28,7 +28,7 @@ export function getClipNoteCount(clip: LiveAPI): number {
 
 /**
  * Read a clip's raw notes split by mute. The model sees and edits `visible`; a
- * write that removes all notes and re-adds them must put `muted` back.
+ * write must leave `muted` in the clip.
  * @param clip - LiveAPI clip object
  * @returns The scan window's notes, split by mute
  */

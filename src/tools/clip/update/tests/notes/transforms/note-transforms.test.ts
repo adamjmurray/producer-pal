@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { notesHeldBy } from "#src/test/mocks/mock-clip-notes.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import { newCallScale } from "#src/tools/shared/schema/scale/call-scale.ts";
 import {
@@ -247,15 +248,13 @@ describe("note-transforms", () => {
 
   describe("applyTransformsToExistingNotes", () => {
     it("should apply transforms to existing notes", () => {
-      // Live API returns notes with a note_id, which must not be fed back to
-      // add_new_notes. mute and release_velocity are kept.
       const existingNotes = [
         rawNote(60, 0, 100),
         rawNote(64, 1, 101),
         rawNote(67, 2, 102),
       ];
 
-      const { mockClip, addedNotes } = makeNotesMockClip(existingNotes);
+      const mockClip = makeNotesMockClip(existingNotes);
 
       const result = applyTransformsToExistingNotes(
         mockClip as unknown as LiveAPI,
@@ -268,64 +267,47 @@ describe("note-transforms", () => {
 
       expect(result.noteCount).toBe(3);
       expect(result.transformed).toBe(3);
-      expect(mockClip.call).toHaveBeenCalledWith(
-        "remove_notes_extended",
-        0,
-        128,
-        -4,
-        12,
-      );
-      expect(mockClip.call).toHaveBeenCalledWith(
+      // Modified by id, in one call, with every other field kept
+      expect(mockClip.call).toHaveBeenCalledWith("apply_note_modifications", {
+        notes: existingNotes.map((note) => ({ ...note, velocity: 50 })),
+      });
+      expect(mockClip.call).not.toHaveBeenCalledWith(
         "add_new_notes",
-        expect.objectContaining({ notes: expect.any(Array) }),
+        expect.anything(),
       );
-      // Verify transforms were applied (velocity set to 50)
-      expect(addedNotes).toHaveLength(3);
-
-      for (const note of addedNotes) {
-        expect((note as { velocity: number }).velocity).toBe(50);
-      }
-
-      for (const note of addedNotes) {
-        const n = note as Record<string, unknown>;
-
-        expect(n).not.toHaveProperty("note_id");
-        expect(n).toStrictEqual(
-          expect.objectContaining({ mute: 0, release_velocity: 64 }),
-        );
-      }
     });
 
-    it("re-adds notes sorted ascending by start_time", () => {
-      // Live may hand notes back in any order; a transform must re-add them
+    it("adds new notes sorted ascending by start_time", () => {
+      // Live may hand notes back in any order; what a transform adds must go in
       // ascending so an onset overlap can't delete an earlier same-pitch note.
       const existingNotes = [
         rawNote(60, 2, 100),
         rawNote(60, 0, 101),
         rawNote(60, 1, 102),
       ];
-      const { mockClip, addedNotes } = makeNotesMockClip<{
-        start_time: number;
-      }>(existingNotes);
+      const mockClip = makeNotesMockClip(existingNotes);
 
       applyTransformsToExistingNotes(
         mockClip as unknown as LiveAPI,
         reasons,
         undefined,
-        "velocity = 50",
+        "ratchet(2)",
         4,
         4,
       );
 
-      expect(addedNotes.map((n) => n.start_time)).toStrictEqual([0, 1, 2]);
+      const [, written] = mockClip.call.mock.calls.find(
+        ([method]) => method === "add_new_notes",
+      ) as [string, { notes: { start_time: number }[] }];
+
+      expect(written.notes.map((n) => n.start_time)).toStrictEqual([
+        0, 0.5, 1, 1.5, 2, 2.5,
+      ]);
     });
 
     it("writes the expanded note list when a ratchet op runs", () => {
       const existingNotes = [rawNote(60, 0, 100), rawNote(64, 2, 101)];
-      const { mockClip, addedNotes } = makeNotesMockClip<{
-        start_time: number;
-        duration: number;
-      }>(existingNotes);
+      const mockClip = makeNotesMockClip(existingNotes);
 
       applyTransformsToExistingNotes(
         mockClip as unknown as LiveAPI,
@@ -337,18 +319,14 @@ describe("note-transforms", () => {
       );
 
       // each note split into 2 -> 4 written, ascending by start_time
-      expect(addedNotes).toHaveLength(4);
-      expect(addedNotes.map((n) => n.start_time)).toStrictEqual([
+      expect(notesHeldBy(mockClip).map((n) => n.start_time)).toStrictEqual([
         0, 0.5, 2, 2.5,
       ]);
     });
 
     it("writes the collapsed note list when a merge op runs", () => {
       const existingNotes = [rawNote(60, 0, 100), rawNote(60, 1, 101)];
-      const { mockClip, addedNotes } = makeNotesMockClip<{
-        start_time: number;
-        duration: number;
-      }>(existingNotes);
+      const mockClip = makeNotesMockClip(existingNotes);
 
       applyTransformsToExistingNotes(
         mockClip as unknown as LiveAPI,
@@ -360,7 +338,7 @@ describe("note-transforms", () => {
       );
 
       // two same-pitch notes spanned into one (0..2)
-      expect(addedNotes).toStrictEqual([
+      expect(notesHeldBy(mockClip)).toStrictEqual([
         expect.objectContaining({ start_time: 0, duration: 2 }),
       ]);
     });
@@ -372,10 +350,7 @@ describe("note-transforms", () => {
       // must dedupe keep-last like the merge path. Before the fix it sorted
       // without deduping and wrote both.
       const existingNotes = [rawNote(60, 0, 100), rawNote(64, 0, 101)];
-      const { mockClip, addedNotes } = makeNotesMockClip<{
-        pitch: number;
-        start_time: number;
-      }>(existingNotes);
+      const mockClip = makeNotesMockClip(existingNotes);
 
       applyTransformsToExistingNotes(
         mockClip as unknown as LiveAPI,
@@ -386,7 +361,7 @@ describe("note-transforms", () => {
         4,
       );
 
-      expect(addedNotes).toStrictEqual([
+      expect(notesHeldBy(mockClip)).toStrictEqual([
         expect.objectContaining({ pitch: 72, start_time: 0 }),
       ]);
     });

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
+import { notesHeldBy } from "#src/test/mocks/mock-clip-notes.ts";
 import {
   mockMergeNoteTracking,
   setupAudioClipMock,
@@ -13,7 +14,7 @@ import { updateClip } from "#src/tools/clip/update/update-clip.ts";
 import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
 import { dbToLiveGain } from "#src/tools/shared/helpers/gain-conversion.ts";
 
-interface AddedNote {
+interface Note {
   pitch: number;
   start_time: number;
   duration: number;
@@ -29,7 +30,7 @@ interface AddedNote {
  * @param velocity - Velocity (default 100)
  * @returns Note suitable for mockMergeNoteTracking
  */
-function note(pitch: number, start: number, velocity = 100): AddedNote {
+function note(pitch: number, start: number, velocity = 100): Note {
   return {
     pitch,
     start_time: start,
@@ -41,28 +42,14 @@ function note(pitch: number, start: number, velocity = 100): AddedNote {
 }
 
 /**
- * Read back the most recent set of notes passed to add_new_notes.
- * @param clip - Registered mock clip
- * @returns Notes from the last add_new_notes call (empty if none)
- */
-function addedNotes(clip: UpdateClipMocks["clip123"]): AddedNote[] {
-  const calls = clip.call.mock.calls.filter(
-    (c: unknown[]) => c[0] === "add_new_notes",
-  );
-  const last = calls.at(-1) as [string, { notes: AddedNote[] }] | undefined;
-
-  return last?.[1].notes ?? [];
-}
-
-/**
- * The velocity each pitch ended up with after the last add_new_notes.
+ * The velocity of each pitch the clip holds.
  * @param clip - Registered mock clip
  * @returns Velocity by pitch
  */
 function velocityByPitch(
   clip: UpdateClipMocks["clip123"],
 ): Map<number, number> {
-  return new Map(addedNotes(clip).map((n) => [n.pitch, n.velocity]));
+  return new Map(notesHeldBy<Note>(clip).map((n) => [n.pitch, n.velocity]));
 }
 
 describe("updateClip - preTransforms", () => {
@@ -91,7 +78,7 @@ describe("updateClip - preTransforms", () => {
       notes: "C4 1|1 D4 1|2 E4 1|3 F4 1|4",
     });
 
-    const finalNotes = addedNotes(mocks.clip123);
+    const finalNotes = notesHeldBy<Note>(mocks.clip123);
     const bar1 = finalNotes.filter((n) => n.start_time < 4);
     const bar2 = finalNotes.filter((n) => n.start_time >= 4);
     const bar1Pitches = bar1.map((n) => n.pitch).toSorted((a, b) => a - b);
@@ -149,10 +136,10 @@ describe("updateClip - preTransforms", () => {
       notes: "A4 1|1", // pitch 81 at start_time 0
     });
 
-    const clip123Final = addedNotes(mocks.clip123)
+    const clip123Final = notesHeldBy<Note>(mocks.clip123)
       .map((n) => n.pitch)
       .toSorted((a, b) => a - b);
-    const clip456Final = addedNotes(mocks.clip456)
+    const clip456Final = notesHeldBy<Note>(mocks.clip456)
       .map((n) => n.pitch)
       .toSorted((a, b) => a - b);
 
@@ -177,7 +164,7 @@ describe("updateClip - preTransforms", () => {
       expect.any(Number),
       expect.any(Number),
     );
-    expect(addedNotes(mocks.clip123)).toStrictEqual([]);
+    expect(notesHeldBy<Note>(mocks.clip123)).toStrictEqual([]);
   });
 
   it("edits existing notes with preTransforms and no notes (no merge)", async () => {

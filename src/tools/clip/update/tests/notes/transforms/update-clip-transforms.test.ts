@@ -11,6 +11,7 @@ import {
 } from "#src/tools/clip/update/helpers/update-clip-test-helpers.ts";
 import { updateClip } from "#src/tools/clip/update/update-clip.ts";
 import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
+import { notesHeldBy } from "#src/test/mocks/mock-clip-notes.ts";
 import { mockNonExistentObjects } from "#src/test/mocks/mock-registry.ts";
 
 const C3 = {
@@ -23,31 +24,19 @@ const C3 = {
 };
 
 /**
- * Read back the velocity of the single note added to a clip via add_new_notes.
  * @param clip - Registered mock clip
- * @returns The velocity of the first added note
+ * @returns The velocity of the first note the clip holds
  */
-function addedVelocity(clip: UpdateClipMocks["clip123"]): number {
-  const calls = clip.call.mock.calls.filter(
-    (c: unknown[]) => c[0] === "add_new_notes",
-  );
-  const last = calls.at(-1) as [string, { notes: { velocity: number }[] }];
-
-  return last[1].notes[0]?.velocity as number;
+function heldVelocity(clip: UpdateClipMocks["clip123"]): number | undefined {
+  return notesHeldBy(clip)[0]?.velocity;
 }
 
 /**
- * Read back the pitch of the single note added to a clip via add_new_notes.
  * @param clip - Registered mock clip
- * @returns The pitch of the first added note
+ * @returns The pitch of the first note the clip holds
  */
-function addedPitch(clip: UpdateClipMocks["clip123"]): number {
-  const calls = clip.call.mock.calls.filter(
-    (c: unknown[]) => c[0] === "add_new_notes",
-  );
-  const last = calls.at(-1) as [string, { notes: { pitch: number }[] }];
-
-  return last[1].notes[0]?.pitch as number;
+function heldPitch(clip: UpdateClipMocks["clip123"]): number | undefined {
+  return notesHeldBy(clip)[0]?.pitch;
 }
 
 describe("updateClip - transforms (single string, broadcast across ids)", () => {
@@ -81,7 +70,7 @@ describe("updateClip - transforms (single string, broadcast across ids)", () => 
         detail: "clip.position isn't available on a session clip; used 0",
       }),
     );
-    expect(addedVelocity(mocks.clip123)).toBe(90);
+    expect(heldVelocity(mocks.clip123)).toBe(90);
     expect(capturedWarnings()).toStrictEqual([]);
   });
 
@@ -97,7 +86,7 @@ describe("updateClip - transforms (single string, broadcast across ids)", () => 
       noteCount: 1,
       transformed: 1,
     });
-    expect(addedVelocity(mocks.clip123)).toBe(50);
+    expect(heldVelocity(mocks.clip123)).toBe(50);
   });
 
   it("broadcasts one transform string across multiple clips", async () => {
@@ -106,8 +95,8 @@ describe("updateClip - transforms (single string, broadcast across ids)", () => 
       transforms: "velocity = 42",
     });
 
-    expect(addedVelocity(mocks.clip123)).toBe(42);
-    expect(addedVelocity(mocks.clip456)).toBe(42);
+    expect(heldVelocity(mocks.clip123)).toBe(42);
+    expect(heldVelocity(mocks.clip456)).toBe(42);
   });
 
   it("supports multiple expressions via newline separation", async () => {
@@ -116,7 +105,7 @@ describe("updateClip - transforms (single string, broadcast across ids)", () => 
       transforms: "velocity = 60\nvelocity += 10",
     });
 
-    expect(addedVelocity(mocks.clip123)).toBe(70);
+    expect(heldVelocity(mocks.clip123)).toBe(70);
   });
 
   it("exposes clip.index/clip.count across the full set (clipseq trap)", async () => {
@@ -128,9 +117,9 @@ describe("updateClip - transforms (single string, broadcast across ids)", () => 
       transforms: "velocity = clip.index * 20 + clip.count",
     });
 
-    expect(addedVelocity(mocks.clip123)).toBe(3); // 0*20 + 3
-    expect(addedVelocity(mocks.clip456)).toBe(23); // 1*20 + 3
-    expect(addedVelocity(mocks.clip789)).toBe(43); // 2*20 + 3
+    expect(heldVelocity(mocks.clip123)).toBe(3); // 0*20 + 3
+    expect(heldVelocity(mocks.clip456)).toBe(23); // 1*20 + 3
+    expect(heldVelocity(mocks.clip789)).toBe(43); // 2*20 + 3
   });
 
   // How duplicate numbers each clip by its copy.
@@ -144,9 +133,9 @@ describe("updateClip - transforms (single string, broadcast across ids)", () => 
       { indexes: [0, 0, 1], count: 2 },
     );
 
-    expect(addedVelocity(mocks.clip123)).toBe(2); // 0*20 + 2
-    expect(addedVelocity(mocks.clip456)).toBe(2); // 0*20 + 2
-    expect(addedVelocity(mocks.clip789)).toBe(22); // 1*20 + 2
+    expect(heldVelocity(mocks.clip123)).toBe(2); // 0*20 + 2
+    expect(heldVelocity(mocks.clip456)).toBe(2); // 0*20 + 2
+    expect(heldVelocity(mocks.clip789)).toBe(22); // 1*20 + 2
   });
 
   // clip.index pairs by target, like name does, so an empty slot among the
@@ -161,9 +150,9 @@ describe("updateClip - transforms (single string, broadcast across ids)", () => 
     });
 
     expect(mocks.clip123.set).toHaveBeenCalledWith("name", "B");
-    expect(addedVelocity(mocks.clip123)).toBe(23); // 1*20 + 3
+    expect(heldVelocity(mocks.clip123)).toBe(23); // 1*20 + 3
     expect(mocks.clip456.set).toHaveBeenCalledWith("name", "C");
-    expect(addedVelocity(mocks.clip456)).toBe(43); // 2*20 + 3
+    expect(heldVelocity(mocks.clip456)).toBe(43); // 2*20 + 3
   });
 
   // One string for the whole call, so it is refused before any clip is touched.
@@ -231,13 +220,13 @@ describe("updateClip - transforms read the Live Set's scale where clips have non
     await updateClip({ id: "123", transforms: "pitch = snap(note.pitch)" });
 
     // C# is equidistant from C and D, and snap prefers the higher one.
-    expect(addedPitch(mocks.clip123)).toBe(62);
+    expect(heldPitch(mocks.clip123)).toBe(62);
   });
 
   it("snaps a preTransform to the scale", async () => {
     await updateClip({ id: "123", preTransforms: "pitch = snap(note.pitch)" });
 
-    expect(addedPitch(mocks.clip123)).toBe(62);
+    expect(heldPitch(mocks.clip123)).toBe(62);
   });
 
   it("snaps a transform applied over merged notes", async () => {
@@ -247,6 +236,6 @@ describe("updateClip - transforms read the Live Set's scale where clips have non
       transforms: "pitch = snap(note.pitch)",
     });
 
-    expect(addedPitch(mocks.clip123)).toBe(62);
+    expect(heldPitch(mocks.clip123)).toBe(62);
   });
 });

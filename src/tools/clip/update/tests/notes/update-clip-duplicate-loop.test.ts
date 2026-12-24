@@ -593,12 +593,12 @@ describe("updateClip - duplicateLoop", () => {
     // preTransforms flushes a write, then the native double, then the post-merge
     // write all hit the same clip in order.
     const order = mocks.clip123.call.mock.calls.map((c) => c[0]);
-    const firstAdd = order.indexOf("add_new_notes");
+    const firstWrite = order.indexOf("apply_note_modifications");
     const dup = order.indexOf("duplicate_loop");
 
-    expect(firstAdd).toBeGreaterThanOrEqual(0);
-    expect(dup).toBeGreaterThan(firstAdd);
-    expect(order.lastIndexOf("add_new_notes")).toBeGreaterThan(dup);
+    expect(firstWrite).toBeGreaterThanOrEqual(0);
+    expect(dup).toBeGreaterThan(firstWrite);
+    expect(order.lastIndexOf("apply_note_modifications")).toBeGreaterThan(dup);
   });
 });
 

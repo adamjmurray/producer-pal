@@ -102,6 +102,7 @@ export async function writeCreatedClip(
       args.code,
       payload.index,
       step.checked.destinations.order.length,
+      () => step.landed("notes"),
     );
     // Code ran across an await, so another request may have edited any lane.
     run.ledger.forgetAll();

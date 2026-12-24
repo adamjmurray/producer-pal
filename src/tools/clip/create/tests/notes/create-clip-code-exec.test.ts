@@ -207,6 +207,31 @@ describe("createClip - code execution", () => {
     expect(resultObj.noteCount).toBe(2);
   });
 
+  it("says code's notes landed when Live throws after them", async () => {
+    const { clipsByScene } = setupSessionCodeExecMocks([0]);
+    const clip = clipsByScene.get(0) as RegisteredMockObject;
+    let added = false;
+
+    clip.call.mockImplementation((method: string) => {
+      if (method === "get_notes_extended" && added) {
+        throw new Error("Live failed");
+      }
+
+      added ||= method === "add_new_notes";
+
+      return JSON.stringify({ notes: [] });
+    });
+    vi.mocked(executeNoteCode).mockResolvedValue(
+      codeExecSuccess([codeNote(60, 0)]),
+    );
+
+    const result = await createClip({ slot: "0/0", code: "x" });
+
+    expect((result as { detail?: string }).detail).toMatch(
+      /^Live failed; already changed: clip created, .*notes$/,
+    );
+  });
+
   it("should report a code failure on the created clip's entry", async () => {
     setupSessionCodeExecMocks([0]);
 

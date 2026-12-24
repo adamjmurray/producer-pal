@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type ClipContext } from "#src/notation/transform/helpers/transform-context.ts";
+import { mockClipNotes, notesHeldBy } from "#src/test/mocks/mock-clip-notes.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import { newCallScale } from "#src/tools/shared/schema/scale/call-scale.ts";
 import {
@@ -11,7 +12,12 @@ import {
   handleQuantization,
 } from "../../helpers/notes/note-updates.ts";
 import { applyTransformsToExistingNotes } from "../../helpers/notes/note-transforms.ts";
-import { makeNotesMockClip, rawNote } from "./notes-mock-test-helpers.ts";
+import {
+  type HeldNote,
+  liveClip,
+  makeNotesMockClip,
+  rawNote,
+} from "./notes-mock-test-helpers.ts";
 import {
   type ClipReasons,
   newClipReasons,
@@ -43,19 +49,22 @@ function setupMidiClip(id: string) {
       signature_numerator: 4,
       signature_denominator: 4,
     },
-    methods: {
-      get_notes_extended: () =>
-        JSON.stringify({ notes: [rawNote(60, 0, 1), rawNote(64, 1, 2)] }),
-    },
+    methods: mockClipNotes([rawNote(60, 0, 1), rawNote(64, 1, 2)]).methods,
   });
 }
 
-function removeNoteCalls(clip: {
-  call: ReturnType<typeof vi.fn>;
-}): unknown[][] {
-  return clip.call.mock.calls.filter(
-    (c: unknown[]) => c[0] === "remove_notes_extended",
-  );
+/** The calls that change a clip's notes. */
+const NOTE_WRITES = new Set([
+  "remove_notes_extended",
+  "remove_notes_by_id",
+  "apply_note_modifications",
+  "add_new_notes",
+]);
+
+function noteWriteCalls(clip: { call: ReturnType<typeof vi.fn> }): unknown[] {
+  return clip.call.mock.calls
+    .map((c: unknown[]) => c[0])
+    .filter((method) => NOTE_WRITES.has(method as string));
 }
 
 describe("handleQuantization", () => {
@@ -88,7 +97,7 @@ describe("note-updates", () => {
       // must early-return matchCount undefined (guarding on existingNotes.length
       // === 0 || preTransformString == null). Any mutation that instead runs
       // applyTransforms on the empty array reports matchCount 0.
-      const { mockClip } = makeNotesMockClip([]);
+      const mockClip = makeNotesMockClip([]);
 
       const result = handleNoteUpdates(
         mockClip as unknown as LiveAPI,
@@ -109,15 +118,12 @@ describe("note-updates", () => {
       // At 4/8 an existing note at Ableton beat 2 formats to bar 2 beat 1 and
       // round-trips back to beat 2. Dropping the time-sig options (formatting as
       // the 4/4 default) would round-trip it to a different beat.
-      const { mockClip, addedNotes } = makeNotesMockClip<{
-        pitch: number;
-        start_time: number;
-      }>([rawNote(60, 2, 1)]);
+      const mockClip = makeNotesMockClip([rawNote(60, 2, 1)]);
 
       handleNoteUpdates(
         mockClip as unknown as LiveAPI,
         reasons,
-        "1|1 D3", // new note at Ableton beat 0
+        "D3 1|1", // new note at Ableton beat 0
         undefined,
         undefined,
         4,
@@ -128,10 +134,11 @@ describe("note-updates", () => {
 
       // The pre-existing C3 (pitch 60) must survive at its original beat 2.
       expect(
-        addedNotes.some(
-          (n) => n.pitch === 60 && Math.abs(n.start_time - 2) < 1e-6,
-        ),
-      ).toBe(true);
+        notesHeldBy(mockClip).map((n) => [n.pitch, n.start_time]),
+      ).toStrictEqual([
+        [62, 0],
+        [60, 2],
+      ]);
     });
   });
 
@@ -151,13 +158,13 @@ describe("note-updates", () => {
      * Merge `notes` into a clip holding MUTED, in the given notation.
      * @param notes - The new notes
      * @param notation - Notation they're written in
-     * @returns What the update wrote to the clip
+     * @returns What the clip holds after
      */
     function mergeInto(
       notes: string,
       notation?: "midi-json",
     ): Record<string, number>[] {
-      const { mockClip, addedNotes } = makeNotesMockClip([MUTED]);
+      const mockClip = makeNotesMockClip([MUTED]);
 
       handleNoteUpdates(
         mockClip as unknown as LiveAPI,
@@ -171,26 +178,26 @@ describe("note-updates", () => {
         notation,
       );
 
-      return addedNotes;
+      return notesHeldBy(mockClip);
     }
 
-    it("rewrites an untouched note unchanged on a bar|beat merge", () => {
+    it("leaves an untouched note unchanged on a bar|beat merge", () => {
       expect(mergeInto("D3 1|3")[0]).toStrictEqual(MUTED_WRITTEN);
     });
 
-    it("rewrites an untouched note unchanged on a midi-json merge", () => {
-      const added = mergeInto(
+    it("leaves an untouched note unchanged on a midi-json merge", () => {
+      const held = mergeInto(
         '[{"pitch":62,"start":2,"duration":1,"velocity":100}]',
         "midi-json",
       );
 
-      expect(added[0]).toStrictEqual(MUTED_WRITTEN);
+      expect(held[0]).toStrictEqual(MUTED_WRITTEN);
     });
 
     it("gives new bar|beat notes the defaults, not the existing notes' values", () => {
       // The existing note is v100 with a 1-beat duration; make it v80 n/8 so
       // a new note picking up its values would show.
-      const { mockClip, addedNotes } = makeNotesMockClip([
+      const mockClip = makeNotesMockClip([
         { ...rawNote(60, 0, 1), velocity: 80, duration: 0.5 },
       ]);
 
@@ -206,7 +213,7 @@ describe("note-updates", () => {
         undefined,
       );
 
-      expect(addedNotes[1]).toStrictEqual({
+      expect(notesHeldBy(mockClip)[1]).toStrictEqual({
         pitch: 62,
         start_time: 2,
         duration: 1,
@@ -216,11 +223,8 @@ describe("note-updates", () => {
       });
     });
 
-    it("rewrites an untouched note unchanged when only transforms run", () => {
-      const { mockClip, addedNotes } = makeNotesMockClip([
-        MUTED,
-        rawNote(62, 2, 2),
-      ]);
+    it("leaves an untouched note unchanged when only transforms run", () => {
+      const mockClip = makeNotesMockClip([MUTED, rawNote(62, 2, 2)]);
 
       handleNoteUpdates(
         mockClip as unknown as LiveAPI,
@@ -234,7 +238,7 @@ describe("note-updates", () => {
         undefined,
       );
 
-      expect(addedNotes[0]).toStrictEqual(MUTED_WRITTEN);
+      expect(notesHeldBy(mockClip)[0]).toStrictEqual(MUTED_WRITTEN);
     });
   });
 
@@ -282,19 +286,19 @@ describe("note-updates", () => {
 
       callWithEdits();
 
-      expect(removeNoteCalls(clip)).toHaveLength(0);
+      expect(noteWriteCalls(clip)).toHaveLength(0);
       expect(clip.call).toHaveBeenCalledWith("duplicate_loop");
     });
 
     it("merges after doubling when only notes are given", () => {
       // notation != null → both operands of `== null && == null` false → NOT an
-      // early return → the merge runs (a remove_notes_extended). Kills the
+      // early return → the merge runs (a note write). Kills the
       // always-early-return / || / first-operand mutations.
       const clip = setupMidiClip("100");
 
-      callWithEdits({ notationString: "1|1 C3" });
+      callWithEdits({ notationString: "D3 1|1" });
 
-      expect(removeNoteCalls(clip).length).toBeGreaterThan(0);
+      expect(noteWriteCalls(clip)).toStrictEqual(["add_new_notes"]);
     });
 
     it("journals the double, so a later failure keeps the entry", () => {
@@ -341,7 +345,7 @@ describe("note-updates", () => {
     });
 
     it("returns dupResult without merging when neither notes nor transforms are given", () => {
-      // Both null → early return dupResult → NO merge (no remove_notes_extended).
+      // Both null → early return dupResult → NO merge (no note write).
       // Behavioral guard for the early-return branch. (Forcing the guard false or
       // emptying its block is an equivalent mutant here: handleNoteUpdates called
       // with all-null strings is itself a no-op returning null, so the fall-
@@ -350,7 +354,7 @@ describe("note-updates", () => {
 
       callWithEdits();
 
-      expect(removeNoteCalls(clip)).toHaveLength(0);
+      expect(noteWriteCalls(clip)).toHaveLength(0);
     });
 
     it("merges after doubling when only transforms are given, and returns the merge result", () => {
@@ -362,7 +366,7 @@ describe("note-updates", () => {
 
       const result = callWithEdits({ transformString: "pitch += 12" });
 
-      expect(removeNoteCalls(clip).length).toBeGreaterThan(0);
+      expect(noteWriteCalls(clip)).toStrictEqual(["apply_note_modifications"]);
       expect(result?.transformed).toBe(2);
     });
   });
@@ -380,10 +384,7 @@ describe("muted notes in an edit", () => {
   });
 
   function merge(notes: string, transforms?: string) {
-    const { mockClip, addedNotes } = makeNotesMockClip([
-      rawNote(60, 0, 1),
-      MUTED,
-    ]);
+    const mockClip = makeNotesMockClip([rawNote(60, 0, 1), MUTED]);
     const result = handleNoteUpdates(
       mockClip as unknown as LiveAPI,
       reasons,
@@ -396,21 +397,21 @@ describe("muted notes in an edit", () => {
       undefined,
     );
 
-    return { addedNotes, result };
+    return { notes: notesHeldBy(mockClip), result };
   }
 
   it("keeps a muted note through a merge and counts only visible ones", () => {
-    const { addedNotes, result } = merge("G3 1|3");
+    const { notes, result } = merge("G3 1|3");
 
-    expect(addedNotes).toHaveLength(3);
-    expect(addedNotes).toContainEqual(MUTED_WRITTEN);
-    expect(result?.noteCount).toBe(1);
+    expect(notes).toHaveLength(3);
+    expect(notes).toContainEqual(MUTED_WRITTEN);
+    expect(result?.noteCount).toBe(2);
   });
 
   it("replaces a muted note when a note lands on its pitch and start", () => {
-    const { addedNotes } = merge("E3 1|2");
+    const { notes } = merge("E3 1|2");
 
-    const written = addedNotes.filter((note) => note.pitch === 64);
+    const written = notes.filter((note) => note.pitch === 64);
 
     expect(written).toHaveLength(1);
     expect(written[0]).not.toHaveProperty("mute");
@@ -418,23 +419,20 @@ describe("muted notes in an edit", () => {
   });
 
   it("leaves a muted note alone when transforms run after a merge", () => {
-    const { addedNotes, result } = merge("G3 1|3", "velocity = 20");
+    const { notes, result } = merge("G3 1|3", "velocity = 20");
 
-    expect(addedNotes).toContainEqual(MUTED_WRITTEN);
+    expect(notes).toContainEqual(MUTED_WRITTEN);
     expect(result?.transformed).toBe(2);
   });
 
   it("is not deleted by a v0 aimed at it", () => {
-    const { addedNotes } = merge("v0 E3 1|2");
+    const { notes } = merge("v0 E3 1|2");
 
-    expect(addedNotes).toContainEqual(MUTED_WRITTEN);
+    expect(notes).toContainEqual(MUTED_WRITTEN);
   });
 
   it("is not copied by a bar copy", () => {
-    const { mockClip, addedNotes } = makeNotesMockClip([
-      rawNote(60, 0, 1),
-      MUTED,
-    ]);
+    const mockClip = makeNotesMockClip([rawNote(60, 0, 1), MUTED]);
 
     handleNoteUpdates(
       mockClip as unknown as LiveAPI,
@@ -449,7 +447,7 @@ describe("muted notes in an edit", () => {
     );
 
     expect(
-      addedNotes.map((note) => [note.pitch, note.start_time]),
+      notesHeldBy(mockClip).map((note) => [note.pitch, note.start_time]),
     ).toStrictEqual([
       [60, 0],
       [64, 1],
@@ -458,11 +456,10 @@ describe("muted notes in an edit", () => {
   });
 
   describe("with only transforms", () => {
-    function transform(notes: object[]) {
-      const { mockClip, addedNotes } = makeNotesMockClip(notes);
-      const clip = { ...mockClip, id: "123" };
+    function transform(existing: HeldNote[]) {
+      const clip = liveClip(existing);
       const result = applyTransformsToExistingNotes(
-        clip as unknown as LiveAPI,
+        clip,
         reasons,
         undefined,
         "velocity = 20",
@@ -470,23 +467,23 @@ describe("muted notes in an edit", () => {
         4,
       );
 
-      return { addedNotes, result };
+      return { clip, notes: notesHeldBy(clip), result };
     }
 
-    it("changes only visible notes and writes the muted one back as it was", () => {
-      const { addedNotes, result } = transform([rawNote(60, 0, 1), MUTED]);
+    it("changes only visible notes and leaves the muted one as it was", () => {
+      const { notes, result } = transform([rawNote(60, 0, 1), MUTED]);
 
       expect(result).toStrictEqual({
         noteCount: 1,
         transformed: 1,
         putOutside: 0,
       });
-      expect(addedNotes).toContainEqual(MUTED_WRITTEN);
-      expect(addedNotes.filter((note) => note.velocity === 20)).toHaveLength(1);
+      expect(notes).toContainEqual(MUTED_WRITTEN);
+      expect(notes.filter((note) => note.velocity === 20)).toHaveLength(1);
     });
 
     it("leaves the muted note when preTransforms v0 clears the visible ones", () => {
-      const { mockClip, addedNotes } = makeNotesMockClip([
+      const mockClip = makeNotesMockClip([
         rawNote(60, 0, 1),
         rawNote(67, 2, 2),
         MUTED,
@@ -502,14 +499,14 @@ describe("muted notes in an edit", () => {
 
       expect(result.deletedNotes).toBe(2);
       expect(result.transformed).toBe(0);
-      expect(addedNotes).toStrictEqual([MUTED_WRITTEN]);
+      expect(notesHeldBy(mockClip)).toStrictEqual([MUTED_WRITTEN]);
     });
 
     it("says a clip with only muted notes has nothing to edit", () => {
-      const { addedNotes, result } = transform([MUTED]);
+      const { clip, result } = transform([MUTED]);
 
       expect(result).toStrictEqual({ noteCount: 0 });
-      expect(addedNotes).toStrictEqual([]);
+      expect(noteWriteCalls(vi.mocked(clip))).toStrictEqual([]);
       expect(reasons.said.get("123")?.join("; ")).toBe(
         "transforms ignored: the clip has only muted notes, which edits leave alone",
       );

@@ -111,19 +111,41 @@ them behind, and arrangement clips had nothing stable to key on.
 - **Placement.** The adapter must sit before the instrument, and the instrument
   must be MPE-capable.
 
-## Editing notes drops a clip's own MPE
+## A clip's own MPE and note edits
 
-Probed on Live 12.4.17 with a Core Library Set whose clips hold per-note slide
-(`Lessons/Sets/Drums Lesson.als`, 16 `PerNoteEvent`s), by saving the Set after
-each edit and counting the events in its XML:
+Live keys a note's curves to its `note_id`. Probed on Live 12.4.17 with a Core
+Library Set whose clips hold per-note slide (`Lessons/Sets/Drums Lesson.als`, 16
+`PerNoteEvent`s), by saving the Set after each edit and counting the events in
+its XML:
 
-- A `ppal-update-clip` transform (`velocity = 90`) and a note merge (one note
-  added) each wiped every event in the clip. Both rewrite notes with
-  `remove_notes_extended` and `add_new_notes` (`clip-notes.ts`), so every note
-  gets a new id and Live drops the curves keyed to the old ones.
+- Removing notes (`remove_notes_extended`) and adding them back
+  (`add_new_notes`) wiped every event: each note gets a new id.
 - `apply_note_modifications` kept all of them, through a velocity, pitch and
-  start-time change. So an edit that keeps the same notes could keep their MPE
-  by modifying by id. Not built.
+  start-time change.
+
+So every note edit goes through `writeClipNotes`
+(`src/tools/shared/clip/notes/write-clip-notes.ts`), which modifies the notes it
+keeps by id, adds the new ones, and removes only the rest:
+
+- **Kept:** a note a transform changes, a note a merge leaves alone or restates
+  at the same pitch and start, the original a `repeat` copies, and a `code` note
+  at an existing note's pitch and start.
+- **Lost:** a note that `split`, `ratchet` or `merge` replaces (the curve covers
+  the old length, so no piece clearly owns it), and a `code` note given another
+  pitch or start. An edit that keeps no note removes everything and rewrites,
+  such as clearing with `preTransforms` and writing new notes.
+
+It never relies on how Live settles an overlap during these calls, which is
+undocumented. It cuts overlapping notes itself first, and when a note would land
+where another still is, it moves the changed notes past the clip's content and
+then into place.
+
+Checked the same way on Live 12.4.17: every kept note's curves came back point
+for point, and the two-step move left the clip's length, loop and markers alone.
+When a note is shortened, Live keeps its points past the cut and adds one at the
+cut. A move that re-creates the clip (onto a take lane, or an arrangement clip
+into a session slot) loses the MPE; an arrangement move to another track keeps
+it.
 
 Nothing in the result says MPE was lost: the Live API can't see it. The only
 known way to edit stored clip MPE is the clip's XML in the saved `.als`. Users

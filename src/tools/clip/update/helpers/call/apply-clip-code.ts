@@ -8,6 +8,7 @@ import {
   type ClipReasons,
   ignoreClipParams,
   noteClipReason,
+  noteLanded,
 } from "../entries/clip-reasons.ts";
 import { reportCodeWriteEffects } from "../notes/muted-note-effects.ts";
 import { ignoredText } from "#src/shared/max/ignored-wording.ts";
@@ -52,6 +53,13 @@ export async function applyCodeToWrittenClips(
       code,
       position,
       count,
+      // The entry is the first clip's, so a later piece leaves its id alone
+      () =>
+        noteLanded(
+          reasons,
+          "notes",
+          clipResult === updatedClips[0] ? { id: clipResult.id } : undefined,
+        ),
     );
 
     if (applied != null && "error" in applied) {

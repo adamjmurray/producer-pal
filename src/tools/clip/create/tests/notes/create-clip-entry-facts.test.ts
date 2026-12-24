@@ -227,7 +227,7 @@ describe("createClip - facts about a clip go on its entry", () => {
       });
 
       expect(detailOf(result)).toBe(
-        "all 3 pitches play on each beat (9 notes). If you meant one pitch per beat, write [C3 E3 G3] 1|1,2,3 instead",
+        "6 notes shortened by the next note at the same pitch; all 3 pitches play on each beat (9 notes). If you meant one pitch per beat, write [C3 E3 G3] 1|1,2,3 instead",
       );
     });
 
