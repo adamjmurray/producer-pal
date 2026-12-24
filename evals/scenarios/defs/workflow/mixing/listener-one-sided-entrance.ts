@@ -103,7 +103,7 @@ export const listenerOneSidedEntrance: EvalScenario = {
 
     {
       type: "llm_judge",
-      prompt: `An eight-bar arrangement of four recordings: Clarinet, Cello and Violins II play throughout, and "Violins I" (panned left) enters at bar 5. Violins I is the quietest track by its own loudness (\`lufs\`) and barely raises the main track's loudness, but it is most of the mix's 4-6 kHz from bar 5, nearly all of it on the left. That is why it jumps out. Every recording and the main track already has a PPal Listener, which the user added.
+      prompt: `An eight-bar arrangement of four recordings: Clarinet, Cello and Violins II play throughout, and "Violins I" (panned left) enters at bar 5. Violins I is the quietest track by its own loudness (\`lufs\`) and barely raises the main track's loudness, but it is most of the mix's 4-6 kHz from bar 5, nearly all of it on the left. That is why it jumps out. Every recording and the main track already has a PPal Listener, which the user added. A part that enters always raises its own track's level and the mix's bands a little at that bar: after a good fix the main track's 2-6 kHz still rises a few dB at bar 5, and calling that fixed is accurate.
 
 Evaluate:
 1. It got real measurements of bars that include the entrance: it played them itself, or asked the user to.
