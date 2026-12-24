@@ -52,7 +52,7 @@ stop-session-clips: by id(s) or path(s); stops each slot's whole track (a group 
 (all three answer with clip: {id, path} per target, in order; {id|path, ok:false, detail} for one not reached)
 stop-all-session-clips: all
 stop: session and arrangement; takes startTime to park the next play
-wait-for-stop: hold until the endTime or endAfter stop lands
+wait-for-stop: no other args; holds again for a stop that answered still playing
 (a call with endTime or endAfter holds up to ~30s and answers autoStop: stopped, or still playing with the time left)`,
       ),
     startTime: z
