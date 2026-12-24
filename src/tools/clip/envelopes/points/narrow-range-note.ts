@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Envelope values are raw, and most parameters run 0..1. One that doesn't

@@ -74,15 +74,11 @@ UI.
   shebang). `examples/**` is exempt — those get copied into user projects.
 
   ```typescript
-  // Producer Pal
-  // Copyright (C) <year> <author>
-  // AI assistance: <AI tool> (<company>)
+  // Copyright (C) Producer Pal contributors
   // SPDX-License-Identifier: MIT
   ```
 
-  Editing an existing file: **append** yourself to the end of the `Copyright`
-  list and the AI tool to the end of `AI assistance`. Both read oldest-first, so
-  never reorder them.
+  Use it as is: no years, names or AI tools. `npm run fix` adds a missing one.
 
 - **File naming**: React components are PascalCase (`ChatHeader.tsx`);
   everything else is kebab-case (`use-chat.ts`).

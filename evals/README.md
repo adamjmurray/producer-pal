@@ -1,7 +1,5 @@
 <!--
-Producer Pal
-Copyright (C) 2026 Adam Murray, Taylor Haun
-AI assistance: Claude (Anthropic), Codex (OpenAI)
+Copyright (C) Producer Pal contributors
 SPDX-License-Identifier: MIT
 -->
 

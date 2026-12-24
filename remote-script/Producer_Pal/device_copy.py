@@ -1,6 +1,4 @@
-# Producer Pal
-# Copyright (C) 2026 Adam Murray
-# AI assistance: Claude (Anthropic)
+# Copyright (C) Producer Pal contributors
 # SPDX-License-Identifier: MIT
 
 """Copying a device with Live's own duplicate_device. Main thread only.

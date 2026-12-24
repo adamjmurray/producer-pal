@@ -83,6 +83,12 @@ Four plugins run through oxlint's ESLint-compatible bridge, so their packages
 stay devDependencies: `eslint-plugin-sonarjs`, `@stylistic/eslint-plugin`,
 `@eslint-community/eslint-plugin-eslint-comments`, and `eslint-plugin-unicorn`.
 
+It also loads one plugin of our own, `config/license-header-lint-plugin.ts`. Its
+rule, `producer-pal/license-header`, checks the license header, and `--fix` adds
+a missing one. It won't replace another license notice, since that may be
+someone else's. `license-headers.test.ts` checks the files as well, since oxlint
+skips `.d.ts` files.
+
 The bridge is why `typescript` resolves to the TypeScript 6 API even though
 `npm run typecheck` runs TypeScript 7 — see "Why the bridge pins TypeScript 6"
 below.
@@ -113,8 +119,7 @@ wins.
   translation is off by one, so a line-1 directive computes a negative offset
   and `require-description` dies with a `RangeError`. The run fails loudly, but
   the stack trace replaces every other JS-plugin finding in that file. The SPDX
-  header keeps line 1 occupied everywhere except `examples/**` and
-  `docs/.vitepress/**`.
+  header keeps line 1 occupied everywhere except `examples/**`.
 - Bridged rules get no type information, so a rule that needs types
   under-reports silently rather than erroring.
 

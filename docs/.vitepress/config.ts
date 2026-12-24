@@ -1,3 +1,6 @@
+// Copyright (C) Producer Pal contributors
+// SPDX-License-Identifier: MIT
+
 import { defineConfig } from "vitepress";
 import { VERSION } from "../../src/shared/config.ts";
 import { movedAnchorsScript } from "./moved-anchors.ts";
@@ -335,7 +338,8 @@ export default defineConfig({
 
     footer: {
       message: "Released under the MIT License.",
-      copyright: `Copyright © ${new Date().getFullYear()} <a href="https://adammurray.link">Adam Murray</a>`,
+      copyright:
+        '© <a href="https://adammurray.link">Adam Murray</a> and Producer Pal contributors',
     },
   },
 });
