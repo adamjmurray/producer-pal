@@ -93,9 +93,15 @@ test grafts the object's segments onto its grandparent.
 Only a parent written through a pad is substituted. Every other path has one
 spelling, and the derived path is read off the object.
 
-A **drum pad** result needs none of this. A Drum Rack nested inside a drum pad
-has no pads of its own, so a rack with pads is always reachable without a pad
-segment above it, and the pad path a result derives has only one spelling.
+A **drum pad** with an `id` needs none of this: its derived path is its only
+spelling. A pad of a Drum Rack nested in a pad has no `id`, so its entry is
+addressed by `path`, and it can be named three ways: `t0/d0/pC1/c0/d0/pD1`,
+`t0/d0/pC1/d0/pD1` (first layer implied), and the rack-relative
+`t0/d0/c0/d0/pD1`. Reads and `ppal-update-device` take each as the whole pad,
+every layer included. An update that leaves the chains on the pad echoes either
+of the first two; the third is answered with the first, as rack-relative
+spellings always are. A pad the call only named as a move's destination gets the
+derived path (the first spelling).
 
 **A pad move's entry names the pad the chains landed on**, as a pad copy's does:
 its `id` and `path`, plus `chainIds`, the chains the move brought. So each entry
@@ -104,10 +110,16 @@ entry still names the destination, `chainIds` holds only the chains that got
 there, and `detail` says why it stopped. If a later target moves some of those
 chains on, `chainIds` keeps only the ones still on the pad (it can be empty) and
 `detail` says
-`a later target in this call moved 1 of its chains to another pad`. A pad of a
-nested rack has no `id`, so its entry is `path` and `chainIds`. Moving one layer
-(`pC1/c1` to another pad) is a chain's move: the entry is that chain, with the
-path it has on its new pad.
+`a later target in this call moved 1 of its chains to another pad`. The same
+goes for a pad whose own chains stayed put (its move was refused, or it had
+none): `chainIds` drops the ones another target took, and `detail` says whether
+`an earlier` or `a later` target did. A pad's settings go to every chain it held
+when the call began, so for chains an earlier target took, `detail` adds
+`, where this target's settings still reached it` when any did. Chains a later
+target deleted are dropped too, as
+`1 of its chains no longer exists: a later target in this call replaced it`.
+Moving one layer (`pC1/c1` to another pad) is a chain's move: the entry is that
+chain, with the path it has on its new pad.
 
 Beware the two chain orders. `pC1/cN` counts the rack's chains filtered by
 `in_note`, **not** `pad.chains` — measured on 12.4.3 the two disagree once a pad

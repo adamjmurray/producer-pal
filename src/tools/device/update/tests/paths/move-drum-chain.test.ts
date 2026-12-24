@@ -5,16 +5,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { children } from "#src/test/mocks/mock-live-api.ts";
 import {
-  mockNonExistentObjects,
   type RegisteredMockObject,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 import { newTargetNotes } from "#src/tools/shared/helpers/target-notes.ts";
-import {
-  type PadLanding,
-  moveDrumChainToPath,
-  settlePadMoves,
-} from "../../helpers/move-drum-chain.ts";
+import { moveDrumChainToPath } from "../../helpers/move-drum-chain.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 
 describe("moveDrumChainToPath", () => {
@@ -127,22 +122,5 @@ describe("moveDrumChainToPath", () => {
     );
 
     expect(notes.said).toStrictEqual([]);
-  });
-
-  it("leaves an entry alone when its rack is gone by the end of the call", () => {
-    mockNonExistentObjects();
-
-    const entry = { id: "pad-38", path: "t0/d0/pD1" };
-    const landing: PadLanding = {
-      rackId: "gone",
-      occupantIds: [],
-      note: 38,
-      pad: { ...entry },
-      chainIds: ["chain-0"],
-    };
-
-    settlePadMoves([entry], new Map([[0, landing]]));
-
-    expect(entry).toStrictEqual({ id: "pad-38", path: "t0/d0/pD1" });
   });
 });

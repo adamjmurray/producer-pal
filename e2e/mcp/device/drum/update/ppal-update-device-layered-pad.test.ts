@@ -160,7 +160,7 @@ describe("ppal-update-device layered drum pad", () => {
   });
 
   // A Drum Rack in a drum pad has no DrumPad objects, so its pads have no id.
-  // The rack-relative spelling is the one that reaches such a pad whole.
+  // Named here by the rack-relative spelling; the entry uses the pad one.
   it("names a nested rack's pad by the path its chains landed on", async () => {
     const { rackPath } = await createTrackWithDrumRack(ctx.client!);
     const nested = await createTestDeviceAt(
@@ -192,6 +192,62 @@ describe("ppal-update-device layered drum pad", () => {
       path: `${rackPath}/pE1/c0/${slot}/pD1`,
       chainIds: [expect.any(String)],
     });
+  });
+
+  it("reaches every layer of a nested rack's pad by the path a move returns", async () => {
+    const { rackPath } = await createTrackWithDrumRack(ctx.client!);
+    const nested = await createTestDeviceAt(
+      ctx.client!,
+      "Drum Rack",
+      `${rackPath}/pE1`,
+    );
+    const slot = nested.slice(nested.lastIndexOf("/") + 1);
+    const spelled = `${rackPath}/pE1/c0/${slot}`;
+
+    await createTestDeviceAt(ctx.client!, "Operator", `${spelled}/pC1`);
+    // Not `c+`: create-device refuses that on a nested rack's pad.
+    await createTestDeviceAt(ctx.client!, "Operator", `${spelled}/pC1/c1`);
+    await sleep(150);
+
+    const layers = (
+      await readDrumPad(ctx.client!, `${spelled}/pC1`)
+    ).chains?.map((c) => c.id);
+
+    expect(layers).toHaveLength(2);
+
+    let path = `${spelled}/pC1`;
+
+    // The second move starts from the path the first one returned.
+    for (const note of ["D1", "F1"]) {
+      const result = parseToolResult<PadUpdateResult>(
+        await ctx.client!.callTool({
+          name: "ppal-update-device",
+          arguments: { path, toPath: `${spelled}/p${note}` },
+        }),
+      );
+
+      expect(result).toStrictEqual({
+        path: `${spelled}/p${note}`,
+        chainIds: layers,
+      });
+      path = result.path as string;
+      await sleep(200);
+    }
+
+    const written = parseToolResult<PadUpdateResult>(
+      await ctx.client!.callTool({
+        name: "ppal-update-device",
+        arguments: { path, chokeGroup: 4 },
+      }),
+    );
+
+    expect(written).toStrictEqual({ path, chainIds: layers });
+    await sleep(200);
+
+    const pad = await readDrumPad(ctx.client!, path);
+
+    expect(pad.chains?.map((c) => c.id)).toStrictEqual(layers);
+    expect(pad.chains?.map((c) => c.chokeGroup)).toStrictEqual([4, 4]);
   });
 
   it("mutes the whole pad through the DrumPad object", async () => {

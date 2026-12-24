@@ -558,21 +558,12 @@ describe("updateDevice - moving a drum chain", () => {
       });
     });
 
-    // The chain-index spelling reaches the whole pad. A nested rack's pads have
-    // no id, so the path alone names the one its chains landed on. The pad
-    // spelling reaches the pad's first chain, whose own path names the pad.
+    // A nested rack's pads have no id, so the path alone names the one its
+    // chains landed on.
     it.each([
-      [
-        "pad",
-        "t0/d0/pC1/c0/d0",
-        { id: "sub-chain-d", path: "t0/d0/pC1/c0/d0/pE1/c0" },
-      ],
-      [
-        "chain-index",
-        "t0/d0/c0/d0",
-        { path: "t0/d0/pC1/c0/d0/pE1", chainIds: ["sub-chain-d"] },
-      ],
-    ])("moves a nested pad named by the %s spelling", (_name, rack, entry) => {
+      ["pad", "t0/d0/pC1/c0/d0"],
+      ["chain-index", "t0/d0/c0/d0"],
+    ])("moves a nested pad named by the %s spelling", (_name, rack) => {
       const result = updateDevice({
         path: `${rack}/pD1`,
         toPath: `${rack}/pE1`,
@@ -580,7 +571,8 @@ describe("updateDevice - moving a drum chain", () => {
 
       expect(subChainD.set).toHaveBeenCalledWith("in_note", 40);
       expect(result).toStrictEqual({
-        ...entry,
+        path: "t0/d0/pC1/c0/d0/pE1",
+        chainIds: ["sub-chain-d"],
         detail:
           "layered onto the pad, which now holds 2 layers: " +
           "t0/d0/pC1/c0/d0/pE1/c0 (this move), t0/d0/pC1/c0/d0/pE1/c1",

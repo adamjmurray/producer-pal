@@ -30,6 +30,10 @@ import {
   navigateRemainingSegments,
   nestedDrumRackHint,
 } from "#src/tools/shared/device/helpers/path/device-drumpad-navigation.ts";
+import {
+  endsOnPad,
+  resolveNestedPadGroup,
+} from "#src/tools/shared/device/helpers/pads/nested-pad.ts";
 import { type ReadOptions } from "./read-device-options.ts";
 
 /**
@@ -75,12 +79,15 @@ export function readDrumPadByPath(
   }
 
   if (remainingSegments.length > 0) {
-    return readDrumPadNestedTarget(
-      chains,
-      remainingSegments,
-      fullPath,
-      options,
-    );
+    // A path ending on a nested rack's pad reads that whole pad. One that isn't
+    // there falls through to the walk, which says what's wrong with the path.
+    const nested = endsOnPad(remainingSegments)
+      ? resolveNestedPadGroup(liveApiPath, drumPadNote, remainingSegments)
+      : null;
+
+    return nested == null
+      ? readDrumPadNestedTarget(chains, remainingSegments, fullPath, options)
+      : buildPadlessDrumPadInfo(nested.chains, nested.note, fullPath, options);
   }
 
   return pad

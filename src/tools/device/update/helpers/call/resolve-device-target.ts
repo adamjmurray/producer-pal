@@ -5,15 +5,19 @@ import { nestedRackHintForPath } from "#src/tools/shared/device/helpers/path/nes
 import { idDoesNotExist } from "#src/tools/shared/validation/id-validation.ts";
 import {
   type DrumPadGroup,
-  chainsOnDrumPad,
+  chainsForInNote,
   drumPadPath,
-  resolveDrumPadGroup,
+  drumRackOfPad,
 } from "#src/tools/shared/device/helpers/path/device-drumpad-navigation.ts";
 import { nothingAtPath } from "#src/tools/shared/device/helpers/path/device-path-to-live-api.ts";
 import {
   resolveDrumPadFromPath,
   resolvePathToLiveApi,
 } from "#src/tools/shared/device/helpers/path/insertion-path.ts";
+import {
+  endsOnPad,
+  resolveNestedPadGroup,
+} from "#src/tools/shared/device/helpers/pads/nested-pad.ts";
 import { objectIsGone } from "#src/tools/shared/write-pipeline/object-is-gone.ts";
 import { type NamedTarget } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { type WrittenContainer } from "#src/tools/shared/validation/object-path-for-api.ts";
@@ -142,9 +146,13 @@ function drumPadTarget(target: LiveAPI): ResolvedTarget | null {
     return null;
   }
 
+  const rack = drumRackOfPad(target);
+  const note = target.getProperty("note") as number;
+  const chains = chainsForInNote(rack, note);
+
   return {
     kind: "drum-pad",
-    group: { pad: target, chains: chainsOnDrumPad(target) },
+    group: { rackId: rack.id, note, pad: target, chains },
     padPath: drumPadPath(target),
   };
 }
@@ -199,10 +207,14 @@ function resolvePathToTarget(
       const drumPadNote = resolved.drumPadNote as string;
       const { remainingSegments } = resolved;
 
-      // A bare pad path (pC1) names the whole pad; anything further down
-      // (pC1/c0, pC1/d0) names one object inside it.
-      if (remainingSegments.length === 0) {
-        const group = resolveDrumPadGroup(resolved.liveApiPath, drumPadNote);
+      // A path ending on a pad (pC1, pC1/c0/d0/pD1) names the whole pad;
+      // anything further down (pC1/c0, pC1/d0) names one object inside it.
+      if (endsOnPad(remainingSegments)) {
+        const group = resolveNestedPadGroup(
+          resolved.liveApiPath,
+          drumPadNote,
+          remainingSegments,
+        );
 
         return group ? { kind: "drum-pad", group, padPath: path } : null;
       }

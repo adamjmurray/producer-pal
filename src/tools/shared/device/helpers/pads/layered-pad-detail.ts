@@ -54,11 +54,11 @@ export function layeredPadDetail(
  * A pad's path from its rack and note, for a pad that may have no DrumPad: a
  * Drum Rack nested in a drum pad has none.
  * @param rack - The pad's Drum Rack
- * @param note - The pad's MIDI note
+ * @param note - The pad's MIDI note, -1 for the catch-all
  * @returns The path, e.g. "t0/d0/pC1"
  */
 export function padPathOnRack(rack: LiveAPI, note: number): string {
-  return `${pathPrefix(rack)}/p${midiToNoteName(note)}`;
+  return `${pathPrefix(rack)}/p${note < 0 ? "*" : midiToNoteName(note)}`;
 }
 
 // --- Helpers below main exports ---

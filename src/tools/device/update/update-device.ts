@@ -62,7 +62,13 @@ import {
   copyParamsEarly,
 } from "./helpers/update-device-properties.ts";
 import { updateDeviceTarget } from "./helpers/update-device-target.ts";
-import { type PadLanding, settlePadMoves } from "./helpers/move-drum-chain.ts";
+import {
+  type PadSeat,
+  REPLACED_LATER,
+  homeSeat,
+  padAddress,
+  settlePadEntries,
+} from "./helpers/call/settle-pad-entries.ts";
 import { updateDrumPadGroup } from "./helpers/update-drum-pad-group.ts";
 import { wrapDevicesInRack } from "./helpers/wrap/wrap-devices-in-rack.ts";
 
@@ -394,36 +400,33 @@ function updateResolved(
   step: Step<DeviceChecked>,
   presetOutcome?: PresetOutcome,
 ): MaybePromise<DeviceEntry> {
-  const { padLandings } = step.checked;
+  const { padSeats } = step.checked;
 
-  const onLanding = (landing: PadLanding): void => {
-    padLandings.set(step.index, landing);
+  const onLanding = (landing: PadSeat): void => {
+    padSeats.set(step.index, landing);
   };
 
   if (resolved.kind === "drum-pad") {
-    const id = resolved.group.pad?.id;
+    const home = homeSeat(resolved.group, resolved.padPath);
+
+    padSeats.set(step.index, home);
 
     // A move leaves the pad where it is, so the entry names the pad the chains
-    // landed on. A nested rack's pad has no id to name.
-    const address = (): DeviceEntry => {
-      const landing = padLandings.get(step.index);
+    // landed on.
+    const address = (): DeviceEntry =>
+      padAddress(padSeats.get(step.index) as PadSeat);
+    const { entry, reachedChains } = updateDrumPadGroup(
+      resolved.group,
+      resolved.padPath,
+      options,
+      (phrase) => step.landed(phrase, address()),
+      onLanding,
+    );
 
-      return landing == null
-        ? { ...(id != null && { id }) }
-        : { ...landing.pad, chainIds: [...landing.chainIds] };
-    };
+    home.reachedChains = reachedChains;
 
-    return {
-      ...updateDrumPadGroup(
-        resolved.group,
-        resolved.padPath,
-        options,
-        (phrase) => step.landed(phrase, address()),
-        onLanding,
-      ),
-      // Read once the chains have moved.
-      ...address(),
-    };
+    // Read once the chains have moved.
+    return { ...entry, ...address() };
   }
 
   const { target } = resolved;
@@ -504,12 +507,15 @@ function settleDeviceUpdate(
       );
     }
 
-    if (outcomes[index] === "written" && typeof id === "string") {
-      written.push({ id });
+    // A pad with no id is focused by its first chain.
+    const shown = id ?? checked.padSeats.get(index)?.firstChainId;
+
+    if (outcomes[index] === "written" && typeof shown === "string") {
+      written.push({ id: shown });
     }
   }
 
-  settlePadMoves(entries, checked.padLandings);
+  settlePadEntries(entries, checked.padSeats, outcomes);
 
   // Said once the writes are done: it claims what the call did.
   for (const { param, why } of blankTargetIgnores(
@@ -549,10 +555,7 @@ function renamePath(
     entry.path = path;
   } else if (was != null) {
     entry.path = was;
-    appendDetail(
-      entry,
-      "no longer exists: a later target in this call replaced it",
-    );
+    appendDetail(entry, REPLACED_LATER);
   } else {
     delete entry.path;
   }

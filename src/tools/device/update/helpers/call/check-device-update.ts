@@ -44,7 +44,7 @@ import { type HostedStall } from "./hosted-params.ts";
 import { type PitchBendStall } from "./simpler-pitch-bend.ts";
 import { type DeviceCall } from "./parse-device-call.ts";
 import { type ResolvedTarget } from "./resolve-device-target.ts";
-import { type PadLanding } from "../move-drum-chain.ts";
+import { type PadSeat } from "./settle-pad-entries.ts";
 import { type UpdateTargetOptions } from "../update-device-properties.ts";
 import { type wrapDevicesInRack } from "../wrap/wrap-devices-in-rack.ts";
 
@@ -89,8 +89,9 @@ export interface DeviceChecked {
   hosted: HostedStall;
   /** The call's spelling of each written entry's container, where it is kept */
   written: Map<object, WrittenContainer | undefined>;
-  /** Where each target's drum chains landed, by position, when they moved */
-  padLandings: Map<number, PadLanding>;
+  /** The pad each target's entry is about, by position, for a whole pad or a
+   * moved drum chain */
+  padSeats: Map<number, PadSeat>;
 }
 
 /** The other string params that pair per target, beside name and color. */
@@ -188,7 +189,7 @@ export function checkDeviceUpdate(
       pitchBend: {},
       hosted: {},
       written,
-      padLandings: new Map(),
+      padSeats: new Map(),
     };
   }
 
@@ -225,7 +226,7 @@ export function checkDeviceUpdate(
     pitchBend: {},
     hosted: {},
     written,
-    padLandings: new Map(),
+    padSeats: new Map(),
   };
   const racks =
     options.macroCount == null

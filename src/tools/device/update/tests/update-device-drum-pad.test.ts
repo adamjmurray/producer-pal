@@ -200,7 +200,10 @@ describe("updateDevice - bare drum pad paths", () => {
 
     // No `id` is how a caller learns this pad can't be named by id — a Drum
     // Rack nested in a drum pad has chains grouped by in_note, but no pads.
-    expect(result).toStrictEqual({ chainIds: ["chain-0", "chain-1"] });
+    expect(result).toStrictEqual({
+      path: "t0/d0/pC1",
+      chainIds: ["chain-0", "chain-1"],
+    });
   });
 
   it("refuses a pad with no chains, by path as well as by id", () => {
