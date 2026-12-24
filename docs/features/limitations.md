@@ -156,6 +156,10 @@ Live gives Producer Pal no way to put tracks into a group or take them out. The
 AI can read groups and work with the tracks inside them, but making or breaking
 a group is up to you in Live.
 
+A new track can start out in a group you already have: ask the AI to create it
+at the position of a track inside that group. The position just after the
+group's last track is outside it.
+
 ## Step Sequencer Clips Can't Be Read or Edited
 
 Live 13 adds step sequencer clips. Producer Pal recognizes one, and can rename,
