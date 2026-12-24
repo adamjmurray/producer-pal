@@ -36,10 +36,10 @@ committed.
   clipped samples, mid power in 7 bands (sub 20-60 Hz up to air 6-20 kHz), side
   power and mid x side in the same 7 (with mid, each band's left and right
   power), mid/side power in 3 bands, and K-weighted power per 100 ms slice (the
-  BS.1770 shelf and high-pass, computed for the sample rate), and eight counts
-  of samples whose peak (the louder channel) is above -3, -6, ... -24 dBFS. When
-  its `snap` param changes it copies the sums into a buffer and restarts, in the
-  same sample.
+  BS.1770 shelf and high-pass, computed for the sample rate), the peak of each
+  of those slices (the louder channel), and eight counts of samples whose peak
+  (the louder channel) is above -3, -6, ... -24 dBFS. When its `snap` param
+  changes it copies the sums into a buffer and restarts, in the same sample.
 - **v8** (`listener.js`) watches the song time and snaps at the first update
   after each bar line, so each bar gets its own sums. A jump back of 0.1 beats
   or more inside the same bar (a loop of one bar or less) ends that pass too: it
@@ -76,8 +76,8 @@ An FFT would cut the typical error to 2-4 dB, at the cost of a gen~ rewrite.
 
 One line per range: which of its bars were measured and how many seconds they
 hold (`heard in part: 0.9 of 2 s` under 95% of their length), then peak,
-loudness, loudness spread, crest, time above each level, correlation (all and
-low end), side vs mid per band (`mono` when there's no side, `all-side` when
+loudness, crest, loudness spread, time above each level, spike, correlation (all
+and low end), side vs mid per band (`mono` when there's no side, `all-side` when
 left and right cancel, `silent` under -100 dB), dBFS per band (`≤` marks a
 ceiling), left minus right per band on the main track and groups (`L-R`,
 ceilings left out, `L only` past 40 dB), spectral tilt, and flags (`silent`,
@@ -117,7 +117,7 @@ count equally, so a mono track reads 3 dB over its RMS at 1 kHz.
 ### Level spread
 
 A compressor's threshold or a limiter's ceiling needs to know how a part's level
-is spread, not only how loud it is, so a reading also gives two fields (for
+is spread, not only how loud it is, so a reading also gives three fields (for
 dynamics settings; the Skill says to put the listener right before the device):
 
 - **`spread`**: the 10th, 50th and 95th percentile of the 400 ms loudness (the
@@ -138,13 +138,34 @@ dynamics settings; the Skill says to put the listener right before the device):
   sits below -24 dBFS, and each count costs one compare per sample and one
   number per bar. It is sample peak, so a limiter's true-peak ceiling can sit a
   little higher than the figures show.
+- **`spike`**: whether the highest peaks are brief spikes or sustained, for
+  choosing a clipper or a limiter, and an attack time. It is the median crest of
+  the 100 ms slices whose peak is within 3 dB of the highest slice peak in the
+  range (all its bars pooled). A slice's crest is its sample peak minus its
+  K-weighted level, `20*log10(peak) - 10*log10(power / 2)`: the power is left
+  plus right, so half of it is the mean of the two channels. That is each
+  channel's level only when they match: audio hard-panned before the listener
+  reads 3 dB higher. Over 241 loops, the highest slice crest and the median of
+  all slices tracked peak length poorly, and the top-peak slices tracked it
+  best. K-weighted power did as well as plain RMS, so gen~ keeps no second level
+  per slice. 100 ms is coarse: it tells a spike from a sustained peak and
+  nothing finer, and says nothing about release. The Skill's thresholds (about
+  16 and 13 dB) are rough and come from already-processed loops. One bar can
+  read several dB off: slices restart at each snap, so at a tempo whose beats
+  fall on multiples of 100 ms (120 BPM) every hit lands at the same place in its
+  slice. Pooling 4 or more bars settles it. A last slice under 50 ms is dropped
+  at the snap with its peak, so the range's highest peak (`pk`) can be missing
+  from the slices when the loudest hits all sit right at the bar line. With no
+  slices, or only digital silence, the field is absent.
 
-The counts sit at stats 38-45 and the loudness slices move to 46 on (`STATS` and
-`BINS` in `listener.js`, the layout comment in `listener.genexpr`: change them
-together). A device is one file with its gen~ and script together, so an older
-device in a Set has the old script and sends neither field; a read leaves them
-out and the rest is unchanged. They are not part of the `audioCompare`
-differences, but the second range's line of an `audioCompare` shows its own.
+The counts sit at stats 38-45, the loudness slices at 46 on, and the slice peaks
+at 558 on, after room for 512 slices (`STATS`, `BINS` and `MAX_SLICES` in
+`listener.js`, the layout comment in `listener.genexpr`: change them together).
+`BUFFER_MS` must hold all of it at 44.1 kHz. A device is one file with its gen~
+and script together, so an older device in a Set has the old script and doesn't
+send the newer fields; a read leaves them out and the rest is unchanged. They
+are not part of the `audioCompare` differences, but the second range's line of
+an `audioCompare` shows its own.
 
 ### Session clips
 

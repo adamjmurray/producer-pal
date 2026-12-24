@@ -186,6 +186,12 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     expect(shares).toStrictEqual(shares.toSorted((a, b) => a - b));
     expect(shares.at(-1)).toBeLessThanOrEqual(100);
 
+    // The crest at the loudest peaks: a real level, so well inside this range.
+    const spike = Number(/\| spike (-?\d+) \|/.exec(loop)?.[1]);
+
+    expect(spike).toBeGreaterThan(0);
+    expect(spike).toBeLessThan(40);
+
     // The silent half differs from the loop.
     const compared = await readAudio(mix, {
       audioRange: "1-2",

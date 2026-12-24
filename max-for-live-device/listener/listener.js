@@ -25,8 +25,11 @@ const SAMPLE_RATE = 22;
 const BINS = 38;
 const BIN_COUNT = 8;
 // How many 100 ms loudness slices follow the stats; a gating window is four.
+// The slices' peaks come after room for MAX_SLICES of them.
 const SLICE_COUNT = 23;
 const MAX_SLICES = 512;
+// Long enough for the stats and both sets of slices at 44.1 kHz.
+const BUFFER_MS = 40;
 const WINDOW_SLICES = 4;
 // Loudness gates (BS.1770): a window under the absolute gate, or this far
 // under the average of the rest, is left out, so rests don't pull a part's
@@ -36,6 +39,8 @@ const RELATIVE_GATE_LU = 10;
 // The spread of loudness: these percentiles of the 400 ms windows over the
 // absolute gate. The relative gate is left out, since it cuts the quiet end.
 const SPREAD_PERCENTILES = [10, 50, 95];
+// A slice this close to the highest slice peak (dB) counts as a top peak.
+const TOP_PEAK_DB = 3;
 // The gen~ copies its sums on the next audio block; read after that.
 const READ_DELAY_MS = 30;
 // A width band quieter than this (mean power, dB) has no width to report.
@@ -56,7 +61,7 @@ const BAND_CROSS = 31;
 
 const host = this.patcher;
 // bar index (0-based) -> [...sums, bar samples, heard at (ms), slot, slices,
-// transport run, chain id]
+// transport run, chain id, slice peaks]
 const buckets = new Map();
 const LENGTH = STATS;
 const HEARD_AT = STATS + 1;
@@ -64,6 +69,7 @@ const SLOT = STATS + 2;
 const SLICES = STATS + 3;
 const RUN = STATS + 4;
 const CHAIN = STATS + 5;
+const SLICE_PEAKS = STATS + 6;
 // A bar's slot: the Session clip slot playing on the track, NO_SLOT for none
 // (the Arrangement, or a track with no slots), MIXED when it changed mid-bar.
 const NO_SLOT = -1;
@@ -124,7 +130,7 @@ function bang() {
   if (bufferName != null) return;
 
   bufferName = `ppal-listener-${Math.floor(Math.random() * 1e9)}`;
-  host.newdefault(400, 20, "buffer~", bufferName, 20, 1);
+  host.newdefault(400, 20, "buffer~", bufferName, BUFFER_MS, 1);
   host.getnamed("dsp").message("stats", bufferName);
   buffer = new Buffer(bufferName);
   ownId = lookUp("this_device", (api) => String(api.id));
@@ -456,16 +462,18 @@ function store(bar, heardSlot, run, chain) {
   // tell a partial bar and one heard before the mix changed.
   if (replaces || sums[0] > old[0] * MIN_SHARE) {
     const count = Math.min(sums[SLICE_COUNT], MAX_SLICES);
-    const slices = count > 0 ? [...buffer.peek(1, STATS, count)] : [];
+    const slicesAt = (start) =>
+      count > 0 ? [...buffer.peek(1, start, count)] : [];
 
     buckets.set(bar, [
       ...sums,
       barSamples,
       Date.now(),
       heardSlot,
-      slices,
+      slicesAt(STATS),
       run,
       chain,
+      slicesAt(STATS + MAX_SLICES),
     ]);
   }
 }
@@ -546,6 +554,7 @@ function read({ from, to, slot: asked }) {
     }
   }
 
+  const heard = measured.map((bar) => buckets.get(bar - 1));
   const base = {
     success: true,
     listener: true,
@@ -564,7 +573,8 @@ function read({ from, to, slot: asked }) {
   return {
     ...base,
     ...metrics(total),
-    ...loudness(measured.map((bar) => buckets.get(bar - 1))),
+    ...loudness(heard),
+    ...spike(heard),
     firstHeardAt: Math.min(...times),
     lastHeardAt: Math.max(...times),
   };
@@ -604,6 +614,27 @@ function loudness(bars) {
       lufsSpread: SPREAD_PERCENTILES.map((p) => round(percentile(levels, p))),
     }),
   };
+}
+
+// How far the highest peaks stand over the level around them, in dB: high for
+// brief spikes, low for sustained peaks. It is the median, over the slices whose
+// peak is near the highest of all the bars, of slice peak minus slice level.
+function spike(bars) {
+  const powers = bars.flatMap((b) => b[SLICES]);
+  const peaks = bars.flatMap((b) => b[SLICE_PEAKS]);
+  const top = peaks.reduce((max, peak) => Math.max(max, peak), 0);
+  const near = top * 10 ** (-TOP_PEAK_DB / 20);
+  const crests = powers
+    .map((power, i) => [power, peaks[i]])
+    .filter(([power, peak]) => power > 0 && peak > 0 && peak >= near)
+    // The power is left plus right: half is the mean of the two channels, so
+    // hard-panned audio reads 3 dB higher than the same audio centered.
+    .map(([power, peak]) => 20 * Math.log10(peak) - 10 * Math.log10(power / 2))
+    .sort((a, b) => a - b);
+
+  if (crests.length === 0) return {};
+
+  return { spike: Math.round(percentile(crests, 50) * 10) / 10 };
 }
 
 // The p-th percentile of sorted values, interpolating between neighbours.

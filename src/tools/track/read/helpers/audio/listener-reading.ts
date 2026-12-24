@@ -31,6 +31,8 @@ export interface AudioMetrics {
   lufs: number;
   /** 10th, 50th and 95th percentile of the 400 ms loudness; absent from older listeners, and from a range with under two audible windows */
   lufsSpread?: [number, number, number];
+  /** Median crest (dB) of the 100 ms slices with the highest peaks; absent from older listeners, and with no slices or only silence */
+  spike?: number;
   crest: number;
   corr: number;
   lowCorr: number;

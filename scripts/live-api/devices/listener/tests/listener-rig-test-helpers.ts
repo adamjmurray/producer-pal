@@ -41,6 +41,8 @@ export function constant(name: string): number {
 /** How many numbers gen~ copies before the loudness slices. */
 export const STATS = constant("STATS");
 
+const MAX_SLICES = constant("MAX_SLICES");
+
 /** Where the eight level counts start in the stats buffer. */
 export const BINS = constant("BINS");
 
@@ -78,10 +80,22 @@ export function oneSecond(
 /**
  * @param sums - A stats buffer
  * @param slices - K-weighted mean power of each 100 ms slice
+ * @param peaks - Peak of each slice; every one the bar's peak by default
  * @returns The buffer with those slices after the stats
  */
-export function withSlices(sums: number[], slices: number[]): number[] {
-  return [...sums.slice(0, STATS).with(23, slices.length), ...slices];
+export function withSlices(
+  sums: number[],
+  slices: number[],
+  peaks: number[] = slices.map(() => sums[4] ?? 0),
+): number[] {
+  const unused = Array.from({ length: MAX_SLICES - slices.length }, () => 0);
+
+  return [
+    ...sums.slice(0, STATS).with(23, slices.length),
+    ...slices,
+    ...unused,
+    ...peaks,
+  ];
 }
 
 /** Asks the listener for a read. */

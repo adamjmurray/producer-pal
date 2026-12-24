@@ -13,8 +13,9 @@
 // each band's left and right power), 38-45 samples whose peak (the louder
 // channel) is above -3, -6, ... -24 dBFS (each counts every sample above its
 // level, so the counts nest), 46 on: K-weighted mean power (L + R) of each
-// 100 ms slice. listener.js has the same numbers (STATS, BINS): keep them in
-// step.
+// 100 ms slice, 558 on: each slice's peak (the louder channel), in the same
+// order. listener.js has the same numbers (STATS, BINS, MAX_SLICES): keep them
+// in step.
 
 // Filter state lives in Data, one row per biquad: a History inside a gen
 // function is shared by every call to it, so it can't hold per-filter state.
@@ -85,9 +86,11 @@ setk(i, co) {
 
 Data co(80, 5);
 Data st(80, 4);
-// The running bar's loudness slices. They are copied to `stats` at a snap, so
-// a late read never sees the next bar's.
+// The running bar's loudness slices and their peaks. They are copied to `stats`
+// at a snap, so a late read never sees the next bar's. Write both together, so
+// one index is one slice.
 Data kslices(512);
+Data pslices(512);
 History inited(0);
 
 Param snap(0);
@@ -96,7 +99,7 @@ History lastsnap(0);
 History n(0), ll(0), rr(0), lr(0), pk(0), lll(0), lrr(0), llr(0);
 History e1(0), e2(0), e3(0), e4(0), e5(0), e6(0), e7(0);
 History mlo(0), slo(0), mmid(0), smid(0), mhi(0), shi(0), clip(0);
-History ks(0), kc(0), si(0);
+History ks(0), kc(0), sp(0), si(0);
 History ab1(0), ab2(0), ab3(0), ab4(0), ab5(0), ab6(0), ab7(0), ab8(0);
 History q1(0), q2(0), q3(0), q4(0), q5(0), q6(0), q7(0);
 History c1(0), c2(0), c3(0), c4(0), c5(0), c6(0), c7(0);
@@ -136,13 +139,15 @@ if (snap != lastsnap) {
 	// A slice cut short by the snap counts if half of it was heard.
 	if (kc >= samplerate * 0.05 && si < 512) {
 		poke(kslices, ks / kc, si);
+		poke(pslices, sp, si);
 		si = si + 1;
 	}
 	poke(stats, si, 23);
 	for (i = 0; i < si; i += 1) {
 		poke(stats, peek(kslices, i), 46 + i);
+		poke(stats, peek(pslices, i), 558 + i);
 	}
-	ks = 0; kc = 0; si = 0;
+	ks = 0; kc = 0; sp = 0; si = 0;
 	poke(stats, n, 0); poke(stats, ll, 1); poke(stats, rr, 2); poke(stats, lr, 3);
 	poke(stats, pk, 4); poke(stats, lll, 5); poke(stats, lrr, 6); poke(stats, llr, 7);
 	poke(stats, e1, 8); poke(stats, e2, 9); poke(stats, e3, 10); poke(stats, e4, 11);
@@ -247,10 +252,12 @@ kl = bq(bq(l, 48, co, st), 49, co, st);
 kr = bq(bq(r, 50, co, st), 51, co, st);
 ks = ks + kl * kl + kr * kr;
 kc = kc + 1;
+sp = max(sp, ap);
 if (kc >= samplerate * 0.1) {
 	if (si < 512) {
 		poke(kslices, ks / kc, si);
+		poke(pslices, sp, si);
 		si = si + 1;
 	}
-	ks = 0; kc = 0;
+	ks = 0; kc = 0; sp = 0;
 }

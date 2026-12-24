@@ -11,17 +11,21 @@ const MIN_PERCENT = 0.01;
 
 /**
  * The fields that say how a reading's level is spread: the loudness a part
- * mostly sits at and how much of it is near full scale. For setting a
- * compressor's threshold or a limiter's ceiling. Listeners built before them
- * send neither, and a field that doesn't look right is left out.
+ * mostly sits at, how much of it is near full scale, and how far its highest
+ * peaks stand out. For setting a compressor, limiter or clipper. Listeners
+ * built before a field don't send it, and one that doesn't look right is left
+ * out.
  * @param m - A reading's numbers
- * @returns "spread -24/-18/-13" and "above -3dB 0.2% -6dB 4%" ("above none"
- * when it sent counts and no level has samples over it), whichever it has
+ * @returns "spread -24/-18/-13", "above -3dB 0.2% -6dB 4%" ("above none" when
+ * it sent counts and no level has samples over it) and "spike 18", whichever it
+ * has
  */
 export function levelFields(m: AudioMetrics): string[] {
-  return [loudnessSpread(m.lufsSpread), timeAbove(m.above)].filter(
-    (field) => field != null,
-  );
+  return [
+    loudnessSpread(m.lufsSpread),
+    timeAbove(m.above),
+    peakSpike(m.spike),
+  ].filter((field) => field != null);
 }
 
 // 10th, 50th and 95th percentile of the 400 ms loudness, in whole LUFS.
@@ -55,6 +59,11 @@ function timeAbove(counts: unknown): string | undefined {
   );
 
   return `above ${shown.length === 0 ? "none" : shown.join(" ")}`;
+}
+
+// How far the highest peaks stand over the level around them, in whole dB.
+function peakSpike(spike: unknown): string | undefined {
+  return isNumber(spike) ? `spike ${Math.round(spike)}` : undefined;
 }
 
 function isNumber(x: unknown): x is number {

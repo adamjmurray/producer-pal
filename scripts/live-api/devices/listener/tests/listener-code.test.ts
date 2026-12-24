@@ -174,6 +174,7 @@ describe("listener.js", () => {
       peak: -6,
       lufs: -17.7,
       lufsSpread: [-17.7, -17.7, -17.7],
+      spike: 14,
       crest: 14,
       corr: 1,
       lowCorr: 1,

@@ -80,17 +80,20 @@ Part of [Skip entries, tool by tool](README.md).
   is a miss: a lone `read-clip` throws `no clip at <path>` (or the group-track
   wording, for a group track's slot), a listed one is a skip, and `read-scene`
   and `read-track` leave it out of their clip lists.
-- **read-track's `audio` reading says how the level is spread, in two fields
+- **read-track's `audio` reading says how the level is spread, in three fields
   after `cr`.** `spread` is the 10th, 50th and 95th percentile of the 400 ms
   loudness in whole LUFS, windows under -70 LUFS left out. `above` is the share
   of samples whose peak (either channel) is over -3, -6, ... -24 dBFS, with two
   significant digits, listing only levels at 0.01% or more; with none it reads
-  `above none`. Both always show on a reading from a listener that sends them:
-  there is no opt-in, and each range of an `audioCompare` shows its own. A field
-  is left out, and nothing else changes, only when the listener didn't send a
-  valid one: it is older, it sent the wrong shape, or (`spread`) under two
-  windows are over the gate. Absent never means quiet. Neither is part of the
-  `audioCompare` differences.
+  `above none`. `spike` is the crest at the highest peaks in whole dB: the
+  median peak minus K-weighted level of the 100 ms slices whose peak is within 3
+  dB of the range's highest. All always show on a reading from a listener that
+  sends them: there is no opt-in, and each range of an `audioCompare` shows its
+  own. A field is left out, and nothing else changes, only when the listener
+  didn't send a valid one: it is older, it sent the wrong shape, (`spread`)
+  under two windows are over the gate, or (`spike`) there are no slices or only
+  digital silence. A missing field alone never says a part is quiet: go by
+  `lufs` and the `silent` flag. None is part of the `audioCompare` differences.
 - **read-track's `audio` band levels are the mean of left and right power**, so
   a band whose sides cancel (`all-side`) reads its real level, not the floor.
   Tilt, the reference compare and its contributor shares follow the same rule.

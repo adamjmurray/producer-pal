@@ -73,6 +73,77 @@ describe("listener.js loudness spread", () => {
   });
 });
 
+describe("listener.js spike", () => {
+  // Bars of one second, each given as [K-weighted power, peak] per slice.
+  function spikeOf(...bars: Array<Array<[number, number]>>): unknown {
+    const rig = loadListener();
+
+    rig.playing(true);
+
+    for (const [i, slices] of bars.entries()) {
+      rig.setSums(
+        withSlices(
+          oneSecond(0.01, 0.5),
+          slices.map(([power]) => power),
+          slices.map(([, peak]) => peak),
+        ),
+      );
+      rig.at(4 * (i + 1));
+    }
+
+    return read(rig, { from: 1, to: bars.length }).spike;
+  }
+
+  it("reads the peak over the mean level of the two channels, not their sum", () => {
+    // Full scale at -20 dB per channel.
+    expect(spikeOf([[0.02, 1]])).toBe(20);
+  });
+
+  it("takes the median crest of the slices with the highest peaks", () => {
+    expect(
+      spikeOf([
+        [0.02, 1],
+        [0.2, 1],
+        [0.002, 1],
+        // Over 3 dB down: the highest crest of all, but not a top peak.
+        [2e-6, 0.7],
+        [2e-6, 0.7],
+        [2e-6, 0.7],
+      ]),
+    ).toBe(20);
+  });
+
+  it("counts a slice within 3 dB of the highest peak, averaging the middle two", () => {
+    // Crests of 20 and, 2.9 dB under the top peak, 7.1.
+    expect(
+      spikeOf([
+        [0.02, 1],
+        [0.2, 0.7161],
+      ]),
+    ).toBe(13.5);
+  });
+
+  it("finds the highest peaks over all the bars read, not bar by bar", () => {
+    const quiet: Array<[number, number]> = [
+      [0.0002, 0.5],
+      [0.0002, 0.5],
+    ];
+
+    expect(spikeOf([[0.2, 1]], quiet)).toBe(10);
+    expect(spikeOf(quiet)).toBe(34);
+  });
+
+  it("gives none with no slices, or with nothing but silence", () => {
+    expect(spikeOf([])).toBeUndefined();
+    expect(
+      spikeOf([
+        [0, 0],
+        [0, 0],
+      ]),
+    ).toBeUndefined();
+  });
+});
+
 describe("listener.js time above each level", () => {
   it("gives the percent of samples above -3, -6, ... -24 dBFS", () => {
     const rig = loadListener();

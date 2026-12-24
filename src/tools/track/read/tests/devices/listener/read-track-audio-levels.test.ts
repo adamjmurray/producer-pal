@@ -85,6 +85,24 @@ describe("readOneTrack include audio, level spread", () => {
     ).toBe(`${HEAD} | ${TAIL}`);
   });
 
+  it("shows the spike in whole dB after the other two, or alone", () => {
+    expect(
+      lineWith({
+        lufsSpread: [-30, -20, -15],
+        above: [0, 0, 0, 0, 0, 0, 0, 0],
+        spike: 17.6,
+      }),
+    ).toBe(`${HEAD} | spread -30/-20/-15 | above none | spike 18 | ${TAIL}`);
+    expect(lineWith({ spike: 9.2 })).toBe(`${HEAD} | spike 9 | ${TAIL}`);
+  });
+
+  it.each([["18"], [null], [Number.NaN], [[18]]])(
+    "leaves out a spike that isn't a number: %j",
+    (spike) => {
+      expect(lineWith({ spike })).toBe(`${HEAD} | ${TAIL}`);
+    },
+  );
+
   it("shows the spread without the time above, and the reverse", () => {
     expect(lineWith({ lufsSpread: [-30, -20, -15] })).toBe(
       `${HEAD} | spread -30/-20/-15 | ${TAIL}`,
@@ -94,7 +112,7 @@ describe("readOneTrack include audio, level spread", () => {
     );
   });
 
-  it("prints the second range's own spread and time above with audioCompare", () => {
+  it("prints the second range's own spread, time above and spike with audioCompare", () => {
     setupListenerTracks([
       {
         path: T0,
@@ -106,6 +124,7 @@ describe("readOneTrack include audio, level spread", () => {
               request.from === 1
                 ? [0, 0, 0, 0, 0, 0, 0, 0]
                 : [1, 2, 3, 4, 5, 6, 7, 8],
+            spike: request.from === 1 ? 18 : 11,
           }),
       },
     ]);
@@ -119,9 +138,13 @@ describe("readOneTrack include audio, level spread", () => {
       }).audio,
     ).split("\n");
 
-    expect(lines[0]).toContain("| spread -30/-20/-15 | above none |");
-    expect(lines[1]).toContain(
-      "| spread -22/-16/-12 | above -3dB 1% -6dB 2% -9dB 3% -12dB 4% -15dB 5% -18dB 6% -21dB 7% -24dB 8% |",
+    expect(lines[0]).toContain(
+      "| spread -30/-20/-15 | above none | spike 18 |",
     );
+    expect(lines[1]).toContain(
+      "| spread -22/-16/-12 | above -3dB 1% -6dB 2% -9dB 3% -12dB 4% -15dB 5% -18dB 6% -21dB 7% -24dB 8% | spike 11 |",
+    );
+    // Not one of the differences.
+    expect(lines.slice(2).join("\n")).not.toContain("spike");
   });
 });

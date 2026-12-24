@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { constant } from "./listener-rig-test-helpers.ts";
+import { code, constant } from "./listener-rig-test-helpers.ts";
 
 // listener.genexpr and listener.js share the stats buffer's layout by hand:
 // this holds the two in step.
@@ -76,12 +76,41 @@ describe("listener.genexpr and listener.js stats layout", () => {
     expect(Number(offset?.[1])).toBe(stats);
   });
 
-  it("fits the stats and the most slices in the 20 ms buffer at 44.1 kHz", () => {
-    expect(stats + constant("MAX_SLICES")).toBeLessThanOrEqual(0.02 * 44100);
+  it("writes the slice peaks after room for the most loudness slices", () => {
+    const offset = /poke\(stats, peek\(pslices, i\), (\d+) \+ i\)/.exec(
+      genexpr,
+    );
+
+    expect(Number(offset?.[1])).toBe(stats + constant("MAX_SLICES"));
+  });
+
+  it("fits the stats and the most slices and peaks in the buffer at 44.1 kHz", () => {
+    expect(code).toContain('"buffer~", bufferName, BUFFER_MS, 1)');
+    expect(stats + 2 * constant("MAX_SLICES")).toBeLessThanOrEqual(
+      (constant("BUFFER_MS") / 1000) * 44100,
+    );
+  });
+
+  it("writes and resets a slice's peak wherever it does its power", () => {
+    const count = (pattern: RegExp): number =>
+      [...genexpr.matchAll(pattern)].length;
+
+    expect(count(/poke\(kslices,/g)).toBe(2);
+    expect(count(/poke\(pslices,/g)).toBe(2);
+    expect(
+      count(/poke\(kslices, ks \/ kc, si\);\s*poke\(pslices, sp, si\);/g),
+    ).toBe(2);
+    // Every sample counts toward the peak, before its slice can close.
+    expect(genexpr).toMatch(
+      /^kc = kc \+ 1;\nsp = max\(sp, ap\);\nif \(kc >= samplerate \* 0\.1\)/m,
+    );
+    expect(count(/\bks = 0;/g)).toBe(2);
+    expect(count(/\bks = 0; kc = 0; sp = 0;/g)).toBe(2);
   });
 
   it("keeps as many slices as listener.js reads", () => {
     expect(genexpr).toContain(`Data kslices(${constant("MAX_SLICES")});`);
+    expect(genexpr).toContain(`Data pslices(${constant("MAX_SLICES")});`);
     expect(genexpr).toContain(`si < ${constant("MAX_SLICES")}`);
   });
 });
