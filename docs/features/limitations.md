@@ -157,8 +157,9 @@ AI can read groups and work with the tracks inside them, but making or breaking
 a group is up to you in Live.
 
 A new track can start out in a group you already have: ask the AI to create it
-at the position of a track inside that group. The position just after the
-group's last track is outside it.
+at the position of a track inside that group. It goes in before that track, and
+it can't be the group's last track. The position just after the last one is
+outside the group.
 
 ## Step Sequencer Clips Can't Be Read or Edited
 
