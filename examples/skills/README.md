@@ -80,6 +80,13 @@ a draggable Session clip); only the final drop is manual.
   Ableton involved. Uses `ableton-export-audio` or `ableton-record-audio` to get
   the file out of Live first.
 
+## Save and restore a section
+
+- **[`ableton-section-snapshot`](ableton-section-snapshot/)**: save a bar range
+  of the arrangement, see what changed since, and put it back. For "it was
+  better before". Saves clips and the mixer, not devices or automation. Any
+  platform.
+
 ## Read Sets without opening Live
 
 - **[`ableton-read-als`](ableton-read-als/)** — read `.als` files straight from

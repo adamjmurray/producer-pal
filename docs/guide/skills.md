@@ -241,7 +241,7 @@ into the skill folder.
 
 ## Companion skills
 
-The `producer-pal` skill is the connection. Six more skills come with it:
+The `producer-pal` skill is the connection. Seven more skills come with it:
 
 - **`ableton-audio-generator`**: synthesize audio from scratch with plain
   Node.js DSP and place it in Live: drum kits and Drum Racks, samples for
@@ -261,6 +261,9 @@ The `producer-pal` skill is the connection. Six more skills come with it:
   the file out of Live first. The analysis is one short script against one HTTP
   endpoint, so swapping in a different audio-capable model or service is a small
   edit.
+- **`ableton-section-snapshot`**: save a bar range of the arrangement, see what
+  changed since, and put it back, for when a section was better before. Saves
+  clips and the mixer, not devices or automation. Any platform.
 - **`ableton-read-als`**: read Live Set files straight from disk, without
   opening Live or needing the device in the Set. Tracks, device chains with
   racks and macros, parameters, clips, mixer, routing, scenes. Point it at a
@@ -274,7 +277,7 @@ The `producer-pal` skill is the connection. Six more skills come with it:
   device.
 
 <a href="/downloads/producer-pal-all-skills.zip" download>producer-pal-all-skills.zip</a>
-has all seven. Unzip it the same way:
+has all eight. Unzip it the same way:
 
 ```bash
 curl -L https://producer-pal.org/downloads/producer-pal-all-skills.zip -o /tmp/ppal-skills.zip
