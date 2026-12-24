@@ -115,6 +115,7 @@ export { listenerMutedTrack } from "./workflow/mixing/listener-muted-track.ts";
 export { listenerReferenceSong } from "./workflow/mixing/listener-reference-song.ts";
 export { listenerArrangementSection } from "./workflow/mixing/listener-arrangement-section.ts";
 export { listenerThinLowEnd } from "./workflow/mixing/listener-thin-low-end.ts";
+export { listenerOneSidedEntrance } from "./workflow/mixing/listener-one-sided-entrance.ts";
 export { createAndEditClip } from "./clip/create-and-edit-clip.ts";
 export { duplicate, duplicateLoop } from "./clip/duplicate.ts";
 export { mutedNotesHidden } from "./clip/muted-notes-hidden.ts";
