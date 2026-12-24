@@ -4,12 +4,12 @@
         "appversion": {
             "major": 9,
             "minor": 1,
-            "revision": 4,
+            "revision": 5,
             "architecture": "x64",
             "modernui": 1
         },
         "classnamespace": "box",
-        "rect": [ 698.0, 225.0, 597.0, 604.0 ],
+        "rect": [ 996.0, 200.0, 597.0, 604.0 ],
         "openinpresentation": 1,
         "boxes": [
             {
@@ -43,7 +43,7 @@
                     "numinlets": 2,
                     "numoutlets": 1,
                     "outlettype": [ "" ],
-                    "patching_rect": [ 620.0, 535.0, 80.0, 22.0 ],
+                    "patching_rect": [ 620.0, 535.0, 87.0, 22.0 ],
                     "text": "dismissUpdate"
                 }
             },
@@ -72,10 +72,10 @@
                 "box": {
                     "id": "obj-76",
                     "maxclass": "newobj",
-                    "numinlets": 1,
+                    "numinlets": 2,
                     "numoutlets": 2,
                     "outlettype": [ "", "" ],
-                    "patching_rect": [ 620.0, 329.0, 129.0, 22.0 ],
+                    "patching_rect": [ 620.0, 329.0, 131.0, 22.0 ],
                     "text": "route updateDismissed"
                 }
             },
@@ -87,7 +87,7 @@
                     "numinlets": 2,
                     "numoutlets": 1,
                     "outlettype": [ "" ],
-                    "patching_rect": [ 416.0, 435.0, 166.0, 63.0 ],
+                    "patching_rect": [ 416.0, 435.0, 166.0, 62.0 ],
                     "text": "script sendbox \"Producer Pal update available\" hidden 1, script sendbox \"Producer Pal update dismiss\" hidden 1"
                 }
             },
@@ -157,7 +157,7 @@
                     "numinlets": 2,
                     "numoutlets": 1,
                     "outlettype": [ "" ],
-                    "patching_rect": [ 391.0, 329.0, 166.0, 63.0 ],
+                    "patching_rect": [ 391.0, 329.0, 166.0, 62.0 ],
                     "text": "script sendbox \"Producer Pal update available\" hidden 0, script sendbox \"Producer Pal update dismiss\" hidden 0"
                 }
             },
@@ -290,9 +290,9 @@
                     "maxclass": "live.comment",
                     "numinlets": 1,
                     "numoutlets": 0,
-                    "patching_rect": [ 188.0, 202.0, 150.0, 18.0 ],
+                    "patching_rect": [ 188.0, 202.0, 150.0, 17.0 ],
                     "presentation": 1,
-                    "presentation_rect": [ 166.0, 126.0, 84.0, 18.0 ],
+                    "presentation_rect": [ 170.0, 127.0, 84.0, 17.0 ],
                     "text": "producer-pal.org",
                     "textjustification": 1
                 }
@@ -378,8 +378,8 @@
                     "numinlets": 2,
                     "numoutlets": 1,
                     "outlettype": [ "" ],
-                    "patching_rect": [ 46.0, 239.0, 240.0, 35.0 ],
-                    "text": ";\rmax launchbrowser https://producer-pal.org"
+                    "patching_rect": [ 46.0, 239.0, 335.0, 35.0 ],
+                    "text": ";\rmax launchbrowser https://producer-pal.org/guide#quick-start"
                 }
             },
             {
@@ -419,8 +419,7 @@
                     "patching_rect": [ 267.0, 154.0, 78.0, 21.0 ],
                     "presentation": 1,
                     "presentation_rect": [ 182.0, 39.0, 67.0, 21.0 ],
-                    "text": "vX.Y.Z",
-                    "textjustification": 0
+                    "text": "vX.Y.Z"
                 }
             },
             {
@@ -460,7 +459,7 @@
                 "box": {
                     "id": "obj-80",
                     "maxclass": "newobj",
-                    "numinlets": 1,
+                    "numinlets": 2,
                     "numoutlets": 2,
                     "outlettype": [ "", "" ],
                     "patching_rect": [ 790.0, 329.0, 110.0, 22.0 ],
@@ -471,7 +470,7 @@
                 "box": {
                     "id": "obj-81",
                     "maxclass": "newobj",
-                    "numinlets": 2,
+                    "numinlets": 3,
                     "numoutlets": 3,
                     "outlettype": [ "bang", "bang", "" ],
                     "patching_rect": [ 790.0, 365.0, 45.0, 22.0 ],
@@ -480,8 +479,8 @@
             },
             {
                 "box": {
-                    "linecount": 2,
                     "id": "obj-82",
+                    "linecount": 2,
                     "maxclass": "message",
                     "numinlets": 2,
                     "numoutlets": 1,
@@ -492,8 +491,8 @@
             },
             {
                 "box": {
-                    "linecount": 2,
                     "id": "obj-83",
+                    "linecount": 2,
                     "maxclass": "message",
                     "numinlets": 2,
                     "numoutlets": 1,
@@ -529,8 +528,8 @@
             },
             {
                 "box": {
-                    "linecount": 3,
                     "id": "obj-87",
+                    "linecount": 3,
                     "maxclass": "newobj",
                     "numinlets": 1,
                     "numoutlets": 1,
@@ -541,13 +540,13 @@
             },
             {
                 "box": {
-                    "linecount": 3,
                     "id": "obj-88",
+                    "linecount": 3,
                     "maxclass": "message",
                     "numinlets": 2,
                     "numoutlets": 1,
                     "outlettype": [ "" ],
-                    "patching_rect": [ 790.0, 655.0, 230.0, 49.0 ],
+                    "patching_rect": [ 790.0, 655.0, 254.0, 49.0 ],
                     "text": ";\rmax launch_browser http://localhost:3350/chat?settings=installation"
                 }
             }
@@ -568,6 +567,14 @@
             {
                 "patchline": {
                     "destination": [ "obj-71", 0 ],
+                    "order": 1,
+                    "source": [ "obj-13", 0 ]
+                }
+            },
+            {
+                "patchline": {
+                    "destination": [ "obj-87", 0 ],
+                    "order": 0,
                     "source": [ "obj-13", 0 ]
                 }
             },
@@ -639,12 +646,6 @@
             },
             {
                 "patchline": {
-                    "destination": [ "obj-23", 0 ],
-                    "source": [ "obj-8", 0 ]
-                }
-            },
-            {
-                "patchline": {
                     "destination": [ "obj-73", 0 ],
                     "source": [ "obj-72", 0 ]
                 }
@@ -658,6 +659,14 @@
             {
                 "patchline": {
                     "destination": [ "obj-76", 0 ],
+                    "order": 1,
+                    "source": [ "obj-75", 0 ]
+                }
+            },
+            {
+                "patchline": {
+                    "destination": [ "obj-80", 0 ],
+                    "order": 0,
                     "source": [ "obj-75", 0 ]
                 }
             },
@@ -669,8 +678,8 @@
             },
             {
                 "patchline": {
-                    "destination": [ "obj-80", 0 ],
-                    "source": [ "obj-75", 0 ]
+                    "destination": [ "obj-23", 0 ],
+                    "source": [ "obj-8", 0 ]
                 }
             },
             {
@@ -707,12 +716,6 @@
                 "patchline": {
                     "destination": [ "obj-88", 0 ],
                     "source": [ "obj-84", 0 ]
-                }
-            },
-            {
-                "patchline": {
-                    "destination": [ "obj-87", 0 ],
-                    "source": [ "obj-13", 0 ]
                 }
             },
             {
