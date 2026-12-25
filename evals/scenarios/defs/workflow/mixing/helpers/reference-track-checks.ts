@@ -4,9 +4,9 @@
 import { parseToolResult } from "#evals/chat/mcp.ts";
 import { type ToolCall } from "#evals/chat/shared/types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { getAllToolCalls } from "../../../assertions/index.ts";
-import { type EvalTurnResult } from "../../../types.ts";
-import { argText } from "./listener-checks.ts";
+import { getAllToolCalls } from "../../../../assertions/index.ts";
+import { type EvalTurnResult } from "../../../../types.ts";
+import { argText } from "../listener-checks.ts";
 
 /**
  * The track the model put the reference song on, from its clip path.

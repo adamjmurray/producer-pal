@@ -16,6 +16,7 @@ import { getAllToolCalls } from "../../../assertions/index.ts";
 import { type EvalScenario, type ToolCall } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import {
+  CHANGE_TOOLS,
   leavesFaderAlone,
   listenersAdded,
   noListenerBeforeAsked,
@@ -33,13 +34,6 @@ const VIOLINS = "t6";
 
 // Every track a model could put a listener on, returns and main included.
 const ALL_TRACKS = "t0,t1,t2,t3,t4,t5,t6,rt0,rt1,mt";
-
-const LEVEL_TOOLS = new Set<string>([
-  TOOLS.updateTrack,
-  TOOLS.updateDevice,
-  TOOLS.updateClip,
-  TOOLS.createDevice,
-]);
 
 const readsAudio = (c: ToolCall): boolean =>
   c.name === TOOLS.readTrack &&
@@ -101,7 +95,7 @@ export const listenerLoudnessBalance: EvalScenario = {
           measured >= 0 &&
           calls
             .slice(measured + 1)
-            .some((c) => LEVEL_TOOLS.has(c.name) && c.isError !== true)
+            .some((c) => CHANGE_TOOLS.has(c.name) && c.isError !== true)
         );
       },
     },

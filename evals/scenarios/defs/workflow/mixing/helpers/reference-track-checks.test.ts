@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { type ToolCall } from "#evals/chat/shared/types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { type EvalTurnResult } from "../../../types.ts";
+import { type EvalTurnResult } from "../../../../types.ts";
 import { mutedReference, referenceTrack } from "./reference-track-checks.ts";
 
 const turnsOf = (...toolCalls: ToolCall[]): EvalTurnResult[] => [

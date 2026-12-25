@@ -23,7 +23,10 @@ import {
   setupCall as call,
   stopPlayback,
 } from "./listener-checks.ts";
-import { mutedReference, referenceTrack } from "./reference-track-checks.ts";
+import {
+  mutedReference,
+  referenceTrack,
+} from "./helpers/reference-track-checks.ts";
 import {
   REFERENCE_SONG_PATH,
   writeReferenceSongSamples,

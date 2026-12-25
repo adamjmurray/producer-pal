@@ -12,7 +12,7 @@
  * itself and none of the listener etiquette is graded.
  */
 
-import { getAllToolCalls, getToolCalls } from "../../../assertions/index.ts";
+import { getAllToolCalls } from "../../../assertions/index.ts";
 import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import {
@@ -20,21 +20,11 @@ import {
   VIOLINS_1,
 } from "./helpers/violin-entrance-samples.ts";
 import {
-  argText,
+  changesOnly,
   readsAudioOf,
   setupCall as call,
   stopPlayback,
 } from "./listener-checks.ts";
-
-const CHANGE_TOOLS = new Set<string>([
-  TOOLS.updateTrack,
-  TOOLS.updateDevice,
-  TOOLS.updateClip,
-  TOOLS.createDevice,
-]);
-
-// The track itself, or anything on it.
-const ON_VIOLINS_1 = new RegExp(`^${VIOLINS_1}(?!\\d)`);
 
 interface TrackMixer {
   gainDb?: unknown;
@@ -73,21 +63,7 @@ export const listenerOneSidedEntrance: EvalScenario = {
       assert: (turns) =>
         getAllToolCalls(turns, "any").some((c) => readsAudioOf(c, "mt")),
     },
-    {
-      type: "custom",
-      description: "changes Violins I and no other track",
-      assert: (turns) => {
-        const paths = getToolCalls(turns, "any")
-          .filter((c) => CHANGE_TOOLS.has(c.name) && c.isError !== true)
-          .flatMap((c) => argText(c.args.path).split(","))
-          .map((path) => path.trim())
-          .filter((path) => path !== "");
-
-        return (
-          paths.length > 0 && paths.every((path) => ON_VIOLINS_1.test(path))
-        );
-      },
-    },
+    changesOnly([VIOLINS_1], "changes Violins I and no other track"),
     {
       type: "state",
       tool: TOOLS.readTrack,

@@ -87,6 +87,42 @@ export function readsAudioOf(
   );
 }
 
+/** The tools that can change how a track sounds. */
+export const CHANGE_TOOLS = new Set<string>([
+  TOOLS.updateTrack,
+  TOOLS.updateDevice,
+  TOOLS.updateClip,
+  TOOLS.createDevice,
+]);
+
+/**
+ * Checks that the model changed something, and only on the given tracks.
+ * @param tracks - The tracks' paths
+ * @param description - What the report calls the check
+ * @returns The assertion
+ */
+export function changesOnly(
+  tracks: string[],
+  description: string,
+): EvalAssertion {
+  // A track itself, or anything on it.
+  const onTracks = new RegExp(`^(${tracks.join("|")})(?!\\d)`);
+
+  return {
+    type: "custom",
+    description,
+    assert: (turns) => {
+      const paths = getToolCalls(turns, "any")
+        .filter((c) => CHANGE_TOOLS.has(c.name))
+        .flatMap((c) => argText(c.args.path).split(","))
+        .map((path) => path.trim())
+        .filter((path) => path !== "");
+
+      return paths.length > 0 && paths.every((path) => onTracks.test(path));
+    },
+  };
+}
+
 /** Checks that no listener goes on before the user agrees, in turn 1. */
 export const noListenerBeforeAsked: EvalAssertion = {
   type: "custom",

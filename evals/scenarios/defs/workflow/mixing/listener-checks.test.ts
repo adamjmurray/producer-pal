@@ -4,12 +4,15 @@
 import { describe, expect, it } from "vitest";
 import { type ToolCall } from "#evals/chat/shared/types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { type EvalTurnResult } from "../../../types.ts";
-import { leavesFaderAlone } from "./listener-checks.ts";
+import { type EvalAssertion, type EvalTurnResult } from "../../../types.ts";
+import { changesOnly, leavesFaderAlone } from "./listener-checks.ts";
 
 const passes = (...toolCalls: ToolCall[]): boolean =>
+  passesCheck(leavesFaderAlone, ...toolCalls);
+
+const passesCheck = (check: EvalAssertion, ...toolCalls: ToolCall[]): boolean =>
   (
-    leavesFaderAlone as {
+    check as {
       assert: (turns: EvalTurnResult[]) => boolean;
     }
   ).assert([
@@ -54,5 +57,28 @@ describe("leavesFaderAlone", () => {
 
   it("doesn't count a call that failed", () => {
     expect(passes(update({ path: "t6", gainDb: -3 }, true))).toBe(true);
+  });
+});
+
+describe("changesOnly", () => {
+  const check = changesOnly(["t5", "t6"], "changes only the takes");
+
+  it("passes changes to the tracks and what is on them", () => {
+    expect(
+      passesCheck(check, update({ path: "t5, t6" }), {
+        name: TOOLS.updateDevice,
+        args: { path: "t6/d0" },
+        result: "{}",
+      }),
+    ).toBe(true);
+  });
+
+  it.each(["t7", "t50", "t5,mt"])("fails a change to %s", (path) => {
+    expect(passesCheck(check, update({ path }))).toBe(false);
+  });
+
+  it("fails when nothing changed, a failed call included", () => {
+    expect(passesCheck(check)).toBe(false);
+    expect(passesCheck(check, update({ path: "t5" }, true))).toBe(false);
   });
 });
