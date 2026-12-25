@@ -12,6 +12,7 @@ import {
 interface RemoteConfig {
   smallModelMode?: boolean;
   liveApiEnabled?: boolean;
+  sampleAudioEnabled?: boolean;
   // string (not Notation) so tests can also feed invalid values to exercise the
   // hook's isNotation fallback.
   notation?: string;

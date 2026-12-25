@@ -245,6 +245,11 @@ export interface UseSettingsReturn extends VoiceModeSettingsFields {
   liveApiEnabledDirty: boolean;
   setLiveApiEnabled: (enabled: boolean) => void;
   seedLiveApiEnabled: (enabled: boolean) => void;
+  // Mirrors ProducerPalConfig.sampleAudioEnabled, the same way.
+  sampleAudioEnabled: boolean;
+  sampleAudioEnabledDirty: boolean;
+  setSampleAudioEnabled: (enabled: boolean) => void;
+  seedSampleAudioEnabled: (enabled: boolean) => void;
 
   // Global notation setting (how clip tools read/write notes), mirrored from
   // server config.notation. Same modal-local-mirror pattern as liveApiEnabled:

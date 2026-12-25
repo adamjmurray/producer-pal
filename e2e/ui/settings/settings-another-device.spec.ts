@@ -43,7 +43,8 @@ test.describe("Settings on another device", () => {
     await page.getByRole("button", { name: "Tools", exact: true }).click();
     await expect(page.getByLabel("Live API")).toBeDisabled();
     await expect(page.getByLabel("Live API")).toBeChecked();
-    await expect(page.getByText("Change on Live's computer")).toBeVisible();
+    await expect(page.getByLabel(/Send sample audio/)).toBeDisabled();
+    await expect(page.getByText("Change on Live's computer")).toHaveCount(2);
     await expect(page.getByTestId("notation-select")).toHaveValue("stark");
     await expect(page.getByText("This browser only")).toBeVisible();
     await page.getByTestId("notation-select").selectOption("midi-json");

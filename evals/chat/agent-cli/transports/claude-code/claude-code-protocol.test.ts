@@ -73,7 +73,11 @@ describe("claudeCodeTurnArgs", () => {
     // coding-agent prompt, and with it the memory injected into that prompt.
     expect(args[args.indexOf("--system-prompt") + 1]).toBe(input.instructions);
     expect(mcpConfig(args).mcpServers).toStrictEqual({
-      "producer-pal": { type: "http", url: input.mcpUrl },
+      "producer-pal": {
+        type: "http",
+        url: input.mcpUrl,
+        headers: { "x-producer-pal-sample-audio": "false" },
+      },
     });
     expect(args[args.indexOf("--allowedTools") + 1]).toBe("mcp__producer-pal");
     expect(args).not.toContain("--resume");

@@ -23,6 +23,9 @@ Producer Pal has no password, so only turn it on for a network you trust, and
 turn it off when you're done. Changing the port (default: 3350) makes accidental
 discovery less likely, but it is not real access control.
 
+A connected client can also turn on [sample audio](/features/tools#sample-audio)
+and receive the audio files used in your Live Set.
+
 :::
 
 **Upgrading to 2.6:** other phones and computers could connect without this
@@ -46,8 +49,9 @@ Producer Pal Max for Live device.
 
 Some things only work on Live's computer: voice mode, and changing the device's
 own settings. In the chat UI's settings on another device, **small model mode**
-and **notation** apply to that browser only, and **Live API** shows the device's
-setting but can only be changed on Live's computer.
+and **notation** apply to that browser only, and **Live API** and **Send sample
+audio to MCP clients** show their settings but can only be changed on Live's
+computer.
 
 [Local AI](./local-ai) running on Live's computer works from a phone too: leave
 the Unsloth, Ollama or Bionic URL at its default (`http://localhost:8888`,
@@ -108,6 +112,9 @@ Mistral Vibe works, but the chat UI and REST API don't yet.
 Producer Pal has no authentication. Anyone with your tunnel URL can control
 Ableton Live. Keep the URL secret and only share with trusted collaborators. If
 someone discovers it, restart your tunnel to get a new URL.
+
+A connected client can also turn on [sample audio](/features/tools#sample-audio)
+and receive the audio files used in your Live Set.
 
 :::
 

@@ -6,7 +6,7 @@ import { type ToolSet, jsonSchema } from "ai";
 import { CLIENT_TOOL_TIMEOUT_MS } from "#src/shared/config";
 import { type Notation } from "#src/shared/notation";
 import { connectAndListTools } from "#webui/chat/helpers/connect-and-list-tools";
-import { extractMcpText } from "#webui/lib/utils/mcp-content";
+import { extractMcpText, withoutAudio } from "#webui/lib/utils/mcp-content";
 
 /** Result of creating AI SDK tools from MCP */
 export interface McpTools {
@@ -60,17 +60,16 @@ export async function createMcpTools(
           { timeout: CLIENT_TOOL_TIMEOUT_MS },
         );
 
-        if (result.isError) {
-          // Content is always the array form for error responses
-          const content = result.content as Array<{
-            type: string;
-            text?: string;
-          }>;
+        const content = result.content as Array<{
+          type: string;
+          text?: string;
+        }>;
 
+        if (result.isError) {
           throw new Error(extractMcpText(content));
         }
 
-        return result.content;
+        return withoutAudio(content);
       },
     };
   }

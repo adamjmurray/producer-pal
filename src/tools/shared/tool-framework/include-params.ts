@@ -14,6 +14,7 @@ const SAMPLE = "sample";
 const TIMING = "timing";
 const WARP = "warp";
 const ENVELOPES = "envelopes";
+const SAMPLE_AUDIO = "sample-audio";
 const DEVICES = "devices";
 const AVAILABLE_ROUTINGS = "available-routings";
 const COLOR = "color";
@@ -56,7 +57,7 @@ export const ALL_INCLUDE_OPTIONS: Record<IncludeToolType, string[]> = {
 export const OPT_IN_ONLY_INCLUDE_OPTIONS: Partial<
   Record<IncludeToolType, string[]>
 > = {
-  clip: [ENVELOPES],
+  clip: [ENVELOPES, SAMPLE_AUDIO],
   // Every track would answer, mostly "add a listener first".
   track: ["audio"],
 };
@@ -80,6 +81,7 @@ export interface IncludeFlags {
   includeTiming: boolean;
   includeWarp: boolean;
   includeEnvelopes: boolean;
+  includeSampleAudio: boolean;
   includeMixer: boolean;
   includeLocators: boolean;
 }
@@ -115,6 +117,7 @@ export function parseIncludeArray(
       includeTiming: Boolean(defaults.includeTiming),
       includeWarp: Boolean(defaults.includeWarp),
       includeEnvelopes: Boolean(defaults.includeEnvelopes),
+      includeSampleAudio: Boolean(defaults.includeSampleAudio),
       includeMixer: Boolean(defaults.includeMixer),
       includeLocators: Boolean(defaults.includeLocators),
     };
@@ -147,6 +150,7 @@ export function parseIncludeArray(
       includeTiming: false,
       includeWarp: false,
       includeEnvelopes: false,
+      includeSampleAudio: false,
       includeMixer: false,
       includeLocators: false,
     };
@@ -171,6 +175,7 @@ export function parseIncludeArray(
     includeTiming: includeSet.has(TIMING),
     includeWarp: includeSet.has(WARP),
     includeEnvelopes: includeSet.has(ENVELOPES),
+    includeSampleAudio: includeSet.has(SAMPLE_AUDIO),
     includeMixer: includeSet.has(MIXER),
     includeLocators: includeSet.has(LOCATORS),
   };
@@ -198,6 +203,7 @@ const FLAG_TO_OPTION: [keyof IncludeFlags, string][] = [
   ["includeTiming", TIMING],
   ["includeWarp", WARP],
   ["includeEnvelopes", ENVELOPES],
+  ["includeSampleAudio", SAMPLE_AUDIO],
   ["includeMixer", MIXER],
   ["includeLocators", LOCATORS],
 ];
@@ -272,6 +278,7 @@ export const READ_CLIP_DEFAULTS: Partial<IncludeFlags> = {
   includeTiming: false,
   includeWarp: false,
   includeEnvelopes: false,
+  includeSampleAudio: false,
 };
 
 /**

@@ -35,6 +35,8 @@ describe("antigravityAgentFile", () => {
         "mcpServers:",
         "  - name: producer-pal-eval",
         '    url: "http://localhost:3350/mcp"',
+        "    headers:",
+        '      "x-producer-pal-sample-audio": "false"',
         "---",
         "Be helpful.",
         "",

@@ -14,7 +14,8 @@ import {
   WARNING_PREFIX,
   type McpErrorCode,
 } from "#src/shared/mcp-responses.ts";
-import { ensureSilenceWav } from "./rpc/silent-wav-generator.ts";
+import { attachSampleAudio } from "./rpc/audio-files/attach-sample-audio.ts";
+import { ensureSilenceWav } from "./rpc/audio-files/silent-wav-generator.ts";
 import { markChangedNothing } from "./rpc/remote-script/forwarded/changed-nothing.ts";
 import {
   isLinkDown,
@@ -63,6 +64,11 @@ export interface McpResponse {
    * reaches the SDK.
    */
   warnings?: string[];
+  /**
+   * Paths of the audio files V8 wants attached, already checked by the
+   * sample-audio route. Consumed and deleted in attachSampleAudio.
+   */
+  audioFiles?: string[];
 }
 
 /** What V8 sends: a response, plus sidecars Node consumes. */
@@ -290,6 +296,25 @@ const queuedCall = withWriteQueue(
 );
 
 /**
+ * Send a tool call and attach the audio files its answer asks for.
+ *
+ * @param tool - Tool name to call
+ * @param args - Arguments for the tool
+ * @param overrides - Optional per-request overrides
+ * @returns Tool execution result
+ */
+async function callLiveApi(
+  tool: string,
+  args: object,
+  overrides?: RequestOverrides,
+): Promise<McpResponse> {
+  return await attachSampleAudio(
+    await callIfLinked(tool, args, overrides),
+    overrides?.signal,
+  );
+}
+
+/**
  * Send a tool call, first checking the link if the device didn't answer its
  * last check, rather than wait out a whole timeout on a call it can't hear.
  * The check runs ahead of the queue, so a call isn't held behind a timed-out
@@ -300,7 +325,7 @@ const queuedCall = withWriteQueue(
  * @param overrides - Optional per-request overrides
  * @returns Tool execution result
  */
-async function callLiveApi(
+async function callIfLinked(
   tool: string,
   args: object,
   overrides?: RequestOverrides,

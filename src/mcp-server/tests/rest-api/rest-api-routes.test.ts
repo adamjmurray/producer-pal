@@ -7,7 +7,7 @@ import {
   MAX_TIMEOUT_MS,
   SMALL_MODEL_MODE_HEADER,
 } from "#src/shared/config.ts";
-import { ensureSilenceWav } from "../../rpc/silent-wav-generator.ts";
+import { ensureSilenceWav } from "../../rpc/audio-files/silent-wav-generator.ts";
 import {
   lastMcpContext,
   mcpRequests,

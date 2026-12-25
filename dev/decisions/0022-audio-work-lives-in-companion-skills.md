@@ -22,6 +22,10 @@ level, width, phase and band balance while Live plays, and `ppal-playback` can
 record. Neither reads or writes a file from the device, and what the audio is
 (key, tempo, how it sounds) still takes a companion skill.
 
+One exception to "never reads": on request, and with a setting that is off by
+default, `ppal-read-clip` passes a clip's source file through to the client
+untouched. Producer Pal doesn't decode, convert or analyze it.
+
 This is stated as settled in the Features and Extending docs. Reversing it means
 updating both.
 

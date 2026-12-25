@@ -44,6 +44,7 @@ function defaults(
     notation: DEFAULT_NOTATION,
     smallModelMode: false,
     liveApiEnabled: false,
+    sampleAudioEnabled: false,
     ...overrides,
   };
 }

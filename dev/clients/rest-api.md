@@ -27,6 +27,9 @@ Fields (all optional; unknown keys are ignored):
 - `projectContext`: string or `null` (`null` clears it). Capped at 10,000
   characters, like a `ppal-context` write
 - `smallModelMode`, `jsonOutput`, `liveApiEnabled`: boolean
+- `sampleAudioEnabled`: boolean. Offers `ppal-read-clip`'s `sample-audio` to MCP
+  clients, never over REST. Saved in `~/.producer-pal/settings.json`, not in the
+  device. If the save fails, it is rolled back and named in the 502 below
 - `notation`: one of the notations in `src/shared/notation.ts`
 - `tools`: array of tool names; must be valid for the current `liveApiEnabled`
 - `remoteScriptEnabled`, `remoteScriptMinVersion`: test switches for evals and

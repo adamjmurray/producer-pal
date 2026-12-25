@@ -20,6 +20,7 @@ interface McpResource {
 interface McpContent {
   type: string;
   text?: string;
+  mimeType?: string;
   resource?: McpResource;
 }
 
@@ -77,6 +78,8 @@ function printContentItem(content: McpContent, index: number): void {
     if (content.resource.text) {
       console.log(content.resource.text);
     }
+  } else if (content.type === "audio") {
+    console.log(`Content ${index}: [${content.mimeType} block]`);
   } else {
     console.log(`Content ${index}:`, JSON.stringify(content, null, 2));
   }

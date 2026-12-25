@@ -121,11 +121,27 @@ export function readAllowNetwork(): boolean {
  * @throws When the file exists but can't be read or parsed
  */
 export function writeAllowNetwork(allowNetwork: boolean): void {
-  if (isHomeConfigDirInert()) {
-    return;
-  }
+  writeSetting({ allowNetwork });
+}
 
-  writeRaw({ ...readRawForWrite(), allowNetwork });
+/**
+ * Whether ppal-read-clip may attach a clip's audio file. Kept out of
+ * GlobalSettings because /config owns it, beside the Direct Live API setting.
+ *
+ * @returns True when it was turned on
+ */
+export function readSampleAudioEnabled(): boolean {
+  return readRaw().sampleAudioEnabled === true;
+}
+
+/**
+ * Save the sample audio setting, keeping every other key.
+ *
+ * @param sampleAudioEnabled - Whether ppal-read-clip may attach audio files
+ * @throws When the file exists but can't be read or parsed
+ */
+export function writeSampleAudioEnabled(sampleAudioEnabled: boolean): void {
+  writeSetting({ sampleAudioEnabled });
 }
 
 /**
@@ -142,6 +158,20 @@ export function readTimeoutSettings(): {
   const { mcpTimeoutSeconds, builtInTimeoutSeconds } = readRaw();
 
   return { mcpTimeoutSeconds, builtInTimeoutSeconds };
+}
+
+/**
+ * Save one setting that isn't in GlobalSettings, keeping every other key.
+ *
+ * @param setting - The key and its new value
+ * @throws When the file exists but can't be read or parsed
+ */
+function writeSetting(setting: Record<string, unknown>): void {
+  if (isHomeConfigDirInert()) {
+    return;
+  }
+
+  writeRaw({ ...readRawForWrite(), ...setting });
 }
 
 function writeRaw(settings: Record<string, unknown>): void {

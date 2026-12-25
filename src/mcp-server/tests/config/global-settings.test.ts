@@ -15,8 +15,10 @@ import { setScratchConfigDir } from "../../helpers/config-store/scratch-config-d
 import {
   readAllowNetwork,
   readGlobalSettings,
+  readSampleAudioEnabled,
   updateGlobalSettings,
   writeAllowNetwork,
+  writeSampleAudioEnabled,
 } from "../../helpers/config-store/global-settings-store.ts";
 import { syncDeviceInstallNotice } from "../../rpc/device-install/device-install-notice.ts";
 import { registerGlobalSettingsRoutes } from "../../routes/config/global-settings-route.ts";
@@ -186,6 +188,16 @@ describe("global settings store", () => {
       dismissedUpdateVersion: null,
       warnIfInstallIncomplete: true,
     });
+  });
+
+  it("keeps sample audio off until it is saved on, beside the other keys", () => {
+    writeRawSettings('{"autoUpdateCheck": false}');
+    expect(readSampleAudioEnabled()).toBe(false);
+
+    writeSampleAudioEnabled(true);
+
+    expect(readSampleAudioEnabled()).toBe(true);
+    expect(readGlobalSettings().autoUpdateCheck).toBe(false);
   });
 
   it("saves the network setting beside the other keys", () => {

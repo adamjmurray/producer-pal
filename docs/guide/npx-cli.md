@@ -40,15 +40,16 @@ fetching, which is how the bridge ends up older than the device. See
 
 ## Flags
 
-| Flag                     | Alias | Value                           | Effect                                                                            |
-| ------------------------ | ----- | ------------------------------- | --------------------------------------------------------------------------------- |
-| `--tools <list>`         |       | tool/group names                | Keep only these tools in this client                                              |
-| `--disable-tools <list>` |       | tool/group names                | Drop these tools from this client                                                 |
-| `--list-tools`           |       |                                 | Print the groups and available tools, then exit                                   |
-| `--notation <name>`      | `-n`  | `barbeat`, `midi-json`, `stark` | Set the [MIDI notation](/features/midi-notation) (default `barbeat`)              |
-| `--format <name>`        | `-f`  | `compact`, `json`               | Set the tool response format (default `compact`)                                  |
-| `--small-model-mode`     | `-s`  |                                 | Turn on [small model mode](/features#small-model-mode)                            |
-| `--live-api`             | `-l`  |                                 | Turn on the [Direct Live API](/features/tools#ppal-live-api) tool for this client |
+| Flag                     | Alias | Value                           | Effect                                                                             |
+| ------------------------ | ----- | ------------------------------- | ---------------------------------------------------------------------------------- |
+| `--tools <list>`         |       | tool/group names                | Keep only these tools in this client                                               |
+| `--disable-tools <list>` |       | tool/group names                | Drop these tools from this client                                                  |
+| `--list-tools`           |       |                                 | Print the groups and available tools, then exit                                    |
+| `--notation <name>`      | `-n`  | `barbeat`, `midi-json`, `stark` | Set the [MIDI notation](/features/midi-notation) (default `barbeat`)               |
+| `--format <name>`        | `-f`  | `compact`, `json`               | Set the tool response format (default `compact`)                                   |
+| `--small-model-mode`     | `-s`  |                                 | Turn on [small model mode](/features#small-model-mode)                             |
+| `--live-api`             | `-l`  |                                 | Turn on the [Direct Live API](/features/tools#ppal-live-api) tool for this client  |
+| `--sample-audio`         |       |                                 | Let this client ask for a clip's [source audio file](/features/tools#sample-audio) |
 
 Values take either form: `--notation stark` or `--notation=stark`.
 
@@ -131,6 +132,7 @@ config is easier to write with `env` than with `args`.
 | `JSON_OUTPUT`       | `true` / `false`                | Boolean alias for `FORMAT`; `FORMAT` wins             |
 | `SMALL_MODEL_MODE`  | `true` / `false`                | `--small-model-mode`                                  |
 | `LIVE_API`          | `true` / `false`                | `--live-api`                                          |
+| `SAMPLE_AUDIO`      | `true` / `false`                | `--sample-audio`                                      |
 | `ENABLE_LOGGING`    | `true` / `false`                | Write a bridge log file                               |
 | `VERBOSE_LOGGING`   | `true` / `false`                | Add debug detail to that log                          |
 

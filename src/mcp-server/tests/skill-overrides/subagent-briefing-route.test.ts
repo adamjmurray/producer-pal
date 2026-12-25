@@ -58,6 +58,7 @@ beforeEach(() => {
     notation: "barbeat",
     smallModelMode: false,
     liveApiEnabled: false,
+    sampleAudioEnabled: false,
     projectContext: "",
   };
   liveSet = { content: [{ type: "text", text: LIVE_SET_TEXT }] };

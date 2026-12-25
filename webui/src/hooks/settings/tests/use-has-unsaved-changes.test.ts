@@ -38,6 +38,7 @@ function makeSettings(
     subagentPresetId: null,
     savedSubagentPresetId: null,
     liveApiEnabledDirty: false,
+    sampleAudioEnabledDirty: false,
     notationDirty: false,
     settingsLoaded: true,
     ...over,

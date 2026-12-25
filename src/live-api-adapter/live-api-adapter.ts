@@ -437,7 +437,8 @@ function sendChunked(requestId: string, payload: object): string | null {
  * Send a response back to the MCP server. Warnings ride inside the JSON as a
  * `warnings` sidecar; Node strips it and turns it into WARNING: content items.
  * `changedNothing` is a sidecar too, set only when the request's writes were
- * all proven to change nothing. Nothing follows END_OF_CHUNKS.
+ * all proven to change nothing. `audioFiles`, on the result itself, lists the
+ * files Node attaches. Nothing follows END_OF_CHUNKS.
  *
  * @param requestId - Request identifier
  * @param result - Result object to send
@@ -657,6 +658,12 @@ async function handleRequest(
       result = formatSuccessResponse(
         useCompact ? toCompactJSLiteral(output) : output,
       );
+
+      // On the result, not a sendResponse arg, so the too-large fallback
+      // drops it along with the entries it belongs to.
+      if (requestContext.audioFiles != null) {
+        result.audioFiles = requestContext.audioFiles;
+      }
     } catch (toolError) {
       // A throw is a path back out of an awaited section too: the tool may have
       // failed after a round trip, leaving a later request's capture active.

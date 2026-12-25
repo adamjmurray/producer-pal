@@ -21,6 +21,7 @@ describe("vibeConfig", () => {
         'name = "producer-pal-eval"',
         'transport = "streamable-http"',
         'url = "http://localhost:3350/mcp"',
+        'headers = { "x-producer-pal-sample-audio" = "false" }',
         "",
       ].join("\n"),
     );

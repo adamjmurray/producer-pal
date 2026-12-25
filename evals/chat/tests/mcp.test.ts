@@ -35,6 +35,7 @@ vi.mock(import("@modelcontextprotocol/sdk/client/streamableHttp.js"), () => ({
 import {
   BUILT_IN_CLIENT_HEADER,
   CLIENT_TOOL_TIMEOUT_MS,
+  SAMPLE_AUDIO_HEADER,
 } from "#src/shared/config.ts";
 import { connectMcp, createMcpTools } from "../mcp.ts";
 
@@ -116,21 +117,26 @@ describe("createMcpTools — errored tool-call ids", () => {
   });
 });
 
-describe("the built-in client header", () => {
-  it("is sent by createMcpTools, whose calls wait long enough for it", async () => {
+describe("the request headers", () => {
+  it("mark createMcpTools a built-in client, whose calls wait as long, and turn sample audio off", async () => {
     callTool.mockResolvedValue({ content: [] });
 
     await runExecute("call_a");
 
     expect(transportOptions).toHaveBeenCalledExactlyOnceWith({
-      requestInit: { headers: { [BUILT_IN_CLIENT_HEADER]: "true" } },
+      requestInit: {
+        headers: {
+          [BUILT_IN_CLIENT_HEADER]: "true",
+          [SAMPLE_AUDIO_HEADER]: "false",
+        },
+      },
     });
     expect(callTool.mock.calls[0]?.[2]).toStrictEqual({
       timeout: CLIENT_TOOL_TIMEOUT_MS,
     });
   });
 
-  it("comes with a client whose direct calls wait as long, unless told otherwise", async () => {
+  it("come with a client whose direct calls wait as long, unless told otherwise", async () => {
     const { mcpClient } = await createMcpTools("http://localhost:3350/mcp");
     const call = { name: "ppal-read-track", arguments: {} };
 
@@ -143,7 +149,7 @@ describe("the built-in client header", () => {
     ]);
   });
 
-  it("is not sent by connectMcp, whose callers use the SDK's 60s default", async () => {
+  it("are not sent by connectMcp, whose callers use the SDK's 60s default", async () => {
     await connectMcp("http://localhost:3350/mcp");
 
     expect(transportOptions).toHaveBeenCalledExactlyOnceWith(undefined);

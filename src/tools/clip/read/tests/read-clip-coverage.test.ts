@@ -233,7 +233,7 @@ describe("readOneClip - include flag gating", () => {
     expect(result.sampleFile).toBeUndefined();
     expect(result.gainDb).toBeUndefined();
     expect(result.pitchShift).toBeUndefined();
-    // Warp props ARE present (proves processAudioClip ran).
+    // Warp props ARE present (proves addAudioProperties ran).
     expect(result.warping).toBe(true);
   });
 

@@ -40,6 +40,7 @@ export interface FallbackToolsOptions {
   smallModelMode?: boolean;
   notation?: Notation;
   liveApiEnabled?: boolean;
+  sampleAudioEnabled?: boolean;
   disabledTools?: string[];
 }
 
@@ -65,6 +66,7 @@ export function buildFallbackTools(options: FallbackToolsOptions = {}): {
     smallModelMode: options.smallModelMode,
     notation: options.notation,
     liveApiEnabled: options.liveApiEnabled,
+    sampleAudioEnabled: options.sampleAudioEnabled,
     tools: enabledToolWhitelist(options.disabledTools),
   });
 

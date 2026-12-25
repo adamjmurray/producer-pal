@@ -76,7 +76,9 @@ None of these could be built into Producer Pal. Driving another app's UI,
 calling an external API and working with files on disk need a real runtime the
 Max for Live device doesn't have. The device could technically do DSP, but
 synthesis is open-ended enough that an agent writing real code beats any DSL
-Producer Pal would have to teach.
+Producer Pal would have to teach. The one thing it does with an audio file is
+[pass a clip's source file to the AI](/features/tools#sample-audio), unchanged
+and only when you turn that on.
 
 [Set up the Agent Skill →](/guide/skills)
 

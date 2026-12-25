@@ -32,6 +32,7 @@ import {
   registerLinkCheckRoute,
   startupLinkCheck,
 } from "./rpc/link-check/link-check.ts";
+import { registerSampleAudioRoute } from "./rpc/audio-files/sample-audio-route.ts";
 import { registerRemoteScriptRoutes } from "./rpc/remote-script/remote-script-routes.ts";
 
 registerLibraryRoutes();
@@ -43,6 +44,7 @@ registerMemoryNodeRoutes();
 registerCustomSkillsNodeRoutes();
 registerV8StartedRoute();
 registerLinkCheckRoute();
+registerSampleAudioRoute();
 
 // Cast process to access Node.js argv (max-globals.d.ts has limited process type)
 const { port } = parseServerArgs(

@@ -16,6 +16,10 @@ import { type ProducerPalConfig, VERSION } from "#src/shared/config.ts";
 import { withLiveApiTool } from "#src/shared/tool-groups.ts";
 import { toolDefLiveApi } from "#src/tools/advanced/live-api.def.ts";
 import { TOOL_NAMES, createMcpServer } from "./create-mcp-server.ts";
+import {
+  readSampleAudioEnabled,
+  writeSampleAudioEnabled,
+} from "./helpers/config-store/global-settings-store.ts";
 import { buildEnrichedCall } from "./helpers/request-overrides/build-enriched-call.ts";
 import { type WrappedCallLiveApi } from "./helpers/connect/connect-append.ts";
 import {
@@ -88,6 +92,7 @@ const config: ProducerPalConfig & { notation: Notation } = {
   jsonOutput: false,
   liveApiEnabled: liveApiForcedOn,
   liveApiForcedOn,
+  sampleAudioEnabled: readSampleAudioEnabled(),
   ...(liveApiForcedOn && { remoteScriptEnabled: true }),
   tools: [
     ...TOOL_NAMES,
@@ -249,6 +254,7 @@ export function createExpressApp(): Express {
           smallModelMode: profile.smallModelMode,
           notation: profile.notation,
           liveApiEnabled: profile.liveApiEnabled,
+          sampleAudioEnabled: profile.sampleAudioEnabled,
           tools: profile.tools,
         },
       );
@@ -399,6 +405,10 @@ async function handleConfigUpdate(req: Request, res: Response): Promise<void> {
   // The remote script test switches are loopback-only (the Origin check above
   // lets Origin-less LAN and tunnel clients through). Refused before anything
   // is applied.
+  // Every other field is open to those clients on purpose, liveApiEnabled and
+  // sampleAudioEnabled included, as are their headers: getting here takes Remote
+  // Control or a tunnel, which already lets a client do what our tools can.
+  // (ADR-0064)
   if (rejectNonLocalTestSwitches(req, res, body)) {
     return;
   }
@@ -514,6 +524,18 @@ function applyConfigUpdate(
           Max.outlet("config", "liveApiEnabled", config.liveApiEnabled),
       },
     );
+  }
+
+  if (incoming.sampleAudioEnabled !== undefined) {
+    config.sampleAudioEnabled = incoming.sampleAudioEnabled;
+    // Goes to settings.json instead of the device, but a failed save is rolled
+    // back and reported like a failed send.
+    outlets.push({
+      field: "sampleAudioEnabled",
+      configKey: "sampleAudioEnabled",
+      deviceKey: "sampleAudioEnabled",
+      send: async () => writeSampleAudioEnabled(config.sampleAudioEnabled),
+    });
   }
 
   applyConfigTestSwitches(incoming, config);

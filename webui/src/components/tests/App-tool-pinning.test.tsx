@@ -49,6 +49,8 @@ function setup(options: {
     serverNotation: "barbeat",
     postSmallModelMode: vi.fn(),
     postLiveApiEnabled: vi.fn().mockResolvedValue(undefined),
+    serverSampleAudioEnabled: false,
+    postSampleAudioEnabled: vi.fn().mockResolvedValue(undefined),
     postNotation: vi.fn(),
   });
 

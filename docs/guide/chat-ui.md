@@ -576,6 +576,12 @@ the conversation like the rest of the toolset, so flipping the device flag
 doesn't add or remove the tool mid-chat. On a phone or another computer it is
 read-only: change it on Live's computer.
 
+**Send sample audio to MCP clients**, below the tool groups, lets other AI apps
+ask for an audio clip's source file. It is off by default and saved on Live's
+computer. On a phone or another computer it is read-only: change it on Live's
+computer. It does nothing for the Chat UI's own AI, which can't listen to audio.
+See [Sample audio](/features/tools#sample-audio).
+
 The **Notation** dropdown, at the bottom of the **Clip** group, chooses how the
 AI reads and writes clip notes: **[bar|beat](/features/midi-notation#bar-beat)**
 (the default), **[MIDI JSON](/features/midi-notation#midi-json)**, or

@@ -179,8 +179,10 @@ imports all tool definitions from `src/tools/**/*.def.ts`.
   unless the request looks like it is from this computer (loopback socket and
   Host, no proxy headers, same-origin or no browser headers, JSON body); turning
   it off works from anywhere. A raw TCP forwarder can't be told apart (see
-  SECURITY.md). The switch keeps the requesting connection until its answer is
-  sent, even with other switches queued
+  SECURITY.md). A client let in this way, or through a tunnel, may turn on the
+  Direct Live API and sample audio, by header or `POST /config`; that is
+  intended (ADR-0064). The switch keeps the requesting connection until its
+  answer is sent, even with other switches queued
 - Uses StreamableHTTP transport (SSE is deprecated)
 - Bundles all dependencies (@modelcontextprotocol/sdk, express, zod)
 

@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { readFileSync } from "node:fs";
 import Max from "max-api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
@@ -8,7 +9,7 @@ import {
   END_OF_CHUNKS,
   MAX_NODE_TO_V8_BYTES,
 } from "#src/shared/mcp-responses.ts";
-import { ensureSilenceWav } from "../../rpc/silent-wav-generator.ts";
+import { ensureSilenceWav } from "../../rpc/audio-files/silent-wav-generator.ts";
 import {
   callLiveApi,
   handleLiveApiResult,
@@ -96,14 +97,16 @@ interface PendingRequestResult {
  *
  * @param tool - Tool name
  * @param args - Tool arguments
+ * @param overrides - RequestOverrides passed through to callLiveApi
  * @returns Promise and request ID
  */
 function setupPendingRequest(
   tool = "test-tool",
   args = {},
+  overrides?: RequestOverrides,
 ): PendingRequestResult {
   Max.outlet = vi.fn().mockResolvedValue(undefined);
-  const promise = callLiveApi(tool, args);
+  const promise = callLiveApi(tool, args, overrides);
   const requestId = (Max.outlet as ReturnType<typeof vi.fn>).mock
     .calls[0]![1] as string;
 
@@ -594,6 +597,71 @@ describe("Max API Adapter", () => {
         content: [{ type: "text", text: "success" }],
       });
       expect(isChangedNothing(result)).toBe(false);
+    });
+
+    it("should turn the audioFiles sidecar into content items", async () => {
+      const result = await resolveWithResult({
+        content: [{ type: "text", text: "{}" }],
+        audioFiles: ["/no/such/file.wav"],
+      });
+
+      expect(result).toStrictEqual({
+        content: [
+          { type: "text", text: "{}" },
+          {
+            type: "text",
+            text: "WARNING: sample-audio not attached: can't read /no/such/file.wav",
+          },
+        ],
+      });
+    });
+
+    it("should attach an audio file that is there, after the warnings", async () => {
+      const file = ensureSilenceWav();
+      const result = await resolveWithResult({
+        content: [{ type: "text", text: "{}" }],
+        warnings: ["careful"],
+        audioFiles: [file],
+      });
+
+      expect(result).toStrictEqual({
+        content: [
+          { type: "text", text: "{}" },
+          { type: "text", text: "WARNING: careful" },
+          {
+            type: "audio",
+            data: readFileSync(file, "base64"),
+            mimeType: "audio/wav",
+          },
+        ],
+      });
+    });
+
+    it("should skip the audio files of an aborted request", async () => {
+      const request = new AbortController();
+      const { promise, requestId } = setupPendingRequest(
+        "ppal-read-clip",
+        {},
+        { signal: request.signal },
+      );
+      const file = ensureSilenceWav();
+
+      request.abort();
+
+      handleLiveApiResult(
+        requestId,
+        JSON.stringify({ content: [], audioFiles: [file] }),
+        END_OF_CHUNKS,
+      );
+
+      const { content } = await promise;
+
+      expect(content).toStrictEqual([
+        {
+          type: "text",
+          text: `WARNING: sample-audio not attached: ran out of time reading ${file}`,
+        },
+      ]);
     });
 
     it("should filter out empty warnings", async () => {

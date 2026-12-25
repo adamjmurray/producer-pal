@@ -112,6 +112,10 @@ audio-to-MIDI route is Live's own
 (drums, melody or harmony), which needs the
 [remote script](/guide/remote-script).
 
+If your AI app and model accept audio, Producer Pal can
+[send a clip's source file](/features/tools#sample-audio) for the AI to listen
+to. That is off by default.
+
 ::: tip Workaround: drive it from a coding agent
 
 A coding agent runs outside Live, with a real runtime and a filesystem, so the

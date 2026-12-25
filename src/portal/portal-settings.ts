@@ -7,6 +7,7 @@ import {
   FORMAT_HEADER,
   LIVE_API_HEADER,
   PORTAL_VERSION_HEADER,
+  SAMPLE_AUDIO_HEADER,
   SMALL_MODEL_MODE_CAPABILITY,
   SMALL_MODEL_MODE_HEADER,
   VERSION,
@@ -28,6 +29,7 @@ export interface BridgeOptions {
   notation?: Notation;
   jsonOutput?: boolean;
   liveApiEnabled?: boolean;
+  sampleAudioEnabled?: boolean;
   /** Tools to withhold from THIS client. */
   disabledTools?: string[];
   /** The MCP client's name, known once it has initialized. */
@@ -66,6 +68,10 @@ export function buildRequestHeaders(
 
   if (options.liveApiEnabled != null) {
     headers[LIVE_API_HEADER] = String(options.liveApiEnabled);
+  }
+
+  if (options.sampleAudioEnabled != null) {
+    headers[SAMPLE_AUDIO_HEADER] = String(options.sampleAudioEnabled);
   }
 
   if (options.disabledTools?.length) {

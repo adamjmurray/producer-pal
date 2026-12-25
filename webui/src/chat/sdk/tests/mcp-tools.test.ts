@@ -39,7 +39,9 @@ describe("createMcpTools", () => {
     },
   ];
 
-  const mockCallTool = vi.fn().mockResolvedValue({ content: "result" });
+  const mockCallTool = vi.fn().mockResolvedValue({
+    content: [{ type: "text", text: "result" }],
+  });
 
   /**
    * Fail the catalog read on a connected client and assert the failure surfaces.
@@ -156,7 +158,7 @@ describe("createMcpTools", () => {
       undefined,
       { timeout: CLIENT_TOOL_TIMEOUT_MS },
     );
-    expect(result).toBe("result");
+    expect(result).toStrictEqual([{ type: "text", text: "result" }]);
   });
 
   it("throws on MCP error responses with extracted text", async () => {
@@ -179,6 +181,34 @@ describe("createMcpTools", () => {
         },
       ),
     ).rejects.toThrow("Invalid bar|beat format");
+  });
+
+  it("swaps an audio block for a note, so no base64 reaches the context", async () => {
+    mockCallTool.mockResolvedValueOnce({
+      content: [
+        { type: "text", text: "{id:1}" },
+        { type: "audio", data: "UklGRg==", mimeType: "audio/wav" },
+      ],
+    });
+
+    const { tools } = await createMcpTools("http://localhost:3000/mcp");
+    const output: unknown = await tools["ppal-read"]!.execute!(
+      {},
+      {
+        toolCallId: "tc1",
+        messages: [],
+        abortSignal: new AbortController().signal,
+        context: undefined,
+      },
+    );
+
+    expect(output).toStrictEqual([
+      { type: "text", text: "{id:1}" },
+      {
+        type: "text",
+        text: "[audio/wav not passed on: this chat can't play audio to the model]",
+      },
+    ]);
   });
 
   it("closes the connection when the catalog read fails", async () => {

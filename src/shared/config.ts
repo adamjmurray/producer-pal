@@ -354,6 +354,31 @@ export function resolveLiveApiEnabled(
   return resolveBooleanHeader(headerValue, fallback);
 }
 
+// --- Per-request sample audio opt-in (MCP transport) ---
+
+/**
+ * HTTP header that turns `sample-audio` on ppal-read-clip on or off for ONE
+ * caller, since only some MCP clients pass audio on to the model.
+ *
+ * Absent => the device's `config.sampleAudioEnabled`. MCP only: REST answers
+ * with text, and its callers can open the file themselves.
+ */
+export const SAMPLE_AUDIO_HEADER = "x-producer-pal-sample-audio";
+
+/**
+ * Resolve whether ppal-read-clip offers `sample-audio` to one request.
+ *
+ * @param headerValue - The request's header value, or undefined when absent
+ * @param fallback - The device's `config.sampleAudioEnabled`
+ * @returns Whether to offer it for this request
+ */
+export function resolveSampleAudioEnabled(
+  headerValue: string | undefined,
+  fallback: boolean,
+): boolean {
+  return resolveBooleanHeader(headerValue, fallback);
+}
+
 // --- Per-request output format (MCP transport) ---
 
 /**
@@ -459,6 +484,9 @@ export interface ProducerPalConfig {
   jsonOutput: boolean; // true = JSON, false = compact (default)
   liveApiEnabled: boolean;
   liveApiForcedOn: boolean;
+  // Lets ppal-read-clip attach a clip's source file. Saved in settings.json, not
+  // in the device, so it is never sent to Max.
+  sampleAudioEnabled: boolean;
   // Undocumented test switch (evals and e2e, same-machine requests only): false
   // makes the remote script look uninstalled. POST /config only; not a device
   // setting, so it is never sent to Max. A debug build lists it from the start,

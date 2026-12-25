@@ -12,7 +12,10 @@ import {
   startStatelessMcpServer,
   type StatelessMcpServer,
 } from "#src/mcp-server/helpers/http/stateless-mcp.ts";
-import { BUILT_IN_CLIENT_HEADER } from "#src/shared/config.ts";
+import {
+  BUILT_IN_CLIENT_HEADER,
+  SAMPLE_AUDIO_HEADER,
+} from "#src/shared/config.ts";
 import { type EvalProvider } from "../types.ts";
 import {
   startToolOverrideProxy,
@@ -30,12 +33,15 @@ const REAL = [{ type: "text" as const, text: "real" }];
 let received: unknown[] = [];
 /** The built-in client header on the last call the real server received. */
 let builtInHeader: unknown;
+/** The sample-audio header on that call. */
+let sampleAudioHeader: unknown;
 let upstream: StatelessMcpServer;
 let proxy: StatelessMcpServer | undefined;
 
 beforeEach(async () => {
   received = [];
   builtInHeader = undefined;
+  sampleAudioHeader = undefined;
   upstream = await startStatelessMcpServer(() => {
     const mcp = new McpServer(
       { name: "real", version: "9.9.9" },
@@ -51,6 +57,7 @@ beforeEach(async () => {
     mcp.server.setRequestHandler(CallToolRequestSchema, (request, extra) => {
       received.push(request.params.arguments);
       builtInHeader = extra.requestInfo?.headers[BUILT_IN_CLIENT_HEADER];
+      sampleAudioHeader = extra.requestInfo?.headers[SAMPLE_AUDIO_HEADER];
 
       return request.params.name === "b-tool"
         ? { content: [{ type: "text", text: "Error: no" }], isError: true }
@@ -185,6 +192,7 @@ describe("startToolOverrideProxy", () => {
 
     expect(received).toHaveLength(1);
     expect(builtInHeader).toBe(header);
+    expect(sampleAudioHeader).toBe("false");
   });
 
   it("stops serving on close", async () => {

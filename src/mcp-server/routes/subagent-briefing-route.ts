@@ -43,6 +43,7 @@ export interface SubagentBriefingConfig {
   notation: Notation;
   smallModelMode: boolean;
   liveApiEnabled: boolean;
+  sampleAudioEnabled: boolean;
   /** This Live Set's context blob, held by the Max device (config, not fs). */
   projectContext: string;
 }

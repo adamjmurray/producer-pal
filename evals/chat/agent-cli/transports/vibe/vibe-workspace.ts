@@ -11,6 +11,7 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { evalMcpHeadersToml } from "#evals/chat/eval-mcp-headers.ts";
 import {
   type AgentCliPrepareInput,
   type AgentCliTransport,
@@ -82,6 +83,7 @@ export function vibeConfig(mcpUrl?: string): string {
       `name = ${JSON.stringify(VIBE_MCP_SERVER)}`,
       'transport = "streamable-http"',
       `url = ${JSON.stringify(mcpUrl)}`,
+      `headers = ${evalMcpHeadersToml()}`,
     );
   }
 

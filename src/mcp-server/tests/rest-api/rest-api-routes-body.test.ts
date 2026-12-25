@@ -43,6 +43,23 @@ describe("REST API Routes – request bodies", () => {
     );
   });
 
+  it("refuses sample-audio, which REST never offers, but not envelopes", async () => {
+    const refused = await postBody(
+      "ppal-read-clip",
+      '{"path":"t0/s0","include":["sample-audio"]}',
+    );
+
+    expect(refused.response.status).toBe(400);
+    expect(JSON.parse(refused.text).error).toBe("Validation failed");
+
+    const ran = await postBody(
+      "ppal-read-clip",
+      '{"path":"t0/s0","include":["envelopes"]}',
+    );
+
+    expect(ran.response.status).toBe(200);
+  });
+
   it("refuses a blank a level down, inside a nested query", async () => {
     // This one throws out of safeParse rather than out of unsetEmptyParams:
     // optionalParams runs the same refusal as a preprocess, and safeParse does

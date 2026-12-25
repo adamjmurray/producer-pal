@@ -12,7 +12,11 @@
  * as their own list rather than concatenated onto the end of it.
  */
 
-import { getWarningTexts, WARNING_PREFIX } from "#src/shared/mcp-responses.ts";
+import {
+  getWarningTexts,
+  replaceAudioBlocks,
+  WARNING_PREFIX,
+} from "#src/shared/mcp-responses.ts";
 
 /**
  * Extract the payload (first text block) from an MCP tool result.
@@ -100,5 +104,11 @@ function contentBlocks(value: unknown): Array<{ text?: unknown }> {
     ? value
     : (value as { content?: unknown } | null | undefined)?.content;
 
-  return Array.isArray(blocks) ? (blocks as Array<{ text?: unknown }>) : [];
+  // An audio block is recorded as a marker, never as its base64.
+  return Array.isArray(blocks)
+    ? replaceAudioBlocks(
+        blocks as Array<{ type?: unknown; text?: unknown }>,
+        (mimeType) => `[${mimeType} block]`,
+      )
+    : [];
 }

@@ -26,6 +26,8 @@ describe("ToolToggles on another device", () => {
         liveApiEnabled={true}
         setLiveApiEnabled={setLiveApiEnabled}
         liveApiForcedOn={false}
+        sampleAudioEnabled={true}
+        setSampleAudioEnabled={vi.fn()}
         notation="barbeat"
         setNotation={vi.fn()}
       />,
@@ -42,10 +44,22 @@ describe("ToolToggles on another device", () => {
 
     expect(checkbox.checked).toBe(true);
     expect(checkbox.disabled).toBe(true);
-    expect(screen.getByText("Change on Live's computer")).toBeDefined();
+    expect(checkbox.title).toBe("Change on Live's computer");
 
     fireEvent.click(checkbox);
     expect(setLiveApiEnabled).not.toHaveBeenCalled();
+  });
+
+  it("shows sample audio read-only, and says why", () => {
+    const checkbox = screen.getByLabelText(
+      /Send sample audio/,
+    ) as HTMLInputElement;
+
+    expect(checkbox.checked).toBe(true);
+    expect(checkbox.disabled).toBe(true);
+    expect(document.getElementById("sample-audio-reason")?.textContent).toBe(
+      "Change on Live's computer",
+    );
   });
 
   it.each(["Enable default toolset", "Disable all"])(

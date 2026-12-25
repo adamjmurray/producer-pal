@@ -254,6 +254,36 @@ describe("useRemoteConfig", () => {
     });
   });
 
+  it("reads and posts sampleAudioEnabled", async () => {
+    const { result } = await setupRemoteConfigHook({
+      smallModelMode: false,
+      liveApiEnabled: false,
+    });
+    const mockFetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(mockConfigResponse({ sampleAudioEnabled: false }));
+
+    await act(async () => {
+      await result.current.postSampleAudioEnabled(true);
+    });
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining("/config"),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ sampleAudioEnabled: true }),
+      }),
+    );
+    expect(result.current.serverSampleAudioEnabled).toBe(true);
+
+    await act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitForHookState(() => {
+      expect(result.current.serverSampleAudioEnabled).toBe(false);
+    });
+  });
+
   it("postLiveApiEnabled resolves even when fetch rejects", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Network error"));
 

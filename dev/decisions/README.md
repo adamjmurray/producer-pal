@@ -65,3 +65,4 @@ What would reopen it (optional).
 | [0061](0061-one-generic-plugin-wrapper.md)                   | One generic wrapper hosts every plug-in                             |
 | [0062](0062-jev-judges-evals-only.md)                        | Jev judges evals only, asked with scores                            |
 | [0063](0063-no-wait-for-a-plugin-label-after-a-raw-write.md) | No wait for a plug-in label after a raw write                       |
+| [0064](0064-remote-clients-may-turn-on-opt-in-features.md)   | A remote client may turn on the Direct Live API and sample audio    |

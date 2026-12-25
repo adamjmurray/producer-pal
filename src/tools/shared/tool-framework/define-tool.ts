@@ -52,6 +52,8 @@ export interface ToolOptions {
 export interface McpOptions {
   smallModelMode?: boolean;
   notation?: Notation;
+  /** Whether ppal-read-clip offers `sample-audio` (off when omitted). */
+  sampleAudioEnabled?: boolean;
 }
 
 type CallLiveApiFunction = (
@@ -99,7 +101,7 @@ export function defineTool(
     callLiveApi: CallLiveApiFunction,
     mcpOptions: McpOptions = {},
   ): void => {
-    const { smallModelMode = false, notation } = mcpOptions;
+    const { smallModelMode = false, notation, sampleAudioEnabled } = mcpOptions;
     const {
       inputSchema,
       description,
@@ -120,7 +122,11 @@ export function defineTool(
       published: publishedSchema,
       hidden: hiddenParams,
       excludeEnumValues,
-    } = resolveToolSchema(inputSchema, { notation, smallModelMode });
+    } = resolveToolSchema(inputSchema, {
+      notation,
+      smallModelMode,
+      sampleAudioEnabled,
+    });
 
     const finalDescription = resolveModalDescription(description, {
       notation,

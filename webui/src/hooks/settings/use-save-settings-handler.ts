@@ -48,6 +48,7 @@ export function useSaveSettingsHandler(
     // changes that arrived mid-modal, or post the default `false` if the
     // server fetch hadn't resolved by the time the user opened settings.
     const liveApiChanged = settings.liveApiEnabledDirty;
+    const sampleAudioChanged = settings.sampleAudioEnabledDirty;
     const notationChanged = settings.notationDirty;
     // If saving flips voice ↔ chat mode, the URL hash (which points to the
     // previous mode's conversation) becomes a "foreign" record. Without
@@ -94,7 +95,7 @@ export function useSaveSettingsHandler(
 
         // The device refuses its settings from another device. Small model
         // mode and notation are this browser's own there (saved above), and
-        // the Live API toggle is read-only.
+        // the Live API and sample audio toggles are read-only.
         if (isPageOnAnotherDevice()) {
           return;
         }
@@ -104,6 +105,13 @@ export function useSaveSettingsHandler(
         if (liveApiChanged) {
           void remoteConfig
             .postLiveApiEnabled(settings.liveApiEnabled)
+            .then(checkMcpConnection);
+        }
+
+        // Changes ppal-read-clip's schema, so the tools are listed again too.
+        if (sampleAudioChanged) {
+          void remoteConfig
+            .postSampleAudioEnabled(settings.sampleAudioEnabled)
             .then(checkMcpConnection);
         }
 

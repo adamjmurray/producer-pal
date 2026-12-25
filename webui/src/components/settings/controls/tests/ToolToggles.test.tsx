@@ -35,6 +35,8 @@ describe("ToolToggles", () => {
     setEnabledTools: vi.fn(),
     liveApiEnabled: false,
     setLiveApiEnabled: vi.fn(),
+    sampleAudioEnabled: false,
+    setSampleAudioEnabled: vi.fn(),
     liveApiForcedOn: false,
     notation: "barbeat" as const,
     setNotation: vi.fn(),
@@ -199,8 +201,8 @@ describe("ToolToggles", () => {
 
       // connect description + read-live-set description + injected Live API
       // fallback description + injected Subagent description + header tooltip +
-      // notation selector tooltip = 6
-      expect(infoButtons).toHaveLength(6);
+      // notation selector tooltip + sample audio tooltip = 7
+      expect(infoButtons).toHaveLength(7);
     });
 
     it("does not render info icon for tools without descriptions", () => {
@@ -214,9 +216,24 @@ describe("ToolToggles", () => {
       });
 
       // header tooltip + injected Live API fallback description + injected
-      // Subagent description + notation selector tooltip = 4
-      expect(infoButtons).toHaveLength(4);
+      // Subagent description + notation selector tooltip + sample audio
+      // tooltip = 5
+      expect(infoButtons).toHaveLength(5);
     });
+  });
+
+  it("toggles sample audio", () => {
+    const setSampleAudioEnabled = vi.fn();
+
+    render(
+      <ToolToggles
+        {...defaultProps}
+        setSampleAudioEnabled={setSampleAudioEnabled}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText(/Send sample audio/));
+
+    expect(setSampleAudioEnabled).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   describe("checkbox interactions", () => {

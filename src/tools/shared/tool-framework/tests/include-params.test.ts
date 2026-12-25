@@ -32,6 +32,7 @@ const ALL_FLAGS_FALSE = {
   includeTiming: false,
   includeWarp: false,
   includeEnvelopes: false,
+  includeSampleAudio: false,
   includeMixer: false,
   includeLocators: false,
 };
@@ -144,6 +145,7 @@ describe("parseIncludeArray", () => {
     // Envelopes cost a remote-script round trip per parameter, so they are
     // published but never turned on by the wildcard.
     expect(result.includeEnvelopes).toBe(false);
+    expect(result.includeSampleAudio).toBe(false);
   });
 });
 
@@ -321,6 +323,7 @@ describe("option ↔ flag round-trip (every option)", () => {
     ["includeTiming", "timing"],
     ["includeWarp", "warp"],
     ["includeEnvelopes", "envelopes"],
+    ["includeSampleAudio", "sample-audio"],
     ["includeMixer", "mixer"],
     ["includeLocators", "locators"],
   ];

@@ -1,0 +1,125 @@
+// Copyright (C) Producer Pal contributors
+// SPDX-License-Identifier: MIT
+
+import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
+import { REQUEST_TIMEOUT_MS } from "#src/live-api-adapter/protocols/request-channel.ts";
+import {
+  SAMPLE_AUDIO_ROUTE,
+  type SampleAudioCheckResult,
+} from "#src/shared/max/contracts/sample-audio-contract.ts";
+import { REQUEST_OUT_OF_TIME } from "#src/tools/shared/validation/lists/named-targets.ts";
+import { type ReadClipResult } from "../read-clip.ts";
+
+/**
+ * Say on each clip's entry whether its source file is attached, or why not.
+ * Node decides, since only it can see the files.
+ * @param entries - The clips the call read, in result order
+ * @param deadline - The request deadline from ToolContext, if any
+ * @returns The files to attach, one per entry marked just "attached"
+ */
+export async function attachClipAudio(
+  entries: ReadClipResult[],
+  deadline?: number | null,
+): Promise<string[]> {
+  const clipsByFile = groupByFile(entries);
+
+  if (clipsByFile.size === 0) {
+    return [];
+  }
+
+  const waitMs = Math.min(
+    REQUEST_TIMEOUT_MS,
+    deadline == null ? REQUEST_TIMEOUT_MS : deadline - Date.now(),
+  );
+
+  if (waitMs <= 0) {
+    for (const entry of [...clipsByFile.values()].flat()) {
+      entry.sampleAudio = notAttached(REQUEST_OUT_OF_TIME);
+    }
+
+    return [];
+  }
+
+  const response = await requestNode<SampleAudioCheckResult>(
+    SAMPLE_AUDIO_ROUTE,
+    { files: [...clipsByFile.keys()] },
+    waitMs,
+  );
+  const problems = response.result?.problems;
+  const attached: string[] = [];
+
+  for (const [i, [file, clips]] of [...clipsByFile].entries()) {
+    const problem =
+      problems == null ? `${response.error}` : (problems[i] ?? null);
+
+    if (problem == null) {
+      attached.push(file);
+    }
+
+    for (const entry of clips) {
+      entry.sampleAudio =
+        problem == null
+          ? attachedNote(entry, clips[0] as ReadClipResult)
+          : notAttached(problem);
+    }
+  }
+
+  return attached;
+}
+
+/**
+ * Group the clips by source file, so one they share is checked, counted and
+ * sent once. A clip with no file gets its note here.
+ * @param entries - The clips the call read, in result order
+ * @returns The clips using each file, in result order
+ */
+function groupByFile(entries: ReadClipResult[]): Map<string, ReadClipResult[]> {
+  const clipsByFile = new Map<string, ReadClipResult[]>();
+
+  for (const entry of entries) {
+    const file = sourceFile(entry);
+
+    if (file != null) {
+      clipsByFile.set(file, [...(clipsByFile.get(file) ?? []), entry]);
+    } else if (entry.type === "audio") {
+      entry.sampleAudio = notAttached("the clip has no file");
+    } else {
+      entry.sampleAudio = notAttached("not an audio clip");
+    }
+  }
+
+  return clipsByFile;
+}
+
+/**
+ * @param entry - One clip the call read
+ * @returns The path of its audio file, or null when it has none
+ */
+function sourceFile(entry: ReadClipResult): string | null {
+  if (entry.type !== "audio" || entry.id == null) {
+    return null;
+  }
+
+  const file = LiveAPI.from(entry.id).getProperty("file_path") as string | null;
+
+  return file === "" ? null : file;
+}
+
+/**
+ * @param entry - A clip whose file is sent
+ * @param first - The first clip using that file
+ * @returns The note for the clip's entry
+ */
+function attachedNote(entry: ReadClipResult, first: ReadClipResult): string {
+  return entry === first
+    ? "attached"
+    : `attached: same file as clip ${first.id}`;
+}
+
+/**
+ * @param reason - Why the file isn't attached
+ * @returns The note for the clip's entry
+ */
+function notAttached(reason: string): string {
+  return `not attached: ${reason}`;
+}

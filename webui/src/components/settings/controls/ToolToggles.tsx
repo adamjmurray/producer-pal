@@ -19,6 +19,7 @@ import {
   isAlwaysEnabled,
 } from "./helpers/tool-groups";
 import { NotationSelector } from "./NotationSelector";
+import { SampleAudioToggle } from "./helpers/SampleAudioToggle";
 import { Tooltip } from "./Tooltip";
 
 // Rendered width of an unstyled checkbox. The Edit Context icon matches it so
@@ -41,6 +42,9 @@ interface ToolTogglesProps {
   // makes the device-side toggle a no-op. We disable the checkbox here so
   // the UI doesn't silently snap back after a click.
   liveApiForcedOn: boolean;
+  // Whether ppal-read-clip may attach audio files. Mirrors the server too.
+  sampleAudioEnabled: boolean;
+  setSampleAudioEnabled: (enabled: boolean) => void;
   // Global notation setting, rendered as a dropdown at the bottom of the Clip
   // group cell. Mirrors server config.notation, same as the liveApiEnabled
   // toggle above.
@@ -69,6 +73,8 @@ export function ToolToggles({
   liveApiEnabled,
   setLiveApiEnabled,
   liveApiForcedOn,
+  sampleAudioEnabled,
+  setSampleAudioEnabled,
   notation,
   setNotation,
   onEditContext,
@@ -182,6 +188,11 @@ export function ToolToggles({
           />
         ))}
       </div>
+
+      <SampleAudioToggle
+        sampleAudioEnabled={sampleAudioEnabled}
+        setSampleAudioEnabled={setSampleAudioEnabled}
+      />
     </div>
   );
 }

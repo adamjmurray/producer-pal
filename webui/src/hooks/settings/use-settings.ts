@@ -32,6 +32,7 @@ import {
   type ProviderSettingsApplier,
   type ProviderStateSetters,
 } from "./helpers/provider-settings";
+import { useServerFlag } from "./helpers/use-server-flag";
 import { useNotationSetting } from "./helpers/use-notation-setting";
 import { useProviderSlices } from "./use-provider-connections";
 import { useVoiceModeSettings } from "./use-voice-mode-settings";
@@ -139,14 +140,11 @@ export function useSettings(): UseSettingsReturn {
   // saveSettings gates on this — saving the placeholder blanks would wipe
   // every stored encrypted key.
   const [settingsLoaded, setSettingsLoaded] = useState<boolean>(false);
-  // Modal-local mirror of server config.liveApiEnabled. Synced from
-  // useRemoteConfig in App.tsx; not persisted to localStorage because the
-  // device Setup-tab toggle can change the value out from under us.
-  // The dirty flag is set only by user-driven toggles (setLiveApiEnabled);
-  // sync-from-server uses seedLiveApiEnabled and leaves it false.
-  const [liveApiEnabled, setLiveApiEnabledState] = useState<boolean>(false);
-  const [liveApiEnabledDirty, setLiveApiEnabledDirty] =
-    useState<boolean>(false);
+  // Settings the server owns; useRemoteConfig in App.tsx seeds them.
+  const liveApi = useServerFlag();
+  const sampleAudio = useServerFlag();
+  const { clearDirty: clearLiveApiDirty } = liveApi;
+  const { clearDirty: clearSampleAudioDirty } = sampleAudio;
   const {
     commit: commitNotation,
     revert: revertNotation,
@@ -162,16 +160,6 @@ export function useSettings(): UseSettingsReturn {
   // the live voice session reads the `saved*` snapshots so mid-edit changes
   // don't leak into the active RealtimeAgent.
   const voiceModeSettings = useVoiceModeSettings();
-
-  const setLiveApiEnabled = useCallback((enabled: boolean) => {
-    setLiveApiEnabledState(enabled);
-    setLiveApiEnabledDirty(true);
-  }, []);
-
-  const seedLiveApiEnabled = useCallback((enabled: boolean) => {
-    setLiveApiEnabledState(enabled);
-    setLiveApiEnabledDirty(false);
-  }, []);
 
   const {
     providerSettings,
@@ -260,7 +248,8 @@ export function useSettings(): UseSettingsReturn {
       setChatSetUp(true);
     }
 
-    setLiveApiEnabledDirty(false);
+    clearLiveApiDirty();
+    clearSampleAudioDirty();
 
     return true;
   }, [
@@ -273,6 +262,8 @@ export function useSettings(): UseSettingsReturn {
     commitNotation,
     voiceModeSettings,
     providerSettings,
+    clearLiveApiDirty,
+    clearSampleAudioDirty,
   ]);
 
   const cancelSettings = useCallback(() => {
@@ -295,10 +286,17 @@ export function useSettings(): UseSettingsReturn {
     );
     // Clear dirty so the next sync from server re-seeds local state
     // (the user-toggle-then-cancel case otherwise leaves a stale value).
-    setLiveApiEnabledDirty(false);
+    clearLiveApiDirty();
+    clearSampleAudioDirty();
     revertNotation();
     setSaveError(null);
-  }, [applyLoadedSettings, voiceModeSettings, revertNotation]);
+  }, [
+    applyLoadedSettings,
+    voiceModeSettings,
+    revertNotation,
+    clearLiveApiDirty,
+    clearSampleAudioDirty,
+  ]);
 
   // Drop a just-deleted preset from the Subagent-preset pointer, in both places
   // it lives. The saved copy is written through immediately rather than left to
@@ -384,10 +382,14 @@ export function useSettings(): UseSettingsReturn {
     maxToolSteps,
     setMaxToolSteps,
     saveError,
-    liveApiEnabled,
-    liveApiEnabledDirty,
-    setLiveApiEnabled,
-    seedLiveApiEnabled,
+    liveApiEnabled: liveApi.enabled,
+    liveApiEnabledDirty: liveApi.dirty,
+    setLiveApiEnabled: liveApi.set,
+    seedLiveApiEnabled: liveApi.seed,
+    sampleAudioEnabled: sampleAudio.enabled,
+    sampleAudioEnabledDirty: sampleAudio.dirty,
+    setSampleAudioEnabled: sampleAudio.set,
+    seedSampleAudioEnabled: sampleAudio.seed,
     ...notationState,
     realtimeVoice: voiceModeSettings.realtimeVoice,
     setRealtimeVoice: voiceModeSettings.setRealtimeVoice,

@@ -100,6 +100,11 @@ export function App() {
     settings.seedLiveApiEnabled,
   );
   useSyncServerSetting(
+    remoteConfig.serverSampleAudioEnabled,
+    settings.sampleAudioEnabledDirty,
+    settings.seedSampleAudioEnabled,
+  );
+  useSyncServerSetting(
     deviceNotationToSeed(remoteConfig.serverNotation),
     settings.notationDirty,
     settings.seedNotation,

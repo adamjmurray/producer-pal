@@ -9,6 +9,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import {
   BUILT_IN_CLIENT_HEADER,
   DISABLED_TOOLS_HEADER,
+  SAMPLE_AUDIO_HEADER,
   SMALL_MODEL_MODE_HEADER,
 } from "#src/shared/config";
 import { NOTATION_HEADER, type Notation } from "#src/shared/notation";
@@ -37,7 +38,7 @@ export interface McpToolDefinition {
  * `enabledTools` likewise rides along as a header, listing only what this caller
  * turned OFF: the server then neither registers those tools nor sends the skills
  * fragments that teach them. A connection given none of these three still sends
- * BUILT_IN_CLIENT_HEADER.
+ * BUILT_IN_CLIENT_HEADER and SAMPLE_AUDIO_HEADER.
  *
  * `notation` is the third such header, and the one with teeth beyond context: it
  * selects the notation this caller's skills teach AND the notation the server
@@ -62,6 +63,8 @@ export async function createConnectedMcpClient(
     // Asks for the longer built-in timeout; every caller passes
     // CLIENT_TOOL_TIMEOUT_MS on its tool calls to match.
     [BUILT_IN_CLIENT_HEADER]: "true",
+    // Our own AI can't listen, so don't offer it audio even when the setting is on.
+    [SAMPLE_AUDIO_HEADER]: "false",
   };
 
   const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {

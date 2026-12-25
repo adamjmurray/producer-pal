@@ -6,6 +6,7 @@
  * argv, and the JSONL event schema it streams back.
  */
 
+import { evalMcpHeadersToml } from "#evals/chat/eval-mcp-headers.ts";
 import { type TokenUsage } from "#webui/chat/sdk/types.ts";
 import {
   type AgentStreamState,
@@ -66,6 +67,8 @@ export function codexTurnArgs(input: AgentCliTurnArgsInput): string[] {
     ...buildRestrictedArgs(input),
     "-c",
     `mcp_servers.${MCP_SERVER_NAME}.url=${JSON.stringify(input.mcpUrl)}`,
+    "-c",
+    `mcp_servers.${MCP_SERVER_NAME}.http_headers=${evalMcpHeadersToml()}`,
     "-c",
     `mcp_servers.${MCP_SERVER_NAME}.required=true`,
     "-c",

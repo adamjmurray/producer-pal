@@ -98,6 +98,14 @@ setting you toggled on the device.
 
 :::
 
+::: details Advanced: letting the AI hear your samples
+
+If your app passes MCP audio to a model that can listen, add `--sample-audio`.
+The AI can then ask for an audio clip's source file. See
+[Sample audio](/features/tools#sample-audio) for the limits.
+
+:::
+
 ### Option B: Local MCP via HTTP
 
 Requires the device running in Live first (install it yourself, see above), no

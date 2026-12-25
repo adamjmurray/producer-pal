@@ -46,6 +46,7 @@ import { nodeError } from "../node-for-max-logger.ts";
 interface RestApiConfig {
   tools: string[];
   liveApiEnabled: boolean;
+  sampleAudioEnabled: boolean;
   notation: Notation;
   smallModelMode: boolean;
 }
@@ -167,7 +168,13 @@ export function registerRestApiRoutes(
       // is on: `ppal-read-clip` with `include: ["warp"]`, `ppal-context` with
       // `action: "delete"`, and so on. Every filtered value is one the tool
       // still handles; only the advertising shrinks.
-      const { inputSchema } = toolDef.toolOptions;
+      //
+      // The one value refused here is one REST never offers: an audio block
+      // has no place in a text answer. Resolving with no modes takes it out.
+      const { validating: inputSchema } = resolveToolSchema(
+        toolDef.toolOptions.inputSchema,
+        {},
+      );
       const body = requestBodyObject(req);
 
       if (body == null) {

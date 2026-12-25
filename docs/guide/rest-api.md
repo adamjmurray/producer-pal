@@ -208,6 +208,7 @@ without a `POST /config` changing everyone else's:
 | `x-producer-pal-small-model-mode` | `true` / `false`                | [small model mode](/features#small-model-mode)            | REST, MCP |
 | `x-producer-pal-notation`         | `barbeat`, `midi-json`, `stark` | [the notation](/features/midi-notation)                   | REST, MCP |
 | `x-producer-pal-live-api`         | `true` / `false`                | [the Direct Live API tool](/features/tools#ppal-live-api) | REST, MCP |
+| `x-producer-pal-sample-audio`     | `true` / `false`                | [sample audio](/features/tools#sample-audio)              | MCP only  |
 | `x-producer-pal-format`           | `compact`, `json`               | the response format                                       | MCP only  |
 
 Absent or unrecognized values fall back to the device's global setting, so

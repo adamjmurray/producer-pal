@@ -6,6 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import {
   BUILT_IN_CLIENT_HEADER,
   DISABLED_TOOLS_HEADER,
+  SAMPLE_AUDIO_HEADER,
   SMALL_MODEL_MODE_HEADER,
 } from "#src/shared/config";
 import { NOTATION_HEADER } from "#src/shared/notation";
@@ -32,12 +33,13 @@ const mockTransport = vi.mocked(StreamableHTTPClientTransport);
 
 /**
  * Assert what the connection sends on every request.
- * @param headers - The expected headers, besides the built-in client one
+ * @param headers - The expected headers, besides the two every connection sends
  */
 function expectHeaders(headers: Record<string, string>): void {
   expect(mockTransport.mock.calls[0]?.[1]?.requestInit?.headers).toStrictEqual({
     ...headers,
     [BUILT_IN_CLIENT_HEADER]: "true",
+    [SAMPLE_AUDIO_HEADER]: "false",
   });
 }
 
@@ -90,7 +92,7 @@ describe("createConnectedMcpClient", () => {
     expect(mockConnect).toHaveBeenCalledOnce();
   });
 
-  it("always marks itself a built-in client, and sends no profile header when smallModelMode is omitted", async () => {
+  it("always marks itself a built-in client that takes no audio, and sends no profile header when smallModelMode is omitted", async () => {
     await createConnectedMcpClient("http://localhost:3000/mcp");
 
     // Voice paths omit the flag and must fall back to the global config value.

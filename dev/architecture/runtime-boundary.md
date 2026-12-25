@@ -177,9 +177,18 @@ from no payload, which a bare `join("")` would report as the same vague
 `JSON.parse` failure. The flattening to text items is for every transport, since
 MCP results have no warnings field and the model reads only `content`.
 
+## Audio files ride the same way, as paths
+
+V8 can't open a clip's source file, so `ppal-read-clip`'s `sample-audio` takes
+two steps. V8 asks the `sampleAudio.check` Node route which files can be sent,
+and writes the answer on each clip's entry. It then lists the files in
+`audioFiles?: string[]` on the response object. Node's `callLiveApi` takes that
+field off and appends one `audio` content block per file, in entry order
+(`src/mcp-server/rpc/audio-files/attach-sample-audio.ts`).
+
 ## Per-request assembly
 
-Three settings vary per caller rather than per device. Each rides an HTTP
+These settings vary per caller rather than per device. Each rides an HTTP
 header, and each falls back to the global config when absent, so clients that
 send nothing are unaffected:
 
@@ -190,6 +199,8 @@ send nothing are unaffected:
   registration _and_ drops the skills fragments that teach them
   (`src/skills/fragment-tool-gates.ts`), so a caller never pays for guidance
   about a tool it can't call.
+- `SAMPLE_AUDIO_HEADER` (`src/shared/config.ts`) — offers `ppal-read-clip`'s
+  `sample-audio`. `POST /mcp` only.
 - `NOTATION_HEADER` (`src/shared/notation.ts`, next to the `isNotation` guard it
   validates against — `config.ts` stays import-free because the webui compiles
   it under a tsconfig that rejects `.ts` import paths) — selects the notation

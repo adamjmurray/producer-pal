@@ -10,12 +10,14 @@ import {
   isBooleanHeaderSet,
   LIVE_API_HEADER,
   PORTAL_VERSION_HEADER,
+  SAMPLE_AUDIO_HEADER,
   SMALL_MODEL_MODE_HEADER,
   resolveBuiltInClient,
   resolveCompactOutput,
   resolveEnabledTools,
   resolveLiveApiEnabled,
   resolvePortalVersion,
+  resolveSampleAudioEnabled,
   resolveSmallModelMode,
 } from "#src/shared/config.ts";
 import {
@@ -33,6 +35,7 @@ export interface RequestProfileDefaults {
   notation: Notation;
   smallModelMode: boolean;
   liveApiEnabled: boolean;
+  sampleAudioEnabled: boolean;
 }
 
 /** The per-request settings resolved for one request. */
@@ -41,6 +44,8 @@ export interface RequestProfile {
   notation: Notation;
   smallModelMode: boolean;
   liveApiEnabled: boolean;
+  /** Whether ppal-read-clip offers `sample-audio`. REST ignores it. */
+  sampleAudioEnabled: boolean;
   /** undefined ⇒ no header sent; leave the device's own format alone. */
   compactOutput: boolean | undefined;
   /** The portal's version when the request came through one, else undefined. */
@@ -100,6 +105,10 @@ export function resolveRequestProfile(
       defaults.smallModelMode,
     ),
     liveApiEnabled,
+    sampleAudioEnabled: resolveSampleAudioEnabled(
+      req.get(SAMPLE_AUDIO_HEADER),
+      defaults.sampleAudioEnabled,
+    ),
     compactOutput: resolveCompactOutput(req.get(FORMAT_HEADER)),
     portalVersion: resolvePortalVersion(req.get(PORTAL_VERSION_HEADER)),
     codexCall: isCodexCall(req.body),

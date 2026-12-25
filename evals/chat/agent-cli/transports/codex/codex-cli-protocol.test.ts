@@ -57,6 +57,9 @@ describe("codexTurnArgs", () => {
     expectRestrictions(args);
     expect(args).toContain("mcp_servers.producer-pal.required=true");
     expect(args).toContain(
+      'mcp_servers.producer-pal.http_headers={ "x-producer-pal-sample-audio" = "false" }',
+    );
+    expect(args).toContain(
       'mcp_servers.producer-pal.default_tools_approval_mode="approve"',
     );
     // Without both, Codex cuts the Skills out of the connect result.

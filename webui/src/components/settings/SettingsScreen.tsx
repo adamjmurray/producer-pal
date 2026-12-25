@@ -231,6 +231,8 @@ function SettingsTabContent(
           liveApiEnabled={settings.liveApiEnabled}
           setLiveApiEnabled={settings.setLiveApiEnabled}
           liveApiForcedOn={props.liveApiForcedOn}
+          sampleAudioEnabled={settings.sampleAudioEnabled}
+          setSampleAudioEnabled={settings.setSampleAudioEnabled}
           notation={settings.notation}
           setNotation={settings.setNotation}
           onEditContext={props.onEditContext}

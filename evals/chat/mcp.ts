@@ -9,12 +9,17 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { type ToolSet, jsonSchema } from "ai";
+import { EVAL_MCP_HEADERS } from "#evals/chat/eval-mcp-headers.ts";
 import { MCP_URL } from "#evals/shared/mcp-url.ts";
 import {
   BUILT_IN_CLIENT_HEADER,
   CLIENT_TOOL_TIMEOUT_MS,
 } from "#src/shared/config.ts";
 import { parseCompactJSLiteral } from "#src/shared/compact/compact-parser.ts";
+import {
+  audioNotPassedNote,
+  replaceAudioBlocks,
+} from "#src/shared/mcp-responses.ts";
 import { mcpResultText } from "./shared/mcp-result-text.ts";
 
 const MCP_CLIENT_NAME = "producer-pal-chat";
@@ -89,7 +94,9 @@ export async function createMcpTools(url: string = MCP_URL): Promise<McpTools> {
   // Asks for the longer built-in timeout, which BuiltInClient's calls outlast.
   // connectMcp doesn't send it: its callers use the SDK's 60s default.
   const transport = new StreamableHTTPClientTransport(new URL(url), {
-    requestInit: { headers: { [BUILT_IN_CLIENT_HEADER]: "true" } },
+    requestInit: {
+      headers: { ...EVAL_MCP_HEADERS, [BUILT_IN_CLIENT_HEADER]: "true" },
+    },
   });
   const mcpClient = new BuiltInClient({
     name: MCP_CLIENT_NAME,
@@ -122,8 +129,11 @@ export async function createMcpTools(url: string = MCP_URL): Promise<McpTools> {
           erroredToolCallIds.add(toolCallId);
         }
 
-        // Unchanged on purpose: this is what the model sees.
-        return result.content;
+        // Otherwise unchanged on purpose: this is what the model sees.
+        return replaceAudioBlocks(
+          result.content as Array<{ type: string }>,
+          audioNotPassedNote,
+        );
       },
     };
   }

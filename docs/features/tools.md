@@ -403,10 +403,31 @@ for how it reads under [MIDI JSON](/features/midi-notation#midi-json) and
   (needs the [remote script](/guide/remote-script)). A clip read shows
   `envs: true` when it has some. An arrangement clip's automation is the track's
   lane, which can't be read
+- Get an audio clip's source file with `include: ["sample-audio"]`, when
+  [turned on](#sample-audio)
 
 <!--@include: ../_generated/ppal-read-clip-schema.md-->
 
 <!--@include: ../_generated/ppal-read-clip-output.md-->
+
+#### Sample audio {#sample-audio}
+
+**Off by default.** Lets the AI ask for an audio clip's source file, so a model
+that accepts audio can listen to it. Your AI app has to pass MCP audio on to the
+model, and many don't.
+
+- The AI gets the whole file as stored, not what the clip sounds like: no warp,
+  pitch, gain, effects or cropping
+- Up to 10 MB of files per call. Clips that share a file send it once. A clip
+  that doesn't fit, or whose file can't be read, says so in its result
+- WAV, AIFF, MP3, FLAC, OGG, M4A, MP4 and AAC files
+
+Turn it on for one MCP client with `npx producer-pal --sample-audio`, or for all
+of them with **Send sample audio to MCP clients** on the
+[Chat UI's Tools tab](/guide/chat-ui#tools). The Chat UI's own AI can't listen,
+and the [REST API](/guide/rest-api) doesn't offer it: scripts can open the file
+at the clip's `sampleFile` path. It isn't offered in
+[small model mode](/features#small-model-mode) either.
 
 ### Update Clip (`ppal-update-clip`) {#ppal-update-clip}
 

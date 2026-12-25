@@ -85,6 +85,7 @@ export function useHasUnsavedChanges(
     serialize(settings, appearance) !== snapshot ||
     subagentPresetChanged(settings) ||
     settings.liveApiEnabledDirty ||
+    settings.sampleAudioEnabledDirty ||
     settings.notationDirty
   );
 }

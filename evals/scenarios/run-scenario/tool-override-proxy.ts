@@ -20,6 +20,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { getAgentCliTransport } from "#evals/chat/agent-cli/agent-cli-registry.ts";
 import { connectMcp } from "#evals/chat/mcp.ts";
+import { EVAL_MCP_HEADERS } from "#evals/chat/eval-mcp-headers.ts";
 import {
   BUILT_IN_CLIENT_HEADER,
   CLIENT_TOOL_TIMEOUT_MS,
@@ -72,12 +73,14 @@ export async function startToolOverrideProxy(
   smallModelMode: boolean,
   provider: EvalProvider,
 ): Promise<StatelessMcpServer> {
-  const { client } = await connectMcp(
-    upstreamUrl,
-    getAgentCliTransport(provider) == null
-      ? { headers: { [BUILT_IN_CLIENT_HEADER]: "true" } }
-      : {},
-  );
+  const { client } = await connectMcp(upstreamUrl, {
+    headers: {
+      ...EVAL_MCP_HEADERS,
+      ...(getAgentCliTransport(provider) == null && {
+        [BUILT_IN_CLIENT_HEADER]: "true",
+      }),
+    },
+  });
 
   try {
     const { tools } = await client.listTools();

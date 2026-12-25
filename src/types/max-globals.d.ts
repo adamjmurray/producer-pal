@@ -42,6 +42,11 @@ interface ToolContext {
    */
   compactOutput?: boolean;
   /**
+   * Paths of the audio files this request attaches to its result, set by the
+   * tool. Node reads them: V8 has no filesystem.
+   */
+  audioFiles?: string[];
+  /**
    * The arrangement lanes this request has read and written, shared by every
    * arrangement write in it. Made by the outermost update-clip or duplicate
    * call, which removes it when done; a helper given a context without one

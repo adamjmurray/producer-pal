@@ -15,6 +15,7 @@ import {
   DISABLED_TOOLS_HEADER,
   FORMAT_HEADER,
   LIVE_API_HEADER,
+  SAMPLE_AUDIO_HEADER,
   PORTAL_VERSION_HEADER,
   SMALL_MODEL_MODE_HEADER,
   VERSION,
@@ -412,6 +413,7 @@ describe("StdioHttpBridge", () => {
           notation: "stark",
           jsonOutput: true,
           liveApiEnabled: true,
+          sampleAudioEnabled: true,
           disabledTools: ["ppal-create-clip"],
         },
         {
@@ -419,6 +421,7 @@ describe("StdioHttpBridge", () => {
           [NOTATION_HEADER]: "stark",
           [FORMAT_HEADER]: "json",
           [LIVE_API_HEADER]: "true",
+          [SAMPLE_AUDIO_HEADER]: "true",
           [DISABLED_TOOLS_HEADER]: "ppal-create-clip",
         },
       );

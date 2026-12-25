@@ -16,6 +16,7 @@ export interface UseRemoteConfigReturn {
   serverSmallModelMode: boolean;
   serverLiveApiEnabled: boolean;
   serverLiveApiForcedOn: boolean;
+  serverSampleAudioEnabled: boolean;
   /**
    * Null until the first `/config` attempt has produced an answer. Unlike the
    * booleans above, a provisional default here is not harmless: a new
@@ -26,6 +27,7 @@ export interface UseRemoteConfigReturn {
   serverNotation: Notation | null;
   postSmallModelMode: (enabled: boolean) => void;
   postLiveApiEnabled: (enabled: boolean) => Promise<void>;
+  postSampleAudioEnabled: (enabled: boolean) => Promise<void>;
   postNotation: (notation: Notation) => void;
 }
 
@@ -56,6 +58,8 @@ export function useRemoteConfig(mcpStatus: McpStatus): UseRemoteConfigReturn {
   const [serverSmallModelMode, setServerSmallModelMode] = useState(false);
   const [serverLiveApiEnabled, setServerLiveApiEnabled] = useState(false);
   const [serverLiveApiForcedOn, setServerLiveApiForcedOn] = useState(false);
+  const [serverSampleAudioEnabled, setServerSampleAudioEnabled] =
+    useState(false);
   const [serverNotation, setServerNotation] = useState<Notation | null>(null);
   // Two counters coordinate overlapping config ops. configSeqRef hands every
   // GET and POST a token at initiation; latestConfigSeqRef holds the token of
@@ -76,7 +80,10 @@ export function useRemoteConfig(mcpStatus: McpStatus): UseRemoteConfigReturn {
         const config = (await response.json()) as Partial<
           Pick<
             ProducerPalConfig,
-            "smallModelMode" | "liveApiEnabled" | "liveApiForcedOn"
+            | "smallModelMode"
+            | "liveApiEnabled"
+            | "liveApiForcedOn"
+            | "sampleAudioEnabled"
           >
         > & { notation?: unknown };
 
@@ -92,6 +99,7 @@ export function useRemoteConfig(mcpStatus: McpStatus): UseRemoteConfigReturn {
         setServerSmallModelMode(Boolean(config.smallModelMode));
         setServerLiveApiEnabled(Boolean(config.liveApiEnabled));
         setServerLiveApiForcedOn(Boolean(config.liveApiForcedOn));
+        setServerSampleAudioEnabled(Boolean(config.sampleAudioEnabled));
         setServerNotation(
           isNotation(config.notation) ? config.notation : DEFAULT_NOTATION,
         );
@@ -187,6 +195,17 @@ export function useRemoteConfig(mcpStatus: McpStatus): UseRemoteConfigReturn {
     [postField],
   );
 
+  const postSampleAudioEnabled = useCallback(
+    async (enabled: boolean) => {
+      await postField(
+        "sampleAudioEnabled",
+        enabled,
+        setServerSampleAudioEnabled,
+      );
+    },
+    [postField],
+  );
+
   const postNotation = useCallback(
     (notation: Notation) => {
       void postField("notation", notation, setServerNotation);
@@ -198,9 +217,11 @@ export function useRemoteConfig(mcpStatus: McpStatus): UseRemoteConfigReturn {
     serverSmallModelMode,
     serverLiveApiEnabled,
     serverLiveApiForcedOn,
+    serverSampleAudioEnabled,
     serverNotation,
     postSmallModelMode,
     postLiveApiEnabled,
+    postSampleAudioEnabled,
     postNotation,
   };
 }
