@@ -17,7 +17,7 @@ export const LISTENER_BANDS = [
 
 export type ListenerBand = (typeof LISTENER_BANDS)[number];
 
-/** Side vs mid in dB; null when there's no side, "silent" when nothing plays. */
+/** Side vs mid in dB; null when there's no side to speak of, "silent" when nothing plays. */
 export type SideMid = number | null | "silent";
 
 /** The numbers for the measured bars of a range (see listener.js). */
@@ -160,12 +160,26 @@ export function askListener(
     ...(answer.slot != null && { slot: answer.slot }),
     ...(answer.slots != null && { slots: answer.slots }),
     ...(answer.moved && { moved: answer.moved }),
-    ...(answer.lufs != null && { metrics: answer as AudioMetrics }),
+    ...(answer.lufs != null && { metrics: metricsOf(answer as AudioMetrics) }),
     ...(answer.firstHeardAt != null &&
       answer.lastHeardAt != null && {
         heardAt: [answer.firstHeardAt, answer.lastHeardAt],
       }),
   };
+}
+
+// A side this far under the mid is no side: Live's Complex warp mode leaves a
+// mono file's sides a hair apart.
+const MONO_BELOW_DB = -100;
+
+function metricsOf(m: AudioMetrics): AudioMetrics {
+  const { lo, mid, hi } = m.width;
+
+  return { ...m, width: { lo: sideOf(lo), mid: sideOf(mid), hi: sideOf(hi) } };
+}
+
+function sideOf(db: SideMid): SideMid {
+  return typeof db === "number" && db < MONO_BELOW_DB ? null : db;
 }
 
 /**

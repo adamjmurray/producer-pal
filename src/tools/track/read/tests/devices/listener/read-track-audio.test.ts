@@ -235,6 +235,39 @@ describe("readOneTrack include audio", () => {
     expect(audioOf()).toContain("| S/M lo mono mid -10 hi mono |");
   });
 
+  // Live's Complex warp mode leaves a mono file's sides a hair apart.
+  it("calls a band with its side over 100 dB under the mid mono", () => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: listenerOf({ width: { lo: -158.4, mid: -100, hi: -100.1 } }),
+      },
+    ]);
+
+    expect(audioOf()).toContain("| S/M lo mono mid -100 hi mono |");
+  });
+
+  it("shows no width change between two sides far under the mid", () => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: (request) =>
+          reading([Number(request.from), Number(request.to)], {
+            width:
+              request.from === 5
+                ? { lo: -120, mid: -141.5, hi: null }
+                : { lo: -158.4, mid: null, hi: -132 },
+          }),
+      },
+    ]);
+
+    expect(audioOf({ audioRange: "1-4", audioCompare: "5-8" })).toContain(
+      "second value): no change above thresholds",
+    );
+  });
+
   it("calls a band with nothing in it silent, not mono", () => {
     setupListenerTracks([
       {
