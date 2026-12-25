@@ -97,8 +97,12 @@ Part of [Skip entries, tool by tool](README.md).
 - **read-track's `audio` flags a crest under 6 dB as `low_crest`.** It says what
   was measured, not why: a steady part reads low without any compression.
 - **read-track's `audio` reads a side over 100 dB under the mid as `mono`**, the
-  same as no side at all, in a reading and in the `audioCompare` differences
-  (which leave out a band that is `mono` or `silent` in either range).
+  same as no side at all, in a reading and in the `audioCompare` differences.
+- **read-track's `audioCompare` differences name a band's side vs mid as the
+  readings do**: `S/M lo mono→-10`, `S/M lo -10→all-side`. Going to or from
+  `mono` always counts as a change; anything else (`all-side` included) must
+  differ by 1.5 dB. A band that reads the same both times, or is `silent` in
+  either range, is left out.
 - **read-track's `audio` band levels are the mean of left and right power**, so
   a band whose sides cancel (`all-side`) reads its real level, not the floor.
   Tilt, the reference compare and its contributor shares follow the same rule.

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { type SideMid } from "../../../helpers/audio/listener-reading.ts";
 import { readOneTrack } from "../../../read-track.ts";
 import {
   CLEAN_UP,
@@ -265,6 +266,44 @@ describe("readOneTrack include audio", () => {
 
     expect(audioOf({ audioRange: "1-4", audioCompare: "5-8" })).toContain(
       "second value): no change above thresholds",
+    );
+  });
+
+  it.each<[string, SideMid, SideMid, string]>([
+    ["mono to wide", null, -10, "S/M lo mono→-10"],
+    ["wide to mono", -10, null, "S/M lo -10→mono"],
+    ["mono to a side just loud enough", -100.1, -100, "S/M lo mono→-100"],
+    ["wide to all-side", -10, 187.3, "S/M lo -10→all-side"],
+    ["all-side to wide", 187.3, -10, "S/M lo all-side→-10"],
+    ["mono to all-side", null, 187.3, "S/M lo mono→all-side"],
+    ["all-side to mono", 187.3, null, "S/M lo all-side→mono"],
+    ["all-side both times", 187.3, 150, "no change above thresholds"],
+    ["mono both times", null, null, "no change above thresholds"],
+    ["a change under 1.5 dB", -10, -8.6, "no change above thresholds"],
+    ["mono to silent", null, "silent", "no change above thresholds"],
+    ["silent to wide", "silent", -10, "no change above thresholds"],
+  ])("says how the width changed: %s", (_label, before, after, change) => {
+    setupListenerTracks([
+      {
+        path: T0,
+        id: "t0",
+        listener: (request) =>
+          reading([Number(request.from), Number(request.to)], {
+            width: {
+              lo: request.from === 5 ? after : before,
+              mid: -10,
+              hi: -8,
+            },
+          }),
+      },
+    ]);
+
+    expect(
+      String(audioOf({ audioRange: "1-4", audioCompare: "5-8" })).split(
+        "\n",
+      )[2],
+    ).toBe(
+      `bars 1-4 → bars 5-8 (each change shown as first value → second value): ${change}`,
     );
   });
 

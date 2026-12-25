@@ -277,12 +277,12 @@ function diff(a: AudioMetrics, b: AudioMetrics, mix: boolean): string {
 
   const add = (
     label: string,
-    x: number | null,
-    y: number | null,
+    x: number,
+    y: number,
     limit = 1.5,
     [shownX, shownY] = [x, y] as [unknown, unknown],
   ): void => {
-    if (x != null && y != null && Math.abs(y - x) >= limit) {
+    if (Math.abs(y - x) >= limit) {
       out.push(`${label} ${String(shownX)}→${String(shownY)}`);
     }
   };
@@ -294,7 +294,14 @@ function diff(a: AudioMetrics, b: AudioMetrics, mix: boolean): string {
   add("low corr", a.lowCorr, b.lowCorr, 0.1);
 
   for (const band of ["lo", "mid", "hi"] as const) {
-    add(`S/M ${band}`, sideMidDb(a.width[band]), sideMidDb(b.width[band]));
+    const [x, y] = [a.width[band], b.width[band]];
+    const shown = [sideMidLabel(x), sideMidLabel(y)] as [unknown, unknown];
+
+    // The band levels already show sound appearing in a silent band.
+    if (x !== "silent" && y !== "silent" && shown[0] !== shown[1]) {
+      // Mono is no side at all, so any side is a change past the limit.
+      add(`S/M ${band}`, x ?? -Infinity, y ?? -Infinity, 1.5, shown);
+    }
   }
 
   for (const band of LISTENER_BANDS) {
@@ -319,10 +326,6 @@ function diff(a: AudioMetrics, b: AudioMetrics, mix: boolean): string {
   add("tilt", a.tilt, b.tilt, 0.5);
 
   return out.join(", ") || "no change above thresholds";
-}
-
-function sideMidDb(db: SideMid): number | null {
-  return db === "silent" ? null : db;
 }
 
 function bandLevel(
