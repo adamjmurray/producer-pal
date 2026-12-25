@@ -266,7 +266,7 @@ function flagsOf(m: AudioMetrics): string[] {
   }
 
   if (m.crest < 6) {
-    flags.push("overcompressed");
+    flags.push("low_crest");
   }
 
   return flags;

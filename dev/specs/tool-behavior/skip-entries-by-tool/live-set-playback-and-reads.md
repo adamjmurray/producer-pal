@@ -94,6 +94,8 @@ Part of [Skip entries, tool by tool](README.md).
   under two windows are over the gate, or (`spike`) there are no slices or only
   digital silence. A missing field alone never says a part is quiet: go by
   `lufs` and the `silent` flag. None is part of the `audioCompare` differences.
+- **read-track's `audio` flags a crest under 6 dB as `low_crest`.** It says what
+  was measured, not why: a steady part reads low without any compression.
 - **read-track's `audio` band levels are the mean of left and right power**, so
   a band whose sides cancel (`all-side`) reads its real level, not the floor.
   Tilt, the reference compare and its contributor shares follow the same rule.

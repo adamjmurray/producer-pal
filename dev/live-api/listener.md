@@ -81,15 +81,16 @@ and low end), side vs mid per band (`mono` when there's no side, `all-side` when
 left and right cancel, `silent` under -100 dB), dBFS per band (`≤` marks a
 ceiling), left minus right per band on the main track and groups (`L-R`,
 ceilings left out, `L only` past 40 dB), spectral tilt, and flags (`silent`,
-`clipping`, `low_end_out_of_phase`, `low_end_wide`, `overcompressed`). A plain
-track gets no `L-R`: its listener sits before its own pan, so it would call a
-part balanced that the pan puts on one side. A read of the main track or a group
-also names the tracks behind each band (see [Contributors](#contributors)),
-unless it compares with a reference, which names them for the bands that differ.
-A range with nothing measured names the bars that were, and the latest run of
-them to read: bars count song time, which runs on while Session clips loop, so
-models asked for a clip's own bars. The listener names that run (`latestBars`):
-the bars of its latest launch, as below. On a track that played Session clips it
+`clipping`, `low_end_out_of_phase`, `low_end_wide`, `low_crest`: crest under 6
+dB, which a held tone or pad reads without any compression). A plain track gets
+no `L-R`: its listener sits before its own pan, so it would call a part balanced
+that the pan puts on one side. A read of the main track or a group also names
+the tracks behind each band (see [Contributors](#contributors)), unless it
+compares with a reference, which names them for the bands that differ. A range
+with nothing measured names the bars that were, and the latest run of them to
+read: bars count song time, which runs on while Session clips loop, so models
+asked for a clip's own bars. The listener names that run (`latestBars`): the
+bars of its latest launch, as below. On a track that played Session clips it
 names the slots to read instead. A reply from a track the mix doesn't hear
 (muted, in a muted group, or silenced by another track's solo) starts by saying
 so: the listener sits before the mute, so models took its numbers as part of the

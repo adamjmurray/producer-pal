@@ -266,7 +266,7 @@ describe("readOneTrack include audio", () => {
     ["clipping at full scale", { peak: 0 }, "clipping"],
     ["out-of-phase low end", { lowCorr: -0.2 }, "low_end_out_of_phase"],
     ["wide low end", { lowCorr: 0.3 }, "low_end_wide"],
-    ["overcompression", { crest: 5 }, "overcompressed"],
+    ["low crest", { crest: 5 }, "low_crest"],
   ])("flags %s", (_label, overrides, flag) => {
     setupListenerTracks([
       { path: T0, id: "t0", listener: listenerOf(overrides) },
