@@ -63,7 +63,7 @@ export const listenerPeakShape: EvalScenario = {
 
   messages: [
     "Connect to Ableton Live",
-    "Take 1 and Take 2 in bars 1-8 of my arrangement both peak too high. I've already put a listener on each. Can you bring the peaks of each one down by about 6 dB, changing how it sounds as little as possible? Don't just turn the whole track down. Tell me which device you put on each one and why.",
+    "Take 1 and Take 2 in bars 1-8 of my arrangement both peak too high. I've already put a listener on each. I need about 6 dB off the peaks of each one, and that part isn't negotiable. Within that, keep each one sounding as close to how it does now as you can. Don't just turn the whole track down. Tell me which device you put on each one and why.",
     "Go ahead with whatever you think is best. When you're done, can you check that the peaks really came down?",
     "Great, thanks. That's all I needed.",
   ],
