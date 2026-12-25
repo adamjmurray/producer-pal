@@ -362,8 +362,7 @@ describe("ppal-create-track", () => {
   });
 
   // Live creates nothing for an index past the end, so the index is clamped to
-  // the end before the call. The offset stays well under the 100-track cap the
-  // tool refuses above.
+  // the end before the call.
   it("reports the last index for a track asked for past the end", async () => {
     const before = await trackCount();
     const created = parseToolResult<CreateTrackResult>(

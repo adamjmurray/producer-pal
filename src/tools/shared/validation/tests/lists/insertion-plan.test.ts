@@ -32,7 +32,6 @@ describe("planInsertions", () => {
         {
           insertIndex: 5,
           atIndex: 5,
-          reachIndex: 5,
           padCount: 3,
           finalIndex: 5,
           emptyBelow: 3,
@@ -40,7 +39,6 @@ describe("planInsertions", () => {
         {
           insertIndex: "end",
           atIndex: 6,
-          reachIndex: "end",
           padCount: 0,
           finalIndex: 6,
           emptyBelow: 0,
@@ -135,12 +133,11 @@ describe("planInsertions", () => {
       ]);
     });
 
-    it("clamps a spot past the end and reports the reach", () => {
+    it("clamps a spot past the end", () => {
       expect(planInsertions([3, 1], 2)).toStrictEqual([
         {
           insertIndex: 2,
           atIndex: 2,
-          reachIndex: 3,
           padCount: 0,
           finalIndex: 3,
           emptyBelow: 0,
@@ -148,7 +145,6 @@ describe("planInsertions", () => {
         {
           insertIndex: 1,
           atIndex: 1,
-          reachIndex: 1,
           padCount: 0,
           finalIndex: 1,
           emptyBelow: 0,
@@ -180,7 +176,6 @@ describe("planInsertions, edge cases", () => {
         {
           insertIndex: 1,
           atIndex: 1,
-          reachIndex: 1,
           padCount: 0,
           finalIndex: 1,
           emptyBelow: 0,
@@ -219,7 +214,6 @@ describe("planInsertions, edge cases", () => {
         {
           insertIndex: 2,
           atIndex: 2,
-          reachIndex: 2,
           padCount: 0,
           finalIndex: 2,
           emptyBelow: 1,

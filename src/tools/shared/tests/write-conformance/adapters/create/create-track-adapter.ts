@@ -6,6 +6,7 @@ import {
   type RegisteredMockObject,
   lookupMockObject,
 } from "#src/test/mocks/mock-registry.ts";
+import { MAX_AUTO_CREATED_TRACKS } from "#src/tools/constants.ts";
 import { createTrack } from "#src/tools/track/create/create-track.ts";
 import {
   failCall,
@@ -112,7 +113,7 @@ export const createTrackAdapter: WriteToolAdapter = {
     () => {
       setUpSet();
 
-      return { path: "t9999" };
+      return { path: "t+", count: MAX_AUTO_CREATED_TRACKS + 1 };
     },
   ],
 

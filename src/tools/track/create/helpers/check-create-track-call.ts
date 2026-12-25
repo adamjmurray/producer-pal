@@ -3,7 +3,6 @@
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { MAX_AUTO_CREATED_TRACKS } from "#src/tools/constants.ts";
-import { type Insertion } from "#src/tools/shared/validation/lists/insertion-plan.ts";
 import {
   type InsertionRun,
   startInsertionRun,
@@ -32,18 +31,24 @@ export interface CreateTrackChecked extends PairedLabels {
 }
 
 /**
- * Stage 3: plan where the regular tracks go, refuse a call past the track cap,
+ * Stage 3: refuse a call past the track cap, plan where the regular tracks go,
  * and pair names and colors with the tracks. Reads only.
  * @param call - The create-track call
  * @param targets - The call's targets
  * @returns What every write shares
- * @throws Error when the call would grow the Set past the track cap, or a name
+ * @throws Error when the call makes more tracks than the cap allows, or a name
  *   or color list can't be paired
  */
 export function checkCreateTrackCall(
   call: CreateTrackCall,
   targets: Array<Target<CreateTrackTarget>>,
 ): CreateTrackChecked {
+  // The cap is on what one call makes, not on where: a Set can already hold
+  // more tracks than this, and inserting among them is fine.
+  if (targets.length > MAX_AUTO_CREATED_TRACKS) {
+    refuseTrackCount(targets.length);
+  }
+
   const liveSet = LiveAPI.from(livePath.liveSet);
   const entryOf: Array<number | undefined> = [];
   const spots: CreateTrackTarget["spot"][] = [];
@@ -64,8 +69,6 @@ export function checkCreateTrackCall(
       ? null
       : startInsertionRun(spots, liveSet.getChildIds("tracks"));
 
-  validateTrackCap(targets.length, run?.plan ?? []);
-
   return {
     ...pairLabels({
       noun: "track",
@@ -85,30 +88,4 @@ export function checkCreateTrackCall(
         : liveSet.getChildIds("return_tracks").length,
     returnsMade: 0,
   };
-}
-
-// --- Helpers below main export ---
-
-/**
- * Refuses a call that would grow the Set past the track cap, before any track
- * is made.
- * @param total - How many tracks the call creates
- * @param insertions - Where each regular track goes
- */
-function validateTrackCap(total: number, insertions: Insertion[]): void {
-  // The total must not exceed the cap in ANY mode: the reach check below sees
-  // only inserts at a named index, so appends and returns would be unbounded.
-  if (total > MAX_AUTO_CREATED_TRACKS) {
-    refuseTrackCount(total);
-  }
-
-  const indexes = insertions
-    .map((insertion) => insertion.reachIndex)
-    .filter((index): index is number => index !== "end");
-
-  if (Math.max(-1, ...indexes) + 1 > MAX_AUTO_CREATED_TRACKS) {
-    throw new Error(
-      `creating ${total} tracks at index ${indexes[0]} would exceed the maximum allowed tracks (${MAX_AUTO_CREATED_TRACKS})`,
-    );
-  }
 }
