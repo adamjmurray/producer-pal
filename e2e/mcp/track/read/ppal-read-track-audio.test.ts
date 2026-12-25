@@ -92,12 +92,15 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     return path;
   }
 
-  // The drum loop in bars 1-2, nothing in bars 3-4.
+  // The drum loop in bars 1-2, nothing in bars 3-4. Unwarped, since the file is
+  // a bar at the Set's tempo and the machine's default warp mode can be
+  // Complex, which leaves a mono file's sides a hair apart.
   async function addLoop(track: string): Promise<void> {
     for (const bar of [1, 2]) {
       await call("ppal-create-clip", {
         path: `${track}[${bar}|1]`,
         sampleFile: DRUM_LOOP_FILE_REPORTED,
+        warping: false,
       });
     }
   }
