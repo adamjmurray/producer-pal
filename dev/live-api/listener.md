@@ -383,8 +383,11 @@ Known gaps:
   levels, which miss what cancels between left and right, until replaced. One
   from before per-side bands sends no sides either, and then every share is by
   mid after faders, with no pan and no side.
-- **CPU**: about 2% of a core per listener while playing before the per-side
-  bands, which add half again to the filter work; ~0 when stopped.
+- **CPU**: about 4-5% of a core per listener while playing. Measured as Live's
+  whole-process CPU on an M1 Max in Live 12.4, with eight looping audio tracks,
+  with and without a listener on each; the process reading wanders by a few
+  points, so it is rough. Stopped was ~0 when last measured, before the per-side
+  bands.
 
 ## gen~ traps
 
