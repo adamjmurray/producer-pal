@@ -24,7 +24,6 @@ import {
   isToolError,
   parseToolResult,
   readIdAtPath,
-  setConfig,
   setupMcpTestContext,
 } from "../mcp-test-helpers";
 import { SAMPLE_FILE, TRACKS_TEST_PATH } from "../e2e-test-set.ts";
@@ -134,17 +133,11 @@ describe("ppal-update-track arming a frozen track", () => {
   });
 });
 
-describe("ppal-update-track monitoring on a frozen track", () => {
-  it("writes it", async () => {
-    await setConfig({ liveApiEnabled: true });
-
+describe("monitoring on a frozen track", () => {
+  it("is written by ppal-update-track and read back by ppal-read-track", async () => {
     const path = `t${FROZEN_MIDI}`;
 
-    // Live's values: 0 is in, 2 is off.
-    for (const [monitoringState, value] of [
-      ["in", 0],
-      ["off", 2],
-    ] as const) {
+    for (const monitoringState of ["in", "off"]) {
       const entry = parseToolResult<Entry>(
         await call("ppal-update-track", { path, monitoringState }),
       );
@@ -152,16 +145,11 @@ describe("ppal-update-track monitoring on a frozen track", () => {
       expect(entry.path).toBe(path);
       expect(entry.detail).toBeUndefined();
 
-      const read = parseToolResult<{ results: unknown[] }>(
-        await call("ppal-live-api", {
-          path: `live_set tracks ${FROZEN_MIDI}`,
-          operations: [
-            { type: "get-property", property: "current_monitoring_state" },
-          ],
-        }),
+      const track = parseToolResult<{ monitoringState?: string }>(
+        await call("ppal-read-track", { path, include: ["routings"] }),
       );
 
-      expect(read.results[0]).toBe(value);
+      expect(track.monitoringState).toBe(monitoringState);
     }
   });
 });

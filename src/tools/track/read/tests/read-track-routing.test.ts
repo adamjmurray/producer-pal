@@ -177,6 +177,26 @@ describe("readOneTrack", () => {
       expectNoAvailableRoutings(result);
     });
 
+    it.each([
+      ["shows it on a frozen track, which can't be armed", 0, "off"],
+      ["omits it on a frozen group track", 1, undefined],
+    ])("monitoring state: %s", (_case, isFoldable, expected) => {
+      setupTrackMock({
+        trackId: "track1",
+        properties: {
+          can_be_armed: 0,
+          is_frozen: 1,
+          is_foldable: isFoldable,
+          current_monitoring_state: [2],
+        },
+      });
+
+      const result = readOneTrack({ trackIndex: 0, include: ["routings"] });
+
+      expect(result.isFrozen).toBe(true);
+      expect(result.monitoringState).toBe(expected);
+    });
+
     it("omits monitoring state for tracks that cannot be armed", () => {
       setupTrackMock({
         trackId: "track1",

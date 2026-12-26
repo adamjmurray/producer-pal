@@ -122,8 +122,19 @@ the old reading as wrong. `delete_clip` is the one row carried over from 12.4.3
 and not re-probed since.
 
 A session clip moved to another slot on its own frozen track is refused by the
-tool with the freeze named (12.4.17). The arrangement case is not verified: no
-test Set has an arrangement clip on a frozen track.
+tool with the freeze named (12.4.17).
+
+Arrangement clips, probed on 12.4.17 by freezing a track that held them (no test
+Set is saved that way):
+
+| Write to an arrangement clip on a frozen track | Result                                       |
+| ---------------------------------------------- | -------------------------------------------- |
+| Move along the track, or to a slot on it       | refused by the tool, freeze named            |
+| `arrangementLength`, longer or shorter         | lands                                        |
+| `arrangementSplit`, audio clip                 | lands                                        |
+| `arrangementSplit`, MIDI clip                  | fails, and leaves a copy past the song's end |
+| Envelopes                                      | refused by the tool, freeze named            |
+| Notes, audio clip gain                         | lands                                        |
 
 The refusal shows up as the bare `1` above — the same "no object, no answer"
 sentinel a call on a nonexistent object returns, so the two are

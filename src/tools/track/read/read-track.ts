@@ -483,7 +483,6 @@ export function readTrackGeneric({
     track,
     category,
     isGroup,
-    canBeArmed,
     includeRoutings,
     includeAvailableRoutings,
   );
