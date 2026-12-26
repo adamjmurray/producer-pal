@@ -360,7 +360,8 @@ check as the "not in the mix" line). So is a track inside a group that has a
 listener: the group's listener already hears it. A track that sends out audio
 but has no reading is named as not counted; a MIDI track with no instrument
 sends none. A group with no listener isn't named: its members are counted or
-named on their own.
+named on their own. Reference comparisons list unmeasured and frozen tracks
+separately, once after all differing bands. Shares cover measured tracks only.
 
 Why it's on every read of `mt`: a part that plays where nothing else does stands
 out by ear while adding little to the mix's level. Violins I sounded like a big

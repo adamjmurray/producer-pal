@@ -11,6 +11,7 @@ import {
 import {
   allPerSide,
   type Contributor,
+  type MixParts,
   contributors,
   rankContributors,
   rankSideContributors,
@@ -45,10 +46,7 @@ export function bandShares(
     return undefined;
   }
 
-  const uncounted = [
-    notCounted("nothing measured", mix.unheard),
-    notCounted("frozen, so a listener can't hear it", mix.frozen),
-  ].filter((line) => line != null);
+  const uncounted = notCountedLines(mix);
 
   if (mix.parts.length === 0) {
     return uncounted.length === 0 ? undefined : uncounted.join(" ");
@@ -73,6 +71,17 @@ export function bandShares(
     `Tracks behind each band (after fader and pan): ${bands.join(" | ")}.`,
     ...uncounted,
   ].join(" ");
+}
+
+/**
+ * @param mix - Tracks feeding the mix
+ * @returns One line per reason tracks were left out of the shares
+ */
+export function notCountedLines(mix: MixParts): string[] {
+  return [
+    notCounted("nothing measured", mix.unheard),
+    notCounted("frozen, so a listener can't hear it", mix.frozen),
+  ].filter((line) => line != null);
 }
 
 // Undefined when it names no track.
