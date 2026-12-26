@@ -341,8 +341,10 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
       "PPal Plug-in Instrument",
       "PPal MPE Adapter",
       "PPal Listener",
+      "PPal Capture",
     ]);
     expect(first.pluginHost?.map((part) => part.status)).toStrictEqual([
+      "installed",
       "installed",
       "installed",
       "installed",
@@ -380,12 +382,21 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
         ),
       ),
     ).toBe(true);
+    expect(
+      existsSync(
+        join(
+          userLibrary,
+          "Presets/Audio Effects/Max Audio Effect/PPal Capture.amxd",
+        ),
+      ),
+    ).toBe(true);
 
     const second = parseToolResult<InstallResult>(
       await manageWith(ctx, "install-producer-pal", { userLibrary }),
     );
 
     expect(second.pluginHost?.map((part) => part.status)).toStrictEqual([
+      "current",
       "current",
       "current",
       "current",

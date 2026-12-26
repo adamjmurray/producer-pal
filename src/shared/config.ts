@@ -354,7 +354,8 @@ export function resolveLiveApiEnabled(
   return resolveBooleanHeader(headerValue, fallback);
 }
 
-// --- Per-request sample audio opt-in (MCP transport) ---
+// Processed output has its own opt-in. A clip request cannot start playback.
+export const LISTEN_HEADER = "x-producer-pal-listen";
 
 /**
  * HTTP header that turns `sample-audio` on ppal-read-clip on or off for ONE

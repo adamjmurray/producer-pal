@@ -56,6 +56,7 @@ import { createScene } from "#src/tools/scene/create-scene.ts";
 import { readScene } from "#src/tools/scene/read-scene.ts";
 import { updateScene } from "#src/tools/scene/update-scene.ts";
 import { library } from "#src/tools/session/library.ts";
+import { listen } from "#src/tools/session/listen.ts";
 import { playback } from "#src/tools/session/playback.ts";
 import { select } from "#src/tools/session/select.ts";
 import { createTrack } from "#src/tools/track/create/create-track.ts";
@@ -170,6 +171,7 @@ const toolDispatch: Record<
   "ppal-create-device": (args, ctx) => createDevice(args as any, ctx),
   "ppal-read-device": (args, ctx) => readDevice(args as any, ctx),
   "ppal-update-device": (args, ctx) => updateDevice(args as any, ctx),
+  "ppal-listen": (args, ctx) => listen(args as any, ctx),
   "ppal-playback": (args, ctx) => playback(args as any, ctx),
   "ppal-select": (args, ctx) => select(args as any, ctx),
   "ppal-delete": (args, ctx) => deleteObject(args as any, ctx),

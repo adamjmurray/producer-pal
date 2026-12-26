@@ -157,7 +157,10 @@ async function readUpTo(
  * @param audio.mimeType - Its type
  * @returns The MCP audio block
  */
-function audioBlock({ bytes, mimeType }: AudioBytes): McpResponseContent {
+export function audioBlock({
+  bytes,
+  mimeType,
+}: AudioBytes): McpResponseContent {
   // Cast: every reader of `text` runs on text-only results (REST refuses
   // sample-audio), and only the MCP SDK sees this block.
   return {

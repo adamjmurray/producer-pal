@@ -74,6 +74,8 @@ part is a file beside it.
   envelopes, become per-note pitch bend, pressure and slide.
 - [live-api/listener.md](live-api/listener.md) — a Max audio effect that
   measures a track's audio bar by bar for mixing advice.
+- [live-api/capture.md](live-api/capture.md) — hearing processed tracks and Main
+  in one pass, then comparing saved takes.
 
 ## Clients
 

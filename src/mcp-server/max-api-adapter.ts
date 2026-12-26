@@ -14,6 +14,7 @@ import {
   WARNING_PREFIX,
   type McpErrorCode,
 } from "#src/shared/mcp-responses.ts";
+import { listen } from "./rpc/listen/listen.ts";
 import { attachSampleAudio } from "./rpc/audio-files/attach-sample-audio.ts";
 import { ensureSilenceWav } from "./rpc/audio-files/silent-wav-generator.ts";
 import { markChangedNothing } from "./rpc/remote-script/forwarded/changed-nothing.ts";
@@ -308,6 +309,10 @@ async function callLiveApi(
   args: object,
   overrides?: RequestOverrides,
 ): Promise<McpResponse> {
+  if (tool === "ppal-listen") {
+    return await listen(args, callIfLinked, overrides, sendToolCall);
+  }
+
   return await attachSampleAudio(
     await callIfLinked(tool, args, overrides),
     overrides?.signal,
