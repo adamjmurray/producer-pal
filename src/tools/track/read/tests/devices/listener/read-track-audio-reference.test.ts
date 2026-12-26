@@ -196,6 +196,12 @@ describe("readOneTrack include audio with audioReference", () => {
         name: "Bus",
         listener: listenerOf(),
       },
+      {
+        path: String(livePath.track(4)),
+        id: "hat",
+        name: "Hat",
+        groupId: "bus",
+      },
       // Inside the measured bus, at the bus's level: leaving it in would double it.
       {
         path: String(livePath.track(1)),
@@ -212,9 +218,9 @@ describe("readOneTrack include audio with audioReference", () => {
       },
     ]);
 
-    expect(compare()[1]).toMatch(
-      /contributors in the mix: Bus 50%, Keys 50%\.$/,
-    );
+    expect(compare().slice(1)).toStrictEqual([
+      "250-500 Hz: +3 dB vs reference (level-matched). Biggest contributors in the mix: Bus 50%, Keys 50%.",
+    ]);
   });
 
   it("counts a track whose group isn't among the tracks, on its own fader", () => {
@@ -342,12 +348,14 @@ describe("readOneTrack include audio with audioReference", () => {
     expect(compare()[1]).toMatch(/^2-4 kHz: -3 dB vs reference/);
   });
 
-  it("skips a track with no listener, or none of the bars measured", () => {
+  it("names missing contributors once across differing bands", () => {
     setupListenerTracks([
       {
         path: MAIN,
         id: "main",
-        listener: listenerOf({ absBands: louderBy(0, "mid") }),
+        listener: listenerOf({
+          absBands: { ...louderBy(0, "mid"), pres: BANDS.pres + 3 },
+        }),
       },
       { path: String(livePath.track(0)), id: "bare", name: "Bare" },
       {
@@ -371,9 +379,25 @@ describe("readOneTrack include audio with audioReference", () => {
       { path: REF, id: "ref", mute: true, listener: listenerOf() },
     ]);
 
-    expect(compare()[1]).toBe(
+    expect(compare().slice(1)).toStrictEqual([
       "500 Hz-2 kHz: +3 dB vs reference (level-matched). Biggest contributors in the mix: Pad 100%.",
-    );
+      "2-4 kHz: +3 dB vs reference (level-matched). Biggest contributors in the mix: Pad 100%.",
+      "Not counted (nothing measured): Bare, Late.",
+    ]);
+  });
+
+  it("separates frozen and unheard tracks when none were measured", () => {
+    setupLmidMix([
+      { path: String(livePath.track(0)), id: "bare", name: "Bare" },
+      { path: String(livePath.track(1)), id: "ice", name: "Ice", frozen: true },
+      { path: String(livePath.track(2)), id: "off", name: "Off", mute: true },
+    ]);
+
+    expect(compare().slice(1)).toStrictEqual([
+      "250-500 Hz: +3 dB vs reference (level-matched). No track the mix hears has a listener to say which tracks.",
+      "Not counted (nothing measured): Bare.",
+      "Not counted (frozen, so a listener can't hear it): Ice.",
+    ]);
   });
 
   it("names at most three contributors", () => {

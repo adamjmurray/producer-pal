@@ -251,6 +251,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     });
     const reference = await createBareAudioTrack({ mute: true });
 
+    await createBareAudioTrack({ name: "Unmeasured" });
     await addLoop(loop);
     await addLoop(inner);
 
@@ -294,6 +295,9 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     // The Parent group's listener already hears Inner Loop.
     expect(referenced).toMatch(/contributors in the mix: .*Parent/);
     expect(referenced).not.toContain("Inner Loop");
+    expect(referenced).toMatch(
+      /Not counted \(nothing measured\): .*Unmeasured/,
+    );
 
     // With no reference, mt gives its balance and the tracks behind every band.
     const plain = await readAudio("mt", { audioRange: "1-2" });
