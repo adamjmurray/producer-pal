@@ -95,7 +95,7 @@ describe("readClip include sample-audio", () => {
   });
 
   it("gives every clip on a refused file the reason, and sends the rest", async () => {
-    const problem = "Ableton's compressed AIFF, which models can't play";
+    const problem = "Ableton's compressed AIFF, which models can't read";
 
     audioClip(0, "/packs/able.aif");
     audioClip(1, "/takes/ok.wav");

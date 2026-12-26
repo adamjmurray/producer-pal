@@ -25,7 +25,7 @@ record. Neither reads or writes a file from the device, and what the audio is
 One exception to "never reads": on request, and with a setting that is off by
 default, `ppal-read-clip` passes a clip's source file through to the client as
 stored, except that uncompressed AIFF is repackaged as WAV (same samples) so
-more models can play it. Producer Pal doesn't decode or analyze it.
+more models can understand it. Producer Pal doesn't decode or analyze it.
 
 This is stated as settled in the Features and Extending docs. Reversing it means
 updating both.

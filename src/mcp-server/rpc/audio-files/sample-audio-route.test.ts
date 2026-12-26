@@ -153,7 +153,7 @@ describe("sampleAudio.check route", () => {
     expect(
       await problems([able, audioFile("a.wav", 9), audioFile("b.wav", 1)]),
     ).toStrictEqual([
-      "Ableton's compressed AIFF, which models can't play",
+      "Ableton's compressed AIFF, which models can't read",
       null,
       null,
     ]);

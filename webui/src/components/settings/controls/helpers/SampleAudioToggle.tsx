@@ -37,7 +37,7 @@ export function SampleAudioToggle({
         <label htmlFor="sample-audio" className="text-sm">
           Send sample audio to MCP clients
         </label>
-        <Tooltip text="Lets Read Clip attach a clip's audio file, for apps that pass audio on to a model that can hear it. As of December 2026, only OpenAI's GPT-6.3 Astra (in Codex CLI) is known to play the audio. Other clients we tested drop it. This chat can't pass audio to models yet." />
+        <Tooltip text="Lets Read Clip attach a clip's audio file, for apps that pass audio on to a model that can hear it. As of December 2026, only OpenAI's GPT-6.3 Astra (in Codex) is known to understand the audio. Other clients we tested drop it. The docs list the file types it understands. This chat can't pass audio to models yet." />
       </div>
       {locked && (
         <p

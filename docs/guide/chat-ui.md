@@ -580,7 +580,7 @@ read-only: change it on Live's computer.
 ask for an audio clip's source file. It is off by default and saved on Live's
 computer. On a phone or another computer it is read-only: change it on Live's
 computer. It does nothing for the Chat UI's own AI, which can't listen to audio.
-Few apps and models are known to play it yet: see
+Few apps and models are known to understand it yet: see
 [Sample audio](/features/tools#sample-audio).
 
 The **Notation** dropdown, at the bottom of the **Clip** group, chooses how the

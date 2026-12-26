@@ -236,7 +236,7 @@ describe("ToolToggles", () => {
     expect(setSampleAudioEnabled).toHaveBeenCalledExactlyOnceWith(true);
   });
 
-  it("says which models can play sample audio", () => {
+  it("says which models understand sample audio", () => {
     render(<ToolToggles {...defaultProps} />);
 
     const buttons = screen.getAllByRole("button", { name: "Tool description" });
@@ -248,7 +248,7 @@ describe("ToolToggles", () => {
 
     expect(
       screen.getByText(
-        /As of December 2026, only OpenAI's GPT-6\.3 Astra \(in Codex CLI\) is known to play the audio\. Other clients we tested drop it\./,
+        /As of December 2026, only OpenAI's GPT-6\.3 Astra \(in Codex\) is known to understand the audio\. Other clients we tested drop it\./,
       ),
     ).toBeDefined();
   });

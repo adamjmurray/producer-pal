@@ -12,7 +12,7 @@ import {
 
 /** Why a file in Ableton's encoding isn't sent. */
 export const ABLETON_AIFF_PROBLEM =
-  "Ableton's compressed AIFF, which models can't play";
+  "Ableton's compressed AIFF, which models can't read";
 
 /** Real files hold a handful. This only bounds a broken one. */
 const MAX_CHUNKS = 100;

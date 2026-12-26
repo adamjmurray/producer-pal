@@ -15,12 +15,12 @@ clips.
 - **Audio blocks follow the text, in entry order**, one per entry marked just
   `attached`.
 - **Files are sent as stored, except uncompressed AIFF**, which is repackaged as
-  WAV (same samples, `audio/wav`) so more models can play it. That covers plain
-  AIFF, and AIFF-C of type `NONE`, `twos`, `sowt`, `in24`, `in32`, `fl32` or
-  `fl64`. Any other AIFF-C but `able`, and a malformed file, goes as stored. The
-  entry doesn't mention the change.
+  WAV (same samples, `audio/wav`) so more models can understand it. That covers
+  plain AIFF, and AIFF-C of type `NONE`, `twos`, `sowt`, `in24`, `in32`, `fl32`
+  or `fl64`. Any other AIFF-C but `able`, and a malformed file, goes as stored.
+  The entry doesn't mention the change.
 - **AIFF-C of type `able` isn't sent.** It is Ableton's own encoding, used by
-  many factory samples, and models can't play it. It doesn't count toward the
+  many factory samples, and models can't read it. It doesn't count toward the
   limit.
 - **A file is sent once per call**, however many clips use it. It counts once
   toward the limit, and later entries name the first clip that uses it.
@@ -39,7 +39,7 @@ clips.
 | `not attached: unsupported file type ".xyz"`                                                 | The extension isn't one we have a type for    |
 | `not attached: the file is 12 MB, over the 10 MB limit per call`                             | Too big for any call                          |
 | `not attached: its 4 MB would pass the 10 MB limit per call; read this clip in another call` | Fits alone, but not with the files before it  |
-| `not attached: Ableton's compressed AIFF, which models can't play`                           | AIFF-C of type `able`, 10 MB or less          |
+| `not attached: Ableton's compressed AIFF, which models can't read`                           | AIFF-C of type `able`, 10 MB or less          |
 | `not attached: the request ran out of time`                                                  | No time is left to check the file             |
 
 If Node can't answer the check, each audio clip gets `not attached: ` and the
@@ -53,6 +53,6 @@ replaced by `WARNING: sample-audio not attached: ` and one of these.
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
 | `can't read <file>`                                          | It went away, or can't be read                                                |
 | `unsupported file type: <file>`                              | We have no type for its extension                                             |
-| `Ableton's compressed AIFF, which models can't play: <file>` | It changed since the check, or the check had no time or saw no AIFF extension |
+| `Ableton's compressed AIFF, which models can't read: <file>` | It changed since the check, or the check had no time or saw no AIFF extension |
 | `over the 10 MB limit per call: <file>`                      | It grew past what is left of the limit                                        |
 | `ran out of time reading <file>`                             | Reading the call's files took over 4 seconds, or the client went away         |

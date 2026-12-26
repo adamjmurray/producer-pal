@@ -86,7 +86,7 @@ describe("attachSampleAudio", () => {
       text,
       {
         type: "text",
-        text: `WARNING: sample-audio not attached: Ableton's compressed AIFF, which models can't play: ${file}`,
+        text: `WARNING: sample-audio not attached: Ableton's compressed AIFF, which models can't read: ${file}`,
       },
     ]);
   });
