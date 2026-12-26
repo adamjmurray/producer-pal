@@ -22,7 +22,11 @@ export class ListenCache {
   private readonly sessions = new Map<string, CaptureSession>();
   private readonly takes = new Map<string, CachedTake>();
 
-  constructor(private readonly limit = 512 * 1024 * 1024) {}
+  private readonly limit: number;
+
+  constructor(limit = 512 * 1024 * 1024) {
+    this.limit = limit;
+  }
 
   session(key?: string): CaptureSession {
     this.prune();
