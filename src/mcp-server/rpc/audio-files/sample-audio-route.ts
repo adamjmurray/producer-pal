@@ -13,11 +13,24 @@ import {
   type SampleAudioCheckResult,
 } from "#src/shared/max/contracts/sample-audio-contract.ts";
 import { registerNodeRoute } from "../node-request-protocol.ts";
-import { ABLETON_AIFF_PROBLEM, isAbletonAiff } from "./aiff/ableton-aiff.ts";
+import { isUncompressedAifc } from "./aiff/aiff-to-wav.ts";
+import {
+  ABLETON_AIFF_PROBLEM,
+  ABLETON_COMPRESSION,
+  readAifcCompression,
+} from "./aiff/read-aifc-compression.ts";
 import { AIFF_MIME_TYPE, audioMimeType } from "./audio-mime-type.ts";
 import { unlessAborted } from "./unless-aborted.ts";
 
 const BYTES_PER_MB = 1_000_000;
+
+/** Types sent with a caution: GPT-6.3 Astra didn't understand them. */
+const CAUTIONED_TYPES = new Map([
+  ["audio/flac", "FLAC"],
+  ["audio/aac", "raw AAC"],
+]);
+
+type FileCheck = { problem: string } | { size: number; caution: string | null };
 
 /**
  * Register the route V8 asks before it says a clip's file is attached. The
@@ -34,85 +47,108 @@ export function registerSampleAudioRoute(): void {
  * and a later, smaller one can still fit.
  * @param args - The files to check
  * @param args.files - Absolute paths, in result order
- * @returns Why each file can't be attached, or null when it can
+ * @returns Why each file can't be attached, and a caution for some that can
  */
 async function checkSampleAudio({
   files,
 }: SampleAudioCheckArgs): Promise<SampleAudioCheckResult> {
-  const problems: Array<string | null> = [];
+  const result: SampleAudioCheckResult = { problems: [], cautions: [] };
   const headerLimit = AbortSignal.timeout(SAMPLE_AUDIO_HEADER_TIMEOUT_MS);
   let total = 0;
 
   for (const file of files) {
-    const size = await attachableSize(file, headerLimit);
+    const checked = await checkFile(file, headerLimit);
+    let problem: string | null = null;
+    let caution: string | null = null;
 
-    if (typeof size === "string") {
-      problems.push(size);
-    } else if (total + size > SAMPLE_AUDIO_LIMIT_BYTES) {
-      problems.push(overLimit(size));
+    if ("problem" in checked) {
+      problem = checked.problem;
+    } else if (total + checked.size > SAMPLE_AUDIO_LIMIT_BYTES) {
+      problem = overLimit(checked.size);
     } else {
-      total += size;
-      problems.push(null);
+      total += checked.size;
+      caution = checked.caution;
     }
+
+    result.problems.push(problem);
+    result.cautions.push(caution);
   }
 
-  return { problems };
+  return result;
 }
 
 /**
  * @param file - Absolute path
  * @param headerLimit - Aborts when there's no more time to read headers
- * @returns The file's size in bytes, or why it can't be attached
+ * @returns Its size in bytes and any caution, or why it can't be attached
  */
-async function attachableSize(
+async function checkFile(
   file: string,
   headerLimit: AbortSignal,
-): Promise<number | string> {
+): Promise<FileCheck> {
   const mimeType = audioMimeType(file);
 
   if (mimeType == null) {
-    return `unsupported file type "${extname(file)}"`;
+    return { problem: `unsupported file type "${extname(file)}"` };
   }
 
   try {
     const stats = await stat(file);
 
     if (!stats.isFile()) {
-      return "can't read the file";
+      return { problem: "can't read the file" };
     }
 
     await access(file, constants.R_OK);
 
+    let format = CAUTIONED_TYPES.get(mimeType);
+
     // Reading can stall, or download an online-only file, so read no more than
     // it takes: never a file that can't be sent anyway.
-    const mayBeAble =
-      mimeType === AIFF_MIME_TYPE && stats.size <= SAMPLE_AUDIO_LIMIT_BYTES;
+    if (mimeType === AIFF_MIME_TYPE && stats.size <= SAMPLE_AUDIO_LIMIT_BYTES) {
+      const compression = await compressionInTime(file, headerLimit);
 
-    return mayBeAble && (await isAbletonAiffFile(file, headerLimit))
-      ? ABLETON_AIFF_PROBLEM
-      : stats.size;
+      if (compression === ABLETON_COMPRESSION) {
+        return { problem: ABLETON_AIFF_PROBLEM };
+      }
+
+      if (compression != null && !isUncompressedAifc(compression)) {
+        format = "compressed AIFF";
+      }
+    }
+
+    return {
+      size: stats.size,
+      caution:
+        format == null
+          ? null
+          : `${format}, which your model may not be able to read`,
+    };
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT"
-      ? "file not found"
-      : "can't read the file";
+    return {
+      problem:
+        (error as NodeJS.ErrnoException).code === "ENOENT"
+          ? "file not found"
+          : "can't read the file",
+    };
   }
 }
 
 /**
  * @param file - Absolute path; rejects when it can't be read
  * @param limit - Aborts when there's no more time to read
- * @returns Whether it is AIFF in Ableton's own encoding. False when time runs
- * out: the file is checked again when it is read to be sent.
+ * @returns Its AIFC compression type. Null when it has none or time runs out:
+ * the file is checked again when it is read to be sent.
  */
-async function isAbletonAiffFile(
+async function compressionInTime(
   file: string,
   limit: AbortSignal,
-): Promise<boolean> {
+): Promise<string | null> {
   try {
-    return await unlessAborted(readIsAbletonAiff(file, limit), limit);
+    return await unlessAborted(compressionOf(file, limit), limit);
   } catch (error) {
     if (limit.aborted) {
-      return false;
+      return null;
     }
 
     throw error;
@@ -122,18 +158,18 @@ async function isAbletonAiffFile(
 /**
  * @param file - Absolute path
  * @param limit - Stops it between reads, so an abandoned one closes its file
- * @returns Whether it is AIFF in Ableton's own encoding
+ * @returns Its AIFC compression type, or null
  */
-async function readIsAbletonAiff(
+async function compressionOf(
   file: string,
   limit: AbortSignal,
-): Promise<boolean> {
+): Promise<string | null> {
   limit.throwIfAborted();
 
   const handle = await open(file);
 
   try {
-    return await isAbletonAiff(async (position, length) => {
+    return await readAifcCompression(async (position, length) => {
       limit.throwIfAborted();
 
       const { buffer, bytesRead } = await handle.read({

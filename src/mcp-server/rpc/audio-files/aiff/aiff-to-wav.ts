@@ -22,15 +22,20 @@ const BIG_ENDIAN_PCM: Encoding = {
   bitDepths: [8, 16, 24, 32],
 };
 
-/** The uncompressed AIFC compression types. */
+const FLOAT_32: Encoding = { formatTag: WAV_FLOAT, bitDepths: [32] };
+const FLOAT_64: Encoding = { formatTag: WAV_FLOAT, bitDepths: [64] };
+
+/** The uncompressed AIFC compression types. Some apps write float in capitals. */
 const ENCODINGS = new Map<string, Encoding>([
   ["NONE", BIG_ENDIAN_PCM],
   ["twos", BIG_ENDIAN_PCM],
   ["sowt", { ...BIG_ENDIAN_PCM, littleEndian: true }],
   ["in24", { formatTag: WAV_PCM, bitDepths: [24] }],
   ["in32", { formatTag: WAV_PCM, bitDepths: [32] }],
-  ["fl32", { formatTag: WAV_FLOAT, bitDepths: [32] }],
-  ["fl64", { formatTag: WAV_FLOAT, bitDepths: [64] }],
+  ["fl32", FLOAT_32],
+  ["FL32", FLOAT_32],
+  ["fl64", FLOAT_64],
+  ["FL64", FLOAT_64],
 ]);
 
 /**
@@ -95,6 +100,14 @@ export function aiffToWav(file: Buffer): Buffer | null {
       encoding.littleEndian,
     ),
   );
+}
+
+/**
+ * @param compression - An AIFC compression type
+ * @returns Whether it is one that {@link aiffToWav} converts
+ */
+export function isUncompressedAifc(compression: string): boolean {
+  return ENCODINGS.has(compression);
 }
 
 /**

@@ -17,10 +17,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SAMPLE_AUDIO_HEADER_TIMEOUT_MS,
   SAMPLE_AUDIO_ROUTE,
+  type SampleAudioCheckResult,
 } from "#src/shared/max/contracts/sample-audio-contract.ts";
 import { dispatchNodeRoute } from "../../tests/config-dir-test-helpers.ts";
 import { clearNodeRoutes } from "../node-request-protocol.ts";
-import { abletonAiff, aiff } from "./aiff/aiff-test-helpers.ts";
+import { abletonAiff, aiff, comm, ssnd } from "./aiff/aiff-test-helpers.ts";
 import { registerSampleAudioRoute } from "./sample-audio-route.ts";
 
 vi.mock(import("node:fs/promises"), async (original) => {
@@ -81,12 +82,29 @@ describe("sampleAudio.check route", () => {
     return file;
   }
 
-  async function problems(files: string[]): Promise<unknown> {
+  async function check(files: string[]): Promise<SampleAudioCheckResult> {
     const response = (await dispatchNodeRoute(SAMPLE_AUDIO_ROUTE, {
       files,
-    })) as unknown as { result: { problems: unknown } };
+    })) as unknown as { result: SampleAudioCheckResult };
 
-    return response.result.problems;
+    return response.result;
+  }
+
+  async function problems(files: string[]): Promise<unknown> {
+    const result = await check(files);
+
+    return result.problems;
+  }
+
+  function aiffFile(name: string, compression: string): string {
+    const file = join(dir, name);
+
+    writeFileSync(
+      file,
+      aiff("AIFC", comm({ compression }), ssnd([1, 2, 3, 4])),
+    );
+
+    return file;
   }
 
   it("takes any type a Live clip holds, whatever the extension's case", async () => {
@@ -239,5 +257,64 @@ describe("sampleAudio.check route", () => {
 
     // A closed handle's descriptor is -1.
     expect(handles.map(({ fd }) => fd)).toStrictEqual([-1, -1]);
+  });
+
+  it("sends formats a model may not read, each with a caution", async () => {
+    const files = [
+      audioFile("a.wav"),
+      audioFile("b.FLAC"),
+      aiffFile("c.aif", "ima4"),
+      aiffFile("d.aif", "sowt"),
+      audioFile("e.aac"),
+      audioFile("f.m4a"),
+      audioFile("g.mp4"),
+      aiffFile("h.aif", "able"),
+    ];
+
+    expect(await check(files)).toStrictEqual({
+      problems: [
+        ...files.slice(1).map(() => null),
+        "Ableton's compressed AIFF, which models can't read",
+      ],
+      cautions: [
+        null,
+        "FLAC, which your model may not be able to read",
+        "compressed AIFF, which your model may not be able to read",
+        null,
+        "raw AAC, which your model may not be able to read",
+        null,
+        null,
+        null,
+      ],
+    });
+  });
+
+  it("counts a file with a caution, and gives none to one left out", async () => {
+    expect(
+      await check([
+        audioFile("a.flac", 6),
+        audioFile("b.flac", 5),
+        audioFile("c.wav", 4),
+      ]),
+    ).toStrictEqual({
+      problems: [
+        null,
+        "its 5 MB would pass the 10 MB limit per call; read this clip in another call",
+        null,
+      ],
+      cautions: ["FLAC, which your model may not be able to read", null, null],
+    });
+  });
+
+  it("gives no caution when there's no time to read the header", async () => {
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(AbortSignal.abort());
+
+    expect(await check([aiffFile("a.aif", "ima4")])).toStrictEqual({
+      problems: [null],
+      cautions: [null],
+    });
+    timeout.mockRestore();
   });
 });

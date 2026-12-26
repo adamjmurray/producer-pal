@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { isAbletonAiff } from "./ableton-aiff.ts";
 import { abletonAiff, aiff, chunk, comm, ssnd } from "./aiff-test-helpers.ts";
+import { readAifcCompression } from "./read-aifc-compression.ts";
 
-async function check(file: Buffer): Promise<{ able: boolean; read: number }> {
+async function check(
+  file: Buffer,
+): Promise<{ type: string | null; read: number }> {
   let read = 0;
-  const able = await isAbletonAiff(async (position, length) => {
+  const type = await readAifcCompression(async (position, length) => {
     const bytes = file.subarray(position, position + length);
 
     read += bytes.length;
@@ -15,13 +17,13 @@ async function check(file: Buffer): Promise<{ able: boolean; read: number }> {
     return bytes;
   });
 
-  return { able, read };
+  return { type, read };
 }
 
-describe("isAbletonAiff", () => {
-  it("knows Ableton's encoding by the file's compression type", async () => {
+describe("readAifcCompression", () => {
+  it("reads the compression type and no further", async () => {
     expect(await check(abletonAiff())).toStrictEqual({
-      able: true,
+      type: "able",
       read: 12 + 8 + 22,
     });
   });
@@ -35,7 +37,7 @@ describe("isAbletonAiff", () => {
 
     // The FORM header, two chunk headers and COMM's fields.
     expect(await check(file)).toStrictEqual({
-      able: true,
+      type: "able",
       read: 12 + 8 + 8 + 22,
     });
   });
@@ -47,21 +49,20 @@ describe("isAbletonAiff", () => {
 
     expect(
       await check(aiff("AIFC", ...chunks, comm({ compression: "able" }))),
-    ).toStrictEqual({ able: false, read: 12 + 8 * 100 });
+    ).toStrictEqual({ type: null, read: 12 + 8 * 100 });
   });
 
   it.each([
     ["an empty file", Buffer.alloc(0)],
     ["a WAV", Buffer.from("RIFF\0\0\0\0WAVEfmt ")],
     ["a plain AIFF", aiff("AIFF", comm(), ssnd([1, 2, 3, 4]))],
-    ["another compression", aiff("AIFC", comm({ compression: "ima4" }))],
     ["no COMM", aiff("AIFC", ssnd([1, 2, 3, 4]))],
     ["a COMM without a type", aiff("AIFC", comm(), Buffer.from("able"))],
     ["a file cut off inside COMM", abletonAiff().subarray(0, 40)],
     ["a file cut off inside a chunk header", abletonAiff().subarray(0, 16)],
-  ])("says no to %s", async (_name, file) => {
+  ])("finds none in %s", async (_name, file) => {
     expect(await check(file)).toStrictEqual(
-      expect.objectContaining({ able: false }),
+      expect.objectContaining({ type: null }),
     );
   });
 });

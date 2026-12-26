@@ -15,7 +15,7 @@ import { type ReadClipResult } from "../read-clip.ts";
  * Node decides, since only it can see the files.
  * @param entries - The clips the call read, in result order
  * @param deadline - The request deadline from ToolContext, if any
- * @returns The files to attach, one per entry marked just "attached"
+ * @returns The files to attach, each once, in result order
  */
 export async function attachClipAudio(
   entries: ReadClipResult[],
@@ -45,7 +45,7 @@ export async function attachClipAudio(
     { files: [...clipsByFile.keys()] },
     waitMs,
   );
-  const problems = response.result?.problems;
+  const { problems, cautions } = response.result ?? {};
   const attached: string[] = [];
 
   for (const [i, [file, clips]] of [...clipsByFile].entries()) {
@@ -59,7 +59,7 @@ export async function attachClipAudio(
     for (const entry of clips) {
       entry.sampleAudio =
         problem == null
-          ? attachedNote(entry, clips[0] as ReadClipResult)
+          ? attachedNote(entry, clips[0] as ReadClipResult, cautions?.[i])
           : notAttached(problem);
     }
   }
@@ -108,12 +108,19 @@ function sourceFile(entry: ReadClipResult): string | null {
 /**
  * @param entry - A clip whose file is sent
  * @param first - The first clip using that file
+ * @param caution - What to say about the file, if anything
  * @returns The note for the clip's entry
  */
-function attachedNote(entry: ReadClipResult, first: ReadClipResult): string {
-  return entry === first
-    ? "attached"
-    : `attached: same file as clip ${first.id}`;
+function attachedNote(
+  entry: ReadClipResult,
+  first: ReadClipResult,
+  caution?: string | null,
+): string {
+  if (entry !== first) {
+    return `attached: same file as clip ${first.id}`;
+  }
+
+  return caution == null ? "attached" : `attached: ${caution}`;
 }
 
 /**

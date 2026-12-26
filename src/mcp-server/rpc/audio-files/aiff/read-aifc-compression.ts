@@ -10,6 +10,9 @@ import {
   parseAiffChunk,
 } from "./aiff-chunks.ts";
 
+/** The compression type of Ableton's own encoding, which only Live decodes. */
+export const ABLETON_COMPRESSION = "able";
+
 /** Why a file in Ableton's encoding isn't sent. */
 export const ABLETON_AIFF_PROBLEM =
   "Ableton's compressed AIFF, which models can't read";
@@ -18,16 +21,16 @@ export const ABLETON_AIFF_PROBLEM =
 const MAX_CHUNKS = 100;
 
 /**
- * Whether a file is AIFF in Ableton's own encoding, which only Live decodes.
- * Reads chunk headers, never the samples.
+ * Find an AIFF-C file's compression type. Reads chunk headers, never the
+ * samples.
  * @param read - Reads bytes at a position, fewer at the end of the file
- * @returns True when it is
+ * @returns The type, or null when the file is anything else or is cut off
  */
-export async function isAbletonAiff(
+export async function readAifcCompression(
   read: (position: number, length: number) => Promise<Buffer>,
-): Promise<boolean> {
+): Promise<string | null> {
   if (aiffForm(await read(0, AIFF_HEADER_BYTES)) !== "AIFC") {
-    return false;
+    return null;
   }
 
   let position = AIFF_HEADER_BYTES;
@@ -36,20 +39,21 @@ export async function isAbletonAiff(
     const header = await read(position, CHUNK_HEADER_BYTES);
 
     if (header.length < CHUNK_HEADER_BYTES) {
-      return false;
+      return null;
     }
 
     const { id, start, size, next } = parseAiffChunk(header, position);
 
     if (id === "COMM") {
-      return (
-        size >= AIFC_COMM_BYTES &&
-        aifcCompression(await read(start, AIFC_COMM_BYTES)) === "able"
-      );
+      const comm = await read(start, AIFC_COMM_BYTES);
+
+      return Math.min(size, comm.length) < AIFC_COMM_BYTES
+        ? null
+        : aifcCompression(comm);
     }
 
     position = next;
   }
 
-  return false;
+  return null;
 }

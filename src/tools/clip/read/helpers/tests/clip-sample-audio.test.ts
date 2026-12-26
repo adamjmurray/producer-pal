@@ -36,10 +36,13 @@ function audioClip(sceneIndex: number, file: string | null): void {
   });
 }
 
-function answerCheck(problems: Array<string | null>): void {
+function answerCheck(
+  problems: Array<string | null>,
+  cautions: Array<string | null> = problems.map(() => null),
+): void {
   vi.mocked(requestNode).mockResolvedValue({
     success: true,
-    result: { problems },
+    result: { problems, cautions },
   });
 }
 
@@ -161,6 +164,27 @@ describe("readClip include sample-audio", () => {
       shared,
     ]);
     expect(context.audioFiles).toStrictEqual(["/takes/a.wav", "/takes/b.wav"]);
+  });
+
+  it("sends a file with a caution, on the first clip that uses it", async () => {
+    const caution = "FLAC, which your model may not be able to read";
+
+    audioClip(0, "/takes/gone.wav");
+    audioClip(1, "/takes/a.flac");
+    audioClip(2, "/takes/b.wav");
+    audioClip(3, "/takes/a.flac");
+    answerCheck(["file not found", null, null], [null, caution, null]);
+
+    const { result, context } = await readAudio("t0/s0,t0/s1,t0/s2,t0/s3");
+    const entries = result as ReadClipResult[];
+
+    expect(entries.map((e) => e.sampleAudio)).toStrictEqual([
+      "not attached: file not found",
+      `attached: ${caution}`,
+      "attached",
+      `attached: same file as clip ${entries[1]!.id}`,
+    ]);
+    expect(context.audioFiles).toStrictEqual(["/takes/a.flac", "/takes/b.wav"]);
   });
 
   it("sends a clip named by both path and id once", async () => {

@@ -423,12 +423,14 @@ Claude Code, and Antigravity (CLI and desktop) don't pass audio to the model.
 - Up to 10 MB of files per call. Clips that share a file send it once. A clip
   that doesn't fit, or whose file can't be read, says so in its result
 
-Which files the model understands (GPT-6.3 Astra, December 2026):
+Which files the model understands (tested with GPT-6.3 Astra in Codex, December
+2026):
 
-- **Tested:** WAV, and uncompressed AIFF, which is sent as WAV (same samples)
-- **Should work, untested:** MP3, Ogg Vorbis and M4A. They are on OpenAI's list
-  of audio formats
-- **Not understood yet:** FLAC and compressed AIFF. They are sent as they are
+- **Understood:** WAV (including 24-bit and 32-bit float), uncompressed AIFF
+  (sent as WAV, same samples), MP3, Ogg Vorbis, and M4A with AAC or Apple
+  Lossless
+- **Not understood:** FLAC, compressed AIFF and raw AAC. They are sent as they
+  are, and the clip's result says the model may not be able to read them
 - **Skipped:** Ableton's own compressed AIFF, which many factory samples use.
   The clip's result says so
 

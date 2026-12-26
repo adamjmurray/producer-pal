@@ -12,16 +12,22 @@ clips.
 - **Every clip's entry says what happened to its file**, in `sampleAudio`. A
   clip with no file to send is still read, and the others still get theirs. A
   target that can't be read keeps its usual skip entry, with no `sampleAudio`.
-- **Audio blocks follow the text, in entry order**, one per entry marked just
-  `attached`.
+- **Audio blocks follow the text, in entry order**, one per file sent.
 - **Files are sent as stored, except uncompressed AIFF**, which is repackaged as
   WAV (same samples, `audio/wav`) so more models can understand it. That covers
-  plain AIFF, and AIFF-C of type `NONE`, `twos`, `sowt`, `in24`, `in32`, `fl32`
-  or `fl64`. Any other AIFF-C but `able`, and a malformed file, goes as stored.
-  The entry doesn't mention the change.
+  plain AIFF, and AIFF-C of type `NONE`, `twos`, `sowt`, `in24`, `in32`, `fl32`,
+  `FL32`, `fl64` or `FL64`, at 8, 16, 24 or 32 bits (64 for `fl64` and `FL64`).
+  Other bit depths go as stored, with no caution. Any other AIFF-C but `able`,
+  and a malformed file, also goes as stored. The entry doesn't mention the
+  change.
 - **AIFF-C of type `able` isn't sent.** It is Ableton's own encoding, used by
   many factory samples, and models can't read it. It doesn't count toward the
   limit.
+- **FLAC, raw AAC (`.aac`) and any other compressed AIFF-C are sent with a
+  caution**: GPT-6.3 Astra in Codex didn't understand them, but another model
+  may. An AIFF whose header there was no time to read gets no caution. Astra did
+  understand WAV, uncompressed AIFF, MP3, Ogg Vorbis, and M4A with AAC or Apple
+  Lossless (tested December 2026).
 - **A file is sent once per call**, however many clips use it. It counts once
   toward the limit, and later entries name the first clip that uses it.
 - **One call sends at most 10 MB of files**, counted before base64 (1 MB =
@@ -31,6 +37,9 @@ clips.
 | `sampleAudio`                                                                                | When                                          |
 | -------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `attached`                                                                                   | The file is in the result                     |
+| `attached: FLAC, which your model may not be able to read`                                   | A `.flac` file                                |
+| `attached: raw AAC, which your model may not be able to read`                                | An `.aac` file                                |
+| `attached: compressed AIFF, which your model may not be able to read`                        | AIFF-C we neither convert nor skip            |
 | `attached: same file as clip 123`                                                            | An earlier entry, clip 123, has the same file |
 | `not attached: not an audio clip`                                                            | MIDI, envelope or step sequencer clip         |
 | `not attached: the clip has no file`                                                         | Live gives no path for it                     |

@@ -153,7 +153,7 @@ export interface ReadClipResult {
   /** Each automated parameter (with a `detail` when its events couldn't be read or it won't play), or why there are none to report */
   envelopes?: ClipEnvelope[] | string;
 
-  /** "attached" when the source file follows the result (naming the earlier clip that shares it, if any), or why it doesn't */
+  /** "attached" when the source file follows the result (naming the earlier clip that shares it, or cautioning that a model may not read it), or why it doesn't */
   sampleAudio?: string;
 
   /** What the read couldn't produce for this clip */

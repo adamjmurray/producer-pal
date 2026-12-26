@@ -12,8 +12,12 @@ import {
   type McpResponse,
   type McpResponseContent,
 } from "../../max-api-adapter.ts";
-import { ABLETON_AIFF_PROBLEM, isAbletonAiff } from "./aiff/ableton-aiff.ts";
 import { aiffToWav } from "./aiff/aiff-to-wav.ts";
+import {
+  ABLETON_AIFF_PROBLEM,
+  ABLETON_COMPRESSION,
+  readAifcCompression,
+} from "./aiff/read-aifc-compression.ts";
 import { audioMimeType } from "./audio-mime-type.ts";
 import { unlessAborted } from "./unless-aborted.ts";
 
@@ -95,11 +99,11 @@ async function readAudio(
       };
     }
 
-    const able = await isAbletonAiff(async (position, length) =>
+    const compression = await readAifcCompression(async (position, length) =>
       bytes.subarray(position, position + length),
     );
 
-    if (able) {
+    if (compression === ABLETON_COMPRESSION) {
       return { problem: `${ABLETON_AIFF_PROBLEM}: ${file}` };
     }
 

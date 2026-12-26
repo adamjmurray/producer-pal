@@ -32,4 +32,6 @@ export interface SampleAudioCheckArgs {
 export interface SampleAudioCheckResult {
   /** Per file: why it can't be attached, or null when it can */
   problems: Array<string | null>;
+  /** Per file: what to say about one that is attached, or null for nothing */
+  cautions: Array<string | null>;
 }
