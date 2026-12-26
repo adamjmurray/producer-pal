@@ -6,8 +6,8 @@ import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { arrangementPath } from "#src/tools/shared/validation/helpers/object-paths.ts";
 import { targetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
 import {
+  frozenTrackReason,
   isFrozenTrack,
-  UNFREEZE_ADVICE,
 } from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { groupTrackHoldsNoClips } from "./slot-contents/group-track-clips.ts";
@@ -94,7 +94,7 @@ export function clipCopyBlocker(
   // A frozen track still reports has_midi_input, so the type check passes and
   // the copy is refused anyway.
   if (isFrozenTrack(track)) {
-    return `track ${targetLabel(track)} is frozen; ${UNFREEZE_ADVICE}`;
+    return frozenTrackReason(track);
   }
 
   return null;

@@ -5,13 +5,20 @@
 // into it goes unheard, so only such an edit says so.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { executeNoteCode } from "#src/live-api-adapter/protocols/code-exec-v8-protocol.ts";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { mockClipNotes } from "#src/test/mocks/mock-clip-notes.ts";
 import { children } from "#src/test/mocks/mock-live-api.ts";
 import {
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
+import {
+  codeExecFailure,
+  codeExecSuccess,
+  codeNote,
+} from "#src/tools/clip/code-exec/tests/code-exec-test-helpers.ts";
 import { answerEnvelopeRoutes } from "#src/tools/clip/envelopes/tests/envelope-route-test-helpers.ts";
 import {
   setupAudioClipMock,
@@ -26,7 +33,28 @@ vi.mock(
   () => ({ requestNode: vi.fn(), handleNodeResponse: vi.fn() }),
 );
 
+vi.mock(
+  import("#src/live-api-adapter/protocols/code-exec-v8-protocol.ts"),
+  () => ({
+    executeNoteCode: vi.fn(),
+    executeNoteCodeWithData: vi.fn(),
+    requestCodeExecution: vi.fn(),
+    handleCodeExecResult: vi.fn(),
+  }),
+);
+
 const NOTE = "track t0 is frozen: not heard until the user unfreezes it";
+
+const C3 = {
+  pitch: 60,
+  start_time: 0,
+  duration: 1,
+  velocity: 100,
+  mute: 0,
+  probability: 1,
+  velocity_deviation: 0,
+  release_velocity: 64,
+};
 
 /** A param of the device at t0/d0. */
 const DEVICE_PARAM = "472";
@@ -42,9 +70,27 @@ const detailOf = async (args: object): Promise<string> => {
   return (entry as { detail?: string }).detail ?? "";
 };
 
+/**
+ * Make the clip hold these notes.
+ * @param notes - The notes
+ * @param failing - A Live call that throws
+ */
+function holdNotes(notes: object[], failing?: string): void {
+  const { methods } = mockClipNotes(notes);
+
+  mocks.clip123.call.mockImplementation((method, ...args) => {
+    if (method === failing) {
+      throw new Error(`${method} failed`);
+    }
+
+    return methods[method]?.(...args);
+  });
+}
+
 beforeEach(() => {
   mocks = setupUpdateClipMocks();
   setupMidiClipMock(mocks.clip123);
+  holdNotes([C3]);
   registerMockObject("track", {
     path: livePath.track(0),
     type: "Track",
@@ -64,13 +110,15 @@ beforeEach(() => {
 
 describe("update-clip on a frozen track", () => {
   it.each([
-    { notes: "C3 1|1" },
+    { notes: "D3 1|1" },
     { transforms: "velocity = 10" },
     { preTransforms: "v0" },
     { quantize: 1 },
     { quantizeGrid: "1/8" },
+    { quantizePitch: "C3" },
+    { transforms: "D3: velocity = 10", quantize: 1 },
     { duplicateLoop: true },
-    { name: "A", notes: "C3 1|1" },
+    { name: "A", notes: "D3 1|1" },
   ])("says a MIDI clip's %o isn't heard", async (args) => {
     expect(await detailOf(args)).toContain(NOTE);
   });
@@ -81,6 +129,7 @@ describe("update-clip on a frozen track", () => {
     { warpMode: "beats" },
     { warping: false },
     { transforms: "gain = -6" },
+    { warpOp: "remove", warpBeatTime: 1 },
   ])("says an audio clip's %o isn't heard", async (args) => {
     setupAudioClipMock(mocks.clip123, { file_path: "a.wav" });
 
@@ -99,8 +148,79 @@ describe("update-clip on a frozen track", () => {
     { name: "A", duplicateLoop: false },
     // Ignored on a MIDI clip, so nothing changed.
     { name: "A", gainDb: -6 },
+    // Nothing matches, or the note is already like that.
+    { transforms: "D3: velocity = 10" },
+    { preTransforms: "D3: v0" },
+    { transforms: "velocity = 100" },
+    { name: "A", transforms: "D3: velocity = 10" },
+    { quantizePitch: "D3" },
+    { quantize: 0 },
   ])("says nothing for %o", async (args) => {
     expect(await detailOf(args)).not.toContain("frozen");
+  });
+
+  it.each([
+    { transforms: "velocity = 10" },
+    { preTransforms: "v0" },
+    { quantize: 1 },
+    { quantizeGrid: "1/8" },
+  ])("says nothing for %o on a clip with no notes", async (args) => {
+    holdNotes([]);
+
+    expect(await detailOf(args)).not.toContain("frozen");
+  });
+
+  it.each([
+    { looping: true },
+    { name: "A", looping: true, warping: false },
+    { transforms: "gain = 0" },
+  ])("says nothing for a warped audio clip's %o", async (args) => {
+    setupAudioClipMock(mocks.clip123, { file_path: "a.wav", gain: 0.4 });
+
+    expect(await detailOf(args)).not.toContain("frozen");
+  });
+
+  it("says so when looping turns an audio clip's warp on", async () => {
+    setupAudioClipMock(mocks.clip123, { file_path: "a.wav", warping: 0 });
+
+    expect(await detailOf({ looping: true })).toContain(NOTE);
+  });
+
+  describe("when Live fails partway", () => {
+    it("says so for notes that landed first", async () => {
+      holdNotes([C3], "quantize");
+
+      const detail = await detailOf({ notes: "D3 1|1", quantize: 1 });
+
+      expect(detail).toContain("already changed: notes");
+      expect(detail).toContain(NOTE);
+    });
+
+    it("says nothing when only a rename landed", async () => {
+      holdNotes([C3], "quantize");
+
+      const detail = await detailOf({ name: "A", quantize: 1 });
+
+      expect(detail).toContain("already changed: name");
+      expect(detail).not.toContain("frozen");
+    });
+  });
+
+  it("says the notes code wrote aren't heard", async () => {
+    vi.mocked(executeNoteCode).mockResolvedValue(
+      codeExecSuccess([codeNote(62, 0)]),
+    );
+
+    expect(await detailOf({ code: "return notes" })).toContain(NOTE);
+  });
+
+  it("says nothing when the code failed", async () => {
+    vi.mocked(executeNoteCode).mockResolvedValue(codeExecFailure("boom"));
+
+    const detail = await detailOf({ name: "A", code: "return notes" });
+
+    expect(detail).toContain("boom");
+    expect(detail).not.toContain("frozen");
   });
 
   it("names the freeze once when a refused move comes with a rename", async () => {

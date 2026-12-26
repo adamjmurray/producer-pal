@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { RENDERED_CHANGES } from "../entries/rendered-changes.ts";
 import { type ClipContext } from "#src/notation/transform/helpers/transform-context.ts";
 import { withClipWarningLabel } from "#src/notation/transform/transform-warning-label.ts";
 import { type Notation } from "#src/shared/notation.ts";
@@ -19,8 +20,8 @@ import {
   handleDuplicateLoop,
   handleDuplicateLoopWithEdits,
   handleNoteUpdates,
-  handleQuantization,
 } from "../notes/note-updates.ts";
+import { handleQuantization } from "../notes/handle-quantization.ts";
 import {
   type ClipReasons,
   ignoreClipParams,
@@ -259,12 +260,6 @@ function updateOneClip(params: ProcessSingleClipUpdateParams): void {
     notation: context.notation,
   });
 
-  // Journal the landing first: the report reads the clip when the region moved,
-  // and a throw there keeps the entry for the notes that did land.
-  if (noteResult != null) {
-    noteLanded(reasons, "notes", { id: clip.id });
-  }
-
   reportNotesOutsideRegion(params, isAudioClip, noteResult);
 
   // Handle quantization (after notes so newly merged notes get quantized)
@@ -318,10 +313,15 @@ function writeAudioParams(params: ProcessSingleClipUpdateParams): void {
     params;
 
   setAudioParameters(clip, { gainDb, pitchShift, warpMode, warping, looping });
-  forceWarpForLooping(clip, reasons, looping, warping);
+  const forcedWarp = forceWarpForLooping(clip, reasons, looping, warping);
+  // `looping: true` vetoes `warping: false`, and turns warp on when it's off.
+  const warpWritten = forcedWarp || (warping != null && looping !== true);
 
-  if ([gainDb, pitchShift, warpMode, warping, looping].some((v) => v != null)) {
-    noteLanded(reasons, "audio params", { id: clip.id });
+  if (
+    warpWritten ||
+    [gainDb, pitchShift, warpMode].some((value) => value != null)
+  ) {
+    noteLanded(reasons, RENDERED_CHANGES.audioParams, { id: clip.id });
   }
 
   noteClipReadBack(
@@ -421,7 +421,9 @@ function handleAudioClipUpdate(
   clipContext: ClipContext | undefined,
   params: ProcessSingleClipUpdateParams,
 ): ClipContext | undefined {
-  applyAudioTransforms(clip, params.transformString, clipContext);
+  if (applyAudioTransforms(clip, params.transformString, clipContext)) {
+    noteLanded(params.reasons, RENDERED_CHANGES.audioParams, { id: clip.id });
+  }
 
   if (params.preTransformString != null) {
     ignoreClipParams(

@@ -109,6 +109,14 @@ export function readLiveSet(
     result.isPlaying = isPlaying;
   }
 
+  if (includeFlags.includeRecording) {
+    const mode = liveSet.getProperty("record_mode");
+
+    if (mode === 0 || mode === 1) {
+      result.recordMode = mode === 1;
+    }
+  }
+
   // Tracks: full details or counts
   if (includeFlags.includeTracks) {
     result.tracks = trackIds.map((_trackId, trackIndex) =>

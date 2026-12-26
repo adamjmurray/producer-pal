@@ -137,7 +137,6 @@ export function addStateIfNotDefault(
  * @param track - Track object
  * @param category - Track category (regular, return, or master)
  * @param isGroup - Whether the track is a group
- * @param canBeArmed - Whether the track can be armed
  * @param includeRoutings - Whether to include current routing info
  * @param includeAvailableRoutings - Whether to include available routing options
  */
@@ -146,15 +145,11 @@ export function addRoutingInfo(
   track: LiveAPI,
   category: string,
   isGroup: boolean,
-  canBeArmed: boolean,
   includeRoutings: boolean,
   includeAvailableRoutings: boolean,
 ): void {
   if (includeRoutings) {
-    Object.assign(
-      result,
-      processCurrentRouting(track, category, isGroup, canBeArmed),
-    );
+    Object.assign(result, processCurrentRouting(track, category, isGroup));
   }
 
   if (includeAvailableRoutings) {

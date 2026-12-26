@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { SILENT_CHANGES } from "./call/unheard-device-write.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { macroNumber } from "#src/tools/shared/device/helpers/params/hidden-macros.ts";
 import { type MappedMacros } from "#src/tools/shared/device/rack-macro-mappings.ts";
@@ -106,7 +107,7 @@ function setVariationIndex(
   }
 
   device.set("selected_variation_index", index);
-  noteLanded(notes, "variation index");
+  noteLanded(notes, SILENT_CHANGES.variationIndex);
 
   return true;
 }

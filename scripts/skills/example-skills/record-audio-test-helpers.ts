@@ -14,6 +14,7 @@ export interface FakeTrack {
 }
 
 export interface FakeOptions {
+  transport?: { recordMode?: boolean; isPlaying?: boolean };
   tracks?: FakeTrack[];
   /** autoStop lines: the record call's, then each wait-for-stop's */
   autoStops?: string[];
@@ -27,6 +28,8 @@ export interface FakeOptions {
   inputs?: string[];
   /** The input a routing write lands on, whatever was asked */
   routesTo?: string;
+  channels?: string[] | null;
+  finalRouting?: Args;
   /** Aborted as the capture track is created, after Live made it */
   abortOnCreate?: AbortController;
   abortOnRecord?: AbortController;
@@ -41,6 +44,7 @@ export interface Logged {
   url: string;
 }
 
+const POST_MIXER = "Post Mixer";
 const CAPTURE = { id: "9", path: "t2" };
 
 /**
@@ -65,12 +69,33 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
       { id: "2", path: "t1", name: "Keys", isArmed: true },
     ]
   ).map((t) => ({ ...t }));
+  const transport = options.transport ?? { recordMode: false };
   const autoStops = [...(options.autoStops ?? ["stopped at 2|1"])];
   const calls: Logged[] = [];
   let startTime = "3|1";
   let recordedFrom = startTime;
   const inputs = options.inputs ?? ["Bass", "Keys", "Main"];
   let routedFrom: string | undefined;
+  const { channels = ["Pre FX", "Post FX", POST_MIXER] } = options;
+  const availableInputRoutingChannels = channels?.map((name) => ({ name }));
+  let routing: Args = { inputRoutingChannel: { name: POST_MIXER } };
+
+  const updateRouting = (args: Args): void => {
+    if (typeof args.inputRoutingType === "string") {
+      const sent = args.inputRoutingType.toLowerCase();
+
+      routedFrom =
+        options.routesTo ?? inputs.find((name) => name.toLowerCase() === sent);
+    }
+
+    if (args.monitoringState != null) {
+      routing = {
+        inputRoutingChannel: { name: args.inputRoutingChannel ?? POST_MIXER },
+        monitoringState: args.monitoringState,
+        ...options.finalRouting,
+      };
+    }
+  };
 
   const takes = (): Array<{ start: string; length: string }> =>
     (options.takes ?? [{}]).map((t) => ({
@@ -122,6 +147,7 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
     switch (tool) {
       case "ppal-read-live-set":
         return {
+          ...transport,
           ...stopped,
           timeSignature: "4/4",
           tracks: tracks.map((t) => ({ ...t })),
@@ -152,26 +178,15 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
           }
         }
 
-        // As the tool does: the first input whose name matches, ignoring case.
-        if (typeof args.inputRoutingType === "string") {
-          const sent = args.inputRoutingType.toLowerCase();
-
-          routedFrom =
-            options.routesTo ??
-            inputs.find((name) => name.toLowerCase() === sent);
-        }
+        updateRouting(args);
 
         return {};
       case "ppal-read-track":
         return {
           availableInputRoutingTypes: inputs.map((name) => ({ name })),
           inputRoutingType: { name: routedFrom ?? "Ext. In" },
-          availableInputRoutingChannels: [
-            "Pre FX",
-            "Post FX",
-            "Post Mixer",
-          ].map((name) => ({ name })),
-          inputRoutingChannel: { name: "Post Mixer" },
+          availableInputRoutingChannels,
+          ...routing,
           arrangementClips: takes().map((_, i) => ({ id: String(50 + i) })),
         };
 

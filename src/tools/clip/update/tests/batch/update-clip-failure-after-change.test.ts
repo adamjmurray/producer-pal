@@ -61,6 +61,49 @@ describe("updateClip - Live throws after something of a clip landed", () => {
     vi.mocked(executeNoteCode).mockReset();
   });
 
+  describe("after note params", () => {
+    beforeEach(() => {
+      setupMidiClipMock(mocks.clip123);
+      mocks.clip123.call("add_new_notes", {
+        notes: [
+          {
+            ...toLiveApiNote(codeNote(60, 0, { velocity: 100 })),
+            mute: 0,
+            release_velocity: 64,
+          },
+        ],
+      });
+      // Code runs last
+      vi.mocked(executeNoteCode).mockRejectedValue(new Error(LIVE_FAILURE));
+    });
+
+    it.each([
+      { transforms: "velocity = 100" },
+      { transforms: "D3: velocity = 10" },
+      { notes: "C3 1|1" },
+      { quantizePitch: "D3" },
+      { quantize: 0 },
+    ])("skips the clip when %o changed nothing", async (args) => {
+      await expect(
+        updateClip({ id: "123", ...args, code: "return notes" }),
+      ).rejects.toThrow(new Error(LIVE_FAILURE));
+    });
+
+    it.each([
+      [{ transforms: "velocity = 10" }, "notes"],
+      [{ notes: "D3 1|1" }, "notes"],
+      [{ quantize: 1 }, "quantize"],
+    ])("keeps the entry when %o changed the clip", async (args, landed) => {
+      expect(
+        await updateClip({ id: "123", ...args, code: "return notes" }),
+      ).toStrictEqual({
+        id: "123",
+        path: "t0/s0",
+        detail: `${LIVE_FAILURE}; already changed: ${landed}`,
+      });
+    });
+  });
+
   it("keeps the entry when code's notes landed only in part", async () => {
     setupMidiClipMock(mocks.clip123);
     mocks.clip123.call("add_new_notes", {

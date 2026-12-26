@@ -180,7 +180,10 @@ function finish<Args, Parsed, P, Checked, E extends object, Each>(
       // After the writes and the tool's settle: the paths are where they stay.
       const written = { targets, checked, entries, outcomes };
 
-      noteFrozenTracks(spec.unheardWhenFrozen, written);
+      noteFrozenTracks(spec.unheardWhenFrozen, {
+        ...written,
+        landed: runs.map(({ landed }) => landed),
+      });
       noteMovedPaths(spec.locate, written);
 
       return result;

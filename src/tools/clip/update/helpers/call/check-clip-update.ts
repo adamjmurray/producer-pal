@@ -5,7 +5,7 @@ import { type Target } from "#src/tools/shared/write-pipeline/write-pipeline-typ
 import { refuseUnreadableNoteEdits } from "../notes/note-edit-refusal.ts";
 import { type ClipRun } from "./clip-run.ts";
 import { cutBlocker } from "./cut-clip.ts";
-import { type ClipCall } from "./parse-clip-call.ts";
+import { type ClipCall, type SplitRequest } from "./parse-clip-call.ts";
 import { type ClipPayload } from "./resolve-clip-targets.ts";
 
 /**
@@ -60,14 +60,34 @@ export function checkClipUpdate(
 
   run.refused = unreadable;
 
-  const { split } = call;
-
-  // How many clips the cut is to measure, for what it says of the call as a
-  // whole once every one has been.
-  run.splitCount =
-    split == null
-      ? 0
-      : clips.filter((clip) => cutBlocker(clip, split) == null).length;
+  if (call.split != null) {
+    planCuts(clips, call.split, run);
+  }
 
   return call;
+}
+
+/**
+ * Note which clips the cut is to measure and where the ones it can't cut sit,
+ * for what it says of the call as a whole once every clip has been reached.
+ * @param clips - The call's clips
+ * @param split - The call's split
+ * @param run - The call's shared state, added to
+ */
+function planCuts(clips: LiveAPI[], split: SplitRequest, run: ClipRun): void {
+  for (const clip of clips) {
+    if (cutBlocker(clip, split) == null) {
+      run.splitCount++;
+    } else if ((clip.getProperty("is_arrangement_clip") as number) > 0) {
+      // A session clip has no place on the timeline, so it spans nothing.
+      const start = clip.getProperty("start_time") as number;
+      const end = clip.getProperty("end_time") as number;
+
+      run.uncuttable.push({
+        clipId: clip.id,
+        clipArrangementStart: start,
+        clipLength: end - start,
+      });
+    }
+  }
 }

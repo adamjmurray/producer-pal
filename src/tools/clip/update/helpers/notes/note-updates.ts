@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { RENDERED_CHANGES } from "../entries/rendered-changes.ts";
 import { applyV0Deletions } from "#src/notation/helpers/apply-v0-deletions.ts";
 import { abletonBeatsToDuration } from "#src/notation/barbeat/time/barbeat-time.ts";
 import {
@@ -23,7 +24,6 @@ import {
 } from "#src/notation/transform/transformed-count.ts";
 import { type NoteEvent } from "#src/notation/types.ts";
 import { type Notation } from "#src/shared/notation.ts";
-import { noteNameToMidi } from "#src/shared/pitch.ts";
 import { type NoteUpdateResult } from "#src/tools/clip/helpers/clip-results.ts";
 import { type CallScale } from "#src/tools/shared/schema/scale/call-scale.ts";
 import {
@@ -53,23 +53,12 @@ import {
   reportTransformsChangedNothing,
   type StagedTransforms,
 } from "./transform-no-change-report.ts";
-import { QUANTIZE_GRID, QUANTIZE_GRID_ALIASES } from "./quantize-grid.ts";
 import {
   mutedNotesHit,
   reportMutedCopies,
   reportNoteWriteEffects,
-  reportMutedQuantize,
 } from "./muted-note-effects.ts";
 import { CLIP_IS_AUDIO, ignoredText } from "#src/shared/max/ignored-wording.ts";
-
-interface QuantizationOptions {
-  /** Quantization strength 0-1 */
-  quantize?: number;
-  /** Note grid value */
-  quantizeGrid?: string;
-  /** Limit to specific pitch as note name, e.g., C3, D#4 (optional) */
-  quantizePitch?: string;
-}
 
 /**
  * Handle note updates: overlay new notes onto existing notes (v0 deletes).
@@ -182,7 +171,8 @@ export function handleNoteUpdates(
   writeClipNotes(clip, origins, {
     edited: notes,
     written: mergedNotes,
-    onLanded: () => noteLanded(reasons, "notes", { id: clip.id }),
+    onLanded: () =>
+      noteLanded(reasons, RENDERED_CHANGES.notes, { id: clip.id }),
   });
 
   // Restating an existing note is a deliberate overwrite, so it isn't reported.
@@ -323,7 +313,7 @@ export function handleDuplicateLoop(
 
   clip.call("duplicate_loop");
   // A later failure keeps the entry and says the clip was doubled.
-  noteLanded(reasons, "loop doubled", { id: clip.id });
+  noteLanded(reasons, RENDERED_CHANGES.loopDoubled, { id: clip.id });
 
   // duplicate_loop mutates the clip in place (same id). Recreate from id to dodge
   // LiveAPI staleness - matters for arrangement clips - before reading the count.
@@ -524,64 +514,4 @@ function applyPreTransformsToExisting(
   );
 
   return { notes: existingNotes, outcome };
-}
-
-/**
- * Handle quantization for MIDI clips
- * @param clip - The clip to quantize
- * @param reasons - What each clip has to say beyond its result, added to
- * @param options - Quantization options
- * @param options.quantize - Quantization strength 0-1 (defaults to 1)
- * @param options.quantizeGrid - Note grid value (defaults to 1/16)
- * @param options.quantizePitch - Limit to specific pitch (optional)
- */
-export function handleQuantization(
-  clip: LiveAPI,
-  reasons: ClipReasons,
-  { quantize, quantizeGrid, quantizePitch }: QuantizationOptions,
-): void {
-  if (quantize == null && quantizeGrid == null && quantizePitch == null) {
-    return;
-  }
-
-  // Grid or pitch alone means "quantize fully"; strength defaults to 1
-  const strength = quantize ?? 1;
-
-  // Skip for audio clips. Grid or pitch alone triggers quantization, so name
-  // what the caller sent rather than a `quantize` they may not have.
-  if ((clip.getProperty("is_midi_clip") as number) <= 0) {
-    const sent = [
-      quantize != null ? "quantize" : null,
-      quantizeGrid != null ? "quantizeGrid" : null,
-      quantizePitch != null ? "quantizePitch" : null,
-    ].filter((param) => param != null);
-
-    ignoreClipParams(reasons, clip.id, sent, ignoredText(sent, CLIP_IS_AUDIO));
-
-    return;
-  }
-
-  // Default to 1/16 when no grid given: the finest common grid, so it moves
-  // notes the least (safest when the model didn't specify one).
-  const requestedGrid = quantizeGrid ?? "1/16";
-
-  // Bridge n/N note-value aliases to their native grid form before lookup
-  const grid = QUANTIZE_GRID_ALIASES[requestedGrid] ?? requestedGrid;
-  const gridValue = QUANTIZE_GRID[grid];
-
-  // Live quantizes muted notes too; the model can't see them, so say how many
-  // moved. The read before is the only one a clip with no muted notes costs.
-  const before = readClipNotes(clip);
-
-  if (quantizePitch != null) {
-    // Refused up front by updateClip, so this reads back a known-good name.
-    const midiPitch = noteNameToMidi(quantizePitch) as number;
-
-    clip.call("quantize_pitch", midiPitch, gridValue, strength);
-  } else {
-    clip.call("quantize", gridValue, strength);
-  }
-
-  noteLanded(reasons, "quantize", { id: clip.id });
-  reportMutedQuantize(clip, reasons, before);
 }

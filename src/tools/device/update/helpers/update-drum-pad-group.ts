@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { SILENT_CHANGES } from "./call/unheard-device-write.ts";
 import { paramEntryKey } from "#src/tools/device/update/device-params-schema.ts";
 import {
   type ParamResult,
@@ -135,10 +136,12 @@ export function updateDrumPadGroup(
     pad != null && (applicable.mute != null || applicable.solo != null);
 
   if (muteSoloOnPad) {
-    updateNonDeviceProperties(pad, "DrumPad", {
-      mute: applicable.mute,
-      solo: applicable.solo,
-    });
+    updateNonDeviceProperties(
+      pad,
+      "DrumPad",
+      { mute: applicable.mute, solo: applicable.solo },
+      newTargetNotes(landed),
+    );
   }
 
   const chainOptions = muteSoloOnPad
@@ -270,7 +273,7 @@ function applyToChains(
   // Only reachable on a single-chain pad; a stacked pad drops `name` above.
   if (options.name != null) {
     first.set("name", stripReturnChainLetter(first, options.name));
-    noteLanded(notes, "name");
+    noteLanded(notes, SILENT_CHANGES.name);
   }
 
   let mixer: NonDeviceWrites = {};

@@ -11,6 +11,7 @@ import {
   newConvertProgress,
 } from "#src/tools/clip/convert/apply-clip-convert.ts";
 import { type SplitRun } from "#src/tools/shared/arrangement/arrangement-splitting.ts";
+import { type SplitClipSpan } from "#src/tools/shared/arrangement/splitting/arrangement-splitting-warnings.ts";
 import {
   type LandingLog,
   newLandingLog,
@@ -45,6 +46,8 @@ export interface ClipRun {
   refused: Map<string, string>;
   /** How many clips the call set out to cut */
   splitCount: number;
+  /** Where the arrangement clips it can't cut sit */
+  uncuttable: SplitClipSpan[];
   /** What the call's conversions know of each other */
   convert: ConvertProgress;
 }
@@ -65,6 +68,7 @@ export function newClipRun(context: Partial<ToolContext>): ClipRun {
     calledOff: new Set(),
     refused: new Map(),
     splitCount: 0,
+    uncuttable: [],
     convert: newConvertProgress(),
   };
 }

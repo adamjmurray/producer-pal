@@ -35,6 +35,7 @@ const ALL_FLAGS_FALSE = {
   includeSampleAudio: false,
   includeMixer: false,
   includeLocators: false,
+  includeRecording: false,
 };
 
 describe("parseIncludeArray", () => {
@@ -67,6 +68,7 @@ describe("parseIncludeArray", () => {
     expect(result.includeColor).toBe(true);
     expect(result.includeMixer).toBe(true);
     expect(result.includeLocators).toBe(true);
+    expect(result.includeRecording).toBe(true);
 
     // Clip/device options no longer in song scope
     expect(result.includeClipNotes).toBe(false);
@@ -326,6 +328,7 @@ describe("option ↔ flag round-trip (every option)", () => {
     ["includeSampleAudio", "sample-audio"],
     ["includeMixer", "mixer"],
     ["includeLocators", "locators"],
+    ["includeRecording", "recording"],
   ];
 
   it.each(PAIRS)("parse: flag %s comes from option %s", (flag, option) => {
