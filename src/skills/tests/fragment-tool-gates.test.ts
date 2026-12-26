@@ -16,7 +16,7 @@ import {
 // they carry no gate.
 const DRIVERS = new Set(["standard", "basic"]);
 
-const ALL_TOOLS = [...TOOL_NAMES, "ppal-live-api"];
+const ALL_TOOLS = [...TOOL_NAMES, "ppal-live-api", "ppal-listen"];
 
 /**
  * The tools a fragment's gate names, or null when it ships unconditionally.

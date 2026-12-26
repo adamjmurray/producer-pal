@@ -5,6 +5,7 @@
 // hosting `vst~`). The request goes to every wrapper over a named Max bus; only
 // the one whose own device id matches `deviceId` answers.
 
+import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
 import { requestChannel } from "#src/live-api-adapter/protocols/request-channel.ts";
 import {
   MAX_SINGLE_MESSAGE_BYTES,
@@ -36,7 +37,9 @@ export type PluginHostOp =
   | "unmap"
   | "slots"
   | "listener_read"
-  | "listener_info";
+  | "listener_info"
+  | "capture_info"
+  | "capture";
 
 export interface PluginHostResponse {
   success: boolean;
@@ -72,7 +75,11 @@ export function requestPluginHost(
   maxWaitMs = Infinity,
 ): Promise<PluginHostResponse> {
   const usual =
-    op === "load" || op === "write" ? SLOW_TIMEOUT_MS : QUICK_TIMEOUT_MS;
+    op === "capture"
+      ? MAX_TIMEOUT_MS
+      : op === "load" || op === "write"
+        ? SLOW_TIMEOUT_MS
+        : QUICK_TIMEOUT_MS;
 
   const payload = JSON.stringify({ deviceId, op, ...args });
   const subject = `device id ${deviceId} (${op})`;

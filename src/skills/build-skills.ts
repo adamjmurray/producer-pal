@@ -11,12 +11,13 @@ import {
   audienceGatedFragments,
   gatedOutFragments,
   remoteScriptGatedFragments,
-  sampleAudioGatedFragments,
+  listeningGatedFragments,
   type SkillsAudience,
 } from "#src/skills/fragment-tool-gates.ts";
 import { fragmentRequires } from "#src/skills/fragment-requires.ts";
 import { resolveIncludes } from "#src/skills/include-resolver.ts";
 import {
+  captureListeningSlot,
   isDisableableSkillSlot,
   isSkillSlotName,
   RETIRED_SKILL_SLOTS,
@@ -65,7 +66,7 @@ export interface BuildSkillsOptions {
   newUser?: boolean;
   /**
    * Whether `ppal-read-clip` offers `sample-audio` to this caller. Omitted
-   * counts as no, and drops the guidance on listening to a clip.
+   * counts as no. Processed audio is gated separately by `ppal-listen`.
    */
   sampleAudio?: boolean;
 }
@@ -178,9 +179,18 @@ export function assembleSkills(
   }
 
   const gatedByTools = gatedOutFragments(tools);
-  const gatedBySampleAudio = sampleAudioGatedFragments(sampleAudio);
+  const capture = tools?.includes("ppal-listen") === true;
+  const samples =
+    sampleAudio === true && (tools == null || tools.includes("ppal-read-clip"));
+  const gatedByListening = listeningGatedFragments(
+    capture || sampleAudio === true,
+  );
 
-  if (sampleAudio === true && !gatedByTools.has("clip-listening")) {
+  if (capture) {
+    builtIns["clip-listening"] = captureListeningSlot(samples);
+  }
+
+  if (samples) {
     builtIns["getting-help"] = gettingHelpSampleAudio;
   }
 
@@ -190,14 +200,12 @@ export function assembleSkills(
   // visible as an unchecked box, while these have nothing on screen to explain
   // them.
   const gated = new Set([...gatedByTools, ...audienceGatedFragments(audience)]);
-  // Tool gating, audience gating, the remote script, and the user's per-slot
-  // off switches empty a fragment the same way, so all resolve through one set.
-  // The remote script and sample audio stay out of `dropped`: the preview
-  // explains that list as tools switched off.
+  // The preview explains `dropped` as tools switched off, so omit the
+  // remote script and audio opt-ins from that list.
   const suppressed = new Set([
     ...gated,
     ...remoteScriptGatedFragments(remoteScript),
-    ...gatedBySampleAudio,
+    ...gatedByListening,
     ...switchableOff(overrides.disabled ?? [], onWarn),
   ]);
 
@@ -235,7 +243,7 @@ export function assembleSkills(
         // "left out" describes a loss the caller never took.
         if (
           gated.has(key) &&
-          !gatedBySampleAudio.has(key) &&
+          !gatedByListening.has(key) &&
           (fragments[key] ?? builtIns[key])
         ) {
           dropped.add(key);

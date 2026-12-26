@@ -115,8 +115,9 @@ describe("plugin-host-v8-protocol", () => {
     try {
       void requestPluginHost("1", "write", { params: [] }, 5000);
       void requestPluginHost("1", "info", {}, 9000);
+      void requestPluginHost("1", "capture", { action: "start" }, 54000);
 
-      expect(schedules).toStrictEqual([5000, 3000]);
+      expect(schedules).toStrictEqual([5000, 3000, 54000]);
     } finally {
       restore();
     }

@@ -25,6 +25,7 @@ import { toolDefReadScene } from "#src/tools/scene/read-scene.def.ts";
 import { toolDefUpdateScene } from "#src/tools/scene/update-scene.def.ts";
 import { toolDefUi } from "#src/tools/ui/ui.def.ts";
 import { toolDefLibrary } from "#src/tools/session/library.def.ts";
+import { toolDefListen } from "#src/tools/session/listen.def.ts";
 import { toolDefPlayback } from "#src/tools/session/playback.def.ts";
 import { toolDefSelect } from "#src/tools/session/select.def.ts";
 import {
@@ -75,10 +76,12 @@ export const STANDARD_TOOL_DEFS: ToolDefFunction[] = [
  * exactly when ppal-live-api is. It is also compiled in only by a dev build
  * (ENABLE_LIVE_API), so a release build never carries it.
  */
-export const OPT_IN_TOOL_DEFS: ToolDefFunction[] = [
+const DIRECT_API_TOOLS: ToolDefFunction[] = [
   toolDefLiveApi,
   ...(process.env.ENABLE_LIVE_API === "true" ? [toolDefPluginHost] : []),
 ];
+
+export const OPT_IN_TOOL_DEFS = [...DIRECT_API_TOOLS, toolDefListen];
 
 /** All standard tool names (frozen). Opt-in tools like ppal-live-api are not included. */
 export const TOOL_NAMES: readonly string[] = Object.freeze(
@@ -182,9 +185,13 @@ export function createMcpServer(
     isLiveApiToolActive(liveApiEnabled, smallModelMode) &&
     (!includedSet || includedSet.has(toolDefLiveApi.toolName))
   ) {
-    for (const toolDef of OPT_IN_TOOL_DEFS) {
+    for (const toolDef of DIRECT_API_TOOLS) {
       toolDef(server, callLiveApi, modes);
     }
+  }
+
+  if (includedSet?.has(toolDefListen.toolName)) {
+    toolDefListen(server, callLiveApi, modes);
   }
 
   // Experimental ppal-ui, only in a build with ENABLE_GEN_UI.

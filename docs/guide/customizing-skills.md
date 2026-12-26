@@ -66,7 +66,7 @@ a whole area you never use:
 | `plugins-and-max-devices`                        | Loading VST/AU plug-ins, Max for Live devices and presets, sent only while the Producer Pal [remote script](/guide/remote-script) is running        |
 | `devices-write`                                  | How parameter values snap on a write, building Simpler and Drum Rack instruments, loading samples, and reaching MIDI CCs through CC Control         |
 | `specialized-devices`                            | The extra controls specific native devices expose (Drift, Wavetable, EQ Eight…)                                                                     |
-| `clip-listening`                                 | When to listen to a clip, and when to measure it with the PPal Listener or code, sent only while [sample audio](/features/tools#sample-audio) is on |
+| `clip-listening`                                 | When to hear [source files](/features/tools#sample-audio) or processed tracks and when to measure them. Each listening option needs its own opt-in. |
 | `mix-listening`                                  | Measuring tracks with the PPal Listener for mixing advice, sent only while the Producer Pal [remote script](/guide/remote-script) is running        |
 | `arrangement`                                    | What an Arrangement position means: song meter vs. clip meter                                                                                       |
 | `arrangement-write`                              | Moving and splitting clips on the Arrangement timeline, and take lanes                                                                              |
