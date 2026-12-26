@@ -30,10 +30,10 @@ const RECORD = {
 
 /** The cleanup a run that changed everything ends with */
 const CLEANUP = [
-  "ppal-delete",
   "ppal-update-track", // re-arm Keys
   "ppal-read-live-set",
   "ppal-playback update-arrangement",
+  "ppal-delete", // last, so another run is refused until cleanup is done
 ];
 
 describe("record-audio", () => {
@@ -241,8 +241,8 @@ describe("record-audio", () => {
         arm: true,
       });
       expect(steps(calls).slice(-2)).toStrictEqual([
-        "ppal-delete",
         "ppal-playback update-arrangement",
+        "ppal-delete",
       ]);
     },
   );
@@ -524,6 +524,18 @@ describe("record-audio", () => {
       expect(calls[0]?.args.include).toStrictEqual(["tracks", "recording"]);
     },
   );
+
+  it("says to update a Producer Pal that rejects the recording include", async () => {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve({
+        ok: false,
+        status: 400,
+        text: () => Promise.resolve('{"error":"Validation failed"}'),
+      }),
+    );
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(/Update it to 2\.7\.0/);
+  });
 
   it("still interrupts ordinary playback", async () => {
     fakeLive({ transport: { recordMode: false, isPlaying: true } });

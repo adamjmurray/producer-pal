@@ -44,9 +44,9 @@ fight over the transport.
    `startTime`, `endTime`). The transport stops at the end.
 4. Checks there is one take, starting at `--start` and covering the range, and
    reads its file.
-5. Deletes the temp track and puts back the arm states, the arrangement loop
-   (turned off for the run only if it would wrap inside the range) and the start
-   position.
+5. Puts back the arm states, the arrangement loop (turned off for the run only
+   if it would wrap inside the range) and the start position, then deletes the
+   temp track.
 
 ## What it changes
 
@@ -134,5 +134,6 @@ Output on stdout:
 - **If another armed track recorded anyway**, the script fails and names it.
   Check that track for new clips in the range; Undo in Live removes them.
 - **`PPAL-RECORD-TEMP-<6 hex>` is a reserved track-name pattern.** The script
-  refuses to start if any track matches it. Wait for the other run to finish. If
-  a run was killed, ask the user to check the track before removing it.
+  refuses to start if any track matches it. Wait for the other run to finish. A
+  killed run leaves one, and Undo after a run can bring one back: ask the user
+  to check the track, and delete it to run again.

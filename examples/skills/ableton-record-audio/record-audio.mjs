@@ -6,8 +6,8 @@
 // One run, all through Producer Pal's REST API (port 3350, PPAL_PORT to
 // override): add an audio track fed from the source track, arm only that track,
 // record the range with ppal-playback's play-arrangement (record, startTime,
-// endTime), check and read the take, then delete the track and put back the
-// arm states, the loop and the start position. Every armed track records, so
+// endTime), check and read the take, then put back the arm states, the loop
+// and the start position and delete the track. Every armed track records, so
 // the user's armed tracks are disarmed for the run.
 //
 // The file stays where Live wrote it (the project's Samples/Recorded, or a Temp
@@ -116,18 +116,28 @@ export async function recordAudio(opts, { signal } = {}) {
   const call = (tool, args, extra) => ppal(tool, args, { signal, ...extra });
   const before = await call(READ_LIVE_SET, {
     include: ["tracks", "recording"],
+  }).catch((err) => {
+    // An older Producer Pal rejects the `recording` include.
+    if (err.message.includes("HTTP 400")) {
+      throw new Error(
+        "This Producer Pal can't report Arrangement Record. Update it to 2.7.0 or later.",
+        { cause: err },
+      );
+    }
+    throw err;
   });
   const existing = allTracks(before).filter((t) => TEMP_TRACK_RE.test(t.name));
   if (existing.length > 0) {
     throw new Error(
-      `Another run may be using ${names(existing)}. Wait for it to finish or ask the user to check for leftover tracks.`,
+      `Another run may be using ${names(existing)}: wait for it to finish. ` +
+        "If no run is active, it is a leftover: ask the user to check it and delete it, then run this again.",
     );
   }
   if (before.recordMode !== false) {
     throw new Error(
       before.recordMode === true
         ? "Arrangement Record is on. Let the take finish, or turn it off, then run this again."
-        : "Cannot verify that Arrangement Record is off. Check your Producer Pal version.",
+        : "Can't read Arrangement Record, so can't tell whether a take is running.",
     );
   }
   refuseSessionClips(before);
@@ -445,17 +455,6 @@ async function cleanUp(run) {
       run.transportMayRun = false;
     });
   }
-  await step(`delete the capture track "${run.captureName}"`, async () => {
-    // A create that failed or was cut off may still have made the track.
-    const id =
-      run.capture?.id ??
-      allTracks(await readSet(cleanupCall)).find(
-        (t) => t.name === run.captureName,
-      )?.id;
-    if (id != null) {
-      await cleanupCall("ppal-delete", { type: "track", id });
-    }
-  });
   if (run.restoreArms) {
     await step(`re-arm ${names(run.armed)}`, async () => {
       if (run.transportMayRun) {
@@ -477,6 +476,18 @@ async function cleanUp(run) {
       startTime: run.startPosition,
     }),
   );
+  // Last: until it is gone, another run refuses to start.
+  await step(`delete the capture track "${run.captureName}"`, async () => {
+    // A create that failed or was cut off may still have made the track.
+    const id =
+      run.capture?.id ??
+      allTracks(await readSet(cleanupCall)).find(
+        (t) => t.name === run.captureName,
+      )?.id;
+    if (id != null) {
+      await cleanupCall("ppal-delete", { type: "track", id });
+    }
+  });
   return errors;
 }
 
