@@ -546,6 +546,22 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
   });
 
+  it("skips the comparison when the mix itself is silent", () => {
+    setupListenerTracks([
+      { path: MAIN, id: "main", listener: listenerOf({ lufs: -70.1 }) },
+      {
+        path: REF,
+        id: "ref",
+        mute: true,
+        listener: listenerOf({ absBands: louderBy(0, "pres") }),
+      },
+    ]);
+
+    expect(compare()).toStrictEqual([
+      "Nothing to compare with reference t3: this track is silent in these bars. Set audioRange to bars where it has audio.",
+    ]);
+  });
+
   it.each([-70.1, -70])("checks reference silence at %d LUFS", (lufs) => {
     setupListenerTracks([
       { path: MAIN, id: "main", listener: listenerOf() },

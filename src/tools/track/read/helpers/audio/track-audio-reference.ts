@@ -111,6 +111,10 @@ export function compareToReference(
     return `Reference ${reference} ${heard} is silent. Set audioReferenceRange to bars where it has audio.`;
   }
 
+  if (mine.lufs < SILENCE_LUFS) {
+    return `Nothing to compare with reference ${reference}: this track is silent in these bars. Set audioRange to bars where it has audio.`;
+  }
+
   const lines = [
     `vs reference ${reference} ${heard}: lufs ${mine.lufs} vs ${ref.lufs}, peak ${mine.peak} vs ${ref.peak}, crest ${mine.crest} vs ${ref.crest}.`,
   ];

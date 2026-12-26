@@ -105,7 +105,8 @@ Part of [Skip entries, tool by tool](README.md).
   `Not counted (frozen, so a listener can't hear it)`.
 - **read-track skips comparison with a silent `audioReference`** (below -70
   LUFS). It identifies the silent bars and gives no band differences or
-  contributors. `audioCompare` still compares silent ranges.
+  contributors. A silent mix is skipped the same way, with a line pointing at
+  `audioRange`. `audioCompare` still compares silent ranges.
 - **read-track's `audio` flags a crest under 6 dB as `low_crest`.** It says what
   was measured, not why: a steady part reads low without any compression.
 - **read-track's `audio` reads a side over 100 dB under the mid as `mono`**, the
