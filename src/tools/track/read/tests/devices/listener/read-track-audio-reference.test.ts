@@ -522,6 +522,34 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
   });
 
+  it.each([-70.1, -70])("checks reference silence at %d LUFS", (lufs) => {
+    setupListenerTracks([
+      { path: MAIN, id: "main", listener: listenerOf() },
+      {
+        path: String(livePath.track(0)),
+        id: "pad",
+        name: "Pad",
+        listener: listenerOf(),
+      },
+      {
+        path: REF,
+        id: "ref",
+        mute: true,
+        listener: listenerOf({ lufs, absBands: louderBy(0, "pres") }),
+      },
+    ]);
+
+    const lines = compare({ audioReferenceRange: "9-12" });
+
+    if (lufs === -70) {
+      expect(lines[1]).toContain("2-4 kHz: -3 dB vs reference");
+    } else {
+      expect(lines).toStrictEqual([
+        "Reference t3 bars 9-12 (7.3 s) is silent. Choose reference bars with audio.",
+      ]);
+    }
+  });
+
   it("says when the reference measured nothing in its bars", () => {
     setupListenerTracks([
       { path: MAIN, id: "main", listener: listenerOf() },
