@@ -59,8 +59,10 @@ function simulate(
     }
 
     // Live refuses an index past the end (an entry that fails is what Live refused).
-    if (!fails.includes(entry)) {
-      expect(insertion.atIndex).toBeLessThanOrEqual(ids.length);
+    if (!fails.includes(entry) && insertion.atIndex > ids.length) {
+      throw new Error(
+        `entry ${entry} inserts at ${insertion.atIndex}, past the end (${ids.length})`,
+      );
     }
 
     creates.push(insertion.insertIndex);

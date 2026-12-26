@@ -55,15 +55,13 @@ describe("parseEnvelopeLines - the colon that splits a line", () => {
   });
 
   it("keeps the notation's own error as the cause", () => {
-    expect.assertions(2);
-
-    try {
-      parseEnvelopeLines("volume: 1|1 loud");
-    } catch (error) {
-      expect((error as Error).message).toContain(
-        'Invalid envelopes line "volume: 1|1 loud"',
-      );
-      expect((error as Error).cause).toBeInstanceOf(Error);
-    }
+    expect(() => parseEnvelopeLines("volume: 1|1 loud")).toThrow(
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'Invalid envelopes line "volume: 1|1 loud"',
+        ),
+        cause: expect.any(Error),
+      }),
+    );
   });
 });

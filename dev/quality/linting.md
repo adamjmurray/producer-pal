@@ -255,8 +255,6 @@ at that point both aliases collapse back to a plain `typescript` pin.
 Each has an override in `.oxlintrc.json` with its reason. Re-enable as oxlint
 fixes them upstream:
 
-- `vitest/no-conditional-expect` — fires on a branching assertion helper that
-  isn't itself a test callback.
 - `jsdoc/require-param` / `require-returns`, in test files — oxlint applies the
   JSDoc above a const array to the arrows inside it. Most test helpers also skip
   the tags, so turning these on means writing them.
@@ -271,7 +269,12 @@ fixes them upstream:
   `Boolean()` calls are a runtime guard on an unvalidated request body,
   redundant against the declared types and load-bearing against the wire.
 
-`typescript/prefer-optional-chain` is left out for the same reason. It wants
+`vitest/no-conditional-expect` is off in `e2e/mcp` only, until its 40 reports
+are fixed: each fix needs a run against a real Live. It follows helpers called
+from a test, so moving an `if` into one doesn't help. Split the cases into
+separate tests, or put the message in `expect(value, message)`.
+
+`typescript/prefer-optional-chain` is left out because of oxlint bugs. It wants
 `x == null || x.y` rewritten as `x?.y`, which lets a missing `x` through. Its
 autofix is also unsafe, and `npm run fix` would apply it:
 `a.p !== p || a.p.length === 0` becomes `a.p?.length === 0`. An inline disable

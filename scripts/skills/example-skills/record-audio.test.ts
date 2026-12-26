@@ -628,15 +628,11 @@ describe("record-audio positions and lengths", () => {
     ["n8.05/4", 8.05],
     ["n3/8d", 2.25],
     ["n/4t", 2 / 3],
-    ["", null],
-    ["2 bars", null],
   ])("reads length %j in 6/8", (length, quarters) => {
-    const read = lengthInQuarters(length, sixEight);
+    expect(lengthInQuarters(length, sixEight)).toBeCloseTo(quarters);
+  });
 
-    if (quarters == null) {
-      expect(read).toBeNull();
-    } else {
-      expect(read).toBeCloseTo(quarters);
-    }
+  it.each(["", "2 bars"])("reads no length from %j", (length) => {
+    expect(lengthInQuarters(length, sixEight)).toBeNull();
   });
 });

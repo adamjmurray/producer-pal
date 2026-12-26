@@ -140,41 +140,46 @@ describe("FRAGMENT_GATES", () => {
     // every toolset that keeps X must keep Y. Violate it and gating reintroduces
     // the vocabulary-without-grammar failure `requires` exists to catch — the
     // model holding ratchet() and the waveforms with no transform syntax.
-    for (const [name, requires] of Object.entries(FRAGMENT_REQUIRES)) {
-      const gate = FRAGMENT_GATES[name];
+    const pairs = Object.entries(FRAGMENT_REQUIRES).flatMap(
+      ([name, requires]) =>
+        requires.map((required) => ({
+          name,
+          required,
+          gate: FRAGMENT_GATES[name],
+          requiredGate: FRAGMENT_GATES[required],
+        })),
+    );
 
-      for (const required of requires) {
-        const requiredGate = FRAGMENT_GATES[required];
+    // "conversation-only" survives a subagent audience only for another
+    // "conversation-only" — a tool-gated dependent would outlive it there.
+    expect(
+      pairs.filter(
+        ({ gate, requiredGate }) =>
+          requiredGate === "conversation-only" && gate !== "conversation-only",
+      ),
+      "these outlive a conversation-only fragment for a worker",
+    ).toStrictEqual([]);
 
-        // "always" ships to every toolset and audience, so it satisfies anyone.
-        if (requiredGate === "always") {
-          continue;
-        }
+    // "always" ships to every toolset and audience, so it satisfies anyone.
+    // That leaves the tool-gated prerequisites.
+    const toolGated = pairs.filter(
+      ({ requiredGate }) =>
+        requiredGate !== "always" && requiredGate !== "conversation-only",
+    );
 
-        // "conversation-only" survives a subagent audience only for another
-        // "conversation-only" — a tool-gated dependent would outlive it there.
-        if (requiredGate === "conversation-only") {
-          expect(
-            gate,
-            `${name} outlives conversation-only ${required} for a worker`,
-          ).toBe("conversation-only");
-          continue;
-        }
+    for (const { name, required, gate, requiredGate } of toolGated) {
+      // An unconditional dependent ships to toolsets that have already dropped
+      // what it depends on.
+      expect(
+        typeof gate,
+        `${name} ships unconditionally but ${required} is tool-gated`,
+      ).not.toBe("string");
 
-        // Tool-gated prerequisite: an unconditional dependent is the unsound
-        // direction the old `continue` skipped — it ships to toolsets that have
-        // already dropped what it depends on.
+      for (const tool of gateTools(name) ?? []) {
         expect(
-          typeof gate,
-          `${name} ships unconditionally but ${required} is tool-gated`,
-        ).not.toBe("string");
-
-        for (const tool of gateTools(name) ?? []) {
-          expect(
-            requiredGate,
-            `${tool} keeps ${name} but drops ${required}`,
-          ).toContain(tool);
-        }
+          requiredGate,
+          `${tool} keeps ${name} but drops ${required}`,
+        ).toContain(tool);
       }
     }
   });

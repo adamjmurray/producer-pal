@@ -6,7 +6,10 @@ import { z, type ZodType } from "zod";
 import { STANDARD_TOOL_DEFS } from "#src/mcp-server/create-mcp-server.ts";
 import { batchQuerySchema } from "#src/tools/session/library-query-schema.ts";
 import { resolveToolSchema } from "#src/tools/shared/tool-framework/resolve-tool-schema.ts";
-import { unsetEmptyParams } from "#src/tools/shared/tool-framework/unset-empty-params.ts";
+import {
+  blankParamMessage,
+  unsetEmptyParams,
+} from "#src/tools/shared/tool-framework/unset-empty-params.ts";
 
 // Clients fill the params they have no value for with null, and the schema
 // turns that into something the caller never sent: z.coerce.number() makes it
@@ -52,21 +55,29 @@ function expectEmptyStaysUnset(
   // A blank string is a real value on a text param — clearing a name or a
   // clip's notes is a request, not a caller with nothing to say. Everywhere
   // else it names nothing the param can hold, and is refused.
-  if (param.safeParse("").data === "") {
-    const blank = object.safeParse(unsetEmptyParams({ [name]: "" }, schema));
-
-    expect(
-      blank.success ? blank.data[name] : "was rejected",
-      `${label}: a blank is a value here, so it has to survive`,
-    ).toBe("");
-
-    return;
-  }
+  const holdsBlank = param.safeParse("").data === "";
 
   expect(
-    () => unsetEmptyParams({ [name]: "" }, schema),
-    `${label}: a blank has to be refused, not dropped`,
-  ).toThrow(`${name}: a blank string is not a value for this param.`);
+    readBlank(name, schema),
+    `${label}: a blank has to ${holdsBlank ? "survive" : "be refused, not dropped"}`,
+  ).toBe(holdsBlank ? "" : blankParamMessage(name));
+}
+
+/**
+ * What one param reads a blank as.
+ * @param name - Param name
+ * @param schema - The tool's params, keyed by name
+ * @returns The parsed value, or the message refusing it
+ */
+function readBlank(name: string, schema: Record<string, ZodType>): unknown {
+  try {
+    const args = unsetEmptyParams({ [name]: "" }, schema);
+    const blank = z.object(schema).safeParse(args);
+
+    return blank.success ? blank.data[name] : "was rejected";
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
 
 /**

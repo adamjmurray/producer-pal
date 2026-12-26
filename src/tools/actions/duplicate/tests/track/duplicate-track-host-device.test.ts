@@ -50,16 +50,13 @@ function expectOnlyDeleted(
   only: RegisteredMockObject,
   index: number,
 ): void {
-  for (const object of all) {
-    if (object === only) {
-      expect(object.call).toHaveBeenCalledWith("delete_device", index);
-      expect(object.call).toHaveBeenCalledTimes(1);
-    } else {
-      expect(object.call).not.toHaveBeenCalledWith(
-        "delete_device",
-        expect.anything(),
-      );
-    }
+  expect(only.call).toHaveBeenCalledExactlyOnceWith("delete_device", index);
+
+  for (const object of all.filter((other) => other !== only)) {
+    expect(object.call).not.toHaveBeenCalledWith(
+      "delete_device",
+      expect.anything(),
+    );
   }
 }
 

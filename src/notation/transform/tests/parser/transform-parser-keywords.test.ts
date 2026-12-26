@@ -23,15 +23,23 @@ describe("Transform Parser - Function Keywords", () => {
   // the list fails here rather than sending a model after a function that
   // doesn't exist.
   describe("unknown function error", () => {
+    /**
+     * @param text - A transform line
+     * @returns Why it doesn't parse, or "" when it does
+     */
+    function parseFailure(text: string): string {
+      try {
+        parseAssignments(text);
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      }
+
+      return "";
+    }
+
     /** @returns The function names the error message advertises */
     function advertisedNames(): string[] {
-      let message = "";
-
-      try {
-        parseAssignments("velocity += nosuchfn(1)");
-      } catch (error) {
-        message = error instanceof Error ? error.message : String(error);
-      }
+      const message = parseFailure("velocity += nosuchfn(1)");
 
       return (/available: ([^.]+)\./.exec(message)?.[1] ?? "").split(", ");
     }
@@ -44,11 +52,9 @@ describe("Transform Parser - Function Keywords", () => {
       for (const name of names) {
         // Args differ per function; any parse failure OTHER than "unknown
         // function" means the name itself is real.
-        try {
-          parseAssignments(`velocity += ${name}(1)`);
-        } catch (error) {
-          expect(String(error)).not.toContain(`unknown function ${name}()`);
-        }
+        expect(parseFailure(`velocity += ${name}(1)`)).not.toContain(
+          `unknown function ${name}()`,
+        );
       }
     });
 

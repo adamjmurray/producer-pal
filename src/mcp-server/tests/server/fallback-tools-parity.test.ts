@@ -82,22 +82,21 @@ describe("buildFallbackTools", () => {
     "never lists a param with a default as required (%o)",
     (options) => {
       const { tools } = buildFallbackTools(options);
-      let defaulted = 0;
-
-      for (const tool of tools) {
+      const defaulted = tools.flatMap((tool) => {
         const schema = tool.inputSchema as JsonSchemaObject;
         const required = new Set(schema.required ?? []);
 
-        for (const [param, prop] of Object.entries(schema.properties ?? {})) {
-          if ("default" in prop) {
-            defaulted++;
-            expect(required.has(param), `${tool.name}.${param}`).toBe(false);
-          }
-        }
-      }
+        return Object.entries(schema.properties ?? {})
+          .filter(([, prop]) => "default" in prop)
+          .map(([param]) => ({
+            param: `${tool.name}.${param}`,
+            required: required.has(param),
+          }));
+      });
 
       // Guards against the check passing because nothing has a default.
-      expect(defaulted).toBeGreaterThan(0);
+      expect(defaulted.length).toBeGreaterThan(0);
+      expect(defaulted.filter(({ required }) => required)).toStrictEqual([]);
     },
   );
 

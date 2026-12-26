@@ -149,19 +149,18 @@ describe("startHttpListeners", () => {
       expect(lastShownState()).toBe(0);
     });
 
-    it("answers on both loopback addresses", async () => {
+    it("answers on 127.0.0.1", async () => {
       listeners = await startHttpListeners(app, { port: 0 });
-      const port = ports(listeners)[0];
+      const response = await fetch(`http://127.0.0.1:${ports(listeners)[0]}/`);
 
-      const v4 = await fetch(`http://127.0.0.1:${port}/`);
+      expect(await response.text()).toBe("ok");
+    });
 
-      expect(await v4.text()).toBe("ok");
+    it.skipIf(!hasIpv6Loopback)("answers on ::1", async () => {
+      listeners = await startHttpListeners(app, { port: 0 });
+      const response = await fetch(`http://[::1]:${ports(listeners)[0]}/`);
 
-      if (hasIpv6Loopback) {
-        const v6 = await fetch(`http://[::1]:${port}/`);
-
-        expect(await v6.text()).toBe("ok");
-      }
+      expect(await response.text()).toBe("ok");
     });
 
     it.each([

@@ -562,7 +562,12 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
   });
 
-  it.each([-70.1, -70])("checks reference silence at %d LUFS", (lufs) => {
+  /**
+   * Compare against a reference of the given loudness.
+   * @param lufs - The reference's loudness
+   * @returns The comparison's lines
+   */
+  function compareWithReferenceAt(lufs: number): ReturnType<typeof compare> {
     setupListenerTracks([
       { path: MAIN, id: "main", listener: listenerOf() },
       {
@@ -579,15 +584,19 @@ describe("readOneTrack include audio with audioReference", () => {
       },
     ]);
 
-    const lines = compare({ audioReferenceRange: "9-12" });
+    return compare({ audioReferenceRange: "9-12" });
+  }
 
-    if (lufs === -70) {
-      expect(lines[1]).toContain("2-4 kHz: -3 dB vs reference");
-    } else {
-      expect(lines).toStrictEqual([
-        "Reference t3 bars 9-12 (7.3 s) is silent. Set audioReferenceRange to bars where it has audio.",
-      ]);
-    }
+  it("compares with a reference at -70 LUFS", () => {
+    expect(compareWithReferenceAt(-70)[1]).toContain(
+      "2-4 kHz: -3 dB vs reference",
+    );
+  });
+
+  it("calls a reference below -70 LUFS silent", () => {
+    expect(compareWithReferenceAt(-70.1)).toStrictEqual([
+      "Reference t3 bars 9-12 (7.3 s) is silent. Set audioReferenceRange to bars where it has audio.",
+    ]);
   });
 
   it("says when the reference measured nothing in its bars", () => {

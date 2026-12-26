@@ -212,13 +212,9 @@ describe("guardInsideCreate", () => {
         throw failure;
       });
 
-      expect.assertions(1);
-
-      try {
-        guardInsideCreate(create(lanes));
-      } catch (error) {
-        expect((error as Error).cause).toBe(failure);
-      }
+      expect(() => guardInsideCreate(create(lanes))).toThrow(
+        expect.objectContaining({ cause: failure }),
+      );
     });
 
     it("counts the call as having changed the Set even when the cut failed", () => {

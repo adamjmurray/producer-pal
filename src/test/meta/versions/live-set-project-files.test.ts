@@ -56,7 +56,7 @@ describe("test Live Sets' project files", () => {
     const project = projectFolder(set);
 
     if (project == null) {
-      expect.fail(
+      throw new Error(
         `${set} uses files relative to its project folder, but no folder ` +
           `above it holds "${PROJECT_INFO}/". Commit ` +
           `"${PROJECT_INFO}/.gitkeep" in the project folder.`,

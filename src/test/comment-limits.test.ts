@@ -47,16 +47,14 @@ describe("Comment limits", () => {
         const treeFiles = byTree.get(tree) as FileCommentStats[];
         const density = commentDensity(summarizeComments(treeFiles));
 
-        if (thousandths(density) > thousandths(cap)) {
-          expect.fail(
-            `${tree} carries ${density} comment lines per code line ` +
-              `(max: ${cap}):\n${worstFiles(treeFiles)}\n\nSay it once, in ` +
-              "the fewest words that stay accurate.\nRun `npm run " +
-              "comment:stats` for the full picture.",
-          );
-        }
+        const advice =
+          "Say it once, in the fewest words that stay accurate.\n" +
+          "Run `npm run comment:stats` for the full picture.";
 
-        expect(thousandths(density)).toBeLessThanOrEqual(thousandths(cap));
+        expect(
+          thousandths(density),
+          `${tree} carries ${density} comment lines per code line (max: ${cap}):\n${worstFiles(treeFiles)}\n\n${advice}`,
+        ).toBeLessThanOrEqual(thousandths(cap));
       });
     }
   });
@@ -75,44 +73,39 @@ describe("Comment limits", () => {
           ),
       );
 
-      if (over.length > 0) {
-        expect.fail(
-          `Comment blocks over ${MAX_BLOCK_LINES} lines, with no allowance ` +
-            `that long:\n${over.join("\n")}\n\n` +
-            "Keep the load-bearing facts and cut the story around them — a " +
-            "block that long usually belongs in dev/ docs, or nowhere.",
-        );
-      }
+      const advice =
+        "Keep the load-bearing facts and cut the story around them — a " +
+        "block that long usually belongs in dev/ docs, or nowhere.";
 
-      expect(over).toStrictEqual([]);
+      expect(
+        over,
+        `Comment blocks over ${MAX_BLOCK_LINES} lines, with no allowance that long:\n${over.join("\n")}\n\n${advice}`,
+      ).toStrictEqual([]);
     });
 
     it("should hold every allowance at its file's longest block", () => {
       const stale = staleAllowances(files);
 
-      if (stale.length > 0) {
-        expect.fail(
-          `Stale entries in LONG_BLOCK_ALLOWANCES:\n${stale.join("\n")}\n\n` +
-            "The list only shrinks, so fix it in the commit that shortens or " +
-            "moves the block.",
-        );
-      }
+      const advice =
+        "The list only shrinks, so fix it in the commit that shortens or " +
+        "moves the block.";
 
-      expect(stale).toStrictEqual([]);
+      expect(
+        stale,
+        `Stale entries in LONG_BLOCK_ALLOWANCES:\n${stale.join("\n")}\n\n${advice}`,
+      ).toStrictEqual([]);
     });
 
     it(`should keep at most ${MAX_LONG_BLOCK_ALLOWANCES} allowances`, () => {
       const count = Object.keys(LONG_BLOCK_ALLOWANCES).length;
 
-      if (count > MAX_LONG_BLOCK_ALLOWANCES) {
-        expect.fail(
-          `${count} files hold a long-block allowance (max: ` +
-            `${MAX_LONG_BLOCK_ALLOWANCES}). New long blocks don't get one — ` +
-            "shorten the block instead.",
-        );
-      }
+      const advice =
+        "New long blocks don't get one — shorten the block instead.";
 
-      expect(count).toBeLessThanOrEqual(MAX_LONG_BLOCK_ALLOWANCES);
+      expect(
+        count,
+        `${count} files hold a long-block allowance (max: ${MAX_LONG_BLOCK_ALLOWANCES}). ${advice}`,
+      ).toBeLessThanOrEqual(MAX_LONG_BLOCK_ALLOWANCES);
     });
   });
 });

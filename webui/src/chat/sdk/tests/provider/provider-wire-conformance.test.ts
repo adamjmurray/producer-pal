@@ -121,38 +121,16 @@ describe("provider wire conformance", () => {
           model,
           buildProviderOptions("anthropic", level, model),
         );
-        const type = body.thinking?.type;
+        const refused = [
+          caps.rejectsThinkingDisabled && "disabled",
+          caps.rejectsBudgetThinking && "enabled",
+          !caps.supportsBetweenToolsThinking && "between_tools",
+        ];
 
         expect(caps.isKnownModel).toBe(true);
-
-        if (caps.rejectsThinkingDisabled) {
-          expect(type).not.toBe("disabled");
-        }
-
-        if (caps.rejectsBudgetThinking) {
-          expect(type).not.toBe("enabled");
-        }
-
-        if (!caps.supportsBetweenToolsThinking) {
-          expect(type).not.toBe("between_tools");
-        }
+        expect(refused).not.toContain(body.thinking?.type);
       },
     );
-
-    it("asks for the lowest effort, with no thinking field, when Off on an always-on model", async () => {
-      const body = await wireBody(
-        "anthropic",
-        model,
-        buildProviderOptions("anthropic", "Off", model),
-      );
-
-      if (isAlwaysOnThinkingModel(model)) {
-        expect(body.thinking).toBeUndefined();
-        expect(body.output_config?.effort).toBe("low");
-      } else {
-        expect(body.output_config?.effort).toBeUndefined();
-      }
-    });
 
     it("sends adaptive thinking with no effort at Default", async () => {
       const body = await wireBody(
@@ -175,6 +153,35 @@ describe("provider wire conformance", () => {
       expect(body.thinking?.type).toBe("adaptive");
       expect(body.output_config?.effort).toBe("max");
     });
+  });
+
+  describe("anthropic thinking Off", () => {
+    const models = presetModels("anthropic");
+    const offBody = (model: string): Promise<Body> =>
+      wireBody(
+        "anthropic",
+        model,
+        buildProviderOptions("anthropic", "Off", model),
+      );
+
+    it.each(models.filter((model) => isAlwaysOnThinkingModel(model)))(
+      "asks always-on %s for the lowest effort, with no thinking field",
+      async (model) => {
+        const body = await offBody(model);
+
+        expect(body.thinking).toBeUndefined();
+        expect(body.output_config?.effort).toBe("low");
+      },
+    );
+
+    it.each(models.filter((model) => !isAlwaysOnThinkingModel(model)))(
+      "asks %s for no effort",
+      async (model) => {
+        const body = await offBody(model);
+
+        expect(body.output_config?.effort).toBeUndefined();
+      },
+    );
   });
 
   describe.each(presetModels("openai"))("openai %s", (model) => {

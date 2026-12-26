@@ -5,7 +5,7 @@
 // frozen track gets. The tools' own cases are in
 // src/tools/shared/tests/write-conformance/frozen-track-notes.test.ts.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import {
   type RegisteredMockObject,
@@ -39,6 +39,48 @@ function answering(entry: object): unknown {
   );
 }
 
+/**
+ * Run a toy tool whose write lands two params, and note what it is asked.
+ * @param ending - How the write ends
+ * @returns What the call answered, and the tool's `unheardWhenFrozen` hook
+ */
+function landing(ending: "done" | "fails" | "gone"): {
+  answer: unknown;
+  unheardWhenFrozen: Mock<() => boolean>;
+} {
+  const unheardWhenFrozen = vi.fn(() => true);
+
+  const answer = runWrite(
+    {
+      tool: "toy",
+      words: { rerun: "toy" },
+      parse: () => null,
+      targets: () =>
+        namedTargets({ id: "1" }).map((named) => ({ named, data: undefined })),
+      check: () => null,
+      loneSkipThrows: () => false,
+      write: (_target, step) => {
+        if (ending === "gone") {
+          throw new Error("gone");
+        }
+
+        step.landed("name", { path: "t2/d0" });
+        step.landed("params");
+
+        if (ending === "fails") {
+          throw new Error("Live stopped");
+        }
+
+        return { path: "t2/d0" };
+      },
+      unheardWhenFrozen,
+    },
+    {},
+  );
+
+  return { answer, unheardWhenFrozen };
+}
+
 beforeEach(() => {
   track = registerMockObject("t2", {
     path: livePath.track(2),
@@ -59,54 +101,22 @@ describe("the note for a write on a frozen track", () => {
     expect(answering({ id: "dev" })).toStrictEqual({ id: "dev", detail: NOTE });
   });
 
-  it.each([
-    { fails: false, gone: false },
-    { fails: true, gone: false },
-    { fails: false, gone: true },
-  ])("asks the tool with what landed, for %o", ({ fails, gone }) => {
-    const unheardWhenFrozen = vi.fn(() => true);
+  it.each(["done", "fails"] as const)(
+    "asks the tool with what landed, when the write %s",
+    (ending) => {
+      const { answer, unheardWhenFrozen } = landing(ending);
 
-    const answer = runWrite(
-      {
-        tool: "toy",
-        words: { rerun: "toy" },
-        parse: () => null,
-        targets: () =>
-          namedTargets({ id: "1" }).map((named) => ({
-            named,
-            data: undefined,
-          })),
-        check: () => null,
-        loneSkipThrows: () => false,
-        write: (_target, step) => {
-          if (gone) {
-            throw new Error("gone");
-          }
-
-          step.landed("name", { path: "t2/d0" });
-          step.landed("params");
-
-          if (fails) {
-            throw new Error("Live stopped");
-          }
-
-          return { path: "t2/d0" };
-        },
-        unheardWhenFrozen,
-      },
-      {},
-    );
-
-    if (gone) {
-      expect(unheardWhenFrozen).not.toHaveBeenCalled();
-    } else {
       expect(unheardWhenFrozen).toHaveBeenCalledExactlyOnceWith(
         expect.anything(),
         null,
         answer,
         ["name", "params"],
       );
-    }
+    },
+  );
+
+  it("doesn't ask the tool when nothing landed", () => {
+    expect(landing("gone").unheardWhenFrozen).not.toHaveBeenCalled();
   });
 
   it.each([{ path: "rt0/d0" }, { path: "mt/d0" }, { wrote: true }])(

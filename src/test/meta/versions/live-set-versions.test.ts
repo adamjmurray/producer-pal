@@ -64,21 +64,15 @@ describe("test Live Set and preset versions", () => {
 
   it.each(liveFiles)("%s opens in Live " + MIN_LIVE_VERSION, (relPath) => {
     const schema = readSchemaVersion(path.join(projectRoot, relPath));
-    const allowed = NEWER_LIVE_SETS[relPath];
+    const advice =
+      `Re-save it from Live ${MIN_LIVE_VERSION} (or the one NEWER_LIVE_SETS ` +
+      `gives it), or the tests that open it cannot run on the oldest Live ` +
+      `they support.`;
 
-    if (allowed != null) {
-      expect(schema).toBeLessThanOrEqual(allowed);
-
-      return;
-    }
-
-    if (schema > minSchema) {
-      expect.fail(
-        `${relPath} was saved by a Live newer than MIN_LIVE_VERSION ` +
-          `(${MIN_LIVE_VERSION}). Re-save it from Live ${MIN_LIVE_VERSION}, ` +
-          `or the tests that open it cannot run on the oldest Live we support.`,
-      );
-    }
+    expect(
+      schema,
+      `${relPath} was saved by too new a Live. ${advice}`,
+    ).toBeLessThanOrEqual(NEWER_LIVE_SETS[relPath] ?? minSchema);
   });
 });
 
