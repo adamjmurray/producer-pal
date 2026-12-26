@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { buildWav, WAV_PCM } from "./build-wav.ts";
 
 const SILENCE_WAV = path.join(os.tmpdir(), "ppal-silence.wav");
 
@@ -43,34 +44,14 @@ export { SILENCE_WAV };
  * @param filePath - Path where the WAV file will be created
  */
 function createSilentWav(filePath: string): void {
-  const sampleRate = 44100;
-  const numChannels = 1;
   const bitsPerSample = 16;
-  const durationSeconds = 0.1;
-  const numSamples = Math.floor(sampleRate * durationSeconds); // 4,410 samples
-  const dataSize = numSamples * numChannels * (bitsPerSample / 8); // 8,820 bytes
+  const numSamples = 4410; // 0.1 seconds
 
-  const buffer = Buffer.alloc(44 + dataSize);
-
-  // RIFF header
-  buffer.write("RIFF", 0);
-  buffer.writeUInt32LE(36 + dataSize, 4);
-  buffer.write("WAVE", 8);
-
-  // fmt sub-chunk
-  buffer.write("fmt ", 12);
-  buffer.writeUInt32LE(16, 16); // Sub-chunk size
-  buffer.writeUInt16LE(1, 20); // Audio format (PCM)
-  buffer.writeUInt16LE(numChannels, 22); // Channels
-  buffer.writeUInt32LE(sampleRate, 24); // Sample rate
-  buffer.writeUInt32LE((sampleRate * numChannels * bitsPerSample) / 8, 28); // Byte rate
-  buffer.writeUInt16LE((numChannels * bitsPerSample) / 8, 32); // Block align
-  buffer.writeUInt16LE(bitsPerSample, 34); // Bits per sample
-
-  // data sub-chunk
-  buffer.write("data", 36);
-  buffer.writeUInt32LE(dataSize, 40);
-  // Remaining bytes already zero-filled (silent audio)
-
-  fs.writeFileSync(filePath, buffer);
+  fs.writeFileSync(
+    filePath,
+    buildWav(
+      { formatTag: WAV_PCM, channels: 1, sampleRate: 44100, bitsPerSample },
+      Buffer.alloc((numSamples * bitsPerSample) / 8),
+    ),
+  );
 }

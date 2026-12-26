@@ -416,11 +416,16 @@ for how it reads under [MIDI JSON](/features/midi-notation#midi-json) and
 that accepts audio can listen to it. Your AI app has to pass MCP audio on to the
 model, and many don't.
 
-- The AI gets the whole file as stored, not what the clip sounds like: no warp,
-  pitch, gain, effects or cropping
+- The AI gets the whole file, not what the clip sounds like: no warp, pitch,
+  gain, effects or cropping
 - Up to 10 MB of files per call. Clips that share a file send it once. A clip
   that doesn't fit, or whose file can't be read, says so in its result
 - WAV, AIFF, MP3, FLAC, OGG, M4A, MP4 and AAC files
+- Uncompressed AIFF is sent as WAV (same samples) so more models can play it
+- A model is most likely to hear WAV, MP3 and similar formats. FLAC and
+  compressed AIFF are sent as they are, and the model may not be able to play
+  them. Many of Ableton's factory samples use its own compressed AIFF, which
+  models can't play: those are skipped, and the clip's result says so
 
 Turn it on for one MCP client with `npx producer-pal --sample-audio`, or for all
 of them with **Send sample audio to MCP clients** on the

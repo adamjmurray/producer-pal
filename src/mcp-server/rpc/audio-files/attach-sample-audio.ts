@@ -12,13 +12,17 @@ import {
   type McpResponse,
   type McpResponseContent,
 } from "../../max-api-adapter.ts";
+import { ABLETON_AIFF_PROBLEM, isAbletonAiff } from "./aiff/ableton-aiff.ts";
+import { aiffToWav } from "./aiff/aiff-to-wav.ts";
 import { audioMimeType } from "./audio-mime-type.ts";
+import { unlessAborted } from "./unless-aborted.ts";
 
 /**
- * Append the audio files V8 listed on the response as MCP audio blocks, bytes
- * untouched and in result order, and drop the list so no client sees it. A file
- * that can't be sent after all gets a warning in its place, so the rest of the
- * result still reaches the client.
+ * Append the audio files V8 listed on the response as MCP audio blocks, in
+ * result order, and drop the list so no client sees it. Files go as stored,
+ * except uncompressed AIFF, which goes as WAV: some models that hear WAV can't
+ * hear AIFF. A file that can't be sent after all gets a warning in its place, so
+ * the rest of the result still reaches the client.
  * @param response - V8's response, changed in place
  * @param requestSignal - Aborts when the caller goes away
  * @returns The same response
@@ -69,7 +73,7 @@ interface AudioBytes {
  * @param file - Absolute path
  * @param maxBytes - What is left of the call's size limit
  * @param signal - Aborts when there's no more time to read
- * @returns The file's bytes and type, or why it can't be sent
+ * @returns The bytes to send and their type, or why it can't be sent
  */
 async function readAudio(
   file: string,
@@ -85,11 +89,25 @@ async function readAudio(
   try {
     const bytes = await unlessAborted(readUpTo(file, maxBytes, signal), signal);
 
-    return bytes == null
-      ? {
-          problem: `over the ${SAMPLE_AUDIO_LIMIT_MB} MB limit per call: ${file}`,
-        }
-      : { bytes, mimeType };
+    if (bytes == null) {
+      return {
+        problem: `over the ${SAMPLE_AUDIO_LIMIT_MB} MB limit per call: ${file}`,
+      };
+    }
+
+    const able = await isAbletonAiff(async (position, length) =>
+      bytes.subarray(position, position + length),
+    );
+
+    if (able) {
+      return { problem: `${ABLETON_AIFF_PROBLEM}: ${file}` };
+    }
+
+    const wav = aiffToWav(bytes);
+
+    return wav == null
+      ? { bytes, mimeType }
+      : { bytes: wav, mimeType: "audio/wav" };
   } catch {
     return {
       problem: signal.aborted
@@ -127,24 +145,6 @@ async function readUpTo(
   }
 
   return Buffer.concat(chunks);
-}
-
-/**
- * Stop waiting once the signal aborts. Aborting the stream isn't enough: a read
- * stuck in the OS, as on a network drive that dropped off, never settles.
- * @param work - What to wait for
- * @param signal - Ends the wait
- * @returns The work's result; rejects when the signal aborts first
- */
-function unlessAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const abort = (): void => reject(new Error("aborted"));
-
-    signal.addEventListener("abort", abort, { once: true });
-    work
-      .then(resolve, reject)
-      .finally(() => signal.removeEventListener("abort", abort));
-  });
 }
 
 /**

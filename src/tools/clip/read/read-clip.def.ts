@@ -50,7 +50,7 @@ export const toolDefReadClip = defineTool("ppal-read-clip", {
         .default([]),
       {
         default: includeDescription(
-          ` sample-audio = attaches the clip's whole source file as stored, not how the clip sounds (no warp, pitch, gain, effects or cropping), ${SAMPLE_AUDIO_LIMIT_MB} MB per call; "*" leaves it out.`,
+          ` sample-audio = attaches the clip's whole source file, not how the clip sounds (no warp, pitch, gain, effects or cropping), ${SAMPLE_AUDIO_LIMIT_MB} MB per call; "*" leaves it out.`,
         ),
         sampleAudioOff: {
           description: includeDescription(""),

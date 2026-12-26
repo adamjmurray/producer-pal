@@ -94,6 +94,26 @@ describe("readClip include sample-audio", () => {
     ).toStrictEqual(expect.objectContaining({ sampleAudio: "attached" }));
   });
 
+  it("gives every clip on a refused file the reason, and sends the rest", async () => {
+    const problem = "Ableton's compressed AIFF, which models can't play";
+
+    audioClip(0, "/packs/able.aif");
+    audioClip(1, "/takes/ok.wav");
+    audioClip(2, "/packs/able.aif");
+    answerCheck([problem, null]);
+
+    const { result, context } = await readAudio("t0/s0,t0/s1,t0/s2");
+
+    expect(
+      (result as Array<{ sampleAudio?: string }>).map((e) => e.sampleAudio),
+    ).toStrictEqual([
+      `not attached: ${problem}`,
+      "attached",
+      `not attached: ${problem}`,
+    ]);
+    expect(context.audioFiles).toStrictEqual(["/takes/ok.wav"]);
+  });
+
   it("notes each clip that has none, and still attaches the others", async () => {
     mockNonExistentObjects();
     setupMidiClipMock({ trackIndex: 0, sceneIndex: 0, clipProps: {} });

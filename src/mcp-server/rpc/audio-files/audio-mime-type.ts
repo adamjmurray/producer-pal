@@ -3,14 +3,14 @@
 
 import { extname } from "node:path";
 
-const AIFF = "audio/aiff";
+export const AIFF_MIME_TYPE = "audio/aiff";
 
 /** The audio file types a Live clip can hold. */
 const MIME_TYPES: Record<string, string> = {
   ".wav": "audio/wav",
-  ".aif": AIFF,
-  ".aiff": AIFF,
-  ".aifc": AIFF,
+  ".aif": AIFF_MIME_TYPE,
+  ".aiff": AIFF_MIME_TYPE,
+  ".aifc": AIFF_MIME_TYPE,
   ".mp3": "audio/mpeg",
   ".flac": "audio/flac",
   ".ogg": "audio/ogg",

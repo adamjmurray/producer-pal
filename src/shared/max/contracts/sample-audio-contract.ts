@@ -16,6 +16,12 @@ export const SAMPLE_AUDIO_LIMIT_BYTES = SAMPLE_AUDIO_LIMIT_MB * 1_000_000;
  */
 export const SAMPLE_AUDIO_READ_TIMEOUT_MS = 4_000;
 
+/**
+ * How long the check may spend reading AIFF headers, over all its files. Far
+ * below V8's wait for the check: a stalled file must not cost the others theirs.
+ */
+export const SAMPLE_AUDIO_HEADER_TIMEOUT_MS = 1_000;
+
 /** Args of {@link SAMPLE_AUDIO_ROUTE}. */
 export interface SampleAudioCheckArgs {
   /** Absolute paths, each listed once, in result order */

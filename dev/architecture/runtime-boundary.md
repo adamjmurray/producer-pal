@@ -184,7 +184,8 @@ two steps. V8 asks the `sampleAudio.check` Node route which files can be sent,
 and writes the answer on each clip's entry. It then lists the files in
 `audioFiles?: string[]` on the response object. Node's `callLiveApi` takes that
 field off and appends one `audio` content block per file, in entry order
-(`src/mcp-server/rpc/audio-files/attach-sample-audio.ts`).
+(`src/mcp-server/rpc/audio-files/attach-sample-audio.ts`). Uncompressed AIFF is
+repackaged as WAV there.
 
 ## Per-request assembly
 

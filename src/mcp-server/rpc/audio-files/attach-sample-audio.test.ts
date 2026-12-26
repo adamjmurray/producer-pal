@@ -3,13 +3,14 @@
 
 import { createReadStream, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SAMPLE_AUDIO_LIMIT_BYTES,
   SAMPLE_AUDIO_READ_TIMEOUT_MS,
 } from "#src/shared/max/contracts/sample-audio-contract.ts";
+import { abletonAiff } from "./aiff/aiff-test-helpers.ts";
 import { attachSampleAudio } from "./attach-sample-audio.ts";
 
 vi.mock(import("node:fs"), async (original) => {
@@ -39,6 +40,55 @@ describe("attachSampleAudio", () => {
 
   afterEach(() => {
     rmSync(dir, { recursive: true });
+  });
+
+  it("sends an uncompressed AIFF as WAV", async () => {
+    const { content } = await attachSampleAudio({
+      content: [text],
+      audioFiles: [resolve("e2e/live-sets/samples/sample.aiff")],
+    });
+    const block = content[1] as unknown as Record<string, string>;
+    const wav = Buffer.from(block.data as string, "base64");
+
+    expect(block.mimeType).toBe("audio/wav");
+    expect(wav.toString("latin1", 0, 4)).toBe("RIFF");
+    expect(wav).toHaveLength(44 + 24056 * 2);
+  });
+
+  it("sends an AIFF it can't convert untouched", async () => {
+    const file = join(dir, "a.aif");
+
+    writeFileSync(file, "FORM????AIFC");
+
+    const { content } = await attachSampleAudio({
+      content: [text],
+      audioFiles: [file],
+    });
+
+    expect(content[1]).toStrictEqual({
+      type: "audio",
+      data: Buffer.from("FORM????AIFC").toString("base64"),
+      mimeType: "audio/aiff",
+    });
+  });
+
+  it("warns about a file that became Ableton's own encoding", async () => {
+    const file = join(dir, "able.aif");
+
+    writeFileSync(file, abletonAiff());
+
+    const { content } = await attachSampleAudio({
+      content: [text],
+      audioFiles: [file],
+    });
+
+    expect(content).toStrictEqual([
+      text,
+      {
+        type: "text",
+        text: `WARNING: sample-audio not attached: Ableton's compressed AIFF, which models can't play: ${file}`,
+      },
+    ]);
   });
 
   it("appends each file untouched, in order, and drops the list", async () => {
