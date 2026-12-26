@@ -1,9 +1,10 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
+  BRIEFING_REQUEST_HEADER,
   BUILT_IN_CLIENT_HEADER,
   DISABLED_TOOLS_HEADER,
   SAMPLE_AUDIO_HEADER,
@@ -15,6 +16,8 @@ import {
   filterEnabledTools,
   type McpToolDefinition,
 } from "#webui/chat/helpers/mcp-client-connection";
+import { createConfig } from "#webui/chat/sdk/tests/client-test-helpers";
+import { fetchSubagentBriefing } from "#webui/chat/sdk/subagent/subagent-briefing";
 
 const mockConnect = vi.fn().mockResolvedValue(undefined);
 
@@ -160,7 +163,7 @@ describe("createConnectedMcpClient", () => {
     expectHeaders({});
   });
 
-  it("sends all three per-request headers together", async () => {
+  it("sends all the per-request headers together", async () => {
     await createConnectedMcpClient(
       "http://localhost:3000/mcp",
       true,
@@ -172,6 +175,54 @@ describe("createConnectedMcpClient", () => {
       [SMALL_MODEL_MODE_HEADER]: "true",
       [DISABLED_TOOLS_HEADER]: "tool-b",
       [NOTATION_HEADER]: "midi-json",
+    });
+  });
+});
+
+describe("a subagent's MCP connection and its briefing", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("send the same profile, sample audio included", async () => {
+    vi.clearAllMocks();
+
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const config = createConfig({
+      notation: "stark",
+      smallModelMode: false,
+      enabledTools: { "tool-b": false },
+    });
+
+    await createConnectedMcpClient(
+      "http://localhost:3000/mcp",
+      config.smallModelMode,
+      config.enabledTools,
+      config.notation,
+    );
+    await fetchSubagentBriefing(config);
+
+    // Otherwise the briefing teaches sample-audio to a worker whose
+    // ppal-read-clip refuses it.
+    const connection = mockTransport.mock.calls[0]?.[1]?.requestInit?.headers;
+    const briefing = fetchMock.mock.calls[0]?.[1]?.headers;
+    const profile = {
+      [NOTATION_HEADER]: "stark",
+      [SMALL_MODEL_MODE_HEADER]: "false",
+      [DISABLED_TOOLS_HEADER]: "tool-b",
+      [SAMPLE_AUDIO_HEADER]: "false",
+    };
+
+    expect(connection).toStrictEqual({
+      ...profile,
+      [BUILT_IN_CLIENT_HEADER]: "true",
+    });
+    expect(briefing).toStrictEqual({
+      ...profile,
+      [BRIEFING_REQUEST_HEADER]: "1",
     });
   });
 });

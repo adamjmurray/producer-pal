@@ -221,6 +221,8 @@ export const FRAGMENT_GATES: Record<string, FragmentGate> = {
   // DEVICE_PATH_TOOLS: select/delete/duplicate address a device, they never
   // touch its parameters. A subset of the `devices` gate it requires.
   "specialized-devices": DEVICE_TOOLS,
+  // Also needs the sample audio setting (see sampleAudioGatedFragments).
+  "clip-listening": [READ_CLIP],
   // The audio include is a track read.
   "mix-listening": [READ_TRACK],
   arrangement: ARRANGEMENT_TOOLS,
@@ -370,4 +372,16 @@ export function remoteScriptGatedFragments(
   remoteScript?: boolean,
 ): ReadonlySet<string> {
   return new Set(remoteScript === true ? [] : REMOTE_SCRIPT_FRAGMENTS);
+}
+
+/**
+ * The fragments to drop when `ppal-read-clip` doesn't offer `sample-audio`.
+ *
+ * @param sampleAudio - Whether the setting is on; omitted counts as no
+ * @returns Names of the fragments to omit
+ */
+export function sampleAudioGatedFragments(
+  sampleAudio?: boolean,
+): ReadonlySet<string> {
+  return new Set(sampleAudio === true ? [] : ["clip-listening"]);
 }

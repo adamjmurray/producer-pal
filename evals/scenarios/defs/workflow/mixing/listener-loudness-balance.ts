@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Balancing two parts by ear with the PPal Listener. The bassoon has the
+ * Balancing two parts with the PPal Listener. The bassoon has the
  * higher peak and the more energy, but the violins sound louder: a model that
  * goes by peak or band levels turns the wrong one down. It should go by the
  * reading's loudness (lufs).

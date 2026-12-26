@@ -38,10 +38,12 @@ import { withRemoteScriptAnswer } from "../helpers/skills-inject.ts";
  *
  * @param app - Express application
  * @param getTools - Reads the device's tool whitelist; omit for no tool gating
+ * @param getSampleAudio - Reads the device's sample audio setting; omit for off
  */
 export function registerSkillsPreviewRoute(
   app: Express,
   getTools?: () => readonly string[],
+  getSampleAudio?: () => boolean,
 ): void {
   app.get("/skills-preview", async (req: Request, res: Response) => {
     // Overrides can change on the device/filesystem between calls — never cache.
@@ -69,6 +71,7 @@ export function registerSkillsPreviewRoute(
         notation,
         smallModelMode,
         tools: previewTools(req, getTools),
+        sampleAudio: getSampleAudio?.(),
       }),
       readSkillOverrides(),
       (message) => warnings.push(message),

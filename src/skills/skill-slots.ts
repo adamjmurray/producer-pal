@@ -25,6 +25,7 @@ import {
 } from "#src/skills/fragments/getting-help.ts";
 import { history } from "#src/skills/fragments/history.ts";
 import { library } from "#src/skills/fragments/library.ts";
+import { clipListening } from "#src/skills/fragments/clip-listening.ts";
 import { mixListening } from "#src/skills/fragments/devices/mix-listening.ts";
 import { pluginsAndMaxDevices } from "#src/skills/fragments/devices/plugins-and-max-devices.ts";
 import {
@@ -113,6 +114,7 @@ export const SKILL_SLOT_NAMES = [
   "plugins-and-max-devices",
   "devices-write",
   "specialized-devices",
+  "clip-listening",
   "mix-listening",
   ARRANGEMENT,
   "arrangement-write",
@@ -312,8 +314,15 @@ export const SKILL_SLOTS: Record<SkillSlotName, SkillSlotDef> = {
     builtIn: specializedDevices,
   },
 
+  "clip-listening": {
+    title: "Hearing a clip (sample-audio)",
+    description:
+      "When to listen to a clip's audio file (sample audio) and when to measure it with the PPal Listener or code. Sent only while Send sample audio to MCP clients is on, and never in small-model mode.",
+    builtIn: clipListening,
+  },
+
   "mix-listening": {
-    title: "Mixing by ear",
+    title: "Mixing with the PPal Listener",
     description:
       "Measuring tracks with the PPal Listener for mixing advice: asking before adding listeners, playing the bars or having the user play them, comparing ranges or a reference, reading the numbers, and removing the listeners afterwards. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode.",
     builtIn: mixListening,

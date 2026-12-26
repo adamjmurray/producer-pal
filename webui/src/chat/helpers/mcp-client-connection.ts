@@ -63,8 +63,6 @@ export async function createConnectedMcpClient(
     // Asks for the longer built-in timeout; every caller passes
     // CLIENT_TOOL_TIMEOUT_MS on its tool calls to match.
     [BUILT_IN_CLIENT_HEADER]: "true",
-    // Our own AI can't listen, so don't offer it audio even when the setting is on.
-    [SAMPLE_AUDIO_HEADER]: "false",
   };
 
   const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
@@ -81,27 +79,28 @@ export async function createConnectedMcpClient(
 }
 
 /**
- * The three per-request headers that describe one caller's profile: its
- * small-model mode, the tools it withholds, and its notation. Each is omitted
- * when the caller has no opinion, which is what makes the server fall back to
- * the device global.
+ * The per-request headers that describe one caller's profile: its small-model
+ * mode, the tools it withholds, and its notation, each omitted when the caller
+ * has no opinion so the server falls back to the device global. Sample audio is
+ * always off.
  *
- * Exported because the MCP transport is no longer the only thing that sends
- * them — GET /subagent-briefing takes the same three, so a worker's briefing is
- * assembled for exactly the profile its tool calls will run under. One builder
- * keeps the two from drifting.
+ * GET /subagent-briefing takes the same headers, so a worker's briefing matches
+ * the tools it gets. Build both from here to keep them from drifting.
  *
  * @param smallModelMode - Per-request small-model mode; omit for the global
  * @param enabledTools - Map of tool name to enabled state (absent = enabled)
  * @param notation - Per-request notation; omit for the global setting
- * @returns The headers to send, possibly empty
+ * @returns The headers to send
  */
 export function perRequestHeaders(
   smallModelMode?: boolean,
   enabledTools?: Record<string, boolean>,
   notation?: Notation,
 ): Record<string, string> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    // Our own AI can't listen, so don't offer it audio even when the setting is on.
+    [SAMPLE_AUDIO_HEADER]: "false",
+  };
 
   if (smallModelMode != null) {
     headers[SMALL_MODEL_MODE_HEADER] = String(smallModelMode);

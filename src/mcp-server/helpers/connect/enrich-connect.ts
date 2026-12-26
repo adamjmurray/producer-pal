@@ -42,6 +42,8 @@ export interface ConnectEnrichmentConfig {
    * as is the memory index when ppal-context is gone. Omitted ⇒ no gating.
    */
   tools?: readonly string[];
+  /** Whether ppal-read-clip offers `sample-audio` to this caller. */
+  sampleAudioEnabled?: boolean;
   /** The portal's version when the request came through one. */
   portalVersion?: string;
 
@@ -113,6 +115,7 @@ export function enrichConnect(
               smallModelMode: getConfig().smallModelMode,
               tools: getConfig().tools,
               newUser: isNewUser(getConfig()),
+              sampleAudio: getConfig().sampleAudioEnabled,
             }),
             connectPing.getPing,
           ),

@@ -5,7 +5,10 @@ import { request } from "node:http";
 import { describe, expect, it } from "vitest";
 import { LIVE_API_HEADER, SAMPLE_AUDIO_HEADER } from "#src/shared/config.ts";
 import { setupExpressAppServer } from "../../express-app-test-helpers.ts";
-import { connectWithHeaders } from "./mcp-header-test-helpers.ts";
+import {
+  connectSkillsBlock,
+  connectWithHeaders,
+} from "./mcp-header-test-helpers.ts";
 
 const appState = setupExpressAppServer();
 
@@ -143,5 +146,43 @@ describe("sample audio setting on POST /mcp", () => {
         fields: { sampleAudioEnabled: "must be a boolean" },
       }),
     );
+  });
+});
+
+describe("sample audio in the skills", () => {
+  const SECTION = "### Hearing a Clip (sample-audio)";
+  const ON = { [SAMPLE_AUDIO_HEADER]: "true" };
+  const skills = (headers = {}): Promise<string> =>
+    connectSkillsBlock(appState.serverUrl, headers);
+
+  it("teaches listening to the request that turned it on", async () => {
+    expect(await skills(ON)).toContain(SECTION);
+    expect(await skills()).not.toContain(SECTION);
+  });
+
+  it("follows the saved setting, as does the preview", async () => {
+    const preview = async (): Promise<string> => {
+      const response = await fetch(`${appState.baseUrl}/skills-preview`);
+
+      return await response.text();
+    };
+
+    expect(await preview()).not.toContain(SECTION);
+    await postSetting(true);
+    expect(await skills()).toContain(SECTION);
+    expect(await preview()).toContain(SECTION);
+    await postSetting(false);
+  });
+
+  it("never reaches REST, which can't send audio", async () => {
+    const response = await fetch(`${appState.baseUrl}/api/tools/ppal-connect`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...ON },
+      body: "{}",
+    });
+    const text = await response.text();
+
+    expect(text).toContain("# Producer Pal Skills");
+    expect(text).not.toContain(SECTION);
   });
 });

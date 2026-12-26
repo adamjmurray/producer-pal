@@ -11,6 +11,7 @@ import {
   audienceGatedFragments,
   gatedOutFragments,
   remoteScriptGatedFragments,
+  sampleAudioGatedFragments,
   type SkillsAudience,
 } from "#src/skills/fragment-tool-gates.ts";
 import { fragmentRequires } from "#src/skills/fragment-requires.ts";
@@ -22,6 +23,7 @@ import {
   SPLIT_SKILL_SLOTS,
 } from "#src/skills/skill-slots.ts";
 import { contextStandardKnownUser } from "#src/skills/fragments/context.ts";
+import { gettingHelpSampleAudio } from "#src/skills/fragments/getting-help.ts";
 import { staleSplitLines } from "#src/skills/stale-split-lines.ts";
 
 /** How much of a copied line a warning quotes. */
@@ -61,6 +63,11 @@ export interface BuildSkillsOptions {
    * user. A user's own override of the guide is never edited.
    */
   newUser?: boolean;
+  /**
+   * Whether `ppal-read-clip` offers `sample-audio` to this caller. Omitted
+   * counts as no, and drops the guidance on listening to a clip.
+   */
+  sampleAudio?: boolean;
 }
 
 /**
@@ -146,6 +153,7 @@ export function buildSkills(
  * @param options.remoteScript - Whether the Producer Pal remote script answered.
  * @param options.newUser - Whether this is a new user (only `false` drops the
  *   New user paragraph).
+ * @param options.sampleAudio - Whether ppal-read-clip offers sample-audio.
  * @param overrides - Per-fragment user overrides (empty by default).
  * @param onWarn - Sink for non-fatal assembly warnings.
  * @returns The blob and the fragments gating dropped from it.
@@ -158,6 +166,7 @@ export function assembleSkills(
     audience,
     remoteScript,
     newUser,
+    sampleAudio,
   }: BuildSkillsOptions = {},
   overrides: SkillOverrides = {},
   onWarn?: (message: string) => void,
@@ -168,22 +177,27 @@ export function assembleSkills(
     builtIns["context-standard"] = contextStandardKnownUser;
   }
 
+  const gatedByTools = gatedOutFragments(tools);
+  const gatedBySampleAudio = sampleAudioGatedFragments(sampleAudio);
+
+  if (sampleAudio === true && !gatedByTools.has("clip-listening")) {
+    builtIns["getting-help"] = gettingHelpSampleAudio;
+  }
+
   const root = smallModelMode ? "basic" : "standard";
   const fragments = overrides.fragments ?? {};
   // Reported separately from the other two: a user's own off switch is already
   // visible as an unchecked box, while these have nothing on screen to explain
   // them.
-  const gated = new Set([
-    ...gatedOutFragments(tools),
-    ...audienceGatedFragments(audience),
-  ]);
+  const gated = new Set([...gatedByTools, ...audienceGatedFragments(audience)]);
   // Tool gating, audience gating, the remote script, and the user's per-slot
   // off switches empty a fragment the same way, so all resolve through one set.
-  // The remote script stays out of `dropped`: the preview explains that list as
-  // tools switched off.
+  // The remote script and sample audio stay out of `dropped`: the preview
+  // explains that list as tools switched off.
   const suppressed = new Set([
     ...gated,
     ...remoteScriptGatedFragments(remoteScript),
+    ...gatedBySampleAudio,
     ...switchableOff(overrides.disabled ?? [], onWarn),
   ]);
 
@@ -219,7 +233,11 @@ export function assembleSkills(
         // in a release build, and the `-write` placeholders a notation without an
         // authoring half registers, are empty either way — reporting them as
         // "left out" describes a loss the caller never took.
-        if (gated.has(key) && (fragments[key] ?? builtIns[key])) {
+        if (
+          gated.has(key) &&
+          !gatedBySampleAudio.has(key) &&
+          (fragments[key] ?? builtIns[key])
+        ) {
           dropped.add(key);
         }
 

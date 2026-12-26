@@ -21,6 +21,7 @@ import {
   DEFAULT_BUILT_IN_TIMEOUT_MS,
   DISABLED_TOOLS_HEADER,
   SMALL_MODEL_MODE_HEADER,
+  SAMPLE_AUDIO_HEADER,
 } from "#src/shared/config.ts";
 import { NOTATION_HEADER } from "#src/shared/notation.ts";
 import {
@@ -120,6 +121,17 @@ async function getBriefing(
 }
 
 describe("subagent-briefing route", () => {
+  it("teaches listening to a clip only while sample audio is on", async () => {
+    const section = "### Hearing a Clip (sample-audio)";
+
+    expect(await getBriefing()).not.toContain(section);
+    config.sampleAudioEnabled = true;
+    expect(await getBriefing()).toContain(section);
+    expect(await getBriefing({ [SAMPLE_AUDIO_HEADER]: "false" })).not.toContain(
+      section,
+    );
+  });
+
   it("leads with the Live Set overview probed from V8", async () => {
     const briefing = await getBriefing();
 

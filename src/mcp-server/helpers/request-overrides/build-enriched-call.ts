@@ -24,6 +24,7 @@ type EnrichedCallProfile = Pick<
     Pick<
       RequestProfile,
       | "compactOutput"
+      | "sampleAudioEnabled"
       | "portalVersion"
       | "codexCall"
       | "pagedConnect"
@@ -57,6 +58,7 @@ export function buildEnrichedCall(
       smallModelMode: profile.smallModelMode,
       projectContext: getProjectContext(),
       tools: profile.tools,
+      sampleAudioEnabled: profile.sampleAudioEnabled,
       portalVersion: profile.portalVersion,
       codexCall: profile.codexCall,
       pagedConnect: profile.pagedConnect,

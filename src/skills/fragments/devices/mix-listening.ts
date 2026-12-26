@@ -3,14 +3,14 @@
 
 // Measuring a mix with the PPal Listener. Shipped only while the Producer Pal
 // remote script answers, since only it loads the listener by name.
-export const mixListening = `### Mixing by Ear (PPal Listener)
+export const mixListening = `### Mixing with the PPal Listener
 
 \`ppal-read-track include: ["audio"]\` reads a \`PPal Listener\` audio effect on the track: level, stereo width, phase and 7 frequency bands, bar by bar.
 
 **Workflow**, unless the user says otherwise:
 
 1. **Never add listeners unprompted:** each costs CPU while Live plays. Ask first, then add them only to the tracks the question needs (\`path: "t1/d+"\`): a listener measures only what reaches it, so it keeps itself last.
-2. **Tell the user how you'll mix:** with devices before the listener, so you can hear each change, leaving the track's fader, pan and mute to them for fine-tuning.
+2. **Tell the user how you'll mix:** with devices before the listener, so the listener measures each change, leaving the track's fader, pan and mute to them for fine-tuning.
 3. **Measure.** A listener measures only while Live plays. Play it yourself when you can stop it at its end: an Arrangement section with playback's \`endTime\`, a Session clip or scene with \`endAfter\` (a bar or two longer when a reverb or delay tail matters). Otherwise ask the user to play it and tell you when it's done. Then read. Bars are song bars; for a Session clip, read its slot (\`audioRange: "s2"\`: its latest run of bars). Leave out \`audioRange\` to read every measured bar.
 4. **Change the sound before the listener:** add a Utility (level, pan, width; \`Output\` is its level), EQ Eight (tone) or a compressor (dynamics) with \`d+\`, which lands just before the listener unless its Keep Last is off (check the result path). Don't change the track's fader, pan or mute unless the user asks: they come after the listener, so no reading shows them.
 5. **Confirm:** play it again the same way, then read and compare.

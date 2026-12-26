@@ -15,7 +15,7 @@ import {
   contextStandard,
   contextStandardKnownUser,
 } from "#src/skills/fragments/context.ts";
-import { buildWithWarnings } from "./build-skills-test-helpers.ts";
+import { buildWithWarnings } from "../build-skills-test-helpers.ts";
 
 const HEADER = "# Producer Pal Skills";
 

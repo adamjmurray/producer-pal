@@ -113,10 +113,8 @@ export function registerSubagentBriefingRoute(
       res.set("Cache-Control", "no-store");
 
       const config = getConfig();
-      const { notation, smallModelMode, tools } = resolveRequestProfile(
-        req,
-        config,
-      );
+      const { notation, smallModelMode, tools, sampleAudioEnabled } =
+        resolveRequestProfile(req, config);
 
       let liveSet: string;
 
@@ -134,6 +132,7 @@ export function registerSubagentBriefingRoute(
           smallModelMode,
           tools,
           audience: "subagent",
+          sampleAudio: sampleAudioEnabled,
         }),
         readSkillOverrides(),
         (message) => nodeWarn(`Subagent briefing skills: ${message}`),

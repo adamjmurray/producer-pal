@@ -201,7 +201,8 @@ send nothing are unaffected:
   (`src/skills/fragment-tool-gates.ts`), so a caller never pays for guidance
   about a tool it can't call.
 - `SAMPLE_AUDIO_HEADER` (`src/shared/config.ts`) — offers `ppal-read-clip`'s
-  `sample-audio`. `POST /mcp` only.
+  `sample-audio`. `POST /mcp` and `GET /subagent-briefing` only; the chat UI
+  always sends `false`.
 - `NOTATION_HEADER` (`src/shared/notation.ts`, next to the `isNotation` guard it
   validates against — `config.ts` stays import-free because the webui compiles
   it under a tsconfig that rejects `.ts` import paths) — selects the notation
@@ -293,9 +294,9 @@ the project/global context blocks — and the webui appends the result to the
 worker's **system instruction** at spawn
 (`webui/src/chat/sdk/subagent/subagent-briefing.ts`).
 
-The endpoint reads the caller's profile off the **same three headers** above, so
-a briefing describes exactly the toolset and notation the worker's own tool
-calls will run under; one builder (`perRequestHeaders`) emits them for both.
+The endpoint reads the caller's profile off the **same headers** above, so a
+briefing describes exactly the toolset and notation the worker's own tool calls
+will run under; one builder (`perRequestHeaders`) emits them for both.
 
 Every spawn fetches its own briefing, even in a parallel fan-out where all the
 profiles are identical. Do not collapse those into one cached fetch: the

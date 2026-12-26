@@ -172,7 +172,8 @@ function applyLiveApiEnabled(next: boolean): void {
  * Build the enriched call for one REST request from that request's profile —
  * the same per-request values POST /mcp resolves, off the same headers. The
  * output format and timeout are left out: the route passes them as explicit
- * overrides on each call, from `?format=` and `?timeoutMs=`.
+ * overrides on each call, from `?format=` and `?timeoutMs=`. So is sample audio,
+ * which REST never offers.
  *
  * @param profile - The resolved settings for this request
  * @returns A callLiveApi for this one request
@@ -357,7 +358,11 @@ export function createExpressApp(): Express {
   registerCustomSkillsCollectionRoutes(app);
   registerSystemPromptRoutes(app);
   registerSkillOverridesRoutes(app);
-  registerSkillsPreviewRoute(app, () => config.tools);
+  registerSkillsPreviewRoute(
+    app,
+    () => config.tools,
+    () => config.sampleAudioEnabled,
+  );
   registerRemoteScriptSetupRoutes(app);
   registerDeviceInstallRoutes(app);
   // Raw callLiveApi, not the enriched one: the briefing composes its own blocks
