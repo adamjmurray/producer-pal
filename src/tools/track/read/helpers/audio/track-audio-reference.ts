@@ -16,6 +16,7 @@ import {
   type ListenerBand,
   parseBarRange,
   playBars,
+  SILENCE_LUFS,
 } from "./listener-reading.ts";
 import { groupsOf, mixMuteOf, muteReason } from "./not-in-mix.ts";
 import {
@@ -103,6 +104,10 @@ export function compareToReference(
 
   if (ref == null) {
     return `Reference ${unheard(listener.reading, canPlay)}`;
+  }
+
+  if (ref.lufs < SILENCE_LUFS) {
+    return `Reference ${reference} ${heard} is silent. Choose reference bars with audio.`;
   }
 
   const lines = [
