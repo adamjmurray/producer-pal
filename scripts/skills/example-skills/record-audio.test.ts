@@ -42,6 +42,7 @@ describe("record-audio", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -155,9 +156,10 @@ describe("record-audio", () => {
     });
 
     await expect(recordAudio(RECORD)).rejects.toThrow(countIn);
-    expect(steps(calls).slice(-6)).toStrictEqual([
+    expect(steps(calls).slice(-7)).toStrictEqual([
       "ppal-playback play-arrangement",
       "ppal-playback stop",
+      "ppal-read-live-set",
       ...CLEANUP,
     ]);
   });
@@ -172,8 +174,9 @@ describe("record-audio", () => {
     await expect(recordAudio(RECORD)).rejects.toThrow(
       `The recording didn't stop at 2|1: ${line}`,
     );
-    expect(steps(calls).slice(-5)).toStrictEqual([
+    expect(steps(calls).slice(-6)).toStrictEqual([
       "ppal-playback stop",
+      "ppal-read-live-set",
       ...CLEANUP,
     ]);
   });
@@ -190,6 +193,105 @@ describe("record-audio", () => {
       expect(steps(calls).slice(-4)).toStrictEqual(CLEANUP);
     },
   );
+
+  it.each([
+    ["stop refused", { recordMode: false }],
+    ["read failed", { recordMode: false }],
+    ["still playing", { recordMode: false, isPlaying: true }],
+    ["record switch on", { recordMode: true }],
+    ["unknown record state", {}],
+  ] as const)(
+    "leaves tracks disarmed after a timeout and %s",
+    async (failure, afterStop) => {
+      const calls = fakeLive({
+        afterStop,
+        fail: (tool, args) => {
+          if (args.record === true) {
+            return "record timed out";
+          }
+
+          if (args.action === "stop" && failure === "stop refused") {
+            return failure;
+          }
+
+          if (
+            tool === "ppal-read-live-set" &&
+            Array.isArray(args.include) &&
+            args.include[0] === "recording" &&
+            failure === "read failed"
+          ) {
+            return failure;
+          }
+
+          return undefined;
+        },
+      });
+
+      // The stop check retries on a timer before it gives up.
+      vi.useFakeTimers();
+
+      await Promise.all([
+        expect(recordAudio(RECORD)).rejects.toThrow(
+          /record timed out[\s\S]*re-arm "Keys"/,
+        ),
+        vi.runAllTimersAsync(),
+      ]);
+      expect(argsOf(calls, "ppal-update-track")).not.toContainEqual({
+        id: "2",
+        arm: true,
+      });
+      expect(steps(calls).slice(-2)).toStrictEqual([
+        "ppal-delete",
+        "ppal-playback update-arrangement",
+      ]);
+    },
+  );
+
+  it("checks the stop after an interrupt before re-arming", async () => {
+    const interrupt = new AbortController();
+    const calls = fakeLive({
+      abortOnRecord: interrupt,
+      afterStop: { recordMode: false },
+    });
+
+    await expect(
+      recordAudio(RECORD, { signal: interrupt.signal }),
+    ).rejects.toThrow("Interrupted");
+    expect(calls.at(-5)?.args).toStrictEqual({ include: ["recording"] });
+    expect(steps(calls).slice(-6)).toStrictEqual([
+      "ppal-playback stop",
+      "ppal-read-live-set",
+      ...CLEANUP,
+    ]);
+  });
+
+  it("re-arms after stopping a Set that was playing before the run", async () => {
+    const calls = fakeLive({
+      transport: { recordMode: false, isPlaying: true },
+      fail: (_tool, args) =>
+        args.record === true ? "record timed out" : undefined,
+    });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(/record timed out$/);
+    expect(argsOf(calls, "ppal-update-track")).toContainEqual({
+      id: "2",
+      arm: true,
+    });
+  });
+
+  it("waits for a stop that Live reports late before re-arming", async () => {
+    const calls = fakeLive({
+      afterStop: [{ recordMode: true, isPlaying: true }, { recordMode: false }],
+      fail: (_tool, args) =>
+        args.record === true ? "record timed out" : undefined,
+    });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(/record timed out$/);
+    expect(argsOf(calls, "ppal-update-track")).toContainEqual({
+      id: "2",
+      arm: true,
+    });
+  });
 
   it("fails when the recording made more than one take", async () => {
     fakeLive({ takes: [{}, {}] });

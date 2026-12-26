@@ -127,6 +127,8 @@ Output on stdout:
   JSON is still printed, and the exit code is 1.
 - **An interrupted run exits 130** (143 when terminated) after it has cleaned
   up, so a caller can tell an interrupt from a failure.
+- **If cleanup has to stop playback**, it confirms playback has stopped and
+  Arrangement Record is off. Otherwise it skips re-arming and names the tracks.
 - **Re-arming can fall short with Live's exclusive arm**: arming one track can
   disarm another. The script checks and names any track left disarmed.
 - **If another armed track recorded anyway**, the script fails and names it.

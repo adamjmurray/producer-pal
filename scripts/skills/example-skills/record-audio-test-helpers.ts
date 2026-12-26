@@ -32,8 +32,20 @@ export interface FakeOptions {
   finalRouting?: Args;
   /** Aborted as the capture track is created, after Live made it */
   abortOnCreate?: AbortController;
+  /** Aborted as the record call is made */
+  abortOnRecord?: AbortController;
+  /**
+   * What the Set reads as after a stop. A list is one state per read that
+   * asks for `recording`, the last one staying.
+   */
+  afterStop?: StopState | StopState[];
   /** Error text for a call, or undefined to answer normally */
   fail?: (tool: string, args: Args) => string | undefined;
+}
+
+interface StopState {
+  recordMode?: boolean;
+  isPlaying?: boolean;
 }
 
 export interface Logged {
@@ -55,6 +67,40 @@ function text(value: unknown, fallback: string): string {
 }
 
 /**
+ * The Set's play and record state, before and after a stop. Like the real
+ * tool, a read gets `recordMode` only when it asks for `recording`.
+ * @param options - `transport` is the state before a stop, `afterStop` after
+ * @returns `stop` to stop it, `read` for what a read with these args gets
+ */
+function fakeTransport(options: FakeOptions): {
+  stop: () => { playing: false };
+  read: (args: Args) => StopState;
+} {
+  const transport = options.transport ?? { recordMode: false };
+  let stopStates: StopState[] | undefined;
+
+  return {
+    stop: () => {
+      stopStates = [options.afterStop ?? { recordMode: false }].flat();
+
+      return { playing: false };
+    },
+    read: (args) => {
+      const asked =
+        Array.isArray(args.include) && args.include.includes("recording");
+      const after =
+        asked && stopStates != null && stopStates.length > 1
+          ? stopStates.shift()
+          : stopStates?.[0];
+      // A stop replaces the whole state: a stopped Set reads no `isPlaying`.
+      const { recordMode, ...state } = after ?? transport;
+
+      return asked ? { ...state, recordMode } : state;
+    },
+  };
+}
+
+/**
  * Stand in for Producer Pal's REST API, with just enough of a Live Set to
  * follow the tracks, arm states and start position.
  * @param options - The Set and the answers to give
@@ -67,7 +113,6 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
       { id: "2", path: "t1", name: "Keys", isArmed: true },
     ]
   ).map((t) => ({ ...t }));
-  const transport = options.transport ?? { recordMode: false };
   const autoStops = [...(options.autoStops ?? ["stopped at 2|1"])];
   const calls: Logged[] = [];
   let startTime = "3|1";
@@ -101,7 +146,13 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
       length: t.length ?? "n4.05/4",
     }));
 
+  const live = fakeTransport(options);
+
   const playback = (args: Args): unknown => {
+    if (args.action === "stop") {
+      return live.stop();
+    }
+
     if (args.action === "wait-for-stop" || args.record === true) {
       if (args.record === true) {
         startTime = text(args.startTime, startTime);
@@ -134,7 +185,7 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
     switch (tool) {
       case "ppal-read-live-set":
         return {
-          ...transport,
+          ...live.read(args),
           timeSignature: "4/4",
           tracks: tracks.map((t) => ({ ...t })),
           returnTracks: [],
@@ -228,8 +279,15 @@ function stubFetch(
         body = { result: `Error: ${(err as Error).message}`, isError: true };
       }
 
-      if (tool === "ppal-create-track" && options.abortOnCreate != null) {
-        options.abortOnCreate.abort();
+      const interrupt =
+        tool === "ppal-create-track"
+          ? options.abortOnCreate
+          : args.record === true
+            ? options.abortOnRecord
+            : undefined;
+
+      if (interrupt != null) {
+        interrupt.abort();
 
         return Promise.reject(new Error("This operation was aborted"));
       }
