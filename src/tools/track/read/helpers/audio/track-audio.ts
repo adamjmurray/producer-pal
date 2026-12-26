@@ -17,6 +17,7 @@ import {
   parseAudioTarget,
   parseBarRange,
   playBars,
+  SILENCE_LUFS,
   sentence,
   type SideMid,
 } from "./listener-reading.ts";
@@ -255,7 +256,7 @@ function sideMidLabel(db: SideMid): string | number {
 }
 
 function flagsOf(m: AudioMetrics): string[] {
-  if (m.lufs < -70) {
+  if (m.lufs < SILENCE_LUFS) {
     return ["silent"];
   }
 

@@ -5,9 +5,8 @@ import { errorMessage } from "#src/shared/error-message.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { isDeadlineExceeded } from "#src/shared/max/v8-request-deadline.ts";
 import {
-  warnNothingSplit,
-  warnUnusedSplitPoints,
-  type SplitMiss,
+  warnUnspannedPoints,
+  type SplitClipSpan,
 } from "#src/tools/shared/arrangement/splitting/arrangement-splitting-warnings.ts";
 import { clipFromDuplicateResult } from "#src/tools/shared/arrangement/helpers/arrangement-duplicate-result.ts";
 import {
@@ -75,7 +74,7 @@ interface SplitSingleClipArgs {
   mode: SplitMode;
   context: SplittingContext;
   splitClipRanges: Map<string, SplitClipRange>;
-  misses: SplitMiss[];
+  misses: SplitClipSpan[];
   /** Indices of the split points that fell inside some clip, filled in here. */
   usedPoints: Set<number>;
   /** What this call has already resolved and staged, per track index. */
@@ -464,8 +463,9 @@ export interface SplitRun {
    * Say what the whole call cut nothing of. Only holds when every clip was
    * measured, so a deadline stop or a skipped clip says nothing.
    * @param clipCount - How many clips the call set out to cut
+   * @param refused - Where the arrangement clips it refused to cut sit
    */
-  finish: (clipCount: number) => void;
+  finish: (clipCount: number, refused?: SplitClipSpan[]) => void;
 }
 
 /**
@@ -485,7 +485,7 @@ export function startSplitting(
   mode: SplitMode,
 ): SplitRun {
   const ranges = new Map<string, SplitClipRange>();
-  const misses: SplitMiss[] = [];
+  const misses: SplitClipSpan[] = [];
   const usedPoints = new Set<number>();
   const tracks = new Map<number, TrackSplitState>();
   // Both warnings speak for the whole call, and neither holds unless every clip
@@ -538,23 +538,11 @@ export function startSplitting(
         );
       }
     },
-    finish: (clipCount) => {
-      if (measuredClips !== clipCount) {
-        return;
-      }
-
-      // No position landed in any clip, so every clip is a miss — unless there
-      // were no clips at all. Test usedPoints, not ranges: a clip Live refused
-      // to cut held a position but is not in ranges.
-      if (usedPoints.size === 0) {
-        if (misses.length > 0) {
-          warnNothingSplit(misses, mode);
-        }
-      } else {
-        // A position landed somewhere, and a clip cut (or refused on its own
-        // entry) reads as the call working. A position that landed in no clip
-        // at all has to say so itself.
-        warnUnusedSplitPoints(splitPoints, usedPoints, mode);
+    finish: (clipCount, refused = []) => {
+      // usedPoints, not ranges: a clip Live refused to cut held a position but
+      // is not in ranges.
+      if (measuredClips === clipCount) {
+        warnUnspannedPoints({ splitPoints, mode, misses, usedPoints, refused });
       }
     },
   };

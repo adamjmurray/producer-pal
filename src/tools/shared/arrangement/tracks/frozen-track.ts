@@ -1,6 +1,8 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { targetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
+
 /** What to do about a frozen track: Live's API can't unfreeze one. */
 export const UNFREEZE_ADVICE = "ask the user to unfreeze it";
 
@@ -15,4 +17,13 @@ export function isFrozenTrack(track: LiveAPI): boolean {
     track.category === "regular" &&
     (track.getProperty("is_frozen") as number) > 0
   );
+}
+
+/**
+ * Why a write a frozen track won't take is refused.
+ * @param track - The frozen track
+ * @returns The reason, naming the track
+ */
+export function frozenTrackReason(track: LiveAPI): string {
+  return `track ${targetLabel(track)} is frozen; ${UNFREEZE_ADVICE}`;
 }

@@ -5,7 +5,7 @@
 // frozen track gets. The tools' own cases are in
 // src/tools/shared/tests/write-conformance/frozen-track-notes.test.ts.
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import {
   type RegisteredMockObject,
@@ -57,6 +57,56 @@ describe("the note for a write on a frozen track", () => {
 
   it("finds the track by id when the entry has no path", () => {
     expect(answering({ id: "dev" })).toStrictEqual({ id: "dev", detail: NOTE });
+  });
+
+  it.each([
+    { fails: false, gone: false },
+    { fails: true, gone: false },
+    { fails: false, gone: true },
+  ])("asks the tool with what landed, for %o", ({ fails, gone }) => {
+    const unheardWhenFrozen = vi.fn(() => true);
+
+    const answer = runWrite(
+      {
+        tool: "toy",
+        words: { rerun: "toy" },
+        parse: () => null,
+        targets: () =>
+          namedTargets({ id: "1" }).map((named) => ({
+            named,
+            data: undefined,
+          })),
+        check: () => null,
+        loneSkipThrows: () => false,
+        write: (_target, step) => {
+          if (gone) {
+            throw new Error("gone");
+          }
+
+          step.landed("name", { path: "t2/d0" });
+          step.landed("params");
+
+          if (fails) {
+            throw new Error("Live stopped");
+          }
+
+          return { path: "t2/d0" };
+        },
+        unheardWhenFrozen,
+      },
+      {},
+    );
+
+    if (gone) {
+      expect(unheardWhenFrozen).not.toHaveBeenCalled();
+    } else {
+      expect(unheardWhenFrozen).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        null,
+        answer,
+        ["name", "params"],
+      );
+    }
   });
 
   it.each([{ path: "rt0/d0" }, { path: "mt/d0" }, { wrote: true }])(

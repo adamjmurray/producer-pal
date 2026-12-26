@@ -8,6 +8,11 @@ import {
   resizeArrangementClip,
 } from "#src/tools/shared/arrangement/arrangement-clip-resize.ts";
 import { isTakeLaneClip } from "#src/tools/shared/arrangement/helpers/take-lanes.ts";
+import {
+  frozenTrackReason,
+  isFrozenTrack,
+} from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
+import { ignoredText } from "#src/shared/max/ignored-wording.ts";
 import { requireTrackIndex } from "#src/tools/shared/validation/object-path-for-api.ts";
 import {
   noteClipReason,
@@ -15,7 +20,7 @@ import {
   refuseClipWork,
   type ClipReasons,
 } from "#src/tools/clip/update/helpers/entries/clip-reasons.ts";
-import { clearAheadOfClip } from "./clear-ahead-of-clip.ts";
+import { clearAheadOfClip, hasClipsAhead } from "./clear-ahead-of-clip.ts";
 import {
   checkClearedGrowth,
   handleUnloopedLengthening,
@@ -71,6 +76,29 @@ export function handleArrangementLengthening({
   reasons,
 }: HandleArrangementLengtheningArgs): ClipIdResult[] {
   const track = LiveAPI.from(livePath.track(requireTrackIndex(clip)));
+
+  // Clearing the way of a MIDI clip takes create_midi_clip, which throws on a
+  // frozen track. Clearing for audio does nothing there instead, so the clip
+  // stops at the next one and its entry says so.
+  if (
+    !isAudioClip &&
+    !isTakeLaneClip(clip) &&
+    isFrozenTrack(track) &&
+    hasClipsAhead({
+      track,
+      from: currentEndTime,
+      to: currentStartTime + arrangementLengthBeats,
+      context,
+    })
+  ) {
+    refuseClipWork(
+      reasons,
+      clip.id,
+      ignoredText("arrangementLength", frozenTrackReason(track)),
+    );
+
+    return [];
+  }
 
   // A take lane can't be cleared: Live deletes no temp clip there. The caller
   // stops a take-lane clip at its neighbor instead.

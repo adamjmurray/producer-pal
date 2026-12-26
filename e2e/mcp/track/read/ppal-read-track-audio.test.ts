@@ -216,6 +216,16 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     expect(referenced).toContain(`vs reference ${reference} bars 1-2`);
     expect(referenced).toContain("no band differs");
 
+    const silent = await readAudio(mix, {
+      audioRange: "1-2",
+      audioReference: reference,
+      audioReferenceRange: "4",
+    });
+
+    expect(silent).toContain(`Reference ${reference} bar 4`);
+    expect(silent).toContain("is silent");
+    expect(silent).not.toContain("level-matched");
+
     // A change after the bars were heard: the read says so.
     await call("ppal-update-track", { path: mix, gainDb: -3 });
 

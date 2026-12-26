@@ -9,8 +9,8 @@ import { newCallScale } from "#src/tools/shared/schema/scale/call-scale.ts";
 import {
   handleDuplicateLoopWithEdits,
   handleNoteUpdates,
-  handleQuantization,
 } from "../../helpers/notes/note-updates.ts";
+import { handleQuantization } from "../../helpers/notes/handle-quantization.ts";
 import { applyTransformsToExistingNotes } from "../../helpers/notes/note-transforms.ts";
 import {
   type HeldNote,

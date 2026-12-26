@@ -31,6 +31,8 @@ export interface TargetRun<E> {
   outcome: Outcome;
   /** Whether the ground the target declared in `covers` was really written */
   covered: boolean;
+  /** What the write said it changed, in `step.landed`'s phrases */
+  landed: readonly string[];
   /** Skipped because the deadline never reached it */
   unreached?: boolean;
 }
@@ -123,6 +125,7 @@ function replaced<E>(target: NamedTarget, detail: string): TargetRun<E> {
     pieces: [],
     outcome: "superseded",
     covered: false,
+    landed: [],
   };
 }
 
@@ -143,6 +146,7 @@ function skipped<E>(
     pieces: [],
     outcome: "skipped",
     covered: false,
+    landed: [],
     unreached,
   };
 }
@@ -208,6 +212,7 @@ function attemptWrite<Args, Parsed, P, Checked, E extends object, Each>(
     ...entryAndPieces(answer),
     outcome: "written",
     covered: journal.covered,
+    landed: journal.phrases,
   });
 
   try {
@@ -253,5 +258,6 @@ function failure<E>(
     pieces: [],
     outcome: "written",
     covered: journal.covered,
+    landed: journal.phrases,
   };
 }

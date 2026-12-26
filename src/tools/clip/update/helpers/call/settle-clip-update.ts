@@ -69,7 +69,7 @@ export function settleClipUpdate(
   }
 
   // A cut that every clip was measured against says what it cut nothing of.
-  run.split?.finish(run.splitCount);
+  run.split?.finish(run.splitCount, run.uncuttable);
 
   // Said once the writes are done: they claim what the call did.
   for (const { param, why } of blankTargetIgnores(
