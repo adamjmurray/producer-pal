@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { handleQuantization } from "#src/tools/clip/update/helpers/notes/note-updates.ts";
+import { handleQuantization } from "#src/tools/clip/update/helpers/notes/handle-quantization.ts";
 import {
   QUANTIZE_GRID,
   QUANTIZE_GRID_ALIASES,

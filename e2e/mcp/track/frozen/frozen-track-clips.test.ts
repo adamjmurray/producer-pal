@@ -135,6 +135,17 @@ describe("edits that land on a frozen track", () => {
     expect(await readNotes()).toContain("G8");
   });
 
+  it("leaves the note off transforms that match nothing", async () => {
+    const path = `t${FROZEN_MIDI}/s0`;
+    // A pitch the Set's clip doesn't have
+    const entry = parseToolResult<Entry>(
+      await call("ppal-update-clip", { path, transforms: "G8: velocity = 10" }),
+    );
+
+    expect(entry.path).toBe(path);
+    expect(entry.detail ?? "").not.toContain("frozen");
+  });
+
   it("trims a clip without the note, since the trim is heard", async () => {
     const path = `t${FROZEN_MIDI}/s0`;
 
@@ -166,6 +177,14 @@ describe("edits that land on a frozen track", () => {
 
     expect(renamed.id).toBe(id);
     expect(renamed.detail).toBeUndefined();
+
+    // A device has no mute, so only the rename lands.
+    const refused = parseToolResult<Entry>(
+      await call("ppal-update-device", { path, name: "Again", mute: true }),
+    );
+
+    expect(refused.detail).toContain("mute");
+    expect(refused.detail).not.toContain("frozen");
 
     expect(
       parseToolResult<Entry>(

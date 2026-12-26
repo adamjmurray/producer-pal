@@ -7,13 +7,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { mockClipNotes } from "#src/test/mocks/mock-clip-notes.ts";
 import { children } from "#src/test/mocks/mock-live-api.ts";
 import {
   type RegisteredMockObject,
+  lookupMockObject,
   mockNonExistentObjects,
   registerMockObject,
   simulateMockDeletes,
 } from "#src/test/mocks/mock-registry.ts";
+import { LIVE_API_DEVICE_TYPE_INSTRUMENT } from "#src/tools/constants.ts";
 import { deleteObject } from "#src/tools/actions/delete/delete.ts";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import { setupMidiClipMock } from "#src/tools/clip/update/helpers/update-clip-test-helpers.ts";
@@ -29,6 +32,10 @@ vi.mock(
 );
 
 const NOTE = "track t2 is frozen: not heard until the user unfreezes it";
+
+interface Detailed {
+  detail?: string;
+}
 
 let frozenTrack: RegisteredMockObject;
 
@@ -54,13 +61,16 @@ function registerTrack(index: number, frozen: boolean): RegisteredMockObject {
     properties: { has_clip: 1 },
   });
 
+  const note = { pitch: 60, start_time: 0, duration: 1 };
   const session = registerMockObject(`t${index}-clip`, {
     path: livePath.track(index).clipSlot(0).clip(),
     type: "Clip",
+    methods: mockClipNotes([note]).methods,
   });
   const arranged = registerMockObject(`t${index}-arranged`, {
     path: livePath.track(index).arrangementClip(0),
     type: "Clip",
+    methods: mockClipNotes([note]).methods,
   });
 
   setupMidiClipMock(session);
@@ -110,6 +120,41 @@ function registerDrumRack(): void {
     path: rack.chain(0),
     type: "DrumChain",
     properties: { in_note: 36 },
+  });
+}
+
+const SAMPLE = { name: "sample", value: "/snare.wav" };
+const SAMPLE_READ = [{ name: "sample", value: "/snare.wav" }];
+
+/** Put a Simpler with a sample on the Drum Rack's C1 pad. */
+function registerPadSimpler(): void {
+  const chain = livePath.track(2).device(2).chain(0);
+  const sample = registerMockObject("sample", {
+    type: "Sample",
+    properties: { file_path: "/kick.wav", gain: 0.5 },
+  });
+
+  registerMockObject("drum-chain", {
+    path: chain,
+    type: "DrumChain",
+    properties: { in_note: 36, devices: children("simpler") },
+  });
+  registerMockObject("simpler", {
+    path: chain.device(0),
+    type: "SimplerDevice",
+    properties: {
+      class_display_name: "Simpler",
+      multi_sample_mode: 0,
+      type: LIVE_API_DEVICE_TYPE_INSTRUMENT,
+      sample: children("sample"),
+    },
+    methods: {
+      replace_sample: (path) => {
+        sample.properties.file_path = path;
+
+        return null;
+      },
+    },
   });
 }
 
@@ -180,6 +225,24 @@ describe("a write on a frozen track says it isn't heard", () => {
       { id: "pad", path: "t2/d2/pC1" },
     ],
     [
+      "update-device loading a sample into a pad's Simpler",
+      () => {
+        registerPadSimpler();
+
+        return updateDevice({ path: "t2/d2/pC1", params: [SAMPLE] });
+      },
+      { id: "pad", path: "t2/d2/pC1", params: SAMPLE_READ },
+    ],
+    [
+      "update-device loading a sample into a chain's Simpler",
+      () => {
+        registerPadSimpler();
+
+        return updateDevice({ path: "t2/d2/pC1/c0", params: [SAMPLE] });
+      },
+      { id: "drum-chain", path: "t2/d2/pC1/c0", params: SAMPLE_READ },
+    ],
+    [
       "update-device, moved onto it",
       () => updateDevice({ path: "t1/d0", toPath: "t2/d+" }),
       { id: "t1-first", path: "t2/d3" },
@@ -205,6 +268,15 @@ describe("a write on a frozen track says it isn't heard", () => {
     ],
   ])("%s", async (_tool, run, entry) => {
     expect(await run()).toStrictEqual({ ...entry, detail: NOTE });
+  });
+
+  it.each<[string, object]>([
+    ["beside an option it refuses", { abCompare: "a", mute: true }],
+    ["beside a move that failed", { abCompare: "a", toPath: "t9/d0" }],
+  ])("when something else landed %s", (_case, args) => {
+    expect(
+      (updateDevice({ path: "t2/d0", name: "A", ...args }) as Detailed).detail,
+    ).toContain(NOTE);
   });
 
   it("only on the entries of targets on it, reading each track once", () => {
@@ -240,11 +312,38 @@ describe("nothing is said on a frozen track", () => {
     ],
     ["a track write", () => updateTrack({ path: "t2", name: "A" })],
     [
+      "a device rename beside an option it refuses",
+      () => updateDevice({ path: "t2/d0", name: "A", mute: true }),
+    ],
+    [
+      "a device rename beside a move that failed",
+      () => updateDevice({ path: "t2/d0", name: "A", toPath: "t9/d0" }),
+    ],
+    [
+      "a chain rename beside a move it refuses",
+      () => updateDevice({ path: "t2/d2/c0", name: "A", toPath: "t1/d+" }),
+    ],
+    [
       "a device moved off it",
       () => updateDevice({ path: "t2/d0", toPath: "t1/d+" }),
     ],
   ])("for %s", async (_case, run) => {
     expect(JSON.stringify(await run())).not.toContain("frozen");
+  });
+
+  it("for a device update that failed before anything unheard landed", () => {
+    lookupMockObject("t2-first")?.call.mockImplementation(() => {
+      throw new Error("Live refused it");
+    });
+
+    const entry = updateDevice({ path: "t2/d0", name: "A", abCompare: "save" });
+
+    expect(entry).toStrictEqual({
+      id: "t2-first",
+      path: "t2/d0",
+      detail: expect.stringContaining("already changed: name"),
+    });
+    expect(JSON.stringify(entry)).not.toContain("frozen");
   });
 
   it("for a target that is skipped", () => {

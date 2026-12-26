@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { RENDERED_CHANGES } from "../entries/rendered-changes.ts";
 import { dedupeAndSortNotes } from "#src/notation/helpers/note-sort.ts";
 import { type ClipContext } from "#src/notation/transform/helpers/transform-context.ts";
 import { applyTransforms } from "#src/notation/transform/transform-evaluator.ts";
@@ -119,7 +120,8 @@ export function applyTransformsToExistingNotes(
   writeClipNotes(clip, origins, {
     edited: notes,
     written,
-    onLanded: () => noteLanded(reasons, "notes", { id: clip.id }),
+    onLanded: () =>
+      noteLanded(reasons, RENDERED_CHANGES.notes, { id: clip.id }),
   });
 
   noteDroppedDuplicates(reasons, clip.id, collisions);

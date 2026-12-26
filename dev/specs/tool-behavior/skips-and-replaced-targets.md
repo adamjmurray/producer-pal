@@ -66,29 +66,35 @@ A target the call couldn't carry out keeps its slot as a skip entry:
   the target ends up, so a device moved onto a frozen track gets it and one
   moved off doesn't.
 
-  | Tool                                                                        | On a frozen track                                  |
-  | --------------------------------------------------------------------------- | -------------------------------------------------- |
-  | update-clip                                                                 | written, with the note as below; a move is refused |
-  | create-clip                                                                 | refused                                            |
-  | create-device                                                               | written, with the note                             |
-  | update-device                                                               | written, with the note unless only name or color   |
-  | duplicate                                                                   | clip refused; device, chain or pad gets the note   |
-  | delete                                                                      | device, chain or pad gets the note; a clip doesn't |
-  | update-track                                                                | written, and heard; arming is refused              |
-  | create-track, create-scene, update-scene, update-live-set, playback, select | nothing to say                                     |
+  | Tool                                                                        | On a frozen track                                        |
+  | --------------------------------------------------------------------------- | -------------------------------------------------------- |
+  | update-clip                                                                 | written, with the note as below; a move is refused       |
+  | create-clip                                                                 | refused                                                  |
+  | create-device                                                               | written, with the note                                   |
+  | update-device                                                               | written, with the note unless only silent changes landed |
+  | duplicate                                                                   | clip refused; device, chain or pad gets the note         |
+  | delete                                                                      | device, chain or pad gets the note; a clip doesn't       |
+  | update-track                                                                | written, and heard; arming is refused                    |
+  | create-track, create-scene, update-scene, update-live-set, playback, select | nothing to say                                           |
 
   update-clip adds the note for `notes`, `transforms`, `preTransforms`, `code`,
   `quantize`, `duplicateLoop`, `gainDb`, `pitchShift`, `warpMode`, `warping`,
   warp markers, and an envelope written on a device param or a rack chain's
-  mixer. A param the clip ignored doesn't count. It adds none for `name`,
-  `color`, `timeSignature`, `scale`, `start`, `length`, `looping`, `firstStart`,
-  a move, `convert`, or an envelope on the track's own volume, pan or sends.
+  mixer. It adds none for `name`, `color`, `timeSignature`, `scale`, `start`,
+  `length`, `looping` (unless it turned warp on), `firstStart`, a move,
+  `convert`, or an envelope on the track's own volume, pan or sends.
 
-  Known imprecision: on a target that was written, the note goes by what the
-  call asked for, not by what landed. So an update-device rename beside an
-  option the target refused, `transforms` that match nothing, and an update-clip
-  call that fails partway can each carry it though nothing unheard landed. It
-  errs toward telling the model about the freeze.
+  update-device adds none for a `name`, a `color`, or picking a macro variation
+  that then failed to load or delete.
+
+  The note goes by what landed, not by what the call asked for. A rename beside
+  an option the target refused, a move that failed, and `transforms` that
+  changed no note get none. A target that failed partway gets it only if
+  something unheard landed first.
+
+  One exception: `quantize` counts when the clip has a note it could move (at
+  `quantizePitch`, if sent), even if every one was already on the grid. Telling
+  those apart would take another read.
 
   A refusal is `track t2 (id 4) is frozen; ask the user to unfreeze it`. An
   arrangement clip's `arrangementSplit` (or `split`), MIDI or audio, is refused

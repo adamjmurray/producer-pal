@@ -28,7 +28,6 @@ import {
 } from "./helpers/call/resolve-clip-targets.ts";
 import { settleClipUpdate } from "./helpers/call/settle-clip-update.ts";
 import { writeClip } from "./helpers/call/write-clip.ts";
-import { clipIgnoredParams } from "./helpers/entries/clip-reasons.ts";
 import { unheardClipWrite } from "./helpers/entries/unheard-clip-writes.ts";
 
 /** What update-clip answers: a lone entry, or one entry per target. */
@@ -131,11 +130,7 @@ function clipWriteSpec(
       idAt: (path) => clipIdAtPath(path, "path").id,
       whereIs: (id) => whereObjectIs(id),
     },
-    unheardWhenFrozen: ({ data }, { args }, entry) =>
-      unheardClipWrite(
-        args,
-        clipIgnoredParams(run.reasons, data.clip.id),
-        entry,
-      ),
+    unheardWhenFrozen: (_target, _checked, entry, landed) =>
+      unheardClipWrite(entry, landed),
   };
 }

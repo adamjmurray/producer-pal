@@ -181,20 +181,23 @@ freeze audio in place of its clips' content and its devices, so a change to
 either isn't heard until the user unfreezes. The track's mixer still runs live.
 "Heard" was measured on the track's output meter while its clip played.
 
-| Write on a frozen track                                       | Result                      | Heard?                       |
-| ------------------------------------------------------------- | --------------------------- | ---------------------------- |
-| Track gain                                                    | lands                       | yes                          |
-| Track pan, mute, solo, routing                                | lands                       | yes (only gain measured)     |
-| `current_monitoring_state`                                    | lands (`can_be_armed` is 0) | n/a                          |
-| Track or clip name, color                                     | lands                       | n/a                          |
-| Clip envelope on the track mixer                              | lands                       | yes (volume measured)        |
-| Clip trim (start, length)                                     | lands                       | yes: plays another slice     |
-| Clip notes, transforms, quantize                              | lands                       | no (removing notes measured) |
-| Audio clip gain                                               | lands                       | no                           |
-| Audio clip pitch shift, warp mode, warping                    | lands                       | not measured                 |
-| Clip envelope on a device param                               | lands                       | not measured                 |
-| Device param                                                  | lands                       | no (a Utility's mute)        |
-| Device created, moved in or out, duplicated, wrapped, deleted | lands                       | no (only a param measured)   |
+| Write on a frozen track                                       | Result                      | Heard?                        |
+| ------------------------------------------------------------- | --------------------------- | ----------------------------- |
+| Track gain                                                    | lands                       | yes                           |
+| Track pan, mute, solo, routing                                | lands                       | yes (only gain measured)      |
+| `current_monitoring_state`                                    | lands (`can_be_armed` is 0) | n/a                           |
+| Track or clip name, color                                     | lands                       | n/a                           |
+| Clip envelope on the track mixer                              | lands                       | yes (volume measured)         |
+| Clip trim (start, length)                                     | lands                       | yes: plays another slice      |
+| Clip notes, transforms, quantize                              | lands                       | no (removing notes measured)  |
+| Audio clip gain                                               | lands                       | no                            |
+| Audio clip pitch shift, warp mode, warping                    | lands                       | no (see below)                |
+| Clip envelope on a device param                               | lands                       | no (a Utility's mute, output) |
+| Device param                                                  | lands                       | no (a Utility's mute)         |
+| Device created, moved in or out, duplicated, wrapped, deleted | lands                       | no (only a param measured)    |
+
+Pitch shift isn't heard, but on an unwarped clip it still sets how long the clip
+plays: +12 st stops the freeze audio at half its length.
 
 These work too: converting an audio clip to a MIDI track, copying a clip to
 another track, duplicating the track (the copy is frozen), converting it to a

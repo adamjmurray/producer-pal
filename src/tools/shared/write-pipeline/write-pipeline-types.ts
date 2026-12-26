@@ -258,12 +258,14 @@ export interface WriteSpec<
   /**
    * Whether a written target changed something Live renders into a frozen
    * track's audio (notes, a device). After `settle`, the entry of each one that
-   * is on a frozen track says it isn't heard. `entry` is the target's own, for
-   * a tool that has to see what landed.
+   * is on a frozen track says it isn't heard. Go by what landed, not by what
+   * the call asked for: `landed` holds the phrases the write gave
+   * `step.landed`, and `entry` is the target's own.
    */
   unheardWhenFrozen?: (
     target: AppliedTarget<P>,
     checked: Checked,
     entry: object,
+    landed: readonly string[],
   ) => boolean;
 }

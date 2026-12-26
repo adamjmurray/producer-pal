@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 // A MIDI clip that grows over another clears it with create_midi_clip, which a
-// frozen track refuses. So that is refused before anything is written.
+// frozen track refuses. So that is refused before anything is written. Nor can an
+// audio clip clear one there: Live stops it at the next clip.
 
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  type RegisteredMockObject,
-  registerMockObject,
-} from "#src/test/mocks/mock-registry.ts";
+import { type RegisteredMockObject } from "#src/test/mocks/mock-registry.ts";
 import {
   registerEmptyScene,
   registerNeighbourClip,
@@ -21,13 +19,15 @@ import { updateClip } from "#src/tools/clip/update/update-clip.ts";
  * A 1-bar clip at the start of a track.
  * @param isFrozen - Whether the track is frozen
  * @param props - Clip properties
+ * @param nextClipStart - Where Live stops the clip growing
  * @returns The clip and track
  */
 function setupClip(
   isFrozen: boolean,
   props: Record<string, unknown> = {},
+  nextClipStart?: number,
 ): { sourceClip: RegisteredMockObject; track: RegisteredMockObject } {
-  const mocks = setupResizableClip(props);
+  const mocks = setupResizableClip(props, nextClipStart);
 
   mocks.track.properties.is_frozen = isFrozen ? 1 : 0;
 
@@ -103,27 +103,45 @@ describe("updateClip - arrangementLength on a frozen track", () => {
     expect(sourceClip.properties.end_time).toBe(4);
   });
 
-  it.each([
-    ["an audio clip on a frozen track", true, 0, "silent_copy"],
-    ["a MIDI clip on an unfrozen track", false, 1, "temp_midi_1"],
-  ])("grows %s over another", async (_case, isFrozen, isMidi, cleared) => {
-    const { sourceClip, track } = setupClip(isFrozen, {
-      is_midi_clip: isMidi,
-      is_audio_clip: 1 - isMidi,
-      warping: 1,
-    });
+  it("stops an audio clip at the start of the next one", async () => {
+    const { sourceClip, track } = setupClip(
+      true,
+      {
+        is_midi_clip: 0,
+        is_audio_clip: 1,
+        warping: 1,
+        end_time: 2,
+        loop_end: 2,
+      },
+      4,
+    );
 
     registerNeighbourClip(track);
     registerEmptyScene();
-    registerMockObject("silent_copy", { type: "Clip" });
-    track.methods.duplicate_clip_to_arrangement = () => ["id", "silent_copy"];
+    // What a frozen track answers: no clip in the slot, so none to copy.
+    track.methods.duplicate_clip_to_arrangement = () => 1;
 
-    await updateClip(
-      { id: "789", arrangementLength: "3bar" },
-      { silenceWavPath: "/silence.wav" },
-    );
+    expect(
+      await updateClip(
+        { id: "789", arrangementLength: "3bar" },
+        { silenceWavPath: "/silence.wav" },
+      ),
+    ).toStrictEqual({
+      id: "789",
+      path: "t0[1|1]",
+      detail: "arrangementLength landed at 1bar: Live stopped the clip there",
+    });
+    expect(sourceClip.properties.end_time).toBe(4);
+  });
 
-    expect(track.call).toHaveBeenCalledWith("delete_clip", `id ${cleared}`);
+  it("grows a MIDI clip on an unfrozen track over another", async () => {
+    const { sourceClip, track } = setupClip(false);
+
+    registerNeighbourClip(track);
+
+    await updateClip({ id: "789", arrangementLength: "3bar" });
+
+    expect(track.call).toHaveBeenCalledWith("delete_clip", "id temp_midi_1");
     expect(sourceClip.properties.end_time).toBe(12);
   });
 });

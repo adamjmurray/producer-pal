@@ -57,6 +57,7 @@ export function settleSupersession<P, E extends object>(
         pieces: [],
         outcome: "skipped",
         covered: false,
+        landed: [],
         unreached: failed.unreached,
       };
     }
