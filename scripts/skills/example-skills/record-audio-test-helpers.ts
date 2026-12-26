@@ -92,10 +92,8 @@ function fakeTransport(options: FakeOptions): {
         asked && stopStates != null && stopStates.length > 1
           ? stopStates.shift()
           : stopStates?.[0];
-      const { recordMode, ...state } = {
-        ...transport,
-        ...(after && { recordMode: undefined, ...after }),
-      };
+      // A stop replaces the whole state: a stopped Set reads no `isPlaying`.
+      const { recordMode, ...state } = after ?? transport;
 
       return asked ? { ...state, recordMode } : state;
     },
