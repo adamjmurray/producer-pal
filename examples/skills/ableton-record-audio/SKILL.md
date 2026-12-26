@@ -97,7 +97,9 @@ case.
 If Live doesn't offer the default tap for an input (possibly `Main`), the script
 records Live's own choice instead, says so on stderr, and names it in `tap`,
 e.g. `"Post Mixer (Live's choice: no Post FX)"`. Then the mixer may apply. An
-explicit `--tap` that isn't offered fails.
+explicit `--tap` that isn't offered fails. Before arming, the script checks the
+actual source, tap and monitoring state. If Live substituted another offered tap
+or monitoring is still on, the script stops.
 
 Output on stdout:
 

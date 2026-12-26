@@ -66,6 +66,7 @@ describe("record-audio", () => {
       "ppal-update-track", // input type
       "ppal-read-track",
       "ppal-update-track", // channel, monitoring
+      "ppal-read-track", // verify both before arming
       "ppal-update-track", // disarm Keys
       "ppal-update-track", // arm the capture track
       "ppal-read-live-set",
@@ -99,7 +100,8 @@ describe("record-audio", () => {
       action: "update-arrangement",
       startTime: "3|1",
     });
-    expect(calls[10]?.url).toContain("?timeoutMs=55000");
+    expect(calls[7]?.args).toStrictEqual({ id: "9", include: ["routings"] });
+    expect(calls[11]?.url).toContain("?timeoutMs=55000");
     expect(calls.at(-1)?.url).toContain("?timeoutMs=55000");
     expect(argsOf(calls, "ppal-delete")).toStrictEqual([
       { type: "track", id: "9" },
@@ -349,6 +351,51 @@ describe("record-audio", () => {
     );
     expect(calls.some((c) => c.args.record === true)).toBe(false);
     expect(steps(calls)).toContain("ppal-delete");
+  });
+
+  it.each([
+    { inputRoutingChannel: { name: "Post Mixer" } },
+    { inputRoutingChannel: null },
+    { inputRoutingType: { name: "Keys" } },
+    { inputRoutingType: null },
+    { monitoringState: "auto" },
+    { monitoringState: undefined },
+  ])(
+    "refuses a changed or missing routing before arming: %j",
+    async (finalRouting) => {
+      const calls = fakeLive({ finalRouting });
+
+      await expect(recordAudio(RECORD)).rejects.toThrow(/capture track/);
+      expect(calls.some((c) => c.args.arm != null)).toBe(false);
+      expect(calls.some((c) => c.args.record === true)).toBe(false);
+      expect(steps(calls)).toContain("ppal-delete");
+    },
+  );
+
+  it("reports the channel read back for Main when the default is unavailable", async () => {
+    fakeLive({
+      channels: ["1/2"],
+      finalRouting: { inputRoutingChannel: { name: "1/2" } },
+    });
+
+    const { result } = await recordAudio({ ...RECORD, track: "Main" });
+
+    expect(result).toHaveProperty("tap", "1/2 (Live's choice: no Post FX)");
+  });
+
+  it("refuses an unreadable list of taps", async () => {
+    fakeLive({ channels: null });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(/input channels/);
+  });
+
+  it("refuses an unavailable explicit tap", async () => {
+    const calls = fakeLive({ channels: ["Post Mixer"] });
+
+    await expect(recordAudio({ ...RECORD, tapGiven: true })).rejects.toThrow(
+      /has no Post FX input/,
+    );
+    expect(calls.some((c) => c.args.record === true)).toBe(false);
   });
 
   it("refuses while Session clips are playing", async () => {

@@ -130,6 +130,7 @@ export async function recordAudio(opts, { signal } = {}) {
     ),
     startPosition,
     transportMayRun: false,
+    restoreArms: false,
     loopTurnedOff: false,
     captureName: TEMP_PREFIX + randomBytes(3).toString("hex"),
     capture: null,
@@ -170,6 +171,7 @@ async function captureRange(call, opts, source, run, meter) {
 
   if (run.armed.length > 0) {
     process.stderr.write(`Disarming ${names(run.armed)} for the run…\n`);
+    run.restoreArms = true;
     await call(UPDATE_TRACK, { id: ids(run.armed), arm: false });
   }
   await call(UPDATE_TRACK, { id, arm: true });
@@ -241,9 +243,10 @@ async function routeFrom(call, id, source, opts) {
       `The capture track records from "${routed.inputRoutingType?.name ?? "unknown"}", not "${source}"`,
     );
   }
-  const channels = (routed.availableInputRoutingChannels ?? []).map(
-    (c) => c.name,
-  );
+  if (!Array.isArray(routed.availableInputRoutingChannels)) {
+    throw new Error(`Cannot read input channels for "${source}"`);
+  }
+  const channels = routed.availableInputRoutingChannels.map((c) => c.name);
   const wanted = TAPS[opts.tap];
   const offered = channels.includes(wanted);
   if (!offered && opts.tapGiven) {
@@ -256,15 +259,39 @@ async function routeFrom(call, id, source, opts) {
     ...(offered && { inputRoutingChannel: wanted }),
     monitoringState: "off",
   });
+  const actual = await call(READ_TRACK, { id, include: ["routings"] });
+  const kept = verifiedChannel(actual, source, offered ? wanted : null);
   if (offered) {
-    return wanted;
+    return kept;
   }
-  const kept = routed.inputRoutingChannel?.name ?? "unknown";
   process.stderr.write(
     `Note: "${source}" offers no ${wanted}, so this records Live's own ` +
       `choice, ${kept}. Its mixer (fader, mute, solo) may apply.\n`,
   );
   return `${kept} (Live's choice: no ${wanted})`;
+}
+
+/**
+ * @param {object} actual - Capture track after both routing writes.
+ * @param {string} source - Expected input.
+ * @param {string | null} wanted - Expected channel, or null for Live's choice.
+ * @returns {string} The verified input channel.
+ */
+function verifiedChannel(actual, source, wanted) {
+  const kept = actual.inputRoutingChannel?.name;
+  if (
+    actual.inputRoutingType?.name !== source ||
+    typeof kept !== "string" ||
+    !kept.trim() ||
+    (wanted != null && kept !== wanted) ||
+    actual.monitoringState !== "off"
+  ) {
+    throw new Error(
+      `Expected capture track input "${source}" (${wanted ?? "Live's choice"}), monitoring off. ` +
+        `Got "${actual.inputRoutingType?.name ?? "unknown"}" (${kept || "unknown"}), monitoring ${actual.monitoringState ?? "unknown"}.`,
+    );
+  }
+  return kept;
 }
 
 /**
@@ -419,7 +446,7 @@ async function cleanUp(run) {
       await cleanupCall("ppal-delete", { type: "track", id });
     }
   });
-  if (run.armed.length > 0) {
+  if (run.restoreArms) {
     await step(`re-arm ${names(run.armed)}`, () =>
       rearm(cleanupCall, run.armed),
     );
