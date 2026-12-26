@@ -94,6 +94,10 @@ Part of [Skip entries, tool by tool](README.md).
   under two windows are over the gate, or (`spike`) there are no slices or only
   digital silence. A missing field alone never says a part is quiet: go by
   `lufs` and the `silent` flag. None is part of the `audioCompare` differences.
+- **read-track's `audioReference` names tracks missing from contributor shares**
+  once after all differing bands. Only measured tracks count toward percentages.
+  `Not counted (nothing measured)` and frozen tracks stay separate, even when no
+  tracks were measured.
 - **read-track's `audio` on a frozen track says a listener can't hear it**, with
   or without a listener there, in place of a reading: Live plays the freeze
   audio in place of the devices, so a listener reads silence. A frozen

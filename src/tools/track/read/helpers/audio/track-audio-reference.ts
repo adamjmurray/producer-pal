@@ -23,6 +23,7 @@ import {
   contributors,
   rankContributors,
 } from "./track-audio-contributors.ts";
+import { notCountedLines } from "./track-audio-shares.ts";
 
 const BAND_RANGES: Record<ListenerBand, string> = {
   sub: "20-60 Hz",
@@ -118,20 +119,22 @@ export function compareToReference(
     return lines.join("\n");
   }
 
-  const parts = contributors(range, mixId, refTrack.id)?.parts;
+  const mix = contributors(range, mixId, refTrack.id);
 
   for (const [band, diff, atLeast] of flagged) {
     const sign = diff > 0 ? "+" : "";
     const more = atLeast ? " (or more)" : "";
-    const who = parts == null ? "" : ` ${shares(parts, band)}`;
+    const who = mix == null ? "" : ` ${shares(mix.parts, band)}`;
 
     lines.push(
       `${BAND_RANGES[band]}: ${sign}${diff} dB${more} vs reference (level-matched).${who}`,
     );
   }
 
-  if (parts == null) {
+  if (mix == null) {
     lines.push("To see which tracks are behind a band, compare mt or a group.");
+  } else {
+    lines.push(...notCountedLines(mix));
   }
 
   return lines.join("\n");
