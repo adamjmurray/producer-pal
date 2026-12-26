@@ -59,8 +59,19 @@ interface ToolContext {
  * Max Dict object for storing and retrieving named dictionaries.
  */
 declare class Dict {
+  constructor(name?: string);
+
   /** The name of the dictionary */
   readonly name: string;
+
+  /** Replace this dictionary with the parsed JSON. */
+  parse(json: string): void;
+
+  /** Empty the dictionary. */
+  clear(): void;
+
+  /** Release this reference to the native dictionary. */
+  freepeer(): void;
 
   /** Serialize the dictionary to a JSON string */
   stringify(): string;

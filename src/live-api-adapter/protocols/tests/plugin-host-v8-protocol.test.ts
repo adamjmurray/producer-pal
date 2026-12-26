@@ -1,7 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as maxConsole from "#src/shared/max/v8-max-console.ts";
 import { MAX_SINGLE_MESSAGE_BYTES } from "#src/shared/mcp-responses.ts";
 import { plugin_host_response } from "#src/live-api-adapter/live-api-adapter.ts";
@@ -120,6 +120,71 @@ describe("plugin-host-v8-protocol", () => {
     } finally {
       restore();
     }
+  });
+
+  describe("preset state transfers", () => {
+    const released = vi.fn();
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        "Dict",
+        class {
+          name = "transfer";
+          freepeer = released;
+          stringify = () => "{}";
+        },
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("releases the dictionary after a timeout", async () => {
+      const callbacks: Array<() => void> = [];
+      const restore = installCapturingTask(callbacks);
+
+      try {
+        const pending = requestPluginHost("42", "preset_snapshot");
+
+        expect(released).not.toHaveBeenCalled();
+        callbacks.at(-1)?.();
+        await expect(pending).resolves.toMatchObject({
+          success: false,
+          error: expect.stringContaining("No plug-in host answered"),
+        });
+        expect(released).toHaveBeenCalledOnce();
+      } finally {
+        restore();
+      }
+    });
+
+    it("does not send a restore without state", async () => {
+      const result = await requestPluginHost("42", "preset_restore");
+
+      expect(result.success).toBe(false);
+      expect(globalThis.messnamed).not.toHaveBeenCalled();
+      expect(released).toHaveBeenCalledOnce();
+    });
+
+    it("refuses a snapshot reply with no shared state", async () => {
+      const pending = requestPluginHost("42", "preset_snapshot");
+
+      plugin_host_response(latestBusMessage().requestId, '{"success":true}');
+      await expect(pending).resolves.toMatchObject({ success: false });
+      expect(released).toHaveBeenCalledOnce();
+    });
+
+    it("releases the dictionary on send failures", async () => {
+      vi.mocked(globalThis.messnamed).mockImplementationOnce(() => {
+        throw new Error("failed");
+      });
+
+      const result = await requestPluginHost("42", "preset_snapshot");
+
+      expect(result.success).toBe(false);
+      expect(released).toHaveBeenCalledOnce();
+    });
   });
 
   describe("a request too large for one Max message", () => {

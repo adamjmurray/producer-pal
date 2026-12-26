@@ -4,7 +4,6 @@
 import { manageOffered } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { focusSelect } from "#src/tools/session/helpers/focus-select.ts";
-import { type BrowserItem } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { getColorForIndex } from "#src/tools/shared/validation/color-parsing.ts";
 import { appendDetail } from "#src/tools/shared/helpers/entry-details.ts";
 import {
@@ -36,6 +35,7 @@ import {
 import {
   type PresetOutcome,
   loadPreset,
+  type DevicePreset,
   presetDevice,
 } from "./helpers/call/device-presets.ts";
 import {
@@ -337,7 +337,7 @@ function writeDevice(
  * @returns The target's entry
  */
 async function loadThenUpdate(
-  preset: { device: LiveAPI; item: BrowserItem },
+  preset: { device: LiveAPI; item: DevicePreset },
   resolved: ResolvedTarget,
   options: UpdateTargetOptions,
   writtenPath: string | undefined,

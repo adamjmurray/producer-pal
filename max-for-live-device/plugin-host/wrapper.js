@@ -5,6 +5,7 @@
 // requests about the plug-in hosted by this device's vst~.
 //
 // In:  request <id> <json>   on the shared "ppal-plugin-host-req" channel
+//      pgmname <names...>   vst~ program names (pgmnames)
 //      pname <names...>      vst~ parameter names (params)
 //      pval <index> <value> <display>   vst~ get/changed output (valuemode 2)
 //      openeditor bang       the Open button: opens the plug-in's window
@@ -30,6 +31,7 @@ const REPLY_CHANNEL = "ppal-plugin-host-res";
 const state = {
   plugin: null,
   names: [],
+  programs: [],
   info: {},
   values: {},
 };
@@ -64,6 +66,15 @@ function request(id, json) {
     if (before != null) noteStoredHeld(before);
     sentParams.clear();
     if (WRITE_OPS.has(req.op)) writeSeq++;
+
+    if (req.op === "program" || req.op === "preset_restore") {
+      const verify = recallPreset(req);
+
+      deferred = true;
+      settleThenFinish(id, {}, verify);
+
+      return;
+    }
 
     const result = handle(req);
 
@@ -110,33 +121,58 @@ function finish(id, result, sent = false) {
 const SETTLE_INTERVAL_MS = 250;
 const SETTLE_MAX_MS = 3000;
 
-function settleThenFinish(id, result) {
-  const started = Date.now();
-  let previous = readState();
+function settleThenFinish(id, result, verifyPreset = null) {
+  let started = Date.now();
+  let previous = verifyPreset ? null : readState();
+  let problem;
 
   finishWhen(
     SETTLE_INTERVAL_MS,
     id,
     result,
     () => {
+      // Reading too early can leave a slow plug-in reporting the old preset.
+      const elapsed = Date.now() - started;
+
+      if (verifyPreset && elapsed < LATE_READ_MS) return false;
+
       const current = readState();
+      const ready = current === previous || elapsed >= SETTLE_MAX_MS;
 
-      if (current !== previous && Date.now() - started < SETTLE_MAX_MS) {
-        previous = current;
+      previous = current;
 
-        return false;
+      if (verifyPreset) {
+        try {
+          problem = verifyPreset(current, ready);
+        } catch {
+          // A failed retry or check must not fall through to a successful save.
+          problem = { changed: true, error: "could not verify the recalled preset" };
+
+          return true;
+        }
+        if (problem?.retried) {
+          started = Date.now();
+          previous = null;
+
+          return false;
+        }
       }
 
-      return true;
+      return ready;
     },
-    // A load is an edit: saved even over a restore Live made meanwhile.
-    () => finish(id, result, true),
+    () => {
+      if (problem) reply(id, { success: false, ...problem });
+      else finish(id, result, true);
+    },
+    verifyPreset != null,
   );
 }
 
 // Ops that change nothing. They never save: a write would add an undo step to
 // a read and mark the Set changed. The poll saves any other change.
-const READ_OPS = new Set(["info", "params", "slots", "find", "lookup"]);
+const READ_OPS = new Set([
+  "info", "params", "slots", "find", "lookup", "programs", "preset_snapshot",
+]);
 
 function isRead(req, result) {
   return READ_OPS.has(req.op) || result.unchanged === true;
@@ -988,6 +1024,15 @@ function handle(req) {
       return load(req);
     case "params":
       return readParams(req);
+    case "programs":
+      return { loaded: presetPlugin(), programs: readPrograms() };
+    case "preset_snapshot": {
+      const loaded = presetPlugin();
+
+      transferPreset(req);
+
+      return { loaded, epoch: replaceCount };
+    }
     case "set":
       return { params: setParams(req.params ?? []) };
     case "write":
@@ -1223,6 +1268,185 @@ function info() {
     isSynth: num(-7) === 1,
     latency: num(-10),
   };
+}
+
+function presetPlugin() {
+  const loaded = loadedPlugin();
+
+  if (!loaded) throw new Error("no plug-in loaded");
+  if (
+    busy > 1 ||
+    restoreCheck?.ran === false ||
+    (!adopted && !restoreTried && storedState() != null)
+  ) {
+    throw new Error("the plug-in is still changing. Try again.");
+  }
+
+  return loaded;
+}
+
+function pgmname(...names) {
+  // Keep unnamed slots: removing one shifts every program number after it.
+  for (const name of names) state.programs.push(String(name ?? ""));
+}
+
+function readPrograms() {
+  state.programs = [];
+  outlet(0, "pgmnames");
+
+  return state.programs;
+}
+
+function selectProgram({ index, expectedName }) {
+  const programs = readPrograms();
+
+  if (!Number.isInteger(index) || index < 1 || index > programs.length) {
+    throw new Error("no such program in the active bank");
+  }
+
+  const name = programs[index - 1];
+
+  if (!name.trim() || name !== expectedName) {
+    throw new Error("the program name no longer matches the active bank");
+  }
+
+  const before = readState();
+  const snapshot = snapshotOf(before);
+
+  if (snapshot == null) throw new Error("could not read the plug-in state");
+  outlet(0, index);
+
+  return { stored: before, blob: snapshot.blob };
+}
+
+// The identity is vst~'s currentplug, never the editable device name.
+function recallPreset(req) {
+  const loaded = presetPlugin();
+
+  if (
+    loaded !== req.expectedLoaded ||
+    (req.op === "preset_restore" && req.expectedEpoch !== replaceCount)
+  ) {
+    throw new Error("the loaded plug-in changed");
+  }
+
+  const seq = ++writeSeq;
+  const replaced = replaceCount;
+  const slotAt = slotWriteAt;
+  const previous =
+    req.op === "program" ? selectProgram(req) : transferPreset(req);
+  let mayRetry = previous?.prepared != null;
+
+  return (current, ready) => {
+    // A fresh instance can drop its first restore. Never retry over an edit,
+    // even if a later sample returned to the exact starting state.
+    if (current !== previous?.before || edited || slotWriteAt !== slotAt) {
+      mayRetry = false;
+    }
+    if (!ready) return;
+    if (
+      loadedPlugin() !== loaded ||
+      seq !== writeSeq ||
+      replaced !== replaceCount
+    ) {
+      return { changed: true, error: "another change interrupted preset recall" };
+    }
+    if (req.op === "program") {
+      const after = snapshotOf(current);
+
+      if (after == null || (previous.blob != null && !after.blob)) {
+        return { changed: true, error: "could not verify the program change" };
+      }
+      if (holdsStored(current, previous)) {
+        return {
+          error: "plug-in state unchanged. The program may already be selected",
+        };
+      }
+
+      return;
+    }
+
+    const blob = snapshotOf(current)?.blob;
+
+    if (!validBlob(blob)) {
+      return { changed: true, error: "could not verify the recalled preset" };
+    }
+    // A plug-in can rewrite the incoming state. An unchanged blob is the
+    // one case where a different preset showed no effect.
+    if (blob !== previous?.original) return;
+
+    if (mayRetry && restorer != null) {
+      mayRetry = false;
+      // V8 owns the prepared snapshot until this call replies or times out.
+      const dict = new Dict(req.transfer);
+
+      try {
+        if (dict.stringify() === previous.prepared) {
+          restoreInto(dict.name);
+
+          return { retried: true };
+        }
+      } finally {
+        dict.freepeer();
+      }
+    }
+
+    return { error: "the plug-in kept its previous state" };
+  };
+}
+
+// JUCE prefixes the encoded state with its size in bytes.
+function validBlob(blob) {
+  if (typeof blob !== "string" || !/^[1-9]\d*\.[.A-Za-z0-9+]+$/.test(blob)) {
+    return false;
+  }
+
+  const dot = blob.indexOf(".");
+
+  return blob.length - dot - 1 === Math.ceil(Number(blob.slice(0, dot)) * 4 / 3);
+}
+
+function parsePresetState(json) {
+  try {
+    return JSON.parse(json);
+  } catch {
+    // JSON parser errors can quote part of the plug-in's private state.
+    throw new Error("could not read the plug-in state");
+  }
+}
+
+// V8 owns the named Dict until the reply. Take only the edited blob from
+// it, keeping this instance's current snapshot metadata.
+function transferPreset({ op, transfer }) {
+  if (!transfer) throw new Error("missing preset transfer");
+
+  const before = readState();
+  const target = parsePresetState(before);
+  const original = target?.snapshot?.blob;
+
+  if (!validBlob(original)) throw new Error("no usable plug-in state");
+
+  const dict = new Dict(transfer);
+
+  try {
+    if (op === "preset_snapshot") {
+      dict.parse(JSON.stringify({ blob: original }));
+
+      return;
+    }
+
+    const blob = parsePresetState(dict.stringify())?.blob;
+
+    if (!validBlob(blob)) throw new Error("invalid preset state");
+
+    target.snapshot.blob = blob;
+    dict.parse(JSON.stringify(target));
+    restoreInto(dict.name);
+
+    return original === blob ? null : { before, original, prepared: dict.stringify() };
+  } finally {
+    dict.freepeer();
+  }
 }
 
 // Debug: send vst~ any message; numeric atoms go as numbers.

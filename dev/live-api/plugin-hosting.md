@@ -867,21 +867,26 @@ with `vst~`'s `read <path>`:
 
 ### Presets
 
-Not supported, on purpose: almost no plug-in ships standard preset files.
-Vendors use their own formats (u-he `.h2p`, FabFilter `.ffp`, NKS `.nksf`,
-`.SerumPreset`), which only the plug-in's own browser loads. A search of a disk
-with ~100 plug-ins found no third-party `.fxp`, `.fxb`, `.vstpreset` or
-`.aupreset`, so Live's browser listed no plug-in presets either. Probed on Live
-12 and Max 9:
+Use `presetSearch` on read-device and the returned `preset` on update-device.
+The [user guide](../../docs/guide/plugins.md#audition-presets) lists formats.
+Both operations address an existing wrapper. They leave the track, wrapper id
+and automation lanes in place.
 
-- **Factory programs** (`pgmnames` lists them, `int N` picks one, from 1):
-  useful for AU only. Pianoteq and AUMatrixReverb list real names and `int N`
-  switches them. VST3 plug-ins list 128 placeholders ("Program 0", "Prog 1")
-  that change nothing, Pro-Q 4 lists none, and VST2 lists one empty name.
-  `pgmnames` answers on outlet 5, which the wrappers don't wire.
-- **`presetnames`** (AU only) listed nothing, but there were no AU user presets
-  to list.
-- **Files would load**, given a converter for two formats:
+- **Catalogs.** Node indexes the installed files for five minutes. The file
+  version, bank and patch identity determine the id. Node rechecks the file
+  before writes and when preparing state. Only a validated id can open a preset.
+  On recall the wrapper gives V8 a fresh snapshot. A named Max Dict carries the
+  JUCE blob to Node and back, outside the tool result. Node edits the AU
+  ClassInfo field or Serum 2 VST3 state. The wrapper checks the plug-in name and
+  reload counter again, restores the blob, waits for the plug-in to settle and
+  saves it. A plug-in can rewrite the bytes it accepts. Audition the result.
+- **Factory programs.** Without a catalog, both wrappers read `pgmnames` on
+  outlet 5, keep the original one-based positions and verify the name at the
+  chosen position before sending the program number. Sylenth1 VST3 exposes 512
+  slots. Some plug-ins return only numbered placeholders. An unchanged snapshot
+  cannot distinguish an ignored command from the current program. A changed
+  snapshot does not confirm the active program number.
+- **Other file formats** (Live 12 and Max 9 probes):
   - VST2: `read` takes an `.fxp`; `write` makes one.
   - VST3: `write` makes JUCE's `VC2!` file (`.vst3preset`, see above) and `read`
     takes it back. A Steinberg `.vstpreset` is ignored, but its `Comp` and
