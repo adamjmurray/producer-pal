@@ -383,6 +383,12 @@ export function updateDismissed(): void {}
 export function allowNetwork(): void {}
 
 /**
+ * Ignore the sample audio setting. The server leaves it out of ppal-read-clip's
+ * schema when it's off, and the Setup tab's toggle shows it.
+ */
+export function sampleAudioEnabled(): void {}
+
+/**
  * Ignore the "Finish installation" notice toggle. It only tells the device's
  * Main tab to show or hide its notice.
  */

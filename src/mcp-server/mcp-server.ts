@@ -11,6 +11,8 @@ import { registerDeviceReportRoute } from "./rpc/device-install/device-report-ro
 import { registerHostDeviceRoute } from "./rpc/device-install/host-device.ts";
 import { askDeviceToReport } from "./rpc/device-install/device-source.ts";
 import { isConfigDirInert } from "./helpers/config-store/config-markdown-store.ts";
+import { readSampleAudioEnabled } from "./helpers/config-store/global-settings-store.ts";
+import { showSampleAudioEnabled } from "./helpers/config-store/sample-audio-toggle.ts";
 import { registerGlobalContextNodeRoutes } from "./helpers/global-context/global-context-node-routes.ts";
 import {
   parseServerArgs,
@@ -105,6 +107,8 @@ function announceStarted(): void {
   // We need to use our own started event because the Node for Max started
   // occurs too early, before our message handlers are registered.
   void Max.outlet("started");
+
+  void showSampleAudioEnabled(readSampleAudioEnabled());
 
   // The device knows where its file is; this is how Node finds out.
   askDeviceToReport();

@@ -435,10 +435,11 @@ Which files the model understands (tested with GPT-6.3 Astra in Codex, December
   The clip's result says so
 
 Turn it on for one MCP client with `npx producer-pal --sample-audio`, or for all
-of them with **Send sample audio to MCP clients** on the
-[Chat UI's Tools tab](/guide/chat-ui#tools). The Chat UI's own AI can't listen,
-and the [REST API](/guide/rest-api) doesn't offer it: scripts can open the file
-at the clip's `sampleFile` path. It isn't offered in
+of them with **Sample Audio** on the
+[device's Setup tab](/guide/device#setup-tab) or **Send sample audio to MCP
+clients** on the [Chat UI's Tools tab](/guide/chat-ui#tools). The Chat UI's own
+AI can't listen, and the [REST API](/guide/rest-api) doesn't offer it: scripts
+can open the file at the clip's `sampleFile` path. It isn't offered in
 [small model mode](/features#small-model-mode) either.
 
 ### Update Clip (`ppal-update-clip`) {#ppal-update-clip}

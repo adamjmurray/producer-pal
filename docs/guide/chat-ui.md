@@ -578,7 +578,8 @@ read-only: change it on Live's computer.
 
 **Send sample audio to MCP clients**, below the tool groups, lets other AI apps
 ask for an audio clip's source file. It is off by default and saved on Live's
-computer. On a phone or another computer it is read-only: change it on Live's
+computer, and it is the same setting as **Sample Audio** on the device's Setup
+tab. On a phone or another computer it is read-only: change it on Live's
 computer. It does nothing for the Chat UI's own AI, which can't listen to audio.
 Few apps and models are known to understand it yet: see
 [Sample audio](/features/tools#sample-audio).

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { request } from "node:http";
+import Max from "max-api";
 import { describe, expect, it } from "vitest";
 import { LIVE_API_HEADER, SAMPLE_AUDIO_HEADER } from "#src/shared/config.ts";
 import { setupExpressAppServer } from "../../express-app-test-helpers.ts";
@@ -128,6 +129,8 @@ describe("sample audio setting on POST /mcp", () => {
     expect(await response.json()).toStrictEqual(
       expect.objectContaining({ sampleAudioEnabled: true }),
     );
+    // The device's toggle shows the change.
+    expect(Max.outlet).toHaveBeenCalledWith("config", "sampleAudioEnabled", 1);
     expect(await readClipSchema()).toContain("sample-audio");
     expect(
       await readClipSchema({ [SAMPLE_AUDIO_HEADER]: "false" }),

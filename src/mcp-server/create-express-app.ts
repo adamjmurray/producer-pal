@@ -72,6 +72,10 @@ import { registerSkillsPreviewRoute } from "./routes/skills-preview-route.ts";
 import { registerSubagentBriefingRoute } from "./routes/subagent-briefing-route.ts";
 import { registerSystemPromptRoutes } from "./routes/config/system-prompt-route.ts";
 import { registerGeminiVoiceTokenRoute } from "./routes/voice/gemini-voice-token-route.ts";
+import {
+  registerSampleAudioToggle,
+  showSampleAudioEnabled,
+} from "./helpers/config-store/sample-audio-toggle.ts";
 import { registerVoiceTokenRoute } from "./routes/voice/voice-token-route.ts";
 
 // ENABLE_LIVE_API=true forces the Live API tool on for dev builds
@@ -101,6 +105,8 @@ const config: ProducerPalConfig & { notation: Notation } = {
     ...(isGenUiEnabled() ? [GEN_UI_TOOL_ID] : []),
   ],
 };
+
+registerSampleAudioToggle(config);
 
 Max.addHandler("smallModelMode", (enabled: unknown) => {
   config.smallModelMode = Boolean(enabled);
@@ -533,14 +539,22 @@ function applyConfigUpdate(
 
   if (incoming.sampleAudioEnabled !== undefined) {
     config.sampleAudioEnabled = incoming.sampleAudioEnabled;
-    // Goes to settings.json instead of the device, but a failed save is rolled
-    // back and reported like a failed send.
-    outlets.push({
-      field: "sampleAudioEnabled",
-      configKey: "sampleAudioEnabled",
-      deviceKey: "sampleAudioEnabled",
-      send: async () => writeSampleAudioEnabled(config.sampleAudioEnabled),
-    });
+    // The first goes to settings.json instead of the device, but a failed save
+    // is rolled back and reported like a failed send.
+    outlets.push(
+      {
+        field: "sampleAudioEnabled",
+        configKey: "sampleAudioEnabled",
+        deviceKey: "saved sampleAudioEnabled",
+        send: async () => writeSampleAudioEnabled(config.sampleAudioEnabled),
+      },
+      {
+        field: "sampleAudioEnabled",
+        configKey: "sampleAudioEnabled",
+        deviceKey: "sampleAudioEnabled",
+        send: () => showSampleAudioEnabled(config.sampleAudioEnabled),
+      },
+    );
   }
 
   applyConfigTestSwitches(incoming, config);

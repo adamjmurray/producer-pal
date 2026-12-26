@@ -32,6 +32,7 @@ const BROADCAST_KEYS = [
   "projectContext",
   "reportDevice",
   "reportHostDevice",
+  "sampleAudioEnabled",
   "smallModelMode",
   "tools",
   "updateDismissed",
@@ -56,6 +57,7 @@ describe("V8 config key parity", () => {
     expect(() => adapter.updateDismissed()).not.toThrow();
     expect(() => adapter.installNotice()).not.toThrow();
     expect(() => adapter.allowNetwork()).not.toThrow();
+    expect(() => adapter.sampleAudioEnabled()).not.toThrow();
   });
 });
 

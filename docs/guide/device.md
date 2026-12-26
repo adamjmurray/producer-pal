@@ -78,9 +78,11 @@ editor, the same one the **Open Editor** button opens. See
   and for the `npx producer-pal` bridge set the `MCP_SERVER_ORIGIN` environment
   variable (e.g. `MCP_SERVER_ORIGIN=http://127.0.0.1:3400`), which defaults to
   `http://127.0.0.1:3350`.
-- **Timeout** - No longer used. How long a tool call may run is now set for this
-  computer in `~/.producer-pal/settings.json`: see
-  [Tool Timeouts](/guide/timeouts)
+- **Sample Audio** - Off by default. Lets AI apps connected to Producer Pal ask
+  for an audio clip's source file. Few apps and models can listen to it yet: see
+  [Sample audio](/features/tools#sample-audio). Saved for this computer, not in
+  the Live Set. The Chat UI has the same setting (Settings → Tools → Send sample
+  audio to MCP clients).
 
 ### Global
 

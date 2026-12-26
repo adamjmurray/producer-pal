@@ -49,20 +49,9 @@ import { endUndoStep } from "../../rpc/remote-script/forwarded/end-undo-step.ts"
 import { handleCodeExecRequest } from "../../code-exec-protocol.ts";
 import { handleNodeRequest } from "../../rpc/node-request-protocol.ts";
 
-// Capture the timeoutMs handler before mocks are cleared
-let timeoutMsHandler: ((input: unknown) => void) | undefined;
+// Capture the handlers before mocks are cleared
 let codeExecRequestHandler: ((...args: unknown[]) => void) | undefined;
 let nodeRequestHandler: ((...args: unknown[]) => void) | undefined;
-
-const timeoutMsCall = (
-  Max.addHandler as ReturnType<typeof vi.fn>
-).mock.calls.find((call: unknown[]) => call[0] === "timeoutMs") as
-  | unknown[]
-  | undefined;
-
-if (timeoutMsCall) {
-  timeoutMsHandler = timeoutMsCall[1] as (input: unknown) => void;
-}
 
 const codeExecCall = (
   Max.addHandler as ReturnType<typeof vi.fn>
@@ -516,22 +505,6 @@ describe("Max API Adapter", () => {
         vi.useRealTimers();
       }
     });
-  });
-
-  describe("timeoutMs handler", () => {
-    it.each([5000, 0, "invalid"])(
-      "ignores the device's Timeout control sending %s",
-      (value) => {
-        vi.clearAllMocks();
-        setTimeoutForTesting(1234);
-
-        expect(timeoutMsHandler).toBeDefined();
-        timeoutMsHandler!(value);
-
-        expect(Max.post).not.toHaveBeenCalled();
-        expect(captureContextJSON().timeoutMs).toBe(1234);
-      },
-    );
   });
 
   describe("handleLiveApiResult", () => {

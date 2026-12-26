@@ -99,10 +99,6 @@ export const LATE_ANSWER_CAP_MS = 55_000;
 /** Timed-out calls V8 may still be running; each entry takes the late answer. */
 const lateRequests = new Map<string, (answer: McpResponse | null) => void>();
 
-// Ignored: the device still sends its Timeout value, but the timeouts come from
-// settings.json (tool-timeouts.ts).
-Max.addHandler("timeoutMs", () => {});
-
 /**
  * Send a tool call to the Max v8 environment
  *
