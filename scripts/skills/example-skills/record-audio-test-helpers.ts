@@ -29,6 +29,8 @@ export interface FakeOptions {
   routesTo?: string;
   /** Aborted as the capture track is created, after Live made it */
   abortOnCreate?: AbortController;
+  abortOnRecord?: AbortController;
+  afterStop?: { recordMode?: boolean; isPlaying?: boolean };
   /** Error text for a call, or undefined to answer normally */
   fail?: (tool: string, args: Args) => string | undefined;
 }
@@ -76,7 +78,18 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
       length: t.length ?? "n4.05/4",
     }));
 
+  let stopped: FakeOptions["afterStop"];
+
   const playback = (args: Args): unknown => {
+    if (args.action === "stop") {
+      stopped = {
+        recordMode: undefined,
+        ...(options.afterStop ?? { recordMode: false }),
+      };
+
+      return { playing: false };
+    }
+
     if (args.action === "wait-for-stop" || args.record === true) {
       if (args.record === true) {
         startTime = text(args.startTime, startTime);
@@ -109,6 +122,7 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
     switch (tool) {
       case "ppal-read-live-set":
         return {
+          ...stopped,
           timeSignature: "4/4",
           tracks: tracks.map((t) => ({ ...t })),
           returnTracks: [],
@@ -213,8 +227,15 @@ function stubFetch(
         body = { result: `Error: ${(err as Error).message}`, isError: true };
       }
 
-      if (tool === "ppal-create-track" && options.abortOnCreate != null) {
-        options.abortOnCreate.abort();
+      const interrupt =
+        tool === "ppal-create-track"
+          ? options.abortOnCreate
+          : args.record === true
+            ? options.abortOnRecord
+            : undefined;
+
+      if (interrupt != null) {
+        interrupt.abort();
 
         return Promise.reject(new Error("This operation was aborted"));
       }

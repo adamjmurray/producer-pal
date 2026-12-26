@@ -404,9 +404,20 @@ async function cleanUp(run) {
     }
   };
   if (run.transportMayRun) {
-    await step("stop the transport", () =>
-      cleanupCall(PLAYBACK, { action: "stop" }),
-    );
+    await step("stop the transport", async () => {
+      await cleanupCall(PLAYBACK, { action: "stop" });
+      // The stop reply predicts the state. Check Live before re-arming.
+      const set = await cleanupCall("ppal-read-live-set", {
+        include: ["recording"],
+      });
+      if (set.isPlaying) {
+        throw new Error("still playing");
+      }
+      if (set.recordMode !== false) {
+        throw new Error("cannot confirm Arrangement Record is off");
+      }
+      run.transportMayRun = false;
+    });
   }
   await step(`delete the capture track "${run.captureName}"`, async () => {
     // A create that failed or was cut off may still have made the track.
@@ -420,9 +431,14 @@ async function cleanUp(run) {
     }
   });
   if (run.armed.length > 0) {
-    await step(`re-arm ${names(run.armed)}`, () =>
-      rearm(cleanupCall, run.armed),
-    );
+    await step(`re-arm ${names(run.armed)}`, async () => {
+      if (run.transportMayRun) {
+        throw new Error(
+          "stop unconfirmed; check the transport before arming by hand",
+        );
+      }
+      await rearm(cleanupCall, run.armed);
+    });
   }
   if (run.loopTurnedOff) {
     await step("turn the arrangement loop back on", () =>
