@@ -31,8 +31,6 @@ const PPAL_API = `http://localhost:${process.env.PPAL_PORT ?? 3350}/api/tools`;
 // and a cleanup call can queue behind such a hold, so cleanup calls get it too.
 // Kept under 60 s so a Producer Pal older than 2.7.0 accepts it too.
 const HOLD_TIMEOUT_MS = 55_000;
-// Cleanup deletes every track matching this without asking, so the pattern has
-// to be one no human would name a track.
 const TEMP_PREFIX = "PPAL-RECORD-TEMP-";
 const TEMP_TRACK_RE = /^PPAL-RECORD-TEMP-[0-9a-f]{6}$/;
 const TAPS = {
@@ -113,21 +111,18 @@ export function parseArgs(argv) {
 export async function recordAudio(opts, { signal } = {}) {
   const call = (tool, args, extra) => ppal(tool, args, { signal, ...extra });
   const before = await readSet(call);
+  const existing = allTracks(before).filter((t) => TEMP_TRACK_RE.test(t.name));
+  if (existing.length > 0) {
+    throw new Error(
+      `Another run may be using ${names(existing)}. Wait for it to finish or ask the user to check for leftover tracks.`,
+    );
+  }
   refuseSessionClips(before);
   const source = resolveSource(opts.track, before);
   // Read before the first write: if it can't be read, it couldn't be put back.
   const startPosition = await readStartPosition(call);
-  const leftovers = allTracks(before).filter((t) => TEMP_TRACK_RE.test(t.name));
-  if (leftovers.length > 0) {
-    process.stderr.write(
-      `Deleting temp tracks left by an earlier run: ${names(leftovers)}\n`,
-    );
-    await call("ppal-delete", { type: "track", id: ids(leftovers) });
-  }
   const run = {
-    armed: allTracks(before).filter(
-      (t) => t.isArmed && !TEMP_TRACK_RE.test(t.name),
-    ),
+    armed: allTracks(before).filter((t) => t.isArmed),
     startPosition,
     transportMayRun: false,
     loopTurnedOff: false,
