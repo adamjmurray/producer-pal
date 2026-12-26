@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -65,15 +63,6 @@ describe("buildProviderOptions for the Vercel gateway", () => {
     });
   });
 
-  it("keeps legacy budget thinking for Haiku 4.5", () => {
-    expect(
-      buildProviderOptions("vercel", "Max", "anthropic/claude-haiku-4.5"),
-    ).toStrictEqual({
-      ...caching,
-      anthropic: { thinking: { type: "enabled", budgetTokens: 16384 } },
-    });
-  });
-
   it("uses the OpenAI and Google options for those upstreams", () => {
     expect(
       buildProviderOptions("vercel", "Default", "openai/gpt-6-luna"),
@@ -129,7 +118,7 @@ describe("buildProviderOptions for the Vercel gateway", () => {
   });
 
   it("sends only caching for other upstreams", () => {
-    expect(buildProviderOptions("vercel", "Max", "zai/glm-5.3")).toStrictEqual(
+    expect(buildProviderOptions("vercel", "Max", "zai/glm-5.4")).toStrictEqual(
       caching,
     );
   });

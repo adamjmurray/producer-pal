@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,8 +14,10 @@ import {
   validateAndSanitizeNote,
   validateCodeNotes,
 } from "../clip-notes-exchange.ts";
+import { notesHeldBy } from "#src/test/mocks/mock-clip-notes.ts";
 import {
   codeNote,
+  createClipHolding,
   createMockClip,
   mockGetProperty,
   toLiveApiNote,
@@ -276,6 +276,37 @@ describe("clip-notes-exchange", () => {
       );
     });
 
+    it("modifies the notes code hands back at the same pitch and start, and replaces the rest", () => {
+      const raw = (note_id: number, note: CodeNote) => ({
+        note_id,
+        ...toLiveApiNote(note),
+        mute: 0,
+        release_velocity: 64,
+      });
+      const mockClip = createClipHolding([
+        raw(1, codeNote(60, 0)),
+        raw(2, codeNote(62, 1)),
+        raw(3, codeNote(64, 2)),
+      ]);
+
+      applyNotesToClip(mockClip as unknown as LiveAPI, [
+        codeNote(60, 0, { velocity: 20 }), // louder or softer: still note 1
+        codeNote(62, 1), // unchanged
+        codeNote(65, 2), // another pitch: a new note
+      ]);
+
+      expect(
+        mockClip.call.mock.calls.filter(([m]) => m !== "get_notes_extended"),
+      ).toStrictEqual([
+        ["remove_notes_by_id", 3],
+        [
+          "apply_note_modifications",
+          { notes: [raw(1, codeNote(60, 0, { velocity: 20 }))] },
+        ],
+        ["add_new_notes", { notes: [toLiveApiNote(codeNote(65, 2))] }],
+      ]);
+    });
+
     describe("with muted notes in the clip", () => {
       const MUTED = {
         note_id: 9,
@@ -290,25 +321,25 @@ describe("clip-notes-exchange", () => {
       };
       const { note_id: _id, ...MUTED_WRITTEN } = MUTED;
 
-      it("puts them back untouched beside the user's notes", () => {
-        const mockClip = createMockClip(4, JSON.stringify({ notes: [MUTED] }));
+      it("leaves them untouched beside the user's notes", () => {
+        const mockClip = createClipHolding([MUTED]);
         const late = codeNote(60, 2, { velocity: 100 });
 
         applyNotesToClip(mockClip as unknown as LiveAPI, [late]);
 
-        expect(mockClip.call).toHaveBeenCalledWith("add_new_notes", {
-          notes: [MUTED_WRITTEN, toLiveApiNote(late)],
-        });
+        expect(notesHeldBy(mockClip)).toStrictEqual([
+          MUTED_WRITTEN,
+          toLiveApiNote(late),
+        ]);
       });
 
       it("keeps them when user code returns no notes", () => {
-        const mockClip = createMockClip(4, JSON.stringify({ notes: [MUTED] }));
+        const visible = { ...MUTED, note_id: 10, pitch: 60, mute: 0 };
+        const mockClip = createClipHolding([MUTED, visible]);
 
         applyNotesToClip(mockClip as unknown as LiveAPI, []);
 
-        expect(mockClip.call).toHaveBeenCalledWith("add_new_notes", {
-          notes: [MUTED_WRITTEN],
-        });
+        expect(notesHeldBy(mockClip)).toStrictEqual([MUTED_WRITTEN]);
       });
 
       it("replaces one with a user note at the same pitch and start, without a warning", () => {
@@ -415,22 +446,13 @@ describe("clip-notes-exchange", () => {
       ).toBe(false);
     });
 
-    it("should clamp pitch to 0-127", () => {
-      const low = validateAndSanitizeNote({
-        pitch: -10,
-        start: 0,
-        duration: 1,
-        velocity: 100,
-      });
-      const high = validateAndSanitizeNote({
-        pitch: 200,
-        start: 0,
-        duration: 1,
-        velocity: 100,
-      });
-
-      expect(low.valid && low.note.pitch).toBe(0);
-      expect(high.valid && high.note.pitch).toBe(127);
+    it("rejects a pitch outside 0-127 instead of clamping it", () => {
+      expect(
+        validateAndSanitizeNote(
+          { pitch: 200, start: 0, duration: 1, velocity: 100 },
+          { longKeys: true },
+        ),
+      ).toStrictEqual({ valid: false, reason: "pitch 200 is outside 0-127" });
     });
 
     it("should clamp velocity to 1-127", () => {
@@ -494,16 +516,52 @@ describe("clip-notes-exchange", () => {
       expect(!result.success && result.error).toContain("must return an array");
     });
 
-    it("should filter out invalid notes silently", () => {
+    it("filters out invalid notes and says why, in a code note's keys", () => {
       const result = validateCodeNotes([
         { pitch: 60, start: 0, duration: 1, velocity: 100 },
         { pitch: 60 }, // missing required fields
         null,
-        { pitch: 72, start: 1, duration: 1, velocity: 100 },
+        { pitch: 130, start: 0 },
+        { pitch: 72, start: 1, duration: 0, velocity: 100 },
+        { pitch: 72, start: 1, duration: Infinity },
       ]);
 
-      expect(result.success).toBe(true);
-      expect(result.success && result.notes).toHaveLength(2);
+      expect(result.success && result.notes).toHaveLength(1);
+      expect(result.success && result.dropped).toStrictEqual([
+        "missing or non-numeric pitch/start",
+        "not an object",
+        "pitch 130 is outside 0-127",
+        "duration must be greater than 0",
+        "non-finite duration, velocity, or probability",
+      ]);
+    });
+
+    it("lists the values it clamped", () => {
+      const result = validateCodeNotes([
+        {
+          pitch: 60,
+          start: 0,
+          velocity: 0,
+          velocityDeviation: 200,
+          probability: 2,
+        },
+      ]);
+
+      expect(result.success && result.notes).toStrictEqual([
+        {
+          pitch: 60,
+          start: 0,
+          duration: 1,
+          velocity: 1,
+          velocityDeviation: 127,
+          probability: 1,
+        },
+      ]);
+      expect(result.success && result.clamped).toStrictEqual([
+        "velocity outside 1 to 127",
+        "velocityDeviation outside -127 to 127",
+        "probability outside 0 to 1",
+      ]);
     });
   });
 });

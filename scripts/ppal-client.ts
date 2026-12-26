@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -22,6 +20,7 @@ interface McpResource {
 interface McpContent {
   type: string;
   text?: string;
+  mimeType?: string;
   resource?: McpResource;
 }
 
@@ -79,6 +78,8 @@ function printContentItem(content: McpContent, index: number): void {
     if (content.resource.text) {
       console.log(content.resource.text);
     }
+  } else if (content.type === "audio") {
+    console.log(`Content ${index}: [${content.mimeType} block]`);
   } else {
     console.log(`Content ${index}:`, JSON.stringify(content, null, 2));
   }

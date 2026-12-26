@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -26,9 +24,8 @@ export interface RequestOverrides {
    * and format notes in the caller's notation rather than the device global.
    * Carried in the same contextJSON blob as the rest — V8's buildRequestContext
    * spreads it straight onto the per-request ToolContext. Filled on every call
-   * that goes through the enriched wrapper (buildEnrichedCall in
-   * create-express-app.ts), MCP and REST alike, so it is rarely absent in
-   * practice. Both honor NOTATION_HEADER and fall back to the device global —
+   * that goes through buildEnrichedCall, MCP and REST alike, so it is rarely
+   * absent in practice. Both honor NOTATION_HEADER and fall back to the device global —
    * see resolveRequestProfile, which is what keeps them from drifting.
    */
   notation?: Notation;
@@ -38,6 +35,11 @@ export interface RequestOverrides {
    * only when it is true. Filled with the notation, off the same profile.
    */
   manageAvailable?: boolean;
+  /**
+   * Whether this caller can use ppal-playback. A listener reading tells the
+   * caller to play the bars itself only when it is true.
+   */
+  playbackAvailable?: boolean;
   /**
    * Aborts when the caller goes away, so a queued write leaves without
    * running. Node-only: the write queue strips it before the call reaches V8.

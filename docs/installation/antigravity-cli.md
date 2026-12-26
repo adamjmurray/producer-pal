@@ -35,18 +35,49 @@ that page).
 
 ### 1. Configure Antigravity CLI
 
-Add Producer Pal to `~/.gemini/config/mcp_config.json`. The
-[Google Antigravity](./antigravity) app reads the same file, so this sets up
-both.
+<!--@include: ../_partials/mcp-option-npx.md-->
 
-::: warning Still using the deprecated Gemini CLI?
+```bash
+agy mcp add producer-pal npx -y producer-pal@latest
+```
 
-Edit `~/.gemini/settings.json` instead, and use `httpUrl` in place of
-`serverUrl` for the HTTP option.
+::: tip Scripting or building against Producer Pal?
+
+<!--@include: ../_partials/scripting-tip-intro.md-->
+
+```bash
+agy mcp add producer-pal npx -y producer-pal@latest --format json --notation midi-json
+```
+
+<!--@include: ../_partials/scripting-tip.md-->
 
 :::
 
-<!--@include: ../_partials/mcp-option-npx.md-->
+::: tip Only need some of the tools?
+
+Narrow the toolset and every conversation gets smaller:
+
+```bash
+agy mcp add producer-pal npx -y producer-pal@latest --tools core,clip,track
+```
+
+<!--@include: ../_partials/toolset-tip.md-->
+
+:::
+
+<!--@include: ../_partials/mcp-option-http.md-->
+
+```bash
+agy mcp add producer-pal http://localhost:3350/mcp
+```
+
+This saves Producer Pal in `~/.gemini/config/mcp_config.json`. The
+[Google Antigravity](./antigravity) app reads the same file, so this sets up
+both.
+
+::: details Still using the deprecated Gemini CLI?
+
+Add Producer Pal to `~/.gemini/settings.json` by hand:
 
 ```json
 {
@@ -59,62 +90,10 @@ Edit `~/.gemini/settings.json` instead, and use `httpUrl` in place of
 }
 ```
 
-::: tip Scripting or building against Producer Pal?
-
-<!--@include: ../_partials/scripting-tip-intro.md-->
-
-```json
-{
-  "mcpServers": {
-    "producer-pal": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "producer-pal@latest",
-        "--format",
-        "json",
-        "--notation",
-        "midi-json"
-      ]
-    }
-  }
-}
-```
-
-<!--@include: ../_partials/scripting-tip.md-->
+For the HTTP option, replace `command` and `args` with
+`"httpUrl": "http://localhost:3350/mcp"`.
 
 :::
-
-::: tip Only need some of the tools?
-
-Narrow the toolset and every conversation gets smaller:
-
-```json
-{
-  "mcpServers": {
-    "producer-pal": {
-      "command": "npx",
-      "args": ["-y", "producer-pal@latest", "--tools", "core,clip,track"]
-    }
-  }
-}
-```
-
-<!--@include: ../_partials/toolset-tip.md-->
-
-:::
-
-<!--@include: ../_partials/mcp-option-http.md-->
-
-```json
-{
-  "mcpServers": {
-    "producer-pal": {
-      "serverUrl": "http://localhost:3350/mcp"
-    }
-  }
-}
-```
 
 ### 2. Start Antigravity CLI
 
@@ -133,6 +112,8 @@ Pal tools when Antigravity tries to use them.
 <!--@include: ../_partials/setup-by-ai-finish.md-->
 
 <!--@include: ../_partials/check-it-works.md-->
+
+<!--@include: ../_partials/antigravity-read-all.md-->
 
 ## Troubleshooting
 

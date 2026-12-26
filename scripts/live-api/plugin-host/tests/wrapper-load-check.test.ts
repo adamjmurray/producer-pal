@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -63,24 +61,24 @@ const AALTO = {
   synth: true,
 };
 
+// What load() returns for AALTO: the plug-in's name and the entry it settled on.
+const AALTO_LOADED = [
+  "Aalto_x64",
+  { format: "VST2", file: "Aalto_x64", path: AALTO.path, sub: null },
+];
+
 describe("wrapper load", () => {
   it("loads by name when the name is found", () => {
     const rig = rigThatLoads({ "plug_vst Aalto_x64": "C74_VST:/Aalto_x64" });
 
-    expect(rig.load(AALTO)).toStrictEqual([
-      "Aalto_x64",
-      { format: "VST2", file: "Aalto_x64", path: AALTO.path, sub: null },
-    ]);
+    expect(rig.load(AALTO)).toStrictEqual(AALTO_LOADED);
     expect(rig.sent).toStrictEqual([["unplug"], ["plug_vst", "Aalto_x64"]]);
   });
 
   it("loads by path when the name finds nothing", () => {
     const rig = rigThatLoads({ "plug C:/VST2/Aalto_x64.dll": "Aalto_x64.dll" });
 
-    expect(rig.load(AALTO)).toStrictEqual([
-      "Aalto_x64",
-      { format: "VST2", file: "Aalto_x64", path: AALTO.path, sub: null },
-    ]);
+    expect(rig.load(AALTO)).toStrictEqual(AALTO_LOADED);
     expect(rig.sent).toStrictEqual([
       ["unplug"],
       ["plug_vst", "Aalto_x64"],

@@ -55,6 +55,144 @@ server side is `src/mcp-server/helpers/http/browser/local-model-proxy-route.ts`:
 - Its own errors carry `X-Producer-Pal-Proxy-Error` and an OpenAI-style
   `{ error: { message } }` body, which the AI SDK and Test connection show.
 
+**Local AI relay:** on a page opened from a phone, a tunnel or another computer,
+`localhost` is that device. So when the Ollama or LM Studio URL is the default
+address on a loopback host (path `""` or `/v1`),
+`chat/sdk/provider/local-model/local-ai-relay.ts` swaps it for
+`/local-ai/ollama` or `/local-ai/lmstudio` on the page's own server. It's
+applied where every local AI URL is resolved: `getBaseUrl`, the model catalog,
+and the provider factories. Custom URLs stay direct: settings live per browser,
+so the server can't know them. The server side is
+`src/mcp-server/helpers/http/browser/local-ai-relay-route.ts`:
+
+- Targets are fixed (`LOCAL_AI_DEFAULT_URLS` in `src/shared/config.ts`); the
+  request never names one, so it isn't an open relay.
+- Only the paths the chat UI calls pass, GET and POST only. Everything else is a
+  404, which keeps Ollama's delete and pull APIs off the network. LM Studio's
+  load and unload and Ollama's create pass too, for setting a context size, and
+  take POST only.
+- Ollama's `/api/create` downloads `from` when it isn't installed, and LM
+  Studio's load starts any model it lists, so the relay buffers those bodies and
+  checks them first (`context-size-relay.ts`), then sends a body rebuilt from
+  the checked fields. Create: only `model`, `from`, `parameters.num_ctx` and
+  `stream: false`; `model` must be `contextModelName(from, num_ctx)`; `from`
+  must be in `/api/tags`; `num_ctx` at most the model's limit (1,048,576 when
+  unknown); a copy already in `/api/tags` is answered as success without
+  forwarding, so create can never overwrite an installed model. Load: only
+  `model` (a listed key or `key@variant`) and `context_length` (at most its
+  `max_context_length`). Unload: only `instance_id`.
+- Callers: Producer Pal's own chat page only. The connection must be loopback
+  with a loopback `Host` and no proxy headers, and any `Origin` must be this
+  server's own origin. The Vite dev server's origin (loopback, port 5173) also
+  passes in a dev build (`ENABLE_LIVE_API=true`, which a release build refuses).
+  Any other page, even on localhost, and a chat UI opened over the LAN or a
+  tunnel, gets a 403 with an explanation. CORS lists `Authorization` in
+  Allow-Headers for that dev origin only; the built chat UI is same-origin and
+  never preflights.
+- Only `content-type`, `accept`, `authorization` and `content-length` go
+  upstream; never cookie, origin, host or referer.
+- The request body streams through (no size limit) and the response streams back
+  unbuffered, so SSE works. The upstream request is dropped when the browser
+  disconnects.
+- Its own errors carry `X-Producer-Pal-Proxy-Error` and an OpenAI-style
+  `{ error: { message } }` body, which the AI SDK and Test connection show.
+
+**Local AI relay:** on a page opened from a phone, a tunnel or another computer,
+`localhost` is that device. So when the Ollama or LM Studio URL is the default
+address on a loopback host (path `""` or `/v1`),
+`chat/sdk/provider/local-model/local-ai-relay.ts` swaps it for
+`/local-ai/ollama` or `/local-ai/lmstudio` on the page's own server. It's
+applied where every local AI URL is resolved: `getBaseUrl`, the model catalog,
+and the provider factories. Custom URLs stay direct: settings live per browser,
+so the server can't know them. The server side is
+`src/mcp-server/helpers/http/browser/local-ai-relay-route.ts`:
+
+- Targets are fixed (`LOCAL_AI_DEFAULT_URLS` in `src/shared/config.ts`); the
+  request never names one, so it isn't an open relay.
+- Only the paths the chat UI calls pass, GET and POST only. Everything else is a
+  404, which keeps Ollama's delete and pull APIs off the network. LM Studio's
+  load and unload and Ollama's create pass too, for setting a context size, and
+  take POST only.
+- Ollama's `/api/create` downloads `from` when it isn't installed, so the relay
+  buffers the body and checks it first (`ollama-create-check.ts`): only `model`,
+  `from`, `parameters.num_ctx` and `stream: false`; `model` must be
+  `contextModelName(from, num_ctx)`; `from` must be in `/api/tags`. It sends
+  Ollama a body rebuilt from those fields.
+- Callers: any whose `Origin`, if sent, is the server's own (LAN and tunnel
+  pages included), or the Vite dev origin in a dev build. No loopback check:
+  anyone who can reach Producer Pal may use the local AI, as they can use Live.
+- Forwarding is shared with the proxy (`model-server-forwarding.ts`): same
+  headers, streaming and disconnect handling, and an SSE error event when a
+  streamed reply drops midway. The relay's checked calls (create, load, unload)
+  answer 504 when the server doesn't start answering within 5 minutes; chat
+  through the proxy or the relay has no such limit, since a big model can take
+  longer to load. A browser that leaves during a checked call's lookups aborts
+  them, and nothing is forwarded.
+
+**Context size (LM Studio and Ollama):** Settings → Connection has a size box
+and **Apply** (`ContextSizeControl`). `planContextSize` reads the server and
+returns either "already done" or an action. LM Studio actions always carry a
+confirm message: one for reloading a loaded model, one for loading a model
+listed as not loaded, since that list can be wrong (below). The server logic is
+shared with the eval scripts' `--context` in
+`chat/sdk/provider/local-model/context-size/` (those files import nothing, so
+the scripts can run them). The applied size is stored per model in the
+provider's settings (`contextLengths`). Ollama ignores a context size on `/v1`,
+so a model with a size is chatted with as its `<model>-ctx<N>` copy
+(`chatModelId`), and the conversation locks that id. LM Studio's size lives on
+the server, so its model id doesn't change. The context meter's 70% and 90%
+marks (`step-usage.ts`) are guesses, not measured.
+
+**When the context fills (LM Studio):** a chat that grows past the window still
+gets a normal 200 reply. The server keeps the system prompt, the first exchange
+and the newest messages and drops the rest, down to about half the window (a
+4,530-token chat at a 4,096 context was sent as 2,030), and `prompt_tokens`
+counts what was left. That fall is what `looksTruncated` watches for. One
+message bigger than the window is refused with a 400. Probed on the server alone
+(LM Studio 0.4.31, Gemma, no tools). Not tried: the app's Context Overflow
+options (Rolling Window, Truncate Middle, Stop at Limit) and whether they reach
+server requests, or a request with tool definitions.
+
+LM Studio's `/api/v1/models` can call a loaded model unloaded: with two
+quantizations downloaded and the one that isn't selected loaded, it answers
+`loaded_instances: []` and the wrong `quantization`, while `lms ps` shows it
+running. Loading it then likely starts a second copy (not tested), so **Apply**
+asks first. The eval scripts' `--context` doesn't ask: check `lms ps` before
+using it with two quantizations. The `lmstudio-js` SDK's
+`client.llm.listLoaded()` was right in every case tried. `/api/v0/models` is no
+way out: it is legacy and lists loaded instances only.
+
+**Bionic and LM Studio are one provider** because Bionic runs LM Studio's
+engine: the same `~/.lmstudio` folder, API, port (1234) and `lms` CLI. The two
+can't run at once. The variant bug above was not tried on Bionic itself.
+
+**Unloaded model (LM Studio and Unsloth):** both refuse a chat with a model that
+isn't loaded unless their own auto-load setting is on. The proxy and relay pass
+the server's error through unchanged, and `local-model/unloaded-model-error.ts`
+swaps it for a plain message naming that app's fix. It matches on the server's
+wording, so an unrecognized error is shown as it is. Producer Pal never loads a
+model to avoid it.
+
+Unsloth could load one (probed on Studio backend 2026.12.6, macOS, a full-access
+key; its routes are listed at `/openapi.json`):
+
+- `POST /api/inference/load` with `{model_path}` loads, and
+  `/api/inference/unload` unloads. `model_path` must be the `ref:…` id from
+  `GET /api/models/list`, whose `model_id` field is the public id `/v1/models`
+  shows. The public id failed for an Ollama-sourced model.
+- **An id it doesn't know is looked up on Hugging Face**, so a wrong one could
+  start a download. Only send a `ref:` id read from the local list.
+- A load seems to replace the loaded model: the request has `alongside`,
+  `force_alongside` and `require_idle`, and the reply `evicted`,
+  `memory_warning` and `carveout_advice`. Not tried with a second model.
+- `POST /api/inference/estimate-memory` prices a load without loading
+  (`total_bytes`, `weights_bytes`, `n_ctx`; `ref:` id only),
+  `GET /api/train/hardware` gives memory used and total, and
+  `GET /api/inference/load-progress` a fraction.
+- Not checked: whether an inference-only key (what our docs tell users to make)
+  may call these, and Windows. The proxy and relay don't pass these routes, and
+  Unsloth refuses the chat page's origin.
+
 **Locked Settings:**
 
 Provider, model, thinking level, small-model mode, the resolved system

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import path from "node:path";
@@ -46,29 +44,23 @@ describe("Module name limits", () => {
     it(`should have at most ${limit} nothing-word module names in ${tree}`, () => {
       const files = findNothingWordFiles(tree);
 
-      if (files.length > limit) {
-        expect.fail(
-          `${files.length} non-test files in ${tree}/ are named for nothing ` +
-            `(${NOTHING_WORDS.join(", ")}); the cap is ${limit}.\n` +
-            `Name a module for what it does, not for being support code.\n` +
-            files.map((file) => `  ${file}`).join("\n"),
-        );
-      }
+      const advice =
+        "Name a module for what it does, not for being support code.";
+      const list = files.map((file) => `  ${file}`).join("\n");
 
-      expect(files.length).toBeLessThanOrEqual(limit);
+      expect(
+        files.length,
+        `${files.length} non-test files in ${tree}/ are named for nothing (${NOTHING_WORDS.join(", ")}); the cap is ${limit}.\n${advice}\n${list}`,
+      ).toBeLessThanOrEqual(limit);
     });
 
     it(`should lower the ${tree} cap when the count falls`, () => {
       const count = findNothingWordFiles(tree).length;
 
-      if (limit > count) {
-        expect.fail(
-          `${tree} has ${count} nothing-word module names but the cap is ` +
-            `${limit}; lower it in src/test/helpers/naming/module-name-limits.ts.`,
-        );
-      }
-
-      expect(limit).toBe(count);
+      expect(
+        limit,
+        `${tree} has ${count} nothing-word module names but the cap is ${limit}; lower it in src/test/helpers/naming/module-name-limits.ts.`,
+      ).toBeLessThanOrEqual(count);
     });
   }
 });

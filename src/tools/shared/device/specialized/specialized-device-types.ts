@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Types for the specialized-device interface layer. Devices with a specialized
@@ -15,6 +13,8 @@
 //   - `readModulations` → the `modulations` output field (Wavetable only)
 //
 // See dev/live-api/specialized-devices/README.md for the full design.
+
+import { type ClearedWrite } from "#src/tools/shared/device/helpers/param-reading.ts";
 
 /**
  * A pseudo-parameter: a named value that behaves like a DeviceParameter from
@@ -55,8 +55,10 @@ export interface PseudoParam {
    * naming no loadable file leaves the old sample in place, so the read-back
    * would report it as the value the call wrote. Everything else is left off:
    * a value that reads back the way it already was is a write that landed.
+   * A reason alone means nothing changed; a `ClearedWrite` means the param lost
+   * the value it had.
    */
-  writeFailed?: (write: PseudoParamWrite) => string | undefined;
+  writeFailed?: (write: PseudoParamWrite) => string | ClearedWrite | undefined;
 }
 
 /** What a pseudo-param write asked for, and what the param read before/after. */

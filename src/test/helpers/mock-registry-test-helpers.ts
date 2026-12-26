@@ -1,10 +1,12 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: OpenAI (GPT-5), Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { expect } from "vitest";
 import { type PathLike, livePath } from "#src/shared/live-api-path-builders.ts";
+import {
+  type MockClipNotes,
+  mockClipNotes,
+} from "#src/test/mocks/mock-clip-notes.ts";
 import {
   type RegisteredMockObject,
   lookupMockObject,
@@ -43,24 +45,12 @@ export function requireMockTrack(trackIndex: number): RegisteredMockObject {
 
 /**
  * Create note-tracking call method implementations for a clip mock.
- * Tracks notes added via add_new_notes and returns them for get_notes_extended,
- * so getClipNoteCount() reads back the notes that were actually written.
+ * The clip starts empty and holds what is written to it, so getClipNoteCount()
+ * reads back the notes that were actually written.
  * @returns Method implementations for registerMockObject's `methods` option
  */
-export function createNoteTrackingMethods(): Record<
-  string,
-  (...args: unknown[]) => unknown
-> {
-  let notes: unknown[] = [];
-
-  return {
-    add_new_notes: (arg: unknown) => {
-      const data = arg as { notes?: unknown[] } | null | undefined;
-
-      notes = data?.notes ?? [];
-    },
-    get_notes_extended: () => JSON.stringify({ notes }),
-  };
+export function createNoteTrackingMethods(): MockClipNotes["methods"] {
+  return mockClipNotes().methods;
 }
 
 /**

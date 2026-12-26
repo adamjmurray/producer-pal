@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -15,7 +13,7 @@ import {
   type RegisteredMockObject,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import { updateDrumPadSoloStates } from "../drum-pads-from-chains.ts";
+import { updateDrumPadSoloStates } from "../pads/drum-pads-from-chains.ts";
 
 // Types for tests (not exported from source modules)
 interface DrumPadInfo {

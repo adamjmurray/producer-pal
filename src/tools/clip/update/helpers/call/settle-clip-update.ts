@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { refreshPathsAfterConvert } from "#src/tools/clip/convert/refresh-converted-paths.ts";
@@ -71,7 +69,7 @@ export function settleClipUpdate(
   }
 
   // A cut that every clip was measured against says what it cut nothing of.
-  run.split?.finish(run.splitCount);
+  run.split?.finish(run.splitCount, run.uncuttable);
 
   // Said once the writes are done: they claim what the call did.
   for (const { param, why } of blankTargetIgnores(
@@ -121,8 +119,8 @@ function focusLastWritten(done: ClipDone, focus: boolean): void {
   }
 
   // A skip names a target, not a clip, so there is nothing there to select.
-  for (const index of done.entries.map((_, at) => at).toReversed()) {
-    const last = [done.entries[index], ...(done.pieces[index] ?? [])]
+  for (const [index, pieces] of [...done.pieces.entries()].toReversed()) {
+    const last = [done.entries[index], ...pieces]
       .toReversed()
       .find((entry) => (entry as Partial<ClipResult>).id != null) as
       | ClipResult
@@ -162,10 +160,7 @@ function reportClearedInPlace(run: ClipRun, done: ClipDone): void {
       continue;
     }
 
-    const by = writtenOverBy(
-      target.data.span ?? undefined,
-      run.landings.written,
-    );
+    const by = writtenOverBy(target.data.span, run.landings.written);
     const entry = entries[index] as Partial<ClipResult>;
 
     delete entry.id;

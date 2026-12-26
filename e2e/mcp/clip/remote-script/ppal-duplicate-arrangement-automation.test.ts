@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -243,6 +241,35 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
         }
       },
     );
+
+    it("writes the lane for the range a copy starts partway into", async () => {
+      const start = 480;
+      const result = await callTool(ctx.client!, "ppal-duplicate", {
+        type: "clip",
+        id: await automatedClip("midi", 5),
+        toPath: `t${String(MIDI_TRACK)}[121|1]`,
+        sourceStart: "1|3",
+        arrangementLength: "n4/4",
+      });
+
+      await sleep(200);
+      expect(JSON.stringify(parseToolResult(result))).toContain(
+        LANE_WRITE_NOTE,
+      );
+
+      // Two beats into the ramp from the copy's first beat.
+      await expectLane(
+        "midi",
+        start,
+        [
+          [-2, "baseline"],
+          [0.5, ramp("midi", 2.5)],
+          [3.5, ramp("midi", 5.5)],
+          [5.5, "baseline"],
+        ],
+        baseline as number,
+      );
+    });
 
     it.each(["midi", "audio"] as const)(
       "carries a looping %s clip's automation across a copy longer than its loop",

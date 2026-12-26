@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,20 +26,13 @@ vi.mock(
   },
 );
 
-/**
- * Assert whether select() emitted the "ignoring view=" conflict warning.
- * @param fired - True when the warning is expected, false for the negative control
- */
-function expectViewConflictWarning(fired: boolean): void {
+/** Assert that select() did not emit the "ignoring view=" conflict warning. */
+function expectNoViewConflictWarning(): void {
   // Anchored at the start: max-api-adapter prepends "WARNING: ", so any prefix
   // of its own renders as "WARNING: Warning: ignoring view=...".
-  const warning = expect.stringMatching(/^ignoring view=/);
-
-  if (fired) {
-    expect(capturedWarnings()).toContainEqual(warning);
-  } else {
-    expect(capturedWarnings()).not.toContainEqual(warning);
-  }
+  expect(capturedWarnings()).not.toContainEqual(
+    expect.stringMatching(/^ignoring view=/),
+  );
 }
 
 describe("view", () => {
@@ -307,7 +298,7 @@ describe("view", () => {
       );
       // No view was requested, so the conflict warn (which is gated on a
       // non-null requestedView) must not fire.
-      expectViewConflictWarning(false);
+      expectNoViewConflictWarning();
     });
   });
 
@@ -325,7 +316,7 @@ describe("view", () => {
       expect(appView.call).toHaveBeenCalledWith("show_view", "Arranger");
       expect(appView.call).not.toHaveBeenCalledWith("show_view", "Session");
       expect(result.view).toBe("arrangement");
-      expectViewConflictWarning(false);
+      expectNoViewConflictWarning();
     });
 
     it("does not warn when the requested view already matches the clip's required view", () => {
@@ -335,7 +326,7 @@ describe("view", () => {
 
       select({ id: `id ${clip.id}`, view: "session" });
 
-      expectViewConflictWarning(false);
+      expectNoViewConflictWarning();
     });
   });
 

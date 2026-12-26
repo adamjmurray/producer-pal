@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Session-vs-Arrangement habits, playback, and general music-making advice —
@@ -22,8 +20,9 @@
 export const workingWithLive = `## Working with Ableton Live
 
 **Views and Playback:**
-- Session View: jam, try ideas, build scenes. Launching a scene restarts every clip in it — say so before doing it mid-session
+- Session View: jam, try ideas, build scenes. Launching a scene restarts every clip in it — say so before doing it mid-session; to add a clip without restarting what's playing, start it in sync at the next loop start
 - Arrangement View: structure songs on a timeline. Playing session clips overrides Arrangement playback on those tracks until they're stopped
+- Recording into the Arrangement records only armed tracks, each take a new clip; an armed track can also record into an empty Session slot, optionally for a fixed length that then loops. To capture a track's sound (resample, bounce), route it into an armed audio track and record over the range. Session clips launched meanwhile get recorded too
 
 **Creating Music:**
 - For drum tracks, look up the kit's actual pad notes instead of assuming General MIDI; give each drum an explicit duration and space repeated hits by that duration rather than by hand-listed grid beats — outside x/4 meters a grid beat is not a note value (see Time & Note Values)

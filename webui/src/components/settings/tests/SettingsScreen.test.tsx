@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -162,6 +160,10 @@ describe("SettingsScreen", () => {
     liveApiEnabledDirty: false,
     setLiveApiEnabled: vi.fn(),
     seedLiveApiEnabled: vi.fn(),
+    sampleAudioEnabled: false,
+    sampleAudioEnabledDirty: false,
+    setSampleAudioEnabled: vi.fn(),
+    seedSampleAudioEnabled: vi.fn(),
     notation: "barbeat" as const,
     notationDirty: false,
     notationKnown: true,

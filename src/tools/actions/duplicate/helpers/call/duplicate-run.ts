@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What one duplicate call keeps between its copies. Each LiveAPI is looked up
@@ -48,6 +46,7 @@ export function newDuplicateRun(context: Partial<ToolContext>): DuplicateRun {
     namesTakeLane: false,
     lastScene: new Map(),
     scenes: new Map(),
+    layeredPads: new Map(),
     meter: null,
     sources: [],
     clipDestinations: null,

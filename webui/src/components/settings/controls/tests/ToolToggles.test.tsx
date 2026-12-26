@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -37,6 +35,8 @@ describe("ToolToggles", () => {
     setEnabledTools: vi.fn(),
     liveApiEnabled: false,
     setLiveApiEnabled: vi.fn(),
+    sampleAudioEnabled: false,
+    setSampleAudioEnabled: vi.fn(),
     liveApiForcedOn: false,
     notation: "barbeat" as const,
     setNotation: vi.fn(),
@@ -201,8 +201,8 @@ describe("ToolToggles", () => {
 
       // connect description + read-live-set description + injected Live API
       // fallback description + injected Subagent description + header tooltip +
-      // notation selector tooltip = 6
-      expect(infoButtons).toHaveLength(6);
+      // notation selector tooltip + sample audio tooltip = 7
+      expect(infoButtons).toHaveLength(7);
     });
 
     it("does not render info icon for tools without descriptions", () => {
@@ -216,9 +216,41 @@ describe("ToolToggles", () => {
       });
 
       // header tooltip + injected Live API fallback description + injected
-      // Subagent description + notation selector tooltip = 4
-      expect(infoButtons).toHaveLength(4);
+      // Subagent description + notation selector tooltip + sample audio
+      // tooltip = 5
+      expect(infoButtons).toHaveLength(5);
     });
+  });
+
+  it("toggles sample audio", () => {
+    const setSampleAudioEnabled = vi.fn();
+
+    render(
+      <ToolToggles
+        {...defaultProps}
+        setSampleAudioEnabled={setSampleAudioEnabled}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText(/Send sample audio/));
+
+    expect(setSampleAudioEnabled).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it("says which models understand sample audio", () => {
+    render(<ToolToggles {...defaultProps} />);
+
+    const buttons = screen.getAllByRole("button", { name: "Tool description" });
+
+    // Sample audio is the only tooltip that names a model.
+    for (const button of buttons) {
+      fireEvent.click(button);
+    }
+
+    expect(
+      screen.getByText(
+        /As of December 2026, only OpenAI's GPT-6\.3 Astra \(in Codex\) is known to understand the audio\. Other clients we tested drop it\./,
+      ),
+    ).toBeDefined();
   });
 
   describe("checkbox interactions", () => {

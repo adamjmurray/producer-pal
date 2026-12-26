@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -46,6 +44,7 @@ describe("MCP Express App - Config", () => {
       expect(config).toStrictEqual({
         liveApiEnabled: true,
         liveApiForcedOn: false,
+        sampleAudioEnabled: false,
         projectContext: expect.any(String),
         smallModelMode: expect.any(Boolean),
         notation: expect.any(String),
@@ -273,6 +272,7 @@ describe("MCP Express App - Config", () => {
         jsonOutput: false,
         liveApiEnabled: true,
         liveApiForcedOn: false,
+        sampleAudioEnabled: false,
         notation: "barbeat",
         projectContext: "",
         smallModelMode: false,

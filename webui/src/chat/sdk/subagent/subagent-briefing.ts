@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A spawned worker's system-prompt briefing: the skills its toolset needs, the
@@ -54,9 +52,9 @@ export const WORKER_WITHHELD_TOOLS = [
 /**
  * Fetch the briefing for a worker about to run under `config`.
  *
- * The profile — notation, small-model mode, withheld tools — is sent on the same
- * three headers the worker's own MCP requests carry, so the briefing describes
- * exactly the toolset and notation it will have. Pass the config AFTER
+ * The profile — notation, small-model mode, withheld tools, no sample audio — is
+ * sent on the same headers the worker's own MCP requests carry, so the briefing
+ * describes exactly the toolset and notation it will have. Pass the config AFTER
  * {@link withheldToolsApplied}, or the briefing will teach tools the worker
  * doesn't get.
  *

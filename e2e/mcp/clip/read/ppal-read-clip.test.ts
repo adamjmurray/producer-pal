@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -258,7 +256,7 @@ describe("ppal-read-clip compact notation", () => {
 describe("ppal-read-clip drum spelling", () => {
   it("spells a clip the same read alone as read in a batch", async () => {
     // Whether a track holds a drum rack is worked out once per request, so a
-    // read spanning t0 (a Drum Rack) and t2 (Analog, no drum rack) is where one
+    // read spanning t0 (a Drum Rack) and t2 (Drift, no drum rack) is where one
     // track's answer could reach the other's notes. A clip read on its own
     // shares nothing, so it says what each spelling should be.
     //

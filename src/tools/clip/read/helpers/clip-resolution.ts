@@ -1,13 +1,14 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { requestMemo } from "#src/live-api-adapter/live-api-release.ts";
 import { requireReturnClips } from "#src/tools/shared/clip/slot-contents/return-track-clips.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { type TargetNames } from "#src/tools/shared/validation/lists/target-lists.ts";
-import { validateIdType } from "#src/tools/shared/validation/id-validation.ts";
+import {
+  refuseIdElsewhere,
+  validateIdType,
+} from "#src/tools/shared/validation/id-validation.ts";
 import {
   formatObjectPath,
   parseObjectPath,
@@ -369,12 +370,11 @@ function assertClipIdAtPath(
     return;
   }
 
-  const named = LiveAPI.from(clipId);
-
-  // An id naming nothing is validateIdType's error to report, not this one's.
-  if (named.exists() && named.path !== atPath) {
-    throw new Error(`${param} and ${idParam} name different clips; use one`);
-  }
+  refuseIdElsewhere(LiveAPI.from(clipId), atPath, {
+    param,
+    idParam,
+    noun: "clip",
+  });
 }
 
 /**

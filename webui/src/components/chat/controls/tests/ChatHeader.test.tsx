@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -128,18 +126,18 @@ describe("ChatHeader", () => {
       expect(screen.getByText("Gemini 4 Neon")).toBeDefined();
     });
 
-    it("shows Flash model with provider", () => {
+    it("shows Gemini Helium model with provider", () => {
       render(
         <ChatHeader
           {...defaultProps}
           headerInfo={hi({
-            activeModel: "gemini-4-hydrogen",
+            activeModel: "gemini-helium",
             activeProvider: "gemini",
           })}
         />,
       );
       expect(screen.getByText(/Google \|/)).toBeDefined();
-      expect(screen.getByText("Gemini 4 Hydrogen")).toBeDefined();
+      expect(screen.getByText("Gemini Helium")).toBeDefined();
     });
 
     it("shows Gemini 4 Carbon model with provider", () => {

@@ -46,9 +46,14 @@ differs from the active start (e.g., loop start has been moved).
 Adds formatted MIDI notes for MIDI clips. No effect on audio clips or step
 sequencer clips (whose steps can't be read, so no `notes` or `mutedNotes`).
 
-| Field   | Type     | Description                  |
-| ------- | -------- | ---------------------------- |
-| `notes` | `string` | Formatted bar\|beat notation |
+| Field           | Type     | Description                                                |
+| --------------- | -------- | ---------------------------------------------------------- |
+| `notes`         | `string` | Formatted bar\|beat notation                               |
+| `unplayedNotes` | `number` | Listed notes that never sound; only when > 0               |
+| `plays`         | `string` | With `unplayedNotes`: the content that sounds, `3\|1-5\|1` |
+
+A trimmed or split arrangement clip keeps every note it had, and edits reach
+them, so they stay listed. `plays` is where a note must start to sound.
 
 The notes string uses compact bar|beat notation. This is an expensive operation
 (calls `get_notes_extended` on the Live API).

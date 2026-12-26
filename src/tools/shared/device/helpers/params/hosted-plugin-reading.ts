@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A hosted plug-in lives inside a Producer Pal wrapper device (a Max for Live
@@ -11,10 +9,14 @@ import {
   type PluginHostResponse,
   probePluginHost,
 } from "#src/live-api-adapter/protocols/plugin-host-v8-protocol.ts";
+import { type PluginFormat } from "#src/mcp-server/live-library/library-types.ts";
 import { MAX_READ_PARAMS } from "#src/tools/shared/device/helpers/params/param-read-cap.ts";
 
 /** The Max device classes a wrapper can have. Users can rename a device, so the class is the only fixed thing to go by. */
-const WRAPPER_CLASSES = new Set(["MxDeviceAudioEffect", "MxDeviceInstrument"]);
+export const WRAPPER_CLASSES = new Set([
+  "MxDeviceAudioEffect",
+  "MxDeviceInstrument",
+]);
 
 /** What the two wrappers are called, in Live's browser and until renamed. */
 export const WRAPPER_NAMES = {
@@ -25,6 +27,17 @@ export const WRAPPER_NAMES = {
 const DEFAULT_WRAPPER_NAMES: ReadonlySet<string> = new Set(
   Object.values(WRAPPER_NAMES),
 );
+
+/**
+ * The format each spelling in a wrapper's `loaded` stands for: its `C74_<format>`
+ * prefix, or the file's extension when the plug-in was loaded by path.
+ */
+const LOADED_FORMATS: ReadonlyMap<string, PluginFormat> = new Map([
+  ["vst3", "VST3"],
+  ["au", "AU"],
+  ["vst", "VST"],
+  ["dll", "VST"],
+]);
 
 /** Why a wrapper with a saved plug-in has none loaded. */
 export const PLUGIN_NOT_LOADED =
@@ -40,6 +53,8 @@ export const NO_PLUGIN_LOADED = "no plug-in loaded";
 export interface HostedPlugin {
   /** The plug-in's name, or null when the wrapper has none loaded. */
   label: string | null;
+  /** The loaded plug-in's format, when the wrapper says enough to tell. */
+  format?: PluginFormat;
   /** With no plug-in loaded: the name of the one it was saved with, if any. */
   missing: string | null;
   /** The saved plug-in isn't loaded yet, after a Set load or a duplicate. */
@@ -98,9 +113,11 @@ export function hostedPluginFromInfo(deviceId: string): HostedPlugin | null {
   const label = pluginLabel(reply);
 
   const missing = label == null ? missingName(reply) : null;
+  const format = label == null ? undefined : loadedFormat(reply);
 
   return {
     label,
+    ...(format != null && { format }),
     missing,
     ...(missing != null && reply.loading === true && { loading: true }),
   };
@@ -214,6 +231,19 @@ function missingName(reply: PluginHostResponse): string | null {
   return typeof reply.missing === "string" && reply.missing !== ""
     ? reply.missing
     : null;
+}
+
+/**
+ * @param reply - The wrapper's reply about itself
+ * @returns The loaded plug-in's format, or undefined when `loaded` doesn't tell
+ */
+function loadedFormat(reply: PluginHostResponse): PluginFormat | undefined {
+  const loaded = typeof reply.loaded === "string" ? reply.loaded : "";
+  const match =
+    /^C74_([A-Z0-9]+):\//i.exec(loaded) ??
+    /\.(vst3|vst|dll)(?: -?\d+)?$/i.exec(loaded);
+
+  return LOADED_FORMATS.get(match?.[1]?.toLowerCase() ?? "");
 }
 
 /**

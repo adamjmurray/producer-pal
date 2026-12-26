@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Selecting inside a rack: a drum pad, one of its layers, or any rack chain.
@@ -22,6 +20,7 @@ import {
   type ResolvedPath,
 } from "#src/tools/shared/device/helpers/path/device-path-to-live-api.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
+import { selectDevice } from "./selection-updates.ts";
 
 /** Live shows 4 pad rows at a time out of 32, so the last row it can top is 28. */
 const MAX_PAD_SCROLL = 28;
@@ -100,8 +99,8 @@ export function selectRackTarget(
   const isPad = target.type === "DrumPad";
   const rack = rackOfTarget(target);
 
-  // Selecting the rack also selects its track, and puts the pad grid on screen.
-  songView.call("select_device", toLiveApiId(rack.id));
+  // Selecting the rack puts the pad grid on screen.
+  selectDevice(songView, rack);
 
   // Read the pad's layers off the rack, not off the pad: measured on 12.4.3
   // the two lists disagree once a pad holds more than one, and c0 is the

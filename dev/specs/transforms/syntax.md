@@ -61,8 +61,9 @@
     the bar|beat note grammar by `pitch-class-grammar-parity.test.ts`.
   - A bare pitch name is a value only for the `pitch` parameter (`pitch = C4`),
     as a selector (`C3:`), or as a function argument (`min(C3, C5)`). Assigned
-    to any other parameter the transform is refused — not silently coerced to a
-    MIDI number:
+    to any other parameter, with any operator and with or without a minus
+    (`velocity -= b2`, `velocity = 0 - b2`), the transform is refused — not
+    silently coerced to a MIDI number:
 
     ```
     velocity = b2    // refused (b2 is not a velocity)

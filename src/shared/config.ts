@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Shared, cross-cutting configuration constants used across the codebase
@@ -16,7 +14,7 @@
 // Currently in pre-release, working towards 1.0.0
 // NOTE: the VERSION value is updated in place by
 // scripts/build-and-release/bump-version.ts (regex on this exact line shape).
-export const VERSION = "2.6.1";
+export const VERSION = "2.7.0-rc1";
 
 // The short commit SHA this build came from, or "" when unknown (running from
 // source, tests). Substituted at build time by config/build-sha.mjs — read via
@@ -114,28 +112,47 @@ export const LIVE_FLOAT_EPSILON = 1e-6;
 // --- Tool-call timeouts ---
 
 /**
- * Ceiling on a tool call's server-side deadline: the max for the device's
- * Timeout setting and for the REST `?timeoutMs=` override.
- *
- * Held under 60s on purpose — that is the MCP SDK's client-side default. At 60s
- * the client's timer wins the race (it starts first) and the user gets a generic
- * abort instead of the partial results and warnings our timeout returns. The gap
- * is room to serialize that response.
- *
- * Lowering our ceiling is the only lever that works for external clients: the
- * 60s belongs to whoever built the client, and nothing in the protocol lets a
- * server ask for longer.
+ * Ceiling on a tool call's server-side deadline: the max for both timeout
+ * settings (tool-timeouts.ts) and for the REST `?timeoutMs=` override.
  */
-export const MAX_TIMEOUT_MS = 55_000;
+export const MAX_TIMEOUT_MS = 120_000;
+
+/** When most MCP clients give up on a tool call; also the MCP SDK's default. */
+export const MCP_CLIENT_LIMIT_MS = 60_000;
 
 /**
- * Tool-call timeout for the MCP clients we DO own — the built-in chat and the
- * voice bridges. A backstop for a wedged connection, not the normal way a long
- * call ends: the server always answers by MAX_TIMEOUT_MS with whatever landed.
- *
- * Derived, so it can never collide with the ceiling the way a hardcoded 60s did.
+ * Default timeout for calls from MCP clients. Must stay under
+ * MCP_CLIENT_LIMIT_MS: past that the client gives up first, and the user gets a
+ * generic abort instead of our partial results and warnings.
+ */
+export const DEFAULT_MCP_TIMEOUT_MS = 58_000;
+
+/** Default timeout for REST calls and for clients that send BUILT_IN_CLIENT_HEADER. */
+export const DEFAULT_BUILT_IN_TIMEOUT_MS = MAX_TIMEOUT_MS;
+
+/**
+ * Client-side timeout for the MCP connections we own: the built-in chat, voice,
+ * evals, and the portal's connection to the device. A backstop for a wedged
+ * connection: the server always answers by MAX_TIMEOUT_MS with whatever landed.
+ * Must stay above MAX_TIMEOUT_MS, so it is derived from it.
  */
 export const CLIENT_TOOL_TIMEOUT_MS = MAX_TIMEOUT_MS + 10_000;
+
+/**
+ * Header our own MCP clients (chat UI, voice, evals) send as "true" to get the
+ * built-in timeout instead of the MCP one. Only for a client that waits
+ * CLIENT_TOOL_TIMEOUT_MS. The portal must not send it: the app behind the
+ * portal has its own limit.
+ */
+export const BUILT_IN_CLIENT_HEADER = "x-producer-pal-built-in-client";
+
+/**
+ * @param headerValue - The request's header value, or undefined when absent
+ * @returns Whether the request came from one of our own clients
+ */
+export function resolveBuiltInClient(headerValue: string | undefined): boolean {
+  return resolveBooleanHeader(headerValue, false);
+}
 
 // --- Web UI chat system instruction ---
 
@@ -337,6 +354,31 @@ export function resolveLiveApiEnabled(
   return resolveBooleanHeader(headerValue, fallback);
 }
 
+// --- Per-request sample audio opt-in (MCP transport) ---
+
+/**
+ * HTTP header that turns `sample-audio` on ppal-read-clip on or off for ONE
+ * caller, since only some MCP clients pass audio on to the model.
+ *
+ * Absent => the device's `config.sampleAudioEnabled`. MCP only: REST answers
+ * with text, and its callers can open the file themselves.
+ */
+export const SAMPLE_AUDIO_HEADER = "x-producer-pal-sample-audio";
+
+/**
+ * Resolve whether ppal-read-clip offers `sample-audio` to one request.
+ *
+ * @param headerValue - The request's header value, or undefined when absent
+ * @param fallback - The device's `config.sampleAudioEnabled`
+ * @returns Whether to offer it for this request
+ */
+export function resolveSampleAudioEnabled(
+  headerValue: string | undefined,
+  fallback: boolean,
+): boolean {
+  return resolveBooleanHeader(headerValue, fallback);
+}
+
 // --- Per-request output format (MCP transport) ---
 
 /**
@@ -382,6 +424,12 @@ export function resolveCompactOutput(
  * Absent for every other caller (chat UI, direct HTTP clients).
  */
 export const PORTAL_VERSION_HEADER = "x-producer-pal-portal-version";
+
+/**
+ * The MCP client's name (`clientInfo.name`), forwarded by a portal: the device
+ * only sees the portal otherwise, and some clients need their own handling.
+ */
+export const CLIENT_NAME_HEADER = "x-producer-pal-client-name";
 
 /** Where users get the portal, for telling them how to update it. */
 export const PORTAL_SOURCES =
@@ -436,6 +484,9 @@ export interface ProducerPalConfig {
   jsonOutput: boolean; // true = JSON, false = compact (default)
   liveApiEnabled: boolean;
   liveApiForcedOn: boolean;
+  // Lets ppal-read-clip attach a clip's source file. Saved in settings.json, not
+  // in the device, so it is never sent to Max.
+  sampleAudioEnabled: boolean;
   // Undocumented test switch (evals and e2e, same-machine requests only): false
   // makes the remote script look uninstalled. POST /config only; not a device
   // setting, so it is never sent to Max. A debug build lists it from the start,
@@ -445,6 +496,10 @@ export interface ProducerPalConfig {
   // minimum remote script version, so a running script can look out of date.
   // Listed only while set.
   remoteScriptMinVersion?: string;
+  // Test switch, like remoteScriptEnabled: true moves memory, context and
+  // skills to a new empty temp folder (evals, one per scenario); false goes
+  // back to ~/.producer-pal. Listed only while on.
+  scratchConfig?: boolean;
   tools: string[];
 }
 
@@ -509,4 +564,43 @@ export function parseLocalModelUrl(url: string): URL | null {
  */
 export function isLocalModelUrl(url: string): boolean {
   return parseLocalModelUrl(url) != null;
+}
+
+// The local AI relay: from a phone or another computer, `localhost` is that
+// device, so the chat UI reaches a local AI app on Live's computer through
+// the Producer Pal server. Default addresses only: settings live per browser.
+
+/** The relay's route prefix: `/local-ai/<server>/<path>`. */
+export const LOCAL_AI_RELAY_PATH = "/local-ai";
+
+/** Where Ollama, Bionic / LM Studio and Unsloth listen by default. */
+export const LOCAL_AI_DEFAULT_URLS = {
+  ollama: "http://localhost:11434",
+  lmstudio: "http://localhost:1234",
+  unsloth: "http://localhost:8888",
+} as const;
+
+/** A local AI server the relay reaches. */
+export type LocalAiServer = keyof typeof LOCAL_AI_DEFAULT_URLS;
+
+/**
+ * Name an Ollama context-size copy: `-ctx<N>` goes on the name, before any tag,
+ * so the tag stays last. `lfm2.5` becomes `lfm2.5-ctx65536`;
+ * `muse-glimmer:30b-mlx` becomes `muse-glimmer-ctx65536:30b-mlx`. A `:` before
+ * a `/` is a registry port, not a tag.
+ *
+ * Ollama's `/v1` ignores a context size in the request, so a copy with
+ * `num_ctx` set is the only way to get one through it.
+ *
+ * @param modelId - Base model id
+ * @param numCtx - Context size in tokens
+ * @returns The copy's model id
+ */
+export function contextModelName(modelId: string, numCtx: number): string {
+  const colon = modelId.lastIndexOf(":");
+  const hasTag = colon !== -1 && !modelId.slice(colon).includes("/");
+  const name = hasTag ? modelId.slice(0, colon) : modelId;
+  const tag = hasTag ? modelId.slice(colon) : "";
+
+  return `${name}-ctx${numCtx}${tag}`;
 }

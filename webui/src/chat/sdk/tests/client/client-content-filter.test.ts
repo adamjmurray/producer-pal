@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,6 +34,7 @@ const ERROR_ENTRY = {
   role: "assistant",
   content: expect.stringMatching(NOTICE) as unknown,
   isError: true,
+  createdAt: expect.any(Number) as unknown,
 };
 
 describe("content-filter finish", () => {

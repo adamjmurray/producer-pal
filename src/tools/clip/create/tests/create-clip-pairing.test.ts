@@ -1,9 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
+import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
 import { createClip } from "../create-clip.ts";
 import {
   setupArrangementClipMocks,
@@ -38,6 +37,21 @@ describe("createClip - per-position timing params", () => {
 
     expect(first.clip.set).toHaveBeenCalledWith("signature_numerator", 4);
     expect(second.clip.set).toHaveBeenCalledWith("signature_numerator", 3);
+  });
+
+  it("says once that a beat in notes is past the bar, naming the meter it broke", async () => {
+    twoSessionSlots();
+
+    // Beat 6 fits 6/8 but not 4/4.
+    await createClip({
+      path: "t0/s0,t0/s1",
+      notes: "C3 1|1,6 D3 1|6",
+      timeSignature: "6/8,4/4",
+    });
+
+    expect(capturedWarnings()).toStrictEqual([
+      "Beat 6 exceeds the bar (beatsPerBar=4); it will land in a later bar — did you mean a higher bar number?",
+    ]);
   });
 
   it("gives each position its own region start", async () => {
@@ -224,6 +238,25 @@ describe("createClip - per-position sampleFile", () => {
     await expect(
       createClip({ path: "t0/s0,t0/s1", sampleFile: "/a.wav,/b.wav,/c.wav" }),
     ).rejects.toThrow("path names 2 entries but sampleFile names 3 entries");
+  });
+});
+
+describe("createClip - positions asking for the same timing", () => {
+  // Their notes are read once, so what the reading says is said once.
+  it("reads the notes once between them", async () => {
+    twoSessionSlots();
+
+    await createClip({ path: "t0/s0,t0/s1", notes: "C3" });
+
+    expect(capturedWarnings()).toHaveLength(1);
+  });
+
+  it("reads them again for a position with its own timing", async () => {
+    twoSessionSlots();
+
+    await createClip({ path: "t0/s0,t0/s1", notes: "C3", length: "1bar,2bar" });
+
+    expect(capturedWarnings()).toHaveLength(2);
   });
 });
 

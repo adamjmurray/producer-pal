@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // One target's turn: make the clip, give it what the call asked for, and put
@@ -88,6 +86,7 @@ export async function writeCreatedClip(
     args.code == null
       ? notesShortenedNote(shortenedCount(made.clip, payload))
       : null,
+    args.code == null ? payload.plan.notesHint : null,
     ...payload.skippedTransforms,
     ignoredParamsNote(...unusableParams(step.checked, payload)),
     scaleIgnoredNote(step.checked, payload),
@@ -103,6 +102,7 @@ export async function writeCreatedClip(
       args.code,
       payload.index,
       step.checked.destinations.order.length,
+      () => step.landed("notes"),
     );
     // Code ran across an await, so another request may have edited any lane.
     run.ledger.forgetAll();

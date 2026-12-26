@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -30,14 +28,11 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
   requireRemoteScript();
 
   const ctx = setupMcpTestContext();
-  const { call, hostOnNewTrack, readDevice, duplicateTrack } =
+  const { call, hostOnNewTrack, listPlugins, readParam, readParamOnCopy } =
     hostedPluginHelpers(ctx);
 
   beforeEach(async ({ skip }) => {
-    const { plugins } = await call<{ plugins: { name: string }[] }>(
-      "ppal-library",
-      { action: "list-plugins", query: "AUDelay", format: "AU" },
-    );
+    const plugins = await listPlugins("AUDelay", "AU");
 
     skip(
       !plugins.some((plugin) => plugin.name === "AUDelay"),
@@ -46,7 +41,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
   });
 
   it("reads an AU as the plug-in, with its own params", async () => {
-    const { path } = await hostOnNewTrack("AUDelay");
+    const { path, format } = await hostOnNewTrack("AUDelay");
     const device = await call<HostedDevice>("ppal-read-device", {
       path,
       include: ["params"],
@@ -57,8 +52,10 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
         path,
         type: "audio-effect: AUDelay",
         hosted: true,
+        format: "AU",
       }),
     );
+    expect(format).toBe("AU");
     expect(device.parameters?.length).toBeGreaterThan(0);
   });
 
@@ -69,15 +66,48 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
 
     await call("ppal-update-device", { path, params: [{ name, value: "25" }] });
 
-    const read = async (devicePath: string) =>
-      (await readDevice(devicePath, name)).parameters?.find(
-        (param) => param.name === name,
-      )?.value;
+    expect(await readParam(path, name)).toBe("25");
+    expect(await readParamOnCopy(track, path, name)).toBe("25");
+  });
 
-    expect(await read(path)).toBe("25");
+  // The param shows a bare 0-100, so 150 lands on 100 and the entry says why.
+  it("sets a number past a param that shows plain numbers to the nearest end", async () => {
+    const { path } = await hostOnNewTrack("AUDelay");
+    const name = "Dry/Wet Mix";
+    const result = await call<{ params?: unknown[] }>("ppal-update-device", {
+      path,
+      params: [{ name, value: "150" }],
+    });
 
-    const copy = await duplicateTrack(track);
+    expect(result.params).toStrictEqual([
+      {
+        id: expect.stringMatching(/^h\d+$/),
+        name,
+        value: expect.stringMatching(/^100(\.0+)?$/),
+        detail: expect.stringMatching(
+          /^only goes from 0(\.0+)? to 100(\.0+)?, so 150 was set to the nearest valid value$/,
+        ),
+      },
+    ]);
+    expect(Number(await readParam(path, name))).toBe(100);
 
-    expect(await read(`${copy}/${path.split("/").at(-1)}`)).toBe("25");
+    // The param shows no unit, so past its range a percent sign is refused.
+    const refused = await ctx.client!.callTool({
+      name: "ppal-update-device",
+      arguments: { path, params: [{ name, value: "150%" }] },
+    });
+
+    expect(JSON.stringify(refused)).toMatch(
+      /not set: \\"150%\\" is out of range; the param shows plain numbers from \S+ to \S+, with no unit/,
+    );
+    expect(Number(await readParam(path, name))).toBe(100);
+
+    // In range, so a percent sign still sets it.
+    await call("ppal-update-device", {
+      path,
+      params: [{ name, value: "30%" }],
+    });
+
+    expect(await readParam(path, name)).toBe("30");
   });
 });

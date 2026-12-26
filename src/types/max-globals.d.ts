@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -28,6 +26,8 @@ interface ToolContext {
    * small-model mode is on.
    */
   manageAvailable?: boolean;
+  /** Whether this request's caller can use ppal-playback. Undefined ⇒ true. */
+  playbackAvailable?: boolean;
   silenceWavPath?: string;
   timeoutMs?: number;
   /**
@@ -41,6 +41,11 @@ interface ToolContext {
    * false = JSON. When undefined, V8 uses the global compactOutput config.
    */
   compactOutput?: boolean;
+  /**
+   * Paths of the audio files this request attaches to its result, set by the
+   * tool. Node reads them: V8 has no filesystem.
+   */
+  audioFiles?: string[];
   /**
    * The arrangement lanes this request has read and written, shared by every
    * arrangement write in it. Made by the outermost update-clip or duplicate

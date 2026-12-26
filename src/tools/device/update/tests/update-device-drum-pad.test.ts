@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A bare pad path names the whole pad. These cover what that means once a pad
@@ -202,7 +200,10 @@ describe("updateDevice - bare drum pad paths", () => {
 
     // No `id` is how a caller learns this pad can't be named by id — a Drum
     // Rack nested in a drum pad has chains grouped by in_note, but no pads.
-    expect(result).toStrictEqual({ chainIds: ["chain-0", "chain-1"] });
+    expect(result).toStrictEqual({
+      path: "t0/d0/pC1",
+      chainIds: ["chain-0", "chain-1"],
+    });
   });
 
   it("refuses a pad with no chains, by path as well as by id", () => {

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
@@ -369,9 +367,7 @@ export function useChat<
               // The client records the message as its first act, so from here
               // the history has it. Left stashed, a later failure of this turn
               // (Stop during a rate-limit wait) would add it a second time.
-              if (stillCurrent()) {
-                pendingUserMessageRef.current = null;
-              }
+              pendingUserMessageRef.current = null;
 
               return client.sendMessage(
                 toSentMessage({ text: userMessage, images }),

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Live turns down a device the place can't take with no id and no reason, so
@@ -16,6 +14,10 @@ import {
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 import { createDevice } from "../../create-device.ts";
+import {
+  registerDrumRackReturnChain,
+  registerRackOnTrack,
+} from "./rack-test-helpers.ts";
 
 vi.mock(import("#src/shared/max/v8-max-console.ts"), () => ({
   emitWarning: vi.fn(),
@@ -148,16 +150,11 @@ describe("createDevice — a device the place can't take", () => {
      * @returns The chain mock
      */
     function registerRefusingChain(rackType: number): RegisteredMockObject {
-      registerMockObject("t0", { path: livePath.track(0), type: "Track" });
-      registerMockObject("rack", {
-        path: livePath.track(0).device(0),
-        type: "RackDevice",
-        properties: {
-          type: rackType,
-          can_have_chains: 1,
-          can_have_drum_pads: 0,
-          chains: children("chain0"),
-        },
+      registerRackOnTrack({
+        type: rackType,
+        can_have_chains: 1,
+        can_have_drum_pads: 0,
+        chains: children("chain0"),
       });
 
       return registerMockObject("chain0", {
@@ -205,26 +202,12 @@ describe("createDevice — a device the place can't take", () => {
      * @returns The return chain mock
      */
     function registerReturnChain(): RegisteredMockObject {
-      registerMockObject("t0", { path: livePath.track(0), type: "Track" });
-      registerMockObject("rack", {
-        path: livePath.track(0).device(0),
-        type: "RackDevice",
-        properties: {
-          type: 1,
-          can_have_chains: 1,
-          can_have_drum_pads: 1,
-          return_chains: children("rc0"),
-        },
-      });
       registerMockObject("made", {
         path: livePath.track(0).device(0).returnChain(0).device(0),
       });
 
-      return registerMockObject("rc0", {
-        path: livePath.track(0).device(0).returnChain(0),
-        type: "Chain",
-        properties: { devices: [] },
-        methods: { insert_device: () => ["id", "made"] },
+      return registerDrumRackReturnChain({
+        insert_device: () => ["id", "made"],
       });
     }
 

@@ -1,17 +1,14 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useRef } from "preact/hooks";
 import { type TransferNotificationData } from "#webui/components/chat/TransferNotification";
 import {
   type EnforceLimitResult,
   MAX_CONVERSATIONS,
 } from "#webui/lib/conversation-db";
+import { useTimedNotification } from "#webui/hooks/chat/helpers/notifications/use-timed-notification";
 import { errorMessage } from "#src/shared/error-message";
-
-const AUTO_DISMISS_MS = 4000;
 
 /**
  * Hook managing the notification banner for conversation persistence events
@@ -28,31 +25,24 @@ export function useLimitNotification(): {
   showSaveRefused: () => void;
   retireSaveRefused: () => void;
 } {
-  const [notification, setNotification] =
-    useState<TransferNotificationData | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { notification, showTimed, showStanding, dismiss } =
+    useTimedNotification();
   // True while the standing refusal is the banner on screen, so leaving that
   // conversation can retire it without wiping an unrelated banner.
   const refusedRef = useRef(false);
 
-  const dismiss = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
-
+  const dismissBanner = useCallback(() => {
     refusedRef.current = false;
-    setNotification(null);
-  }, []);
+    dismiss();
+  }, [dismiss]);
 
-  const showTimed = useCallback((data: TransferNotificationData) => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
-
-    refusedRef.current = false;
-    setNotification(data);
-    timerRef.current = setTimeout(() => setNotification(null), AUTO_DISMISS_MS);
-  }, []);
+  const showWarning = useCallback(
+    (data: TransferNotificationData) => {
+      refusedRef.current = false;
+      showTimed(data);
+    },
+    [showTimed],
+  );
 
   const show = useCallback(
     (result: EnforceLimitResult) => {
@@ -64,16 +54,16 @@ export function useLimitNotification(): {
         ? `Conversation limit (${MAX_CONVERSATIONS}) reached — unbookmark or delete conversations to free space`
         : `Removed ${result.deletedCount} old conversation${result.deletedCount === 1 ? "" : "s"} (${MAX_CONVERSATIONS} limit)`;
 
-      showTimed({ message, type: "warning" });
+      showWarning({ message, type: "warning" });
     },
-    [showTimed],
+    [showWarning],
   );
 
   const showError = useCallback(
     (error: unknown) => {
-      showTimed({ message: formatSaveErrorMessage(error), type: "error" });
+      showWarning({ message: formatSaveErrorMessage(error), type: "error" });
     },
-    [showTimed],
+    [showWarning],
   );
 
   // The write was refused, not failed: the row this conversation belongs to is
@@ -82,17 +72,13 @@ export function useLimitNotification(): {
   // an event, so this banner does not auto-dismiss the way a limit warning does.
   // A four-second flash the user blinks past leaves them typing into nothing.
   const showRefused = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
-
     refusedRef.current = true;
-    setNotification({
+    showStanding({
       message:
         "This conversation is no longer in storage — it was deleted, so nothing more will be saved to it.",
       type: "error",
     });
-  }, []);
+  }, [showStanding]);
 
   // The condition is about one conversation, so it ends when the user leaves
   // it — otherwise the banner hangs over a new conversation that saves fine.
@@ -103,20 +89,12 @@ export function useLimitNotification(): {
     }
 
     refusedRef.current = false;
-    setNotification(null);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-      }
-    };
-  }, []);
+    dismiss();
+  }, [dismiss]);
 
   return {
     limitNotification: notification,
-    dismissLimitNotification: dismiss,
+    dismissLimitNotification: dismissBanner,
     showLimitNotification: show,
     showSaveError: showError,
     showSaveRefused: showRefused,

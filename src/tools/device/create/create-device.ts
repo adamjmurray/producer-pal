@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { manageOffered } from "#src/tools/shared/remote-script/remote-script-setup.ts";
@@ -132,4 +130,5 @@ const CREATE_WRITE: WriteSpec<
     checkCreateCall(call, targets, ctx.deadline, manageOffered(ctx)),
   write: writeCreatedDevice,
   settle: settleCreatedDevices,
+  unheardWhenFrozen: () => true,
 };

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -400,7 +398,7 @@ describe("ChatInput", () => {
   });
 
   describe("thinking toggle", () => {
-    it("calls onThinkingChange with next level when button is clicked", () => {
+    it("calls onThinkingChange with the level picked from the menu", () => {
       const onThinkingChange = vi.fn();
 
       render(
@@ -408,9 +406,9 @@ describe("ChatInput", () => {
       );
 
       fireEvent.click(screen.getByRole("button", { name: /Thinking level/ }));
+      fireEvent.click(screen.getByRole("menuitemradio", { name: /Medium/ }));
 
-      // Default → Max is the first cycle step
-      expect(onThinkingChange).toHaveBeenCalledWith("Max");
+      expect(onThinkingChange).toHaveBeenCalledWith("Medium");
     });
   });
 });

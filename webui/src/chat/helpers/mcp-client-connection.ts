@@ -1,5 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -8,7 +7,9 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
+  BUILT_IN_CLIENT_HEADER,
   DISABLED_TOOLS_HEADER,
+  SAMPLE_AUDIO_HEADER,
   SMALL_MODEL_MODE_HEADER,
 } from "#src/shared/config";
 import { NOTATION_HEADER, type Notation } from "#src/shared/notation";
@@ -31,13 +32,13 @@ export interface McpToolDefinition {
  * per-request small-model-mode header, so the server shrinks tool schemas and
  * serves the basic skills variant for THIS caller (the built-in chat, or a
  * subagent worker) independent of the global default. Omit it — as the voice
- * paths do, passing only their toolset — to send no header and let the server
- * fall back to the global.
+ * paths do, passing only their toolset — to let the server fall back to the
+ * global.
  *
  * `enabledTools` likewise rides along as a header, listing only what this caller
  * turned OFF: the server then neither registers those tools nor sends the skills
- * fragments that teach them. The settings connection (which needs the full
- * catalog to draw the toggles) passes neither argument and sends no headers.
+ * fragments that teach them. A connection given none of these three still sends
+ * BUILT_IN_CLIENT_HEADER and SAMPLE_AUDIO_HEADER.
  *
  * `notation` is the third such header, and the one with teeth beyond context: it
  * selects the notation this caller's skills teach AND the notation the server
@@ -57,14 +58,16 @@ export async function createConnectedMcpClient(
   enabledTools?: Record<string, boolean>,
   notation?: Notation,
 ): Promise<Client> {
-  const headers = perRequestHeaders(smallModelMode, enabledTools, notation);
+  const headers = {
+    ...perRequestHeaders(smallModelMode, enabledTools, notation),
+    // Asks for the longer built-in timeout; every caller passes
+    // CLIENT_TOOL_TIMEOUT_MS on its tool calls to match.
+    [BUILT_IN_CLIENT_HEADER]: "true",
+  };
 
-  const transport = new StreamableHTTPClientTransport(
-    new URL(mcpUrl),
-    Object.keys(headers).length === 0
-      ? undefined
-      : { requestInit: { headers } },
-  );
+  const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
+    requestInit: { headers },
+  });
   const client = new Client({
     name: MCP_CLIENT_NAME,
     version: MCP_CLIENT_VERSION,
@@ -76,27 +79,28 @@ export async function createConnectedMcpClient(
 }
 
 /**
- * The three per-request headers that describe one caller's profile: its
- * small-model mode, the tools it withholds, and its notation. Each is omitted
- * when the caller has no opinion, which is what makes the server fall back to
- * the device global.
+ * The per-request headers that describe one caller's profile: its small-model
+ * mode, the tools it withholds, and its notation, each omitted when the caller
+ * has no opinion so the server falls back to the device global. Sample audio is
+ * always off.
  *
- * Exported because the MCP transport is no longer the only thing that sends
- * them — GET /subagent-briefing takes the same three, so a worker's briefing is
- * assembled for exactly the profile its tool calls will run under. One builder
- * keeps the two from drifting.
+ * GET /subagent-briefing takes the same headers, so a worker's briefing matches
+ * the tools it gets. Build both from here to keep them from drifting.
  *
  * @param smallModelMode - Per-request small-model mode; omit for the global
  * @param enabledTools - Map of tool name to enabled state (absent = enabled)
  * @param notation - Per-request notation; omit for the global setting
- * @returns The headers to send, possibly empty
+ * @returns The headers to send
  */
 export function perRequestHeaders(
   smallModelMode?: boolean,
   enabledTools?: Record<string, boolean>,
   notation?: Notation,
 ): Record<string, string> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    // Our own AI can't listen, so don't offer it audio even when the setting is on.
+    [SAMPLE_AUDIO_HEADER]: "false",
+  };
 
   if (smallModelMode != null) {
     headers[SMALL_MODEL_MODE_HEADER] = String(smallModelMode);

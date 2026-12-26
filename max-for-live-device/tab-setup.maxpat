@@ -198,6 +198,99 @@
             },
             {
                 "box": {
+                    "annotation": "Lets AI apps connected to Producer Pal ask for an audio clip's source file, so a model that can hear audio can listen to it. Only a few apps and models support this. Producer Pal's own chat does not. This is a global setting for this computer, not just this Live Set.",
+                    "annotation_name": "Sample Audio",
+                    "id": "obj-122",
+                    "maxclass": "live.toggle",
+                    "numinlets": 1,
+                    "numoutlets": 1,
+                    "outlettype": [ "" ],
+                    "parameter_enable": 1,
+                    "parameter_mappable": 0,
+                    "patching_rect": [ 930.0, 279.0, 15.0, 15.0 ],
+                    "presentation": 1,
+                    "presentation_rect": [ 9.000000268220901, 62.0, 15.0, 15.0 ],
+                    "saved_attribute_attributes": {
+                        "valueof": {
+                            "parameter_enum": [ "off", "on" ],
+                            "parameter_invisible": 2,
+                            "parameter_longname": "sample-audio",
+                            "parameter_mmax": 1,
+                            "parameter_modmode": 0,
+                            "parameter_shortname": "sample-audio",
+                            "parameter_type": 2
+                        }
+                    },
+                    "varname": "sample-audio"
+                }
+            },
+            {
+                "box": {
+                    "angle": 270.0,
+                    "annotation": "Lets AI apps connected to Producer Pal ask for an audio clip's source file, so a model that can hear audio can listen to it. Only a few apps and models support this. Producer Pal's own chat does not. This is a global setting for this computer, not just this Live Set.",
+                    "bgcolor": [ 0.163688058058427, 0.163688010157025, 0.163688022674427, 0.0 ],
+                    "hint": "",
+                    "id": "obj-123",
+                    "ignoreclick": 0,
+                    "maxclass": "panel",
+                    "mode": 0,
+                    "numinlets": 1,
+                    "numoutlets": 0,
+                    "patching_rect": [ 1000.0, 242.0, 63.0, 83.5 ],
+                    "presentation": 1,
+                    "presentation_rect": [ 4.0000001192092896, 61.0, 114.00000339746475, 18.0 ],
+                    "proportion": 0.39,
+                    "varname": "Sample Audio"
+                }
+            },
+            {
+                "box": {
+                    "id": "obj-124",
+                    "linecount": 2,
+                    "maxclass": "live.comment",
+                    "numinlets": 1,
+                    "numoutlets": 0,
+                    "patching_rect": [ 950.0, 279.0, 43.0, 29.0 ],
+                    "presentation": 1,
+                    "presentation_rect": [ 26.000000774860382, 61.0, 87.0, 18.0 ],
+                    "text": "Sample Audio",
+                    "textjustification": 0
+                }
+            },
+            {
+                "box": {
+                    "id": "obj-125",
+                    "maxclass": "message",
+                    "numinlets": 2,
+                    "numoutlets": 1,
+                    "outlettype": [ "" ],
+                    "patching_rect": [ 930.0, 316.0, 132.0, 22.0 ],
+                    "text": "sampleAudioEnabled $1"
+                }
+            },
+            {
+                "box": {
+                    "id": "obj-126",
+                    "maxclass": "newobj",
+                    "numinlets": 1,
+                    "numoutlets": 0,
+                    "patching_rect": [ 930.0, 351.0, 89.0, 22.0 ],
+                    "text": "s ---node-script"
+                }
+            },
+            {
+                "box": {
+                    "id": "obj-127",
+                    "maxclass": "newobj",
+                    "numinlets": 1,
+                    "numoutlets": 1,
+                    "outlettype": [ "" ],
+                    "patching_rect": [ 930.0, 200.0, 72.0, 22.0 ],
+                    "text": "prepend set"
+                }
+            },
+            {
+                "box": {
                     "annotation": "The format used to represent the notes inside MIDI clips:\n* barbeat - full-featured syntax tuned for large models\n* stark - simplified syntax tuned for small models\n* midi-json - json format tuned for manipulating MIDI with code",
                     "annotation_name": "Notation",
                     "id": "obj-90",
@@ -435,37 +528,6 @@
             },
             {
                 "box": {
-                    "annotation": "Maximum time to wait for AI tool operations to complete. Default is 45 seconds, max 55. A single operation may involve multiple Live API calls. Increase if experiencing timeout errors on complex operations or slower systems. The cap stays under 60 seconds because most AI clients give up at 60, and you would lose the partial results Producer Pal returns.",
-                    "annotation_name": "Timeout",
-                    "id": "obj-68",
-                    "maxclass": "live.numbox",
-                    "numinlets": 1,
-                    "numoutlets": 2,
-                    "outlettype": [ "", "float" ],
-                    "parameter_enable": 1,
-                    "patching_rect": [ 23.0, 128.0, 44.0, 15.0 ],
-                    "presentation": 1,
-                    "presentation_rect": [ 55.00000163912773, 62.00000184774399, 44.0, 15.0 ],
-                    "saved_attribute_attributes": {
-                        "valueof": {
-                            "parameter_initial": [ 45.0 ],
-                            "parameter_initial_enable": 1,
-                            "parameter_invisible": 1,
-                            "parameter_longname": "timeout",
-                            "parameter_mmax": 55.0,
-                            "parameter_mmin": 1.0,
-                            "parameter_modmode": 4,
-                            "parameter_shortname": "timeout",
-                            "parameter_type": 1,
-                            "parameter_units": "sec",
-                            "parameter_unitstyle": 9
-                        }
-                    },
-                    "varname": "timeout"
-                }
-            },
-            {
-                "box": {
                     "annotation": "Network port for Producer Pal's connection to AI such as Claude Desktop. Default is 3350. Change if you have port conflicts with other software. If changed, the AI's MCP connection settings must be updated to match (e.g. in Claude Desktop extension settings).",
                     "annotation_name": "Server Port",
                     "id": "obj-64",
@@ -571,25 +633,6 @@
             {
                 "box": {
                     "angle": 270.0,
-                    "annotation": "Maximum time to wait for AI tool operations to complete. Default is 45 seconds, max 55. A single operation may involve multiple Live API calls. Increase if experiencing timeout errors on complex operations or slower systems. The cap stays under 60 seconds because most AI clients give up at 60, and you would lose the partial results Producer Pal returns.",
-                    "bgcolor": [ 0.163688058058427, 0.163688010157025, 0.163688022674427, 0.0 ],
-                    "hint": "",
-                    "id": "obj-30",
-                    "ignoreclick": 0,
-                    "maxclass": "panel",
-                    "mode": 0,
-                    "numinlets": 1,
-                    "numoutlets": 0,
-                    "patching_rect": [ 311.0, 601.0, 63.0, 83.5 ],
-                    "presentation": 1,
-                    "presentation_rect": [ 4.0000001192092896, 61.000001817941666, 114.00000339746475, 18.0 ],
-                    "proportion": 0.39,
-                    "varname": "Timeout"
-                }
-            },
-            {
-                "box": {
-                    "angle": 270.0,
                     "annotation": "Network port for Producer Pal's connection to AI such as Claude Desktop. Default is 3350. Change if you have port conflicts with other software. If changed, the AI's MCP connection settings must be updated to match (e.g. in Claude Desktop extension settings).",
                     "bgcolor": [ 0.163688058058427, 0.163688010157025, 0.163688022674427, 0.0 ],
                     "hint": "",
@@ -633,11 +676,11 @@
                     "id": "obj-15",
                     "linecount": 2,
                     "maxclass": "newobj",
-                    "numinlets": 6,
-                    "numoutlets": 6,
-                    "outlettype": [ "", "", "", "", "", "" ],
-                    "patching_rect": [ 602.0, 27.0, 301.0, 35.0 ],
-                    "text": "route smallModelMode compactOutput liveApiEnabled notation allowNetwork"
+                    "numinlets": 7,
+                    "numoutlets": 7,
+                    "outlettype": [ "", "", "", "", "", "", "" ],
+                    "patching_rect": [ 602.0, 27.0, 420.0, 35.0 ],
+                    "text": "route smallModelMode compactOutput liveApiEnabled notation allowNetwork sampleAudioEnabled"
                 }
             },
             {
@@ -1162,19 +1205,6 @@
             },
             {
                 "box": {
-                    "id": "obj-67",
-                    "maxclass": "live.comment",
-                    "numinlets": 1,
-                    "numoutlets": 0,
-                    "patching_rect": [ 69.0, 127.0, 44.0, 18.0 ],
-                    "presentation": 1,
-                    "presentation_rect": [ 8.000000238418579, 61.000001817941666, 45.0, 18.0 ],
-                    "text": "Timeout",
-                    "textjustification": 2
-                }
-            },
-            {
-                "box": {
                     "id": "obj-66",
                     "maxclass": "live.comment",
                     "numinlets": 1,
@@ -1194,17 +1224,6 @@
                     "numoutlets": 0,
                     "patching_rect": [ 441.0, 276.0, 42.0, 22.0 ],
                     "text": "s ---v8"
-                }
-            },
-            {
-                "box": {
-                    "id": "obj-16",
-                    "maxclass": "message",
-                    "numinlets": 2,
-                    "numoutlets": 1,
-                    "outlettype": [ "" ],
-                    "patching_rect": [ 23.0, 187.0, 81.0, 22.0 ],
-                    "text": "timeoutMs $1"
                 }
             },
             {
@@ -1282,17 +1301,6 @@
                     "outlettype": [ "bang", "int" ],
                     "patching_rect": [ 409.0, 623.0, 37.0, 22.0 ],
                     "text": "t b i"
-                }
-            },
-            {
-                "box": {
-                    "id": "obj-74",
-                    "maxclass": "newobj",
-                    "numinlets": 2,
-                    "numoutlets": 1,
-                    "outlettype": [ "int" ],
-                    "patching_rect": [ 24.0, 154.0, 43.0, 22.0 ],
-                    "text": "* 1000"
                 }
             },
             {
@@ -1493,12 +1501,6 @@
                 "patchline": {
                     "destination": [ "obj-95", 0 ],
                     "source": [ "obj-15", 3 ]
-                }
-            },
-            {
-                "patchline": {
-                    "destination": [ "obj-9", 0 ],
-                    "source": [ "obj-16", 0 ]
                 }
             },
             {
@@ -1753,12 +1755,6 @@
             },
             {
                 "patchline": {
-                    "destination": [ "obj-74", 0 ],
-                    "source": [ "obj-68", 0 ]
-                }
-            },
-            {
-                "patchline": {
                     "destination": [ "obj-5", 0 ],
                     "source": [ "obj-69", 0 ]
                 }
@@ -1773,13 +1769,6 @@
                 "patchline": {
                     "destination": [ "obj-21", 0 ],
                     "order": 1,
-                    "source": [ "obj-71", 0 ]
-                }
-            },
-            {
-                "patchline": {
-                    "destination": [ "obj-68", 0 ],
-                    "order": 4,
                     "source": [ "obj-71", 0 ]
                 }
             },
@@ -1814,12 +1803,6 @@
                 "patchline": {
                     "destination": [ "obj-75", 1 ],
                     "source": [ "obj-73", 0 ]
-                }
-            },
-            {
-                "patchline": {
-                    "destination": [ "obj-16", 0 ],
-                    "source": [ "obj-74", 0 ]
                 }
             },
             {
@@ -1883,15 +1866,39 @@
                     "destination": [ "obj-118", 0 ],
                     "source": [ "obj-99", 0 ]
                 }
+            },
+            {
+                "patchline": {
+                    "destination": [ "obj-127", 0 ],
+                    "source": [ "obj-15", 5 ]
+                }
+            },
+            {
+                "patchline": {
+                    "destination": [ "obj-122", 0 ],
+                    "source": [ "obj-127", 0 ]
+                }
+            },
+            {
+                "patchline": {
+                    "destination": [ "obj-125", 0 ],
+                    "source": [ "obj-122", 0 ]
+                }
+            },
+            {
+                "patchline": {
+                    "destination": [ "obj-126", 0 ],
+                    "source": [ "obj-125", 0 ]
+                }
             }
         ],
         "parameters": {
+            "obj-122": [ "sample-audio", "sample-audio", 0 ],
             "obj-17": [ "json-output", "json-output", 0 ],
             "obj-21": [ "small-model-mode", "small-model-mode", 0 ],
             "obj-55": [ "live.button", "live.button", 0 ],
             "obj-64": [ "port", "port", 0 ],
             "obj-65": [ "open-installation-settings", "open-installation-settings", 0 ],
-            "obj-68": [ "timeout", "timeout", 0 ],
             "obj-69": [ "live.text", "live.text", 0 ],
             "obj-70": [ "live.text[1]", "live.text", 0 ],
             "obj-8": [ "verbose-logs", "verbose-logs", 0 ],

@@ -61,9 +61,19 @@ part is a file beside it.
   be learned about rack macro mappings.
 - [live-api/plugin-hosting.md](live-api/plugin-hosting.md) — reaching every
   VST/AU parameter by hosting the plug-in in a Max for Live wrapper.
+- [live-api/launch-quantization.md](live-api/launch-quantization.md) — why a
+  synced launch sets a clip's own quantization, and how it picks one.
+- [live-api/auto-stop.md](live-api/auto-stop.md) — stopping the transport at a
+  song position, or after a length has played, with a watch that outlives the
+  request.
 - [live-api/generated-plugin-devices.md](live-api/generated-plugin-devices.md) —
   spike findings: a device generated per plug-in, with a Live param per plug-in
   param.
+- [live-api/mpe-adapter.md](live-api/mpe-adapter.md) — a Max MIDI effect,
+  shipped with Producer Pal, whose per-pitch parameters, automated by clip
+  envelopes, become per-note pitch bend, pressure and slide.
+- [live-api/listener.md](live-api/listener.md) — a Max audio effect that
+  measures a track's audio bar by bar for mixing advice.
 
 ## Clients
 
@@ -71,6 +81,8 @@ part is a file beside it.
 - [clients/rest-api.md](clients/rest-api.md) — plain-HTTP access alongside MCP.
 - [clients/desktop-extension.md](clients/desktop-extension.md) — the Claude
   Desktop bundle.
+- [clients/long-tool-results.md](clients/long-tool-results.md) — which clients
+  cut the connect result, and how to test one.
 
 ## Quality
 

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Codex (OpenAI)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -71,8 +69,10 @@ export function buildProviderOptions(
     case "local":
       return buildLocalThinking(level);
     // The agent CLIs carry their own reasoning configuration.
+    case "antigravity":
     case "claude-code":
     case "codex-code":
+    case "vibe":
       return undefined;
 
     default: {

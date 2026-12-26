@@ -1,21 +1,15 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A hosted plug-in's params that an automation slot drives read with the slot,
 // and with the arrangement automation on it.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { livePath } from "#src/shared/live-api-path-builders.ts";
-import {
-  clearMockRegistry,
-  registerMockObject,
-} from "#src/test/mocks/mock-registry.ts";
+import { clearMockRegistry } from "#src/test/mocks/mock-registry.ts";
 import {
   infoReply,
   installWrapper,
-  registerWrapperDevice,
+  registerWrapperWithSlots,
   type WrapperMessage,
 } from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
 import { readOneDevice } from "../../read-device.ts";
@@ -29,40 +23,6 @@ const PARAMS: WrapperMessage = {
     { index: 9, name: "Res", display: " 20 %" },
   ],
 };
-
-/**
- * Register the wrapper at t0/d0 with automation slots 1 and 2 as its parameters.
- * @param states - The automation state of each slot's parameter
- * @param playingSlot - The track's playing_slot_index (-1 follows the arrangement)
- */
-function setup(states: number[] = [0, 0], playingSlot = -1): void {
-  const device = registerWrapperDevice({
-    path: String(livePath.track(0).device(0)),
-  });
-
-  device.properties.parameters = states.flatMap((_, i) => [
-    "id",
-    `slot-${i + 1}`,
-  ]);
-
-  for (const [i, state] of states.entries()) {
-    registerMockObject(`slot-${i + 1}`, {
-      path: livePath.track(0).device(0).parameter(i),
-      type: "DeviceParameter",
-      properties: {
-        name: `Slot 00${i + 1}`,
-        original_name: `Slot 00${i + 1}`,
-        automation_state: state,
-      },
-    });
-  }
-
-  registerMockObject("track0", {
-    path: String(livePath.track(0)),
-    type: "Track",
-    properties: { playing_slot_index: playingSlot },
-  });
-}
 
 /** Slots driving two of the params. */
 const TWO_SLOTS: WrapperMessage = {
@@ -102,7 +62,7 @@ describe("readOneDevice on a hosted plug-in with automation slots", () => {
   });
 
   it("gives the slot of each param a slot drives, and nothing to the rest", () => {
-    setup();
+    registerWrapperWithSlots([0, 0]);
     answer();
 
     expect(
@@ -115,7 +75,7 @@ describe("readOneDevice on a hosted plug-in with automation slots", () => {
   });
 
   it("gives the automation on a slot beside the values, unless the track plays from Session", () => {
-    setup([0, 1]);
+    registerWrapperWithSlots([0, 1]);
     answer();
 
     const read = () =>
@@ -133,7 +93,7 @@ describe("readOneDevice on a hosted plug-in with automation slots", () => {
     });
 
     // Played from Session, the state reads none whatever the lane holds.
-    setup([0, 1], 2);
+    registerWrapperWithSlots([0, 1], 2);
 
     const fromSession = read();
 
@@ -144,7 +104,7 @@ describe("readOneDevice on a hosted plug-in with automation slots", () => {
   });
 
   it("reads no slot's automation when the params listed have no slot", () => {
-    setup([0, 1]);
+    registerWrapperWithSlots([0, 1]);
     installWrapper({
       info: () => infoReply("Serum 2"),
       params: () => ({
@@ -164,7 +124,7 @@ describe("readOneDevice on a hosted plug-in with automation slots", () => {
   });
 
   it("reads the slots once, whatever is searched for", () => {
-    setup();
+    registerWrapperWithSlots([0, 0]);
 
     const heard = answer();
 
@@ -177,7 +137,7 @@ describe("readOneDevice on a hosted plug-in with automation slots", () => {
     ["no slot drives any", { success: true, slotCount: 128, slots: [] }],
     ["the slots can't be read", { success: false, error: "boom" }],
   ])("lists the params as before when %s", (_why, slots) => {
-    setup();
+    registerWrapperWithSlots([0, 0]);
     answer(slots);
 
     expect(

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Re-creating clips on a take lane, or on a track's main lane: one clip, and a
@@ -33,11 +31,12 @@ import {
   takeLaneOf,
   type CopyLane,
 } from "../clip/overwrites/copy-overwrites.ts";
+import { laneAudioReach } from "../clip/plan/copy-plan.ts";
 import {
   clearedWithoutCopy,
   type CopyMeter,
   refusedCopy,
-} from "../clip/copy-entries.ts";
+} from "../clip/plan/copy-entries.ts";
 import {
   type ClearedCopy,
   clearedCopy,
@@ -94,7 +93,11 @@ export function copyClipToLane(
     );
   }
 
-  const spanBeats = (clip.getProperty("end_time") as number) - startBeats;
+  // An audio clip on a lane is made the whole sample long, then trimmed.
+  const spanBeats = Math.max(
+    (clip.getProperty("end_time") as number) - startBeats,
+    destination.kind === "take-lane" ? laneAudioReach(clip) : 0,
+  );
   const { made, cleared } = copyClearing(
     destination.ledger,
     destination.where,

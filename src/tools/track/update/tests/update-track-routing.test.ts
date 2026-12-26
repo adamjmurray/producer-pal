@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Claude Code (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -254,18 +252,17 @@ describe("updateTrack routing by name", () => {
       });
     });
 
-    it("loses to the new param when both are sent", () => {
-      updateTrack({
-        id: "123",
-        outputRoutingType: "Track Out",
-        outputRoutingTypeId: "30",
-      });
-
-      expect(track.set).toHaveBeenCalledWith(
-        "output_routing_type",
-        '{"output_routing_type":{"identifier":25}}',
+    it("is refused beside the param that replaced it", () => {
+      expect(() =>
+        updateTrack({
+          id: "123",
+          outputRoutingType: "Track Out",
+          outputRoutingTypeId: "30",
+        }),
+      ).toThrow(
+        "outputRoutingType names the routing on its own - don't send outputRoutingTypeId with it (outputRoutingTypeId is deprecated)",
       );
-      expect(track.set).toHaveBeenCalledTimes(1);
+      expect(track.set).not.toHaveBeenCalled();
     });
   });
 });

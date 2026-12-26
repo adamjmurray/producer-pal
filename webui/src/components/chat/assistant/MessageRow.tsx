@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type VNode } from "preact";
@@ -14,7 +12,6 @@ import { EditButton } from "#webui/components/chat/EditButton";
 import { UserImages } from "#webui/components/chat/assistant/UserImages";
 import { UserMessageEditor } from "#webui/components/chat/UserMessageEditor";
 import { ErrorBoundary } from "#webui/components/ErrorBoundary";
-import { calcNewContentTokens } from "#webui/lib/utils/compact-number";
 import {
   formatTimestampDate,
   formatTimestampTime,
@@ -23,6 +20,11 @@ import { type UIImagePart, type UIMessage } from "#webui/types/messages";
 import { AssistantMessage } from "./AssistantMessage";
 import { StepUsageLabel } from "./StepUsageLabel";
 import { RenderErrorFallback, SafeMarkdown } from "./helpers/SafeMarkdown";
+import {
+  leftOutNextTurn,
+  type PrevStep,
+  recordedSteps,
+} from "./helpers/step-usage";
 
 /** What the user can do to a message in the transcript. */
 export interface MessageActions {
@@ -165,7 +167,7 @@ function AssistantRow({
   const isLastAssistantMessage =
     messages.findLastIndex((m) => m.role === "model") === originalIdx;
   const timestamp = renderTimestamp(message.timestamp, showTimestamps);
-  const prevModelUsage = getPrevModelUsage(messages, originalIdx);
+  const prevTurn = getPrevTurn(messages, originalIdx);
 
   return (
     <>
@@ -180,7 +182,7 @@ function AssistantRow({
             isAssistantResponding={isAssistantResponding}
             showTokenUsage={showTokenUsage}
             requestedModel={requestedModel}
-            prevModelUsage={prevModelUsage}
+            prevTurn={prevTurn}
           />
         </ErrorBoundary>
       </div>
@@ -205,7 +207,7 @@ function AssistantRow({
  * @param props.isAssistantResponding - Whether assistant is responding
  * @param props.showTokenUsage - Whether to show token usage
  * @param props.requestedModel - Requested model for mismatch detection
- * @param props.prevModelUsage - Previous model message's last usage
+ * @param props.prevTurn - Previous model message's last step
  * @returns Assistant bubble content
  */
 function AssistantBubble({
@@ -213,14 +215,16 @@ function AssistantBubble({
   isAssistantResponding,
   showTokenUsage,
   requestedModel,
-  prevModelUsage,
+  prevTurn,
 }: {
   message: UIMessage;
   isAssistantResponding: boolean;
   showTokenUsage: boolean;
   requestedModel?: string | null;
-  prevModelUsage?: TokenUsage;
+  prevTurn?: PrevStep;
 }) {
+  const lastStep = recordedSteps(message.parts).at(-1)?.usage;
+
   return (
     <>
       <ModelMismatchLabel
@@ -231,12 +235,12 @@ function AssistantBubble({
         parts={message.parts}
         isResponding={isAssistantResponding}
         showTokenUsage={showTokenUsage}
-        prevStepUsage={prevModelUsage}
+        prevStep={prevTurn}
       />
       {showTokenUsage && (
         <TokenUsageLabel
           usage={message.usage}
-          prevUsage={getLastStepUsage(message) ?? prevModelUsage}
+          prev={lastStep ? { usage: lastStep, leftOut: 0 } : prevTurn}
           timing={message.timing}
         />
       )}
@@ -310,17 +314,17 @@ function ModelMismatchLabel({
  * Compact token usage display for assistant messages.
  * @param props - Component props
  * @param props.usage - Token usage data
- * @param props.prevUsage - Previous step's usage for new content calculation
+ * @param props.prev - The step before this one, if any
  * @param props.timing - Generation speed for the last step, when measurable
  * @returns Label element or null
  */
 function TokenUsageLabel({
   usage,
-  prevUsage,
+  prev,
   timing,
 }: {
   usage?: TokenUsage;
-  prevUsage?: TokenUsage;
+  prev?: PrevStep;
   timing?: StepTiming;
 }) {
   if (!usage) {
@@ -330,11 +334,7 @@ function TokenUsageLabel({
   return (
     <StepUsageLabel
       usage={usage}
-      newContentTokens={calcNewContentTokens(
-        usage.inputTokens ?? 0,
-        prevUsage?.inputTokens,
-        prevUsage?.outputTokens,
-      )}
+      prev={prev}
       timing={timing}
       className="pb-1"
     />
@@ -343,18 +343,22 @@ function TokenUsageLabel({
 
 /**
  * Renders a timestamp element for a message.
- * @param {number} timestamp - Unix timestamp in milliseconds
+ * @param {number | undefined} timestamp - Unix timestamp in milliseconds, if the message has one
  * @param {boolean} visible - Whether timestamp should be visible
  * @returns {JSX.Element} Timestamp element
  */
-function renderTimestamp(timestamp: number, visible: boolean) {
+function renderTimestamp(timestamp: number | undefined, visible: boolean) {
   return (
     <div
-      className={`text-[9px] leading-tight whitespace-nowrap text-zinc-400 dark:text-zinc-600 ${visible ? "" : "invisible"}`}
+      className={`text-[9px] leading-tight whitespace-nowrap text-zinc-400 dark:text-zinc-600 ${visible && timestamp != null ? "" : "invisible"}`}
       data-testid="message-timestamp"
     >
-      <div>{formatTimestampDate(timestamp)}</div>
-      <div>{formatTimestampTime(timestamp)}</div>
+      {timestamp != null && (
+        <>
+          <div>{formatTimestampDate(timestamp)}</div>
+          <div>{formatTimestampTime(timestamp)}</div>
+        </>
+      )}
     </div>
   );
 }
@@ -379,39 +383,32 @@ function findPreviousUserMessageIndex(
 }
 
 /**
- * Get the last usage from the previous model message.
+ * Get the last step of the previous model message, stopping at a compaction,
+ * which legitimately shrinks the input.
  * @param messages - All messages
  * @param currentIdx - Current message index
- * @returns Previous model message's last usage
+ * @returns Previous model message's last step
  */
-function getPrevModelUsage(
+function getPrevTurn(
   messages: UIMessage[],
   currentIdx: number,
-): TokenUsage | undefined {
+): PrevStep | undefined {
   for (let i = currentIdx - 1; i >= 0; i--) {
     const msg = messages[i];
+
+    if (msg?.parts.some((p) => p.type === "compaction")) {
+      return undefined;
+    }
 
     if (msg?.role !== "model") {
       continue;
     }
 
     // msg.usage is the final request; step-usage parts are the earlier ones.
-    return msg.usage ?? getLastStepUsage(msg);
-  }
+    const steps = recordedSteps(msg.parts);
+    const last = msg.usage ?? steps.pop()?.usage;
 
-  return undefined;
-}
-
-/**
- * Get the last step-usage part's usage within a message.
- * @param message - Message to search
- * @returns Last step-usage part's usage, or undefined
- */
-function getLastStepUsage(message: UIMessage): TokenUsage | undefined {
-  const part = message.parts.findLast((p) => p.type === "step-usage");
-
-  if (part?.type === "step-usage") {
-    return part.usage;
+    return last && { usage: last, leftOut: leftOutNextTurn(steps) };
   }
 
   return undefined;

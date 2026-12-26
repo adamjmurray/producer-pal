@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -16,6 +14,7 @@ import {
   CODE_GROUPS,
   GROUPS,
 } from "./loc.ts";
+import { fmt, mdRow, printCliTitle } from "./stats-tables.ts";
 
 /** Function that applies ANSI styling to a string. */
 export type Styler = (s: string) => string;
@@ -65,16 +64,6 @@ export function makeCliRow(
  */
 export function makeCliSep(colWidths: number[]): string {
   return colWidths.map((w) => "-".repeat(w)).join("  ");
-}
-
-/**
- * Print a CLI title with bold text and ===== underline.
- * @param title - Title text
- */
-export function printCliTitle(title: string): void {
-  console.log(`\n${styleText("bold", title)}`);
-  console.log("=".repeat(title.length));
-  console.log();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -162,13 +151,13 @@ export function printMarkdownGroupTable(groups: GroupStats[]): void {
 
   console.log("\n## Lines of Code by Group\n");
   console.log(
-    mdRow("Group", "Category", "Files", "Funcs", "Blank", "Comment", "Code"),
+    mdRow(["Group", "Category", "Files", "Funcs", "Blank", "Comment", "Code"]),
   );
   console.log("| :-- | :-- | --: | --: | --: | --: | --: |");
 
   for (const g of groups) {
     console.log(
-      mdRow(
+      mdRow([
         g.group,
         g.category,
         fmt(g.files),
@@ -176,7 +165,7 @@ export function printMarkdownGroupTable(groups: GroupStats[]): void {
         fmt(g.blank),
         fmt(g.comment),
         fmt(g.code),
-      ),
+      ]),
     );
   }
 
@@ -258,18 +247,18 @@ export function printMarkdownLangTable(langs: LangStats[]): void {
   const totals = computeTotals(langs);
 
   console.log("\n## Lines of Code by Language\n");
-  console.log(mdRow("Language", "Files", "Blank", "Comment", "Code"));
+  console.log(mdRow(["Language", "Files", "Blank", "Comment", "Code"]));
   console.log("| :-- | --: | --: | --: | --: |");
 
   for (const l of langs) {
     console.log(
-      mdRow(
+      mdRow([
         l.language,
         fmt(l.files),
         fmt(l.blank),
         fmt(l.comment),
         fmt(l.code),
-      ),
+      ]),
     );
   }
 
@@ -320,7 +309,7 @@ function printMdTotals(
     bold(totals.code),
   ];
 
-  console.log(mdRow(...cells));
+  console.log(mdRow(cells));
   console.log();
 }
 
@@ -358,24 +347,6 @@ function numColWidths(totals: CountStats, totalFuncs: number): number[] {
     Math.max("Funcs".length, fmt(totalFuncs).length),
     ...lineCountWidths(totals),
   ];
-}
-
-/**
- * Format a markdown table row.
- * @param cells - Cell values
- * @returns Pipe-delimited markdown row
- */
-export function mdRow(...cells: string[]): string {
-  return `| ${cells.join(" | ")} |`;
-}
-
-/**
- * Format a number with comma separators.
- * @param n - Number to format
- * @returns Formatted string
- */
-export function fmt(n: number): string {
-  return n.toLocaleString("en-US");
 }
 
 /**

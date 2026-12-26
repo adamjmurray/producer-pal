@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -173,7 +171,9 @@ describe("resolveDestinationTargets", () => {
 
     expect(resolveDestinationTargets(clip, [mainLane(6)])).toStrictEqual({
       destinations: [null],
-      refusals: ["track t6 (id dest_track_6) is frozen; unfreeze it first"],
+      refusals: [
+        "track t6 (id dest_track_6) is frozen; ask the user to unfreeze it",
+      ],
     });
   });
 

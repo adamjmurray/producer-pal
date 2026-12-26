@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A Producer Pal wrapper created by its browser name, with no plug-in in it,
@@ -8,10 +6,8 @@
 // still created. Any other Max device takes its params as usual.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
 import { installCapturingTask } from "#src/live-api-adapter/protocols/tests/v8-protocol-test-helpers.ts";
 import { WRAPPER_SILENT } from "#src/tools/device/update/helpers/call/hosted-params.ts";
-import { REMOTE_SCRIPT_ROUTES } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { children } from "#src/test/mocks/mock-live-api.ts";
 import {
   type RegisteredMockObject,
@@ -29,9 +25,10 @@ import {
 import { waitForWrapper } from "../../helpers/call/wait-for-wrapper.ts";
 import { createDevice } from "../../create-device.ts";
 import {
+  answerRemoteScript,
+  landOnTempTrack,
   registerTargetTrack,
   registerTempTrack,
-  TEMP_TRACK,
 } from "./temp-track-test-helpers.ts";
 
 vi.mock(
@@ -73,29 +70,16 @@ const tempTracksDeleted = (): number =>
  * has a slot dial ("Slot 001") the way a wrapper does.
  */
 function answerNode(item: Record<string, unknown> = WRAPPER_ITEM): void {
-  vi.mocked(requestNode).mockImplementation((route) => {
-    if (route === REMOTE_SCRIPT_ROUTES.resolve) {
-      return Promise.resolve({
-        success: true,
-        result: { available: true, item },
-      });
-    }
-
-    const devices = tempTrack.properties.devices as unknown[];
-
-    registerMockObject("loaded-1", {
-      path: TEMP_TRACK.device(devices.length / 2),
+  answerRemoteScript(item, () =>
+    landOnTempTrack(tempTrack, "loaded-1", {
       type: "MaxDevice",
       properties: {
         class_name: "MxDeviceAudioEffect",
         type: 2,
         parameters: children("slot-dial"),
       },
-    });
-    tempTrack.properties.devices = [...devices, "id", "loaded-1"];
-
-    return Promise.resolve({ success: true, result: { available: true } });
-  });
+    }),
+  );
 }
 
 /**

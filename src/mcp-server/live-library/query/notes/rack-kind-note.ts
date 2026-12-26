@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -14,7 +12,8 @@
 
 import { type DatabaseSync } from "node:sqlite";
 import { type LibrarySearchArgs } from "../../library-types.ts";
-import { buildCandidateWhere, CANDIDATE_FROM } from "../candidate-query.ts";
+import { buildCandidateWhere } from "../candidate-query.ts";
+import { countCandidates } from "../count-candidates.ts";
 
 /**
  * Say how many racks match when a preset search found nothing.
@@ -35,23 +34,16 @@ export function rackKindNote(
     return undefined;
   }
 
-  const { where, params } = buildCandidateWhere(
-    { ...args, kind: "device-group" },
-    parentId,
+  const count = countCandidates(
+    db,
+    buildCandidateWhere({ ...args, kind: "device-group" }, parentId),
   );
-  const row = db
-    .prepare(
-      `SELECT COUNT(DISTINCT f.file_id) AS n
-       FROM ${CANDIDATE_FROM}
-       WHERE ${where.join(" AND ")}`,
-    )
-    .get(...params) as { n: number };
 
-  if (row.n === 0) {
+  if (count === 0) {
     return undefined;
   }
 
-  const racks = row.n === 1 ? "rack (.adg) is" : "racks (.adg) are";
+  const racks = count === 1 ? "rack (.adg) is" : "racks (.adg) are";
 
-  return `${row.n} matching ${racks} kind device-group`;
+  return `${count} matching ${racks} kind device-group`;
 }

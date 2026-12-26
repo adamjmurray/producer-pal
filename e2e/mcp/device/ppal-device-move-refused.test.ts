@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -20,6 +18,10 @@
  * lands, since a default track preset may already have put devices there. The
  * last suite pairs a batch's destinations with its devices, which needs the
  * same live read.
+ *
+ * The final suite moves a device to a later slot in its own track. Live counts
+ * the index with the device still in place, so only real Live says whether the
+ * device ends up where `toPath` names.
  *
  * Run with: npm run e2e:mcp -- ppal-device-move-refused
  */
@@ -501,5 +503,98 @@ describe('"d+" as the device to update', () => {
     expect(getToolErrorMessage(result)).toContain(
       '"d+" appends a device, so it only works as a destination: path in ppal-create-device, toPath in ppal-duplicate and ppal-update-device',
     );
+  });
+});
+
+interface Device {
+  id: string;
+  path: string;
+}
+
+/**
+ * Read a track's devices in order.
+ * @param track - Track index
+ * @returns Each device's id and path
+ */
+async function devicesOn(track: number): Promise<Device[]> {
+  const read = parseToolResult<{ devices?: Device[] }>(
+    await ctx.client!.callTool({
+      name: "ppal-read-track",
+      arguments: { path: `t${track}`, include: ["devices"] },
+    }),
+  );
+
+  return read.devices ?? [];
+}
+
+/**
+ * Move a device and read the track back.
+ * @param track - Track index
+ * @param id - The device to move
+ * @param slot - The index it should end up at
+ * @returns The move's entry and the track's device ids afterward
+ */
+async function moveTo(
+  track: number,
+  id: string,
+  slot: number,
+): Promise<{ entry: Device; ids: string[] }> {
+  const entry = parseToolResult<Device>(
+    await ctx.client!.callTool({
+      name: "ppal-update-device",
+      arguments: { id, toPath: `t${track}/d${slot}` },
+    }),
+  );
+
+  await sleep(100);
+
+  return { entry, ids: (await devicesOn(track)).map((device) => device.id) };
+}
+
+describe("ppal-update-device: a later slot in the same track", () => {
+  it("lands the device at the slot toPath names", async () => {
+    const track = await createMidiTrack(ctx.client!);
+
+    // A default track preset may already hold devices, so work from where
+    // these three actually landed.
+    const made = parseToolResult<Device[]>(
+      await ctx.client!.callTool({
+        name: "ppal-create-device",
+        arguments: {
+          deviceName: "Pitch,Velocity,Scale",
+          path: `t${track}/d+,t${track}/d+,t${track}/d+`,
+        },
+      }),
+    );
+
+    await sleep(150);
+
+    const [pitch, velocity, scale] = made.map((device) => device.id);
+    const before = (await devicesOn(track)).map((device) => device.id);
+    const first = before.indexOf(pitch!);
+
+    expect(before.slice(first, first + 3)).toStrictEqual([
+      pitch,
+      velocity,
+      scale,
+    ]);
+
+    const oneLater = await moveTo(track, pitch!, first + 1);
+
+    expect(oneLater.entry.path).toBe(`t${track}/d${first + 1}`);
+    expect(oneLater.ids.slice(first, first + 3)).toStrictEqual([
+      velocity,
+      pitch,
+      scale,
+    ]);
+
+    const twoLater = await moveTo(track, velocity!, first + 2);
+
+    expect(twoLater.entry.path).toBe(`t${track}/d${first + 2}`);
+    expect(twoLater.ids.slice(first, first + 3)).toStrictEqual([
+      pitch,
+      scale,
+      velocity,
+    ]);
   });
 });

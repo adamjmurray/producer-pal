@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Plug-ins and Max for Live devices. The Live API can't insert either, so the
@@ -11,6 +9,7 @@ import {
   type NodeResponse,
   requestNode,
 } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
+import { DEFAULT_MCP_TIMEOUT_MS } from "#src/shared/config.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { waitUntil } from "#src/shared/max/v8-wait-until.ts";
@@ -19,6 +18,7 @@ import {
   type BrowserItem,
   type BrowserItemLoad,
   type BrowserItemResolution,
+  PRODUCER_PAL_REMOVED,
   REMOTE_SCRIPT_EXPIRY_MARGIN_MS,
   REMOTE_SCRIPT_ROUTES,
 } from "#src/tools/device/create/helpers/remote-script-contract.ts";
@@ -28,6 +28,7 @@ import {
 } from "#src/tools/shared/remote-script/outdated-remote-script.ts";
 import { manageOffered } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 import { errorWithChainsLeft } from "#src/tools/shared/device/helpers/path/chains-left.ts";
+import { isListenerItem } from "#src/tools/device/placement/keep-last-listener.ts";
 import { moveDeviceIntoContainer } from "#src/tools/device/update/helpers/move-device.ts";
 import {
   remoteScriptExpiry,
@@ -40,6 +41,7 @@ import {
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { formatObjectPath } from "#src/tools/shared/validation/object-path.ts";
 import { markSetChanged } from "#src/tools/shared/write-pipeline/set-changed.ts";
+import { markMayHaveLanded } from "#src/tools/shared/remote-script/remote-script-route.ts";
 import {
   REQUEST_OUT_OF_TIME,
   unreachedDetail,
@@ -60,15 +62,23 @@ import {
 } from "#src/tools/shared/device/helpers/path/device-fit.ts";
 import { checkCreationPath } from "./check-creation-path.ts";
 
+/** How the user gives a call longer. */
+const RAISE_TIMEOUT =
+  "ask the user to raise mcpTimeoutSeconds (builtInTimeoutSeconds for Producer Pal's own chat or REST) in ~/.producer-pal/settings.json, max 120";
+
 /**
- * Why a browser search stopped: it used up its share of the request's time. A
- * re-run is quicker, since Live keeps what it scanned, so only a repeat points
- * at the Timeout setting.
+ * Why a browser search stopped. A re-run is quicker, since Live keeps what it
+ * scanned, so only a repeat points at the tool timeout, and only when the search
+ * had less than an MCP client's usual limit. With more, the timeout is already
+ * raised: Producer Pal's own chat and REST start at the maximum.
  * @param nothingDone - What is still undone, e.g. "nothing was created"
+ * @param waitMs - How long the search was given
  * @returns The reason, worded for the model
  */
-export function lookupOutOfTime(nothingDone: string): string {
-  return `${REQUEST_OUT_OF_TIME} searching Live's browser; ${nothingDone}, re-run it. If it keeps happening, ask the user to raise the Timeout setting`;
+export function lookupOutOfTime(nothingDone: string, waitMs: number): string {
+  return waitMs < DEFAULT_MCP_TIMEOUT_MS
+    ? `${REQUEST_OUT_OF_TIME} searching Live's browser; ${nothingDone}, re-run it. If it keeps happening, ${RAISE_TIMEOUT}`
+    : `Live's browser took too long to search; ${nothingDone}, re-run it`;
 }
 
 /** A browser lookup found nothing by that name. */
@@ -202,7 +212,7 @@ export async function resolveBrowserDevice(
 
   // Whoever ran out of time, nothing was created yet.
   if (!response.success && Date.now() - started >= waitMs) {
-    throw lookUpFailed(lookupOutOfTime("nothing was created"));
+    throw lookUpFailed(lookupOutOfTime("nothing was created", waitMs));
   }
 
   if (!response.success || response.result == null) {
@@ -217,7 +227,7 @@ export async function resolveBrowserDevice(
 
   if ("error" in resolution) {
     if ("outOfTime" in resolution) {
-      throw lookUpFailed(lookupOutOfTime("nothing was created"));
+      throw lookUpFailed(lookupOutOfTime("nothing was created", waitMs));
     }
 
     if (resolution.candidates != null) {
@@ -250,9 +260,20 @@ async function loadAndMove(
   const created = await withTempTrack(
     deviceName,
     async (track) => {
-      const device = await loadOnto(track, item, deviceName, options);
+      const { device, removedProducerPal } = await loadOnto(
+        track,
+        item,
+        deviceName,
+        options,
+      );
 
-      moveIntoPlace(device, target, deviceName, path);
+      moveIntoPlace(
+        device,
+        target,
+        deviceName,
+        path,
+        isListenerItem(item.name),
+      );
 
       const placed: CreatedDevice = {
         device,
@@ -263,6 +284,10 @@ async function loadAndMove(
         },
         written: writtenContainer(target),
       };
+
+      if (removedProducerPal) {
+        appendDetail(placed.entry, PRODUCER_PAL_REMOVED);
+      }
 
       await options.onPlaced?.(placed);
 
@@ -304,14 +329,14 @@ function loadWait(deviceName: string, timing: RequestTiming): number {
 
 /**
  * Why a load didn't start for lack of time. When the whole budget can't cover
- * the arrival poll, a re-run fails the same way, so the Timeout must go up.
+ * the arrival poll, a re-run fails the same way, so the timeout must go up.
  * @param timeoutMs - The request timeout, when known
  * @returns The reason, worded for the model
  */
 function outOfTime(timeoutMs: number | undefined): string {
   return timeoutMs != null &&
     loopBudgetMs(timeoutMs) < ARRIVAL_WAIT_MS + MIN_LOAD_WAIT_MS
-    ? `the Timeout setting (${timeoutMs / 1000}s) is too short to load it; ask the user to raise it`
+    ? `the tool timeout (${timeoutMs / 1000}s) is too short to load it; ${RAISE_TIMEOUT}`
     : unreachedDetail("path");
 }
 
@@ -429,7 +454,7 @@ function restoreSelection(selectedTrackId: string): void {
  * @param item - What to load
  * @param deviceName - The device as the call named it
  * @param timing - The request's time limits
- * @returns The loaded device
+ * @returns The loaded device, and whether Producer Pal was deleted from it
  * @throws Error when making the track used up the time; nothing was loaded
  */
 async function loadOnto(
@@ -437,7 +462,7 @@ async function loadOnto(
   item: BrowserItem,
   deviceName: string,
   timing: RequestTiming,
-): Promise<LiveAPI> {
+): Promise<{ device: LiveAPI; removedProducerPal: boolean }> {
   const before = new Set(track.getChildIds("devices"));
   // The remote script finds the track by this name, not the index: tracks can
   // shift before it runs, and a late load must not land on a user's track.
@@ -477,7 +502,12 @@ async function loadOnto(
     throw new Error(`could not load "${deviceName}": it never arrived`);
   }
 
-  return LiveAPI.from(loadedId() as string);
+  return {
+    device: LiveAPI.from(loadedId() as string),
+    removedProducerPal:
+      response.result?.available === true &&
+      response.result.removedProducerPal === true,
+  };
 }
 
 /**
@@ -487,7 +517,13 @@ async function loadOnto(
  * @returns The reason
  */
 function stranded(why: string, timedOut: boolean): string {
-  return timedOut ? `${why}; ${LOAD_STRANDED}` : why;
+  if (!timedOut) {
+    return why;
+  }
+
+  markMayHaveLanded();
+
+  return `${why}; ${LOAD_STRANDED}`;
 }
 
 /**
@@ -530,19 +566,22 @@ function loadFailure(
  * @param target - Where it goes
  * @param deviceName - The device as the call named it
  * @param path - The path as the call wrote it
+ * @param listener - Whether the item is the PPal Listener, which can't be
+ *   asked yet
  */
 function moveIntoPlace(
   device: LiveAPI,
   target: CreationTarget,
   deviceName: string,
   path: string,
+  listener: boolean,
 ): void {
   const { position } = insertionPosition(target);
   // No source chain: the device comes off a temp track, so there is no chain
   // mixer to carry or leave behind.
   const move = moveDeviceIntoContainer(
     device,
-    { container: target.container, position },
+    { container: target.container, position, listener },
     null,
     path,
   );

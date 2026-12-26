@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -30,6 +28,22 @@ export async function writeJsonResult(result: JsonEvalResult): Promise<string> {
   await writeFile(filePath, JSON.stringify(stored, null, 2) + "\n");
 
   return filePath;
+}
+
+/**
+ * Where a trial's saved conversation goes: a `conversations/` folder beside
+ * the results, since every `.json` in the run folder is read as a result.
+ *
+ * @param result - The trial's JSON result
+ * @returns Absolute path to the conversation file
+ */
+export function conversationFilePath(result: JsonEvalResult): string {
+  return join(
+    RESULTS_DIR,
+    result.runId,
+    "conversations",
+    buildResultFilename(result),
+  );
 }
 
 /**

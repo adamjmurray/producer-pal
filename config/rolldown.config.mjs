@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { readFileSync } from "node:fs";
@@ -49,6 +47,9 @@ const envVarReplacements = {
   ),
   "process.env.ENABLE_OBJECT_PROBE": JSON.stringify(
     process.env.ENABLE_OBJECT_PROBE,
+  ),
+  "process.env.ENABLE_STALE_LIVE_API_CHECK": JSON.stringify(
+    process.env.ENABLE_STALE_LIVE_API_CHECK,
   ),
 };
 

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -12,6 +10,7 @@ import {
   type RegisteredMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 import { type ArrangementLane } from "#src/tools/shared/validation/helpers/object-path-position.ts";
+import { LaneView } from "../arrangement-lane-view.ts";
 
 export const MAIN: ArrangementLane = { kind: "track", trackIndex: 0 };
 export const TAKE: ArrangementLane = {
@@ -103,6 +102,37 @@ function setClips(spans: Span[], pathAt: (index: number) => string): void {
       }),
     );
   }
+}
+
+/**
+ * Put clips "a" and "b" on the main lane, let a view read them, then drop "b"
+ * from the track's clip list.
+ * @returns The view that read both
+ */
+export function viewWithClipBGone(): LaneView {
+  const track = setMainLane([
+    { id: "a", start: 0, end: 8 },
+    { id: "b", start: 8, end: 16 },
+  ]);
+  const view = new LaneView();
+
+  view.clips(MAIN);
+  track.properties.arrangement_clips = children("a");
+
+  return view;
+}
+
+/**
+ * @param view - A view over the main lane
+ * @returns The ids it lists, and which of "a" and "b" it read for that
+ */
+export function listedAndRead(view: LaneView): {
+  listed: string[];
+  read: string[];
+} {
+  const listed = view.clips(MAIN).map(({ id }) => id);
+
+  return { listed, read: readOf(["a", "b"]) };
 }
 
 /**

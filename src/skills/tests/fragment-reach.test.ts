@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -13,10 +11,18 @@ import { builtinFragments } from "#src/skills/builtin-fragments.ts";
 // it was not in. Nothing caught it: the gate tests assert which tools WOULD
 // pull a fragment, never that a driver asks for one.
 describe("every fragment reaches a document", () => {
-  // With the remote script answering, since that only ever adds a fragment.
+  // With the remote script answering, since that only ever adds a fragment, and
+  // sample audio both ways, since that also swaps the getting-help text.
   const documents = NOTATIONS.flatMap((notation) =>
-    [false, true].map((smallModelMode) =>
-      buildSkills({ notation, smallModelMode, remoteScript: true }),
+    [false, true].flatMap((smallModelMode) =>
+      [false, true].map((sampleAudio) =>
+        buildSkills({
+          notation,
+          smallModelMode,
+          remoteScript: true,
+          sampleAudio,
+        }),
+      ),
     ),
   );
 

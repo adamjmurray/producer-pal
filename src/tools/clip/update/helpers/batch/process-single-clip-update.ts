@@ -1,8 +1,7 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { RENDERED_CHANGES } from "../entries/rendered-changes.ts";
 import { type ClipContext } from "#src/notation/transform/helpers/transform-context.ts";
 import { withClipWarningLabel } from "#src/notation/transform/transform-warning-label.ts";
 import { type Notation } from "#src/shared/notation.ts";
@@ -21,8 +20,8 @@ import {
   handleDuplicateLoop,
   handleDuplicateLoopWithEdits,
   handleNoteUpdates,
-  handleQuantization,
 } from "../notes/note-updates.ts";
+import { handleQuantization } from "../notes/handle-quantization.ts";
 import {
   type ClipReasons,
   ignoreClipParams,
@@ -223,6 +222,22 @@ function updateOneClip(params: ProcessSingleClipUpdateParams): void {
     );
   }
 
+  // Context for transform variables (clip.*, bar.*). Built only when the call
+  // edits notes, because building it reads the scale and nothing else uses
+  // it — a batch of renames would otherwise read the scale per clip.
+  // prettier-ignore
+  const buildContext = (): ClipContext | undefined =>
+    hasNoteEdits(notationString, transformString, preTransformString)
+      ? buildClipContext(clip, clipIndex, clipCount, timeSigNumerator, timeSigDenominator, callScale)
+      : undefined;
+
+  // Before the region write: an unwarped clip's region is sized at the rate its
+  // pitch gives it, so a pitchShift transform that lands after leaves `length`
+  // at the old rate. Its clip.* variables are the region as the call found it.
+  const audioContext = isAudioClip
+    ? handleAudioClipUpdate(clip, buildContext(), params)
+    : undefined;
+
   // The meter is already written, so the rest of the properties leave it be.
   writeClipProperties(
     { ...params, timeSignature: undefined },
@@ -234,17 +249,8 @@ function updateOneClip(params: ProcessSingleClipUpdateParams): void {
     },
   );
 
-  // Context for transform variables (clip.*, bar.*). Built only when the call
-  // edits notes, because building it reads the scale and nothing else uses
-  // it — a batch of renames would otherwise read the scale per clip.
-  // prettier-ignore
-  const clipContext = hasNoteEdits(notationString, transformString, preTransformString)
-    ? buildClipContext(clip, clipIndex, clipCount, timeSigNumerator, timeSigDenominator, callScale)
-    : undefined;
-
-  if (isAudioClip) {
-    handleAudioClipUpdate(clip, clipContext, params);
-  }
+  // A MIDI clip's transforms see the region the call leaves it with.
+  const clipContext = isAudioClip ? audioContext : buildContext();
 
   const noteResult = resolveNoteResult(params, {
     isAudioClip,
@@ -253,12 +259,6 @@ function updateOneClip(params: ProcessSingleClipUpdateParams): void {
     timeSigDenominator,
     notation: context.notation,
   });
-
-  // Journal the landing first: the report reads the clip when the region moved,
-  // and a throw there keeps the entry for the notes that did land.
-  if (noteResult != null) {
-    noteLanded(reasons, "notes", { id: clip.id });
-  }
 
   reportNotesOutsideRegion(params, isAudioClip, noteResult);
 
@@ -313,10 +313,15 @@ function writeAudioParams(params: ProcessSingleClipUpdateParams): void {
     params;
 
   setAudioParameters(clip, { gainDb, pitchShift, warpMode, warping, looping });
-  forceWarpForLooping(clip, reasons, looping, warping);
+  const forcedWarp = forceWarpForLooping(clip, reasons, looping, warping);
+  // `looping: true` vetoes `warping: false`, and turns warp on when it's off.
+  const warpWritten = forcedWarp || (warping != null && looping !== true);
 
-  if ([gainDb, pitchShift, warpMode, warping, looping].some((v) => v != null)) {
-    noteLanded(reasons, "audio params", { id: clip.id });
+  if (
+    warpWritten ||
+    [gainDb, pitchShift, warpMode].some((value) => value != null)
+  ) {
+    noteLanded(reasons, RENDERED_CHANGES.audioParams, { id: clip.id });
   }
 
   noteClipReadBack(
@@ -409,13 +414,16 @@ function resolveNoteResult(
  * @param clip - The audio clip to update
  * @param clipContext - Clip-level context for transform variables, undefined when the call sends no transforms
  * @param params - The full update params (audio fields are consumed)
+ * @returns The context it was given, for the rest of the clip's update
  */
 function handleAudioClipUpdate(
   clip: LiveAPI,
   clipContext: ClipContext | undefined,
   params: ProcessSingleClipUpdateParams,
-): void {
-  applyAudioTransforms(clip, params.transformString, clipContext);
+): ClipContext | undefined {
+  if (applyAudioTransforms(clip, params.transformString, clipContext)) {
+    noteLanded(params.reasons, RENDERED_CHANGES.audioParams, { id: clip.id });
+  }
 
   if (params.preTransformString != null) {
     ignoreClipParams(
@@ -437,6 +445,8 @@ function handleAudioClipUpdate(
       ignoredText("notes", CLIP_IS_AUDIO),
     );
   }
+
+  return clipContext;
 }
 
 /** The audio-only params, as one update-clip call sent them. */

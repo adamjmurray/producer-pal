@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What one target's update has to say, for its own result entry.
@@ -204,7 +202,7 @@ export function reportTargetNotes<T extends EntryWithDetail>(
  * @param refused - The params that did nothing to it
  * @returns True when something else was asked for
  */
-function askedAnythingElse(asked: object, refused: string[]): boolean {
+export function askedAnythingElse(asked: object, refused: string[]): boolean {
   return Object.entries(asked).some(
     ([key, value]: [string, unknown]) =>
       key !== "force" && isParamSent(value) && !refused.includes(key),

@@ -1,8 +1,7 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { SILENT_CHANGES } from "./call/unheard-device-write.ts";
 import { paramEntryKey } from "#src/tools/device/update/device-params-schema.ts";
 import {
   type ParamResult,
@@ -25,6 +24,7 @@ import { createdCount } from "#src/tools/shared/helpers/created-range.ts";
 import { pathTargetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
 import {
   type TargetNotes,
+  askedAnythingElse,
   newTargetNotes,
   noteLanded,
   noteSetAltered,
@@ -38,7 +38,7 @@ import {
   refuseIfNoParamLanded,
   updateNonDeviceProperties,
 } from "./update-device-properties.ts";
-import { moveDrumChainToPath } from "./move-drum-chain.ts";
+import { type PadLanding, moveDrumChainToPath } from "./move-drum-chain.ts";
 
 // Settings that belong to one layer. Writing one absolute value to every layer
 // of a stacked pad flattens the balance between them, and `name` has no pad-wide
@@ -72,10 +72,10 @@ interface SkippedSample {
 export interface DrumPadUpdateResult extends NonDeviceWrites {
   /** The DrumPad's id, absent on a virtual pad that has no DrumPad object */
   id?: string;
-  /** The pad's path, as every other write result names its target. Absent on
-   * a virtual pad, which has nothing to name. */
+  /** The pad's path, filled in by the caller once every target has run */
   path?: string;
-  /** The chains written to, absent when only the pad itself was touched */
+  /** The chains written to, absent when only the pad itself was touched. The
+   * caller takes off the ones that aren't on the pad once the call is done. */
   chainIds?: string[];
 }
 
@@ -87,7 +87,8 @@ export interface DrumPadUpdateResult extends NonDeviceWrites {
  * @param padPath - The pad path as written, e.g. "t0/d0/pC1"
  * @param options - Update options
  * @param landed - Told what has changed as it does, for a throw to say so
- * @returns The pad's id and path, and the ids of the chains written to
+ * @param onLanding - Told where the chains landed, when they move
+ * @returns The pad's entry, and whether any setting reached its chains
  * @throws Error for a pad with no chains, which Live ignores every write to
  */
 export function updateDrumPadGroup(
@@ -95,7 +96,8 @@ export function updateDrumPadGroup(
   padPath: string,
   options: UpdateTargetOptions,
   landed?: (phrase: string) => void,
-): DrumPadUpdateResult {
+  onLanding?: (landing: PadLanding) => void,
+): { entry: DrumPadUpdateResult; reachedChains: boolean } {
   const { pad } = group;
   const padLabel = pathTargetLabel(pad, padPath);
   const notes = newTargetNotes(landed);
@@ -134,10 +136,12 @@ export function updateDrumPadGroup(
     pad != null && (applicable.mute != null || applicable.solo != null);
 
   if (muteSoloOnPad) {
-    updateNonDeviceProperties(pad, "DrumPad", {
-      mute: applicable.mute,
-      solo: applicable.solo,
-    });
+    updateNonDeviceProperties(
+      pad,
+      "DrumPad",
+      { mute: applicable.mute, solo: applicable.solo },
+      newTargetNotes(landed),
+    );
   }
 
   const chainOptions = muteSoloOnPad
@@ -146,7 +150,13 @@ export function updateDrumPadGroup(
 
   // Only a single-layer pad reaches the chain mixer — the per-layer settings
   // are dropped above once a pad is stacked — so this is one chain's read-back.
-  const mixer = applyToChains(chains, chainOptions, notes, chainsMade);
+  const mixer = applyToChains(
+    chains,
+    chainOptions,
+    notes,
+    chainsMade,
+    onLanding,
+  );
 
   const result: DrumPadUpdateResult = { ...mixer };
 
@@ -154,10 +164,8 @@ export function updateDrumPadGroup(
     result.params = inRequestOrder(ambiguous.skipped, mixer.params ?? []);
   }
 
-  if (pad != null) {
-    // The caller fills the path in once every target in the call has run.
-    Object.assign(result, { id: pad.id, path: undefined });
-  }
+  // The caller fills the path in once every target in the call has run.
+  Object.assign(result, pad != null && { id: pad.id }, { path: undefined });
 
   if (CHAIN_WRITE_PROPS.some((key) => chainOptions[key] != null)) {
     result.chainIds = chains.map((chain) => chain.id);
@@ -165,7 +173,12 @@ export function updateDrumPadGroup(
 
   refuseIfNoParamLanded(notes, result.params);
 
-  return reportTargetNotes(result, notes, options);
+  return {
+    entry: reportTargetNotes(result, notes, options),
+    // A mute or solo on the DrumPad is out of chainOptions: it never reaches a
+    // chain that has left the pad.
+    reachedChains: askedAnythingElse(chainOptions, notes.refused),
+  };
 }
 
 /**
@@ -239,6 +252,7 @@ function createChainForSample(
  * @param options - Update options, already filtered for this pad
  * @param notes - What the pad's entry has to say, added to
  * @param chainsMade - How many chains the call made on the pad for its sample
+ * @param onLanding - Told where the chains landed, when they move
  * @returns The first chain's mixer read-back; the rest only take pad-wide props
  */
 function applyToChains(
@@ -246,19 +260,20 @@ function applyToChains(
   options: UpdateTargetOptions,
   notes: TargetNotes,
   chainsMade: number,
+  onLanding?: (landing: PadLanding) => void,
 ): NonDeviceWrites {
   const first = chains[0] as LiveAPI;
 
   // Moves the chains the pad held when the call began, not whatever shares the
   // note now: an earlier move in the same call may have landed on this pad.
   if (options.toPath != null) {
-    moveDrumChainToPath(chains, options.toPath, notes);
+    moveDrumChainToPath(chains, options.toPath, notes, onLanding);
   }
 
   // Only reachable on a single-chain pad; a stacked pad drops `name` above.
   if (options.name != null) {
     first.set("name", stripReturnChainLetter(first, options.name));
-    noteLanded(notes, "name");
+    noteLanded(notes, SILENT_CHANGES.name);
   }
 
   let mixer: NonDeviceWrites = {};

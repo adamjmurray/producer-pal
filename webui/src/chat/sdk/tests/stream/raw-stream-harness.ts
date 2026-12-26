@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -132,6 +130,7 @@ export interface ChatOptions {
   providerOptions?: ChatClientProviderOptions;
   chatHistory?: ChatMessage[];
   maxSteps?: number;
+  lookupContextLength?: () => Promise<number | undefined>;
 }
 
 type ChatClientProviderOptions = NonNullable<
@@ -154,6 +153,7 @@ export async function startChat(options: ChatOptions): Promise<ChatSdkClient> {
     providerOptions: options.providerOptions,
     chatHistory: options.chatHistory,
     maxSteps: options.maxSteps,
+    lookupContextLength: options.lookupContextLength,
   });
 
   await client.initialize();
@@ -181,8 +181,8 @@ export async function say(
 }
 
 /**
- * The assistant turns of a history, without their timing (which depends on the
- * clock).
+ * The assistant turns of a history, without their timing and creation time
+ * (which depend on the clock).
  * @param history - Chat history
  * @returns Assistant messages in order
  */
@@ -193,6 +193,7 @@ export function assistantTurns(history: ChatMessage[]): ChatMessage[] {
       const turn = { ...m };
 
       delete turn.timing;
+      delete turn.createdAt;
 
       return turn;
     });
@@ -246,6 +247,27 @@ export function expectCutOffWithNotice(history: ChatMessage[]): void {
     content: OUTPUT_LIMIT_NOTICE,
     isError: true,
   });
+}
+
+/**
+ * Check that a filtered reply left only the message sent and the
+ * content-filter notice.
+ * @param history - Chat history after the filtered reply
+ * @param message - The user message sent
+ */
+export function expectFilteredWithNotice(
+  history: ChatMessage[],
+  message: string,
+): void {
+  expect(history).toStrictEqual([
+    { role: "user", content: message, createdAt: expect.any(Number) },
+    {
+      role: "assistant",
+      content: FILTER_NOTICE,
+      isError: true,
+      createdAt: expect.any(Number),
+    },
+  ]);
 }
 
 /**
@@ -361,7 +383,7 @@ export async function expectHttpFailure(
 
   await expect(say(client, "Tracks?")).rejects.toThrow(message);
   expect(client.chatHistory).toStrictEqual([
-    { role: "user", content: "Tracks?" },
+    { role: "user", content: "Tracks?", createdAt: expect.any(Number) },
   ]);
 }
 
@@ -388,7 +410,7 @@ export function restoreSdkWarnings(): void {
 }
 
 /** The notice the chat adds when a content filter ends a reply. */
-export const FILTER_NOTICE =
+const FILTER_NOTICE =
   "The provider stopped this reply because of its content filter. Use Retry, or edit your message and rephrase it.";
 
 /** The notice the chat adds when the output limit cuts a reply off. */

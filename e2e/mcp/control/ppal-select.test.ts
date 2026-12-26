@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -348,6 +346,37 @@ describe("ppal-select", () => {
     const byPath = await select({ path: "t0/d0" });
 
     expect(byPath.selectedDevice!.path).toBe("t0/d0");
+  });
+
+  // Live's own device selection leaves another track on screen.
+  it.each([
+    ["t1/d0", "t1", "t1/d0"],
+    ["t1/d0/c0/d1", "t1", "t1/d0/c0/d1"],
+    ["t1/d0/c0", "t1", "t1/d0"],
+    ["t0/d0/pC1", "t0", "t0/d0"],
+    ["rt0/d0", "rt0", "rt0/d0"],
+    ["mt/d0", "mt", "mt/d0"],
+  ])("shows the track %s is on", async (path, trackPath, devicePath) => {
+    await select({ path: `t${EMPTY_MIDI_TRACK}` });
+    await select({ path });
+
+    const state = await select({});
+
+    expect(state.selectedTrack!.path).toBe(trackPath);
+    expect(state.selectedDevice!.path).toBe(devicePath);
+  });
+
+  // Live ignored the second track selection when the clip's own track was
+  // never selected.
+  it("goes back to a track after an arrangement clip elsewhere", async () => {
+    const clipId = await createClip(`t${EMPTY_MIDI_TRACK}[5|1]`);
+
+    await select({ path: "t1/d0" });
+    await select({ id: `id ${clipId}` });
+    expect((await select({})).selectedTrack!.path).toBe(`t${EMPTY_MIDI_TRACK}`);
+
+    await select({ path: "t1/d0" });
+    expect((await select({})).selectedTrack!.path).toBe("t1");
   });
 
   it("selects a scene by id", async () => {

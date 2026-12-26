@@ -1,9 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { durationToAbletonBeats } from "#src/notation/barbeat/time/barbeat-time.ts";
+import { errorMessage } from "#src/shared/error-message.ts";
 
 // No meter has a bar this long, so a length empty at this size is empty in
 // every meter. Bar sizes aren't capped (`150/1` parses).
@@ -40,4 +39,33 @@ export function refuseEmptyInEveryMeter(length: string): void {
     length,
     durationToAbletonBeats(length, ANY_BEATS_PER_BAR, 4),
   );
+}
+
+/**
+ * Read a length param in a meter, refusing one that can't be read or spans
+ * nothing. The refusal names the param.
+ * @param length - The length as the caller wrote it
+ * @param param - The parameter it came from
+ * @param numerator - The meter's numerator
+ * @param denominator - The meter's denominator
+ * @returns The length in beats
+ * @throws Error when the length can't be read or is zero or less
+ */
+export function lengthParamBeats(
+  length: string,
+  param: string,
+  numerator: number,
+  denominator: number,
+): number {
+  let beats: number;
+
+  try {
+    beats = durationToAbletonBeats(length, numerator, denominator);
+  } catch (error) {
+    throw new Error(`${param}: ${errorMessage(error)}`, { cause: error });
+  }
+
+  refuseEmptyLength(length, beats, param);
+
+  return beats;
 }

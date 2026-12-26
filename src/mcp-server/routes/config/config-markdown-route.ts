@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Generic REST endpoints for a machine-global user-content markdown slot under
@@ -10,6 +8,7 @@
 // round-trip through here.
 
 import { type Express, type Request, type Response } from "express";
+import { errorMessage } from "#src/shared/error-message.ts";
 import { rejectForeignOriginWrite } from "../../helpers/http/browser/request-origin.ts";
 
 /** Read/write transport for one config markdown slot. */
@@ -75,7 +74,15 @@ export function registerConfigMarkdownRoute(
       return;
     }
 
-    handlers.write(content);
+    try {
+      handlers.write(content);
+    } catch (error) {
+      // The file couldn't be written or removed: say why.
+      res.status(500).json({ error: errorMessage(error) });
+
+      return;
+    }
+
     // Echo back the stored content so the client can confirm the write. Reads
     // are content-faithful, so this equals what was PUT (keeps the editor's
     // saved draft and the server echo in sync); `meta` reflects the post-write

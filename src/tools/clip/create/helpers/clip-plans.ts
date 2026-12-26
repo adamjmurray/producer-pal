@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What each position the call names gets made from. sampleFile, timeSignature,
@@ -42,6 +40,8 @@ export interface ClipPlan {
   clipLength: number;
   /** Duplicate notes dropped when no transform runs, said on each clip's entry */
   droppedDuplicates: number;
+  /** Notes that landed but likely aren't what was meant, said on its entry */
+  notesHint: string | null;
   /**
    * Why this clip can't be made in its meter (a length that spans nothing in
    * it, a transform it can't read), which fails this clip only
@@ -232,7 +232,7 @@ function buildPlan(inputs: ClipPlanInputs, values: ClipValues): ClipPlan {
   );
 
   const failure = emptyLengthFailure(length, timing);
-  const { notes, clipLength, droppedDuplicates } = prepareClipData(
+  const { notes, clipLength, droppedDuplicates, notesHint } = prepareClipData(
     values.sampleFile,
     inputs.notationString,
     timing.endBeats,
@@ -250,6 +250,7 @@ function buildPlan(inputs: ClipPlanInputs, values: ClipValues): ClipPlan {
     notes,
     clipLength,
     droppedDuplicates,
+    notesHint,
     ...(failure == null ? {} : { failure }),
   };
 }

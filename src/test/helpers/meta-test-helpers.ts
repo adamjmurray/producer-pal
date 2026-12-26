@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import fs from "node:fs";
@@ -82,15 +80,33 @@ export function findOversizedFolders(
   return results;
 }
 
+/** .gitignore entries, slashes trimmed off both ends */
+const GITIGNORE_ENTRIES: string[] = fs
+  .readFileSync(path.join(projectRoot, ".gitignore"), "utf8")
+  .split("\n")
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith("#"))
+  .map((line) => line.replace(/^\//, "").replace(/\/$/, ""));
+
 /** Gitignored directory names parsed from .gitignore (simple name-only entries) */
 const GITIGNORED_DIRS: Set<string> = new Set(
-  fs
-    .readFileSync(path.join(projectRoot, ".gitignore"), "utf8")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#"))
-    .map((line) => line.replace(/^\//, "").replace(/\/$/, ""))
-    .filter((line) => !line.includes("*") && !line.includes("!")),
+  GITIGNORE_ENTRIES.filter(
+    (line) => !line.includes("*") && !line.includes("!"),
+  ),
+);
+
+/** Folders whose contents are ignored (`.claude/*`), so session worktrees aren't scanned */
+const IGNORED_CONTENTS: Set<string> = new Set(
+  GITIGNORE_ENTRIES.filter((line) => /^[^*!]+\/\*$/.test(line)).map((line) =>
+    line.slice(0, -2),
+  ),
+);
+
+/** Paths kept back from an ignore (`!.claude/skills`) */
+const KEPT_PATHS: Set<string> = new Set(
+  GITIGNORE_ENTRIES.filter((line) => line.startsWith("!")).map((line) =>
+    line.slice(1).replace(/^\//, ""),
+  ),
 );
 
 /**
@@ -103,7 +119,11 @@ const GITIGNORED_DIRS: Set<string> = new Set(
 function isGitIgnored(dirPath: string, item: string): boolean {
   const relativePath = repoPath(path.join(dirPath, item));
 
-  return GITIGNORED_DIRS.has(item) || GITIGNORED_DIRS.has(relativePath);
+  return (
+    GITIGNORED_DIRS.has(item) ||
+    GITIGNORED_DIRS.has(relativePath) ||
+    (IGNORED_CONTENTS.has(repoPath(dirPath)) && !KEPT_PATHS.has(relativePath))
+  );
 }
 
 /**

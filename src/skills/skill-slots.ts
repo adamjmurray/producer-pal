@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { basicDriver, standardDriver } from "#src/skills/drivers.ts";
@@ -27,6 +25,8 @@ import {
 } from "#src/skills/fragments/getting-help.ts";
 import { history } from "#src/skills/fragments/history.ts";
 import { library } from "#src/skills/fragments/library.ts";
+import { clipListening } from "#src/skills/fragments/clip-listening.ts";
+import { mixListening } from "#src/skills/fragments/devices/mix-listening.ts";
 import { pluginsAndMaxDevices } from "#src/skills/fragments/devices/plugins-and-max-devices.ts";
 import {
   objectPaths,
@@ -114,6 +114,8 @@ export const SKILL_SLOT_NAMES = [
   "plugins-and-max-devices",
   "devices-write",
   "specialized-devices",
+  "clip-listening",
+  "mix-listening",
   ARRANGEMENT,
   "arrangement-write",
   "arrangement-basic",
@@ -294,7 +296,7 @@ export const SKILL_SLOTS: Record<SkillSlotName, SkillSlotDef> = {
   "plugins-and-max-devices": {
     title: "Devices: loading plug-ins, Max devices & presets",
     description:
-      "Loading VST/AU plug-ins, Max for Live devices and presets with create-device and update-device, found through library search. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode. Needs the devices guide it sits under.",
+      "Loading VST/AU plug-ins, Max for Live devices and presets with create-device and update-device, found through library search, and adding the MPE adapter for per-note expression. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode. Needs the devices guide it sits under.",
     builtIn: pluginsAndMaxDevices,
   },
 
@@ -310,6 +312,20 @@ export const SKILL_SLOTS: Record<SkillSlotName, SkillSlotDef> = {
     description:
       "The extra controls specific native devices expose (Drift, Wavetable, Simpler, Compressor, EQ Eight, Hybrid Reverb…). Only needed when working with those devices, and needs the devices guide it sits under.",
     builtIn: specializedDevices,
+  },
+
+  "clip-listening": {
+    title: "Hearing a clip (sample-audio)",
+    description:
+      "When to listen to a clip's audio file (sample audio) and when to measure it with the PPal Listener or code. Sent only while Send sample audio to MCP clients is on, and never in small-model mode.",
+    builtIn: clipListening,
+  },
+
+  "mix-listening": {
+    title: "Mixing with the PPal Listener",
+    description:
+      "Measuring tracks with the PPal Listener for mixing advice: asking before adding listeners, playing the bars or having the user play them, comparing ranges or a reference, reading the numbers, and removing the listeners afterwards. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode.",
+    builtIn: mixListening,
   },
 
   arrangement: {
@@ -336,7 +352,7 @@ export const SKILL_SLOTS: Record<SkillSlotName, SkillSlotDef> = {
   "automation-write": {
     title: "Clip automation: writing",
     description:
-      "Writing a clip's automation envelopes, the envelope notation, and converting an audio clip to a new track. Only update-clip can act on it, so a read-only caller never gets it. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode. Needs the clip automation guide it sits under.",
+      "Writing a clip's automation envelopes, the envelope notation, per-note expression through the MPE adapter, and converting an audio clip to a new track. Only update-clip can act on it, so a read-only caller never gets it. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode. Needs the clip automation guide it sits under.",
     builtIn: automationWrite,
   },
 

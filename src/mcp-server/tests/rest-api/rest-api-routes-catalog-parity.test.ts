@@ -1,9 +1,6 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { type ListToolsResult } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   DISABLED_TOOLS_HEADER,
@@ -13,7 +10,7 @@ import {
 import { NOTATION_HEADER, type Notation } from "#src/shared/notation.ts";
 import { ALL_TOOL_IDS } from "#src/shared/tool-groups.ts";
 import { createMcpServer } from "#src/mcp-server/create-mcp-server.ts";
-import { connectClient } from "#src/mcp-server/tests/server/mcp-client-test-helpers.ts";
+import { listWireTools } from "#src/mcp-server/tests/server/mcp-client-test-helpers.ts";
 import { setupExpressAppServer } from "../express-app-test-helpers.ts";
 
 // GET /api/tools must list each tool exactly as the device's tools/list does
@@ -90,21 +87,8 @@ async function mcpTools(profile: Profile): Promise<ListedTool[]> {
         ? ALL_TOOL_IDS.filter((name) => !disabled.has(name))
         : undefined,
   });
-  const { client, clientTransport } = await connectClient(server);
-  const received: unknown[] = [];
-  const onmessage = clientTransport.onmessage;
 
-  // Keep the raw message: the client's own parse reorders a schema's keys.
-  clientTransport.onmessage = (message, extra) => {
-    received.push(structuredClone(message));
-    onmessage?.(message, extra);
-  };
-
-  await client.listTools();
-  await client.close();
-
-  return (received.at(-1) as { result: ListToolsResult }).result
-    .tools as ListedTool[];
+  return (await listWireTools(server)) as ListedTool[];
 }
 
 /**

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The wrappers are written before the device loads, so a failure after that has
@@ -24,7 +22,7 @@ const WRAPPERS: PluginHostPart[] = [
   { name: "PPal Plug-in Instrument", status: "current", path: "/i" },
 ];
 const NOTE =
-  "Plug-in wrapper devices: PPal Plug-in Effect updated; PPal Plug-in Instrument already installed.";
+  "Companion devices: PPal Plug-in Effect updated; PPal Plug-in Instrument already installed.";
 
 describe("add-producer-pal's wrappers when it fails after writing them", () => {
   it.each([
@@ -59,7 +57,7 @@ describe("add-producer-pal's wrappers when it fails after writing them", () => {
     const deps = happyDeps({ request: requestAnswers(UNSENT_TIMEOUT) });
     const text = responseText(await addProducerPalCall(deps));
 
-    expect(text).not.toContain("Plug-in wrapper devices");
+    expect(text).not.toContain("Companion devices");
   });
 
   it("leaves them out of a refusal before they were written", async () => {
@@ -70,6 +68,6 @@ describe("add-producer-pal's wrappers when it fails after writing them", () => {
     const text = responseText(await addProducerPalCall(deps));
 
     expect(deps.installPluginHost).not.toHaveBeenCalled();
-    expect(text).not.toContain("Plug-in wrapper devices");
+    expect(text).not.toContain("Companion devices");
   });
 });

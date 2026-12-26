@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -219,7 +217,7 @@ export const demoMessages: UIMessage[] = [
       },
     ],
     // Differs from DemoMode's requestedModel, so the "responded as" badge shows
-    responseModel: "gemini-4-hydrogen",
+    responseModel: "gemini-helium",
     usage: { inputTokens: 9496, outputTokens: 178 },
   }),
 
@@ -313,7 +311,7 @@ export const demoMessages: UIMessage[] = [
         name: TOOL_READ_TRACK,
         args: { path: "t0", include: ["arrangement-clips"] },
         result: JSON.stringify(
-          "Tool call 'ppal-read-track' timed out after 45000ms. Live may still be applying it — wait, then re-read before acting.",
+          "Tool call 'ppal-read-track' timed out after 120000ms. Live may still be applying it — wait, then re-read before acting.",
         ),
         isError: true,
       },

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { idOrPathRequired } from "#src/tools/shared/validation/id-validation.ts";
@@ -62,6 +60,9 @@ import { type ClipUpdateArgs } from "./clip-update-args.ts";
 export interface SplitRequest {
   points: number[];
   mode: SplitMode;
+  /** Why each track asked so far takes no cut, or null, by track index.
+   * Kept here so a call cutting many clips asks each track once. */
+  frozenReasons: Map<number, string | null>;
 }
 
 /** An update-clip call, read once and refused if it was written wrong. */
@@ -272,6 +273,7 @@ function readSplitRequest(
     : {
         points: readSplitPoints(request.value, request.mode),
         mode: request.mode,
+        frozenReasons: new Map(),
       };
 }
 

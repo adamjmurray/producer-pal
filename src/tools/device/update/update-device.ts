@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { manageOffered } from "#src/tools/shared/remote-script/remote-script-setup.ts";
@@ -57,9 +55,21 @@ import {
   type SettledParams,
   writePitchBendParams,
 } from "./helpers/call/simpler-pitch-bend.ts";
-import { type UpdateTargetOptions } from "./helpers/update-device-properties.ts";
+import { slicesToDrumRack } from "./helpers/call/slices-to-drum-rack.ts";
+import { unheardDeviceWrite } from "./helpers/call/unheard-device-write.ts";
+import {
+  type EarlyCopy,
+  type UpdateTargetOptions,
+  copyParamsEarly,
+} from "./helpers/update-device-properties.ts";
 import { updateDeviceTarget } from "./helpers/update-device-target.ts";
-import { noteLayeredLanding } from "./helpers/move-drum-chain.ts";
+import {
+  type PadSeat,
+  REPLACED_LATER,
+  homeSeat,
+  padAddress,
+  settlePadEntries,
+} from "./helpers/call/settle-pad-entries.ts";
 import { updateDrumPadGroup } from "./helpers/update-drum-pad-group.ts";
 import { wrapDevicesInRack } from "./helpers/wrap/wrap-devices-in-rack.ts";
 
@@ -146,6 +156,7 @@ const DEVICE_WRITE: WriteSpec<
     idAt: deviceIdAt,
     whereIs: (id, spelled) => whereObjectIs(id, writtenContainer(spelled)),
   },
+  unheardWhenFrozen: unheardDeviceWrite,
 };
 
 // --- Helpers below main export ---
@@ -391,25 +402,44 @@ function updateResolved(
   step: Step<DeviceChecked>,
   presetOutcome?: PresetOutcome,
 ): MaybePromise<DeviceEntry> {
-  if (resolved.kind === "drum-pad") {
-    const id = resolved.group.pad?.id;
+  const { padSeats } = step.checked;
 
-    // A virtual pad has no id, so its entry has none to keep if this throws.
-    return {
-      ...updateDrumPadGroup(
-        resolved.group,
-        resolved.padPath,
-        options,
-        (phrase) => step.landed(phrase, id == null ? {} : { id }),
-      ),
-    };
+  const onLanding = (landing: PadSeat): void => {
+    padSeats.set(step.index, landing);
+  };
+
+  if (resolved.kind === "drum-pad") {
+    const home = homeSeat(resolved.group, resolved.padPath);
+
+    padSeats.set(step.index, home);
+
+    // A move leaves the pad where it is, so the entry names the pad the chains
+    // landed on.
+    const address = (): DeviceEntry =>
+      padAddress(padSeats.get(step.index) as PadSeat);
+    const { entry, reachedChains } = updateDrumPadGroup(
+      resolved.group,
+      resolved.padPath,
+      options,
+      (phrase) => step.landed(phrase, address()),
+      onLanding,
+    );
+
+    home.reachedChains = reachedChains;
+
+    // Read once the chains have moved.
+    return { ...entry, ...address() };
   }
 
   const { target } = resolved;
   const landed = (phrase: string): void =>
     step.landed(phrase, { id: target.id });
 
-  const finish = (settled?: SettledParams): DeviceEntry => {
+  // The copy runs before a hosted write is sent, so a param the call names
+  // wins over it. A Simpler's pitch bend isn't copied, so it needn't wait.
+  let early: EarlyCopy | undefined;
+
+  const finish = (settled?: SettledParams): MaybePromise<DeviceEntry> => {
     const update = updateDeviceTarget(
       target,
       options,
@@ -417,11 +447,14 @@ function updateResolved(
       presetOutcome,
       landed,
       settled,
+      early,
+      onLanding,
     );
 
     step.checked.written.set(update.entry, update.written);
 
-    return update.entry;
+    // Last: a Simpler's sliceToDrumRack replaces the device just written.
+    return slicesToDrumRack(target, update.entry, options, call);
   };
 
   // A Simpler's pitch bend params go through the remote script, and a hosted
@@ -431,6 +464,10 @@ function updateResolved(
     deadline: step.call.ctx.deadline,
     manage: manageOffered(step.call.ctx),
     landed,
+    // Only a hosted write reads this.
+    beforeSend: () => {
+      early = copyParamsEarly(target, options, landed);
+    },
   };
   const settling =
     writeHostedParams(target, options.params, step.checked.hosted, call) ??
@@ -451,13 +488,6 @@ function settleDeviceUpdate(
 ): void {
   const { checked, entries, outcomes, targets } = done;
   const written: Array<{ id: string }> = [];
-  const movedIds = new Set(
-    checked.padMoves.flatMap((move, index) =>
-      move != null && outcomes[index] === "written"
-        ? move.chains.map((chain) => chain.id)
-        : [],
-    ),
-  );
 
   // A later move can push an earlier target along, so name each one once every
   // target has had its turn. A wrap names its own rack.
@@ -479,17 +509,15 @@ function settleDeviceUpdate(
       );
     }
 
-    const move = checked.padMoves[index];
-    const toPath = checked.lists.destinations[index];
+    // A pad with no id is focused by its first chain.
+    const shown = id ?? checked.padSeats.get(index)?.firstChainId;
 
-    if (outcomes[index] === "written" && move != null && toPath != null) {
-      noteLayeredLanding(entry, move, toPath, movedIds);
-    }
-
-    if (outcomes[index] === "written" && typeof id === "string") {
-      written.push({ id });
+    if (outcomes[index] === "written" && typeof shown === "string") {
+      written.push({ id: shown });
     }
   }
+
+  settlePadEntries(entries, checked.padSeats, outcomes);
 
   // Said once the writes are done: it claims what the call did.
   for (const { param, why } of blankTargetIgnores(
@@ -522,15 +550,14 @@ function renamePath(
   before: string | undefined,
 ): void {
   const { path } = pathField(LiveAPI.from(id), container);
+  // A pad its chains moved to has its path already.
+  const was = entry.path ?? before;
 
   if (path != null) {
     entry.path = path;
-  } else if (before != null) {
-    entry.path = before;
-    appendDetail(
-      entry,
-      "no longer exists: a later target in this call replaced it",
-    );
+  } else if (was != null) {
+    entry.path = was;
+    appendDetail(entry, REPLACED_LATER);
   } else {
     delete entry.path;
   }

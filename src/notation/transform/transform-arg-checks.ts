@@ -1,13 +1,15 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
   findArityError,
   type ArityNode,
 } from "./helpers/functions/function-arity.ts";
-import { checkPositionFunctionAssignment } from "./helpers/functions/position-function-assignment.ts";
+import { functionCalls } from "./helpers/functions/function-calls.ts";
+import {
+  assignedValue,
+  checkPositionFunctionAssignment,
+} from "./helpers/functions/position-function-assignment.ts";
 import { checkSwingAmounts } from "./helpers/functions/swing-amount-check.ts";
 import { checkTimingGrids } from "./helpers/functions/timing-grid-check.ts";
 import { checkWaveformPeriods } from "./helpers/functions/waveform-period-check.ts";
@@ -143,15 +145,17 @@ function checkAssignment(
 
   // A bare pitch name is a number only for `pitch`, and would otherwise
   // silently become its MIDI number (`velocity = b2` -> 59).
+  const value = assignedValue(assignment);
+
   if (
     parameter !== "pitch" &&
-    typeof expression === "object" &&
-    expression.type === "pitchLiteral"
+    typeof value === "object" &&
+    value.type === "pitchLiteral"
   ) {
     throw new Error(
       isAudio
-        ? `pitch name "${expression.name}" isn't a value for ${parameter}; audio clips have no pitch, so ${parameter} takes a number (e.g. ${parameter} = ${parameter === "gain" ? "-6" : "12"})`
-        : `note name "${expression.name}" isn't a value for ${parameter}; pitch names set the pitch parameter, act as selectors (C3:), or are function arguments (e.g. min(C3,C5))`,
+        ? `pitch name "${value.name}" isn't a value for ${parameter}; audio clips have no pitch, so ${parameter} takes a number (e.g. ${parameter} = ${parameter === "gain" ? "-6" : "12"})`
+        : `note name "${value.name}" isn't a value for ${parameter}; pitch names set the pitch parameter, act as selectors (C3:), or are function arguments (e.g. min(C3,C5))`,
     );
   }
 
@@ -175,12 +179,8 @@ function checkCurveExponents(
   denominator: number,
   isAudio: boolean,
 ): void {
-  if (typeof node !== "object") {
-    return;
-  }
-
-  if (node.type === "function") {
-    const exponent = node.name === "curve" ? node.args[2] : undefined;
+  for (const call of functionCalls(node)) {
+    const exponent = call.name === "curve" ? call.args[2] : undefined;
 
     if (exponent != null && isConstantExpression(exponent, !isAudio)) {
       const result = evaluateNumericArg(exponent, numerator, denominator);
@@ -192,12 +192,5 @@ function checkCurveExponents(
         );
       }
     }
-
-    for (const arg of node.args) {
-      checkCurveExponents(arg, numerator, denominator, isAudio);
-    }
-  } else if ("left" in node) {
-    checkCurveExponents(node.left, numerator, denominator, isAudio);
-    checkCurveExponents(node.right, numerator, denominator, isAudio);
   }
 }

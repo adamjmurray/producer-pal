@@ -1,9 +1,10 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { ThinkingToggle } from "#webui/components/chat/controls/ThinkingToggle";
+import {
+  ThinkingMenu,
+  type ThinkingMenuProps,
+} from "#webui/components/chat/controls/ThinkingMenu";
 import { type useVoiceSession } from "#webui/hooks/voice/use-voice-session";
 
 type VoiceSessionState = ReturnType<typeof useVoiceSession>;
@@ -21,11 +22,12 @@ interface VoiceControlsProps {
   savedVoice: string;
   thinking: string;
   onThinkingChange: (thinking: string) => void;
+  thinkingLevels: ThinkingMenuProps["levels"];
 }
 
 /**
  * Composer-area voice controls laid out like the chat composer: status + voice
- * info on the left, ThinkingToggle and Talk/Stop on the right. Mute/Interrupt
+ * info on the left, ThinkingMenu and Talk/Stop on the right. Mute/Interrupt
  * is a contextual inline button next to the primary action when connected.
  *
  * @param props - component props
@@ -39,6 +41,7 @@ interface VoiceControlsProps {
  * @param props.savedVoice - User's saved realtime voice preference (post-save)
  * @param props.thinking - Current thinking level
  * @param props.onThinkingChange - Callback when thinking level changes
+ * @param props.thinkingLevels - Thinking levels the voice model takes
  * @returns Controls UI
  */
 export function VoiceControls({
@@ -51,6 +54,7 @@ export function VoiceControls({
   savedVoice,
   thinking,
   onThinkingChange,
+  thinkingLevels,
 }: VoiceControlsProps) {
   const assistantActive = voice.assistantSpeaking || voice.assistantThinking;
   const activeVoice = voice.activeVoice;
@@ -95,9 +99,10 @@ export function VoiceControls({
                 {voice.isMuted ? "Unmute" : "Mute"}
               </button>
             )}
-            <ThinkingToggle
+            <ThinkingMenu
               thinking={thinking}
               onThinkingChange={onThinkingChange}
+              levels={thinkingLevels}
             />
             <button
               type="button"

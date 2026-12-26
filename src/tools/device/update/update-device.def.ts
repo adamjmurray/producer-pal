@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { z } from "zod";
@@ -115,6 +113,11 @@ export const toolDefUpdateDevice = defineTool("ppal-update-device", {
     abCompare: param(z.enum(["a", "b", "save"]).optional(), {
       default:
         "AB Compare: switch to 'a' or 'b' preset, or 'save' current to other slot",
+      smallModel: null,
+    }),
+    copyParamsFrom: param(z.coerce.string().optional(), {
+      default:
+        "id or path of a device of the same type (plug-ins and Max devices must match exactly): copies its param values (and the settings listed as params by read-device) onto each target, before `params`. Skips params mapped to a rack macro. Not copied: rack chains, plug-in or Max device internal state, sidechain routing, modulation matrices",
       smallModel: null,
     }),
 

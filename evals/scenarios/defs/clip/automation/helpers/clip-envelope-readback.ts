@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -225,6 +223,37 @@ export function sortEnvelopes(envelopes: ClipEnvelopeRead[]): {
     ),
     devices: envelopes.filter((envelope) => envelope.device != null),
   };
+}
+
+/**
+ * The clip's one device envelope, which must be `parameter` on a device on the
+ * Lead track. Else what is wrong.
+ *
+ * @param envelopes - The envelopes a clip reports
+ * @param parameter - The parameter the envelope must automate
+ * @param name - The parameter's name, for the failure message
+ * @returns The envelope, or what's wrong
+ */
+export function onlyLeadDeviceEnvelope(
+  envelopes: ClipEnvelopeRead[],
+  parameter: RegExp,
+  name: string,
+): ClipEnvelopeRead | string {
+  const [only] = sortEnvelopes(envelopes).devices;
+
+  if (envelopes.length !== 1 || only == null) {
+    return `expected one device envelope, got ${parameterNames(envelopes)}`;
+  }
+
+  // A device anywhere on the Lead track, in a rack chain or not.
+  if (
+    !parameter.test(only.parameter) ||
+    !(only.device ?? "").startsWith("t3/")
+  ) {
+    return `expected ${name} on a Lead device, got ${only.parameter} on ${only.device ?? "?"}`;
+  }
+
+  return only;
 }
 
 /**

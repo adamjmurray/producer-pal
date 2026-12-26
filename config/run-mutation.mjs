@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Runner for scoped mutation testing. Expands the requested scope/group names,
@@ -47,10 +45,10 @@ function resolveScopes(args) {
 // Windows' npm and npx are .cmd files, which Node only runs through a shell.
 const USE_SHELL = process.platform === "win32";
 
-// Regenerate the peggy parsers first (tests import them transitively). Fail
-// fast if that step errors.
+// Regenerate the peggy parsers and the plug-in host devices first (tests read
+// them). Fail fast if that step errors.
 function buildParsers() {
-  const result = spawnSync("npm", ["run", "parser:build"], {
+  const result = spawnSync("npm", ["run", "test:setup"], {
     stdio: "inherit",
     shell: USE_SHELL,
     env: process.env,

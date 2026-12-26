@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What a `sample` entry in `params` means when the call didn't address the rack
@@ -15,6 +13,7 @@ import {
 import {
   type ParamOutcome,
   type ParamResult,
+  paramResultLanded,
   skippedParam,
   skippedParamById,
 } from "#src/tools/shared/device/helpers/param-reading.ts";
@@ -26,7 +25,10 @@ import { isSampleParam } from "#src/tools/shared/device/pad-sample-messages.ts";
 import { setParamValues } from "../../update-device-param-setters.ts";
 import { paramOutcomes } from "../params/superseded-params.ts";
 import { type UpdatePropertyOptions } from "../update-device-properties.ts";
-import { type TargetNotes } from "#src/tools/shared/helpers/target-notes.ts";
+import {
+  type TargetNotes,
+  noteLanded,
+} from "#src/tools/shared/helpers/target-notes.ts";
 import { notApplicableReason } from "../update-target-types.ts";
 
 /**
@@ -60,7 +62,7 @@ export function applyChainSampleParams(
   const writes = (entry: ParamEntry): boolean =>
     type === "DrumChain" && isSampleParam(paramEntryKey(entry).key);
 
-  return refreshParamValues(
+  const results = refreshParamValues(
     paramOutcomes(
       null,
       params,
@@ -79,6 +81,13 @@ export function applyChainSampleParams(
       writes,
     ),
   );
+
+  // A pseudo-param only shows it landed once its value reads back.
+  if (results.some(paramResultLanded)) {
+    noteLanded(notes, "params");
+  }
+
+  return results;
 }
 
 /**

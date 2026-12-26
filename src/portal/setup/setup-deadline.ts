@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type OfflineDeps } from "../offline/offline-deps.ts";
@@ -43,7 +41,9 @@ export async function withinTimeout(
   timeoutMs?: number,
 ): Promise<void> {
   if (timeoutMs == null) {
-    return await promise;
+    await promise;
+
+    return;
   }
 
   let timer: NodeJS.Timeout | undefined;

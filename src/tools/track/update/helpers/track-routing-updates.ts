@@ -1,8 +1,7 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { refuseNamedTwice } from "#src/tools/shared/helpers/param-presence.ts";
 import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
 import {
   type TargetNotes,
@@ -93,6 +92,26 @@ export function routingValuesAt(
         own.outputRoutingChannel ?? args.outputRoutingChannelId,
     };
   };
+}
+
+/**
+ * Refuse a routing param sent with the deprecated id spelling it replaced,
+ * whatever the values: honoring either would drop the other without a word.
+ * @param args - The routing params and aliases, as the caller sent them
+ * @throws Error naming the pair that was sent
+ */
+export function refuseRoutingNamedTwice(args: RoutingArgs): void {
+  for (const param of ROUTING_PARAMS) {
+    const alias = `${param}Id` as const;
+
+    refuseNamedTwice({
+      param,
+      value: args[param],
+      noun: "routing",
+      also: { [alias]: args[alias] },
+      hint: `${alias} is deprecated`,
+    });
+  }
 }
 
 /**

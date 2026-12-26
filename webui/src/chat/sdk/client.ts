@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -41,6 +39,10 @@ import {
 import { DEFAULT_MAX_TOOL_STEPS } from "./step-budget";
 import { streamEndNotice } from "./streaming/stream-end-notice";
 import { createStreamInterrupt } from "./streaming/stream-interrupt";
+import {
+  modelName,
+  trackContextLength,
+} from "./provider/local-model/track-context-length";
 import {
   type ChatClientConfig,
   type ChatMessage,
@@ -323,6 +325,7 @@ export class ChatSdkClient {
     const userMsg: ChatMessage = {
       role: "user",
       content: text,
+      createdAt: Date.now(),
       ...(images?.length ? { images } : {}),
     };
 
@@ -380,7 +383,11 @@ export class ChatSdkClient {
         this.reasoningReplay(providerOptions),
       )
     ) {
-      this.chatHistory.push({ role: "user", content: RESUME_MESSAGE });
+      this.chatHistory.push({
+        role: "user",
+        content: RESUME_MESSAGE,
+        createdAt: Date.now(),
+      });
       yield [...this.chatHistory];
     }
 
@@ -414,6 +421,7 @@ export class ChatSdkClient {
         role: "assistant",
         content: this.endNotice,
         isError: true,
+        createdAt: Date.now(),
       });
     }
 
@@ -471,13 +479,16 @@ export class ChatSdkClient {
     abortSignal?: AbortSignal,
     shouldInterrupt?: () => boolean,
   ): AsyncGenerator<ChatMessage[]> {
-    let currentMsg: ChatMessage = { role: "assistant", content: "" };
+    let currentMsg: ChatMessage = newAssistantMessage();
     let addedCurrentMsg = false;
 
     this.endNotice = undefined;
 
     const historyLengthBefore = this.chatHistory.length;
     let stepIndex = 0;
+    // Never await the lookup: a server whose own API hangs would hold up every
+    // reply. A step that ends before it answers just shows no %.
+    const contextLength = trackContextLength(this.config.lookupContextLength);
 
     const errorSignal = createStreamErrorSignal();
     const interrupt = createStreamInterrupt(abortSignal);
@@ -503,7 +514,11 @@ export class ChatSdkClient {
           const msg = this.chatHistory[i] as ChatMessage;
 
           if (msg.role === "assistant" && count++ === stepIndex) {
-            msg.usage = toTokenUsage(event.usage);
+            msg.usage = toTokenUsage(
+              event.usage,
+              contextLength.latest,
+              modelName(this.config.model),
+            );
 
             const timing = toStepTiming(event.performance);
 
@@ -520,6 +535,8 @@ export class ChatSdkClient {
         }
 
         stepIndex++;
+        // The model can be (re)loaded mid-chat, so read it again.
+        contextLength.refresh();
       },
     });
 
@@ -566,7 +583,7 @@ export class ChatSdkClient {
           }
 
           // New step means new assistant turn (after tool results)
-          currentMsg = { role: "assistant", content: "" };
+          currentMsg = newAssistantMessage();
           addedCurrentMsg = false;
         } else if (part.type === "finish-step") {
           completedSteps++;
@@ -661,6 +678,14 @@ export function detectToolLimitReached(
  */
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
+}
+
+/**
+ * An empty assistant message, stamped with the time its step began.
+ * @returns A new assistant message
+ */
+function newAssistantMessage(): ChatMessage {
+  return { role: "assistant", content: "", createdAt: Date.now() };
 }
 
 /**

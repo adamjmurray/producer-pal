@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -78,6 +76,8 @@ export const updateDeviceAdapter: WriteToolAdapter = {
   tool: "ppal-update-device",
   run: (args) => updateDevice(args),
   na: {
+    wholeCallThrows:
+      "pitch bend and hosted params are reported on the target's own entry",
     replacedLater:
       "a device moved to a position is inserted there, so nothing is overwritten",
     countWithDestinations: "takes no count",

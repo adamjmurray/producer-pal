@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -46,6 +44,13 @@ const MAX_REPORTED_SHAPES = 20;
 
 let resolvedCount = 0;
 let constructedCount = 0;
+let builtAheadCount = 0;
+/**
+ * Objects the pool fill at the call start built. The fill runs before counting
+ * begins, so it is held here and taken by the next call to begin. An
+ * overlapping call can take it instead: debug numbers only.
+ */
+let pendingBuiltAhead = 0;
 const targetCounts = new Map<string, number>();
 
 /** What one tool call asked the Live API for. */
@@ -56,6 +61,8 @@ export interface LiveApiBuildStats {
   distinct: number;
   /** How many asks had to build an object instead of reusing one */
   constructed: number;
+  /** How many objects the pool fill built before the call, for later asks */
+  builtAhead: number;
   /** Resolutions per target shape, most-resolved first */
   byShape: [string, number][];
 }
@@ -64,6 +71,8 @@ export interface LiveApiBuildStats {
 export function beginLiveApiBuildStats(): void {
   resolvedCount = 0;
   constructedCount = 0;
+  builtAheadCount = pendingBuiltAhead;
+  pendingBuiltAhead = 0;
   targetCounts.clear();
 }
 
@@ -81,6 +90,11 @@ export function recordLiveApiConstruct(): void {
   constructedCount++;
 }
 
+/** Record that the pool fill built an object ahead of the call. */
+export function recordLiveApiBuildAhead(): void {
+  pendingBuiltAhead++;
+}
+
 /**
  * Read the counts for the call so far.
  * @returns The totals and the per-shape breakdown
@@ -90,6 +104,7 @@ export function liveApiBuildStats(): LiveApiBuildStats {
     resolved: resolvedCount,
     distinct: targetCounts.size,
     constructed: constructedCount,
+    builtAhead: builtAheadCount,
     byShape: shapeCounts(),
   };
 }
@@ -101,7 +116,7 @@ export function liveApiBuildStats(): LiveApiBuildStats {
  * request is capturing next.
  */
 export function reportLiveApiBuildStats(): void {
-  if (resolvedCount === 0) {
+  if (resolvedCount === 0 && builtAheadCount === 0) {
     return;
   }
 
@@ -117,7 +132,9 @@ export function reportLiveApiBuildStats(): void {
   emitWarning(
     `${BUILD_STATS_WARNING_LABEL} ${String(resolvedCount)} resolved, ` +
       `${String(targetCounts.size)} distinct, ` +
-      `${String(constructedCount)} constructed | ${shown.join("; ")}`,
+      `${String(constructedCount)} constructed` +
+      (builtAheadCount > 0 ? `, ${String(builtAheadCount)} built ahead` : "") +
+      (shown.length > 0 ? ` | ${shown.join("; ")}` : ""),
   );
 }
 

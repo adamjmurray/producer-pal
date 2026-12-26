@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -39,6 +37,7 @@ import {
 import {
   DRUM_LOOP_FILE_REPORTED,
   KICK_FILE_REPORTED,
+  LIVE_12_3,
 } from "../../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext();
@@ -196,25 +195,28 @@ describe("a pad holding several layers", () => {
     expect(warnings).toStrictEqual([]);
   });
 
-  it("writes the named layer and leaves the other alone", async () => {
-    const { rackPath } = await createLayeredPad(ctx.client!);
-    const untouched = await sampleAt(`${rackPath}/pD1/c0/d0`);
+  it.skipIf(LIVE_12_3)(
+    "writes the named layer and leaves the other alone",
+    async () => {
+      const { rackPath } = await createLayeredPad(ctx.client!);
+      const untouched = await sampleAt(`${rackPath}/pD1/c0/d0`);
 
-    const { params, warnings } = await writeSample(
-      rackPath,
-      "pD1/c1",
-      DRUM_LOOP_FILE,
-    );
+      const { params, warnings } = await writeSample(
+        rackPath,
+        "pD1/c1",
+        DRUM_LOOP_FILE,
+      );
 
-    expect(warnings).toStrictEqual([]);
-    expect(params).toStrictEqual([
-      { name: "pD1/c1/sample", value: DRUM_LOOP_FILE_REPORTED },
-    ]);
-    expect(await sampleAt(`${rackPath}/pD1/c1/d0`)).toBe(
-      DRUM_LOOP_FILE_REPORTED,
-    );
-    expect(await sampleAt(`${rackPath}/pD1/c0/d0`)).toBe(untouched);
-  });
+      expect(warnings).toStrictEqual([]);
+      expect(params).toStrictEqual([
+        { name: "pD1/c1/sample", value: DRUM_LOOP_FILE_REPORTED },
+      ]);
+      expect(await sampleAt(`${rackPath}/pD1/c1/d0`)).toBe(
+        DRUM_LOOP_FILE_REPORTED,
+      );
+      expect(await sampleAt(`${rackPath}/pD1/c0/d0`)).toBe(untouched);
+    },
+  );
 });
 
 describe("a device index that is not the pad's instrument", () => {
@@ -240,58 +242,71 @@ describe("a device index that is not the pad's instrument", () => {
     expect(await sampleAt(`${rackPath}/pC1/c0/d1`)).toBe(loaded);
   });
 
-  it("writes when the index does name the instrument", async () => {
-    const { rackPath } = await createLayeredPad(ctx.client!);
+  it.skipIf(LIVE_12_3)(
+    "writes when the index does name the instrument",
+    async () => {
+      const { rackPath } = await createLayeredPad(ctx.client!);
 
-    await createTestDeviceAt(ctx.client!, "Arpeggiator", `${rackPath}/pC1/c0`);
+      await createTestDeviceAt(
+        ctx.client!,
+        "Arpeggiator",
+        `${rackPath}/pC1/c0`,
+      );
 
-    const { params, warnings } = await writeSample(
-      rackPath,
-      "pC1/d1",
-      KICK_FILE,
-    );
+      const { params, warnings } = await writeSample(
+        rackPath,
+        "pC1/d1",
+        KICK_FILE,
+      );
 
-    expect(warnings).toStrictEqual([]);
-    expect(params).toStrictEqual([
-      { name: "pC1/d1/sample", value: KICK_FILE_REPORTED },
-    ]);
-    expect(await sampleAt(`${rackPath}/pC1/c0/d1`)).toBe(KICK_FILE_REPORTED);
-  });
+      expect(warnings).toStrictEqual([]);
+      expect(params).toStrictEqual([
+        { name: "pC1/d1/sample", value: KICK_FILE_REPORTED },
+      ]);
+      expect(await sampleAt(`${rackPath}/pC1/c0/d1`)).toBe(KICK_FILE_REPORTED);
+    },
+  );
 });
 
 describe("a sample addressed by the pad's own path", () => {
-  it("loads it onto the pad the path names, and reports what landed", async () => {
-    const { rackPath } = await createLayeredPad(ctx.client!);
+  it.skipIf(LIVE_12_3)(
+    "loads it onto the pad the path names, and reports what landed",
+    async () => {
+      const { rackPath } = await createLayeredPad(ctx.client!);
 
-    const { params, warnings } = await writeSampleByPath(
-      `${rackPath}/pC1`,
-      DRUM_LOOP_FILE,
-    );
+      const { params, warnings } = await writeSampleByPath(
+        `${rackPath}/pC1`,
+        DRUM_LOOP_FILE,
+      );
 
-    expect(warnings).toStrictEqual([]);
-    expect(params).toStrictEqual([
-      { name: "sample", value: DRUM_LOOP_FILE_REPORTED },
-    ]);
-    expect(await sampleAt(`${rackPath}/pC1/c0/d0`)).toBe(
-      DRUM_LOOP_FILE_REPORTED,
-    );
-  });
+      expect(warnings).toStrictEqual([]);
+      expect(params).toStrictEqual([
+        { name: "sample", value: DRUM_LOOP_FILE_REPORTED },
+      ]);
+      expect(await sampleAt(`${rackPath}/pC1/c0/d0`)).toBe(
+        DRUM_LOOP_FILE_REPORTED,
+      );
+    },
+  );
 
-  it("writes the layer a chain path names and leaves the other alone", async () => {
-    const { rackPath } = await createLayeredPad(ctx.client!);
-    const untouched = await sampleAt(`${rackPath}/pD1/c0/d0`);
+  it.skipIf(LIVE_12_3)(
+    "writes the layer a chain path names and leaves the other alone",
+    async () => {
+      const { rackPath } = await createLayeredPad(ctx.client!);
+      const untouched = await sampleAt(`${rackPath}/pD1/c0/d0`);
 
-    const { warnings } = await writeSampleByPath(
-      `${rackPath}/pD1/c1`,
-      DRUM_LOOP_FILE,
-    );
+      const { warnings } = await writeSampleByPath(
+        `${rackPath}/pD1/c1`,
+        DRUM_LOOP_FILE,
+      );
 
-    expect(warnings).toStrictEqual([]);
-    expect(await sampleAt(`${rackPath}/pD1/c1/d0`)).toBe(
-      DRUM_LOOP_FILE_REPORTED,
-    );
-    expect(await sampleAt(`${rackPath}/pD1/c0/d0`)).toBe(untouched);
-  });
+      expect(warnings).toStrictEqual([]);
+      expect(await sampleAt(`${rackPath}/pD1/c1/d0`)).toBe(
+        DRUM_LOOP_FILE_REPORTED,
+      );
+      expect(await sampleAt(`${rackPath}/pD1/c0/d0`)).toBe(untouched);
+    },
+  );
 
   // Same ambiguity the rack's "pD1/sample" shortcut refuses, and force must not
   // get past it: which layer to replace is exactly what nobody has said.
@@ -314,43 +329,55 @@ describe("a sample addressed by the pad's own path", () => {
     expect(await layerSamples(rackPath)).toStrictEqual(before);
   });
 
-  it("creates the Simpler on a pad that holds only a MIDI effect", async () => {
-    const { rackPath } = await createLayeredPad(ctx.client!);
+  it.skipIf(LIVE_12_3)(
+    "creates the Simpler on a pad that holds only a MIDI effect",
+    async () => {
+      const { rackPath } = await createLayeredPad(ctx.client!);
 
-    await createTestDeviceAt(ctx.client!, "Arpeggiator", `${rackPath}/pE1/c0`);
+      await createTestDeviceAt(
+        ctx.client!,
+        "Arpeggiator",
+        `${rackPath}/pE1/c0`,
+      );
 
-    const { params, warnings } = await writeSampleByPath(
-      `${rackPath}/pE1`,
-      KICK_FILE,
-    );
+      const { params, warnings } = await writeSampleByPath(
+        `${rackPath}/pE1`,
+        KICK_FILE,
+      );
 
-    expect(warnings).toStrictEqual([]);
-    expect(params).toStrictEqual([
-      { name: "sample", value: KICK_FILE_REPORTED },
-    ]);
-  });
+      expect(warnings).toStrictEqual([]);
+      expect(params).toStrictEqual([
+        { name: "sample", value: KICK_FILE_REPORTED },
+      ]);
+    },
+  );
 
   // An empty pad has no chain to write to, and used to answer "Live ignores
   // writes to an empty pad" — where the rack's shortcut made the chain instead.
-  it("makes the chain and the Simpler on an empty pad", async () => {
-    const { rackPath } = await createLayeredPad(ctx.client!);
+  it.skipIf(LIVE_12_3)(
+    "makes the chain and the Simpler on an empty pad",
+    async () => {
+      const { rackPath } = await createLayeredPad(ctx.client!);
 
-    expect(
-      (await readDrumPad(ctx.client!, `${rackPath}/pF1`)).chains ?? [],
-    ).toHaveLength(0);
+      expect(
+        (await readDrumPad(ctx.client!, `${rackPath}/pF1`)).chains ?? [],
+      ).toHaveLength(0);
 
-    const { params, warnings } = await writeSampleByPath(
-      `${rackPath}/pF1`,
-      KICK_FILE,
-    );
+      const { params, warnings } = await writeSampleByPath(
+        `${rackPath}/pF1`,
+        KICK_FILE,
+      );
 
-    expect(warnings).toStrictEqual([]);
-    expect(params).toStrictEqual([
-      { name: "sample", value: KICK_FILE_REPORTED },
-    ]);
+      expect(warnings).toStrictEqual([]);
+      expect(params).toStrictEqual([
+        { name: "sample", value: KICK_FILE_REPORTED },
+      ]);
 
-    expect(await sampleOfOnlySimplerOnPadF1(rackPath)).toBe(KICK_FILE_REPORTED);
-  });
+      expect(await sampleOfOnlySimplerOnPadF1(rackPath)).toBe(
+        KICK_FILE_REPORTED,
+      );
+    },
+  );
 });
 
 describe("a sample addressed by the device's own path", () => {
@@ -411,7 +438,13 @@ describe("a sample that doesn't load on an empty pad", () => {
   const missing = "/Library/producer-pal-missing-sample.wav";
 
   for (const [what, value, why] of [
-    ["no file at the path", missing, "written, but no value reads back"],
+    [
+      "no file at the path",
+      missing,
+      LIVE_12_3
+        ? "'sample' requires Live 12.4 or later"
+        : "written, but no value reads back",
+    ],
     [
       "a relative path",
       "kick.wav",

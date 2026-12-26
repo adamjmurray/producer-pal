@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -11,9 +9,17 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { type ToolSet, jsonSchema } from "ai";
+import { EVAL_MCP_HEADERS } from "#evals/chat/eval-mcp-headers.ts";
 import { MCP_URL } from "#evals/shared/mcp-url.ts";
-import { CLIENT_TOOL_TIMEOUT_MS } from "#src/shared/config.ts";
+import {
+  BUILT_IN_CLIENT_HEADER,
+  CLIENT_TOOL_TIMEOUT_MS,
+} from "#src/shared/config.ts";
 import { parseCompactJSLiteral } from "#src/shared/compact/compact-parser.ts";
+import {
+  audioNotPassedNote,
+  replaceAudioBlocks,
+} from "#src/shared/mcp-responses.ts";
 import { mcpResultText } from "./shared/mcp-result-text.ts";
 
 const MCP_CLIENT_NAME = "producer-pal-chat";
@@ -85,8 +91,14 @@ export async function connectMcp(
  * @returns AI SDK tools, the underlying MCP client, and the errored-call id set
  */
 export async function createMcpTools(url: string = MCP_URL): Promise<McpTools> {
-  const transport = new StreamableHTTPClientTransport(new URL(url));
-  const mcpClient = new Client({
+  // Asks for the longer built-in timeout, which BuiltInClient's calls outlast.
+  // connectMcp doesn't send it: its callers use the SDK's 60s default.
+  const transport = new StreamableHTTPClientTransport(new URL(url), {
+    requestInit: {
+      headers: { ...EVAL_MCP_HEADERS, [BUILT_IN_CLIENT_HEADER]: "true" },
+    },
+  });
+  const mcpClient = new BuiltInClient({
     name: MCP_CLIENT_NAME,
     version: MCP_CLIENT_VERSION,
   });
@@ -108,23 +120,42 @@ export async function createMcpTools(url: string = MCP_URL): Promise<McpTools> {
         // The AI SDK's ToolExecutionOptions; only the id is needed here.
         { toolCallId }: { toolCallId: string },
       ) => {
-        const result = await mcpClient.callTool(
-          { name: t.name, arguments: args },
-          undefined,
-          { timeout: CLIENT_TOOL_TIMEOUT_MS },
-        );
+        const result = await mcpClient.callTool({
+          name: t.name,
+          arguments: args,
+        });
 
         if (result.isError === true) {
           erroredToolCallIds.add(toolCallId);
         }
 
-        // Unchanged on purpose: this is what the model sees.
-        return result.content;
+        // Otherwise unchanged on purpose: this is what the model sees.
+        return replaceAudioBlocks(
+          result.content as Array<{ type: string }>,
+          audioNotPassedNote,
+        );
       },
     };
   }
 
   return { tools, mcpClient, erroredToolCallIds };
+}
+
+/**
+ * A client whose tool calls outlast the built-in timeout, so seeds and
+ * assertions that call it directly don't give up before the server answers.
+ */
+class BuiltInClient extends Client {
+  override callTool(
+    params: Parameters<Client["callTool"]>[0],
+    resultSchema?: Parameters<Client["callTool"]>[1],
+    options?: Parameters<Client["callTool"]>[2],
+  ): ReturnType<Client["callTool"]> {
+    return super.callTool(params, resultSchema, {
+      timeout: CLIENT_TOOL_TIMEOUT_MS,
+      ...options,
+    });
+  }
 }
 
 /**

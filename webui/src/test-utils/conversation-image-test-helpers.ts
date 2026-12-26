@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { vi } from "vitest";
@@ -8,6 +6,7 @@ import { type ChatImage } from "#webui/chat/sdk/types";
 import { resetDbCache } from "#webui/lib/conversation-db";
 import {
   IMAGE_DB_NAME,
+  getImageDb,
   resetImageDbCache,
 } from "#webui/lib/conversations/image-db";
 import { deleteIndexedDb } from "#webui/test-utils/indexeddb-test-helpers";
@@ -47,4 +46,24 @@ export function failImageDbOpens(): ReturnType<typeof vi.spyOn> {
 
       return open(name, version);
     });
+}
+
+/**
+ * Make every stored image look old, so a sweep may take it. Sweeps spare an
+ * image saved in the last minute.
+ */
+export async function ageImages(): Promise<void> {
+  const db = await getImageDb();
+
+  await db.clear("touched");
+}
+
+/**
+ * How many images the image database holds.
+ * @returns The count
+ */
+export async function storedImageCount(): Promise<number> {
+  const db = await getImageDb();
+
+  return await db.count("images");
 }

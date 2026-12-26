@@ -1,8 +1,7 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { readFileSync } from "node:fs";
 import Max from "max-api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
@@ -10,19 +9,33 @@ import {
   END_OF_CHUNKS,
   MAX_NODE_TO_V8_BYTES,
 } from "#src/shared/mcp-responses.ts";
-import { ensureSilenceWav } from "../../rpc/silent-wav-generator.ts";
+import { ensureSilenceWav } from "../../rpc/audio-files/silent-wav-generator.ts";
 import {
   callLiveApi,
   handleLiveApiResult,
   type RequestOverrides,
-  setTimeoutForTesting,
 } from "../../max-api-adapter.ts";
+import { setTimeoutForTesting } from "../../helpers/request-overrides/tool-timeouts.ts";
 
 // The adapter puts this in every contextJSON. Asked for rather than spelled
 // out: it sits under the OS temp dir, which differs per machine.
 const SILENCE_WAV_PATH = ensureSilenceWav();
 
 // Mock the code-exec-protocol module so we can verify the handler delegates correctly
+// Tested on its own. A real undo-step end here holds the queue between tests
+// while its request fails, so the next test's write waits.
+// These tests have no device to answer a link check; dead-link.test.ts covers it.
+vi.mock(import("../../rpc/link-check/link-check.ts"), async (original) => ({
+  ...(await original()),
+  isLinkDown: () => false,
+  recheckLinkAfterTimeout: vi.fn(),
+}));
+
+vi.mock(
+  import("#src/mcp-server/rpc/remote-script/forwarded/end-undo-step.ts"),
+  () => ({ endUndoStep: vi.fn(() => undefined) }),
+);
+
 vi.mock(import("../../code-exec-protocol.ts"), () => ({
   handleCodeExecRequest: vi.fn().mockResolvedValue(undefined),
 }));
@@ -32,23 +45,13 @@ vi.mock(import("../../rpc/node-request-protocol.ts"), () => ({
 }));
 
 import { isChangedNothing } from "../../rpc/remote-script/forwarded/changed-nothing.ts";
+import { endUndoStep } from "../../rpc/remote-script/forwarded/end-undo-step.ts";
 import { handleCodeExecRequest } from "../../code-exec-protocol.ts";
 import { handleNodeRequest } from "../../rpc/node-request-protocol.ts";
 
-// Capture the timeoutMs handler before mocks are cleared
-let timeoutMsHandler: ((input: unknown) => void) | undefined;
+// Capture the handlers before mocks are cleared
 let codeExecRequestHandler: ((...args: unknown[]) => void) | undefined;
 let nodeRequestHandler: ((...args: unknown[]) => void) | undefined;
-
-const timeoutMsCall = (
-  Max.addHandler as ReturnType<typeof vi.fn>
-).mock.calls.find((call: unknown[]) => call[0] === "timeoutMs") as
-  | unknown[]
-  | undefined;
-
-if (timeoutMsCall) {
-  timeoutMsHandler = timeoutMsCall[1] as (input: unknown) => void;
-}
 
 const codeExecCall = (
   Max.addHandler as ReturnType<typeof vi.fn>
@@ -83,14 +86,16 @@ interface PendingRequestResult {
  *
  * @param tool - Tool name
  * @param args - Tool arguments
+ * @param overrides - RequestOverrides passed through to callLiveApi
  * @returns Promise and request ID
  */
 function setupPendingRequest(
   tool = "test-tool",
   args = {},
+  overrides?: RequestOverrides,
 ): PendingRequestResult {
   Max.outlet = vi.fn().mockResolvedValue(undefined);
-  const promise = callLiveApi(tool, args);
+  const promise = callLiveApi(tool, args, overrides);
   const requestId = (Max.outlet as ReturnType<typeof vi.fn>).mock
     .calls[0]![1] as string;
 
@@ -271,7 +276,7 @@ describe("Max API Adapter", () => {
         "Tool call 'test-tool' args too large for a single Max IPC message",
       );
       expect(result.content[0]!.text).toMatch(/Nothing changed\.$/);
-      // Not run, so the undo-step wrapper must not treat it as a change.
+      // Not run, so ending the undo step must not treat it as a change.
       expect(isChangedNothing(result)).toBe(true);
     });
 
@@ -449,6 +454,25 @@ describe("Max API Adapter", () => {
       await second;
     });
 
+    it("should end a write's undo step with its answer, but not a read's", async () => {
+      Max.outlet = vi.fn().mockResolvedValue(undefined);
+      const outlet = vi.mocked(Max.outlet);
+      const write = callLiveApi("ppal-create-track", { a: 1 });
+
+      await vi.waitFor(() => expect(outlet).toHaveBeenCalledTimes(1));
+      handleLiveApiResult(outlet.mock.calls[0]![1], "{}", END_OF_CHUNKS);
+      const answer = await write;
+
+      expect(endUndoStep).toHaveBeenCalledExactlyOnceWith(
+        "ppal-create-track",
+        { a: 1 },
+        answer,
+      );
+
+      await resolveWithResult({ content: [] });
+      expect(endUndoStep).toHaveBeenCalledTimes(1);
+    });
+
     it("should count queue time in a queued write's timeout", async () => {
       vi.useFakeTimers();
 
@@ -471,65 +495,15 @@ describe("Max API Adapter", () => {
 
         expect(result.content[0]?.text).toBe(
           "Tool call 'ppal-update-clip' timed out after 400ms (150ms of it " +
-            "waiting for other writes). Live may still be applying it — " +
+            "waiting to be sent). Live may still be applying it — " +
             "wait, then re-read before acting.",
         );
+
+        // V8's late answer frees the queue for the tests after this one.
+        handleLiveApiResult(outlet.mock.calls[1]![1], "{}", END_OF_CHUNKS);
       } finally {
         vi.useRealTimers();
       }
-    });
-  });
-
-  describe("timeoutMs handler", () => {
-    it("should set timeout when valid value is provided", () => {
-      expect(timeoutMsHandler).toBeDefined();
-
-      // Call the handler with a valid timeout
-      timeoutMsHandler!(5000);
-
-      // Verify it doesn't log an error
-      expect(Max.post).not.toHaveBeenCalled();
-    });
-
-    it("should clamp timeout values above the cap instead of dropping them", () => {
-      vi.clearAllMocks();
-
-      timeoutMsHandler!(70000);
-
-      expect(Max.post).toHaveBeenCalledWith(
-        expect.stringContaining(
-          `Live API timeoutMs 70000 capped at ${MAX_TIMEOUT_MS}`,
-        ),
-        "warn",
-      );
-      expect(captureContextJSON()).toStrictEqual({
-        silenceWavPath: SILENCE_WAV_PATH,
-        timeoutMs: MAX_TIMEOUT_MS,
-      });
-    });
-
-    it("should reject timeout values at or below 0", () => {
-      vi.clearAllMocks();
-
-      // Call with invalid timeout (zero)
-      timeoutMsHandler!(0);
-
-      expect(Max.post).toHaveBeenCalledWith(
-        expect.stringContaining("Invalid Live API timeoutMs: 0"),
-        "error",
-      );
-    });
-
-    it("should reject non-numeric timeout values", () => {
-      vi.clearAllMocks();
-
-      // Call with non-numeric value
-      timeoutMsHandler!("invalid");
-
-      expect(Max.post).toHaveBeenCalledWith(
-        expect.stringContaining("Invalid Live API timeoutMs: invalid"),
-        "error",
-      );
     });
   });
 
@@ -596,6 +570,71 @@ describe("Max API Adapter", () => {
         content: [{ type: "text", text: "success" }],
       });
       expect(isChangedNothing(result)).toBe(false);
+    });
+
+    it("should turn the audioFiles sidecar into content items", async () => {
+      const result = await resolveWithResult({
+        content: [{ type: "text", text: "{}" }],
+        audioFiles: ["/no/such/file.wav"],
+      });
+
+      expect(result).toStrictEqual({
+        content: [
+          { type: "text", text: "{}" },
+          {
+            type: "text",
+            text: "WARNING: sample-audio not attached: can't read /no/such/file.wav",
+          },
+        ],
+      });
+    });
+
+    it("should attach an audio file that is there, after the warnings", async () => {
+      const file = ensureSilenceWav();
+      const result = await resolveWithResult({
+        content: [{ type: "text", text: "{}" }],
+        warnings: ["careful"],
+        audioFiles: [file],
+      });
+
+      expect(result).toStrictEqual({
+        content: [
+          { type: "text", text: "{}" },
+          { type: "text", text: "WARNING: careful" },
+          {
+            type: "audio",
+            data: readFileSync(file, "base64"),
+            mimeType: "audio/wav",
+          },
+        ],
+      });
+    });
+
+    it("should skip the audio files of an aborted request", async () => {
+      const request = new AbortController();
+      const { promise, requestId } = setupPendingRequest(
+        "ppal-read-clip",
+        {},
+        { signal: request.signal },
+      );
+      const file = ensureSilenceWav();
+
+      request.abort();
+
+      handleLiveApiResult(
+        requestId,
+        JSON.stringify({ content: [], audioFiles: [file] }),
+        END_OF_CHUNKS,
+      );
+
+      const { content } = await promise;
+
+      expect(content).toStrictEqual([
+        {
+          type: "text",
+          text: `WARNING: sample-audio not attached: ran out of time reading ${file}`,
+        },
+      ]);
     });
 
     it("should filter out empty warnings", async () => {

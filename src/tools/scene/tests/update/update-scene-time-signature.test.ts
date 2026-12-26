@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -106,9 +104,15 @@ describe("updateScene time signature", () => {
       id: "123",
       color: "#FF0000",
       timeSignature: "7/8",
-    }) as { timeSignature?: string; detail?: string };
+    });
 
-    expect(result.timeSignature).toBe("4/4");
-    expect(result.detail).toContain("timeSignature read back as shown");
+    expect(result).toStrictEqual({
+      id: "123",
+      path: "s0",
+      color: "#FF3636",
+      timeSignature: "4/4",
+      detail:
+        "color #FF0000 is not in Live's palette; landed as #FF3636; timeSignature read back as shown, not as sent",
+    });
   });
 });

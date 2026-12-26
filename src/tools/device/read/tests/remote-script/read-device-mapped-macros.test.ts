@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A rack read says which macros are mapped when the remote script is running,
@@ -72,6 +70,17 @@ async function macrosOfBothRacks(): Promise<unknown[]> {
   })) as Array<{ macros: unknown }>;
 
   return result.map((entry) => entry.macros);
+}
+
+/**
+ * A rack as a read leaves it before the remote script adds to it.
+ * @returns The read result for rack-1
+ */
+function rackRead(): {
+  id: string;
+  macros: { count: number; hasMappings: boolean };
+} {
+  return { id: "rack-1", macros: { count: 8, hasMappings: true } };
 }
 
 describe("readDevice with the remote script", () => {
@@ -148,6 +157,48 @@ describe("readDevice with the remote script", () => {
       { count: 8, hasMappings: true },
       { count: 8, mapped: [2] },
     ]);
+  });
+
+  it("keeps a mapped macro at the visible count visible, and hides the next", async () => {
+    remoteScriptSays({ mapped: [8, 9] });
+
+    expect(
+      await readDevice({ id: "rack-1", include: ["params"] }),
+    ).toStrictEqual(
+      expect.objectContaining({
+        macros: { count: 8, mapped: [8], hiddenMapped: [9] },
+      }),
+    );
+  });
+
+  it("leaves a read with no racks alone, asking nothing", async () => {
+    expect(await addMappedMacros([{ id: "plain" }], undefined)).toBe(false);
+    expect(requestNode).not.toHaveBeenCalled();
+  });
+
+  it("reports whether the remote script stalled", async () => {
+    remoteScriptSays({ mapped: [7] });
+
+    expect(await addMappedMacros([rackRead()], undefined)).toBe(false);
+
+    vi.mocked(requestNode).mockResolvedValue({
+      success: false,
+      error: "timed out",
+    });
+
+    expect(await addMappedMacros([rackRead()], undefined)).toBe(true);
+  });
+
+  it("keeps a hidden macro the read names by number rather than by text", async () => {
+    remoteScriptSays({ mapped: [] });
+    const read = {
+      ...rackRead(),
+      parameters: [{ name: 5 }, { name: "Macro 9" }, { name: "Macro 2" }],
+    };
+
+    await addMappedMacros([read], undefined);
+
+    expect(read.parameters).toStrictEqual([{ name: 5 }, { name: "Macro 2" }]);
   });
 
   it("reaches racks nested in a result", async () => {

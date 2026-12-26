@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { errorMessage } from "#src/shared/error-message.ts";
@@ -24,7 +22,7 @@ import {
   createClipForLength,
   parseArrangementLength,
 } from "../clip/arrangement-length.ts";
-import { refusedCopy } from "../clip/copy-entries.ts";
+import { refusedCopy } from "../clip/plan/copy-entries.ts";
 import {
   changedBefore,
   clearedBefore,

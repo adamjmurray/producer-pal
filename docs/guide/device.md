@@ -78,11 +78,11 @@ editor, the same one the **Open Editor** button opens. See
   and for the `npx producer-pal` bridge set the `MCP_SERVER_ORIGIN` environment
   variable (e.g. `MCP_SERVER_ORIGIN=http://127.0.0.1:3400`), which defaults to
   `http://127.0.0.1:3350`.
-- **Timeout** - Maximum time for AI operations (default: 45 sec, max 55 sec;
-  increase on slow computers if experiencing timeouts during complex
-  operations). The cap stays under 60 sec because that is where most AI clients
-  give up. Past that, you lose the partial results Producer Pal returns when it
-  times out
+- **Sample Audio** - Off by default. Lets AI apps connected to Producer Pal ask
+  for an audio clip's source file. Few apps and models can listen to it yet: see
+  [Sample audio](/features/tools#sample-audio). Saved for this computer, not in
+  the Live Set. The Chat UI has the same setting (Settings → Tools → Send sample
+  audio to MCP clients).
 
 ### Global
 
@@ -107,7 +107,7 @@ built-in [Chat UI](/guide/chat-ui), external MCP clients, and the
 [REST API](/guide/rest-api) alike.
 
 - **Small Model Mode** - Reduces prompt size for local/smaller models like
-  Ollama and Bionic
+  Unsloth, Ollama and Bionic
 - **Notation** - How AI reads and writes clip notes:
   [`barbeat`](/features/midi-notation#bar-beat) (the default),
   [`midi-json`](/features/midi-notation#midi-json), or

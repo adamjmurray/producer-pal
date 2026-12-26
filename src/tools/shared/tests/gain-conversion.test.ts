@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, it, expect } from "vitest";
@@ -190,6 +188,20 @@ describe("gain-conversion", () => {
     // Only index 0 has dB:null, and the gain <= 0 early return prevents it
     // from ever being an upper bound in binary search. So upper.dB is never null,
     // and both-null is also impossible. These are defensive guards only.
+  });
+
+  describe("exact values at the ends of the table", () => {
+    it("returns the first real dB for a gain just above 0", () => {
+      expect(liveGainToDb(0.00005)).toBe(-69.7);
+    });
+
+    it("interpolates between the last two table entries", () => {
+      expect(liveGainToDb(0.9999)).toBe(23.99);
+    });
+
+    it("returns 0 for a dB between -70 and the lowest table dB", () => {
+      expect(dbToLiveGain(-69.8)).toBe(0);
+    });
   });
 
   describe("dbToLiveGain upperIndex === -1 edge case", () => {

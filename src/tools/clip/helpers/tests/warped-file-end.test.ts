@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -71,6 +69,48 @@ describe("warpedFileEndBeats", () => {
         ]),
       ),
     ).toBe(14);
+  });
+
+  it("uses the stretch the file end falls in, wherever it is among the markers", () => {
+    // The end at 4 s sits between the second and third markers.
+    expect(
+      warpedFileEndBeats(
+        clipWith([
+          [0, 0],
+          [3, 6],
+          [5, 10],
+          [8, 20],
+        ]),
+      ),
+    ).toBe(8);
+    // A 1.5 s file ends in the first stretch.
+    expect(
+      warpedFileEndBeats(
+        clipWith(
+          [
+            [0, 0],
+            [2, 4],
+            [6, 20],
+          ],
+          { sample_length: 1500 },
+        ),
+      ),
+    ).toBe(3);
+  });
+
+  it("extends the first stretch back when the file ends before the first marker", () => {
+    expect(
+      warpedFileEndBeats(
+        clipWith(
+          [
+            [1, 2],
+            [3, 6],
+            [7, 10],
+          ],
+          { sample_length: 500 },
+        ),
+      ),
+    ).toBe(1);
   });
 
   it("uses the first stretch when every marker is past the file end", () => {

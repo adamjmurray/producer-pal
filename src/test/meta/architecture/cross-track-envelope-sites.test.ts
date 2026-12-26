@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import fs from "node:fs";
@@ -45,10 +43,12 @@ const EXEMPT: Record<string, string> = {
     "copies a scratch clip it just made into the destination slot, and says what a re-create drops",
   "src/tools/clip/helpers/clip-results.ts":
     "copies a clip it just created, which has no envelopes",
-  "src/tools/actions/duplicate/helpers/clip/stamp-automation.ts":
+  "src/tools/actions/duplicate/helpers/clip/lane-automation/stamp-automation.ts":
     "scratch copies made while stamping; the copy's entry is noted by write-arrangement-copy.ts",
   "src/tools/actions/duplicate/helpers/clip/arrangement-length.ts":
     "reached from duplicate-clip-to-arrangement.ts, whose copy write-arrangement-copy.ts notes; a scene's clips stay on their tracks",
+  "src/tools/actions/duplicate/helpers/clip/source-range/range-source.ts":
+    "a scratch copy it clears the envelopes off; the take-lane copy's entry says they aren't copied",
   "src/tools/actions/duplicate/helpers/clip/duplicate-clip-to-arrangement.ts":
     "its only caller is write-arrangement-copy.ts, which notes the copy",
   "src/tools/actions/duplicate/helpers/call/spare/spare-copy.ts":

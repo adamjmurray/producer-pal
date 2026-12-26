@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type ZodType } from "zod";
@@ -32,11 +30,14 @@ export type NonDefaultNotation = Exclude<Notation, "barbeat">;
 /**
  * A mode key: the active notation (non-barbeat), `smallModel` (small model, any
  * notation), or a compound `smallModel:{notation}` cell pinning both axes.
+ * `sampleAudioOff` is in effect unless the sample audio setting is on, and
+ * loses to all of those: a mode that beats it must trim `sample-audio` itself.
  */
 export type ModeKey =
   | NonDefaultNotation
   | "smallModel"
-  | `smallModel:${NonDefaultNotation}`;
+  | `smallModel:${NonDefaultNotation}`
+  | "sampleAudioOff";
 
 /** Tool `description`: a plain string, or per-mode text over a required base. */
 export type ModalDescription =
@@ -84,6 +85,8 @@ export interface ResolvedParamModes {
 export interface ModeContext {
   notation?: Notation;
   smallModelMode?: boolean;
+  /** Omitted means off, so a caller that forgets it never offers the audio. */
+  sampleAudioEnabled?: boolean;
 }
 
 // Associates a schema instance with its modes without changing its type, so
@@ -209,7 +212,7 @@ export function resolveModalDescription(
 /**
  * Builds the most-specific-first ladder of mode keys active for a context: the
  * compound `smallModel:{notation}` cell (small + non-barbeat), then the bare
- * notation (non-barbeat), then `smallModel` (small). Empty for large×barbeat.
+ * notation (non-barbeat), then `smallModel` (small), then `sampleAudioOff`.
  * @param context - The active notation and small-model flag
  * @returns Mode keys to try in precedence order
  */
@@ -231,6 +234,10 @@ function modeKeyLadder(context: ModeContext): ModeKey[] {
 
   if (small) {
     keys.push("smallModel");
+  }
+
+  if (context.sampleAudioEnabled !== true) {
+    keys.push("sampleAudioOff");
   }
 
   return keys;

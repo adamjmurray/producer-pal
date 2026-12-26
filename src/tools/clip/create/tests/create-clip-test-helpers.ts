@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { expect } from "vitest";
@@ -90,6 +88,14 @@ export function setupArrangementClipMocks({
   });
 
   return { liveSet, track, clip };
+}
+
+/** Register a Live Set in 4/4. */
+export function registerLiveSetInFourFour(): void {
+  registerMockObject("live-set", {
+    path: livePath.liveSet,
+    properties: { signature_numerator: 4, signature_denominator: 4 },
+  });
 }
 
 /**
@@ -218,6 +224,8 @@ export function setupSessionAudioClipMocks(
 
 interface SetupAudioArrangementMocksOptions {
   clipLength?: number;
+  /** Beats the clip spans on the timeline; the sample's length unless set */
+  span?: number;
 }
 
 /**
@@ -230,7 +238,7 @@ interface SetupAudioArrangementMocksOptions {
 export function setupAudioArrangementClipMocks(
   options: SetupAudioArrangementMocksOptions = {},
 ): ArrangementClipMockHandles {
-  const { clipLength = 8 } = options;
+  const { clipLength = 8, span = clipLength } = options;
 
   const liveSet = registerLiveSetWithTimeSig();
 
@@ -243,6 +251,7 @@ export function setupAudioArrangementClipMocks(
     methods: {
       create_audio_clip: (_sampleFile, start) => {
         clipProps.start_time = start;
+        clipProps.end_time = (start as number) + span;
 
         return ["id", "arrangement_audio_clip"];
       },

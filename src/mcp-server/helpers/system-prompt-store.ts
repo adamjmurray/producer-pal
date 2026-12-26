@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Reads and writes the user's custom system prompt at
@@ -18,6 +16,7 @@
 
 import { SYSTEM_INSTRUCTION } from "#src/shared/config.ts";
 import {
+  ConfigDeleteError,
   deleteConfigMarkdown,
   readConfigMarkdown,
   writeConfigMarkdown,
@@ -104,9 +103,15 @@ export function writeSystemPrompt(content: string): SystemPromptState {
  * Reset the custom system prompt to the built-in default (delete its file).
  *
  * @returns The prompt's new state (content cleared)
+ * @throws ConfigDeleteError when the file can't be deleted, so the custom
+ *   prompt still applies
  */
 export function deleteSystemPrompt(): SystemPromptState {
-  deleteConfigMarkdown(SYSTEM_PROMPT_FILENAME);
+  if (!deleteConfigMarkdown(SYSTEM_PROMPT_FILENAME)) {
+    throw new ConfigDeleteError(
+      "Couldn't reset the system prompt: its file is still on disk",
+    );
+  }
 
   return readSystemPromptState();
 }

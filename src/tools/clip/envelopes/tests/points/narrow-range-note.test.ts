@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -40,6 +38,12 @@ describe("narrowRangeNote", () => {
   it("notes a 0..1 ramp on a 0..127 parameter", () => {
     expect(narrowRangeNote(points(0, 1), parameter(0, 127))).toBe(
       "values span 0..1 of the param's 0..127 range",
+    );
+  });
+
+  it("counts a range of exactly 10 as wide", () => {
+    expect(narrowRangeNote(points(0, 1), parameter(0, 10))).toBe(
+      "values span 0..1 of the param's 0..10 range",
     );
   });
 

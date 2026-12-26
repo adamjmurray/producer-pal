@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,6 +64,71 @@ describe("readOneDevice on a plug-in host wrapper", () => {
       type: "audio-effect: Serum 2",
       hosted: true,
     });
+  });
+
+  it("gives the plug-in's format on a plain read, with no extra request", () => {
+    registerMaxDevice();
+    const heard = installWrapper({
+      info: () => ({ ...info("Serum 2"), loaded: "C74_VST3:/Serum2 1234567" }),
+    });
+
+    expect(readOneDevice({ path: "t0/d0" })).toStrictEqual({
+      id: "device-123",
+      path: "t0/d0",
+      type: "audio-effect: Serum 2",
+      hosted: true,
+      format: "VST3",
+    });
+    expect(
+      heard.map((request) => request.op),
+      "the format comes with `info`",
+    ).toStrictEqual(["info", "params"]);
+  });
+
+  it("gives the plug-in's param count on a plain read", () => {
+    registerMaxDevice();
+    const heard = installWrapper({
+      info: () => info("Serum 2"),
+      params: () => paramsOf(0, 543),
+    });
+
+    expect(readOneDevice({ path: "t0/d0" })).toStrictEqual({
+      id: "device-123",
+      path: "t0/d0",
+      type: "audio-effect: Serum 2",
+      hosted: true,
+      paramCount: 543,
+    });
+    expect(heard.find((request) => request.op === "params")).toStrictEqual({
+      deviceId: "device-123",
+      op: "params",
+      limit: 0,
+    });
+  });
+
+  it("leaves paramCount out when the wrapper can't count", () => {
+    registerMaxDevice();
+    installWrapper({
+      info: () => info("Serum 2"),
+      params: () => ({ success: false, error: "boom" }),
+    });
+
+    expect(readOneDevice({ path: "t0/d0" }).paramCount).toBeUndefined();
+  });
+
+  it.each([
+    ["no plug-in loaded", info(null)],
+    ["the plug-in not installed", infoReply(null, "Enstriate")],
+    ["the plug-in still loading", infoReply(null, "Enstriate", true)],
+  ])("asks for no count with %s", (_, reply) => {
+    registerMaxDevice();
+    const heard = installWrapper({
+      info: () => reply,
+      params: () => paramsOf(0, 543),
+    });
+
+    expect(readOneDevice({ path: "t0/d0" }).paramCount).toBeUndefined();
+    expect(heard.some((request) => request.op === "params")).toBe(false);
   });
 
   it("keeps a name the user gave the wrapper", () => {
@@ -166,7 +229,9 @@ describe("readOneDevice on a plug-in host wrapper", () => {
       op: "params",
       limit: 200,
     });
-    expect(result.paramCount).toBeUndefined();
+    // Given even though the list fits on one page.
+    expect(result.paramCount).toBe(2);
+    expect(heard.filter((request) => request.op === "params")).toHaveLength(1);
   });
 
   it("gives values as the plug-in displays them", () => {
@@ -207,7 +272,7 @@ describe("readOneDevice on a plug-in host wrapper", () => {
       params: () => paramsOf(1),
     });
 
-    readOneDevice({ path: "t0/d0", paramSearch: "  cut " });
+    const result = readOneDevice({ path: "t0/d0", paramSearch: "  cut " });
 
     expect(heard.find((request) => request.op === "params")).toStrictEqual({
       deviceId: "device-123",
@@ -215,6 +280,8 @@ describe("readOneDevice on a plug-in host wrapper", () => {
       search: "cut",
       limit: 200,
     });
+    // A search's one-page total is a match count, so it isn't given.
+    expect(result.paramCount).toBeUndefined();
   });
 
   it("caps a long list and says how many there are", () => {

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { z } from "zod";
@@ -17,18 +15,20 @@ const configBodySchema = z.object({
   projectContext: z
     .string()
     .max(MAX_CONTEXT_CONTENT_LENGTH, {
-      message: `must be at most ${MAX_CONTEXT_CONTENT_LENGTH} characters`,
+      error: `must be at most ${MAX_CONTEXT_CONTENT_LENGTH} characters`,
     })
     .nullable()
     .optional(),
   smallModelMode: z.boolean().optional(),
   jsonOutput: z.boolean().optional(),
   liveApiEnabled: z.boolean().optional(),
+  sampleAudioEnabled: z.boolean().optional(),
   remoteScriptEnabled: z.boolean().optional(),
   remoteScriptMinVersion: z.string().nullable().optional(),
+  scratchConfig: z.boolean().optional(),
   notation: z
     .custom<Notation>(isNotation, {
-      message: `must be one of: ${NOTATIONS.join(", ")}`,
+      error: `must be one of: ${NOTATIONS.join(", ")}`,
     })
     .optional(),
   tools: z.unknown().optional(),
@@ -110,6 +110,8 @@ const FIELD_TYPES: Record<string, string> = {
   smallModelMode: "boolean",
   jsonOutput: "boolean",
   liveApiEnabled: "boolean",
+  sampleAudioEnabled: "boolean",
   remoteScriptEnabled: "boolean",
   remoteScriptMinVersion: "string",
+  scratchConfig: "boolean",
 };

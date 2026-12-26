@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -13,6 +11,7 @@ import {
   deprecatedParam,
   getHiddenParam,
   hiddenParamWarnings,
+  unlistedParam,
 } from "../hidden-param.ts";
 import { getParamModes, param } from "../modal-config.ts";
 import { resolveToolSchema } from "../resolve-tool-schema.ts";
@@ -36,6 +35,17 @@ describe("deprecatedParam", () => {
       kind: "deprecated",
       replacedBy: "toPath",
     });
+  });
+
+  it("describes itself by its replacement, or by its guidance", () => {
+    expect(
+      deprecatedParam(z.string().optional(), { replacedBy: "toPath" })
+        .description,
+    ).toBe("deprecated: use toPath");
+    expect(
+      deprecatedParam(z.string().optional(), { guidance: "drop it" })
+        .description,
+    ).toBe("deprecated: drop it");
   });
 
   it("leaves published params untagged", () => {
@@ -124,6 +134,12 @@ describe("aliasParam", () => {
     });
   });
 
+  it("describes itself as an alias for the canonical param", () => {
+    expect(
+      aliasParam(z.string().optional(), { canonical: "path" }).description,
+    ).toBe("alias for path");
+  });
+
   it("composes with param()", () => {
     const schema = param(
       aliasParam(z.coerce.number().optional(), { canonical: "path" }),
@@ -135,6 +151,23 @@ describe("aliasParam", () => {
       canonical: "path",
     });
     expect(getParamModes(schema)?.smallModel).toBeNull();
+  });
+});
+
+describe("unlistedParam", () => {
+  const schema = { page: unlistedParam(z.coerce.number().optional()) };
+
+  it("validates the param but does not publish it", () => {
+    const { validating, published } = resolveToolSchema(schema, {});
+
+    expect(validating).toHaveProperty("page");
+    expect(published).not.toHaveProperty("page");
+  });
+
+  it("raises no warning when it is used", () => {
+    expect(
+      hiddenParamWarnings(["page"], collectHiddenParams(schema), { page: 2 }),
+    ).toStrictEqual([]);
   });
 });
 

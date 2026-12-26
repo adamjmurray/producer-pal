@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What the portal answers on its own while the device is down: the setup
@@ -401,8 +399,11 @@ describe("ppal-manage while the device is down", () => {
     expect(existsSync(join(library, "Remote Scripts", "Producer_Pal"))).toBe(
       true,
     );
-    // The wrappers still go in; only the device is missing.
-    expect(existsSync(join(library, ...DEVICE_DIR))).toBe(false);
+    // The companion devices still go in (the MPE adapter shares the device's
+    // folder); only the device is missing.
+    expect(existsSync(join(library, ...DEVICE_DIR, "Producer_Pal.amxd"))).toBe(
+      false,
+    );
   });
 
   it("installs nothing and says so for a User Library that isn't a folder", async () => {

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -350,6 +348,8 @@ export function useVoiceSession(
         setError(extractErrorMessage(err));
         await cleanup();
       }
+
+      return undefined;
     },
     [
       mcpUrl,

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -79,5 +77,29 @@ describe("InstallationOptions", () => {
         }),
       );
     });
+  });
+
+  it("puts the box back and shows why when the server refuses a change", async () => {
+    const why = "settings.json isn't valid JSON. Nothing was saved.";
+
+    // The mount read, then the write.
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({}))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: why }), { status: 500 }),
+      );
+    render(<InstallationOptions />);
+
+    expect(screen.getByTestId("installation-options-error").textContent).toBe(
+      "",
+    );
+    fireEvent.click(updates());
+
+    await waitForHookState(() => {
+      expect(screen.getByTestId("installation-options-error").textContent).toBe(
+        why,
+      );
+    });
+    expect(updates().checked).toBe(true);
   });
 });

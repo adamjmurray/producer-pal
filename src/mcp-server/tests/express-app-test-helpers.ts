@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type IncomingMessage, type Server, request } from "node:http";
@@ -185,12 +183,19 @@ export function setupRestRoutesServer(options: {
   const getConfig = (): {
     tools: string[];
     liveApiEnabled: boolean;
+    sampleAudioEnabled: boolean;
     notation: Notation;
     smallModelMode: boolean;
   } => {
     const config = options.getConfig();
 
-    return { notation: DEFAULT_NOTATION, smallModelMode: false, ...config };
+    return {
+      notation: DEFAULT_NOTATION,
+      smallModelMode: false,
+      // On, so every suite also shows REST never offers it.
+      sampleAudioEnabled: true,
+      ...config,
+    };
   };
 
   const state: RestRoutesTestState = {

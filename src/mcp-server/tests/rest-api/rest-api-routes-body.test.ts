@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -43,6 +41,23 @@ describe("REST API Routes – request bodies", () => {
     expect(JSON.parse(text).error).toBe(
       "trackIndex: a blank string is not a value for this param. Leave it out instead.",
     );
+  });
+
+  it("refuses sample-audio, which REST never offers, but not envelopes", async () => {
+    const refused = await postBody(
+      "ppal-read-clip",
+      '{"path":"t0/s0","include":["sample-audio"]}',
+    );
+
+    expect(refused.response.status).toBe(400);
+    expect(JSON.parse(refused.text).error).toBe("Validation failed");
+
+    const ran = await postBody(
+      "ppal-read-clip",
+      '{"path":"t0/s0","include":["envelopes"]}',
+    );
+
+    expect(ran.response.status).toBe(200);
   });
 
   it("refuses a blank a level down, inside a nested query", async () => {

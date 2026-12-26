@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -382,7 +380,7 @@ describe("ppal-connect", () => {
     const SCRIPT_PREFIX = "remoteScript:";
     const CURRENT_SCRIPT = /^remoteScript: (v\S+ )?running$/;
     // Only in standard mode, which resetConfig sets.
-    const WRAPPERS_PREFIX = "pluginWrappers:";
+    const WRAPPERS_PREFIX = "companionDevices:";
 
     /**
      * Call ppal-connect with versionCheck on a fresh connection, optionally

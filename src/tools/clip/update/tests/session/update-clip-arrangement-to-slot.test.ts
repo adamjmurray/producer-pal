@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
@@ -31,6 +29,8 @@ import { joinedClipReason } from "../../helpers/update-clip-test-helpers.ts";
 /** What the clip had to say about the move the last runMove ran. */
 let reasons: ClipReasons = newClipReasons();
 const movedReason = (): string => joinedClipReason(reasons, SOURCE_ID);
+/** What the last move journaled, for a throw to keep the entry. */
+let journal = vi.fn();
 
 const SOURCE_TRACK = 0;
 const DEST_TRACK = 1;
@@ -325,6 +325,8 @@ function runMove(opts: MoveOptions = {}): ClipResult[] {
   const updatedClips: ClipResult[] = [];
 
   reasons = newClipReasons();
+  journal = vi.fn();
+  reasons.journal = journal;
 
   handleArrangementToSlotMove({
     clip: LiveAPI.from(`id ${SOURCE_ID}`),
@@ -398,6 +400,15 @@ describe("handleArrangementToSlotMove", () => {
     expect(reason).not.toContain("can't be recovered");
     expect(updatedClips).toHaveLength(1);
     expect(updatedClips[0]?.id).toBe(SOURCE_ID);
+  });
+
+  it("journals the copy by id and path as soon as it exists", () => {
+    runMove();
+
+    expect(journal).toHaveBeenCalledWith(
+      `copy at t${DEST_TRACK}/s${DEST_SCENE}`,
+      { id: NEW_ID, path: `t${DEST_TRACK}/s${DEST_SCENE}` },
+    );
   });
 
   it("carries the source's name and color", () => {

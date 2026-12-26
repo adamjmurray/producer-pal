@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -17,6 +15,7 @@ import { createScene } from "#src/tools/scene/create-scene.ts";
 import { updateScene } from "#src/tools/scene/update-scene.ts";
 import { updateTrack } from "#src/tools/track/update/update-track.ts";
 import { readScene } from "#src/tools/scene/read-scene.ts";
+import { library } from "#src/tools/session/library.ts";
 import { playback } from "#src/tools/session/playback.ts";
 import { select } from "#src/tools/session/select.ts";
 import { resolveToolSchema } from "#src/tools/shared/tool-framework/resolve-tool-schema.ts";
@@ -399,6 +398,187 @@ describe("id and path beside their other spellings", () => {
       ).toBe("path names the target on its own - don't send paths with it");
     },
   );
+});
+
+/** How to call one tool with a param and the hidden param it replaced. */
+interface OldNameTool {
+  call: (args: Record<string, unknown>) => unknown;
+  /** A path the tool takes, sent whenever the pair itself isn't the target */
+  path?: string;
+  /** Args the call needs besides the pair */
+  args?: Record<string, unknown>;
+}
+
+const OLD_NAME_TOOLS: Record<string, OldNameTool> = {
+  "ppal-read-track": { call: (a) => readTrack(a), path: "t0" },
+  "ppal-create-track": { call: (a) => createTrack(a), path: "t+" },
+  "ppal-update-track": { call: (a) => updateTrack(a), path: "t0" },
+  "ppal-read-scene": { call: (a) => readScene(a), path: "s0" },
+  "ppal-create-scene": { call: (a) => createScene(a), path: "s+" },
+  "ppal-update-scene": { call: (a) => updateScene(a), path: "s0" },
+  "ppal-read-clip": { call: (a) => readClip(a), path: "t0/s0" },
+  "ppal-create-clip": { call: (a) => createClip(a), path: "t0/s0" },
+  "ppal-update-clip": { call: (a) => updateClip(a), path: "t0/s0" },
+  "ppal-read-device": { call: (a) => readDevice(a), path: "t0/d0" },
+  "ppal-create-device": { call: (a) => createDevice(a), path: "t0/d+" },
+  "ppal-update-device": { call: (a) => updateDevice(a), path: "t0/d0" },
+  "ppal-delete": {
+    call: (a) => deleteObject({ type: "track", ...a }),
+    path: "t0",
+  },
+  "ppal-duplicate": {
+    call: (a) => duplicate({ type: "clip", ...a }),
+    path: "t0/s0",
+  },
+  "ppal-select": { call: (a) => select(a), path: "t0/s0" },
+  "ppal-playback": {
+    call: (a) => playback({ action: "play-scene", ...a }),
+    path: "s0",
+  },
+  "ppal-library": { call: (a) => library({ action: "search", ...a }) },
+};
+
+// A value for each param of a pair. `path` comes from the tool.
+const OLD_NAME_VALUES: Record<string, unknown> = {
+  id: "1",
+  ids: "2",
+  trackId: "2",
+  sceneId: "2",
+  clipId: "2",
+  deviceId: "2",
+  paths: "t1",
+  trackIndex: 0,
+  sceneIndex: 0,
+  slot: "0/0",
+  slots: "0/0",
+  toSlot: "0/1",
+  toPath: "t0/s1",
+  arrangementStart: "1|1",
+  takeLane: 2,
+  inputRoutingType: "Ext. In",
+  inputRoutingTypeId: "1",
+  inputRoutingChannel: "1",
+  inputRoutingChannelId: "1",
+  outputRoutingType: "Master",
+  outputRoutingTypeId: "1",
+  outputRoutingChannel: "1",
+  outputRoutingChannelId: "1",
+  sends: [{ return: "A", gainDb: -6 }],
+  sendGainDb: -6,
+  sendReturn: "A",
+  split: "2|1",
+  arrangementSplit: "2|1",
+  device: "Delay",
+  deviceName: "Reverb",
+  devicePath: "t0/d0",
+  startLocator: "A",
+  startTime: "1|1",
+  loopStartLocator: "A",
+  loopStart: "1|1",
+  loopEndLocator: "B",
+  loopEnd: "5|1",
+  searches: [{ query: "a" }],
+  queries: [{ query: "b" }],
+};
+
+const ARRANGEMENT = { action: "update-arrangement", path: undefined };
+const TO_SONG_POSITION = { toPath: "t0[5|1]" };
+
+// Pairs that only collide for some values, with the values that do.
+const OLD_NAME_ARGS: Record<string, Record<string, unknown>> = {
+  "ppal-create-clip path arrangementStart": { path: "t0[5|1]" },
+  "ppal-create-clip path takeLane": { path: "t0/l1[1|1]" },
+  "ppal-update-clip toPath arrangementStart": TO_SONG_POSITION,
+  "ppal-duplicate toPath arrangementStart": TO_SONG_POSITION,
+  "ppal-duplicate toPath takeLane": { toPath: "t0/l1[1|1]" },
+  "ppal-playback startTime startLocator": ARRANGEMENT,
+  "ppal-playback loopStart loopStartLocator": ARRANGEMENT,
+  "ppal-playback loopEnd loopEndLocator": ARRANGEMENT,
+};
+
+// Pairs this suite doesn't call, each for the reason beside it.
+const OLD_NAME_EXEMPT = [
+  // A category, not a second name for the track: it has its own answer.
+  "ppal-read-track path trackType",
+  "ppal-select path trackType",
+  // count repeats a single path, and is refused beside a path list.
+  "ppal-create-track path count",
+  "ppal-create-scene path count",
+  // Needs a locator to look up: duplicate-locator.test.ts covers it.
+  "ppal-duplicate toPath locator",
+];
+
+/** One hidden param and the published one that replaced it. */
+interface OldNamePair {
+  key: string;
+  tool: string;
+  param: string;
+  hidden: string;
+}
+
+const OLD_NAME_PAIRS: OldNamePair[] = STANDARD_TOOL_DEFS.flatMap((def) => {
+  const { hidden, validating } = resolveToolSchema(
+    def.toolOptions.inputSchema,
+    {},
+  );
+
+  return Object.entries(hidden).flatMap(([name, info]) => {
+    // Select's id spellings each name a target of their own.
+    const param =
+      info.kind === "alias" && info.independent !== true
+        ? info.canonical
+        : info.kind === "deprecated"
+          ? info.replacedBy
+          : undefined;
+
+    return param != null && param in validating
+      ? [
+          {
+            key: `${def.toolName} ${param} ${name}`,
+            tool: def.toolName,
+            param,
+            hidden: name,
+          },
+        ]
+      : [];
+  });
+});
+
+// An arg and its old name in one call are refused whatever their values. The
+// pairs come from the schemas, so a new hidden param is checked without a case.
+describe("a param beside the hidden one it replaced", () => {
+  it.each(OLD_NAME_PAIRS.filter((pair) => !OLD_NAME_EXEMPT.includes(pair.key)))(
+    "$tool refuses $param with $hidden",
+    async ({ key, tool, param, hidden }) => {
+      const { call, path, args } = OLD_NAME_TOOLS[tool] as OldNameTool;
+      const message = await refusal(() =>
+        call({
+          path,
+          ...args,
+          [param]: param === "path" ? path : OLD_NAME_VALUES[param],
+          [hidden]: OLD_NAME_VALUES[hidden],
+          ...OLD_NAME_ARGS[key],
+        }),
+      );
+      const match =
+        /^(\w+) names the .+ on its own - don't send (.+) with it/.exec(
+          String(message),
+        );
+      const named = [match?.[1], ...(match?.[2] ?? "").split(" or ")];
+
+      // The message is the left side so a wrong refusal shows in the diff.
+      expect([message, named]).toStrictEqual([
+        expect.stringContaining("on its own"),
+        expect.arrayContaining([param, hidden]),
+      ]);
+    },
+  );
+
+  it("exempts only pairs the schemas still have", () => {
+    const keys = new Set(OLD_NAME_PAIRS.map((pair) => pair.key));
+
+    expect(OLD_NAME_EXEMPT.filter((key) => !keys.has(key))).toStrictEqual([]);
+  });
 });
 
 describe("refuseNamedTwice", () => {

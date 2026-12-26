@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { z } from "zod";
@@ -27,18 +25,19 @@ export const toolDefReadLiveSet = defineTool("ppal-read-live-set", {
             "mixer",
             "color",
             "locators",
+            "recording",
             "*",
           ]),
         )
         .default([]),
       {
         default:
-          'tracks, scenes = lists. routings, mixer, color = detail (use with tracks/scenes). locators = arrangement markers. "*" = all',
+          'tracks, scenes = lists. routings, mixer, color = detail (use with tracks/scenes). locators = arrangement markers. recording = Arrangement Record switch. "*" = all',
         // `routings` propagates to the nested track reads, so it goes for the
         // same reason it goes on read-track.
         smallModel: {
           description:
-            "tracks, scenes = lists. mixer, color = detail (use with tracks/scenes)",
+            "tracks, scenes = lists. mixer, color = detail (use with tracks/scenes). recording = Arrangement Record switch",
           excludeEnumValues: ["routings", "locators", "*"],
         },
       },

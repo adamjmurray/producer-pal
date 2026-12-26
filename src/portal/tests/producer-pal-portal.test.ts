@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -54,6 +52,7 @@ const OVERRIDE_ENV_VARS = [
   "NOTATION",
   "FORMAT",
   "LIVE_API",
+  "SAMPLE_AUDIO",
   "JSON_OUTPUT",
   "MCP_SERVER_ORIGIN",
 ] as const;
@@ -182,6 +181,19 @@ describe("producer-pal-portal", () => {
     it("enables the Direct Live API with --live-api", async () => {
       expect(await bridgeOptionsFor(["--live-api"])).toStrictEqual({
         liveApiEnabled: true,
+      });
+    });
+
+    it("turns sample audio on with --sample-audio", async () => {
+      expect(await bridgeOptionsFor(["--sample-audio"])).toStrictEqual({
+        sampleAudioEnabled: true,
+      });
+    });
+
+    it("forces sample audio off with SAMPLE_AUDIO=false", async () => {
+      process.env.SAMPLE_AUDIO = "false";
+      expect(await bridgeOptionsFor([])).toStrictEqual({
+        sampleAudioEnabled: false,
       });
     });
 

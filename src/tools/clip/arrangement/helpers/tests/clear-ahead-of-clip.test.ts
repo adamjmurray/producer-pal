@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The temp clip that clears a lengthening clip's way goes on every path, and a
@@ -132,6 +130,22 @@ describe("clearAheadOfClip", () => {
       isAudioClip: false,
       from: 8,
       to: 8,
+      context: { lanes: lanesWith(1) },
+      reportScratch: vi.fn(),
+    });
+
+    expect(track.call).not.toHaveBeenCalled();
+  });
+
+  it("lays nothing for a span of only the rounding", () => {
+    const track = tempClipTrack();
+
+    // 0.002 - 0.001 is exactly the epsilon; a span beyond it is cleared.
+    clearAheadOfClip({
+      track: track as unknown as LiveAPI,
+      isAudioClip: false,
+      from: 0.001,
+      to: 0.002,
       context: { lanes: lanesWith(1) },
       reportScratch: vi.fn(),
     });

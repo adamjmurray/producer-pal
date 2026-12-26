@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -101,6 +99,33 @@ describe("updateClip - Note updates", () => {
     expect(result).toStrictEqual({ id: "123", path: "t0/s0", noteCount: 2 }); // C3 and E3, D3 filtered out
   });
 
+  it("says on the entry when a pitch list plays as a chord on each beat", async () => {
+    setupMidiClipMock(mocks.clip123);
+
+    const result = await updateClip({ id: "123", notes: "C3 D3 E3 1|1,2,3" });
+
+    expect((result as { detail?: string }).detail).toBe(
+      "all 3 pitches play on each beat (9 notes). If you meant one pitch per beat, write [C3 D3 E3] 1|1,2,3 instead",
+    );
+    expect(capturedWarnings()).toHaveLength(0);
+  });
+
+  it("writes the chord hint's beats in the clip's meter", async () => {
+    setupMidiClipMock(mocks.clip123, {
+      signature_numerator: 6,
+      signature_denominator: 8,
+    });
+
+    const result = await updateClip({
+      id: "123",
+      notes: "C3 E3 G3 1|1,1+n/8,1+n/4",
+    });
+
+    expect((result as { detail?: string }).detail).toBe(
+      "all 3 pitches play on each beat (9 notes). If you meant one pitch per beat, write [C3 E3 G3] 1|1,2,3 instead; 6 notes shortened by the next note at the same pitch",
+    );
+  });
+
   it("skips notes on an audio clip without stopping the batch", async () => {
     setupAudioClipMock(mocks.clip123, { length: 8 });
     setupMidiClipMock(mocks.clip456);
@@ -159,8 +184,6 @@ describe("updateClip - Note updates", () => {
   it("merges midi-json notes onto existing notes", async () => {
     setupMidiClipMock(mocks.clip123);
 
-    // Seed with an existing C3; the merged write is captured, so the post-merge
-    // note count reads back the combined set.
     mockMergeNoteTracking(mocks.clip123, [DEFAULT_C3_NOTE]);
 
     const result = await updateClip(
@@ -171,18 +194,9 @@ describe("updateClip - Note updates", () => {
       { notation: "midi-json" },
     );
 
+    // The existing C3 stays as it is, so only the E3 is written
     expect(mocks.clip123.call).toHaveBeenCalledWith("add_new_notes", {
-      notes: [
-        DEFAULT_C3_NOTE,
-        {
-          pitch: 64,
-          start_time: 1,
-          duration: 1,
-          velocity: 100,
-          velocity_deviation: 0,
-          probability: 1,
-        },
-      ],
+      notes: [note(64, 1)],
     });
     expect(result).toStrictEqual({ id: "123", path: "t0/s0", noteCount: 2 });
   });
@@ -244,8 +258,6 @@ describe("updateClip - Note updates", () => {
   it("should apply transforms to existing notes without notes param", async () => {
     setupMidiClipMock(mocks.clip123);
 
-    // Seed the mock with pre-existing notes in Live API format (with extra properties)
-    // The Live API returns note_id, mute, release_velocity which must be stripped
     const existingNotes = [
       {
         note_id: 100,
@@ -271,25 +283,7 @@ describe("updateClip - Note updates", () => {
       },
     ];
 
-    let currentNotes: unknown[] = [...existingNotes];
-
-    mocks.clip123.call.mockImplementation(
-      (method: string, ...args: unknown[]) => {
-        if (method === "get_notes_extended") {
-          return JSON.stringify({ notes: currentNotes });
-        }
-
-        if (method === "remove_notes_extended") {
-          currentNotes = [];
-        }
-
-        if (method === "add_new_notes") {
-          currentNotes = (args[0] as { notes: typeof existingNotes }).notes;
-        }
-
-        return {};
-      },
-    );
+    mockMergeNoteTracking(mocks.clip123, existingNotes);
 
     const result = await updateClip({
       id: "123",
@@ -305,30 +299,9 @@ describe("updateClip - Note updates", () => {
       transformed: 2,
     });
 
-    // Verify add_new_notes was called with modified notes
-    expect(mocks.clip123.call).toHaveBeenCalledWith("add_new_notes", {
-      notes: [
-        {
-          pitch: 60,
-          start_time: 0,
-          duration: 1,
-          velocity: 50,
-          probability: 1,
-          velocity_deviation: 0,
-          mute: 0,
-          release_velocity: 64,
-        },
-        {
-          pitch: 64,
-          start_time: 1,
-          duration: 1,
-          velocity: 50,
-          probability: 1,
-          velocity_deviation: 0,
-          mute: 0,
-          release_velocity: 64,
-        },
-      ],
-    });
+    expect(mocks.clip123.call).toHaveBeenCalledWith(
+      "apply_note_modifications",
+      { notes: existingNotes.map((n) => ({ ...n, velocity: 50 })) },
+    );
   });
 });

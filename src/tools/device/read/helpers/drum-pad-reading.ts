@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Reading a drum pad, or anything reached through one. A pad path can pass
@@ -16,7 +14,7 @@ import {
   buildDrumPadFields,
   buildDrumPadFromChains,
   drumPadChainSummary,
-} from "#src/tools/shared/device/helpers/drum-pads-from-chains.ts";
+} from "#src/tools/shared/device/helpers/pads/drum-pads-from-chains.ts";
 import {
   buildAddressedChainInfo,
   buildChainInfo,
@@ -32,6 +30,10 @@ import {
   navigateRemainingSegments,
   nestedDrumRackHint,
 } from "#src/tools/shared/device/helpers/path/device-drumpad-navigation.ts";
+import {
+  endsOnPad,
+  resolveNestedPadGroup,
+} from "#src/tools/shared/device/helpers/pads/nested-pad.ts";
 import { type ReadOptions } from "./read-device-options.ts";
 
 /**
@@ -77,12 +79,15 @@ export function readDrumPadByPath(
   }
 
   if (remainingSegments.length > 0) {
-    return readDrumPadNestedTarget(
-      chains,
-      remainingSegments,
-      fullPath,
-      options,
-    );
+    // A path ending on a nested rack's pad reads that whole pad. One that isn't
+    // there falls through to the walk, which says what's wrong with the path.
+    const nested = endsOnPad(remainingSegments)
+      ? resolveNestedPadGroup(liveApiPath, drumPadNote, remainingSegments)
+      : null;
+
+    return nested == null
+      ? readDrumPadNestedTarget(chains, remainingSegments, fullPath, options)
+      : buildPadlessDrumPadInfo(nested.chains, nested.note, fullPath, options);
   }
 
   return pad

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Stryker mutation testing config.
@@ -45,6 +43,10 @@ export default {
   // Broad scopes run most of the suite first (~3 min on a dev machine), which
   // passes the 5-minute default on CI runners.
   dryRunTimeoutMinutes: 30,
+
+  // Some mutants fill a list forever. Uncapped, each worker grows to about 5 GB
+  // before it crashes, and a few at once can take down a 16 GB CI runner.
+  testRunnerNodeArgs: ["--max-old-space-size=2048"],
 
   // Source to mutate, selected by MUTATION_SCOPE (see mutation-scopes.mjs).
   // Excludes tests, test helpers, and type-only modules; generated peggy

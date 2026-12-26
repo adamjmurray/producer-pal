@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { LIVE_FLOAT_EPSILON } from "#src/shared/config.ts";
@@ -34,14 +32,14 @@ export function arrangementSpan(clip: LiveAPI): number | null {
  * @param meter - The source's time signature, to spell lengths in bars
  * @param meter.numerator - Time signature numerator
  * @param meter.denominator - Time signature denominator
- * @param cause - Why the length differs, for the entry
+ * @param shortCause - Why the copy is shorter, for the entry
  * @param losses - What the re-create lost, added to
  */
 export function noteSpanLoss(
   newClip: LiveAPI,
   sourceSpan: number | null,
   meter: { numerator: number; denominator: number },
-  cause: string,
+  shortCause: string,
   losses: string[],
 ): void {
   if (sourceSpan == null) {
@@ -56,6 +54,9 @@ export function noteSpanLoss(
 
   const spell = (beats: number): string =>
     abletonBeatsToDuration(beats, meter.numerator, meter.denominator);
+
+  const cause =
+    landed > sourceSpan ? "Live made the new clip longer" : shortCause;
 
   losses.push(`length is ${spell(landed)}, not ${spell(sourceSpan)}: ${cause}`);
 }

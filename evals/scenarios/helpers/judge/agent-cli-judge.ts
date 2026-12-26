@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Taylor Haun, Adam Murray
-// AI assistance: Codex (OpenAI), Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -45,11 +43,15 @@ export async function callAgentCliJudge(
       instructionsFile,
       model: judgeModel,
       effort,
+      preparedArgs:
+        (await transport.prepareArgs?.(transport, workingDir, {
+          instructions: systemPrompt,
+        })) ?? [],
     });
     const stdout = await spawnAgentCli(transport, args, prompt, {
       cwd: workingDir,
     });
-    const text = transport.parseStream(stdout).text.trim();
+    const text = transport.parseStream(stdout, workingDir).text.trim();
 
     printJudgeChunk(text);
     finishJudgeOutput();

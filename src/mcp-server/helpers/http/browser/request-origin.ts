@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Request, type Response } from "express";
@@ -107,6 +105,24 @@ export function isSameOriginRequest(origin: string, req: Request): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether a browser's Origin, if sent, is this server's own page: the chat UI
+ * served here (over loopback, the network or a tunnel), or in a dev build the
+ * Vite dev server. Origin-less (non-browser) clients pass.
+ *
+ * @param req - Express request
+ * @returns true unless a browser sent another site's Origin
+ */
+export function isOwnPageOrigin(req: Request): boolean {
+  const origin = req.get("Origin");
+
+  return (
+    origin == null ||
+    isSameOriginRequest(origin, req) ||
+    isViteDevOrigin(origin)
+  );
 }
 
 /**

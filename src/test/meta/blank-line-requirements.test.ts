@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -124,22 +122,21 @@ function assertBlankLineRatio(dirPath: string): void {
     "node_modules",
   ]);
 
-  if (insufficientFiles.length > 0) {
-    const details = insufficientFiles
-      .toSorted((a, b) => a.ratio - b.ratio)
-      .map(
-        (f) =>
-          `  - ${f.path}: ${(f.ratio * 100).toFixed(1)}% blank (${f.blankLines}/${f.totalLines} lines)`,
-      )
-      .join("\n");
+  const details = insufficientFiles
+    .toSorted((a, b) => a.ratio - b.ratio)
+    .map(
+      (f) =>
+        `  - ${f.path}: ${(f.ratio * 100).toFixed(1)}% blank (${f.blankLines}/${f.totalLines} lines)`,
+    )
+    .join("\n");
 
-    expect.fail(
-      `Found ${insufficientFiles.length} file(s) with less than ${MIN_BLANK_LINE_RATIO * 100}% blank lines:\n${details}\n\n` +
-        `Add blank lines between logical sections to improve readability.`,
-    );
-  }
+  const advice =
+    "Add blank lines between logical sections to improve readability.";
 
-  expect(insufficientFiles).toHaveLength(0);
+  expect(
+    insufficientFiles,
+    `Found ${insufficientFiles.length} file(s) with less than ${MIN_BLANK_LINE_RATIO * 100}% blank lines:\n${details}\n\n${advice}`,
+  ).toHaveLength(0);
 }
 
 describe("Blank line requirements", () => {

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -198,7 +196,8 @@ describe("duplicateClipSlot", () => {
     expect(duplicateClipSlot(0, 0, 1, 0, null)).toStrictEqual({
       path: "t1/s0",
       ok: false,
-      detail: "track t1 (id live_set/tracks/1) is frozen; unfreeze it first",
+      detail:
+        "track t1 (id live_set/tracks/1) is frozen; ask the user to unfreeze it",
     });
     expect(sourceClipSlot.call).not.toHaveBeenCalled();
   });
@@ -328,7 +327,8 @@ describe("duplicate to clip slots", () => {
       {
         path: "t2/s0",
         ok: false,
-        detail: "track t2 (id live_set/tracks/2) is frozen; unfreeze it first",
+        detail:
+          "track t2 (id live_set/tracks/2) is frozen; ask the user to unfreeze it",
       },
     ]);
     expect(capturedWarnings()).toStrictEqual([]);

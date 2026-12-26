@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type NoteEvent } from "#src/notation/types.ts";
@@ -30,7 +28,7 @@ export function getClipNoteCount(clip: LiveAPI): number {
 
 /**
  * Read a clip's raw notes split by mute. The model sees and edits `visible`; a
- * write that removes all notes and re-adds them must put `muted` back.
+ * write must leave `muted` in the clip.
  * @param clip - LiveAPI clip object
  * @returns The scan window's notes, split by mute
  */
@@ -262,41 +260,77 @@ function windowStart(clip: LiveAPI): number {
   return regionStart - (clip.getProperty("length") as number);
 }
 
-/** The notes a clip plays start in [from, to), in note time. */
-export interface ClipPlayRegion {
+/** One stretch of a clip's content that plays: [from, to), in note time. */
+export interface PlaySpan {
   from: number;
   to: number;
 }
 
+/** The stretches a note must start in to play, earliest first. */
+export type ClipPlayRegion = PlaySpan[];
+
 /**
  * Where a MIDI clip's notes play. A looping clip plays from start_marker once,
- * then loops loop_start..loop_end.
+ * then loops loop_start..loop_end. An arrangement clip stops where it ends on
+ * the timeline, however far its markers reach: Live keeps a trimmed or split
+ * clip's notes and markers and only shortens the clip.
  * @param clip - The MIDI clip
- * @returns The region a note must start in to play
+ * @returns The stretches a note must start in to play
  */
 export function clipPlayRegion(clip: LiveAPI): ClipPlayRegion {
   const looping = (clip.getProperty("looping") as number) > 0;
   const startMarker = clip.getProperty("start_marker") as number;
+  const reach =
+    (clip.getProperty("is_arrangement_clip") as number) > 0
+      ? (clip.getProperty("end_time") as number) -
+        (clip.getProperty("start_time") as number)
+      : Infinity;
 
-  return {
-    from: looping
-      ? Math.min(startMarker, clip.getProperty("loop_start") as number)
-      : startMarker,
-    to: clip.getProperty(looping ? "loop_end" : "end_marker") as number,
+  if (!looping) {
+    const endMarker = clip.getProperty("end_marker") as number;
+
+    return [
+      { from: startMarker, to: Math.min(endMarker, startMarker + reach) },
+    ];
+  }
+
+  const loopStart = clip.getProperty("loop_start") as number;
+  const loopEnd = clip.getProperty("loop_end") as number;
+  // Beats left once the first pass reaches the loop end, spent from loop_start
+  const wrapped = loopStart + reach - (loopEnd - startMarker);
+
+  if (startMarker <= loopStart || wrapped >= startMarker - SAME_TIME_EPSILON) {
+    return [
+      {
+        from: Math.min(startMarker, loopStart),
+        to: Math.min(loopEnd, startMarker + reach),
+      },
+    ];
+  }
+
+  const firstPass = {
+    from: startMarker,
+    to: Math.min(loopEnd, startMarker + reach),
   };
+
+  return wrapped > loopStart + SAME_TIME_EPSILON
+    ? [{ from: loopStart, to: wrapped }, firstPass]
+    : [firstPass];
 }
 
 /**
  * Whether a note starts outside the region, so it never plays.
  * @param note - Anything with a start_time
  * @param region - The clip's play region
- * @returns True when the note starts before the region or at or after its end
+ * @returns True when the note starts in none of the region's stretches
  */
 export function startsOutside(
   note: { start_time: number },
   region: ClipPlayRegion,
 ): boolean {
-  return note.start_time < region.from || note.start_time >= region.to;
+  return !region.some(
+    (span) => note.start_time >= span.from && note.start_time < span.to,
+  );
 }
 
 /**

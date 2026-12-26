@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { assertDefined, errorMessage } from "#src/shared/error-message.ts";
@@ -114,7 +112,12 @@ function wrapEffectsInRack(
   const { container, position } =
     destination ??
     getDeviceInsertionPoint(assertDefined(devices[0], "first device").device);
-  const rack = insertRack(container, position, rackType);
+  const rack = insertRack(
+    container,
+    position,
+    rackType,
+    devices.map(({ device }) => device),
+  );
 
   // Nothing removes the rack, so a throw from here on still changed the Set.
   markSetChanged();

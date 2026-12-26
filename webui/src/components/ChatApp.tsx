@@ -1,10 +1,9 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { ChatScreen } from "#webui/components/chat/ChatScreen";
 import { type ModeAppProps } from "#webui/components/mode-context";
+import { useThinkingLevels } from "#webui/hooks/settings/helpers/use-thinking-levels";
 import {
   type ChatModeProps,
   useChatModeState,
@@ -45,6 +44,13 @@ export function ChatApp(props: ChatAppProps) {
     systemInstruction,
     importedPromptDiffers,
   } = useChatModeState(props);
+  // The open conversation's model, else the one a new chat would use.
+  const thinkingProvider = chat.activeProvider ?? settings.savedProvider;
+  const thinkingLevels = useThinkingLevels(
+    thinkingProvider,
+    chat.activeModel ?? settings.savedModel,
+    settings.getProviderConnection(thinkingProvider).baseUrl,
+  );
 
   return (
     <ChatScreen
@@ -66,6 +72,7 @@ export function ChatApp(props: ChatAppProps) {
       headerInfo={headerInfo}
       activeThinking={chat.activeThinking}
       defaultThinking={settings.thinking}
+      thinkingLevels={thinkingLevels}
       mcpStatus={mcpStatus}
       mcpError={mcpError}
       checkMcpConnection={checkMcpConnection}

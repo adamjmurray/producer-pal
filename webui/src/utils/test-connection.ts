@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { LOCAL_MODEL_PROXY_ERROR_HEADER } from "#src/shared/config";
@@ -12,13 +10,15 @@ export type TestConnectionResult =
   | { ok: true; message: string }
   | { ok: false; message: string };
 
-const CLOUD_PROVIDERS = new Set<Provider>([
+// Unsloth is local but refuses every call without its key.
+const KEYED_PROVIDERS = new Set<Provider>([
   "anthropic",
   "gemini",
   "openai",
   "mistral",
   "openrouter",
   "vercel",
+  "unsloth",
 ]);
 
 const TIMEOUT_MS = 10_000;
@@ -76,6 +76,11 @@ const CONFIG_BUILDERS: Record<Provider, ConfigBuilder> = {
     headers: {},
   }),
 
+  unsloth: (apiKey, baseUrl) => ({
+    url: `${getBaseUrl("unsloth", baseUrl)}/models`,
+    headers: { Authorization: `Bearer ${apiKey}` },
+  }),
+
   custom: (apiKey, baseUrl) => {
     const headers: Record<string, string> = {};
 
@@ -99,7 +104,7 @@ export async function testConnection(
   apiKey: string,
   baseUrl?: string,
 ): Promise<TestConnectionResult> {
-  if (CLOUD_PROVIDERS.has(provider) && !apiKey) {
+  if (KEYED_PROVIDERS.has(provider) && !apiKey) {
     return { ok: false, message: "API key required" };
   }
 
@@ -112,7 +117,7 @@ export async function testConnection(
   const timeout = setTimeout(controller.abort.bind(controller), TIMEOUT_MS);
 
   try {
-    const send = proxyFetchFor(provider, baseUrl) ?? fetch;
+    const send = proxyFetchFor(provider, config.url) ?? fetch;
     const response = await send(config.url, {
       headers: config.headers,
       signal: controller.signal,

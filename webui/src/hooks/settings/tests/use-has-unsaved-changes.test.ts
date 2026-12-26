@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -40,6 +38,7 @@ function makeSettings(
     subagentPresetId: null,
     savedSubagentPresetId: null,
     liveApiEnabledDirty: false,
+    sampleAudioEnabledDirty: false,
     notationDirty: false,
     settingsLoaded: true,
     ...over,
@@ -94,6 +93,14 @@ function renderWithOpenModal(initialSettings: UseSettingsReturn) {
 }
 
 describe("useHasUnsavedChanges", () => {
+  it("detects an applied context size", () => {
+    const { result, update } = renderWithOpenModal(makeSettings());
+
+    update(makeSettings({ contextLengths: { qwen3: 65536 } }));
+
+    expect(result.current).toBe(true);
+  });
+
   it("detects a voice change after opening from a closed modal", () => {
     const { result, update } = renderWithModal(makeSettings(), false);
 

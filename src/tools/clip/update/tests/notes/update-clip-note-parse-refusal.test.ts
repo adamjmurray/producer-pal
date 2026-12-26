@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -59,7 +57,7 @@ describe("updateClip - unreadable note edits refused before the clip is touched"
     expect(result[0]).not.toHaveProperty("ok");
     expect(mocks.clip123.set).toHaveBeenCalledWith("name", "X");
     expect(mocks.clip123.call).toHaveBeenCalledWith(
-      "add_new_notes",
+      "apply_note_modifications",
       expect.anything(),
     );
     expect(result[1]).toStrictEqual({

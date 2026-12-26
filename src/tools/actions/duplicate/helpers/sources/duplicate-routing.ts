@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Routing a new track back to the one it was copied from. Everything this
@@ -13,6 +11,11 @@ import {
   type TargetNotes,
 } from "#src/tools/shared/helpers/target-notes.ts";
 import { targetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
+import {
+  canBeArmed,
+  cantArmReason,
+  writeArm,
+} from "#src/tools/track/update/helpers/track-switch-updates.ts";
 
 export interface RoutingType {
   display_name: string;
@@ -50,62 +53,52 @@ export function configureRouting(
 }
 
 /**
- * Find the correct routing option for a track when duplicate names exist
+ * Pick the source track's routing option when several options share its name.
+ * Live lists a track's output options in track order and leaves the track
+ * itself out, so the source's option sits where the source does among the
+ * other tracks of that name.
  * @param sourceTrack - The source track LiveAPI object
  * @param sourceTrackName - The source track's name
  * @param availableTypes - Available output routing types from the new track
- * @returns The correct routing option or undefined
+ * @param newTrack - The track being routed, which its own options leave out
+ * @returns The source's option, or undefined when it can't be told apart
  */
 export function findRoutingOptionForDuplicateNames(
   sourceTrack: LiveAPI,
   sourceTrackName: string,
   availableTypes: RoutingType[],
+  newTrack: LiveAPI,
 ): RoutingType | undefined {
-  // Get all routing options with the same name
   const matchingOptions = availableTypes.filter(
     (type) => type.display_name === sourceTrackName,
   );
 
-  // If only one match, return it (no duplicates)
   if (matchingOptions.length <= 1) {
     return matchingOptions[0];
   }
 
-  // Multiple matches - need to find the correct one
-  const liveSet = LiveAPI.from(livePath.liveSet);
-  const allTrackIds = liveSet.getChildIds("tracks");
+  // Raw getProperty is fine here: 2+ options matched sourceTrackName as a
+  // string, so an all-digit name already returned above.
+  const sameNamed = LiveAPI.from(livePath.liveSet)
+    .getChildIds("tracks")
+    .map((trackId) => LiveAPI.from(trackId))
+    .filter(
+      (track) =>
+        track.id !== newTrack.id &&
+        track.getProperty("name") === sourceTrackName,
+    );
 
-  // Find all tracks with the same name and their info
-  const tracksWithSameName = allTrackIds
-    .map((trackId, index) => {
-      const track = LiveAPI.from(trackId);
+  // A same-named track Live doesn't offer (it can't take this track's output)
+  // would shift the positions, so only trust them when the counts agree. The
+  // caller reports an ambiguous name otherwise.
+  if (sameNamed.length !== matchingOptions.length) {
+    return undefined;
+  }
 
-      return {
-        index,
-        id: track.id,
-        // Raw getProperty is fine here: this only runs once matchingOptions
-        // above found 2+ display_name (string) matches for sourceTrackName,
-        // so an all-digit sourceTrackName already exited above and can never
-        // reach this comparison.
-        name: track.getProperty("name"),
-      };
-    })
-    .filter((track) => track.name === sourceTrackName);
-
-  // Sort by ID (creation order) - IDs are numeric strings
-  tracksWithSameName.sort((a, b) => {
-    const idA = Number.parseInt(a.id, 10);
-    const idB = Number.parseInt(b.id, 10);
-
-    return idA - idB;
-  });
-
-  // Find source track's position in the sorted list
-  const sourcePosition = tracksWithSameName.findIndex(
+  const sourcePosition = sameNamed.findIndex(
     (track) => track.id === sourceTrack.id,
   );
 
-  // The caller reports the same thing either way: the name is ambiguous.
   return sourcePosition === -1 ? undefined : matchingOptions[sourcePosition];
 }
 
@@ -122,12 +115,13 @@ function configureSourceTrackInput(
   notes: TargetNotes,
 ): void {
   const wasArmed = sourceTrack.getProperty("arm") === 1;
-
-  sourceTrack.set("arm", 1);
-
+  const armFailure = canBeArmed(sourceTrack)
+    ? writeArm(sourceTrack, true)
+    : cantArmReason(sourceTrack, true);
   const did = [
-    ...(wasArmed ? [] : ["armed it"]),
+    ...(wasArmed || armFailure != null ? [] : ["armed it"]),
     ...(silenceInput(sourceTrack) ?? []),
+    ...(armFailure == null ? [] : [`could not arm it: ${armFailure}`]),
   ];
 
   if (did.length > 0) {
@@ -194,6 +188,7 @@ function applyOutputRouting(
           sourceTrack,
           sourceTrackName,
           availableTypes as RoutingType[],
+          newTrack,
         )
       : matching[0];
 

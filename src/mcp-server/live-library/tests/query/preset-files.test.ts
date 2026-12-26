@@ -1,12 +1,9 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import {
   afterAll,
   beforeAll,
@@ -18,19 +15,15 @@ import {
 } from "vitest";
 import { fourCC } from "../../library-filters.ts";
 import { findPresetFiles } from "../../query/preset-files.ts";
+import { FLDR } from "../fixtures/library-fixture.ts";
+import { openFixtureDb } from "../fixtures/open-fixture-db.ts";
 
-const { findLiveFilesDbPath } = vi.hoisted(() => ({
-  findLiveFilesDbPath: vi.fn<() => Promise<string | null>>(),
-}));
+vi.mock(import("../../live-db-path.ts"));
 
-vi.mock(import("../../live-db-path.ts"), () => ({
-  findLiveFilesDbPath,
-  findLivePluginsDbPath: vi.fn(),
-  liveDatabaseDir: vi.fn(),
-  setRunningLiveMajor: vi.fn(),
-}));
+const { findLiveFilesDbPath } = vi.mocked(
+  await import("../../live-db-path.ts"),
+);
 
-const FLDR = fourCC("fldr");
 const ADV = fourCC("adv-");
 const ADG = fourCC("adg-");
 const WAV = fourCC("wav-");
@@ -105,7 +98,7 @@ function tooDeepRows(): Row[] {
  */
 function writeDb(): string {
   const path = join(dir, "Live-files-12300.db");
-  const db = new DatabaseSync(path);
+  const db = openFixtureDb(path);
 
   db.exec(`
     CREATE TABLE files (file_id INTEGER PRIMARY KEY, parent_id INTEGER,

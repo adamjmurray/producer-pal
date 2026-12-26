@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -27,6 +25,12 @@ import {
 } from "./drum-pad-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
+
+interface PadCopyResult {
+  id: string;
+  path: string;
+  detail?: string;
+}
 
 describe("ppal-duplicate drum-pad", () => {
   it("copies a pad's chain state and devices to an empty pad", async () => {
@@ -90,15 +94,24 @@ describe("ppal-duplicate drum-pad", () => {
 
     const sourceId = (await readDrumPad(ctx.client!, `${rackPath}/pC1`)).id;
 
-    await ctx.client!.callTool({
-      name: "ppal-duplicate",
-      arguments: {
-        type: "drum-pad",
-        id: sourceId,
-        toPath: `${rackPath}/pD1`,
-        name: "Layered",
-      },
-    });
+    const copied = parseToolResult<PadCopyResult>(
+      await ctx.client!.callTool({
+        name: "ppal-duplicate",
+        arguments: {
+          type: "drum-pad",
+          id: sourceId,
+          toPath: `${rackPath}/pD1`,
+          name: "Layered",
+        },
+      }),
+    );
+
+    // The entry names both layers, and which one is the copy's.
+    expect(copied.path).toBe(`${rackPath}/pD1`);
+    expect(copied.detail).toBe(
+      "layered onto the pad, which now holds 2 layers: " +
+        `${rackPath}/pD1/c0 (this copy), ${rackPath}/pD1/c1`,
+    );
 
     await sleep(150);
 
@@ -114,6 +127,47 @@ describe("ppal-duplicate drum-pad", () => {
     expect(pad.chains?.map((c) => c.name)).toStrictEqual([
       "Layered",
       "Resident",
+    ]);
+  });
+
+  it("layers two sources onto one pad and names the layers", async () => {
+    const { rackPath } = await createTrackWithDrumRack(ctx.client!);
+
+    const entries = parseToolResult<PadCopyResult[]>(
+      await ctx.client!.callTool({
+        name: "ppal-duplicate",
+        arguments: {
+          type: "drum-pad",
+          path: `${rackPath}/pC1,${rackPath}/pD1`,
+          toPath: `${rackPath}/pE1,${rackPath}/pE1`,
+          name: "First,Second",
+        },
+      }),
+    );
+
+    await sleep(150);
+
+    const pad = await readDrumPad(ctx.client!, `${rackPath}/pE1`);
+
+    expect(pad.chains?.map((c) => c.name).toSorted()).toStrictEqual([
+      "First",
+      "Second",
+    ]);
+
+    // The pad was empty for the first copy; the second landed on the first.
+    const second = pad.chains?.findIndex((c) => c.name === "Second");
+    const layers = [0, 1].map(
+      (index) =>
+        `${rackPath}/pE1/c${index}${index === second ? " (this copy)" : ""}`,
+    );
+
+    expect(entries).toStrictEqual([
+      { id: pad.id, path: `${rackPath}/pE1` },
+      {
+        id: pad.id,
+        path: `${rackPath}/pE1`,
+        detail: `layered onto the pad, which now holds 2 layers: ${layers.join(", ")}`,
+      },
     ]);
   });
 

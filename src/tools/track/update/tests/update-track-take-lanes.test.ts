@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Claude Code (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -411,7 +409,13 @@ describe("updateTrack take lane targets", () => {
 
     expect(() =>
       updateTakeLane(
-        { entry: "t0/l+", trackIndex: 0, laneIndex: null, work: true },
+        {
+          entry: "t0/l+",
+          trackIndex: 0,
+          trackId: track.id,
+          laneIndex: null,
+          work: true,
+        },
         "Take A",
         [],
         landed,
@@ -421,10 +425,16 @@ describe("updateTrack take lane targets", () => {
   });
 
   it("leaves an existing lane as it is when asked nothing of it", () => {
-    registerTakeLaneTrack({ initialLanes: 1 });
+    const lanedTrack = registerTakeLaneTrack({ initialLanes: 1 });
 
     const result = updateTakeLane(
-      { entry: "t0/l0", trackIndex: 0, laneIndex: 0, work: false },
+      {
+        entry: "t0/l0",
+        trackIndex: 0,
+        trackId: lanedTrack.id,
+        laneIndex: 0,
+        work: false,
+      },
       undefined,
       [],
       vi.fn(),

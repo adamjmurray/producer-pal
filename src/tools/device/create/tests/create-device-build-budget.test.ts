@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Budget test for a batch device build.
@@ -92,8 +90,9 @@ describe("createDevice build budget", () => {
     await createDevice({ device: "Operator", path: paths.join(",") });
 
     // The track and the rack are the same objects for every path. CHAINS times
-    // this many means each path re-walked the prefix.
-    expect(resolves("live_set tracks *")).toBe(1);
+    // this many means each path re-walked the prefix. The track is built once
+    // more after the writes, to ask whether it is frozen.
+    expect(resolves("live_set tracks *")).toBe(2);
     expect(resolves("live_set tracks * devices *")).toBe(1);
 
     // One chain each, and one object per created device rather than two.

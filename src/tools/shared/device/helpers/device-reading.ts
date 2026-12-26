@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { DEVICE_TYPE } from "#src/tools/constants.ts";
@@ -11,7 +9,7 @@ import {
   trimmedParamName,
 } from "./param-reading.ts";
 import { isUnusedHiddenMacro } from "./params/hidden-macros.ts";
-import { processDrumPads } from "./drum-pads-from-chains.ts";
+import { processDrumPads } from "./pads/drum-pads-from-chains.ts";
 import { MAX_READ_PARAMS } from "./params/param-read-cap.ts";
 import { buildChainInfo } from "./chain-info.ts";
 import { buildChainPath, buildReturnChainPath } from "./path/insertion-path.ts";

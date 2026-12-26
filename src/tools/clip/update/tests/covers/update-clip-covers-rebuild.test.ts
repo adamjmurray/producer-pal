@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A move to a take lane re-creates the clip. One that can't be re-created (a
@@ -12,6 +10,7 @@ import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { setMidiClipType } from "#src/test/helpers/mock-registry-test-helpers.ts";
 import { children } from "#src/test/mocks/mock-live-api.ts";
 import {
+  lookupMockObject,
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
@@ -98,4 +97,23 @@ describe("updateClip - a move that can't be re-created covers nothing", () => {
       expect(result[1]?.detail).toContain(why);
     },
   );
+});
+
+describe("updateClip - a move that can't be re-created, with a shorter length", () => {
+  // The shortening runs before the move, so a move that is refused must stop it
+  // too, or the call changes a clip it says it left alone.
+  it("leaves the clip at its length when its move is refused", async () => {
+    register("no-sample", false);
+
+    await expect(
+      updateClip({
+        id: "B",
+        toPath: `t${DEST_TRACK}/l0[5|1]`,
+        arrangementLength: "n/4",
+      }),
+    ).rejects.toThrow(
+      "not moved: it's an audio clip with no sample file; drag it in Live's UI; not resized",
+    );
+    expect(lookupMockObject("B")?.set).not.toHaveBeenCalled();
+  });
 });

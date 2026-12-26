@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Params that are accepted but not published. Two intents, one mechanism:
@@ -84,7 +82,15 @@ export interface AliasParamInfo {
   independent?: boolean;
 }
 
-export type HiddenParamInfo = DeprecatedParamInfo | AliasParamInfo;
+/** A param only a result ever asks for, so it has no canonical name to steer to. */
+export interface UnlistedParamInfo {
+  kind: "unlisted";
+}
+
+export type HiddenParamInfo =
+  | DeprecatedParamInfo
+  | AliasParamInfo
+  | UnlistedParamInfo;
 
 // Tags the schema instance without changing its type, so every other consumer
 // still sees an ordinary ZodType. See schema-tags.ts.
@@ -126,6 +132,19 @@ export function aliasParam<T extends ZodType>(
     HIDDEN_TAG,
     { kind: "alias", ...info } satisfies AliasParamInfo,
   );
+}
+
+/**
+ * Marks a param as unlisted: accepted and validated, never published, and used
+ * without a warning. For a param a tool result tells the model to send, which
+ * would only cost every other caller schema tokens.
+ * @param schema - The param's Zod schema
+ * @returns The schema, tagged as unlisted
+ */
+export function unlistedParam<T extends ZodType>(schema: T): T {
+  return tagSchema(schema, HIDDEN_TAG, {
+    kind: "unlisted",
+  } satisfies UnlistedParamInfo);
 }
 
 /**
@@ -185,7 +204,7 @@ export function hiddenParamWarnings(
   for (const key of usedKeys) {
     const info = hidden[key];
 
-    if (info == null) {
+    if (info == null || info.kind === "unlisted") {
       continue;
     }
 

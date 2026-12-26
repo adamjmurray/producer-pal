@@ -1,16 +1,13 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { registerSkillOverridesRoutes } from "#src/mcp-server/routes/skill-overrides-route.ts";
 import { SKILL_SLOT_NAMES } from "#src/skills/skill-slots.ts";
 import {
-  type MarkdownRouteServer,
   errorOf,
   putJson,
-  startMarkdownRouteServer,
+  useMarkdownRouteServer,
   useTempConfigDir,
 } from "../config-dir-test-helpers.ts";
 
@@ -18,16 +15,10 @@ import {
 // rather than the inert-under-Vitest path (env unset).
 useTempConfigDir();
 
-let server: MarkdownRouteServer;
 let base = "";
 
-beforeAll(async () => {
-  server = await startMarkdownRouteServer(registerSkillOverridesRoutes);
-  base = `${server.baseUrl}/skill-overrides`;
-});
-
-afterAll(async () => {
-  await server.close();
+useMarkdownRouteServer(registerSkillOverridesRoutes, (baseUrl) => {
+  base = `${baseUrl}/skill-overrides`;
 });
 
 interface SlotState {

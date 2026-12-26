@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type ClipResult } from "#src/tools/clip/helpers/clip-results.ts";
@@ -30,6 +28,7 @@ import {
 } from "./helpers/call/resolve-clip-targets.ts";
 import { settleClipUpdate } from "./helpers/call/settle-clip-update.ts";
 import { writeClip } from "./helpers/call/write-clip.ts";
+import { unheardClipWrite } from "./helpers/entries/unheard-clip-writes.ts";
 
 /** What update-clip answers: a lone entry, or one entry per target. */
 export type UpdateClipResult = PipelineResult<ClipResult>;
@@ -131,5 +130,7 @@ function clipWriteSpec(
       idAt: (path) => clipIdAtPath(path, "path").id,
       whereIs: (id) => whereObjectIs(id),
     },
+    unheardWhenFrozen: (_target, _checked, entry, landed) =>
+      unheardClipWrite(entry, landed),
   };
 }

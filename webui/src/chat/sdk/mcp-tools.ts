@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -8,7 +6,7 @@ import { type ToolSet, jsonSchema } from "ai";
 import { CLIENT_TOOL_TIMEOUT_MS } from "#src/shared/config";
 import { type Notation } from "#src/shared/notation";
 import { connectAndListTools } from "#webui/chat/helpers/connect-and-list-tools";
-import { extractMcpText } from "#webui/lib/utils/mcp-content";
+import { extractMcpText, withoutAudio } from "#webui/lib/utils/mcp-content";
 
 /** Result of creating AI SDK tools from MCP */
 export interface McpTools {
@@ -53,26 +51,25 @@ export async function createMcpTools(
         t.inputSchema as Parameters<typeof jsonSchema>[0],
       ),
       execute: async (args: Record<string, unknown>) => {
-        // Explicit timeout, not the SDK's 60s default: that default ties the
-        // client's deadline to the device's ceiling, and the device's answer
-        // (partial results plus a warning) has to win that race.
+        // Explicit timeout, not the SDK's 60s default: the device may take up
+        // to 120s, and its answer (partial results plus a warning) has to come
+        // before we give up.
         const result = await mcpClient.callTool(
           { name: t.name, arguments: args },
           undefined,
           { timeout: CLIENT_TOOL_TIMEOUT_MS },
         );
 
-        if (result.isError) {
-          // Content is always the array form for error responses
-          const content = result.content as Array<{
-            type: string;
-            text?: string;
-          }>;
+        const content = result.content as Array<{
+          type: string;
+          text?: string;
+        }>;
 
+        if (result.isError) {
           throw new Error(extractMcpText(content));
         }
 
-        return result.content;
+        return withoutAudio(content);
       },
     };
   }

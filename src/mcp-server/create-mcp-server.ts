@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -126,6 +124,7 @@ export const SMALL_MODEL_HIDDEN_TOOLS: ReadonlySet<string> = new Set(
 interface CreateMcpServerOptions {
   smallModelMode?: boolean;
   liveApiEnabled?: boolean;
+  sampleAudioEnabled?: boolean;
   tools?: string[];
   /**
    * Active notation (`config.notation`). Threaded to each tool so notation-keyed
@@ -149,9 +148,11 @@ export function createMcpServer(
   const {
     smallModelMode = false,
     liveApiEnabled = false,
+    sampleAudioEnabled = false,
     tools,
     notation,
   } = options;
+  const modes = { smallModelMode, notation, sampleAudioEnabled };
   const includedSet = tools ? new Set(tools) : null;
 
   // The setting rides in the initialize result so a portal can read it over
@@ -173,7 +174,7 @@ export function createMcpServer(
       continue;
     }
 
-    toolDef(server, callLiveApi, { smallModelMode, notation });
+    toolDef(server, callLiveApi, modes);
   }
 
   // Goes through the same tools whitelist as standard tools.
@@ -182,13 +183,13 @@ export function createMcpServer(
     (!includedSet || includedSet.has(toolDefLiveApi.toolName))
   ) {
     for (const toolDef of OPT_IN_TOOL_DEFS) {
-      toolDef(server, callLiveApi, { smallModelMode, notation });
+      toolDef(server, callLiveApi, modes);
     }
   }
 
   // Experimental ppal-ui, only in a build with ENABLE_GEN_UI.
   if (isGenUiEnabled() && (!includedSet || includedSet.has(GEN_UI_TOOL_ID))) {
-    toolDefUi(server, callLiveApi, { smallModelMode, notation });
+    toolDefUi(server, callLiveApi, modes);
   }
 
   trimListedSchemas(server);

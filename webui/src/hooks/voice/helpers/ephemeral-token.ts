@@ -1,10 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { OPENAI_REALTIME_MODEL } from "#webui/lib/constants/models";
-import { safeJson } from "#webui/hooks/voice/helpers/safe-json";
+import { requestVoiceToken } from "#webui/hooks/voice/helpers/voice-token-request";
 
 /**
  * Fetch an ephemeral `ek_...` token from the backend proxy.
@@ -18,30 +16,13 @@ export async function fetchEphemeralToken(
   openAiKey: string,
   model: string = OPENAI_REALTIME_MODEL,
 ): Promise<string> {
-  const response = await fetch(voiceTokenUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-OpenAI-Key": openAiKey,
-    },
-    body: JSON.stringify({ model }),
-  });
+  const { value } = await requestVoiceToken(
+    voiceTokenUrl,
+    "X-OpenAI-Key",
+    openAiKey,
+    model,
+    "Voice",
+  );
 
-  if (!response.ok) {
-    const detail = await safeJson(response);
-
-    throw new Error(
-      `Voice token request failed: ${response.status} ${response.statusText}${
-        detail ? ` — ${JSON.stringify(detail)}` : ""
-      }`,
-    );
-  }
-
-  const json = (await response.json()) as { value?: string };
-
-  if (!json.value) {
-    throw new Error("Voice token response missing 'value' field");
-  }
-
-  return json.value;
+  return value;
 }

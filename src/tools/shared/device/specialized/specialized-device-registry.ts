@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { requestMemo } from "#src/live-api-adapter/live-api-release.ts";
@@ -17,7 +15,7 @@ import {
   phaserFlangerSpec,
 } from "./devices/modulation-rate-effects.ts";
 import { roarSpec } from "./devices/roar.ts";
-import { simplerSpec } from "./devices/simpler.ts";
+import { simplerSpec } from "./devices/simpler/simpler.ts";
 import { spectralResonatorSpec } from "./devices/spectral-resonator.ts";
 import { transientShaperSpec } from "./devices/live-13/transient-shaper.ts";
 import { wavetableSpec } from "./devices/wavetable.ts";

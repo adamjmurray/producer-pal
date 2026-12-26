@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -240,6 +238,31 @@ describe("readLiveSet - basic reading", () => {
         },
       ],
     });
+  });
+
+  it.each([
+    [0, 0],
+    [0, 1],
+    [1, 0], // Count-In
+    [1, 1],
+  ])(
+    "reports record_mode %i independently of is_playing %i on request",
+    (recordMode, playing) => {
+      setupTracklessLiveSet({ record_mode: recordMode, is_playing: playing });
+
+      expect(readLiveSet()).not.toHaveProperty("recordMode");
+      expect(readLiveSet({ include: ["recording"] }).recordMode).toBe(
+        recordMode === 1,
+      );
+    },
+  );
+
+  it("does not report an unreadable record switch as off", () => {
+    setupTracklessLiveSet({ record_mode: null });
+
+    expect(readLiveSet({ include: ["recording"] })).not.toHaveProperty(
+      "recordMode",
+    );
   });
 
   it("reports an all-digit Live Set name as a string", () => {

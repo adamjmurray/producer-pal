@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
@@ -204,6 +202,7 @@ function call(
     connect: noDevice,
     remoteHost: host,
     mcpUrl: MCP_URL,
+    replyAltered: () => Promise.resolve(false),
   };
 }
 
@@ -288,13 +287,15 @@ describe("answerOfflineCall for a device whose replies arrive damaged", () => {
   ])(
     "says so instead of the setup guidance (%s)",
     async (_, name, args, host, address) => {
-      const deps = fakeOfflineDeps({
-        replyAltered: vi.fn(() => Promise.resolve(true)),
-      });
-      const response = await answerOfflineCall(call(name, args, host), deps);
+      const deps = fakeOfflineDeps();
+      const replyAltered = vi.fn(() => Promise.resolve(true));
+      const response = await answerOfflineCall(
+        { ...call(name, args, host), replyAltered },
+        deps,
+      );
       const text = response.content[0]?.text;
 
-      expect(deps.replyAltered).toHaveBeenCalledWith(MCP_URL);
+      expect(replyAltered).toHaveBeenCalledTimes(1);
       expect(response.isError).toBe(true);
       expect(text).toContain("replies are being damaged");
       expect(text).toContain("Something answered at http://localhost:3350,");

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type ListArg } from "#src/tools/shared/validation/lists/list-lengths.ts";
@@ -236,6 +234,13 @@ export interface WriteSpec<
     step: Step<Checked, Planned>,
   ) => MaybePromise<E | WithPieces<E>>;
   /**
+   * Whether a written target or `call.landed` counts as changing the Set, which
+   * decides if Node closes an undo step. Yes unless this says no: for a tool
+   * whose writes can leave the Set alone (firing a clip), which then calls
+   * `markSetChanged()` where it does change it.
+   */
+  landingsChangeSet?: (checked: Checked) => boolean;
+  /**
    * Stage 5: once every target has had its turn: paths, focus, warnings. It may
    * await a write that needs every entry first (a transform over all the
    * copies). A throw after any target was written keeps every entry and adds a
@@ -250,4 +255,17 @@ export interface WriteSpec<
    * where that object is now. Costs nothing when nothing moved.
    */
   locate?: Locate<Checked>;
+  /**
+   * Whether a written target changed something Live renders into a frozen
+   * track's audio (notes, a device). After `settle`, the entry of each one that
+   * is on a frozen track says it isn't heard. Go by what landed, not by what
+   * the call asked for: `landed` holds the phrases the write gave
+   * `step.landed`, and `entry` is the target's own.
+   */
+  unheardWhenFrozen?: (
+    target: AppliedTarget<P>,
+    checked: Checked,
+    entry: object,
+    landed: readonly string[],
+  ) => boolean;
 }

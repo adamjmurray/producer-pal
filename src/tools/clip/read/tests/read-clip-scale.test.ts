@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -139,6 +137,17 @@ describe("readClip - a MIDI clip's own scale", () => {
 
     expect(clip.scale).toBe("");
     expect(clip).not.toHaveProperty("scalePitches");
+  });
+
+  it("has no scale to say for an envelope clip, whatever the Live Set has", async () => {
+    registerLiveVersion("13.0");
+    registerSongScale(SONG_C_MAJOR);
+    registerClip(0, { is_midi_clip: 0, is_audio_clip: 0, scale_mode: 0 });
+
+    const clip = await read("clip0");
+
+    expect(clip.type).toBe("envelope");
+    expect(clip).not.toHaveProperty("scale");
   });
 
   it("puts the scale before the notes", async () => {

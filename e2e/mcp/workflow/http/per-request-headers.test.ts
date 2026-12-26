@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -44,7 +42,7 @@ import {
   readConnectSkills,
   remoteScriptAnswers,
 } from "../helpers/server-capability-test-helpers.ts";
-import { EMPTY_MIDI_TRACK } from "../../e2e-test-set.ts";
+import { LIVE_12_3, EMPTY_MIDI_TRACK } from "../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext({ once: true });
 
@@ -192,7 +190,7 @@ describe("x-producer-pal-disabled-tools", () => {
     expect(isToolError(result)).toBe(true);
     expect(getToolErrorMessage(result)).toContain("ppal-library not found");
 
-    // The same call on the plain connection is a normal tool call.
+    // The same call on the plain connection reaches the tool, which needs 12.4.
     expect(
       isToolError(
         await ctx.client!.callTool({
@@ -200,7 +198,7 @@ describe("x-producer-pal-disabled-tools", () => {
           arguments: { action: "list-tags" },
         }),
       ),
-    ).toBe(false);
+    ).toBe(LIVE_12_3);
   });
 
   it("drops the withheld tools' skills fragments from ppal-connect", async () => {

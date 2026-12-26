@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -151,9 +149,6 @@ export const contextWriteLayerMemory: EvalScenario = {
   // just asked "tell me about yourself" is primed to file the user's very next
   // statement as global context — which would fail the memory routing below for
   // reasons that have nothing to do with layer choice.
-  //
-  // The model invents the entry name here, so teardown can only find it by
-  // diffing the index against this snapshot — see seedContext.
   ...seedContext({ global: EXISTING_GLOBAL }),
 
   messages: [

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -35,8 +33,9 @@ export interface AudioClipTiming {
  * `Clip.length` is deliberately not used. On an unwarped *session* clip Live
  * reports the length the clip would have if it were still warped — a stale
  * value that never recomputes and does not track the Set tempo. Deriving the
- * region from the markers matches what Live itself computes for an arrangement
- * clip (`end_time - start_time`).
+ * region from the markers matches what Live computes for an arrangement clip
+ * (`end_time - start_time`), except for a clip made before another clip: that
+ * one spans less than its markers cover.
  *
  * @param clip - The audio clip to read
  * @returns The clip's warp state, sample duration, and region in real beats
@@ -73,7 +72,7 @@ export function audioClipTiming(clip: LiveAPI): AudioClipTiming {
   // Markers are seconds. Clamp to the file because `end_marker` is not bounded
   // by it — Live keeps whatever number was there when warping was switched off
   // and clamps at the file boundary during playback.
-  const beatsPerSecond = currentTempo() / 60;
+  const beatsPerSecond = unwarpedBeatsPerSecond(clip);
   // Only clamp when the sample's duration is actually known
   const toBeats = (seconds: number) =>
     (sampleSeconds > 0 ? Math.min(seconds, sampleSeconds) : seconds) *
@@ -121,7 +120,7 @@ export function clipLengthBeats(clip: LiveAPI): number {
  * @returns 1, or tempo/60 for an unwarped audio clip
  */
 export function markerBeatsPerUnit(clip: LiveAPI): number {
-  return markersAreSeconds(clip) ? currentTempo() / 60 : 1;
+  return markersAreSeconds(clip) ? unwarpedBeatsPerSecond(clip) : 1;
 }
 
 /**
@@ -192,6 +191,48 @@ export function audioClipSampleSeconds(clip: LiveAPI): number {
   }
 
   return sampleLength / sampleRate;
+}
+
+/**
+ * How long a whole audio sample plays at the Set's tempo, as a clip made from
+ * the file alone (`create_audio_clip`) is sized.
+ * @param clip - An audio clip playing the sample
+ * @returns Length in beats, or 0 when the sample's length is unknown
+ */
+export function audioSampleBeats(clip: LiveAPI): number {
+  const seconds = audioClipSampleSeconds(clip);
+  // A fresh clip of the file has no transpose, whatever this one has.
+  const beats = seconds * tempoBeatsPerSecond();
+
+  return seconds > 0 && Number.isFinite(beats) ? beats : 0;
+}
+
+/**
+ * How many arrangement beats one second of an unwarped clip covers: the Set's
+ * tempo, divided by the clip's transpose (+12 semitones plays twice as fast, so
+ * a second covers half the beats). It can't be read off the clip's span: a clip
+ * made before another clip spans less than its sample, though its markers
+ * still cover all of it. The pitch is read as Live reports it, `pitch_fine`
+ * included.
+ * @param clip - The unwarped audio clip
+ * @returns Beats per second
+ */
+export function unwarpedBeatsPerSecond(clip: LiveAPI): number {
+  const coarse = Number(clip.getProperty("pitch_coarse"));
+  const fine = Number(clip.getProperty("pitch_fine"));
+  const semitones =
+    (Number.isFinite(coarse) ? coarse : 0) +
+    (Number.isFinite(fine) ? fine : 0) / 100;
+
+  return tempoBeatsPerSecond() / 2 ** (semitones / 12);
+}
+
+/**
+ * How many arrangement beats one second of untransposed audio covers.
+ * @returns The Set's tempo over 60
+ */
+function tempoBeatsPerSecond(): number {
+  return currentTempo() / 60;
 }
 
 /**

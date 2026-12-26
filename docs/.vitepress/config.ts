@@ -1,3 +1,6 @@
+// Copyright (C) Producer Pal contributors
+// SPDX-License-Identifier: MIT
+
 import { defineConfig } from "vitepress";
 import { VERSION } from "../../src/shared/config.ts";
 import { movedAnchorsScript } from "./moved-anchors.ts";
@@ -195,6 +198,7 @@ export default defineConfig({
             link: "/installation/choose-local",
             items: [
               { text: "Built-in Chat UI", link: "/installation/local-ai" },
+              { text: "Unsloth", link: "/installation/unsloth" },
               { text: "Bionic / LM Studio", link: "/installation/bionic" },
             ],
           },
@@ -259,6 +263,7 @@ export default defineConfig({
           { text: "Context & Memory", link: "/guide/context" },
           { text: "Customizing Skills", link: "/guide/customizing-skills" },
           { text: "Optimizing Cost & Context", link: "/guide/optimizing" },
+          { text: "Tool Timeouts", link: "/guide/timeouts" },
         ],
       },
       {
@@ -334,7 +339,8 @@ export default defineConfig({
 
     footer: {
       message: "Released under the MIT License.",
-      copyright: `Copyright © ${new Date().getFullYear()} <a href="https://adammurray.link">Adam Murray</a>`,
+      copyright:
+        '© <a href="https://adammurray.link">Adam Murray</a> and Producer Pal contributors',
     },
   },
 });

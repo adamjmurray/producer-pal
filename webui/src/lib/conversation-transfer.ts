@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { isNotation } from "#src/shared/notation";
@@ -320,7 +318,7 @@ function normalizeRecord(
 }
 
 /**
- * Strip a message's unusable subagent fields. Nothing downstream re-checks them,
+ * Strip a message's unusable subagent fields and time. Nothing downstream re-checks them,
  * and both fail far from the import that carried them: a transcript is spliced
  * straight into a resumed worker's chat history, and an index is the worker's
  * durable identity, so a bad one shows up as an opaque spawn error or a worker
@@ -329,11 +327,30 @@ function normalizeRecord(
  * @returns The message, with any unusable subagent fields dropped
  */
 function sanitizeImportedMessage(message: unknown): unknown {
-  return sanitizeToolField(
-    sanitizeToolField(message, "toolResults", sanitizeToolResult),
-    "toolCalls",
-    sanitizeToolCall,
+  return sanitizeCreatedAt(
+    sanitizeToolField(
+      sanitizeToolField(message, "toolResults", sanitizeToolResult),
+      "toolCalls",
+      sanitizeToolCall,
+    ),
   );
+}
+
+/**
+ * Drop a `createdAt` that isn't a plausible time (a positive number that makes
+ * a valid Date), so a hand-edited file can't put "Invalid Date" on a message.
+ * @param message - A message that passed {@link isValidImportedMessage}
+ * @returns The message, without an unusable `createdAt`
+ */
+function sanitizeCreatedAt(message: unknown): unknown {
+  const { createdAt, ...rest } = message as { createdAt?: unknown };
+
+  const plausible =
+    typeof createdAt === "number" &&
+    createdAt > 0 &&
+    !Number.isNaN(new Date(createdAt).getTime());
+
+  return plausible ? message : rest;
 }
 
 /**

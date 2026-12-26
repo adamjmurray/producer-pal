@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Claude Code (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // `envelopes` on an arrangement clip: the lines go into a scratch clip,
@@ -149,6 +147,27 @@ describe("applyClipEnvelopes - arrangement clip", () => {
       },
     ]);
     expect(world.copies[1]?.source).toBe("carrier1");
+    expect(world.midiClipsMade).toBe(1);
+  });
+
+  it("reaches a device parameter on the clip's own track", async () => {
+    registerMockObject("472", {
+      path: livePath.track(0).device(0).parameter(3),
+      type: "DeviceParameter",
+    });
+
+    const entry = await apply(["472: 1|1 0.5"]);
+
+    expect(entry).toStrictEqual({ id: "802", path: "t0[5|1]", envelopes: 1 });
+    expect(writes()).toStrictEqual([
+      {
+        track: "t0",
+        slot: 1,
+        device: "d0",
+        parameter: 3,
+        points: [{ time: 0, value: 0.5 }],
+      },
+    ]);
   });
 
   it("spells the times in the clip's own meter", async () => {
@@ -414,6 +433,8 @@ describe("applyClipEnvelopes - arrangement clip", () => {
     expect(carrier?.set).toHaveBeenCalledWith("warping", 1);
     expect(carrier?.set).toHaveBeenCalledWith("looping", 1);
     expect(carrier?.set).toHaveBeenCalledWith("loop_end", 8);
+    // Its scratch clip is the audio one already made, not a second one.
+    expect(world.midiClipsMade).toBe(0);
     expect(writes()).toHaveLength(1);
     expect(copiesMade(world)).toStrictEqual(PARK_STAMP_RESTORE);
     expect(entry).toStrictEqual({ id: "802", path: "t0[5|1]", envelopes: 1 });
@@ -465,7 +486,7 @@ describe("applyClipEnvelopes - arrangement clip", () => {
     const entry = await apply([RAMP]);
 
     expect(entry.envelopes).toBe(
-      "not written: track t0 (id track0) is frozen; unfreeze it first",
+      "not written: track t0 (id track0) is frozen; ask the user to unfreeze it",
     );
     expect(world.copies).toStrictEqual([]);
   });

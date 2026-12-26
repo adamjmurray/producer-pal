@@ -1,10 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type FakeDevice, fakeDevice } from "./altered-reply-test-helpers.ts";
+import { type FakeDevice, fakeDevice } from "./check-reply-test-helpers.ts";
 import { createDeviceClient } from "../device-client.ts";
 
 // The real MCP client against a raw TCP server: what matters here is how the

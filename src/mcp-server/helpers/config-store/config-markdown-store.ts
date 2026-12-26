@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Generic read/write for a single machine-global markdown "slot" under
@@ -25,6 +23,7 @@ import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { nodeWarn } from "../../node-for-max-logger.ts";
+import { scratchConfigDir } from "./scratch-config-dir.ts";
 
 // Detect Vitest so unit tests never read or clobber the developer's real
 // ~/.producer-pal. A test opts back into real filesystem access by pointing
@@ -32,13 +31,23 @@ import { nodeWarn } from "../../node-for-max-logger.ts";
 const isRunningInVitest = process.env.VITEST === "true";
 
 /**
- * Absolute path to the machine-global config directory. Honors the
- * PRODUCER_PAL_CONFIG_DIR override (used by tests and advanced setups);
- * otherwise resolves to ~/.producer-pal.
+ * Absolute path to the folder for user content (memory, context, skills): the
+ * scratch folder while an eval has one on, else {@link homeConfigDir}.
  *
  * @returns Absolute path to the config directory
  */
 export function configDir(): string {
+  return scratchConfigDir() ?? homeConfigDir();
+}
+
+/**
+ * The real config folder, scratch or not: machine settings stay here. Honors
+ * the PRODUCER_PAL_CONFIG_DIR override (used by tests and advanced setups);
+ * otherwise ~/.producer-pal.
+ *
+ * @returns Absolute path to the real config directory
+ */
+export function homeConfigDir(): string {
   return (
     process.env.PRODUCER_PAL_CONFIG_DIR ?? join(homedir(), ".producer-pal")
   );
@@ -201,16 +210,24 @@ export function listConfigMarkdownFilesRecursive(subdir: string): string[] {
   return safeReaddir(() => walk(base).toSorted());
 }
 
+/** A config file that couldn't be removed and is still on disk. */
+export class ConfigDeleteError extends Error {
+  override name = "ConfigDeleteError";
+}
+
 /**
  * Delete a config markdown slot, if it exists. Used to reset an override back
  * to the built-in default (empty folder ⇒ latest built-ins). A
- * missing file is treated as already-reset, not an error.
+ * missing file is treated as already-reset, not an error. A file that can't be
+ * removed warns and returns false; callers that must know check it.
  *
  * @param filename - Slot filename (e.g. "skills/barbeat-standard.md")
+ * @returns True when the file is gone (deleted or already missing), false when
+ *   it is still on disk
  */
-export function deleteConfigMarkdown(filename: string): void {
+export function deleteConfigMarkdown(filename: string): boolean {
   if (isConfigDirInert()) {
-    return;
+    return true;
   }
 
   const target = resolveConfigPath(filename);
@@ -218,15 +235,17 @@ export function deleteConfigMarkdown(filename: string): void {
   try {
     unlinkSync(target);
   } catch (error) {
-    // A missing file is the normal "already reset" case — nothing to do. Any
-    // OTHER error (EPERM/EBUSY from a sync client or AV scanner, EACCES) leaves
-    // the file on disk, so warn-and-skip rather than swallow silently: e.g. a
-    // rename that couldn't remove the old slug otherwise reports success while
-    // regenerateIndex double-lists old + new as a phantom duplicate.
+    // A missing file is the normal "already reset" case. Any other error
+    // (EPERM/EBUSY from a sync client or AV scanner, EACCES) leaves the file
+    // on disk: warn, and tell the caller.
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
       nodeWarn(`Failed to delete ${target}: ${errorMessage(error)}`);
+
+      return false;
     }
   }
+
+  return true;
 }
 
 /**
@@ -238,6 +257,17 @@ export function deleteConfigMarkdown(filename: string): void {
  * @returns True when config-dir side effects should be skipped
  */
 export function isConfigDirInert(): boolean {
+  return isHomeConfigDirInert() && scratchConfigDir() == null;
+}
+
+/**
+ * Whether to skip access to the real config folder ({@link homeConfigDir}),
+ * scratch or not. Machine settings live there even while an eval's scratch
+ * folder is on, so they check this, not {@link isConfigDirInert}.
+ *
+ * @returns True under Vitest without a PRODUCER_PAL_CONFIG_DIR override
+ */
+export function isHomeConfigDirInert(): boolean {
   return isRunningInVitest && process.env.PRODUCER_PAL_CONFIG_DIR == null;
 }
 

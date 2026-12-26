@@ -1,8 +1,7 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { chatModelId } from "#webui/chat/sdk/provider/local-model/context-size/chat-model-id";
 import { getProviderName } from "#webui/components/chat/controls/header/provider-name";
 import {
   type McpStatus,
@@ -119,7 +118,11 @@ export function SettingsScreen(props: SettingsScreenProps) {
 
         <LockedSettingsNotice
           conversationLock={props.conversationLock}
-          model={settings.model}
+          model={chatModelId(
+            settings.provider,
+            settings.model,
+            settings.contextLengths,
+          )}
           provider={settings.provider}
           smallModelMode={settings.smallModelMode}
           notation={settings.notation}
@@ -188,6 +191,8 @@ function SettingsTabContent(
           setApiKey={settings.setApiKey}
           baseUrl={settings.baseUrl}
           setBaseUrl={settings.setBaseUrl}
+          contextLengths={settings.contextLengths}
+          setContextLength={settings.setContextLength}
           model={settings.model}
           setModel={settings.setModel}
           providerLabel={providerLabel}
@@ -226,6 +231,8 @@ function SettingsTabContent(
           liveApiEnabled={settings.liveApiEnabled}
           setLiveApiEnabled={settings.setLiveApiEnabled}
           liveApiForcedOn={props.liveApiForcedOn}
+          sampleAudioEnabled={settings.sampleAudioEnabled}
+          setSampleAudioEnabled={settings.setSampleAudioEnabled}
           notation={settings.notation}
           setNotation={settings.setNotation}
           onEditContext={props.onEditContext}

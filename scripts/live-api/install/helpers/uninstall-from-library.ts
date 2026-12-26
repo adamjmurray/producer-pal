@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { remoteScriptPath } from "#src/mcp-server/rpc/remote-script/install/remote-script-install.ts";
@@ -24,7 +22,7 @@ export interface UninstallOptions {
   remoteScript: boolean;
   /** With `device`: also remove every other Producer_Pal .amxd copy */
   otherCopies: boolean;
-  /** Remove the plug-in host wrapper devices */
+  /** Remove the companion devices (plug-in host wrappers, MPE adapter) */
   pluginHost: boolean;
 }
 
@@ -44,7 +42,7 @@ export interface UninstallResult {
 /**
  * Delete Producer Pal's files from a User Library. Each path is tried even if
  * an earlier one fails. Only the installed device, the remote script folder,
- * our own temp/backup folders, the plug-in host wrappers, and (with
+ * our own temp/backup folders, the companion devices, and (with
  * `otherCopies`) other Producer_Pal .amxd copies are ever deleted.
  *
  * @param library - Absolute path to the User Library

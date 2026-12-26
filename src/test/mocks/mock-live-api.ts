@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Codex (OpenAI)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Mock, vi } from "vitest";
@@ -51,9 +49,33 @@ function deriveId(path?: string): string | undefined {
     : path?.replaceAll(/\s+/g, "/");
 }
 
+/** The device new objects are built for, when it isn't Producer Pal. */
+let buildingFor: string | undefined;
+
+/**
+ * Build objects the way the code after an awaited wrapper request does: each
+ * object built in `run` belongs to that device, so this_device sent to it
+ * lands there, now and whenever it's reused, as in Live.
+ * @param deviceId - The device's id
+ * @param run - What to run
+ */
+export function buildMockObjectsFor(deviceId: string, run: () => void): void {
+  const before = buildingFor;
+
+  buildingFor = deviceId;
+
+  try {
+    run();
+  } finally {
+    buildingFor = before;
+  }
+}
+
 export class LiveAPI {
   _path?: string;
   _id?: string;
+  /** Set when built for another device: see buildMockObjectsFor */
+  _owner = buildingFor;
   _registered?: RegisteredMockObject;
   /** Keys copied off the registration, so a retarget can take them back off. */
   _copiedKeys: string[] = [];
@@ -84,7 +106,10 @@ export class LiveAPI {
   _retarget(path?: string): void {
     this._registered?.refreshers.delete(this._refresh);
     this._path = path;
-    this._id = deriveId(path);
+    this._id =
+      path === "this_device" && this._owner != null
+        ? this._owner
+        : deriveId(path);
     this._registered = lookupMockObject(this._id, this._path);
     this._registered?.refreshers.add(this._refresh);
     this._syncCopiedProperties();
@@ -184,7 +209,7 @@ export class LiveAPI {
   get id(): string {
     // A held object keeps its id after its target dies — measured on 12.4.3, so
     // exists() lies too. Only a fresh look-up reads "0", which is what
-    // confirmDeleted in tools/actions/delete/delete.ts relies on.
+    // watchObject in delete/helpers/confirm-deleted.ts falls back on.
     if (this._registered) {
       return this._registered.id;
     }

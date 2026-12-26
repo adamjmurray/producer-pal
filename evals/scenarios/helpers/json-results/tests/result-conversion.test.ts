@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -374,20 +372,15 @@ describe("toJsonResult", () => {
       messages: ["Connect to Ableton", "Make a clip"],
     };
 
-    it("is a fail on the last turn, with the error kept", () => {
+    it.each([
+      [
+        "is a fail on the last turn, with the error kept",
+        makeResult().scenario,
+      ],
+      ["is a fail when it cut the run short", twoTurns],
+    ])("%s", (_label, scenario) => {
       const result = convert({
-        turns: [makeTurn({ assistantResponse: "" })],
-        error: overflow,
-        assertions: [],
-      });
-
-      expect(result.result).toBe("fail");
-      expect(result.error).toBe(overflow);
-    });
-
-    it("is a fail when it cut the run short", () => {
-      const result = convert({
-        scenario: twoTurns,
+        scenario,
         turns: [makeTurn({ assistantResponse: "" })],
         error: overflow,
         assertions: [],

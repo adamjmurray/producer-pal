@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // After a stamp, the entry says when the lane took nothing, which is what
@@ -145,6 +143,30 @@ describe("applyClipEnvelopes - arrangement clip - lane check", () => {
     const entry = await apply();
 
     expect(entry).toStrictEqual({ id: "802", path: "t0[5|1]", envelopes: 2 });
+  });
+
+  it("stays silent when looking for the lane throws", async () => {
+    const answer = vi.mocked(requestNode).getMockImplementation() as (
+      ...args: Parameters<typeof requestNode>
+    ) => ReturnType<typeof requestNode>;
+
+    vi.mocked(requestNode).mockImplementation((route, ...rest) => {
+      if (route === ENVELOPE_ROUTES.list) {
+        throw new Error("boom");
+      }
+
+      return answer(route, ...rest);
+    });
+
+    const entry = await apply();
+
+    expect(entry).toStrictEqual({ id: "802", path: "t0[5|1]", envelopes: 2 });
+  });
+
+  it("tells the caller to have the user turn Lock Envelopes off", () => {
+    expect(LANE_NOT_WRITTEN).toBe(
+      "not written to the lane: Live copied no automation, as it does while Options > Lock Envelopes is on; have the user turn it off, then re-run",
+    );
   });
 
   it("doesn't look when the stamp failed", async () => {

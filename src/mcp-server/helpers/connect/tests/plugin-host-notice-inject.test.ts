@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
@@ -70,20 +68,20 @@ async function connectThrough(options: ConnectOptions = {}): Promise<string[]> {
 }
 
 describe("withPluginHostNotice", () => {
-  it("names each wrapper that is missing or differs, and the install call", async () => {
+  it("names each device that is missing or differs, and the install call", async () => {
     expect(await connectThrough()).toStrictEqual([
-      "pluginWrappers: PPal Plug-in Effect is not installed; " +
+      "companionDevices: PPal Plug-in Effect is not installed; " +
         "PPal Plug-in Instrument differs from this build. " +
-        `Plug-ins load through these devices. To install them, call ${INSTALL}.`,
+        `Hosted plug-ins and per-note expression need them. To install them, call ${INSTALL}.`,
     ]);
   });
 
-  it("leaves out a wrapper that is current", async () => {
+  it("leaves out a device that is current", async () => {
     const [line] = await connectThrough({
       wrappers: [EFFECT, { ...INSTRUMENT, state: "missing" }],
     });
 
-    expect(line).toContain("pluginWrappers: PPal Plug-in Instrument is not");
+    expect(line).toContain("companionDevices: PPal Plug-in Instrument is not");
   });
 
   it("sends a caller without ppal-manage to the chat UI", async () => {

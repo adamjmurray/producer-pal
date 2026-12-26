@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { midiToNoteName } from "#src/shared/pitch.ts";
@@ -146,6 +144,28 @@ export function pathField(
   return parentPath !== api.path && parentPath === written.container()?.path
     ? { path: written.path + ownSegments(path) }
     : { path };
+}
+
+/**
+ * Put an object's current path on an entry, keeping the old one when the object
+ * has none now. Ids don't shift when a call adds or removes tracks, so a path
+ * written earlier in the call is read again from the id.
+ * @param target - The entry, or a part of it, changed in place
+ * @param id - The object's id
+ */
+export function refreshPath(
+  target: { path?: string },
+  id: string | undefined,
+): void {
+  if (id == null) {
+    return;
+  }
+
+  const path = objectPathForApi(LiveAPI.from(id));
+
+  if (path != null) {
+    target.path = path;
+  }
 }
 
 /**

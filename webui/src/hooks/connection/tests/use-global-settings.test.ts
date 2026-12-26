@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -109,8 +107,37 @@ describe("useGlobalSettings", () => {
     const result = await mountAndToggleOff(fetchSpy);
 
     await waitForHookState(() => {
-      expect(result.current.autoUpdateCheck).toBe(true);
+      expect(result.current.saveError).toContain("the server didn't answer");
     });
+    expect(result.current.autoUpdateCheck).toBe(true);
+  });
+
+  it("says why the server refused a change, until the next one saves", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const why =
+      "settings.json can't be read. Nothing was saved: fix or delete it";
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({})))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: why }), { status: 500 }),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({})));
+
+    const result = await mountAndToggleOff(fetchSpy);
+
+    await waitForHookState(() => {
+      expect(result.current.saveError).toBe(why);
+    });
+    expect(result.current.autoUpdateCheck).toBe(true);
+
+    await act(() => {
+      result.current.setAutoUpdateCheck(false);
+    });
+
+    expect(result.current.saveError).toBe("");
+    expect(result.current.autoUpdateCheck).toBe(false);
   });
 
   it("writes a change through and reverts it when the write fails", async () => {
@@ -130,9 +157,14 @@ describe("useGlobalSettings", () => {
     );
 
     // The optimistic flip must not stick when the server refused it.
+    // No reason in the answer: the status stands in for one.
     await waitForHookState(() => {
-      expect(result.current.autoUpdateCheck).toBe(true);
+      expect(result.current.saveError).toBe(
+        "Couldn't save the setting (HTTP 500).",
+      );
     });
+
+    expect(result.current.autoUpdateCheck).toBe(true);
   });
 
   it("reads the incomplete-installation warning, on unless stored off", async () => {

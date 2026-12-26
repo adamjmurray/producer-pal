@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -57,7 +55,7 @@ describe("ProviderSelector", () => {
 
       const options = document.querySelectorAll("option");
 
-      expect(options).toHaveLength(9);
+      expect(options).toHaveLength(10);
 
       const optionData = Array.from(options).map((opt) => ({
         value: opt.value,
@@ -71,6 +69,7 @@ describe("ProviderSelector", () => {
         { value: "mistral", text: "Mistral" },
         { value: "openrouter", text: "OpenRouter" },
         { value: "vercel", text: "Vercel AI Gateway" },
+        { value: "unsloth", text: "Unsloth (local)" },
         { value: "ollama", text: "Ollama (local)" },
         { value: "lmstudio", text: "Bionic / LM Studio (local)" },
         { value: "custom", text: "Custom (OpenAI-compatible)" },

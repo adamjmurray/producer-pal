@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The steps creating a device at a path takes, whichever way the device
@@ -27,6 +25,7 @@ import {
   pastTheEndReason,
   resolveInsertionPath,
 } from "#src/tools/shared/device/helpers/path/insertion-path.ts";
+import { positionBeforeKeepLast } from "#src/tools/device/placement/keep-last-listener.ts";
 import { invalidateDevicePathCache } from "#src/tools/shared/device/helpers/path/with-device-path-cache.ts";
 import {
   type WrittenContainer,
@@ -119,7 +118,9 @@ function insertInto(
   path: string,
 ): CreatedDevice {
   const { container } = target;
-  const { position, deviceCount } = insertionPosition(target);
+  const { position: asked, deviceCount } = insertionPosition(target);
+  // A native device is never a listener, so it always lands before one.
+  const position = positionBeforeKeepLast(container, asked);
 
   const result =
     position != null

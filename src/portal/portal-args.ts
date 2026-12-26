@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { DEFAULT_PORTAL_ORIGIN } from "#src/shared/config.ts";
@@ -69,12 +67,22 @@ export function parsePortalArgs(argv: string[], env: Env): PortalArgs {
       ? true
       : parseBoolEnv(env.LIVE_API);
 
+  // Whether ppal-read-clip can attach audio files: `--sample-audio` or the
+  // SAMPLE_AUDIO env var. For a client that passes MCP audio to the model.
+  const sampleAudioEnabled = flags.has("--sample-audio")
+    ? true
+    : parseBoolEnv(env.SAMPLE_AUDIO);
+
   if (smallModelMode != null) {
     bridgeOptions.smallModelMode = smallModelMode;
   }
 
   if (liveApiEnabled != null) {
     bridgeOptions.liveApiEnabled = liveApiEnabled;
+  }
+
+  if (sampleAudioEnabled != null) {
+    bridgeOptions.sampleAudioEnabled = sampleAudioEnabled;
   }
 
   const notation = resolveNotationArg(argv, env.NOTATION);

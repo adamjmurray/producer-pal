@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Read-only REST endpoint that assembles the exact "# Producer Pal Skills" blob
@@ -40,10 +38,12 @@ import { withRemoteScriptAnswer } from "../helpers/skills-inject.ts";
  *
  * @param app - Express application
  * @param getTools - Reads the device's tool whitelist; omit for no tool gating
+ * @param getSampleAudio - Reads the device's sample audio setting; omit for off
  */
 export function registerSkillsPreviewRoute(
   app: Express,
   getTools?: () => readonly string[],
+  getSampleAudio?: () => boolean,
 ): void {
   app.get("/skills-preview", async (req: Request, res: Response) => {
     // Overrides can change on the device/filesystem between calls — never cache.
@@ -71,6 +71,7 @@ export function registerSkillsPreviewRoute(
         notation,
         smallModelMode,
         tools: previewTools(req, getTools),
+        sampleAudio: getSampleAudio?.(),
       }),
       readSkillOverrides(),
       (message) => warnings.push(message),

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -211,18 +209,51 @@ describe("createTrack", () => {
 
   // Note: type validation is now handled by Zod schema
 
-  it("should throw error when creating tracks would exceed maximum", () => {
-    expect(() =>
-      createTrack({
-        trackIndex: MAX_AUTO_CREATED_TRACKS - 2,
-        count: 5,
-      }),
-    ).toThrow(/would exceed the maximum allowed tracks/);
+  it("should insert past the cap's index in a Set that already has more tracks", () => {
+    // The cap limits how many tracks one call makes, not where they go.
+    const existing = Array.from(
+      { length: MAX_AUTO_CREATED_TRACKS + 8 },
+      (_, i) => `existing${i}`,
+    );
+
+    registerMockObject("liveSet", {
+      path: livePath.liveSet,
+      properties: { tracks: children(...existing) },
+      methods: {
+        create_midi_track: (index: unknown) => [
+          "id",
+          `midi_track_${String(index)}`,
+        ],
+      },
+    });
+    registerMockObject("midi_track_99", {});
+    registerMockObject("midi_track_100", {});
+    registerMockObject("midi_track_104", {});
+
+    expect(createTrack({ path: "t104" })).toStrictEqual({
+      id: "midi_track_104",
+      path: "t104",
+    });
+    // A call that starts below the cap's index and runs past it.
+    expect(createTrack({ trackIndex: 99, count: 2 })).toStrictEqual([
+      { id: "midi_track_99", path: "t99" },
+      { id: "midi_track_100", path: "t100" },
+    ]);
+  });
+
+  it("should create at the end for an index past both the cap and a small Set", () => {
+    // An index past the end is clamped to it, however far past the cap it is.
+    registerMockObject("midi_track_2", {});
+
+    expect(createTrack({ path: "t9999" })).toStrictEqual({
+      id: "midi_track_2",
+      path: "t2",
+    });
+    expect(liveSet.call).toHaveBeenCalledWith("create_midi_track", 2);
   });
 
   it("should cap an append (default-index) count, not just inserts", () => {
-    // Regression (#10): append mode (-1 index) bypassed the index-reach cap, so
-    // a huge count created tracks unbounded.
+    // Regression (#10): a huge append count created tracks unbounded.
     expect(() => createTrack({ count: MAX_AUTO_CREATED_TRACKS + 1 })).toThrow(
       /exceeds the maximum allowed/,
     );
@@ -241,20 +272,6 @@ describe("createTrack", () => {
     const result = createTrack({ count: MAX_AUTO_CREATED_TRACKS });
 
     expect(result).toHaveLength(MAX_AUTO_CREATED_TRACKS);
-  });
-
-  it("should allow an insert whose reach lands exactly on the maximum", () => {
-    // Boundary: effectiveTrackIndex + count === MAX is allowed, not rejected.
-    registerMockObject("midi_track_97", {});
-    registerMockObject("midi_track_98", {});
-    registerMockObject("midi_track_99", {});
-
-    const result = createTrack({
-      trackIndex: MAX_AUTO_CREATED_TRACKS - 3,
-      count: 3,
-    });
-
-    expect(result).toHaveLength(3);
   });
 
   it("should keep appending at -1 for a multi-track append", () => {

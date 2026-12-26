@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A move renumbers the chain it leaves and the one it lands in, so a later
@@ -315,4 +313,51 @@ describe("validateInsertionOrder - what a move leaves", () => {
       ),
     ).toThrow('toPath entry "t1/d0" is spelled through "t1"');
   });
+});
+
+describe("updateDevice - a move within the device's own container", () => {
+  // `move_device` counts its index with the moving device still in the
+  // container, so a later slot in its own container is one higher than named.
+  let liveSet: RegisteredMockObject;
+
+  // t0: a, b, c
+  beforeEach(() => {
+    liveSet = mockWorkingDeviceMoves();
+    registerMockObject("track-0", {
+      path: livePath.track(0),
+      type: "Track",
+      properties: { devices: children("a", "b", "c") },
+    });
+
+    for (const [index, id] of ["a", "b", "c"].entries()) {
+      registerMockObject(id, {
+        path: livePath.track(0).device(index),
+        type: "Device",
+        properties: { type: LIVE_API_DEVICE_TYPE_AUDIO_EFFECT },
+      });
+    }
+  });
+
+  it.each([
+    { id: "a", path: "t0/d0", toPath: "t0/d1", index: 2, lands: "t0/d1" },
+    { id: "a", path: "t0/d0", toPath: "t0/d2", index: 3, lands: "t0/d2" },
+    { id: "b", path: "t0/d1", toPath: "t0/d2", index: 3, lands: "t0/d2" },
+    { id: "a", path: "t0/d0", toPath: "t0/d3", index: 3, lands: "t0/d2" },
+    { id: "a", path: "t0/d0", toPath: "t0/d+", index: 3, lands: "t0/d2" },
+    { id: "c", path: "t0/d2", toPath: "t0/d0", index: 0, lands: "t0/d0" },
+    { id: "c", path: "t0/d2", toPath: "t0/d1", index: 1, lands: "t0/d1" },
+  ])(
+    "$path to $toPath lands at $lands",
+    ({ id, path, toPath, index, lands }) => {
+      const result = updateDevice({ path, toPath });
+
+      expect(liveSet.call).toHaveBeenCalledWith(
+        "move_device",
+        expect.anything(),
+        "id track-0",
+        index,
+      );
+      expect(result).toStrictEqual({ id, path: lands });
+    },
+  );
 });

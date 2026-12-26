@@ -1,18 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { request as httpRequest } from "node:http";
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type CallLiveApiFunction,
   TOOL_NAMES,
@@ -28,13 +18,14 @@ import {
 } from "#src/mcp-server/routes/subagent-briefing-route.ts";
 import {
   BRIEFING_REQUEST_HEADER,
+  DEFAULT_BUILT_IN_TIMEOUT_MS,
   DISABLED_TOOLS_HEADER,
   SMALL_MODEL_MODE_HEADER,
+  SAMPLE_AUDIO_HEADER,
 } from "#src/shared/config.ts";
 import { NOTATION_HEADER } from "#src/shared/notation.ts";
 import {
-  type MarkdownRouteServer,
-  startMarkdownRouteServer,
+  useMarkdownRouteServer,
   useTempConfigDir,
 } from "../config-dir-test-helpers.ts";
 
@@ -43,7 +34,7 @@ useTempConfigDir();
 
 const LIVE_SET_TEXT = "connected: true, tempo: 96, timeSignature: 6/8";
 
-let server: MarkdownRouteServer;
+let origin = "";
 let base = "";
 let config: SubagentBriefingConfig;
 let liveSet: McpResponse;
@@ -52,12 +43,15 @@ const callLiveApi: CallLiveApiFunction = vi.fn(
   async (): Promise<McpResponse> => liveSet,
 );
 
-beforeAll(async () => {
-  server = await startMarkdownRouteServer((app) => {
+useMarkdownRouteServer(
+  (app) => {
     registerSubagentBriefingRoute(app, () => config, callLiveApi);
-  });
-  base = `${server.baseUrl}/subagent-briefing`;
-});
+  },
+  (baseUrl) => {
+    origin = baseUrl;
+    base = `${baseUrl}/subagent-briefing`;
+  },
+);
 
 beforeEach(() => {
   config = {
@@ -65,14 +59,11 @@ beforeEach(() => {
     notation: "barbeat",
     smallModelMode: false,
     liveApiEnabled: false,
+    sampleAudioEnabled: false,
     projectContext: "",
   };
   liveSet = { content: [{ type: "text", text: LIVE_SET_TEXT }] };
   vi.mocked(callLiveApi).mockClear();
-});
-
-afterAll(async () => {
-  await server.close();
 });
 
 /**
@@ -96,7 +87,7 @@ function briefingFetch(
  * @returns The response status
  */
 function rawBriefingGet(headers: Record<string, string>): Promise<number> {
-  const { port } = new URL(server.baseUrl);
+  const { port } = new URL(origin);
 
   return new Promise((resolve, reject) => {
     const req = httpRequest(
@@ -130,6 +121,17 @@ async function getBriefing(
 }
 
 describe("subagent-briefing route", () => {
+  it("teaches listening to a clip only while sample audio is on", async () => {
+    const section = "### Hearing a Clip (sample-audio)";
+
+    expect(await getBriefing()).not.toContain(section);
+    config.sampleAudioEnabled = true;
+    expect(await getBriefing()).toContain(section);
+    expect(await getBriefing({ [SAMPLE_AUDIO_HEADER]: "false" })).not.toContain(
+      section,
+    );
+  });
+
   it("leads with the Live Set overview probed from V8", async () => {
     const briefing = await getBriefing();
 
@@ -140,6 +142,7 @@ describe("subagent-briefing route", () => {
       {},
       {
         compactOutput: true,
+        timeoutMs: DEFAULT_BUILT_IN_TIMEOUT_MS,
       },
     );
   });
@@ -308,7 +311,7 @@ describe("subagent-briefing route", () => {
   });
 
   it("still serves a browser on the same server", async () => {
-    const res = await briefingFetch({ Origin: server.baseUrl });
+    const res = await briefingFetch({ Origin: origin });
 
     expect(res.status).toBe(200);
   });

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -24,7 +22,11 @@ describe("runCorrectnessAssertion", () => {
   it("scores an unknown assertion type as a failure, not a vacuous pass", async () => {
     const assertion = { type: "mystery" } as unknown as EvalAssertion;
 
-    const result = await runCorrectnessAssertion(assertion, [], {} as Client);
+    const result = await runCorrectnessAssertion(
+      assertion,
+      [],
+      {} as unknown as Client,
+    );
 
     expect(result.maxScore).toBe(1);
     expect(result.earned).toBe(0);

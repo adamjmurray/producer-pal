@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Where a clip duplicate goes. `toPath` names it — `t7[5|1]` for a spot on
@@ -131,21 +129,29 @@ export function resolveClipDestinations(
 }
 
 /**
- * Warns for an arrangementLength a session copy has no use for. A clip gets one
- * copy per destination (a count above 1 was refused up front), and only an
- * arrangement copy has a length.
+ * Warns for an arrangementLength or sourceStart a session copy has no use for.
+ * A clip gets one copy per destination (a count above 1 was refused up front),
+ * and only an arrangement copy has a length or can start partway in.
  * @param destinations - Where the copies go
  * @param arrangementLength - Requested arrangement length
+ * @param sourceStart - Requested start inside the clip
  */
 export function warnInapplicableClipParams(
   destinations: ClipDestinations,
   arrangementLength: string | undefined,
+  sourceStart?: string,
 ): void {
-  if (destinations.destination === "session" && arrangementLength != null) {
-    warnIgnored(
-      "arrangementLength",
-      "it only applies to arrangement destinations",
-    );
+  if (destinations.destination !== "session") {
+    return;
+  }
+
+  for (const [param, value] of [
+    ["arrangementLength", arrangementLength],
+    ["sourceStart", sourceStart],
+  ] as const) {
+    if (value != null) {
+      warnIgnored(param, "it only applies to arrangement destinations");
+    }
   }
 }
 

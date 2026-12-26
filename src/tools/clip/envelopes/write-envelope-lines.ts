@@ -1,33 +1,49 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Claude Code (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Writing the `envelopes` lines to one clip, one round trip to the remote
 // script per line. The clip is a session clip, or the scratch clip an
 // arrangement clip's lane is stamped from.
 
-import { parseEnvelopeNotation } from "#src/notation/barbeat/envelope/envelope-notation.ts";
+import {
+  type EnvelopeNotationPoint,
+  parseEnvelopeNotation,
+} from "#src/notation/barbeat/envelope/envelope-notation.ts";
 import { abletonBeatsToBarBeat } from "#src/notation/barbeat/time/barbeat-time.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
-import { MAX_SINGLE_MESSAGE_BYTES } from "#src/shared/mcp-responses.ts";
 import { type ClipResult } from "#src/tools/clip/helpers/clip-results.ts";
 import {
   appendDetail,
   joinDetails,
 } from "#src/tools/shared/helpers/entry-details.ts";
 import { liveVersionAtLeast } from "#src/tools/shared/helpers/live-api-values.ts";
+import {
+  markDeviceEnvelope,
+  NOTHING_TO_CLEAR,
+} from "./targets/device-envelopes.ts";
 import { type EnvelopeLine } from "./envelope-lines.ts";
 import { hostedSlots, type HostedSlots } from "./hosted/hosted-slots.ts";
+import { hostedRawPointValues } from "./hosted/hosted-display-values.ts";
+import {
+  hasDisplayValues,
+  rawPointValues,
+} from "./points/display-point-values.ts";
 import { envelopeWritePoints } from "./points/envelope-write-points.ts";
+import { sizeRefusal, tooManyPoints } from "./points/envelope-write-size.ts";
 import { envelopeChange, type RouteOutcome } from "./envelope-route.ts";
 import { narrowRangeNote } from "./points/narrow-range-note.ts";
+import {
+  HOSTED_LIMITS,
+  randomPointValues,
+  targetLimits,
+} from "./points/random-point-values.ts";
 import { type EnvelopeTrack, trackText } from "./envelope-track.ts";
 import {
+  type EnvelopeTarget,
   findSameParameter,
   resolveEnvelopeLines,
   type ResolvedEnvelopeLine,
-} from "./envelope-targets.ts";
+} from "./targets/envelope-targets.ts";
 import {
   ENVELOPE_ROUTES,
   type EnvelopeClearResult,
@@ -67,9 +83,6 @@ const OLD_LIVE_REFUSAL = `not written: writing envelope points requires Live ${W
 /** Why an empty line does nothing to an arrangement clip. */
 const LANE_CLEAR_REFUSAL =
   "not cleared: an arrangement lane can't be cleared; write a flat line instead";
-
-/** What a clear says when the parameter had no envelope. */
-const NOTHING_TO_CLEAR = "there was no envelope to clear";
 
 /** The user had moved the parameter, which mutes its automation until re-enabled. */
 const REENABLED_NOTE = "re-enabled its automation, which was overridden";
@@ -122,14 +135,16 @@ export async function writeEachLine(
   });
 
   for (const [index, line] of lines.entries()) {
-    const outcome = await writeOneLine(
-      resolved[index] as ResolvedEnvelopeLine,
-      address,
-      { deadline, manage, slots },
-    );
+    const target = resolved[index] as ResolvedEnvelopeLine;
+    const outcome = await writeOneLine(target, address, {
+      deadline,
+      manage,
+      slots,
+    });
 
     if (outcome.ok) {
       written += 1;
+      markDeviceEnvelope(entry, target, outcome.note);
 
       if (outcome.note != null) {
         appendDetail(entry, `envelope "${line.target}": ${outcome.note}`);
@@ -268,24 +283,36 @@ async function writeOneLine(
   }
 
   const { line } = resolved;
-  // Refuse and parse before placing: placing a hosted param maps a slot, which
-  // changes the Set, so it waits until the line is sure to be written.
+  // Refuse, parse and size the line before placing: placing a hosted param maps
+  // a slot, which changes the Set, so it waits until the line is sure to be
+  // written.
   const refusal = refusalFor(line, address);
 
   if (refusal != null) {
     return { ok: false, reason: refusal, available: true };
   }
 
-  let points;
+  const read = readPoints(resolved, address);
 
-  try {
-    // The up-front check read only the syntax; times need this clip's meter.
-    points =
-      line.notation === ""
-        ? undefined
-        : parseEnvelopeNotation(line.notation, address);
-  } catch (error) {
-    return { ok: false, reason: errorMessage(error), available: true };
+  if ("reason" in read) {
+    return { ok: false, reason: read.reason, available: true };
+  }
+
+  const { points, converted, clamped } = read;
+  const written =
+    points == null
+      ? undefined
+      : { points, writePoints: envelopeWritePoints(points) };
+  const tooMany =
+    written == null
+      ? undefined
+      : sizeRefusal(
+          writeRequest(address, sizedTarget(resolved, call.slots)),
+          written.writePoints,
+        );
+
+  if (tooMany != null) {
+    return { ok: false, reason: tooMany, available: true };
   }
 
   let placed;
@@ -319,17 +346,66 @@ async function writeOneLine(
     };
   }
 
-  const request = {
-    track: trackText(address.track),
-    slot: address.slot,
-    ...placed.target,
-  };
+  const request = writeRequest(address, placed.target);
   const outcome =
-    points == null
+    written == null
       ? await clearEnvelope(request, call)
-      : await writeEnvelope(request, { points, address }, call);
+      : await writeEnvelope(
+          request,
+          { ...written, address, converted, clamped },
+          call,
+        );
 
   return placed.mapped == null ? outcome : afterMapping(outcome, placed.mapped);
+}
+
+/**
+ * Read a line's points for this clip, turning display values into raw ones.
+ * @param resolved - The line, with the parameter it reaches
+ * @param address - The clip it writes to, and its meter
+ * @returns The points (none for a clear), whether any was converted and any
+ *   clamp note, or why the line can't be written
+ */
+function readPoints(
+  resolved: Exclude<ResolvedEnvelopeLine, { error: string }>,
+  address: ClipAddress,
+):
+  | {
+      points: EnvelopeNotationPoint[] | undefined;
+      converted: boolean;
+      clamped?: string;
+    }
+  | { reason: string } {
+  const { line } = resolved;
+
+  if (line.notation === "") {
+    return { points: undefined, converted: false };
+  }
+
+  try {
+    // The up-front check read only the syntax; times need this clip's meter.
+    const written = parseEnvelopeNotation(line.notation, address);
+    const converted = hasDisplayValues(written);
+
+    return {
+      ...randomPointValues(
+        written,
+        // A hosted param's slot may not be mapped yet, so its plug-in is asked.
+        (displayPoints) =>
+          "hosted" in resolved
+            ? hostedRawPointValues(displayPoints, resolved.hosted)
+            : rawPointValues(displayPoints, resolved.target, address.track),
+        // Its values are the plug-in's normalized 0 to 1, whatever it shows.
+        () =>
+          "hosted" in resolved
+            ? HOSTED_LIMITS
+            : targetLimits(resolved.target, address.track),
+      ),
+      converted,
+    };
+  } catch (error) {
+    return { reason: errorMessage(error) };
+  }
 }
 
 /**
@@ -353,6 +429,41 @@ function refusalFor(
   }
 
   return address.canWritePoints ? undefined : OLD_LIVE_REFUSAL;
+}
+
+/**
+ * @param address - The clip it writes to
+ * @param target - The parameter it reaches
+ * @returns What a write sends besides its points
+ */
+function writeRequest(
+  address: ClipAddress,
+  target: EnvelopeTarget | undefined,
+): object {
+  return { track: trackText(address.track), slot: address.slot, ...target };
+}
+
+/**
+ * The parameter a line's write will reach, for measuring it before anything is
+ * changed. A hosted param's slot isn't chosen yet, so the highest index its
+ * wrapper's slots have stands in.
+ * @param resolved - The line, with the parameter it reaches
+ * @param slots - Finds or makes the slots hosted params are automated through
+ * @returns The parameter, or undefined when a hosted param can't be placed
+ */
+function sizedTarget(
+  resolved: Exclude<ResolvedEnvelopeLine, { error: string }>,
+  slots: HostedSlots,
+): EnvelopeTarget | undefined {
+  if (!("hosted" in resolved)) {
+    return resolved.target;
+  }
+
+  const parameter = slots.parameterIndex(resolved.hosted);
+
+  return parameter == null
+    ? undefined
+    : { device: resolved.hosted.remotePath, parameter };
 }
 
 /**
@@ -398,20 +509,25 @@ async function clearEnvelope(
  * @param request - Which clip and parameter
  * @param what - The points, and the clip they are spelled for
  * @param what.points - The parsed points
+ * @param what.writePoints - The points as the remote script takes them
  * @param what.address - The clip it writes to, and its meter
+ * @param what.converted - Whether any value came from a display value
+ * @param what.clamped - Which display values were clamped to the range
  * @param call - The deadline and who is calling
  * @returns Whether it was written
  */
 async function writeEnvelope(
   request: object,
   what: {
-    points: ReturnType<typeof parseEnvelopeNotation>;
+    points: EnvelopeNotationPoint[];
+    writePoints: EnvelopeWritePoint[];
     address: ClipAddress;
+    converted: boolean;
+    clamped?: string;
   },
   call: LineCall,
 ): Promise<RouteOutcome<unknown> & { note?: string }> {
-  const { points, address } = what;
-  const writePoints = envelopeWritePoints(points);
+  const { points, writePoints, address, converted, clamped } = what;
   const outcome = await envelopeChange<EnvelopeWriteResult>(
     ENVELOPE_ROUTES.write,
     { ...request, points: writePoints },
@@ -428,36 +544,15 @@ async function writeEnvelope(
         ...outcome,
         note: joinDetails([
           outcome.result.re_enabled ? REENABLED_NOTE : undefined,
+          clamped,
           pastEndNote(points, address),
-          narrowRangeNote(points, outcome.result.parameter),
+          // Values converted from display units weren't spelled 0..1.
+          converted
+            ? undefined
+            : narrowRangeNote(points, outcome.result.parameter),
         ]),
       }
     : outcome;
-}
-
-/**
- * Why a line too large for one Max message wasn't sent.
- * @param request - The rest of what the write sends
- * @param points - The points that didn't fit
- * @returns The reason, with a rough count of how many would fit
- */
-function tooManyPoints(
-  request: object,
-  points: readonly EnvelopeWritePoint[],
-): string {
-  // Room left once the route, the clip and the longest expiry are in.
-  const room =
-    MAX_SINGLE_MESSAGE_BYTES -
-    JSON.stringify({
-      route: ENVELOPE_ROUTES.write,
-      args: { ...request, points: [], expiresInMs: Number.MAX_SAFE_INTEGER },
-    }).length;
-  const fit = Math.min(
-    points.length - 1,
-    Math.floor((points.length * room) / JSON.stringify(points).length),
-  );
-
-  return `not written: ${points.length} points are too many to send in one write (about ${fit} fit)`;
 }
 
 /**

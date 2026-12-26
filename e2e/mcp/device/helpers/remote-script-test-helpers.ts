@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What the E2E suites that need the Producer Pal remote script share.
@@ -12,7 +10,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { presetFileIsFor } from "#src/mcp-server/rpc/remote-script/browser/preset-file-device.ts";
 import { resolveRemoteScriptPort } from "#src/mcp-server/rpc/remote-script/remote-script-client.ts";
-import { beforeAll } from "vitest";
+import { beforeAll, expect } from "vitest";
 import {
   openLiveSet,
   serverIsAnswering,
@@ -296,51 +294,110 @@ export async function vibraphoneFilesOrSkip(
     : skip("no pack besides the Core Library has a Vibraphone rack");
 }
 
-// Puts the rack preset holding Producer Pal where Live can load it. Live only
+// Puts the rack presets holding Producer Pal where Live can load them. Live only
 // loads presets from the User Library or a Places folder, and the committed
-// file points at User Library copies of the device and sample that no other
-// machine has. So the staged copy points at the repo's files instead, by paths
-// relative to the copy, with Live's size and checksum checks off, as the test
-// Sets do.
+// files point at copies of the device and sample that no other machine has. So
+// the staged copies point at the repo's files instead, by paths relative to the
+// copy, with Live's size and checksum checks off, as the test Sets do.
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
-const PRESET = join(
-  REPO,
-  "e2e/live-sets/presets/ppal-drum-pad-test-rack-preset.adg",
-);
-const PRESET_FILES = [
-  join(REPO, "max-for-live-device/Producer_Pal.amxd"),
-  join(REPO, "e2e/live-sets/samples/drums/synth-snare.wav"),
-];
+const PRESETS = join(REPO, "e2e/live-sets/presets");
+const PPAL_DEVICE = join(REPO, "max-for-live-device/Producer_Pal.amxd");
+const SNARE = join(REPO, "e2e/live-sets/samples/drums/synth-snare.wav");
 /** Our own folder in the User Library, removed whole afterwards. */
 const STAGING_FOLDER = "Producer Pal e2e";
 
-/** A staged copy of the preset. */
-export interface StagedPreset {
-  /** Its absolute path, which a tool's `preset` takes */
-  path: string;
-  /** Delete the copy and its folder */
+/** Staged copies of the presets: each one's absolute path, for `preset`. */
+export interface StagedPresets {
+  /** A Drum Rack with Producer Pal on a pad */
+  drumPad: string;
+  /** A MIDI Effect Rack with Producer Pal, then Pitch, in its one chain */
+  chain: string;
+  /** That rack in another one's chain, followed by Scale */
+  nestedChain: string;
+  /** Delete the copies and their folder */
   remove: () => void;
 }
 
+/** The presets with Producer Pal in a rack chain, and the devices beside it. */
+export const PPAL_CHAIN_PRESETS = [
+  { where: "a rack chain", preset: "chain", kept: ["Pitch"] },
+  { where: "a nested rack", preset: "nestedChain", kept: ["Pitch", "Scale"] },
+] as const;
+
 /**
- * Write the preset into the User Library, pointed at the repo's device and sample.
- * @returns Where it is, and how to remove it
+ * Write the presets into the User Library, pointed at the repo's device and
+ * sample.
+ * @returns Where they are, and how to remove them
  */
-export async function stagePpalPreset(): Promise<StagedPreset> {
+export async function stagePpalPresets(): Promise<StagedPresets> {
   const folder = join(await userLibrary(), STAGING_FOLDER);
-  const path = join(folder, basename(PRESET));
-  const staged = PRESET_FILES.reduce(
-    (xml, file) => pointFileRef(xml, file, folder),
-    gunzipSync(readFileSync(PRESET)).toString("utf8"),
-  );
+
+  const stage = (name: string, files: string[]): string => {
+    const path = join(folder, name);
+    const staged = files.reduce(
+      (xml, file) => pointFileRef(xml, file, folder, name),
+      gunzipSync(readFileSync(join(PRESETS, name))).toString("utf8"),
+    );
+
+    writeFileSync(path, gzipSync(staged));
+
+    return path;
+  };
 
   mkdirSync(folder, { recursive: true });
-  writeFileSync(path, gzipSync(staged));
 
   return {
-    path,
+    drumPad: stage("ppal-drum-pad-test-rack-preset.adg", [PPAL_DEVICE, SNARE]),
+    chain: stage("ppal-chain-test-rack-preset.adg", [PPAL_DEVICE]),
+    nestedChain: stage("ppal-nested-chain-test-rack-preset.adg", [PPAL_DEVICE]),
     remove: () => rmSync(folder, { recursive: true, force: true }),
   };
+}
+
+/**
+ * Check that a rack loaded from a preset lost its Producer Pal and nothing else.
+ * @param client - Connected MCP client
+ * @param path - The rack's path
+ * @param kept - The native MIDI effects that were beside Producer Pal
+ */
+export async function expectOnlyPpalRemoved(
+  client: Client,
+  path: string,
+  kept: readonly string[],
+): Promise<void> {
+  const rack = JSON.stringify(
+    await callToolAndSettle(client, "ppal-read-device", {
+      path,
+      include: ["chains", "drum-pads"],
+      maxDepth: 4,
+    }),
+  );
+
+  expect(rack).not.toMatch(/Producer.Pal/i);
+
+  for (const device of kept) {
+    expect(rack).toContain(`midi-effect: ${device}`);
+  }
+}
+
+/**
+ * The ids of a track's devices, in order.
+ * @param client - Connected MCP client
+ * @param path - The track's path
+ * @returns The ids
+ */
+export async function trackDeviceIds(
+  client: Client,
+  path: string,
+): Promise<string[]> {
+  const { devices = [] } = parseToolResult<{ devices?: DeviceRead[] }>(
+    await callToolAndSettle(client, "ppal-read-track", {
+      path,
+      include: ["devices"],
+    }),
+  );
+
+  return devices.map((device) => device.id);
 }
 
 /** The User Library the running Live uses, as the remote script reports it. */
@@ -362,9 +419,15 @@ async function userLibrary(): Promise<string> {
  * @param xml - The preset's XML
  * @param file - Absolute path of the repo's copy
  * @param folder - Where the staged preset goes
+ * @param preset - The preset's file name, for the error
  * @returns The XML with that FileRef replaced
  */
-function pointFileRef(xml: string, file: string, folder: string): string {
+function pointFileRef(
+  xml: string,
+  file: string,
+  folder: string,
+  preset: string,
+): string {
   const name = basename(file).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // From RelativePathType through OriginalCrc
   const fileRef = new RegExp(
@@ -372,7 +435,7 @@ function pointFileRef(xml: string, file: string, folder: string): string {
   );
 
   if (!fileRef.test(xml)) {
-    throw new Error(`${PRESET} has no ${basename(file)} file reference`);
+    throw new Error(`${preset} has no ${basename(file)} file reference`);
   }
 
   return xml.replace(

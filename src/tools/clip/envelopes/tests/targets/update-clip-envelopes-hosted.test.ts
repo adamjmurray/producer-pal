@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // update-clip's `envelopes` for a hosted plug-in's param, which is automated
@@ -465,8 +463,8 @@ describe("updateClip - hosted envelope targets", () => {
     setupTrack();
 
     await expect(
-      updateClip({ id: "123", envelopes: `t0/d0/hx: ${NOTATION}` }),
-    ).rejects.toThrow("or a hosted plug-in's param like t0/d0/h56");
+      updateClip({ id: "123", envelopes: `t0/hx: ${NOTATION}` }),
+    ).rejects.toThrow("or a hosted plug-in's param by name or as t0/d0/h56");
   });
 
   it("refuses two lines that name one param by different spellings", async () => {

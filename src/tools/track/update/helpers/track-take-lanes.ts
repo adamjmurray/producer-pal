@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Take lanes as update-track targets. `t2/l<n>` names a lane, creating the ones
@@ -8,7 +6,6 @@
 // lane holds a name and nothing else, so every other param the call sent is
 // reported on the lane's own entry.
 
-import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { MAX_TAKE_LANES } from "#src/tools/constants.ts";
 import {
   assertTrackTakesLanes,
@@ -21,6 +18,8 @@ import { takeLanePathEntry } from "#src/tools/shared/validation/helpers/object-p
 import { CREATE_TRACK_ADVICE } from "#src/tools/shared/validation/object-path.ts";
 import { type NamedTarget } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { pathField } from "#src/tools/shared/validation/object-path-for-api.ts";
+import { trackIdAtPath } from "#src/tools/shared/validation/path-target-lookup.ts";
+import { idIsGone } from "#src/tools/shared/write-pipeline/object-is-gone.ts";
 import { ignoredText } from "#src/shared/max/ignored-wording.ts";
 
 /** One take-lane target of a call, as the caller spelled it. */
@@ -29,7 +28,11 @@ export interface TakeLaneTargetSpec {
   entry: string;
   /** The param a path entry was sent under, when not `path` */
   param?: string;
+  /** The track's index when the call began, for the plan and the messages */
   trackIndex: number;
+  /** The track's id, read when the call began: indices shift when an earlier
+   * target inserts or removes a track, ids don't. Null when no track was there. */
+  trackId: string | null;
   /** The lane to name, or null to append one (`l+`) */
   laneIndex: number | null;
   /** Whether the target is work in itself: it adds a lane, or its track can't
@@ -202,6 +205,7 @@ function lanePathSpec(
     entry,
     param,
     trackIndex: path.trackIndex,
+    trackId: trackIdAt(path.trackIndex),
     laneIndex: path.kind === "take-lane" ? path.laneIndex : null,
     work: false,
   };
@@ -224,7 +228,8 @@ function laneIdSpec(entry: string): TakeLaneTargetSpec | null {
   return {
     entry,
     trackIndex: lane.trackIndex as number,
-    laneIndex: lane.takeLaneIndex as number,
+    trackId: trackIdAt(lane.trackIndex as number),
+    laneIndex: lane.takeLaneIndex,
     work: false,
   };
 }
@@ -290,19 +295,36 @@ function startingLaneCount(spec: TakeLaneTargetSpec): number | null {
 }
 
 /**
- * The track a lane target sits on.
+ * The id of the track at an index, as the call's track targets read it.
+ * @param trackIndex - The track's index
+ * @returns The id, or null when no track is there
+ */
+function trackIdAt(trackIndex: number): string | null {
+  return trackIdAtPath(`t${trackIndex}`).id ?? null;
+}
+
+/**
+ * The track a lane target sits on, found by the id read when the call began.
  * @param spec - The lane target
  * @returns The track
- * @throws Error when the path names no track, or one with no take lanes
+ * @throws Error when no track was there, an earlier target in the call removed
+ *   it, or it can't hold take lanes
  */
 function laneTrack(spec: TakeLaneTargetSpec): LiveAPI {
-  const track = LiveAPI.from(livePath.track(spec.trackIndex));
-
-  if (!track.exists()) {
+  if (spec.trackId == null) {
     throw new Error(
       `no track at ${spec.param ?? "path"} "${spec.entry}"; ${CREATE_TRACK_ADVICE}`,
     );
   }
+
+  // A conversion that left Live no clips to keep deletes its source.
+  if (idIsGone(spec.trackId)) {
+    throw new Error(
+      `the track at ${spec.param ?? "path"} "${spec.entry}" was removed earlier in this call`,
+    );
+  }
+
+  const track = LiveAPI.from(spec.trackId);
 
   assertTrackTakesLanes(track, spec.trackIndex);
 

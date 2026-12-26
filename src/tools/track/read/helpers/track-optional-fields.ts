@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { isDrumRackForTrack } from "#src/tools/clip/read/helpers/clip-resolution.ts";
@@ -12,6 +10,7 @@ import {
   followsArrangement,
 } from "#src/tools/shared/arrangement/tracks/follows-arrangement.ts";
 import { automatedFieldNames } from "#src/tools/shared/arrangement/tracks/automated-fields.ts";
+import { isFrozenTrack } from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
 import { joinDetails } from "#src/tools/shared/helpers/entry-details.ts";
 import {
   readReturnTrackInfo,
@@ -58,14 +57,12 @@ interface MixerResult {
  * @param track - Track object
  * @param canBeArmed - Whether the track can be armed
  * @param isGroup - Whether the track is a group
- * @param category - Track category (regular, return, or master)
  */
 export function addOptionalBooleanProperties(
   result: Record<string, unknown>,
   track: LiveAPI,
   canBeArmed: boolean,
   isGroup: boolean,
-  category: string,
 ): void {
   const isArmed = canBeArmed ? (track.getProperty("arm") as number) > 0 : false;
 
@@ -73,11 +70,7 @@ export function addOptionalBooleanProperties(
     result.isArmed = isArmed;
   }
 
-  // Only regular tracks can be frozen
-  if (
-    category === "regular" &&
-    (track.getProperty("is_frozen") as number) > 0
-  ) {
+  if (isFrozenTrack(track)) {
     result.isFrozen = true;
   }
 
@@ -144,7 +137,6 @@ export function addStateIfNotDefault(
  * @param track - Track object
  * @param category - Track category (regular, return, or master)
  * @param isGroup - Whether the track is a group
- * @param canBeArmed - Whether the track can be armed
  * @param includeRoutings - Whether to include current routing info
  * @param includeAvailableRoutings - Whether to include available routing options
  */
@@ -153,15 +145,11 @@ export function addRoutingInfo(
   track: LiveAPI,
   category: string,
   isGroup: boolean,
-  canBeArmed: boolean,
   includeRoutings: boolean,
   includeAvailableRoutings: boolean,
 ): void {
   if (includeRoutings) {
-    Object.assign(
-      result,
-      processCurrentRouting(track, category, isGroup, canBeArmed),
-    );
+    Object.assign(result, processCurrentRouting(track, category, isGroup));
   }
 
   if (includeAvailableRoutings) {

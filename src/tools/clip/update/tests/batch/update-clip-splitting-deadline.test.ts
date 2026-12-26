@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A split that finishes just as the request runs out of time still changed the
@@ -48,6 +46,17 @@ describe("updateClip - a split cut short by the deadline", () => {
       { id: "clip_1", path: "t0[1|1]", detail: NOT_RUN },
       { id: "dup_2", path: "t0[2|1]", detail: NOT_RUN },
     ]);
+  });
+
+  it("checks the request's own deadline before updating a piece", async () => {
+    setupClipSplittingMocks("clip_1");
+
+    await updateClip(
+      { id: "clip_1", arrangementSplit: "2|1", name: "Cut" },
+      { timeoutMs: 100, deadline: 12345 },
+    );
+
+    expect(isDeadlineExceeded).toHaveBeenLastCalledWith(12345);
   });
 
   it("skips a clip after it that the request ran out of time before", async () => {

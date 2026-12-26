@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -203,6 +201,23 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
       expect(await trackCount()).toBe(before);
     });
 
+    it("refuses a name that is only part of a device's name, suggesting that device", async () => {
+      const before = await trackCount();
+      const result = await ctx.client!.callTool({
+        name: "ppal-create-device",
+        arguments: { deviceName: "Compress", path: "t0/d+" },
+      });
+
+      expect(isToolError(result)).toBe(true);
+
+      const message = getToolErrorMessage(result);
+
+      expect(message).toContain('invalid device "Compress"');
+      expect(message).toContain("none loaded");
+      expect(message).toContain("Compressor");
+      expect(await trackCount()).toBe(before);
+    });
+
     it("loads a native device typed without the space its name has", async () => {
       const created = await createDevice("AutoFilter", "t0/d+");
       const device = parseToolResult<{ type: string }>(
@@ -260,10 +275,10 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
       return track.devices?.length ?? 0;
     }
 
-    // Too short a Timeout can't finish a load: the call must say so, and leave
+    // Too short a timeout can't finish a load: the call must say so, and leave
     // no temp track or device behind. A new track may already hold devices from
     // the user's default track preset, so compare counts.
-    it("under a short Timeout says it ran out of time, leaving nothing behind", async () => {
+    it("under a short timeout says it ran out of time, leaving nothing behind", async () => {
       const trackIndex = await createTrack("audio");
       const before = await trackCount();
       const devicesBefore = await deviceCount(trackIndex);
@@ -287,7 +302,9 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
       };
 
       expect(body.isError).toBe(true);
-      expect(String(body.result)).toMatch(/ran out of time|Timeout setting/);
+      expect(String(body.result)).toMatch(
+        /ran out of time|raise mcpTimeoutSeconds/,
+      );
 
       await sleep(100);
 

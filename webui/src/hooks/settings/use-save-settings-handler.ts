@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { useCallback } from "preact/hooks";
@@ -11,6 +9,7 @@ import {
 } from "#webui/hooks/use-preferences-settings";
 import { isRealtimeSelection } from "#webui/lib/constants/models";
 import { type UseSettingsReturn } from "#webui/types/settings";
+import { isPageOnAnotherDevice } from "#webui/utils/mcp-url";
 
 interface UseSaveSettingsHandlerArgs {
   settings: UseSettingsReturn;
@@ -49,6 +48,7 @@ export function useSaveSettingsHandler(
     // changes that arrived mid-modal, or post the default `false` if the
     // server fetch hadn't resolved by the time the user opened settings.
     const liveApiChanged = settings.liveApiEnabledDirty;
+    const sampleAudioChanged = settings.sampleAudioEnabledDirty;
     const notationChanged = settings.notationDirty;
     // If saving flips voice ↔ chat mode, the URL hash (which points to the
     // previous mode's conversation) becomes a "foreign" record. Without
@@ -91,12 +91,27 @@ export function useSaveSettingsHandler(
           );
         }
 
-        remoteConfig.postSmallModelMode(settings.smallModelMode);
         savePreferencesSettings(display);
+
+        // The device refuses its settings from another device. Small model
+        // mode and notation are this browser's own there (saved above), and
+        // the Live API and sample audio toggles are read-only.
+        if (isPageOnAnotherDevice()) {
+          return;
+        }
+
+        remoteConfig.postSmallModelMode(settings.smallModelMode);
 
         if (liveApiChanged) {
           void remoteConfig
             .postLiveApiEnabled(settings.liveApiEnabled)
+            .then(checkMcpConnection);
+        }
+
+        // Changes ppal-read-clip's schema, so the tools are listed again too.
+        if (sampleAudioChanged) {
+          void remoteConfig
+            .postSampleAudioEnabled(settings.sampleAudioEnabled)
             .then(checkMcpConnection);
         }
 

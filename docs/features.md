@@ -33,7 +33,8 @@ the loop.
   [transforms](#transforms). [Clip tools →](/features/tools#clip-tools)
 - **Audio clips**: place samples, set gain, pitch shift, and warp settings,
   reshape the region, and arrange them on the timeline. Producer Pal manages
-  audio but can't listen to it; see [Limitations](/features/limitations).
+  audio but can't listen to it; see [Limitations](/features/limitations). It can
+  [send a clip's source file](/features/tools#sample-audio) to an AI that can.
   [Clip tools →](/features/tools#clip-tools)
 - **Arrangement**: place, move, split, and duplicate clips along the timeline,
   add locators, and stack alternate versions on [take lanes](#take-lanes).

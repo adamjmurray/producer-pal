@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -9,6 +7,7 @@ import {
   LIVE_API_MONITORING_STATE_OFF,
   MONITORING_STATE,
 } from "#src/tools/constants.ts";
+import { hasMonitoring } from "./has-monitoring.ts";
 
 interface RoutingInfo {
   display_name: string;
@@ -45,14 +44,12 @@ interface AvailableRoutingResult {
  * @param track - Track object
  * @param category - Track category (regular, return, or master)
  * @param isGroup - Whether the track is a group track
- * @param canBeArmed - Whether the track can be armed
  * @returns Current routing settings
  */
 export function processCurrentRouting(
   track: LiveAPI,
   category: string,
   isGroup: boolean,
-  canBeArmed: boolean,
 ): Partial<CurrentRoutingResult> {
   if (category === "master") {
     return {
@@ -114,8 +111,7 @@ export function processCurrentRouting(
       }
     : null;
 
-  // A return track has no monitoring, even where Live 13 lets it be armed.
-  if (canBeArmed && category !== "return") {
+  if (hasMonitoring(track)) {
     const monitoringStateValue = track.getProperty(
       "current_monitoring_state",
     ) as number;

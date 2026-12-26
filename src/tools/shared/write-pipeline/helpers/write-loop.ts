@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { errorMessage } from "#src/shared/error-message.ts";
@@ -33,6 +31,8 @@ export interface TargetRun<E> {
   outcome: Outcome;
   /** Whether the ground the target declared in `covers` was really written */
   covered: boolean;
+  /** What the write said it changed, in `step.landed`'s phrases */
+  landed: readonly string[];
   /** Skipped because the deadline never reached it */
   unreached?: boolean;
 }
@@ -106,6 +106,8 @@ export function writeLoop<Args, Parsed, P, Checked, E extends object, Each>(
 
       runs[index] = run;
     }
+
+    return undefined;
   };
 
   return afterMaybe(next(0), () => runs);
@@ -125,6 +127,7 @@ function replaced<E>(target: NamedTarget, detail: string): TargetRun<E> {
     pieces: [],
     outcome: "superseded",
     covered: false,
+    landed: [],
   };
 }
 
@@ -145,6 +148,7 @@ function skipped<E>(
     pieces: [],
     outcome: "skipped",
     covered: false,
+    landed: [],
     unreached,
   };
 }
@@ -210,6 +214,7 @@ function attemptWrite<Args, Parsed, P, Checked, E extends object, Each>(
     ...entryAndPieces(answer),
     outcome: "written",
     covered: journal.covered,
+    landed: journal.phrases,
   });
 
   try {
@@ -255,5 +260,6 @@ function failure<E>(
     pieces: [],
     outcome: "written",
     covered: journal.covered,
+    landed: journal.phrases,
   };
 }

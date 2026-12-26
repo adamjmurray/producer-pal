@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { writeFileSync } from "node:fs";
@@ -17,6 +15,12 @@ import { type RemoteScriptPing } from "#src/mcp-server/rpc/remote-script/remote-
 import { currentRemoteScriptStatus } from "#src/mcp-server/rpc/remote-script/tests/remote-script-test-helpers.ts";
 import { type RemoteScriptStatus } from "#src/mcp-server/rpc/remote-script/remote-script-status.ts";
 import { VERSION } from "#src/shared/config.ts";
+import { CODEX_PART_LIMITS } from "#src/mcp-server/helpers/connect/client-cuts/codex-call.ts";
+import {
+  CONTINUES,
+  VIBE_PART_LIMITS,
+} from "#src/mcp-server/helpers/connect/client-cuts/paged-connect.ts";
+import { toCompactJSLiteral } from "#src/shared/compact/compact-serializer.ts";
 import { type DeviceInstallStatus } from "#src/shared/max/device-install-status.ts";
 import { UP_TO_DATE_NEW_CHAT } from "#src/shared/version-check.ts";
 import { DEFAULT_NOTATION } from "#src/shared/notation.ts";
@@ -83,11 +87,13 @@ beforeEach(() => {
  * Run the full enrichment chain over a ppal-connect call.
  * @param overrides - Device settings to override the defaults
  * @param args - The ppal-connect args
+ * @param response - What the device's own connect returns
  * @returns The text of every content block, in order
  */
 async function enrichedBlocks(
   overrides: Partial<ConnectEnrichmentConfig> = {},
   args: object = {},
+  response = connectResponse(),
 ): Promise<string[]> {
   const config: ConnectEnrichmentConfig = {
     notation: DEFAULT_NOTATION,
@@ -96,16 +102,16 @@ async function enrichedBlocks(
     ...overrides,
   };
 
-  const result = await enrichConnect(
-    fakeInnerCall(connectResponse()),
-    () => config,
-  )("ppal-connect", args);
+  const result = await enrichConnect(fakeInnerCall(response), () => config)(
+    "ppal-connect",
+    args,
+  );
 
   return result.content.map((block) => block.text);
 }
 
 describe("enrichConnect", () => {
-  it("appends every block in order: skills, project, global, memory, next step", async () => {
+  it("appends every block in order: notice, skills, project, global, memory, next step", async () => {
     writeFileSync(join(getDir(), "context.md"), "I make ambient techno.");
     rememberMemory({
       name: "hates-quantized-hats",
@@ -115,23 +121,154 @@ describe("enrichConnect", () => {
 
     const blocks = await enrichedBlocks({ projectContext: "House track." });
 
-    expect(blocks).toHaveLength(7); // the connect result itself, then six
+    expect(blocks).toHaveLength(8); // the connect result itself, then seven
     expect(blocks[1]).toContain("remoteScript:");
-    expect(blocks[2]).toContain("Producer Pal"); // skills
-    expect(blocks[3]).toContain("Project context (this Live Set):");
-    expect(blocks[4]).toContain("Global context (all projects):");
-    expect(blocks[5]).toContain("Memory index");
-    expect(blocks[5]).toContain("Read an entry before work it covers");
-    expect(blocks[5]).toContain("rewrite that entry now, even unasked");
-    expect(blocks[6]).toContain("Report the connection status");
+    expect(blocks[2]).toContain("read all of it before you reply");
+    expect(blocks[3]).toContain("Producer Pal Skills");
+    expect(blocks[4]).toContain("Project context (this Live Set):");
+    expect(blocks[5]).toContain("Global context (all projects):");
+    expect(blocks[6]).toContain("Memory index");
+    expect(blocks[6]).toContain("Read an entry before work it covers");
+    expect(blocks[6]).toContain("rewrite that entry now, even unasked");
+    expect(blocks[7]).toContain("Report the connection status");
   });
 
   it("puts the portal version line right after the connect result, before the skills", async () => {
     const blocks = await enrichedBlocks({ portalVersion: "1.0.0" });
 
     expect(blocks[1]).toContain("portalVersion: 1.0.0");
-    expect(blocks[3]).toContain("Producer Pal Skills");
+    expect(blocks[4]).toContain("Producer Pal Skills");
     expect(blocks.at(-1)).toContain("Report the connection status");
+  });
+
+  it("serves a Codex call in parts that fit under its cut", async () => {
+    const first = await enrichedBlocks({ codexCall: true });
+
+    expect(first[0]).toContain("(Connecting: part 1 of");
+    expect(first[0]?.length).toBeLessThanOrEqual(CODEX_PART_LIMITS.skills + 40);
+    expect(first.at(-1)).toContain('call ppal-connect with {"page": 2}');
+    expect(first.some((block) => block.includes("read all of it"))).toBe(false);
+
+    const last = await enrichedBlocks({ codexCall: true }, { page: 99 });
+
+    expect(last.at(-1)).toContain("Report the connection status");
+    expect(last.at(-1)).not.toContain("config.toml");
+  });
+
+  it("serves a client that needs parts the Skills first, with no overview or notice", async () => {
+    const first = await enrichedBlocks({ pagedConnect: true });
+
+    expect(first[0]).toContain("(Connecting: part 1 of");
+    expect(first[0]).toContain("Producer Pal Skills");
+    expect(first.at(-1)).toContain('call ppal-connect with {"page": 2}');
+    expect(first.some((block) => block.includes("read all of it"))).toBe(false);
+
+    const last = await enrichedBlocks({ pagedConnect: true }, { page: 99 });
+
+    expect(last.at(-1)).toContain("Report the connection status");
+    expect(last.some((block) => block.includes("read all of it"))).toBe(false);
+  });
+
+  describe("parts for a Set with the most tracks connect lists", () => {
+    const name = (i: number): string =>
+      `Lead "Supersaw" — Bus ${i} ${"long name ".repeat(9)}`;
+    const tracks = (count: number, prefix: string): object[] =>
+      Array.from({ length: count }, (_, i) => ({
+        path: `${prefix}${i}`,
+        name: name(i),
+      }));
+    const overview = toCompactJSLiteral({
+      connected: true,
+      producerPalVersion: VERSION,
+      abletonLiveVersion: "12.4.0",
+      liveSet: {
+        name: name(0),
+        tempo: 120,
+        timeSignature: "4/4",
+        sceneCount: 500,
+        regularTrackCount: 256,
+        returnTrackCount: 12,
+        tracks: tracks(256, "t"),
+        returnTracks: tracks(12, "rt"),
+        isPlaying: true,
+        scale: "C# Harmonic Minor",
+        scalePitches: "C#,D#,E,F#,G#,A,C",
+      },
+    });
+
+    // Vibe moves a result over 16,000 characters to a file. Codex keeps about
+    // 10,000 tokens, at about 4 characters a token.
+    it.each([
+      {
+        client: "Vibe",
+        config: { pagedConnect: true },
+        limits: VIBE_PART_LIMITS,
+        limit: 16_000,
+      },
+      {
+        client: "Codex",
+        config: { codexCall: true },
+        limits: CODEX_PART_LIMITS,
+        limit: 40_000,
+      },
+    ])(
+      "fits every $client part under its cut, overview and next step included",
+      async ({ config, limits, limit }) => {
+        remoteScriptStatus.mockResolvedValue(
+          currentRemoteScriptStatus({
+            installedVersion: "0.0.1",
+            updateAvailable: true,
+          }),
+        );
+        // One paragraph that leaves the Skills' last part nearly full.
+        const settings = {
+          ...config,
+          portalVersion: "1.0.0",
+          projectContext: "c".repeat(limits.skills - 100),
+        };
+        const texts: string[] = [];
+        let count = 1;
+
+        for (let page = 1; page <= count; page++) {
+          const blocks = await enrichedBlocks(
+            settings,
+            { page },
+            {
+              content: [{ type: "text", text: overview }],
+            },
+          );
+          const result = JSON.stringify({
+            content: blocks.map((text) => ({ type: "text", text })),
+          });
+
+          count = Number(/part \d+ of (\d+)/.exec(blocks[0] ?? "")?.[1]);
+          expect(blocks[0]).toContain(`(Connecting: part ${page} of ${count})`);
+          expect(Buffer.byteLength(result)).toBeLessThanOrEqual(limit);
+          texts.push(
+            ...blocks.filter(
+              (b) => !b.startsWith("Connecting: part") && b !== CONTINUES,
+            ),
+          );
+        }
+
+        expect(texts[0]).toContain("Producer Pal Skills");
+        expect(texts.at(-1)).toContain("Report the connection status");
+        expect(
+          texts.join("").replaceAll(/\(Connecting: part \d+ of \d+\)\n\n/g, ""),
+        ).toContain(overview);
+      },
+    );
+  });
+
+  it("answers a Codex version check whole", async () => {
+    const blocks = await enrichedBlocks(
+      { codexCall: true },
+      { versionCheck: true },
+    );
+
+    expect(blocks.some((block) => block.includes("Connecting: part"))).toBe(
+      false,
+    );
   });
 
   it("puts the remote script line after the portal line and before the skills", async () => {
@@ -146,7 +283,7 @@ describe("enrichConnect", () => {
 
     expect(blocks[1]).toContain("portalVersion: 1.0.0");
     expect(blocks[2]).toContain("remoteScript:");
-    expect(blocks[3]).toContain("Producer Pal Skills");
+    expect(blocks[4]).toContain("Producer Pal Skills");
   });
 
   it("pings the remote script once per connect, for the skills and the notice together", async () => {
@@ -307,7 +444,7 @@ describe("enrichConnect", () => {
 
     const newUser = await enrichedBlocks();
 
-    expect(newUser[2]).toContain(PARAGRAPH);
+    expect(newUser[3]).toContain(PARAGRAPH);
     expect(newUser.at(-1)).toContain(MARKER);
 
     rememberMemory({
@@ -318,8 +455,8 @@ describe("enrichConnect", () => {
 
     const known = await enrichedBlocks();
 
-    expect(known[2]).toContain("## Context & Memory");
-    expect(known[2]).not.toContain(PARAGRAPH);
+    expect(known[3]).toContain("## Context & Memory");
+    expect(known[3]).not.toContain(PARAGRAPH);
     expect(known.at(-1)).not.toContain(MARKER);
   });
 
@@ -361,7 +498,7 @@ describe("enrichConnect", () => {
       expect(blocks.at(-1)).toBe(UP_TO_DATE_NEW_CHAT);
     });
 
-    it("names a plug-in wrapper device to install after the script line, with no new-chat line", async () => {
+    it("names a companion device to install after the script line, with no new-chat line", async () => {
       pluginHostStates.mockReturnValue([
         { name: "PPal Plug-in Effect", path: "/lib/e.amxd", state: "differs" },
       ]);
@@ -370,7 +507,9 @@ describe("enrichConnect", () => {
 
       expect(blocks).toHaveLength(3);
       expect(blocks[1]).toMatch(/^remoteScript: /);
-      expect(blocks[2]).toMatch(/^pluginWrappers: PPal Plug-in Effect differs/);
+      expect(blocks[2]).toMatch(
+        /^companionDevices: PPal Plug-in Effect differs/,
+      );
     });
 
     it.each([

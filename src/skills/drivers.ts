@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The two driver roots — the documents `buildSkills` resolves from, chosen by
@@ -25,7 +23,7 @@
 // cleanly to one tool — or to one audience — belongs in a fragment however short
 // the document is. See `## Rules` below for the other half of that judgment.
 
-const HEADER = "# Producer Pal Skills";
+export const SKILLS_HEADER = "# Producer Pal Skills";
 
 /**
  * Standard-depth driver: the header plus the include manifest. Blank lines
@@ -48,7 +46,7 @@ const HEADER = "# Producer Pal Skills";
  * teaches nothing about transforms -- it displaces them -- so the position is
  * what matters, and why it matters is not understood.
  */
-export const standardDriver = `${HEADER}
+export const standardDriver = `${SKILLS_HEADER}
 
 @include "./{notation}-standard.md"
 
@@ -77,6 +75,10 @@ export const standardDriver = `${HEADER}
 @include "./devices-write.md"
 
 @include "./specialized-devices.md"
+
+@include "./clip-listening.md"
+
+@include "./mix-listening.md"
 
 @include "./arrangement.md"
 
@@ -117,7 +119,7 @@ export const standardDriver = `${HEADER}
  * prose survives every gate, so a small-model subagent worker was being told to
  * explain a limitation to nobody. It is `getting-help-basic` now.
  */
-export const basicDriver = `${HEADER}
+export const basicDriver = `${SKILLS_HEADER}
 
 @include "./{notation}-basic.md"
 

@@ -1,6 +1,4 @@
-# Producer Pal
-# Copyright (C) 2026 Adam Murray
-# AI assistance: Claude (Anthropic)
+# Copyright (C) Producer Pal contributors
 # SPDX-License-Identifier: MIT
 
 """The Producer Pal release this script was built from.
@@ -12,7 +10,7 @@ checked-in value is held in step by version-agreement.test.ts.
 
 import os
 
-VERSION = "2.6.1"
+VERSION = "2.7.0-rc1"
 
 # Written next to this file by the installer: the commit of the device that
 # installed it. Not a .py file, so it stays out of the build hash.

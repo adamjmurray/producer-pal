@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type NoteEvent } from "#src/notation/types.ts";
@@ -13,6 +11,10 @@ import {
   formatAbsoluteDuration,
   formatBeatPosition,
 } from "./barbeat-serializer-fractions.ts";
+import {
+  durationToAbletonBeats,
+  readBarBeat,
+} from "../../time/barbeat-time.ts";
 import {
   calculateBarBeat,
   type FormatConfig,
@@ -177,45 +179,52 @@ function formatPositions(
 ): string[] {
   const repeat = detectRepeatPattern(
     positions,
+    currentDuration,
     beatsPerBar,
     timeSigDenominator,
   );
 
   if (repeat) {
-    return [
-      formatRepeat(
-        repeat,
-        currentDuration,
-        positions[0] as Position,
-        timeSigDenominator,
-      ),
-    ];
+    return [repeat];
   }
 
   return formatBarBeatPositions(positions, timeSigDenominator);
 }
 
-/** Repeat pattern info */
-interface RepeatInfo {
-  count: number;
-  /** Step in musical beats (for comparison against currentDuration). */
-  step: number;
-  /** Step pre-formatted as an absolute fraction string (e.g., "/4"). */
-  stepStr: string;
+// Most a note may sit from its repeat slot (beats); the read-back re-parses
+// within this.
+const REPEAT_POSITION_TOLERANCE = 0.001;
+
+// An explicit `@step` is dropped when the step is this close to the current
+// duration (the repeat then steps by the duration).
+const STEP_OMIT_TOLERANCE = 0.001;
+
+/** A step as it will be written, and the beats it re-parses to. */
+interface EmittedStep {
+  /** Step as an absolute fraction string (e.g., "/4"), "@n" not included. */
+  str: string;
+  /** What the string re-parses to, in musical beats. */
+  beats: number;
+  /** True when `@step` is left out and the repeat steps by the duration. */
+  omitted: boolean;
 }
 
 /**
- * Detect evenly-spaced repeat pattern in positions (3+ positions required)
+ * Detect an evenly-spaced repeat pattern in positions (3+ required) and format
+ * it. Used only when every note re-parses within tolerance of its slot, using
+ * the start and step as they are written (rounded), not the raw values.
  * @param positions - Bar|beat positions
+ * @param currentDuration - Current duration in musical beats (a step this close is omitted)
  * @param beatsPerBar - Beats per bar
  * @param timeSigDenominator - Time signature denominator (for step fraction conversion)
- * @returns Repeat info or null
+ * @returns Repeat string like "1|1x8@n/2", or null to list the positions
  */
 function detectRepeatPattern(
   positions: Position[],
+  currentDuration: number,
   beatsPerBar: number,
   timeSigDenominator: number | undefined,
-): RepeatInfo | null {
+): string | null {
   if (positions.length < 3) {
     return null;
   }
@@ -223,89 +232,95 @@ function detectRepeatPattern(
   const absolutes = positions.map(
     (p) => (p.bar - 1) * beatsPerBar + (p.beat - 1),
   );
-  const step = (absolutes[1] as number) - (absolutes[0] as number);
+  const first = absolutes[0] as number;
+  const mean = ((absolutes.at(-1) as number) - first) / (absolutes.length - 1);
 
-  if (step <= 0) {
+  if (mean <= 0) {
     return null;
   }
 
-  for (let i = 2; i < absolutes.length; i++) {
-    if (
-      Math.abs((absolutes[i] as number) - (absolutes[i - 1] as number) - step) >
-      0.002
-    ) {
+  const startStr = `${(positions[0] as Position).bar}|${formatBeatPosition((positions[0] as Position).beat, timeSigDenominator)}`;
+  const start = readStartBeats(startStr, beatsPerBar, timeSigDenominator);
+  const candidates: EmittedStep[] = [];
+
+  if (Math.abs(mean - currentDuration) <= STEP_OMIT_TOLERANCE) {
+    candidates.push(emittedStep(currentDuration, true, timeSigDenominator));
+  }
+
+  candidates.push(emittedStep(mean, false, timeSigDenominator));
+
+  const listLength = formatBarBeatPositions(positions, timeSigDenominator).join(
+    " ",
+  ).length;
+
+  for (const step of candidates) {
+    if (!allWithinTolerance(absolutes, start, step.beats)) {
+      continue;
+    }
+
+    // Use the repeat form only when it is actually shorter than listing
+    // (bar|beatx{count}@n{step}; the "@n" sigil is 2 chars).
+    const length =
+      startStr.length +
+      1 +
+      positions.length.toString().length +
+      2 +
+      step.str.length;
+
+    if (length >= listLength) {
       return null;
     }
+
+    const suffix = step.omitted ? "" : `@n${step.str}`;
+
+    return `${startStr}x${positions.length}${suffix}`;
   }
 
-  const stepStr = formatAbsoluteDuration(
-    musicalBeatsToWholeNoteFraction(step, timeSigDenominator),
-  );
-
-  // Check that repeat format is actually shorter than listing positions
-  const repeatStr = formatRepeatLength(
-    positions[0] as Position,
-    positions.length,
-    stepStr,
-    timeSigDenominator,
-  );
-  const listStr = formatBarBeatPositions(positions, timeSigDenominator).join(
-    " ",
-  );
-
-  if (repeatStr >= listStr.length) {
-    return null;
-  }
-
-  return { count: positions.length, step, stepStr };
+  return null;
 }
 
-/**
- * Estimate length of a repeat pattern string
- * @param start - Start position
- * @param count - Repeat count
- * @param stepStr - Pre-formatted step string
- * @param timeSigDenominator - Time signature denominator (for the offset unit)
- * @returns Estimated string length
- */
-function formatRepeatLength(
-  start: Position,
-  count: number,
-  stepStr: string,
+// Spell a step and read back the beats that spelling means.
+function emittedStep(
+  beats: number,
+  omitted: boolean,
+  timeSigDenominator: number | undefined,
+): EmittedStep {
+  const str = formatAbsoluteDuration(
+    musicalBeatsToWholeNoteFraction(beats, timeSigDenominator),
+  );
+  const quarters = durationToAbletonBeats(`n${str}`, 4, 4);
+
+  return {
+    str,
+    beats: (quarters * (timeSigDenominator ?? 4)) / 4,
+    omitted,
+  };
+}
+
+// The beats a written start position (`bar|beat`) re-parses to.
+function readStartBeats(
+  startStr: string,
+  beatsPerBar: number,
   timeSigDenominator: number | undefined,
 ): number {
-  const startStr = `${start.bar}|${formatBeatPosition(start.beat, timeSigDenominator)}`;
+  const { bar, beat } = readBarBeat(startStr, timeSigDenominator);
 
-  // bar|beatx{count}@n{step} or bar|beatx{count} (the "@n" sigil is 2 chars)
-  return startStr.length + 1 + count.toString().length + 2 + stepStr.length;
+  return (bar - 1) * beatsPerBar + (beat - 1);
 }
 
-/**
- * Format a repeat pattern string
- * @param repeat - Repeat info
- * @param currentDuration - Current duration in musical beats (omit @step if equal)
- * @param start - Start position
- * @param timeSigDenominator - Time signature denominator (for the offset unit)
- * @returns Repeat pattern string like "1|1x8@n/4"
- */
-function formatRepeat(
-  repeat: RepeatInfo,
-  currentDuration: number,
-  start: Position,
-  timeSigDenominator: number | undefined,
-): string {
-  const startStr = `${start.bar}|${formatBeatPosition(start.beat, timeSigDenominator)}`;
-  const stepSuffix =
-    Math.abs(repeat.step - currentDuration) <= 0.001
-      ? ""
-      : `@n${repeat.stepStr}`;
-
-  return `${startStr}x${repeat.count}${stepSuffix}`;
+function allWithinTolerance(
+  absolutes: number[],
+  start: number,
+  step: number,
+): boolean {
+  return absolutes.every(
+    (abs, i) => Math.abs(abs - (start + i * step)) <= REPEAT_POSITION_TOLERANCE,
+  );
 }
 
 /**
  * Format positions as bar|beat groups with comma merging within bars
- * @param positions - Bar|beat positions
+ * @param positions - Bar|beat positions, at least one
  * @param timeSigDenominator - Time signature denominator (for the offset unit)
  * @returns Formatted position strings
  */
@@ -330,9 +345,7 @@ function formatBarBeatPositions(
     }
   }
 
-  if (currentBeats.length > 0) {
-    result.push(`${currentBar}|${currentBeats.join(",")}`);
-  }
+  result.push(`${currentBar}|${currentBeats.join(",")}`);
 
   return result;
 }

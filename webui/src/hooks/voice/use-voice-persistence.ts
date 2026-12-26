@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type RealtimeItem } from "@openai/agents/realtime";
@@ -12,6 +10,11 @@ import {
   useState,
 } from "preact/hooks";
 import { type TransferNotificationData } from "#webui/components/chat/TransferNotification";
+import {
+  getHashConversationId,
+  replaceLocationHash,
+  useHashNavigation,
+} from "#webui/hooks/chat/helpers/conversations/view/use-hash-navigation";
 import { useLimitNotification } from "#webui/hooks/chat/helpers/notifications/use-limit-notification";
 import { type UndoDeleteReturn } from "#webui/hooks/chat/helpers/notifications/use-undo-delete";
 import { type ConversationListActions } from "#webui/hooks/chat/use-conversations";
@@ -110,7 +113,7 @@ export function useVoicePersistence(
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<
     string | null
-  >(() => getHashId());
+  >(() => getHashConversationId());
   const [savedItems, setSavedItems] = useState<RealtimeItem[]>([]);
   const [activeRecordModel, setActiveRecordModel] = useState<string | null>(
     null,
@@ -124,11 +127,11 @@ export function useVoicePersistence(
 
   const publishActiveId = useCallback((id: string | null) => {
     setActiveConversationId(id);
-    setHashId(id);
+    replaceLocationHash(id);
   }, []);
 
   const store = useMemo((): ConversationStore => {
-    const created = createConversationStore(getHashId());
+    const created = createConversationStore(getHashConversationId());
 
     created.onActiveIdChange(publishActiveId);
 
@@ -181,7 +184,7 @@ export function useVoicePersistence(
   // Initial mount: load active voice record from URL hash, if any
   useEffect(() => {
     void refreshList();
-    const hashId = getHashId();
+    const hashId = getHashConversationId();
 
     if (!hashId) {
       return;
@@ -346,29 +349,13 @@ export function useVoicePersistence(
   // Handle browser Back/Forward: re-route to whatever conversation the URL hash
   // now points at. Without this the voice page ignores history navigation, so a
   // chat→voice handoff left a hash entry that desynced from the screen on Back.
-  // setHashId() uses replaceState (which fires no hashchange), so every event
-  // here is a genuine user navigation — no programmatic-set guard is needed
-  // (unlike the chat hook). switchConversation already hands foreign (chat)
-  // records back to App via onForeignRecord.
-  useEffect(() => {
-    const handler = () => {
-      const hashId = getHashId();
+  // Our hash writes use replaceState (which fires no hashchange), so every event
+  // here is a genuine user navigation — no programmatic-set guard or leave
+  // confirmation is needed (unlike the chat hook). switchConversation already
+  // hands foreign (chat) records back to App via onForeignRecord.
+  const activeId = useCallback(() => store.activeId(), [store]);
 
-      if (hashId === store.activeId()) {
-        return;
-      }
-
-      if (hashId) {
-        void switchConversation(hashId);
-      } else {
-        startNewConversation();
-      }
-    };
-
-    window.addEventListener("hashchange", handler);
-
-    return () => window.removeEventListener("hashchange", handler);
-  }, [store, switchConversation, startNewConversation]);
+  useHashNavigation({ activeId, switchConversation, startNewConversation });
 
   return {
     conversations,
@@ -388,34 +375,4 @@ export function useVoicePersistence(
     renameConversation,
     toggleBookmark,
   };
-}
-
-// --- Helpers below main export ---
-
-/**
- * Read the conversation ID from the URL hash.
- * @returns The conversation ID, or null if no hash is set
- */
-function getHashId(): string | null {
-  return window.location.hash.slice(1) || null;
-}
-
-/**
- * Update the URL hash to reflect the active conversation, without scrolling.
- * @param id - Conversation ID, or null to clear
- */
-function setHashId(id: string | null): void {
-  if (id) {
-    history.replaceState(
-      null,
-      "",
-      `${window.location.pathname}${window.location.search}#${id}`,
-    );
-  } else {
-    history.replaceState(
-      null,
-      "",
-      window.location.pathname + window.location.search,
-    );
-  }
 }

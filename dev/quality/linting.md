@@ -83,6 +83,12 @@ Four plugins run through oxlint's ESLint-compatible bridge, so their packages
 stay devDependencies: `eslint-plugin-sonarjs`, `@stylistic/eslint-plugin`,
 `@eslint-community/eslint-plugin-eslint-comments`, and `eslint-plugin-unicorn`.
 
+It also loads one plugin of our own, `config/license-header-lint-plugin.ts`. Its
+rule, `producer-pal/license-header`, checks the license header, and `--fix` adds
+a missing one. It won't replace another license notice, since that may be
+someone else's. `license-headers.test.ts` checks the files as well, since oxlint
+skips `.d.ts` files.
+
 The bridge is why `typescript` resolves to the TypeScript 6 API even though
 `npm run typecheck` runs TypeScript 7 — see "Why the bridge pins TypeScript 6"
 below.
@@ -113,8 +119,7 @@ wins.
   translation is off by one, so a line-1 directive computes a negative offset
   and `require-description` dies with a `RangeError`. The run fails loudly, but
   the stack trace replaces every other JS-plugin finding in that file. The SPDX
-  header keeps line 1 occupied everywhere except `examples/**` and
-  `docs/.vitepress/**`.
+  header keeps line 1 occupied everywhere except `examples/**`.
 - Bridged rules get no type information, so a rule that needs types
   under-reports silently rather than erroring.
 
@@ -250,24 +255,27 @@ at that point both aliases collapse back to a plain `typescript` pin.
 Each has an override in `.oxlintrc.json` with its reason. Re-enable as oxlint
 fixes them upstream:
 
-- `vitest/no-conditional-expect` — fires on a branching assertion helper that
-  isn't itself a test callback.
-- `jsdoc/require-param` / `require-returns` / `require-yields`, in test files —
-  oxlint attributes an enclosing function's JSDoc to a nested arrow or
-  generator.
-- `typescript/no-unnecessary-type-assertion`, in two files — oxlint calls an
-  assertion redundant that `tsc` requires under `noUncheckedIndexedAccess`. Its
-  fixer also fights `no-unsafe-enum-comparison`: the `as number` one wants is
-  the assertion the other deletes, so a fix at the comparison site doesn't
-  survive `npm run fix`. Widen through a typed module constant instead.
+- `jsdoc/require-param` / `require-returns`, in test files — oxlint applies the
+  JSDoc above a const array to the arrows inside it. Most test helpers also skip
+  the tags, so turning these on means writing them.
+- `typescript/no-unnecessary-type-assertion`, in `focus-if-requested.ts` —
+  oxlint calls a cast from `object` redundant, but `tsc` requires it. It's also
+  off in `vitest.config.ts`, which isn't an oxlint bug: with no root
+  `tsconfig.json`, oxlint doesn't see `noUncheckedIndexedAccess` there. The
+  rule's fixer also fights `no-unsafe-enum-comparison`: the `as number` one
+  wants is the assertion the other deletes, so a fix at the comparison site
+  doesn't survive `npm run fix`. Widen through a typed module constant instead.
 - `typescript/no-unnecessary-type-conversion`, in `create-express-app.ts` — the
   `Boolean()` calls are a runtime guard on an unvalidated request body,
   redundant against the declared types and load-bearing against the wire.
-- `no-unused-vars` counts `a[i++]` as never reading `i`. Too valuable to
-  disable, so the one site reads and increments on separate lines.
 
-Two nursery rules are left out for the same reason: `no-unreachable-loop` flags
-a `for (;;)` retry loop that does iterate, and
-`typescript/prefer-optional-chain` wants to rewrite a
-`typeof window !== "undefined"` guard where `?.` would still throw. The other
-two nursery rules are enabled and clean.
+`vitest/no-conditional-expect` is off in `e2e/mcp` only, until its 40 reports
+are fixed: each fix needs a run against a real Live. It follows helpers called
+from a test, so moving an `if` into one doesn't help. Split the cases into
+separate tests, or put the message in `expect(value, message)`.
+
+`typescript/prefer-optional-chain` is left out because of oxlint bugs. It wants
+`x == null || x.y` rewritten as `x?.y`, which lets a missing `x` through. Its
+autofix is also unsafe, and `npm run fix` would apply it:
+`a.p !== p || a.p.length === 0` becomes `a.p?.length === 0`. An inline disable
+only protects the spots we already know about.

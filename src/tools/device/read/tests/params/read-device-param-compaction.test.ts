@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What a `param-values` read leaves out or says once, on real device reads:
@@ -138,15 +136,17 @@ describe("a param-values read of Operator", () => {
       "L4",
     ]);
 
-    for (const param of parameters) {
+    const sharing = parameters.filter((p) => p.optionList != null);
+
+    expect(sharing).not.toHaveLength(0);
+
+    for (const param of sharing) {
       const original = before.find(
         (p) => `param-${p.id}` === param.id,
       )?.options;
 
-      if (param.optionList != null) {
-        expect(optionLists?.[param.optionList]).toStrictEqual(original);
-        expect(param).not.toHaveProperty("options");
-      }
+      expect(optionLists?.[param.optionList as string]).toStrictEqual(original);
+      expect(param).not.toHaveProperty("options");
     }
 
     expect(

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2025 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -95,6 +93,10 @@ interface SerializeStats {
   // — as opposed to an overlapping note trimmed to its gap, a compensated legato
   // loss that must NOT warn about the ceiling.
   ceilingClipped: number;
+  // Chords whose notes end at different times; a `[..]` stack has one duration.
+  mixedChordDurations: number;
+  // Chords whose notes fall in different dynamics; a stack has one of those too.
+  mixedChordDynamics: number;
 }
 
 /**
@@ -111,12 +113,23 @@ export function formatNotation(
     return "";
   }
 
-  const stats: SerializeStats = { ceilingClipped: 0 };
+  const stats: SerializeStats = {
+    ceilingClipped: 0,
+    mixedChordDurations: 0,
+    mixedChordDynamics: 0,
+  };
   const result = options.drumMode
     ? serializeStarkDrums(notes, stats).join("\n")
     : serializeStarkPitched(notes, stats);
 
   warnOnCeilingClippedNotes(stats.ceilingClipped);
+  warnOnMixedChords(stats.mixedChordDurations, "length", "lengths", "lengths");
+  warnOnMixedChords(
+    stats.mixedChordDynamics,
+    "dynamic",
+    "dynamics",
+    "velocities",
+  );
 
   return result;
 }
@@ -154,6 +167,27 @@ function warnOnCeilingClippedNotes(count: number): void {
       `shortened on read-back — Stark's longest note value is a dotted whole ` +
       `(${MAX_GRID_BEATS} beats). Use bar|beat or midi-json notation to ` +
       `preserve longer sustains.`,
+  );
+}
+
+// A `[..]` bracket carries one duration and one dynamic, so a chord whose notes
+// differ in either reads back with every note at the lowest note's.
+function warnOnMixedChords(
+  count: number,
+  one: string,
+  differing: string,
+  lost: string,
+): void {
+  if (count === 0) {
+    return;
+  }
+
+  const noun = count === 1 ? "chord has" : "chords have";
+
+  emitWarning(
+    `Stark: ${count} ${noun} notes of different ${differing}. A [..] chord has ` +
+      `one ${one}, so all its notes read back at the lowest note's ${one}. ` +
+      `Use bar|beat or midi-json to keep per-note ${lost}.`,
   );
 }
 
@@ -396,19 +430,45 @@ function serializeStarkPitched(
         : Infinity;
     const duration = legatoDuration(rep.duration, cap);
 
-    if (isCeilingClipped(rep.duration, cap)) {
-      stats.ceilingClipped++;
+    // Any tone of a chord can be the one cut by the ceiling, not just the first.
+    stats.ceilingClipped += group.filter((n) =>
+      isCeilingClipped(n.duration, cap),
+    ).length;
+
+    if (hasMixedDurations(group, cap, duration)) {
+      stats.mixedChordDurations++;
+    }
+
+    const dynamic = dynamicSuffix(rep.velocity);
+
+    // Only a different dynamic: velocities within one round to it by design.
+    if (group.some((n) => dynamicSuffix(n.velocity) !== dynamic)) {
+      stats.mixedChordDynamics++;
     }
 
     tokens.push({
       core: groupCore(group, registerDefault),
-      dynamic: dynamicSuffix(rep.velocity),
+      dynamic,
       duration,
     });
     time += duration.beats;
   }
 
   return renderLine(lineType, tokens, durationEntry(LINE_DEFAULT[lineType]));
+}
+
+// True when a chord's notes, capped at the next onset, don't all land on the
+// duration the bracket will carry (notes all trimmed to the next onset agree).
+function hasMixedDurations(
+  group: NoteEvent[],
+  cap: number,
+  emitted: DurationGridEntry,
+): boolean {
+  return group.some(
+    (n) =>
+      Math.abs(legatoDuration(n.duration, cap).beats - emitted.beats) >
+      SAME_TIME_EPSILON,
+  );
 }
 
 // Spell a simultaneous-note group: a lone note as its pitch, 2+ as a [..] stack.

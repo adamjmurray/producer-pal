@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -27,6 +25,7 @@ import {
   parseToolResultWithWarnings,
   setupMcpTestContext,
 } from "../../mcp-test-helpers";
+import { LIVE_12_3 } from "../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext({ once: true });
 
@@ -109,23 +108,26 @@ describe("ppal-library searches", () => {
     );
   });
 
-  it("applies each query's filters to its own group", async () => {
-    const result = await batch([
-      { label: "Kicks", source: "builtin", query: "kick", limit: 5 },
-      { label: "Snares", source: "builtin", query: "snare", limit: 5 },
-    ]);
+  it.skipIf(LIVE_12_3)(
+    "applies each query's filters to its own group",
+    async () => {
+      const result = await batch([
+        { label: "Kicks", source: "builtin", query: "kick", limit: 5 },
+        { label: "Snares", source: "builtin", query: "snare", limit: 5 },
+      ]);
 
-    expect(result.results.map((entry) => entry.label)).toStrictEqual([
-      "Kicks",
-      "Snares",
-    ]);
-    // Each group holds only its own query's matches, or the filters aren't
-    // being applied per query.
-    expect(allMatch(result.results[0], "kick")).toBe(true);
-    expect(allMatch(result.results[1], "snare")).toBe(true);
-  });
+      expect(result.results.map((entry) => entry.label)).toStrictEqual([
+        "Kicks",
+        "Snares",
+      ]);
+      // Each group holds only its own query's matches, or the filters aren't
+      // being applied per query.
+      expect(allMatch(result.results[0], "kick")).toBe(true);
+      expect(allMatch(result.results[1], "snare")).toBe(true);
+    },
+  );
 
-  it("reports dbAvailable for the batch", async () => {
+  it.skipIf(LIVE_12_3)("reports dbAvailable for the batch", async () => {
     const result = await batch([
       { source: "builtin", query: "kick", limit: 1 },
       { source: "builtin", query: "snare", limit: 1 },
@@ -134,52 +136,61 @@ describe("ppal-library searches", () => {
     expect(result.dbAvailable).toBe(true);
   });
 
-  it("labels an unlabeled query by its index, and suffixes collisions", async () => {
-    const result = await batch([
-      { label: "Hits", source: "builtin", query: "kick", limit: 3 },
-      { label: "Hits", source: "builtin", query: "snare", limit: 3 },
-      { source: "builtin", query: "clap", limit: 3 },
-    ]);
+  it.skipIf(LIVE_12_3)(
+    "labels an unlabeled query by its index, and suffixes collisions",
+    async () => {
+      const result = await batch([
+        { label: "Hits", source: "builtin", query: "kick", limit: 3 },
+        { label: "Hits", source: "builtin", query: "snare", limit: 3 },
+        { source: "builtin", query: "clap", limit: 3 },
+      ]);
 
-    // Every group stays addressable: the first "Hits" keeps the bare label,
-    // the second takes #2, and the unlabeled query falls back to its index.
-    expect(result.results.map((entry) => entry.label)).toStrictEqual([
-      "Hits",
-      "Hits#2",
-      "2",
-    ]);
-    expect(allMatch(result.results[1], "snare")).toBe(true);
-  });
+      // Every group stays addressable: the first "Hits" keeps the bare label,
+      // the second takes #2, and the unlabeled query falls back to its index.
+      expect(result.results.map((entry) => entry.label)).toStrictEqual([
+        "Hits",
+        "Hits#2",
+        "2",
+      ]);
+      expect(allMatch(result.results[1], "snare")).toBe(true);
+    },
+  );
 
-  it("keeps a group for a query that matched nothing", async () => {
-    const result = await batch([
-      { label: "Nothing", source: "builtin", query: "zqxjvwkpqz" },
-      { label: "Kicks", source: "builtin", query: "kick", limit: 3 },
-    ]);
+  it.skipIf(LIVE_12_3)(
+    "keeps a group for a query that matched nothing",
+    async () => {
+      const result = await batch([
+        { label: "Nothing", source: "builtin", query: "zqxjvwkpqz" },
+        { label: "Kicks", source: "builtin", query: "kick", limit: 3 },
+      ]);
 
-    // A dropped empty group would silently shift every later label's meaning.
-    expect(result.results).toHaveLength(2);
-    expect(result.results[0]?.items).toStrictEqual([]);
-    expect(allMatch(result.results[1], "kick")).toBe(true);
-  });
+      // A dropped empty group would silently shift every later label's meaning.
+      expect(result.results).toHaveLength(2);
+      expect(result.results[0]?.items).toStrictEqual([]);
+      expect(allMatch(result.results[1], "kick")).toBe(true);
+    },
+  );
 
-  it("answers a lone search ungrouped, the way a plain search does", async () => {
-    const result = parseToolResult<BatchEntry & BatchResult>(
-      await ctx.client!.callTool({
-        name: "ppal-library",
-        arguments: {
-          searches: [
-            { label: "Kicks", source: "builtin", query: "kick", limit: 3 },
-          ],
-        },
-      }),
-    );
+  it.skipIf(LIVE_12_3)(
+    "answers a lone search ungrouped, the way a plain search does",
+    async () => {
+      const result = parseToolResult<BatchEntry & BatchResult>(
+        await ctx.client!.callTool({
+          name: "ppal-library",
+          arguments: {
+            searches: [
+              { label: "Kicks", source: "builtin", query: "kick", limit: 3 },
+            ],
+          },
+        }),
+      );
 
-    // Nothing to group, so no results array and no label to group under.
-    expect(result).not.toHaveProperty("results");
-    expect(result).not.toHaveProperty("label");
-    expect(allMatch(result, "kick")).toBe(true);
-  });
+      // Nothing to group, so no results array and no label to group under.
+      expect(result).not.toHaveProperty("results");
+      expect(result).not.toHaveProperty("label");
+      expect(allMatch(result, "kick")).toBe(true);
+    },
+  );
 
   it("refuses an empty searches", async () => {
     const result = await ctx.client!.callTool({
@@ -192,34 +203,37 @@ describe("ppal-library searches", () => {
     );
   });
 
-  it("gives a search past the query cap an entry saying it wasn't run", async () => {
-    const searches = Array.from({ length: MAX_QUERIES + 1 }, (_, i) => ({
-      label: `q${i}`,
-      source: "builtin",
-      query: "kick",
-      limit: 1,
-    }));
-    const { data, warnings } = parseToolResultWithWarnings<BatchResult>(
-      await ctx.client!.callTool({
-        name: "ppal-library",
-        arguments: { searches },
-      }),
-    );
+  it.skipIf(LIVE_12_3)(
+    "gives a search past the query cap an entry saying it wasn't run",
+    async () => {
+      const searches = Array.from({ length: MAX_QUERIES + 1 }, (_, i) => ({
+        label: `q${i}`,
+        source: "builtin",
+        query: "kick",
+        limit: 1,
+      }));
+      const { data, warnings } = parseToolResultWithWarnings<BatchResult>(
+        await ctx.client!.callTool({
+          name: "ppal-library",
+          arguments: { searches },
+        }),
+      );
 
-    expect(data.results).toHaveLength(MAX_QUERIES + 1);
+      expect(data.results).toHaveLength(MAX_QUERIES + 1);
 
-    for (const entry of data.results.slice(0, MAX_QUERIES)) {
-      expect(entry.items).toHaveLength(1);
-      expect(entry.detail).toBeUndefined();
-    }
+      for (const entry of data.results.slice(0, MAX_QUERIES)) {
+        expect(entry.items).toHaveLength(1);
+        expect(entry.detail).toBeUndefined();
+      }
 
-    expect(data.results.at(-1)).toStrictEqual({
-      label: `q${MAX_QUERIES}`,
-      items: [],
-      detail: `not run: a call takes ${MAX_QUERIES} searches; send this one in another call`,
-    });
-    expect(warnings).toStrictEqual([]);
-  });
+      expect(data.results.at(-1)).toStrictEqual({
+        label: `q${MAX_QUERIES}`,
+        items: [],
+        detail: `not run: a call takes ${MAX_QUERIES} searches; send this one in another call`,
+      });
+      expect(warnings).toStrictEqual([]);
+    },
+  );
 
   describe("paging", () => {
     /**
@@ -239,80 +253,91 @@ describe("ppal-library searches", () => {
     // in Live 12 and 13, so one page holds them all. Kicks are 400+.
     const CLAPS = { source: "builtin", query: "clap" } as const;
 
-    it("reports what lies beyond a cut-off search, and leaves the fields off when nothing does", async ({
-      skip,
-    }) => {
-      const cut = await search({ ...CLAPS, limit: 1 });
+    it.skipIf(LIVE_12_3)(
+      "reports what lies beyond a cut-off search, and leaves the fields off when nothing does",
+      async ({ skip }) => {
+        const cut = await search({ ...CLAPS, limit: 1 });
 
-      expect(cut.items).toHaveLength(1);
-      expect(cut.more).toBeGreaterThanOrEqual(1);
-      expect(cut.nextOffset).toBe(1);
+        expect(cut.items).toHaveLength(1);
+        expect(cut.more).toBeGreaterThanOrEqual(1);
+        expect(cut.nextOffset).toBe(1);
 
-      const total = (cut.more ?? 0) + 1;
+        const total = (cut.more ?? 0) + 1;
 
-      skip(total > 200, "more claps than one page can hold");
+        skip(total > 200, "more claps than one page can hold");
 
-      const whole = await search({ ...CLAPS, limit: total });
+        const whole = await search({ ...CLAPS, limit: total });
 
-      expect(whole.items).toHaveLength(total);
-      expect(whole).not.toHaveProperty("more");
-      expect(whole).not.toHaveProperty("nextOffset");
-    });
+        expect(whole.items).toHaveLength(total);
+        expect(whole).not.toHaveProperty("more");
+        expect(whole).not.toHaveProperty("nextOffset");
+      },
+    );
 
-    it("walks the pages from nextOffset to the end: no repeats, full pages, no marker on the last", async ({
-      skip,
-    }) => {
-      const probe = await search({ ...CLAPS, limit: 1 });
-      const total = (probe.more ?? 0) + 1;
+    it.skipIf(LIVE_12_3)(
+      "walks the pages from nextOffset to the end: no repeats, full pages, no marker on the last",
+      async ({ skip }) => {
+        const probe = await search({ ...CLAPS, limit: 1 });
+        const total = (probe.more ?? 0) + 1;
 
-      skip(total < 3 || total > 200, "needs 3 to 200 claps to page through");
+        skip(total < 3 || total > 200, "needs 3 to 200 claps to page through");
 
-      const limit = Math.ceil(total / 3);
-      const paths: string[] = [];
-      let page = await search({ ...CLAPS, limit });
+        const limit = Math.ceil(total / 3);
+        const paths: string[] = [];
+        let page = await search({ ...CLAPS, limit });
 
-      paths.push(...page.items.map((item) => item.path));
-
-      for (let i = 0; i < 10 && page.nextOffset != null; i++) {
-        expect(page.items).toHaveLength(limit);
-
-        page = await search({ ...CLAPS, limit, offset: page.nextOffset });
         paths.push(...page.items.map((item) => item.path));
-      }
 
-      expect(page).not.toHaveProperty("more");
-      expect(page).not.toHaveProperty("nextOffset");
-      expect(page.items.length).toBeGreaterThan(0);
-      expect(new Set(paths).size).toBe(paths.length);
-      expect(paths).toHaveLength(total);
-    });
+        for (let i = 0; i < 10 && page.nextOffset != null; i++) {
+          expect(page.items).toHaveLength(limit);
 
-    it("says so when the offset is past the last match", async () => {
-      const result = await search({ ...CLAPS, offset: 100_000 });
+          page = await search({ ...CLAPS, limit, offset: page.nextOffset });
+          paths.push(...page.items.map((item) => item.path));
+        }
 
-      expect(result.items).toStrictEqual([]);
-      expect(result.detail).toBe("offset 100000 is past the last match");
-    });
+        expect(page).not.toHaveProperty("more");
+        expect(page).not.toHaveProperty("nextOffset");
+        expect(page.items.length).toBeGreaterThan(0);
+        expect(new Set(paths).size).toBe(paths.length);
+        expect(paths).toHaveLength(total);
+      },
+    );
 
-    it("takes a limit below 1 as the default, not a page of 0", async () => {
-      const result = await search({ ...CLAPS, limit: 0.5 });
+    it.skipIf(LIVE_12_3)(
+      "says so when the offset is past the last match",
+      async () => {
+        const result = await search({ ...CLAPS, offset: 100_000 });
 
-      expect(result.items.length).toBeGreaterThan(1);
-    });
+        expect(result.items).toStrictEqual([]);
+        expect(result.detail).toBe("offset 100000 is past the last match");
+      },
+    );
 
-    it("answers an offset too big for SQLite as past the last match", async () => {
-      const result = parseToolResult<BatchEntry & { dbAvailable?: boolean }>(
-        await ctx.client!.callTool({
-          name: "ppal-library",
-          arguments: { source: "builtin", offset: 1e19 },
-        }),
-      );
+    it.skipIf(LIVE_12_3)(
+      "takes a limit below 1 as the default, not a page of 0",
+      async () => {
+        const result = await search({ ...CLAPS, limit: 0.5 });
 
-      expect(result.dbAvailable).toBe(true);
-      expect(result.items).toStrictEqual([]);
-    });
+        expect(result.items.length).toBeGreaterThan(1);
+      },
+    );
 
-    it("pages each searches entry on its own", async () => {
+    it.skipIf(LIVE_12_3)(
+      "answers an offset too big for SQLite as past the last match",
+      async () => {
+        const result = parseToolResult<BatchEntry & { dbAvailable?: boolean }>(
+          await ctx.client!.callTool({
+            name: "ppal-library",
+            arguments: { source: "builtin", offset: 1e19 },
+          }),
+        );
+
+        expect(result.dbAvailable).toBe(true);
+        expect(result.items).toStrictEqual([]);
+      },
+    );
+
+    it.skipIf(LIVE_12_3)("pages each searches entry on its own", async () => {
       const result = await batch([
         { label: "First", ...CLAPS, limit: 1 },
         { label: "Second", ...CLAPS, limit: 1, offset: 1 },

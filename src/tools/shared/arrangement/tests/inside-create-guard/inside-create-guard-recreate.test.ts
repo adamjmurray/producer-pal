@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Live 12.3 crashes when a re-create lands strictly inside a clip, so on a
@@ -10,10 +8,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import {
-  duplicatingTrackMethods,
   mockContext,
-  setupArrangementClip,
-  setupClip,
+  setupCuttableTrack,
 } from "../helpers/arrangement-mock-objects.ts";
 import { registerLiveVersion } from "#src/tools/shared/schema/scale/tests/scale-test-helpers.ts";
 import { recreateClip } from "#src/tools/shared/clip/recreate-clip.ts";
@@ -48,40 +44,26 @@ function registerWorld(): ReturnType<typeof registerMockObject> {
     methods: { get_notes_extended: () => JSON.stringify({ notes: [] }) },
   });
 
-  const head = { is_arrangement_clip: 1, start_time: 0, end_time: 16 };
+  return setupCuttableTrack(1);
+}
 
-  setupArrangementClip("200", 1, head);
-  setupClip("400", {
-    properties: { is_arrangement_clip: 1, start_time: 116, end_time: 132 },
-  });
-  setupClip("500", {
-    properties: { is_arrangement_clip: 1, start_time: 4, end_time: 16 },
-  });
-
-  const trackProps: Record<string, unknown> = {
-    arrangement_clips: ["id", "200"],
-  };
-  const methods = duplicatingTrackMethods();
-
-  return registerMockObject("track-1", {
-    path: livePath.track(1),
-    type: "Track",
-    properties: trackProps,
-    methods: {
-      ...methods,
-      // Bringing the rest back is where the lane shows the cut.
-      duplicate_clip_to_arrangement: (...args: unknown[]) => {
-        const result = methods.duplicate_clip_to_arrangement?.(...args);
-
-        if (args[1] === 4) {
-          head.end_time = 4;
-          trackProps.arrangement_clips = ["id", "200", "id", "500"];
-        }
-
-        return result;
-      },
-    },
-  });
+/**
+ * Re-create the take-lane source on t1 at bar 2, inside t1's clip.
+ */
+function recreateInside(): void {
+  try {
+    recreateClip(
+      LiveAPI.from(livePath.track(0).takeLane(0).arrangementClip(0)),
+      LiveAPI.from(livePath.track(1)),
+      4,
+      undefined,
+      undefined,
+      [],
+      mockContext,
+    );
+  } catch {
+    // The mock's new clip has no span; only the calls matter here.
+  }
 }
 
 describe("recreateClip inside a main-lane clip", () => {
@@ -93,19 +75,7 @@ describe("recreateClip inside a main-lane clip", () => {
     registerLiveVersion("12.3.8");
     const track = registerWorld();
 
-    try {
-      recreateClip(
-        LiveAPI.from(livePath.track(0).takeLane(0).arrangementClip(0)),
-        LiveAPI.from(livePath.track(1)),
-        4,
-        undefined,
-        undefined,
-        [],
-        mockContext,
-      );
-    } catch {
-      // The mock's new clip has no span; only the calls matter here.
-    }
+    recreateInside();
 
     expect(track.call).toHaveBeenCalledWith(
       "duplicate_clip_to_arrangement",
@@ -119,19 +89,7 @@ describe("recreateClip inside a main-lane clip", () => {
     registerLiveVersion("12.4.16");
     const track = registerWorld();
 
-    try {
-      recreateClip(
-        LiveAPI.from(livePath.track(0).takeLane(0).arrangementClip(0)),
-        LiveAPI.from(livePath.track(1)),
-        4,
-        undefined,
-        undefined,
-        [],
-        mockContext,
-      );
-    } catch {
-      // As above.
-    }
+    recreateInside();
 
     expect(track.call).toHaveBeenCalledTimes(1);
     expect(track.call).toHaveBeenCalledWith("create_midi_clip", 4, 8);

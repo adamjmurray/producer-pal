@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { useCallback, useState } from "preact/hooks";
@@ -23,6 +21,8 @@ export interface UseGlobalSettingsReturn {
   warnIfInstallIncomplete: boolean;
   /** Persist a new value immediately; reverts on a failed write. */
   setWarnIfInstallIncomplete: (enabled: boolean) => void;
+  /** Why the last change wasn't saved; empty when it was. */
+  saveError: string;
 }
 
 /**
@@ -33,11 +33,11 @@ export interface UseGlobalSettingsReturn {
  * screen, so both callers share this one writer.
  *
  * @param patch - Fields to change
- * @returns Whether the write succeeded
+ * @returns Nothing when the write succeeded, or why it failed
  */
 export async function patchGlobalSettings(
   patch: Partial<GlobalSettings>,
-): Promise<boolean> {
+): Promise<string | null> {
   try {
     const response = await fetch(getSettingsUrl(), {
       method: "PUT",
@@ -45,17 +45,24 @@ export async function patchGlobalSettings(
       body: JSON.stringify(patch),
     });
 
-    if (!response.ok) {
-      console.error(`PUT /settings returned ${response.status}`);
+    if (response.ok) {
+      return null;
     }
 
-    return response.ok;
+    console.error(`PUT /settings returned ${response.status}`);
+
+    // The server says what is wrong with the file and how to fix it.
+    const body = (await response.json().catch(() => null)) as {
+      error?: unknown;
+    } | null;
+
+    return typeof body?.error === "string" && body.error !== ""
+      ? body.error
+      : `Couldn't save the setting (HTTP ${response.status}).`;
   } catch (err) {
-    // The chat UI has no toast surface, so the devtools console is as far as a
-    // failure can surface. The optimistic value is reverted by the caller.
     console.error("PUT /settings failed:", err);
 
-    return false;
+    return "Couldn't save the setting: the server didn't answer.";
   }
 }
 
@@ -74,6 +81,7 @@ export function useGlobalSettings(): UseGlobalSettingsReturn {
   // stale render is replaced before the user can act on it.
   const [autoUpdateCheck, setLocalAutoUpdateCheck] = useState(true);
   const [warnIfInstallIncomplete, setLocalWarn] = useState(true);
+  const [saveError, setSaveError] = useState("");
 
   const loadSettings = useCallback(async (signal: AbortSignal) => {
     // Nothing came back (server down, or the read aborted on unmount) — keep
@@ -98,12 +106,18 @@ export function useGlobalSettings(): UseGlobalSettingsReturn {
         { autoUpdateCheck: enabled },
         enabled,
         setLocalAutoUpdateCheck,
+        setSaveError,
       ),
     [],
   );
   const setWarnIfInstallIncomplete = useCallback(
     (enabled: boolean) =>
-      saveSetting({ warnIfInstallIncomplete: enabled }, enabled, setLocalWarn),
+      saveSetting(
+        { warnIfInstallIncomplete: enabled },
+        enabled,
+        setLocalWarn,
+        setSaveError,
+      ),
     [],
   );
 
@@ -112,27 +126,32 @@ export function useGlobalSettings(): UseGlobalSettingsReturn {
     setAutoUpdateCheck,
     warnIfInstallIncomplete,
     setWarnIfInstallIncomplete,
+    saveError,
   };
 }
 
 // --- Helpers below main export ---
 
 /**
- * Show a checkbox's new value now, write it, and put the old value back if the
- * write fails.
+ * Show a checkbox's new value now, write it, and on a failed write put the old
+ * value back and say why.
  * @param patch - The setting to write
  * @param enabled - Its new value
  * @param setLocal - Updates what the checkbox shows
+ * @param setSaveError - Updates the reason shown, empty for none
  */
 function saveSetting(
   patch: Partial<GlobalSettings>,
   enabled: boolean,
   setLocal: (enabled: boolean) => void,
+  setSaveError: (why: string) => void,
 ): void {
   setLocal(enabled);
-  void patchGlobalSettings(patch).then((ok) => {
-    if (!ok) {
+  setSaveError("");
+  void patchGlobalSettings(patch).then((failure) => {
+    if (failure != null) {
       setLocal(!enabled);
+      setSaveError(failure);
     }
   });
 }

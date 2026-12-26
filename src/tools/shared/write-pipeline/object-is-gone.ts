@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -13,4 +11,16 @@
  */
 export function objectIsGone(object: LiveAPI): boolean {
   return !object.path;
+}
+
+/**
+ * Whether an id a call resolved earlier names nothing now. A fresh look-up of a
+ * dead id reads id 0, so it is checked as well as the path.
+ * @param id - The object's id
+ * @returns True when it is gone
+ */
+export function idIsGone(id: string): boolean {
+  const object = LiveAPI.from(id);
+
+  return !object.exists() || objectIsGone(object);
 }

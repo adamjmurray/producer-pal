@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -126,16 +124,14 @@ describe("the state assertions", () => {
       (chains) => chains.length === 1,
     );
 
-    expect(assertion.type === "state" && assertion.expect).toBeTypeOf(
-      "function",
-    );
-
-    if (assertion.type === "state" && typeof assertion.expect === "function") {
-      expect(assertion.expect({ chains: [topChain] })).toBe(true);
-      expect(assertion.expect({ chains: [topChain, subChain] })).toBe(false);
-      expect(assertion.explain?.({})).toBe(
-        "t0/d0/pC1: expected one chain, got no layers",
-      );
+    if (assertion.type !== "state" || typeof assertion.expect !== "function") {
+      throw new Error("expected a state assertion with a matcher function");
     }
+
+    expect(assertion.expect({ chains: [topChain] })).toBe(true);
+    expect(assertion.expect({ chains: [topChain, subChain] })).toBe(false);
+    expect(assertion.explain?.({})).toBe(
+      "t0/d0/pC1: expected one chain, got no layers",
+    );
   });
 });

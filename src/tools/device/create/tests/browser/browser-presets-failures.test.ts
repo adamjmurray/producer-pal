@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // How a preset lookup or hotswap reports a remote script that fails, says
@@ -10,16 +8,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
-import { lookupOutOfTime } from "#src/tools/device/create/helpers/browser-devices.ts";
 import {
   hotswapPreset,
   presetScopeForDevice,
   resolveBrowserPreset,
 } from "#src/tools/device/create/helpers/browser-presets.ts";
-import {
-  type BrowserItem,
-  REMOTE_SCRIPT_REQUEST_TIMEOUT_MS,
-} from "#src/tools/device/create/helpers/remote-script-contract.ts";
+import { type BrowserItem } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { CONNECTION_LOST } from "#src/mcp-server/rpc/remote-script/remote-script-errors.ts";
 import { unreachedDetail } from "#src/tools/shared/validation/lists/named-targets.ts";
 
@@ -37,7 +31,13 @@ const PRESET: BrowserItem = {
   name: "AG Bass.adv",
 };
 
-const OUT_OF_TIME = `could not look up preset "AG Bass": ${lookupOutOfTime("nothing changed")}`;
+const TOO_LONG =
+  'could not look up preset "AG Bass": Live\'s browser took too long to ' +
+  "search; nothing changed, re-run it";
+const CUT_SHORT =
+  'could not look up preset "AG Bass": the request ran out of time searching ' +
+  "Live's browser; nothing changed, re-run it. If it keeps happening, ask " +
+  "the user to raise mcpTimeoutSeconds";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -57,22 +57,35 @@ function driftDevice(): LiveAPI {
 }
 
 describe("resolveBrowserPreset", () => {
-  it("says the lookup ran out of time when V8 stopped waiting for it", async () => {
+  // Past an MCP client's usual limit, the timeout is already raised.
+  it.each([
+    ["a long wait", 116_000, TOO_LONG],
+    ["a wait the deadline cut short", 10_000, CUT_SHORT],
+  ])("says why when V8 stopped after %s", async (_, waitMs, message) => {
     let now = 1000;
 
     vi.spyOn(Date, "now").mockImplementation(() => now);
     vi.mocked(requestNode).mockImplementation(async () => {
-      now += REMOTE_SCRIPT_REQUEST_TIMEOUT_MS;
+      now += waitMs;
 
       return { success: false, error: "timed out" };
     });
 
-    await expect(
-      resolveBrowserPreset("AG Bass", undefined, null, true),
-    ).rejects.toThrow(OUT_OF_TIME);
+    const lookup = resolveBrowserPreset(
+      "AG Bass",
+      undefined,
+      now + waitMs,
+      true,
+    );
+
+    await expect(lookup).rejects.toThrow(message);
   });
 
-  it("says the lookup ran out of time when the search did", async () => {
+  it.each([
+    ["a long wait", 117_000, TOO_LONG],
+    ["a wait the deadline cut short", 11_000, CUT_SHORT],
+  ])("says why when the search ran out of %s", async (_, deadline, message) => {
+    vi.spyOn(Date, "now").mockReturnValue(1000);
     vi.mocked(requestNode).mockResolvedValue({
       success: true,
       result: {
@@ -83,8 +96,16 @@ describe("resolveBrowserPreset", () => {
     });
 
     await expect(
+      resolveBrowserPreset("AG Bass", undefined, deadline, true),
+    ).rejects.toThrow(message);
+  });
+
+  it("says there was no answer when a success carries none", async () => {
+    vi.mocked(requestNode).mockResolvedValue({ success: true });
+
+    await expect(
       resolveBrowserPreset("AG Bass", undefined, null, true),
-    ).rejects.toThrow(OUT_OF_TIME);
+    ).rejects.toThrow('could not look up preset "AG Bass": no answer');
   });
 
   it("says there was no answer when a failure gives no reason", async () => {
@@ -111,6 +132,18 @@ describe("hotswapPreset", () => {
 
   it("says the remote script returned nothing when a failure gives no reason", async () => {
     vi.mocked(requestNode).mockResolvedValue({ success: false });
+
+    expect(
+      await hotswapPreset(driftDevice(), PRESET, null, true),
+    ).toStrictEqual({
+      error: "the remote script returned nothing",
+    });
+  });
+});
+
+describe("hotswapPreset when the answer is empty", () => {
+  it("says the remote script returned nothing when a success carries no result", async () => {
+    vi.mocked(requestNode).mockResolvedValue({ success: true });
 
     expect(
       await hotswapPreset(driftDevice(), PRESET, null, true),

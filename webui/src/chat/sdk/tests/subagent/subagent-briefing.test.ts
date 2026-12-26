@@ -1,12 +1,11 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BRIEFING_REQUEST_HEADER,
   DISABLED_TOOLS_HEADER,
+  SAMPLE_AUDIO_HEADER,
   SMALL_MODEL_MODE_HEADER,
 } from "#src/shared/config";
 import { NOTATION_HEADER } from "#src/shared/notation";
@@ -63,7 +62,7 @@ describe("fetchSubagentBriefing", () => {
     expect(await fetchSubagentBriefing(createConfig())).toBe(BRIEFING);
   });
 
-  it("sends the worker's profile on the same three per-request headers", async () => {
+  it("sends the worker's profile on the per-request headers", async () => {
     mockFetchJson({ briefing: BRIEFING });
 
     await fetchSubagentBriefing(
@@ -78,18 +77,22 @@ describe("fetchSubagentBriefing", () => {
       [NOTATION_HEADER]: "stark",
       [SMALL_MODEL_MODE_HEADER]: "true",
       [DISABLED_TOOLS_HEADER]: "ppal-library",
+      [SAMPLE_AUDIO_HEADER]: "false",
       [BRIEFING_REQUEST_HEADER]: "1",
     });
   });
 
-  it("sends no profile header when the profile has no opinion, so the server globals win", async () => {
+  it("sends only the fixed headers when the profile has no opinion, so the server globals win", async () => {
     mockFetchJson({ briefing: BRIEFING });
 
     await fetchSubagentBriefing(createConfig());
 
-    // The client header is not a profile header — the route requires it as a
-    // CSRF guard, so it is always sent.
-    expect(sentHeaders()).toStrictEqual({ [BRIEFING_REQUEST_HEADER]: "1" });
+    // The route requires the briefing header as a CSRF guard, and chat UI
+    // workers never get sample audio.
+    expect(sentHeaders()).toStrictEqual({
+      [BRIEFING_REQUEST_HEADER]: "1",
+      [SAMPLE_AUDIO_HEADER]: "false",
+    });
   });
 
   it("returns null on a non-2xx (Live unreachable) so the caller falls back", async () => {

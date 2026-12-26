@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A plug-in loaded from Live's browser (not hosted) says which format it
@@ -15,6 +13,8 @@ import {
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
 import { createDevice } from "../../create-device.ts";
 import {
+  answerRemoteScript,
+  landOnTempTrack,
   registerTargetTrack,
   registerTempTrack,
   TEMP_TRACK,
@@ -45,22 +45,9 @@ let loads = 0;
  * @param item - What the lookup finds
  */
 function lookupFinds(item: BrowserItem): void {
-  vi.mocked(requestNode).mockImplementation((route) => {
-    if (route === REMOTE_SCRIPT_ROUTES.resolve) {
-      return Promise.resolve({
-        success: true,
-        result: { available: true, item },
-      });
-    }
-
-    const devices = tempTrack.properties.devices as unknown[];
-    const id = `loaded-${++loads}`;
-
-    registerMockObject(id, { path: TEMP_TRACK.device(devices.length / 2) });
-    tempTrack.properties.devices = [...devices, "id", id];
-
-    return Promise.resolve({ success: true, result: { available: true } });
-  });
+  answerRemoteScript(item, () =>
+    landOnTempTrack(tempTrack, `loaded-${++loads}`),
+  );
 }
 
 describe("createDevice — the format a plug-in loaded in", () => {

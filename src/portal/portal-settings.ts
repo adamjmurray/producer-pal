@@ -1,13 +1,13 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
+  CLIENT_NAME_HEADER,
   DISABLED_TOOLS_HEADER,
   FORMAT_HEADER,
   LIVE_API_HEADER,
   PORTAL_VERSION_HEADER,
+  SAMPLE_AUDIO_HEADER,
   SMALL_MODEL_MODE_CAPABILITY,
   SMALL_MODEL_MODE_HEADER,
   VERSION,
@@ -29,8 +29,11 @@ export interface BridgeOptions {
   notation?: Notation;
   jsonOutput?: boolean;
   liveApiEnabled?: boolean;
+  sampleAudioEnabled?: boolean;
   /** Tools to withhold from THIS client. */
   disabledTools?: string[];
+  /** The MCP client's name, known once it has initialized. */
+  clientName?: string;
 }
 
 /**
@@ -67,8 +70,21 @@ export function buildRequestHeaders(
     headers[LIVE_API_HEADER] = String(options.liveApiEnabled);
   }
 
+  if (options.sampleAudioEnabled != null) {
+    headers[SAMPLE_AUDIO_HEADER] = String(options.sampleAudioEnabled);
+  }
+
   if (options.disabledTools?.length) {
     headers[DISABLED_TOOLS_HEADER] = options.disabledTools.join(",");
+  }
+
+  // Header values must be plain ASCII, and the name is the client's to choose.
+  const clientName = options.clientName
+    ?.replaceAll(/[^\w .-]/g, "")
+    .slice(0, 64);
+
+  if (clientName) {
+    headers[CLIENT_NAME_HEADER] = clientName;
   }
 
   return headers;

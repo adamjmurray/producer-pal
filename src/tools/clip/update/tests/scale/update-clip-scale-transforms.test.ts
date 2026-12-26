@@ -1,12 +1,11 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The `scale:mask` transform variable, so snap() and step(), follow the scale
 // of the clip being edited, not the Live Set's.
 
 import { beforeEach, describe, expect, it } from "vitest";
+import { notesHeldBy } from "#src/test/mocks/mock-clip-notes.ts";
 import {
   mockMergeNoteTracking,
   setupMidiClipMock,
@@ -41,15 +40,12 @@ const PENTATONIC_ON = {
 const SNAP = "pitch = snap(note.pitch)";
 
 /**
- * The pitch of the first note added to a clip.
+ * The pitch of the first note a clip holds.
  * @param clip - Registered mock clip
  * @returns The pitch
  */
-function addedPitch(clip: UpdateClipMocks["clip123"]): number {
-  const calls = clip.call.mock.calls.filter(([m]) => m === "add_new_notes");
-  const last = calls.at(-1) as [string, { notes: { pitch: number }[] }];
-
-  return last[1].notes[0]?.pitch as number;
+function heldPitch(clip: UpdateClipMocks["clip123"]): number | undefined {
+  return notesHeldBy(clip)[0]?.pitch;
 }
 
 /**
@@ -89,7 +85,7 @@ describe("updateClip - transforms follow the clip's own scale", () => {
 
     await updateClip({ id: "123", transforms: SNAP });
 
-    expect(addedPitch(mocks.clip123)).toBe(60);
+    expect(heldPitch(mocks.clip123)).toBe(60);
   });
 
   it("does not snap a clip whose scale is off, though the Live Set's is on", async () => {
@@ -100,7 +96,7 @@ describe("updateClip - transforms follow the clip's own scale", () => {
 
     await updateClip({ id: "123", transforms: SNAP });
 
-    expect(addedPitch(mocks.clip123)).toBe(61);
+    expect(heldPitch(mocks.clip123)).toBe(61);
   });
 
   it("does not snap to a chromatic clip scale", async () => {
@@ -112,7 +108,7 @@ describe("updateClip - transforms follow the clip's own scale", () => {
 
     await updateClip({ id: "123", transforms: SNAP });
 
-    expect(addedPitch(mocks.clip123)).toBe(61);
+    expect(heldPitch(mocks.clip123)).toBe(61);
   });
 
   it("snaps to the scale the same call writes", async () => {
@@ -129,7 +125,7 @@ describe("updateClip - transforms follow the clip's own scale", () => {
       transforms: SNAP,
     });
 
-    expect(addedPitch(mocks.clip123)).toBe(60);
+    expect(heldPitch(mocks.clip123)).toBe(60);
   });
 
   it("does not snap when the same call turns the clip's scale off", async () => {
@@ -137,7 +133,7 @@ describe("updateClip - transforms follow the clip's own scale", () => {
 
     await updateClip({ id: "123", scale: "", transforms: SNAP });
 
-    expect(addedPitch(mocks.clip123)).toBe(61);
+    expect(heldPitch(mocks.clip123)).toBe(61);
   });
 
   it("snaps a preTransform and merged notes to the clip's scale too", async () => {
@@ -145,11 +141,11 @@ describe("updateClip - transforms follow the clip's own scale", () => {
 
     await updateClip({ id: "123", preTransforms: SNAP });
 
-    expect(addedPitch(mocks.clip123)).toBe(60);
+    expect(heldPitch(mocks.clip123)).toBe(60);
 
     await updateClip({ id: "123", notes: "1|1 C#3", transforms: SNAP });
 
-    expect(addedPitch(mocks.clip123)).toBe(60);
+    expect(heldPitch(mocks.clip123)).toBe(60);
   });
 
   it("snaps each clip of a call to its own scale", async () => {
@@ -162,8 +158,8 @@ describe("updateClip - transforms follow the clip's own scale", () => {
 
     await updateClip({ id: "123,456", transforms: SNAP });
 
-    expect(addedPitch(mocks.clip123)).toBe(60);
-    expect(addedPitch(mocks.clip456)).toBe(62);
+    expect(heldPitch(mocks.clip123)).toBe(60);
+    expect(heldPitch(mocks.clip456)).toBe(62);
   });
 
   it("snaps a doubled loop's notes to the clip's scale", async () => {
@@ -176,7 +172,7 @@ describe("updateClip - transforms follow the clip's own scale", () => {
       transforms: SNAP,
     });
 
-    expect(addedPitch(mocks.clip123)).toBe(60);
+    expect(heldPitch(mocks.clip123)).toBe(60);
   });
 
   it("uses the Live Set's scale for an audio clip's transforms", async () => {
@@ -198,7 +194,7 @@ describe("updateClip - transforms follow the clip's own scale", () => {
 
       await updateClip({ id: "123", transforms: SNAP });
 
-      expect(addedPitch(mocks.clip123)).toBe(62);
+      expect(heldPitch(mocks.clip123)).toBe(62);
     });
   });
 });

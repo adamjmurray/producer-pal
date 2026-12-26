@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -9,6 +7,10 @@ import {
   LIVE_API_DEVICE_TYPE_MIDI_EFFECT,
 } from "#src/tools/constants.ts";
 import { appendChain } from "#src/tools/shared/device/helpers/chain-auto-creation.ts";
+import {
+  positionBeforeKeepLast,
+  refreshListener,
+} from "#src/tools/device/placement/keep-last-listener.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { type NamedTarget } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { pathField } from "#src/tools/shared/validation/object-path-for-api.ts";
@@ -58,6 +60,7 @@ export interface ResolvedDevice extends NamedTarget {
  * @param container - Where the rack goes
  * @param position - The slot in it, or null to append
  * @param rackType - Which kind of rack
+ * @param leaving - Devices in the container that go into the rack
  * @returns The new rack
  * @throws Error when Live refuses the insert
  */
@@ -65,17 +68,19 @@ export function insertRack(
   container: LiveAPI,
   position: number | null,
   rackType: RackType,
+  leaving: LiveAPI[] = [],
 ): LiveAPI {
   const rackName = RACK_TYPE_TO_DEVICE_NAME[rackType];
+  // Never past a listener that keeps itself last.
+  const slot = positionBeforeKeepLast(container, position, { leaving });
   // Append (no index) at the end: Live refuses index 0 on an empty track or
   // chain. Count here, after a wrapped instrument has moved out. Never pass 0
   // for "no index" — that puts the rack first.
-  const appends =
-    position == null || position === container.getChildCount("devices");
+  const appends = slot == null || slot === container.getChildCount("devices");
   const rackId = (
     appends
       ? container.call("insert_device", rackName)
-      : container.call("insert_device", rackName, position)
+      : container.call("insert_device", rackName, slot)
   ) as string;
   const rack = LiveAPI.from(rackId);
 
@@ -147,6 +152,7 @@ export function moveDevicesIntoChain(
     const end = chain.getChildCount("devices");
 
     liveSet.call("move_device", toLiveApiId(device.id), chainId, end);
+    refreshListener(device);
   }
 
   for (const { param, value, device } of ordered) {

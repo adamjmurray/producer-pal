@@ -5,7 +5,8 @@
 ### swing(amount [, grid] [, raw])
 
 Delays off-beat notes to create a swing feel. Returns absolute position — use
-with `timing =`. `timing += swing(...)` (or `-=`, `*=`, `/=`) is refused.
+with `timing =`. `timing += swing(...)` (or `-=`, `*=`, `/=`) is refused, and so
+is a negated call (`timing += -swing(...)`). The same goes for `quant()`.
 
 - **amount**: Delay in musical beats applied to off-beat notes (0.02=subtle,
   0.05=medium, 0.1=heavy). Negative values push off-beats early. Must be under

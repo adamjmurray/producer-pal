@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -18,6 +16,7 @@ const ALLOWED_EXTERNAL_DOMAINS = [
   "claude.ai",
   "cline.bot",
   "cloudflare.com",
+  "code.claude.com",
   "docs.claude.com",
   "docs.cycling74.com",
   "console.mistral.ai",
@@ -41,6 +40,7 @@ const ALLOWED_EXTERNAL_DOMAINS = [
   // Our own canonical site. The skills (embedded into /features) link to it
   // with absolute URLs because relative links wouldn't resolve in the chat UI.
   "producer-pal.org",
+  "unsloth.ai",
   "vercel.com",
   "en.wikipedia.org",
   "www.ableton.com",

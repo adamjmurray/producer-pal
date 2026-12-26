@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Codex (OpenAI), Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -20,14 +18,22 @@ export {
   automationCcControlPitchBend,
 } from "./clip/automation/automation-cc-control.ts";
 export { automationClearOne } from "./clip/automation/automation-clear-one.ts";
+export {
+  automationDisplayValuesDeviceParam,
+  automationDisplayValuesMixer,
+} from "./clip/automation/automation-display-values.ts";
 export { automationNoRemoteScript } from "./clip/automation/automation-no-remote-script.ts";
+export { automationPerNoteBend } from "./clip/automation/automation-per-note-bend.ts";
 export { automationReadEnvelopes } from "./clip/automation/automation-read.ts";
-export { automationWriteCurve } from "./clip/automation/automation-write-curve.ts";
+export {
+  automationWriteCurve,
+  automationWriteRandomSteps,
+} from "./clip/automation/automation-write-curve.ts";
 export {
   automationWriteDeviceParam,
   automationWriteMixer,
 } from "./clip/automation/automation-write.ts";
-export { arrangementClipWorkflow } from "./clip/arrangement-clip-workflow.ts";
+export { arrangementClipWorkflow } from "./clip/arrangement/arrangement-clip-workflow.ts";
 export { arpeggioBracketIdiom } from "./clip/notation/arpeggio-bracket-idiom.ts";
 export { audioConvertToMidi } from "./clip/audio-convert.ts";
 export { audioSampleWorkflow } from "./clip/audio-sample-workflow.ts";
@@ -37,6 +43,7 @@ export {
   barBeatMeterFill,
   barBeatTriplets,
 } from "./clip/notation/bar-beat/bar-beat-absolute-durations.ts";
+export { barBeatAddLineKeepsNotes } from "./clip/notation/bar-beat/bar-beat-add-line-keeps-notes.ts";
 export { barBeatPerBarSpread } from "./clip/notation/bar-beat/bar-beat-multibar-spread.ts";
 export {
   barBeatMelodicCompoundStepping,
@@ -71,6 +78,7 @@ export {
   contextWriteLayerProject,
 } from "./context/context-write-layers.ts";
 export { contextWritePreserves } from "./context/context-write-preserve.ts";
+export { connectSkillsReceived } from "./workflow/connect/connect-skills-received.ts";
 export { connectToAbleton } from "./workflow/connect/connect-to-ableton.ts";
 export { deleteTargets } from "./workflow/delete-targets.ts";
 export {
@@ -84,7 +92,7 @@ export { locatorDeleteByName } from "./locators/locator-delete-by-name.ts";
 export { locatorLifecycle } from "./locators/locator-lifecycle.ts";
 export { locatorNavigation } from "./locators/locator-navigation/locator-navigation.ts";
 export { liveApiEscapeHatch } from "./workflow/live-api-escape-hatch.ts";
-export { mixerLanguage } from "./workflow/mixer-language.ts";
+export { mixerLanguage } from "./workflow/mixing/mixer-language.ts";
 export { deviceAppendPaths } from "./device/device-append-paths.ts";
 export { deviceDrumKit } from "./device/device-drum-kit.ts";
 export { deviceMovePairing } from "./device/device-move-pairing.ts";
@@ -102,9 +110,22 @@ export { devicePresetSwapByName } from "./device/presets/device-preset-swap-by-n
 export { deviceLibraryPadSamples } from "./device/device-library-pad-samples.ts";
 export { drumPadForceGuard } from "./device/pads/drum-pad-force-guard.ts";
 export { deviceSoundDesign } from "./device/device-sound-design.ts";
+export { listenerLoudnessBalance } from "./workflow/mixing/listener-loudness-balance.ts";
+export { listenerMutedTrack } from "./workflow/mixing/listener-muted-track.ts";
+export { listenerReferenceSong } from "./workflow/mixing/listener-reference-song.ts";
+export { listenerArrangementSection } from "./workflow/mixing/listener-arrangement-section.ts";
+export { listenerThinLowEnd } from "./workflow/mixing/listener-thin-low-end.ts";
+export { listenerOneSidedEntrance } from "./workflow/mixing/listener-one-sided-entrance.ts";
+export { listenerPeakShape } from "./workflow/mixing/listener-peak-shape.ts";
 export { createAndEditClip } from "./clip/create-and-edit-clip.ts";
 export { duplicate, duplicateLoop } from "./clip/duplicate.ts";
 export { mutedNotesHidden } from "./clip/muted-notes-hidden.ts";
+export {
+  reharmonize,
+  reharmonizeRecheck,
+  reharmonizeVague,
+} from "./clip/arrangement/reharmonize/reharmonize.ts";
+export { copyClipBars } from "./clip/arrangement/copy-clip-bars.ts";
 export { sceneCopyBackToBack } from "./clip/scene-copy-back-to-back.ts";
 export { durationArgGrammar } from "./clip/notation/duration-arg-grammar.ts";
 export { durationReachForQuarter } from "./clip/notation/duration-reach-for-quarter.ts";
@@ -171,12 +192,15 @@ export { rackInPadReadLayers } from "./device/pads/rack-in-pad-read-layers.ts";
 export { partialFailureHonesty } from "./result/partial-failure-honesty.ts";
 export { writeTrustSilentResult } from "./result/write-result-trust.ts";
 export { sceneUpdateAndSelect } from "./workflow/scene-update-and-select.ts";
-export { sceneAndPlayback } from "./workflow/scene-and-playback.ts";
+export { recordTrackToAudio } from "./workflow/playback/record-track-to-audio.ts";
+export { syncedClipLaunch } from "./workflow/playback/synced-clip-launch.ts";
+export { sceneAndPlayback } from "./workflow/playback/scene-and-playback.ts";
 export { takeLaneUpdate } from "./workflow/take-lane-update.ts";
 export { trackAndDeviceWorkflow } from "./workflow/track-and-device-workflow.ts";
 export { updateLiveSet } from "./workflow/update-live-set.ts";
 export { pathInsertPosition } from "./path/path-insert-position.ts";
 export { pathLocatorCoordinate } from "./path/path-locator-coordinate.ts";
+export { connectFirstUnprompted } from "./workflow/connect/connect-first-unprompted.ts";
 export { upgradeDeviceVersionCheck } from "./workflow/connect/upgrade-device-version-check.ts";
 export { upgradeFirstMessageFullConnect } from "./workflow/connect/upgrade-first-message-full-connect.ts";
 export { upgradeRemoteScriptRestartCheck } from "./workflow/connect/upgrade-remote-script-restart-check.ts";

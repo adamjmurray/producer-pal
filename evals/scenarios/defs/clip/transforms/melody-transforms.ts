@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -17,6 +15,7 @@ import {
   requireToolCall,
 } from "../helpers/clip-turn-readers.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
+import { durationTransforms } from "../helpers/duration-transforms.ts";
 
 const TOOL_UPDATE_CLIP = TOOLS.updateClip;
 
@@ -161,7 +160,7 @@ export const melodyTransforms: EvalScenario = {
       assert: (turns) => {
         const transforms = getTransforms(turns, 5, TOOL_UPDATE_CLIP);
 
-        if (!/duration/.test(transforms)) {
+        if (durationTransforms(transforms).length === 0) {
           throw new Error(
             `expected duration transform: ${transforms.slice(0, 120)}`,
           );

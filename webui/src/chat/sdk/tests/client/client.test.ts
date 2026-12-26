@@ -1,14 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import {
-  type ChatMessage,
-  type StepPerformance,
-  type UserMessage,
-} from "#webui/chat/sdk/types";
+import { type ChatMessage, type StepPerformance } from "#webui/chat/sdk/types";
 
 // Mock streamText from ai
 vi.mock(import("ai"), async (importOriginal) => {
@@ -46,6 +40,7 @@ import {
   connectToolCallHistory,
   createConfig,
   mockStreamParts,
+  sendWithParts,
 } from "#webui/chat/sdk/tests/client-test-helpers";
 
 /**
@@ -66,29 +61,6 @@ async function sendAndGetClient(
   }
 
   return client;
-}
-
-/**
- * Send a message through a new client with mocked stream parts.
- * Returns the final chat history snapshot.
- * @param parts - Stream parts to emit
- * @param message - User message text, or text plus attached images
- * @returns Final chat history
- */
-async function sendWithParts(
-  parts: Record<string, unknown>[],
-  message: UserMessage = "Hello",
-): Promise<ChatMessage[]> {
-  mockStreamParts(parts);
-
-  const client = new ChatSdkClient("key", createConfig());
-  let last: ChatMessage[] = [];
-
-  for await (const history of client.sendMessage(message)) {
-    last = history;
-  }
-
-  return last;
 }
 
 /**
@@ -301,21 +273,6 @@ describe("ChatSdkClient", () => {
   });
 
   describe("sendMessage", () => {
-    it("adds user message and yields initial history", async () => {
-      const last = await sendWithParts([]);
-
-      expect(last).toStrictEqual([{ role: "user", content: "Hello" }]);
-    });
-
-    it("records attached images on the user turn", async () => {
-      const images = [{ mediaType: "image/png", data: "AAA" }];
-      const last = await sendWithParts([], { text: "match this", images });
-
-      expect(last).toStrictEqual([
-        { role: "user", content: "match this", images },
-      ]);
-    });
-
     it("sends no more images than the config's request cap", async () => {
       const a = { mediaType: "image/png", data: "AAA" };
       const b = { mediaType: "image/png", data: "BBB" };

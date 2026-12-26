@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -206,8 +204,8 @@ async function runScenario(
     },
   });
 
-  for await (const part of result.stream) {
-    void part;
+  for await (const _ of result.stream) {
+    /* consume */
   }
 }
 

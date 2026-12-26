@@ -1,5 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { readFile } from "node:fs/promises";
@@ -49,7 +48,7 @@ export class InteractiveMessageSource implements MessageSource {
    * @returns Next message or null if user exits
    */
   async nextMessage(turnCount: number): Promise<string | null> {
-    let input: string;
+    let input: string | null;
 
     if (this.isFirst && this.initialText.trim() !== "") {
       input = this.initialText;
@@ -63,6 +62,10 @@ export class InteractiveMessageSource implements MessageSource {
       // Loop until non-empty input (matches original behavior)
       do {
         input = await question(this.rl, GRAY_PROMPT);
+
+        if (input == null) {
+          return null;
+        }
       } while (input.trim() === "");
     }
 

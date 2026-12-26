@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -151,7 +149,7 @@ describe("playback - a failure after Live changed", () => {
     expect(result).not.toHaveProperty("playing");
     expect(result.clip).toHaveLength(2);
     expect(capturedWarnings()).toStrictEqual([
-      "Final step failed: Live refused start_playing; already changed: session clips fired, transport stopped; results may be incomplete and paths or ids out of date; read them again before relying on them.",
+      "Final step failed: Live refused start_playing; already changed: session clips fired, transport stopped; results may be incomplete or out of date; read them again before relying on them.",
     ]);
     expect(clipSlots[0]?.call).toHaveBeenCalledWith("fire");
     expect(clipSlots[1]?.call).toHaveBeenCalledWith("fire");

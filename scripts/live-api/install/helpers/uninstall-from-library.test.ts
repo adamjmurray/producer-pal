@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -111,7 +109,7 @@ describe("uninstallFromLibrary", () => {
     expect(existsSync(COPY())).toBe(true);
   });
 
-  it("--plugin-host removes both wrappers and nothing else", () => {
+  it("--plugin-host removes every companion device and nothing else", () => {
     fillLibrary();
 
     const wrappers = PLUGIN_HOST_WRAPPERS.map((wrapper) =>
@@ -130,15 +128,17 @@ describe("uninstallFromLibrary", () => {
     expect(existsSync(SCRIPT())).toBe(true);
   });
 
-  it("--plugin-host names a wrapper that isn't there", () => {
+  it("--plugin-host names a device that isn't there", () => {
     touch(pluginHostPath(library, PLUGIN_HOST_WRAPPERS[0]));
 
     const result = uninstallFromLibrary(library, options({ pluginHost: true }));
 
     expect(result.removed).toHaveLength(1);
-    expect(result.absent).toStrictEqual([
-      pluginHostPath(library, PLUGIN_HOST_WRAPPERS[1]),
-    ]);
+    expect(result.absent).toStrictEqual(
+      PLUGIN_HOST_WRAPPERS.slice(1).map((wrapper) =>
+        pluginHostPath(library, wrapper),
+      ),
+    );
   });
 
   it("removes leftovers even when the script itself isn't installed", () => {

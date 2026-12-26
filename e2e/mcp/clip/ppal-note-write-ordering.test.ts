@@ -1,17 +1,13 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
- * E2E tests for the sort-ascending-by-start_time-before-add_new_notes invariant.
+ * E2E tests that no note write loses a note to Live's overlap handling.
  *
  * Live deletes an earlier same-pitch note when a later-written note overlaps its
- * onset, so notes must be written in ascending start_time order or they can be
- * silently dropped. Both write paths sort before the write:
- * - create-clip (interpreted notes),
- * - update-clip's transform-only path (re-adding mutated notes), and
- * - update-clip's merge path (existing + new notes).
+ * onset. create-clip writes its notes in ascending start_time order. update-clip
+ * changes the notes it keeps in place and adds only new ones, so it cuts
+ * overlapping notes itself first.
  *
  * Genuine same-pitch+start duplicates can't be saved by sorting, so both tools
  * dedupe keep-last before the write, and the new note wins deterministically.
@@ -161,9 +157,8 @@ describe("note write ordering (create + update transforms)", () => {
     );
 
     // Shift only the first note (start 0) to start 2.5. In memory this leaves the
-    // notes out of start_time order ([2.5, 2]); re-adding them in that order would
-    // let the start-2 note overrun the start-2.5 onset and make Live delete it.
-    // Sorting before the re-add leaves only a tail overlap, so both survive.
+    // notes out of start_time order ([2.5, 2]), and the start-2 note overruns the
+    // start-2.5 onset. Cutting it there first keeps both.
     const updateResult = await ctx.client!.callTool({
       name: "ppal-update-clip",
       arguments: {

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -41,6 +39,14 @@ describe("ppal-read-live-set", () => {
     expect(typeof defaultParsed.regularTrackCount).toBe("number");
     expect(defaultParsed.regularTrackCount).toBe(12);
     expect(defaultParsed.tracks).toBeUndefined();
+    expect(defaultParsed).not.toHaveProperty("recordMode");
+
+    const recording = await ctx.client!.callTool({
+      name: "ppal-read-live-set",
+      arguments: { include: ["recording"] },
+    });
+
+    expect(parseToolResult(recording)).toHaveProperty("recordMode", false);
 
     // Test 2: With include: ["tracks"] - returns full track array
     const tracksResult = await ctx.client!.callTool({

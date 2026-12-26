@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -35,6 +33,7 @@ export const mockServer = {
   connect: vi.fn(),
   close: vi.fn(),
   sendToolListChanged: vi.fn(),
+  getClientVersion: vi.fn(),
 };
 
 export const mockTransport = {};
@@ -85,6 +84,54 @@ export interface TestBridge {
     isError: boolean;
   };
   _ensureHttpConnection: (timeoutMs?: number) => Promise<void>;
+}
+
+/** Clears the stand-in client so its connect and close both succeed. */
+export function resetClientToConnect(): void {
+  vi.clearAllMocks();
+  dropQueuedClientCalls();
+  mockClient.connect.mockResolvedValue(undefined);
+  mockClient.close.mockResolvedValue(undefined);
+}
+
+/** Drops any connect or close behavior a test left queued on the client. */
+export function dropQueuedClientCalls(): void {
+  mockClient.connect.mockReset();
+  mockClient.close.mockReset();
+}
+
+/**
+ * The next connect never answers until the client is closed.
+ * @param closeFails - Whether every close rejects as well (the timer's and the
+ *   failed connect's own)
+ */
+export function hangUntilClosed(closeFails = false): void {
+  let release: (error: Error) => void = () => {};
+
+  mockClient.connect.mockImplementationOnce(
+    () => new Promise<void>((_resolve, reject) => (release = reject)),
+  );
+  mockClient.close.mockImplementation(() => {
+    release(new Error("Connection closed"));
+
+    return closeFails
+      ? Promise.reject(new Error("close failed"))
+      : Promise.resolve();
+  });
+}
+
+/**
+ * The next connect stays open until the returned function is called.
+ * @returns Finishes the connect
+ */
+export function holdNextConnect(): () => void {
+  let finish: () => void = () => {};
+
+  mockClient.connect.mockImplementationOnce(
+    () => new Promise<void>((resolve) => (finish = resolve)),
+  );
+
+  return () => finish();
 }
 
 /**
@@ -248,6 +295,23 @@ export function expectSetupGuidance(response: unknown): void {
   expectBrandedErrorText(
     response as { content: Array<{ type: string; text: string }> },
   );
+}
+
+/**
+ * Assert that a response is the answer to a call whose connection dropped while
+ * the device had it: it may have run, and nothing claims the device is gone.
+ * @param response - What the bridge returned for the call
+ */
+export function expectDroppedMidCall(response: unknown): void {
+  expect(response).toStrictEqual({
+    content: [
+      {
+        type: "text",
+        text: "Error: the connection to Producer Pal dropped while this call was running. It may still have taken effect: read the current state before trying again.",
+      },
+    ],
+    isError: true,
+  });
 }
 
 /**

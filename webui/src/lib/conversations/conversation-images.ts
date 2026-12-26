@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type ChatImage, type ChatMessage } from "#webui/chat/sdk/types";
@@ -283,10 +281,7 @@ export async function sweepConversationImages(
       inUse.add(ref);
     }
 
-    const db = await getImageDb();
-    const tx = db.transaction([IMAGE_STORE, TOUCHED_STORE], "readwrite");
-    const images = tx.objectStore(IMAGE_STORE);
-    const touched = tx.objectStore(TOUCHED_STORE);
+    const { tx, images, touched } = await beginImageWrite();
     const touchedKeys = (await touched.getAllKeys()) as string[];
     const touchedTimes = (await touched.getAll()) as number[];
     const touchedAt = new Map(touchedKeys.map((k, i) => [k, touchedTimes[i]]));
@@ -315,11 +310,10 @@ export async function sweepConversationImages(
  */
 export async function clearConversationImages(): Promise<void> {
   try {
-    const db = await getImageDb();
-    const tx = db.transaction([IMAGE_STORE, TOUCHED_STORE], "readwrite");
+    const { tx, images, touched } = await beginImageWrite();
 
-    void tx.objectStore(IMAGE_STORE).clear();
-    void tx.objectStore(TOUCHED_STORE).clear();
+    void images.clear();
+    void touched.clear();
     await tx.done;
   } catch (error) {
     console.error("Failed to remove images", error);
@@ -327,14 +321,26 @@ export async function clearConversationImages(): Promise<void> {
 }
 
 /**
+ * Open one read-write transaction over the image and touched stores.
+ * @returns The transaction and the two stores
+ */
+async function beginImageWrite() {
+  const db = await getImageDb();
+  const tx = db.transaction([IMAGE_STORE, TOUCHED_STORE], "readwrite");
+
+  return {
+    tx,
+    images: tx.objectStore(IMAGE_STORE),
+    touched: tx.objectStore(TOUCHED_STORE),
+  };
+}
+
+/**
  * Write image bytes that aren't stored yet and mark every one as just used.
  * @param inline - Bytes by ref
  */
 async function writeImages(inline: Map<string, string>): Promise<void> {
-  const db = await getImageDb();
-  const tx = db.transaction([IMAGE_STORE, TOUCHED_STORE], "readwrite");
-  const images = tx.objectStore(IMAGE_STORE);
-  const touched = tx.objectStore(TOUCHED_STORE);
+  const { tx, images, touched } = await beginImageWrite();
   const now = Date.now();
 
   for (const [ref, data] of inline) {

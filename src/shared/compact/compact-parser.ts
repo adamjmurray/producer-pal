@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -111,20 +109,9 @@ function parseObject(s: ParseState): Record<string, unknown> {
 
     skipWs(s);
 
-    const ch = peek(s);
-
-    if (ch === ",") {
-      s.pos++;
-      continue;
-    }
-
-    if (ch === "}") {
-      s.pos++;
-
+    if (consumeSeparatorOrClose(s, "}")) {
       return obj;
     }
-
-    fail(s, "expected ',' or '}' in object");
   }
 }
 
@@ -181,20 +168,9 @@ function parseArray(s: ParseState): unknown[] {
 
     skipWs(s);
 
-    const ch = peek(s);
-
-    if (ch === ",") {
-      s.pos++;
-      continue;
-    }
-
-    if (ch === "]") {
-      s.pos++;
-
+    if (consumeSeparatorOrClose(s, "]")) {
       return arr;
     }
-
-    fail(s, "expected ',' or ']' in array");
   }
 }
 
@@ -349,4 +325,33 @@ function peek(s: ParseState): string {
  */
 function fail(s: ParseState, message: string): never {
   throw new Error(`Invalid compact literal: ${message} at position ${s.pos}`);
+}
+
+/**
+ * Consume the `,` or the closing bracket that follows an object or array
+ * element.
+ *
+ * @param s - Parse state
+ * @param close - The closing bracket of the container being parsed
+ * @returns True when it was the closing bracket, false for a comma
+ */
+function consumeSeparatorOrClose(s: ParseState, close: "}" | "]"): boolean {
+  const ch = peek(s);
+
+  if (ch === ",") {
+    s.pos++;
+
+    return false;
+  }
+
+  if (ch === close) {
+    s.pos++;
+
+    return true;
+  }
+
+  return fail(
+    s,
+    `expected ',' or '${close}' in ${close === "}" ? "object" : "array"}`,
+  );
 }

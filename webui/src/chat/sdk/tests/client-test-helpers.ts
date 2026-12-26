@@ -1,12 +1,14 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { streamText } from "ai";
 import { expect, it, type vi } from "vitest";
 import { ChatSdkClient } from "#webui/chat/sdk/client";
-import { type ChatMessage, type ChatClientConfig } from "#webui/chat/sdk/types";
+import {
+  type ChatClientConfig,
+  type ChatMessage,
+  type UserMessage,
+} from "#webui/chat/sdk/types";
 
 /**
  * Create a mock ChatClientConfig. Defaults to the openai provider; pass a
@@ -48,18 +50,20 @@ export function mockStreamParts(parts: Record<string, unknown>[]): void {
  * Send a message through a new client whose mocked stream yields `parts`.
  * @param parts - Stream parts to emit
  * @param config - Client config
+ * @param message - User message text, or text plus attached images
  * @returns Final chat history
  */
 export async function sendWithParts(
   parts: Record<string, unknown>[],
   config: ChatClientConfig = createConfig(),
+  message: UserMessage = "Hello",
 ): Promise<ChatMessage[]> {
   mockStreamParts(parts);
 
   const client = new ChatSdkClient("key", config);
   let last: ChatMessage[] = [];
 
-  for await (const history of client.sendMessage("Hello")) {
+  for await (const history of client.sendMessage(message)) {
     last = history;
   }
 

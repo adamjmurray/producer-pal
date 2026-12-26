@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type LanguageModel } from "ai";
@@ -19,6 +17,7 @@ vi.mock(import("#webui/chat/sdk/provider/provider-factories"), () => ({
   createProviderModel: vi.fn(() => mockModel),
 }));
 
+import { fetchLocalModels } from "#webui/chat/sdk/provider/local-model/local-model-catalog";
 import { createProviderModel } from "#webui/chat/sdk/provider/provider-factories";
 import { chatAdapter } from "#webui/hooks/chat/adapter";
 
@@ -307,7 +306,7 @@ describe("chatAdapter", () => {
       });
     });
 
-    it("returns undefined providerOptions for an openai reasoning model with Off thinking", () => {
+    it("sends nothing for Off on a model that can't stop reasoning and isn't in the SDK table", () => {
       const config = buildForProvider("openai", "Off", "o3-mini");
 
       expect(config.providerOptions).toBeUndefined();
@@ -423,36 +422,6 @@ describe("chatAdapter", () => {
       });
     });
 
-    it("uses legacy enabled thinking for haiku model", () => {
-      const config = buildForProvider("anthropic", "Max", "claude-haiku-4-5");
-
-      expect(config.providerOptions).toStrictEqual({
-        anthropic: {
-          thinking: { type: "enabled", budgetTokens: 16384 },
-        },
-      });
-    });
-
-    it("omits legacy thinking for a haiku model with Off thinking", () => {
-      const config = buildForProvider("anthropic", "Off", "claude-haiku-4-5");
-
-      expect(config.providerOptions).toBeUndefined();
-    });
-
-    it("gives a haiku model a concrete budget for Default thinking", () => {
-      // The legacy `enabled` payload can't leave the budget to the API, so
-      // Default has to name one.
-      const config = buildForProvider(
-        "anthropic",
-        "Default",
-        "claude-haiku-4-5",
-      );
-
-      expect(config.providerOptions).toStrictEqual({
-        anthropic: { thinking: { type: "enabled", budgetTokens: 10240 } },
-      });
-    });
-
     it("returns undefined provider options for anthropic with Off thinking", () => {
       const config = buildForProvider("anthropic", "Off");
 
@@ -489,10 +458,16 @@ describe("chatAdapter", () => {
       expect(config.notation).toBeUndefined();
     });
 
-    it("returns undefined provider options for mistral provider", () => {
-      const config = buildForProvider("mistral", "Max", "mistral-large");
+    it("sends Mistral the strongest effort its model takes for Max", () => {
+      const config = buildForProvider(
+        "mistral",
+        "Max",
+        "mistral-medium-latest",
+      );
 
-      expect(config.providerOptions).toBeUndefined();
+      expect(config.providerOptions).toStrictEqual({
+        mistral: { reasoningEffort: "high" },
+      });
     });
 
     it("buildProviderOptions callback rebuilds options with overridden thinking", () => {
@@ -507,6 +482,74 @@ describe("chatAdapter", () => {
       const overridden = config.buildProviderOptions!("Off");
 
       expect(overridden).toBeUndefined();
+    });
+
+    it("fits a local model's level to the levels its server listed", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() =>
+          Promise.resolve(
+            new Response(
+              JSON.stringify({
+                models: [
+                  {
+                    key: "gpt-oss",
+                    capabilities: {
+                      reasoning: { allowed_options: ["low", "medium", "high"] },
+                    },
+                  },
+                ],
+              }),
+            ),
+          ),
+        ),
+      );
+      await fetchLocalModels("lmstudio", "http://studio:1234/v1");
+      vi.unstubAllGlobals();
+
+      const config = chatAdapter.buildConfig("gpt-oss", "Max", {}, undefined, {
+        ...extraParams,
+        provider: "lmstudio",
+        baseUrl: "http://studio:1234",
+      });
+
+      // The menu shows High for Max here, so High is sent, not xhigh.
+      expect(config.providerOptions).toStrictEqual({
+        lmstudio: { reasoningEffort: "high" },
+      });
+      expect(config.buildProviderOptions!("Off")).toStrictEqual({
+        lmstudio: { reasoningEffort: "low" },
+      });
+    });
+
+    describe("lookupContextLength", () => {
+      it.each(["lmstudio", "ollama"])("reads %s's context length", (p) => {
+        expect(buildForProvider(p).lookupContextLength).toBeTypeOf("function");
+      });
+
+      it("has none for a cloud provider", () => {
+        expect(buildForProvider("openai").lookupContextLength).toBeUndefined();
+      });
+
+      it("clears a local orchestrator's for a cloud subagent preset", () => {
+        const config = chatAdapter.buildConfig("m", "Off", {}, undefined, {
+          ...extraParams,
+          provider: "ollama",
+          subagentPreset: {
+            provider: "openai" as const,
+            apiKey: "k",
+            baseUrl: undefined,
+            model: "gpt-5.2",
+            thinking: "Off",
+            smallModelMode: false,
+          },
+        });
+
+        expect(config.subagentConfig).toHaveProperty(
+          "lookupContextLength",
+          undefined,
+        );
+      });
     });
 
     describe("subagentConfig from a subagent preset", () => {
@@ -533,11 +576,13 @@ describe("chatAdapter", () => {
         expect(config.subagentConfig?.providerOptions).toStrictEqual({
           openai: { reasoningEffort: "xhigh", reasoningSummary: "auto" },
         });
-        // The worker's buildProviderOptions rebuilds against the preset's model
-        // (gpt-5.2 reasoning model) — Off yields no options.
+        // The worker's buildProviderOptions rebuilds against the preset's model:
+        // gpt-5.2 takes "none", so Off turns its reasoning off.
         expect(
           config.subagentConfig?.buildProviderOptions?.("Off"),
-        ).toBeUndefined();
+        ).toStrictEqual({
+          openai: { reasoningEffort: "none", reasoningSummary: null },
+        });
       });
 
       it("carries the preset's toolset onto the override", () => {
@@ -711,7 +756,11 @@ describe("chatAdapter", () => {
     it("creates a user message with the given text", () => {
       const msg = chatAdapter.createUserMessage("Hello");
 
-      expect(msg).toStrictEqual({ role: "user", content: "Hello" });
+      expect(msg).toStrictEqual({
+        role: "user",
+        content: "Hello",
+        createdAt: expect.any(Number),
+      });
     });
 
     it("carries attached images, and omits the key when there are none", () => {
@@ -720,11 +769,13 @@ describe("chatAdapter", () => {
       expect(chatAdapter.createUserMessage("Hello", images)).toStrictEqual({
         role: "user",
         content: "Hello",
+        createdAt: expect.any(Number),
         images,
       });
       expect(chatAdapter.createUserMessage("Hello", [])).toStrictEqual({
         role: "user",
         content: "Hello",
+        createdAt: expect.any(Number),
       });
     });
   });
@@ -751,6 +802,7 @@ describe("chatAdapter", () => {
         role: "user",
         content: "a summary",
         isCompactionSummary: true,
+        createdAt: expect.any(Number),
       });
     });
   });

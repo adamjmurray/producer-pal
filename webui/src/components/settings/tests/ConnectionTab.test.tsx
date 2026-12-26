@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -9,6 +7,7 @@
 import { render, screen, fireEvent } from "@testing-library/preact";
 import { describe, expect, it, vi } from "vitest";
 import { ConnectionTab } from "#webui/components/settings/ConnectionTab";
+import { AI_COSTS_DOCS_URL } from "#webui/lib/config";
 import { makeVoiceSettingsProps } from "./helpers/settings-voice-props-test-helpers";
 
 // Mock child components
@@ -23,6 +22,23 @@ vi.mock(import("#webui/components/settings/controls/ModelSelector"), () => ({
     <div data-testid="model-selector">{model}</div>
   ),
 }));
+
+vi.mock(
+  import("#webui/components/settings/helpers/ContextSizeControl"),
+  () => ({
+    ContextSizeControl: ({
+      model,
+      contextLengths,
+    }: {
+      model: string;
+      contextLengths: Record<string, number> | undefined;
+    }) => (
+      <div data-testid="context-size-control">
+        {model} {contextLengths?.[model]}
+      </div>
+    ),
+  }),
+);
 
 vi.mock(
   import("#webui/components/settings/helpers/TestConnectionButton"),
@@ -162,6 +178,31 @@ describe("ConnectionTab", () => {
         screen.getByText(/encrypted at rest in your browser/i),
       ).toBeDefined();
     });
+  });
+
+  describe("usage charges note", () => {
+    it.each(["gemini", "openrouter", "custom"] as const)(
+      "says %s charges for usage and links to the docs",
+      (provider) => {
+        render(<ConnectionTab {...defaultProps} provider={provider} />);
+
+        expect(screen.getByTestId("usage-charges-note").textContent).toContain(
+          "charges for usage",
+        );
+        expect(
+          screen.getByRole("link", { name: "About AI costs" }),
+        ).toHaveProperty("href", AI_COSTS_DOCS_URL);
+      },
+    );
+
+    it.each(["unsloth", "ollama", "lmstudio"] as const)(
+      "is not shown for %s, which runs locally",
+      (provider) => {
+        render(<ConnectionTab {...defaultProps} provider={provider} />);
+
+        expect(screen.queryByTestId("usage-charges-note")).toBeNull();
+      },
+    );
   });
 
   describe("API key links", () => {
@@ -647,6 +688,24 @@ describe("ConnectionTab", () => {
     it("renders TestConnectionButton", () => {
       render(<ConnectionTab {...defaultProps} />);
       expect(screen.getByTestId("test-connection-button")).toBeDefined();
+    });
+  });
+
+  describe("context size", () => {
+    it("passes the model's applied size to the context size control", () => {
+      render(
+        <ConnectionTab
+          {...defaultProps}
+          provider="ollama"
+          model="qwen3"
+          contextLengths={{ qwen3: 65536 }}
+          setContextLength={vi.fn()}
+        />,
+      );
+
+      expect(screen.getByTestId("context-size-control").textContent).toBe(
+        "qwen3 65536",
+      );
     });
   });
 });

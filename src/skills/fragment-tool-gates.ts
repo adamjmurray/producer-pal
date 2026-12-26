@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Which tools each skills fragment teaches. Disabling a tool used to leave its
@@ -71,6 +69,7 @@ const CONVERSATION_ONLY = "conversation-only";
  */
 const REMOTE_SCRIPT_FRAGMENTS = [
   "plugins-and-max-devices",
+  "mix-listening",
   "automation",
   "automation-write",
 ] as const;
@@ -222,6 +221,10 @@ export const FRAGMENT_GATES: Record<string, FragmentGate> = {
   // DEVICE_PATH_TOOLS: select/delete/duplicate address a device, they never
   // touch its parameters. A subset of the `devices` gate it requires.
   "specialized-devices": DEVICE_TOOLS,
+  // Also needs the sample audio setting (see sampleAudioGatedFragments).
+  "clip-listening": [READ_CLIP],
+  // The audio include is a track read.
+  "mix-listening": [READ_TRACK],
   arrangement: ARRANGEMENT_TOOLS,
   // Moving, splitting, and take lanes: read-clip has no tool to run any of it.
   "arrangement-write": ARRANGEMENT_WRITE_TOOLS,
@@ -369,4 +372,16 @@ export function remoteScriptGatedFragments(
   remoteScript?: boolean,
 ): ReadonlySet<string> {
   return new Set(remoteScript === true ? [] : REMOTE_SCRIPT_FRAGMENTS);
+}
+
+/**
+ * The fragments to drop when `ppal-read-clip` doesn't offer `sample-audio`.
+ *
+ * @param sampleAudio - Whether the setting is on; omitted counts as no
+ * @returns Names of the fragments to omit
+ */
+export function sampleAudioGatedFragments(
+  sampleAudio?: boolean,
+): ReadonlySet<string> {
+  return new Set(sampleAudio === true ? [] : ["clip-listening"]);
 }

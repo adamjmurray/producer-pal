@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { expect } from "vitest";
@@ -41,6 +39,8 @@ export const duplicateAdapter: WriteToolAdapter = {
   tool: "ppal-duplicate",
   run: (args) => duplicate({ type: "track", ...args }),
   na: {
+    wholeCallThrows:
+      "routing, transforms and spare cleanup report a failure on the copy's own entry",
     namedTwice:
       "a source named twice is two copies, one per destination; copies never write the same place",
     newTwice: "copies are made of existing sources; nothing new is named",

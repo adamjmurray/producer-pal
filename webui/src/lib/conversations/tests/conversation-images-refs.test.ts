@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // @vitest-environment happy-dom
@@ -17,15 +15,14 @@ import {
   saveConversation,
 } from "#webui/lib/conversation-db";
 import { exportConversation } from "#webui/lib/conversation-transfer";
-import {
-  getImageDb,
-  resetImageDbCache,
-} from "#webui/lib/conversations/image-db";
+import { resetImageDbCache } from "#webui/lib/conversations/image-db";
 import {
   JPEG_IMAGE,
   PNG_IMAGE,
+  ageImages,
   failImageDbOpens,
   resetConversationDatabases,
+  storedImageCount,
 } from "#webui/test-utils/conversation-image-test-helpers";
 import { createTestRecord } from "#webui/test-utils/conversation-test-helpers";
 
@@ -113,25 +110,6 @@ async function refOf(image: ChatImage): Promise<{
   await deleteConversation("seed");
 
   return ref!;
-}
-
-/**
- * Make every stored image look old, so a sweep may take it.
- */
-async function ageImages(): Promise<void> {
-  const db = await getImageDb();
-
-  await db.clear("touched");
-}
-
-/**
- * How many images the image database holds.
- * @returns The count
- */
-async function storedImageCount(): Promise<number> {
-  const db = await getImageDb();
-
-  return await db.count("images");
 }
 
 describe("image refs in stored messages", () => {

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Turning a `path` param into the ids it names, for every type a path can
@@ -10,6 +8,10 @@
 // `duplicate` refuses the whole call before it makes anything.
 
 import { clipIdAtPath } from "#src/tools/clip/helpers/clip-path-lookup.ts";
+import {
+  endsOnPad,
+  resolveNestedPadGroup,
+} from "#src/tools/shared/device/helpers/pads/nested-pad.ts";
 import { nestedDrumRackHint } from "#src/tools/shared/device/helpers/path/device-drumpad-navigation.ts";
 import {
   findDrumPad,
@@ -197,8 +199,9 @@ function resolveChainPathToId(
 }
 
 /**
- * Resolves a drum pad path to one of the pad's chains. A bare pad path names
- * the whole pad, so it takes the drum-pad type rather than this one.
+ * Resolves a drum pad path to one of the pad's chains. A path ending on a pad
+ * names its only layer; on a stacked pad that leaves a choice open, so it is
+ * refused with the layers to choose from.
  * @param resolved - Result from resolvePathToLiveApi
  * @param targetPath - Original path, for the reason
  * @param label - Param name the path came from, for the reason
@@ -209,26 +212,34 @@ function resolveDrumChainPathToId(
   targetPath: string,
   label: string,
 ): IdLookup {
-  if (resolved.remainingSegments.length === 0) {
-    throw new Error(
-      `${label} "${targetPath}" names a whole drum pad; use ` +
-        `type="drum-pad", or name one layer like "${targetPath}/c0"`,
-    );
-  }
-
-  const result = resolveDrumPadFromPath(
-    resolved.liveApiPath,
-    resolved.drumPadNote as string,
-    resolved.remainingSegments,
-  );
-
-  if (!result.target || result.targetType !== "chain") {
-    return nothingThere(
+  const note = resolved.drumPadNote as string;
+  const segments = resolved.remainingSegments;
+  const missing = (): IdLookup =>
+    nothingThere(
       `chain at ${label} "${targetPath}" does not exist${padMissHint(resolved)}`,
     );
+
+  if (endsOnPad(segments)) {
+    const chains =
+      resolveNestedPadGroup(resolved.liveApiPath, note, segments)?.chains ?? [];
+
+    if (chains.length > 1) {
+      const layers = chains.map((_, index) => `"${targetPath}/c${index}"`);
+
+      throw new Error(
+        `${label} "${targetPath}" names a drum pad holding ${chains.length} ` +
+          `layers; name one: ${layers.join(", ")}`,
+      );
+    }
+
+    return chains[0] == null ? missing() : { id: chains[0].id };
   }
 
-  return { id: result.target.id };
+  const result = resolveDrumPadFromPath(resolved.liveApiPath, note, segments);
+
+  return !result.target || result.targetType !== "chain"
+    ? missing()
+    : { id: result.target.id };
 }
 
 /**

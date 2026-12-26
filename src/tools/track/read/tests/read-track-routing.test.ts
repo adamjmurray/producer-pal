@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -177,6 +175,26 @@ describe("readOneTrack", () => {
 
       // Other routing properties should still work
       expectNoAvailableRoutings(result);
+    });
+
+    it.each([
+      ["shows it on a frozen track, which can't be armed", 0, "off"],
+      ["omits it on a frozen group track", 1, undefined],
+    ])("monitoring state: %s", (_case, isFoldable, expected) => {
+      setupTrackMock({
+        trackId: "track1",
+        properties: {
+          can_be_armed: 0,
+          is_frozen: 1,
+          is_foldable: isFoldable,
+          current_monitoring_state: [2],
+        },
+      });
+
+      const result = readOneTrack({ trackIndex: 0, include: ["routings"] });
+
+      expect(result.isFrozen).toBe(true);
+      expect(result.monitoringState).toBe(expected);
     });
 
     it("omits monitoring state for tracks that cannot be armed", () => {

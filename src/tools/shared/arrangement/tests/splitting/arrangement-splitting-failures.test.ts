@@ -1,14 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { livePath } from "#src/shared/live-api-path-builders.ts";
-import {
-  registerMockObject,
-  type RegisteredMockObject,
-} from "#src/test/mocks/mock-registry.ts";
+import { type RegisteredMockObject } from "#src/test/mocks/mock-registry.ts";
 import {
   ARRANGEMENT_SPLIT_MODE,
   performSplitting,
@@ -16,8 +10,8 @@ import {
 import {
   addArrangementClip,
   overrideWithDuplicateCounter,
+  registerSecondArrangementClip,
   setupClipSplittingMocks,
-  setupSplittingClipGetMock,
   throwOnNthDuplicate,
   type SplittingClipProps,
 } from "../helpers/arrangement-splitting-test-helpers.ts";
@@ -64,14 +58,7 @@ function registerSecondClip(
   clipId: string,
   props: SplittingClipProps = EIGHT_BEAT_AT_100,
 ): LiveAPI {
-  registerMockObject(clipId, {
-    path: livePath.track(0).arrangementClip(1),
-    type: "Clip",
-    properties: { track_index: 0 },
-  });
-  setupSplittingClipGetMock(clipId, props);
-
-  return LiveAPI.from(`id ${clipId}`);
+  return registerSecondArrangementClip(clipId, props);
 }
 
 /**

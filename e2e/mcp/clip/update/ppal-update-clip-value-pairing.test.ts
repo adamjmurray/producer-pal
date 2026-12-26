@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -86,7 +84,7 @@ describe("ppal-update-clip per-clip values", () => {
     ]);
   });
 
-  // 1|5-2|1 is a bar's span in 4/4, but runs backwards in 3/4. The clip that
+  // 1|4.5-2|1 is a half beat in 4/4, but runs backwards in 3/4. The clip that
   // can't read it in its new meter is skipped untouched; the other goes on.
   it("skips a clip whose new meter can't read the transform, writing nothing to it", async () => {
     const ids = [
@@ -105,7 +103,7 @@ describe("ppal-update-clip per-clip values", () => {
           id: ids.join(","),
           name: "Skipped,Updated",
           timeSignature: "3/4,4/4",
-          transforms: "1|5-2|1: velocity = 1",
+          transforms: "1|4.5-2|1: velocity = 1",
         },
       }),
     );

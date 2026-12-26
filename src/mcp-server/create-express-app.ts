@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import express, { type Request, type Response, type Express } from "express";
@@ -14,12 +12,16 @@ import {
   isNotation,
   type Notation,
 } from "#src/shared/notation.ts";
-import { type ProducerPalConfig } from "#src/shared/config.ts";
-import { manageToolOffered, withLiveApiTool } from "#src/shared/tool-groups.ts";
+import { type ProducerPalConfig, VERSION } from "#src/shared/config.ts";
+import { withLiveApiTool } from "#src/shared/tool-groups.ts";
 import { toolDefLiveApi } from "#src/tools/advanced/live-api.def.ts";
 import { TOOL_NAMES, createMcpServer } from "./create-mcp-server.ts";
+import {
+  readSampleAudioEnabled,
+  writeSampleAudioEnabled,
+} from "./helpers/config-store/global-settings-store.ts";
+import { buildEnrichedCall } from "./helpers/request-overrides/build-enriched-call.ts";
 import { type WrappedCallLiveApi } from "./helpers/connect/connect-append.ts";
-import { enrichConnect } from "./helpers/connect/enrich-connect.ts";
 import {
   internalError,
   rejectStatelessMcpMethods,
@@ -27,7 +29,6 @@ import {
 } from "./helpers/http/stateless-mcp.ts";
 import { startLiveWatcher } from "./rpc/gen-ui/live-watcher.ts";
 import { connectWidgetsToSet } from "./rpc/gen-ui/set-storage.ts";
-import { withGenUi } from "./rpc/gen-ui/with-gen-ui.ts";
 import { corsMiddleware } from "./helpers/http/browser/cors-middleware.ts";
 import { errorHandlerMiddleware } from "./helpers/http/error-handler-middleware.ts";
 import {
@@ -45,25 +46,25 @@ import {
   resolveRequestProfile,
   type RequestProfile,
 } from "./helpers/http/request-profile.ts";
+import { applyConfigTestSwitches } from "./helpers/http/config/config-test-switches.ts";
 import { rejectNonLocalTestSwitches } from "./helpers/http/test-switch-guard.ts";
 import { getUpdate } from "./helpers/http/update-check.ts";
 import { dismissUpdate } from "./helpers/http/update-dismissal.ts";
 import { registerProjectContextBackupNodeRoutes } from "./helpers/project-context-backup/project-context-backup-node-routes.ts";
-import { type RequestOverrides } from "./helpers/request-overrides/request-overrides.ts";
-import { withDefaultOverrides } from "./helpers/request-overrides/default-overrides.ts";
 import { callLiveApi } from "./max-api-adapter.ts";
 import { nodeError, nodeInfo } from "./node-for-max-logger.ts";
 import { registerCustomSkillsCollectionRoutes } from "./routes/custom-skills-collection-route.ts";
 import { registerGlobalContextRoutes } from "./routes/config/global-context-route.ts";
 import { registerGlobalSettingsRoutes } from "./routes/config/global-settings-route.ts";
 import { registerNetworkAccessRoutes } from "./routes/config/network-access-route.ts";
+import { registerLocalAiRelayRoute } from "./helpers/http/browser/local-ai-relay-route.ts";
 import { registerLocalModelProxyRoute } from "./helpers/http/browser/local-model-proxy-route.ts";
 import { registerMemoryCollectionRoutes } from "./routes/memory-collection-route.ts";
-import { setRemoteScriptEnabled } from "./rpc/remote-script/remote-script-client.ts";
-import { setRemoteScriptMinVersion } from "./rpc/remote-script/port/remote-script-version.ts";
-import { withUndoStepEnd } from "./rpc/remote-script/forwarded/with-undo-step-end.ts";
 import { registerDeviceInstallRoutes } from "./routes/device-install-route.ts";
 import { registerGenUiRoutes } from "./rpc/gen-ui/gen-ui-routes.ts";
+import { deviceSourcePath } from "./rpc/device-install/device-source.ts";
+import { askHostDevice } from "./rpc/device-install/host-device.ts";
+import { linkCheck } from "./rpc/link-check/link-check.ts";
 import { registerRemoteScriptSetupRoutes } from "./routes/remote-script-setup-route.ts";
 import { registerRestApiRoutes } from "./routes/rest-api-routes.ts";
 import { registerSkillOverridesRoutes } from "./routes/skill-overrides-route.ts";
@@ -71,6 +72,10 @@ import { registerSkillsPreviewRoute } from "./routes/skills-preview-route.ts";
 import { registerSubagentBriefingRoute } from "./routes/subagent-briefing-route.ts";
 import { registerSystemPromptRoutes } from "./routes/config/system-prompt-route.ts";
 import { registerGeminiVoiceTokenRoute } from "./routes/voice/gemini-voice-token-route.ts";
+import {
+  registerSampleAudioToggle,
+  showSampleAudioEnabled,
+} from "./helpers/config-store/sample-audio-toggle.ts";
 import { registerVoiceTokenRoute } from "./routes/voice/voice-token-route.ts";
 
 // ENABLE_LIVE_API=true forces the Live API tool on for dev builds
@@ -91,6 +96,7 @@ const config: ProducerPalConfig & { notation: Notation } = {
   jsonOutput: false,
   liveApiEnabled: liveApiForcedOn,
   liveApiForcedOn,
+  sampleAudioEnabled: readSampleAudioEnabled(),
   ...(liveApiForcedOn && { remoteScriptEnabled: true }),
   tools: [
     ...TOOL_NAMES,
@@ -99,6 +105,8 @@ const config: ProducerPalConfig & { notation: Notation } = {
     ...(isGenUiEnabled() ? [GEN_UI_TOOL_ID] : []),
   ],
 };
+
+registerSampleAudioToggle(config);
 
 Max.addHandler("smallModelMode", (enabled: unknown) => {
   config.smallModelMode = Boolean(enabled);
@@ -167,80 +175,26 @@ function applyLiveApiEnabled(next: boolean): void {
 }
 
 /**
- * Enrich ppal-connect Node-side with the skills, context, memory, and next-step
- * blocks (see enrich-connect.ts for the block order and why it matters).
- * config.projectContext is the per-Live Set context blob. smallModelMode, the
- * toolset, and notation arrive through getters (not config directly) so a
- * request can supply its own per-request values — the same values that shrink
- * its tool schemas and its registered tools. POST /mcp and the REST tool
- * endpoints both override them, off the same headers.
- *
- * Notation is also pushed down as a request override (withDefaultOverrides), so
- * the notation the skills teach is the one V8 actually parses and formats notes
- * in. It wraps the inner call, inside the connect-enrichment chain. Write calls
- * also end Live's pending undo step (withUndoStepEnd), so each is one undo.
- *
- * @param getSmallModelMode - Reads the small-model mode for this wrapper's calls
- * @param getTools - Reads the toolset skills fragments are gated on
- * @param getNotation - Reads the notation for this wrapper's calls
- * @param getCompactOutput - Reads the output format, or undefined to leave the
- *   device's own setting alone
- * @param getPortalVersion - Reads the portal's version when the request came
- *   through one, so ppal-connect can flag a version mismatch
- * @returns A callLiveApi whose ppal-connect results carry every block
- */
-function buildEnrichedCall(
-  getSmallModelMode: () => boolean,
-  getTools: () => readonly string[],
-  getNotation: () => Notation,
-  getCompactOutput: () => boolean | undefined = () => undefined,
-  getPortalVersion: () => string | undefined = () => undefined,
-): WrappedCallLiveApi {
-  const enriched = enrichConnect(
-    withDefaultOverrides(withUndoStepEnd(callLiveApi), () => {
-      const overrides: RequestOverrides = {
-        notation: getNotation(),
-        manageAvailable: manageToolOffered(getSmallModelMode(), getTools()),
-      };
-      const compactOutput = getCompactOutput();
-
-      // Only when a header asked: an absent one must leave V8 on its own
-      // global rather than pin it to Node's mirror of the device setting.
-      if (compactOutput !== undefined) {
-        overrides.compactOutput = compactOutput;
-      }
-
-      return overrides;
-    }),
-    () => ({
-      notation: getNotation(),
-      smallModelMode: getSmallModelMode(),
-      projectContext: config.projectContext,
-      tools: getTools(),
-      portalVersion: getPortalVersion(),
-    }),
-  );
-
-  // Outermost: serves ppal-ui itself and announces finished writes to the UI.
-  return isGenUiEnabled() ? withGenUi(enriched) : enriched;
-}
-
-/**
  * Build the enriched call for one REST request from that request's profile —
  * the same per-request values POST /mcp resolves, off the same headers. The
- * output format is left out: REST already has `?format=`, which the route
- * passes as an explicit override on each call.
+ * output format and timeout are left out: the route passes them as explicit
+ * overrides on each call, from `?format=` and `?timeoutMs=`. So is sample audio,
+ * which REST never offers.
  *
  * @param profile - The resolved settings for this request
  * @returns A callLiveApi for this one request
  */
 function buildRestCall(profile: RequestProfile): WrappedCallLiveApi {
+  const { smallModelMode, tools, notation } = profile;
+
   return buildEnrichedCall(
-    () => profile.smallModelMode,
-    () => profile.tools,
-    () => profile.notation,
+    { smallModelMode, tools, notation },
+    () => config.projectContext,
   );
 }
+
+// Short: a person is waiting on the request.
+const STATUS_LINK_CHECK_MS = 3000;
 
 /**
  * Mark a response as never-cache. Used for the UI bundle and config so the
@@ -267,9 +221,10 @@ export function createExpressApp(): Express {
   // middleware for the reasoning).
   app.use(corsMiddleware);
 
-  // Before the JSON parser below: it streams the request body through itself,
-  // and a long chat history can pass the parser's 2 MB limit.
+  // Before the JSON parser below: they stream the request body through
+  // themselves, and a long chat history can pass the parser's 2 MB limit.
   registerLocalModelProxyRoute(app);
+  registerLocalAiRelayRoute(app);
 
   // Tool arguments with large MIDI note arrays or bar|beat transforms can
   // exceed Express's 100 KB default.
@@ -295,23 +250,18 @@ export function createExpressApp(): Express {
       // unaffected. See resolveRequestProfile for what each one drives.
       //
       // The output format arrives as a header rather than the REST endpoints'
-      // ?format= — query params on /mcp are not something MCP clients do. Still
-      // no per-request timeout: that exists for slow machines, which is a
-      // device-wide fact, not a per-call one.
+      // ?format= — query params on /mcp are not something MCP clients do. A
+      // caller can't pick its timeout here, only say it is one of our own
+      // clients, which wait longer than most MCP clients do.
       const profile = resolveRequestProfile(req, config);
 
       const server = createMcpServer(
-        buildEnrichedCall(
-          () => profile.smallModelMode,
-          () => profile.tools,
-          () => profile.notation,
-          () => profile.compactOutput,
-          () => profile.portalVersion,
-        ),
+        buildEnrichedCall(profile, () => config.projectContext),
         {
           smallModelMode: profile.smallModelMode,
           notation: profile.notation,
           liveApiEnabled: profile.liveApiEnabled,
+          sampleAudioEnabled: profile.sampleAudioEnabled,
           tools: profile.tools,
         },
       );
@@ -379,6 +329,26 @@ export function createExpressApp(): Express {
     void getUpdate().then((update) => res.json(update));
   });
 
+  // For support: one request that says whether this server can reach the
+  // device, and which process it is. The portal's update reads `device` to
+  // swap this device by its path.
+  app.get("/status", (_req: Request, res: Response): void => {
+    setNoStore(res);
+    void Promise.all([
+      linkCheck(STATUS_LINK_CHECK_MS),
+      askHostDevice(STATUS_LINK_CHECK_MS),
+    ]).then(([deviceAnswered, device]) =>
+      res.json({
+        version: VERSION,
+        pid: process.pid,
+        startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+        deviceAnswered,
+        deviceFile: deviceSourcePath(),
+        device,
+      }),
+    );
+  });
+
   registerRestApiRoutes(app, () => config, buildRestCall);
 
   if (isGenUiEnabled()) {
@@ -394,7 +364,11 @@ export function createExpressApp(): Express {
   registerCustomSkillsCollectionRoutes(app);
   registerSystemPromptRoutes(app);
   registerSkillOverridesRoutes(app);
-  registerSkillsPreviewRoute(app, () => config.tools);
+  registerSkillsPreviewRoute(
+    app,
+    () => config.tools,
+    () => config.sampleAudioEnabled,
+  );
   registerRemoteScriptSetupRoutes(app);
   registerDeviceInstallRoutes(app);
   // Raw callLiveApi, not the enriched one: the briefing composes its own blocks
@@ -442,6 +416,10 @@ async function handleConfigUpdate(req: Request, res: Response): Promise<void> {
   // The remote script test switches are loopback-only (the Origin check above
   // lets Origin-less LAN and tunnel clients through). Refused before anything
   // is applied.
+  // Every other field is open to those clients on purpose, liveApiEnabled and
+  // sampleAudioEnabled included, as are their headers: getting here takes Remote
+  // Control or a tunnel, which already lets a client do what our tools can.
+  // (ADR-0064)
   if (rejectNonLocalTestSwitches(req, res, body)) {
     return;
   }
@@ -559,20 +537,27 @@ function applyConfigUpdate(
     );
   }
 
-  if (incoming.remoteScriptEnabled !== undefined) {
-    config.remoteScriptEnabled = incoming.remoteScriptEnabled;
-    setRemoteScriptEnabled(incoming.remoteScriptEnabled);
+  if (incoming.sampleAudioEnabled !== undefined) {
+    config.sampleAudioEnabled = incoming.sampleAudioEnabled;
+    // The first goes to settings.json instead of the device, but a failed save
+    // is rolled back and reported like a failed send.
+    outlets.push(
+      {
+        field: "sampleAudioEnabled",
+        configKey: "sampleAudioEnabled",
+        deviceKey: "saved sampleAudioEnabled",
+        send: async () => writeSampleAudioEnabled(config.sampleAudioEnabled),
+      },
+      {
+        field: "sampleAudioEnabled",
+        configKey: "sampleAudioEnabled",
+        deviceKey: "sampleAudioEnabled",
+        send: () => showSampleAudioEnabled(config.sampleAudioEnabled),
+      },
+    );
   }
 
-  if (incoming.remoteScriptMinVersion !== undefined) {
-    if (incoming.remoteScriptMinVersion == null) {
-      delete config.remoteScriptMinVersion;
-    } else {
-      config.remoteScriptMinVersion = incoming.remoteScriptMinVersion;
-    }
-
-    setRemoteScriptMinVersion(incoming.remoteScriptMinVersion);
-  }
+  applyConfigTestSwitches(incoming, config);
 
   if (incoming.tools !== undefined) {
     config.tools = incoming.tools;

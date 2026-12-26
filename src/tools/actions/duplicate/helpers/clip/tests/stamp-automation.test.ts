@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A session clip copied at another length than its own writes its automation
@@ -18,6 +16,7 @@ import {
   copyAtLength,
   shownByStamps,
 } from "./stamp-automation-test-helpers.ts";
+import { copySourceRange } from "../source-range/copy-source-range.ts";
 import { registerStampWorld } from "./stamp-world-test-helpers.ts";
 
 describe("a session clip with automation, copied at another length", () => {
@@ -185,5 +184,27 @@ describe("a session clip with automation, copied at another length", () => {
     expect(world.stamps().map((stamp) => stamp.trackIndex)).toStrictEqual([
       0, 0,
     ]);
+  });
+
+  it("stamps only the range of a copy that starts partway in", async () => {
+    const world = registerStampWorld();
+
+    await copySourceRange({
+      source: LiveAPI.from(world.source.path),
+      track: LiveAPI.from(livePath.track(0)),
+      startBeats: 16,
+      offsetBeats: 1,
+      lengthBeats: 2,
+      meter: { numerator: 4, denominator: 4 },
+      context: { silenceWavPath: "/silence.wav" },
+    });
+
+    expect(shownByStamps(world.stamps())).toStrictEqual([[1, 3, 0]]);
+
+    // The range is cut from the envelope-free scratch, not the source.
+    const [held] = createShortenedClipInHoldingMock.mock
+      .calls[0] as unknown as [{ id: string }];
+
+    expect(lookupMockObject(held.id)?.properties.has_envelopes).toBe(0);
   });
 });

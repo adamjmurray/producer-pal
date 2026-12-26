@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -12,7 +10,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CODEX_CLI_TRANSPORT } from "../../codex/codex-cli-protocol.ts";
+import { CODEX_CLI_TRANSPORT } from "../transports/codex/codex-cli-protocol.ts";
 import { spawnAgentCli } from "../agent-cli-spawn.ts";
 import { StepBudgetError } from "../agent-cli-step-budget.ts";
 import {
@@ -64,6 +62,25 @@ describe("spawnAgentCli", () => {
           cwd: dir,
         },
       ]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("writes the prompt the way the transport encodes it", async () => {
+    const { dir, recordFile, cleanup } = await makeFixtureDir();
+
+    useFixture({ PPAL_FIXTURE_STDOUT: "", PPAL_FIXTURE_RECORD: recordFile });
+
+    try {
+      await spawnAgentCli(
+        { ...CODEX_CLI_TRANSPORT, encodePrompt: (prompt) => `<${prompt}>` },
+        [],
+        "hello",
+        { cwd: dir },
+      );
+
+      expect(readInvocations(recordFile)[0]?.stdin).toBe("<hello>");
     } finally {
       await cleanup();
     }

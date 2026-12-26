@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Build budget for select.
@@ -85,23 +83,22 @@ describe("select build budget", () => {
 
     expect(resolves(DEVICE)).toBe(1);
 
-    // A device path resolves by string building, so nothing above the target
-    // is built. Selecting the same device by id does build its track — see the
-    // id budget below.
-    expect(resolves(TRACK)).toBe(0);
+    // The track is built once, to select it.
+    expect(resolves(TRACK)).toBe(1);
 
-    // The two views and the one device build, and nothing else.
-    expect(liveApiBuildStats().resolved).toBe(VIEWS + 1);
+    // The two views, the device and its track, and nothing else.
+    expect(liveApiBuildStats().resolved).toBe(VIEWS + 2);
   });
 
   // Two: an id is type-detected first, then re-resolved to select it. The
   // response reuses the object the selection step returned. With a single id
-  // there is nothing to compare it against, so no track gets built.
-  it("resolves a device id twice, and builds no track to compare with nothing", () => {
+  // there is nothing to compare it against, so the track is built only to
+  // select it.
+  it("resolves a device id twice, and its track once", () => {
     select({ deviceId: "device_1" });
 
     expect(resolves("device_*")).toBe(2);
-    expect(resolves(TRACK)).toBe(0);
+    expect(resolves(TRACK)).toBe(1);
   });
 
   // The slot is resolved to check it exists, to write highlighted_clip_slot,
@@ -136,13 +133,13 @@ describe("select build budget", () => {
 
   // Related ids are the exception: a track id and a device id have to name the
   // same track, and checking that re-resolves the device and builds its track
-  // once more. Apart the two calls cost VIEWS + 3 and VIEWS + 2; together they
+  // once more. Apart the two calls cost VIEWS + 3 and VIEWS + 3; together they
   // cost one more of each than the flat sum, and that gap is the check.
   it("adds a cross-check when a track id and a device id have to agree", () => {
     select({ trackId: "track_0", deviceId: "device_1" });
 
     expect(resolves("device_*")).toBe(3);
-    expect(resolves(TRACK)).toBe(1);
-    expect(liveApiBuildStats().resolved).toBe(VIEWS + 3 + 3 + 1);
+    expect(resolves(TRACK)).toBe(2);
+    expect(liveApiBuildStats().resolved).toBe(VIEWS + 3 + 3 + 2);
   });
 });

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -139,7 +137,7 @@ export async function runMessageTurns(
  * @param turnStart - When the turn started (ms since epoch)
  * @returns The turn as the runner stores it
  */
-function toEvalTurn(
+export function toEvalTurn(
   turnIndex: number,
   userMessage: string,
   turnResult: TurnResult,

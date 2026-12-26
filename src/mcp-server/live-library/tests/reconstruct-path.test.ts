@@ -1,14 +1,13 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { type DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveAbsolutePaths } from "../reconstruct-path.ts";
+import { openFixtureDb } from "./fixtures/open-fixture-db.ts";
 
 let scratchDir: string;
 let db: DatabaseSync;
@@ -21,7 +20,7 @@ let db: DatabaseSync;
  */
 function openScratchDb(): DatabaseSync {
   const dbPath = join(scratchDir, "db.sqlite");
-  const writable = new DatabaseSync(dbPath);
+  const writable = openFixtureDb(dbPath);
 
   writable.exec(`
     CREATE TABLE files (

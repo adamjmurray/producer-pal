@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { LIVE_FLOAT_EPSILON } from "#src/shared/config.ts";
@@ -20,6 +18,8 @@ import {
   songPositionToBeats,
 } from "#src/tools/shared/locator/song-position.ts";
 import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
+import { pathField } from "#src/tools/shared/validation/object-path-for-api.ts";
+import { canBeArmed } from "#src/tools/track/update/helpers/track-switch-updates.ts";
 import { type PlaybackState } from "./scene-playback.ts";
 
 /** What a timeline write actually landed. */
@@ -324,6 +324,70 @@ export function handlePlayArrangement(
   liveSet.set("back_to_arranger", 0);
   liveSet.call("start_playing");
   landed("transport started");
+
+  return { isPlaying: true };
+}
+
+/** A track a recording takes in, as the result names it. */
+export interface ArmedTrack {
+  id: string;
+  path?: string;
+}
+
+/**
+ * The tracks a recording takes in: every regular and return track that can be
+ * armed and is.
+ * @param liveSet - LiveAPI instance for live_set
+ * @returns The armed tracks, in Set order
+ */
+export function armedTracks(liveSet: LiveAPI): ArmedTrack[] {
+  return [
+    ...liveSet.getChildren("tracks"),
+    ...liveSet.getChildren("return_tracks"),
+  ]
+    .filter(
+      // Reading arm on a track that can't be armed warns.
+      (track) => canBeArmed(track) && (track.getProperty("arm") as number) > 0,
+    )
+    .map((track) => ({ id: track.id, ...pathField(track) }));
+}
+
+/**
+ * Refuses record while Live's count-in is on: the transport counts in with
+ * is_playing 0 and the playhead still, so an endTime stop gives up and the
+ * recording runs on. The API can't turn count-in off.
+ * @param liveSet - LiveAPI instance for live_set
+ * @throws Error when count-in is on
+ */
+export function refuseRecordWithCountIn(liveSet: LiveAPI): void {
+  if ((liveSet.getProperty("count_in_duration") as number) > 0) {
+    throw new Error(
+      "record can't start with Count-In on in Live: the transport counts in without playing. Ask the user to set Count-In to None (Settings > Record, Warp & Launch), or drop record",
+    );
+  }
+}
+
+/**
+ * Record into the arrangement from the start position, which the timeline
+ * write has already set. Live clears record_mode itself when the transport
+ * stops.
+ * @param liveSet - LiveAPI instance for live_set
+ * @param landed - Records what has changed Live, for an error later in the call
+ * @returns Updated playback state
+ */
+export function startArrangementRecording(
+  liveSet: LiveAPI,
+  landed: (phrase: string) => void,
+): PlaybackState {
+  liveSet.set("back_to_arranger", 0);
+  liveSet.set("record_mode", 1);
+  landed("arrangement record on");
+  // Always start_playing, in this same request: record_mode alone starts
+  // nothing when Live's "Start Transport with Record" is off, and punches in at
+  // the playhead when playing. A start in a later request leaves a stray take,
+  // and stopping first leaves record_mode stuck on with nothing recorded.
+  liveSet.call("start_playing");
+  landed("recording started");
 
   return { isPlaying: true };
 }

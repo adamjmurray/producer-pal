@@ -23,6 +23,9 @@ Producer Pal has no password, so only turn it on for a network you trust, and
 turn it off when you're done. Changing the port (default: 3350) makes accidental
 discovery less likely, but it is not real access control.
 
+A connected client can also turn on [sample audio](/features/tools#sample-audio)
+and receive the audio files used in your Live Set.
+
 :::
 
 **Upgrading to 2.6:** other phones and computers could connect without this
@@ -44,9 +47,19 @@ Producer Pal Max for Live device.
 5. Set up the AI in the chat's settings. Each browser keeps its own settings, so
    paste your API key again.
 
-Some things only work on Live's computer: voice mode, and device settings like
-small model mode. From a phone, use an [AI router](./ai-routers) or an
-[API key](./api-keys). Local AI isn't set up for this.
+Some things only work on Live's computer: voice mode, and changing the device's
+own settings. In the chat UI's settings on another device, **small model mode**
+and **notation** apply to that browser only, and **Live API** and **Send sample
+audio to MCP clients** show their settings but can only be changed on Live's
+computer.
+
+[Local AI](./local-ai) running on Live's computer works from a phone too: leave
+the Unsloth, Ollama or Bionic URL at its default (`http://localhost:8888`,
+`http://localhost:11434` or `http://localhost:1234`), and Producer Pal passes
+the chat through to Live's computer. A custom URL is called straight from the
+phone. While Remote Control or a web tunnel is on, anyone who can reach Producer
+Pal can also use your local AI this way, and load and unload Bionic / LM Studio
+models (never download or delete).
 
 ### API Keys Over Plain HTTP
 
@@ -99,6 +112,9 @@ Mistral Vibe works, but the chat UI and REST API don't yet.
 Producer Pal has no authentication. Anyone with your tunnel URL can control
 Ableton Live. Keep the URL secret and only share with trusted collaborators. If
 someone discovers it, restart your tunnel to get a new URL.
+
+A connected client can also turn on [sample audio](/features/tools#sample-audio)
+and receive the audio files used in your Live Set.
 
 :::
 

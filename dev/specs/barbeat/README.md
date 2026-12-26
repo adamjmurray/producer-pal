@@ -298,6 +298,9 @@ The interpreter also warns (without throwing) on out-of-range values:
   **clamped + warned** (velocity to 0–127, probability to 0.0–1.0)
 - An out-of-range pitch is **skipped + warned** (the note is dropped, not
   clamped), as in MIDI JSON and Stark
+- A written beat past the bar's last (`1|5` in 4/4, `1|4` in 3/4) is **kept +
+  warned**, once per call: the note lands in the next bar. Only a repeat's start
+  is checked, since repeats run over the bar line by design
 
 These are console warnings, not errors - parsing completes successfully.
 

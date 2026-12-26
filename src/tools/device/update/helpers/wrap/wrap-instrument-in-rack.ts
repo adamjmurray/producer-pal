@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { assertDefined, errorMessage } from "#src/shared/error-message.ts";
@@ -121,7 +119,12 @@ export function wrapInstrumentInRack(
         ? position - 1
         : position;
 
-    rack = insertRack(container, slot, RACK_TYPE_INSTRUMENT);
+    rack = insertRack(
+      container,
+      slot,
+      RACK_TYPE_INSTRUMENT,
+      devices.map((wrapped) => wrapped.device),
+    );
     nameRack(rack, name);
     const chain = firstChain(rack);
 

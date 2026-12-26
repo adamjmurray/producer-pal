@@ -13,8 +13,13 @@ Part of [Skip entries, tool by tool](README.md).
   earlier write of the call already cleared hold their slot as a skip. A split
   that misses a clip is not a skip: one list cutting many clips is expected to
   miss some, so those clips keep plain entries, and a call or position that cut
-  nothing anywhere gets one WARNING for the call. A MIDI note that crosses a cut
-  stays in the earlier piece and ends at the cut, so that clip's entry says
+  nothing anywhere gets one WARNING for the call. A position inside a clip whose
+  split was refused (a clip on a frozen track or a take lane) gets none: that
+  clip's entry says why, and it is listed with the others when the WARNING names
+  the clips' spans. A session clip spans no position. A clip on a frozen track
+  can't be cut, so its split is refused whether or not a position is in it, like
+  a take-lane clip's. A MIDI note that crosses a cut stays in the earlier piece
+  and ends at the cut, so that clip's entry says
   `N notes crossed a cut and now end at it`. Each note counts once, however many
   cuts it crosses, and only cuts that landed count; a note that ends at a cut or
   loop end, or is muted, does not. If the notes can't be read, the cut goes
@@ -55,6 +60,22 @@ Part of [Skip entries, tool by tool](README.md).
   the clip it would land on named. Known gap: when a target throws partway,
   notes gathered for that clip before the throw are not carried onto its failure
   entry.
+- **update-clip: a resized clip is read back.** A clip an `arrangementLength`
+  shortens or lengthens that doesn't land at the length asked for, in either
+  direction, says
+  `arrangementLength landed at 3bar: Live stopped the clip there` (or
+  `the audio file has no more content to show` when the file ran out). A shorten
+  Live left as it was isn't a cut: it says
+  `arrangementLength unchanged: Live stopped the clip there`, as a lengthen
+  does. An unwarped audio clip made before another clip spans less than its
+  sample (its markers still cover all of it), so it is resized in seconds at the
+  Set's tempo, not at its span over its markers; asked for 2 bars it lands at 2
+  bars. A lengthen moves `end_marker` to where the clip lands, so read-clip's
+  `end` agrees with its span. A throw after the span moved still says
+  `lengthened`. create-clip's `length` for an audio clip is the region its
+  sample covers, not how long the clip is on the timeline: a clip that spans
+  less (see above) also gets `arrangementLength`, the span, in its create entry
+  and in read-clip.
 - **update-clip: a step sequencer clip takes no note work.** A Live 13 step
   sequencer clip is a MIDI clip whose steps the API can't read or write (as of
   13.0b28 its notes calls answer no notes from Max and throw in Python; before
@@ -108,9 +129,13 @@ Part of [Skip entries, tool by tool](README.md).
   scenes made to reach the slot are named in its `detail`. A scratch clip or
   scene Live won't clear after the replacement landed is a `detail` on the new
   clip's entry, not a failure. `auto` that launched nothing (no clip slot got a
-  clip) is a whole-call warning, `auto ignored: …`. A clip meter Live changed (a
-  numerator it clamps) is reported as read back, but the clip's region is still
-  laid out in the meter asked for.
+  clip) is a whole-call warning, `auto ignored: …`. So is a `play-clip-synced`
+  that is refused (loops out of step, loop start too far off) or whose fire
+  threw; one with a loop start on no usable launch grid fires plainly and warns
+  `auto: … fired without sync`, and so does one whose loop start was missed
+  (`auto: the loop start was missed; fired without sync`). A clip meter Live
+  changed (a numerator it clamps) is reported as read back, but the clip's
+  region is still laid out in the meter asked for.
 - **Live 12.3: a clip placed inside another.** Live 12.3 crashes when it creates
   an arrangement clip with both edges strictly inside an existing clip (12.4
   doesn't). create-clip, and a move or duplicate that re-creates a clip (to or

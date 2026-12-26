@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -72,6 +70,13 @@ describe("readLiveSet - track types", () => {
       include: ["tracks"],
     });
 
+    // Neither holds arrangement clips, so neither reports a count of them.
+    expect(resultAll.mainTrack).not.toHaveProperty("arrangementClipCount");
+    expect(resultAll.returnTracks).toStrictEqual([
+      expect.not.objectContaining({ arrangementClipCount: expect.anything() }),
+      expect.not.objectContaining({ arrangementClipCount: expect.anything() }),
+    ]);
+
     expect(resultAll).toStrictEqual(
       expect.objectContaining({
         tracks: [
@@ -134,6 +139,7 @@ describe("readLiveSet - track types", () => {
       objects: {
         LiveSet: {
           name: "Wildcard Test Set",
+          record_mode: 1,
           tracks: children("track1"),
           return_tracks: children("return1"),
           scenes: children("scene1"),
@@ -181,7 +187,15 @@ describe("readLiveSet - track types", () => {
 
     // Test explicit list - should produce identical result
     const resultExplicit = readLiveSet({
-      include: ["scenes", "routings", "tracks", "color", "locators", "mixer"],
+      include: [
+        "scenes",
+        "routings",
+        "tracks",
+        "color",
+        "locators",
+        "mixer",
+        "recording",
+      ],
     });
 
     // Results should be identical

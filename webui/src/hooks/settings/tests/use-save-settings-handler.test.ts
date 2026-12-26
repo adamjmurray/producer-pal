@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -10,6 +8,8 @@ import { renderHook } from "@testing-library/preact";
 import { waitForHookState } from "#webui/test-utils/async-test-helpers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useSaveSettingsHandler } from "#webui/hooks/settings/use-save-settings-handler";
+import { savePreferencesSettings } from "#webui/hooks/use-preferences-settings";
+import { openPageAt } from "#webui/test-utils/page-origin-test-helpers";
 
 vi.mock(import("#webui/hooks/use-preferences-settings"), () => ({
   savePreferencesSettings: vi.fn(),
@@ -26,6 +26,7 @@ vi.mock(import("#webui/hooks/use-preferences-settings"), () => ({
  * @param overrides.savedProvider - Persisted provider (defaults to openai)
  * @param overrides.liveApiEnabled - In-modal Live API toggle value
  * @param overrides.liveApiEnabledDirty - Whether the toggle was changed in-modal
+ * @param overrides.sampleAudioEnabledDirty - Whether sample audio was turned on in-modal
  * @param overrides.notation - In-modal notation value
  * @param overrides.notationDirty - Whether the notation dropdown was changed in-modal
  * @param overrides.viewingMode - Foreign-record view override (defaults to null)
@@ -40,6 +41,7 @@ function makeArgs(
     savedProvider?: string;
     liveApiEnabled?: boolean;
     liveApiEnabledDirty?: boolean;
+    sampleAudioEnabledDirty?: boolean;
     notation?: string;
     notationDirty?: boolean;
     viewingMode?: "chat" | "voice" | null;
@@ -50,6 +52,7 @@ function makeArgs(
   saveSettings: ReturnType<typeof vi.fn>;
   postSmallModelMode: ReturnType<typeof vi.fn>;
   postLiveApiEnabled: ReturnType<typeof vi.fn>;
+  postSampleAudioEnabled: ReturnType<typeof vi.fn>;
   postNotation: ReturnType<typeof vi.fn>;
   checkMcpConnection: ReturnType<typeof vi.fn>;
 } {
@@ -57,6 +60,7 @@ function makeArgs(
     overrides.saveSettings ?? vi.fn().mockResolvedValue(true);
   const postSmallModelMode = vi.fn();
   const postLiveApiEnabled = vi.fn().mockResolvedValue(undefined);
+  const postSampleAudioEnabled = vi.fn().mockResolvedValue(undefined);
   const postNotation = vi.fn();
   const checkMcpConnection = vi.fn().mockResolvedValue(undefined);
   const args = {
@@ -67,6 +71,8 @@ function makeArgs(
       savedModel: overrides.savedModel ?? "gemini-1.5-flash",
       liveApiEnabled: overrides.liveApiEnabled ?? false,
       liveApiEnabledDirty: overrides.liveApiEnabledDirty ?? false,
+      sampleAudioEnabled: overrides.sampleAudioEnabledDirty ?? false,
+      sampleAudioEnabledDirty: overrides.sampleAudioEnabledDirty ?? false,
       notation: overrides.notation ?? "barbeat",
       notationDirty: overrides.notationDirty ?? false,
       smallModelMode: false,
@@ -77,6 +83,7 @@ function makeArgs(
     remoteConfig: {
       postSmallModelMode,
       postLiveApiEnabled,
+      postSampleAudioEnabled,
       postNotation,
     } as unknown as Parameters<
       typeof useSaveSettingsHandler
@@ -93,6 +100,7 @@ function makeArgs(
     saveSettings,
     postSmallModelMode,
     postLiveApiEnabled,
+    postSampleAudioEnabled,
     postNotation,
     checkMcpConnection,
   };
@@ -183,6 +191,17 @@ describe("useSaveSettingsHandler", () => {
     );
   });
 
+  it("posts sampleAudioEnabled then re-lists MCP tools when it changed", async () => {
+    const { postSampleAudioEnabled, checkMcpConnection } = renderSave({
+      sampleAudioEnabledDirty: true,
+    });
+
+    await waitForHookState(() =>
+      expect(checkMcpConnection).toHaveBeenCalledTimes(1),
+    );
+    expect(postSampleAudioEnabled).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it("does not post liveApiEnabled when the toggle was untouched", () => {
     const { postLiveApiEnabled, checkMcpConnection } = renderSave({
       liveApiEnabledDirty: false,
@@ -212,6 +231,26 @@ describe("useSaveSettingsHandler", () => {
 
     await waitForHookState(() => expect(saveSettings).toHaveBeenCalled());
     expect(postNotation).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing to the device from another device", async () => {
+    openPageAt("http://192.168.1.20:3350/chat-ui.html");
+    vi.mocked(savePreferencesSettings).mockClear();
+
+    const bundle = renderSave({
+      liveApiEnabled: true,
+      liveApiEnabledDirty: true,
+      notation: "stark",
+      notationDirty: true,
+    });
+
+    await waitForHookState(() =>
+      expect(savePreferencesSettings).toHaveBeenCalled(),
+    );
+    vi.restoreAllMocks();
+    expect(bundle.postSmallModelMode).not.toHaveBeenCalled();
+    expect(bundle.postLiveApiEnabled).not.toHaveBeenCalled();
+    expect(bundle.postNotation).not.toHaveBeenCalled();
   });
 
   it("awaits saveSettings before firing the post-save RPCs", async () => {

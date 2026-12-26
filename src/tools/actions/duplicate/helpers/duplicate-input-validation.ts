@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { idOrPathRequired } from "#src/tools/shared/validation/id-validation.ts";
@@ -122,6 +120,7 @@ const DUPLICATE_PARAM_HOMES: Record<string, ParamHome> = {
   arrangementStart: ON_THE_TIMELINE,
   locator: ON_THE_TIMELINE,
   arrangementLength: { type: ["clip", "scene"] },
+  sourceStart: CLIPS,
 };
 
 /**

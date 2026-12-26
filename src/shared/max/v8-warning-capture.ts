@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Per-request buffering for emitWarning(), so a warning lands on the response of
@@ -222,6 +220,14 @@ export function recordWriteRun(provenUnchanged: boolean): void {
  */
 export function changedNothing(capture: WarningCapture): boolean {
   return capture.writes === "none";
+}
+
+/**
+ * @param capture - The capture returned by beginWarningCapture
+ * @returns True when a write the request ran may have changed the Set
+ */
+export function mayHaveChanged(capture: WarningCapture): boolean {
+  return capture.writes === "maybe";
 }
 
 /**

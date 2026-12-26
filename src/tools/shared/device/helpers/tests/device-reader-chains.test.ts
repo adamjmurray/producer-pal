@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
@@ -473,6 +471,18 @@ describe("processDeviceChains", () => {
       readDeviceFn: (device) => ({ id: device.id }),
     });
 
+    expect(deviceInfo.chains).toStrictEqual([{ devices: [{ id: "dev-1" }] }]);
+  });
+
+  it("reads a hidden chain's devices with no path when the rack has none", () => {
+    const readDeviceFn = vi.fn((device: { id: string }) => ({ id: device.id }));
+
+    const deviceInfo = readHiddenChain({ devicePath: undefined, readDeviceFn });
+
+    expect(readDeviceFn).toHaveBeenCalledWith(
+      { id: "dev-1" },
+      expect.objectContaining({ parentPath: null }),
+    );
     expect(deviceInfo.chains).toStrictEqual([{ devices: [{ id: "dev-1" }] }]);
   });
 

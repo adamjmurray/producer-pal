@@ -41,11 +41,15 @@ How the tool answers depends on what is wrong:
     spelled in its own coordinate (`toPath: "t0[5|1]"` and `arrangementStart`);
   - `sends` beside the deprecated `sendGainDb` or `sendReturn` (update-track,
     update-device), whatever the values: one list or the other, never both;
+  - update-track's `inputRoutingType`, `inputRoutingChannel`,
+    `outputRoutingType` or `outputRoutingChannel` beside its deprecated `*Id`
+    spelling, whatever the values;
   - `id` beside `ids` or the tool's own id spelling (`clipId`, `trackId`, ...),
     and `path` beside `paths`, whatever the values: a param and its alias are
     never sent together. Same for create-device's `deviceName` and its `device`
-    alias. Not `ppal-select`: its `trackId`, `sceneId`, `clipId` and `deviceId`
-    are each a target of their own, so `id` beside one selects both.
+    alias, and ppal-library's `searches` and its old name `queries`. Not
+    `ppal-select`: its `trackId`, `sceneId`, `clipId` and `deviceId` are each a
+    target of their own, so `id` beside one selects both.
 
   One wording, built by `refuseNamedTwice`:
   `<param> names the <noun> on its own - don't send <params> with it`, listing
@@ -56,14 +60,21 @@ How the tool answers depends on what is wrong:
   `arrangementStart` beside a clip-slot destination of `duplicate`, and
   `routeToSource` with `withoutClips`/`withoutDevices`.
 
+- **An `id` beside a deprecated index or `slot` must name the same object** in
+  the read tools (read-clip, read-track, read-scene): `trackIndex`, `sceneIndex`
+  or `slot` naming another one is refused,
+  `<param> and <id param> name different <noun>s; use one`. The id would
+  otherwise win and the index be dropped without a word. Naming the same object
+  both ways reads it; an id that names nothing is reported as that.
+
 - **`count` with a destination list**, and `capture` with `count` on
   create-scene: refused, since the destinations already say how many.
 - **A bad transform arg** is refused when it does not depend on the clip's
   meter, and skipped per clip when it does. A compound assignment of a
-  `swing()`/`quant()` call (`timing += swing(...)`) is refused the same way, as
-  is a `swing()` amount at or past its grid (`swing(0.56, n/8)`), a
-  `swing()`/`quant()` grid of 0 or less (`quant(-n/8)`), and a waveform period
-  that uses a note property (`sin(note.start * 6.28)`)
+  `swing()`/`quant()` call, negated or not (`timing += swing(...)`), is refused
+  the same way, as is a `swing()` amount at or past its grid
+  (`swing(0.56, n/8)`), a `swing()`/`quant()` grid of 0 or less (`quant(-n/8)`),
+  and a waveform period that uses a note property (`sin(note.start * 6.28)`)
   ([transform spec](../transforms/README.md)).
 
 ## A param only another action reads
@@ -120,13 +131,34 @@ redo refusals still name it, and so do the portal's messages for its own
 `ppal-manage`. The chat UI's device swap (a person, over REST) never sees the
 tool name.
 
+## A device that doesn't answer
+
+The server pings the device when it starts, and again after any tool call times
+out. If the last ping went unanswered, each tool call pings again before it is
+sent, for up to 3 seconds or its own timeout if shorter. That wait comes out of
+the call's timeout, and ends if the caller disconnects: the call isn't sent, and
+answers as a queued call does when its caller leaves. A ping answered too late
+to leave the call time to run isn't sent either (below). A call whose ping also
+goes unanswered isn't sent. Its answer depends on which ping was missed. After
+the startup ping, it leads with the likely cause, audio being off:
+`Not run: Producer Pal's device isn't answering its server. This happens when Live's audio is off: in Live's Settings → Audio, set Driver Type to anything but "No Audio". If Live is just busy, wait and retry. Nothing changed.`
+After a timed-out call, a silent device is most likely still busy with that
+call, so the answer leads with that:
+`Not run: Live is still busy with an earlier call. Wait and retry. Nothing changed. If it never clears, check that Live's audio isn't off.`
+A startup miss stays the reason until the device answers. Any answered ping ends
+this: later calls are sent with no ping. The call that timed out keeps its
+timeout answer, since a busy device looks the same then.
+
 ## A call that waits for a write
 
-A queued write, or a read waiting for the writes ahead of it, that runs short of
-time before it can run doesn't run and answers
+A call left with less than 5 s of its timeout (or half its timeout, if shorter)
+before it can run, by the queue or the ping ahead of it, doesn't run. When the
+ping took the time it answers
+`Not run: waited <N>s for Producer Pal's device to answer and ran out of time. Nothing changed; retry it.`
+When the queue did (even after a ping that left enough time) it answers
 `Not run: waited <N>s for other Producer Pal writes to finish and ran out of time. Nothing changed; retry it.`
-A call whose args or context won't fit in one Max message (over 32,000 bytes of
-UTF-8) isn't sent and answers
+`<N>` counts only the wait the text names. A call whose args or context won't
+fit in one Max message (over 32,000 bytes of UTF-8) isn't sent and answers
 `... too large for a single Max IPC message: <N> bytes exceeds 32000. Not run. Send less in one call. Nothing changed.`
 A call whose caller disconnects while it waits doesn't run either. The queue's
 rules (what counts as a write, the timeout budget) are in

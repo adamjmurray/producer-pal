@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The portal's own tool answers, shaped like the device's: a failure reads
@@ -30,6 +28,18 @@ export function offlineError(message: string): McpResponse {
  */
 export function offlineResult(result: object): McpResponse {
   return formatSuccessResponse(toCompactJSLiteral(result));
+}
+
+/**
+ * The answer to a call the device already had when the connection dropped. A
+ * drop doesn't mean the device is gone (switching Remote Control drops every
+ * open connection), so this never says it is.
+ * @returns The error response
+ */
+export function droppedMidCallResponse(): McpResponse {
+  return offlineError(
+    "the connection to Producer Pal dropped while this call was running. It may still have taken effect: read the current state before trying again.",
+  );
 }
 
 /**

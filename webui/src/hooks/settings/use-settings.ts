@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -11,7 +9,6 @@ import {
   useState,
 } from "preact/hooks";
 import { errorMessage } from "#src/shared/error-message";
-import { DEFAULT_NOTATION, type Notation } from "#src/shared/notation";
 import { type Provider, type UseSettingsReturn } from "#webui/types/settings";
 import { isProviderReady } from "#webui/utils/provider-url";
 import { useApplyPreset } from "./presets/preset-apply";
@@ -35,8 +32,18 @@ import {
   type ProviderSettingsApplier,
   type ProviderStateSetters,
 } from "./helpers/provider-settings";
+import { useServerFlag } from "./helpers/use-server-flag";
+import { useNotationSetting } from "./helpers/use-notation-setting";
 import { useProviderSlices } from "./use-provider-connections";
 import { useVoiceModeSettings } from "./use-voice-mode-settings";
+
+// Providers with a URL setting.
+const PROVIDERS_WITH_URL: ReadonlySet<Provider> = new Set<Provider>([
+  "custom",
+  "lmstudio",
+  "ollama",
+  "unsloth",
+]);
 
 /**
  * Build the per-key setter bag (apiKey/model/baseUrl/...) that mutates the
@@ -58,14 +65,19 @@ function useProviderSetters(
         providerStateSetters[provider]((prev) => ({ ...prev, [key]: value }));
       };
 
-    const hasBaseUrl =
-      provider === "custom" || provider === "lmstudio" || provider === "ollama";
+    const hasBaseUrl = PROVIDERS_WITH_URL.has(provider);
 
     return {
       setApiKey: createSetter("apiKey"),
       setModel: createSetter("model"),
       setBaseUrl: hasBaseUrl ? createSetter("baseUrl") : undefined,
       setThinking: createSetter("thinking"),
+      setContextLength: (model: string, tokens: number | undefined) => {
+        providerStateSetters[provider]((prev) => ({
+          ...prev,
+          contextLengths: withContextLength(prev.contextLengths, model, tokens),
+        }));
+      },
     };
   }, [provider, providerStateSetters]);
 }
@@ -128,29 +140,16 @@ export function useSettings(): UseSettingsReturn {
   // saveSettings gates on this — saving the placeholder blanks would wipe
   // every stored encrypted key.
   const [settingsLoaded, setSettingsLoaded] = useState<boolean>(false);
-  // Modal-local mirror of server config.liveApiEnabled. Synced from
-  // useRemoteConfig in App.tsx; not persisted to localStorage because the
-  // device Setup-tab toggle can change the value out from under us.
-  // The dirty flag is set only by user-driven toggles (setLiveApiEnabled);
-  // sync-from-server uses seedLiveApiEnabled and leaves it false.
-  const [liveApiEnabled, setLiveApiEnabledState] = useState<boolean>(false);
-  const [liveApiEnabledDirty, setLiveApiEnabledDirty] =
-    useState<boolean>(false);
-  // Modal-local mirror of server config.notation. Synced from useRemoteConfig
-  // in App.tsx; not persisted to localStorage because the device Setup pane
-  // can change it out from under us. Same dirty-flag convention as
-  // liveApiEnabled: user edits use setNotation; sync-from-server uses
-  // seedNotation and leaves dirty false.
-  const [notation, setNotationState] = useState<Notation>(DEFAULT_NOTATION);
-  const [notationDirty, setNotationDirty] = useState<boolean>(false);
-  // Whether `notation` is a real answer (server-seeded or user-chosen) rather
-  // than the provisional mount-time default. A new conversation locks the
-  // notation at its first send, so the chat has to be able to tell the two
-  // apart — DEFAULT_NOTATION is itself a valid choice, so the value can't say.
-  // Set in the same update as the value so any render that sees this true also
-  // sees the notation it refers to; a flag derived further upstream would lag a
-  // render behind and defeat the point.
-  const [notationKnown, setNotationKnown] = useState<boolean>(false);
+  // Settings the server owns; useRemoteConfig in App.tsx seeds them.
+  const liveApi = useServerFlag();
+  const sampleAudio = useServerFlag();
+  const { clearDirty: clearLiveApiDirty } = liveApi;
+  const { clearDirty: clearSampleAudioDirty } = sampleAudio;
+  const {
+    commit: commitNotation,
+    revert: revertNotation,
+    ...notationState
+  } = useNotationSetting();
   // Surfaced after a failed persist so the modal can stay open with a visible
   // error instead of closing with silent data loss (previously persistAllSettings
   // swallowed errors and the saved* snapshots were committed before the
@@ -162,27 +161,6 @@ export function useSettings(): UseSettingsReturn {
   // don't leak into the active RealtimeAgent.
   const voiceModeSettings = useVoiceModeSettings();
 
-  const setLiveApiEnabled = useCallback((enabled: boolean) => {
-    setLiveApiEnabledState(enabled);
-    setLiveApiEnabledDirty(true);
-  }, []);
-
-  const seedLiveApiEnabled = useCallback((enabled: boolean) => {
-    setLiveApiEnabledState(enabled);
-    setLiveApiEnabledDirty(false);
-  }, []);
-
-  const setNotation = useCallback((value: Notation) => {
-    setNotationState(value);
-    setNotationDirty(true);
-    setNotationKnown(true);
-  }, []);
-
-  const seedNotation = useCallback((value: Notation) => {
-    setNotationState(value);
-    setNotationDirty(false);
-    setNotationKnown(true);
-  }, []);
   const {
     providerSettings,
     getProviderConnection,
@@ -198,7 +176,7 @@ export function useSettings(): UseSettingsReturn {
     setProviderState,
     setSmallModelModeState,
     setEnabledToolsState,
-    setNotation,
+    notationState.setNotation,
   );
 
   const applyLoadedSettings = useCallback(
@@ -259,6 +237,7 @@ export function useSettings(): UseSettingsReturn {
       return false;
     }
 
+    commitNotation();
     voiceModeSettings.commit();
     setSavedSubagentPresetId(subagentPresetId);
     setSavedModel(providerSettings[provider].model);
@@ -269,8 +248,8 @@ export function useSettings(): UseSettingsReturn {
       setChatSetUp(true);
     }
 
-    setLiveApiEnabledDirty(false);
-    setNotationDirty(false);
+    clearLiveApiDirty();
+    clearSampleAudioDirty();
 
     return true;
   }, [
@@ -280,8 +259,11 @@ export function useSettings(): UseSettingsReturn {
     smallModelMode,
     subagentPresetId,
     maxToolSteps,
+    commitNotation,
     voiceModeSettings,
     providerSettings,
+    clearLiveApiDirty,
+    clearSampleAudioDirty,
   ]);
 
   const cancelSettings = useCallback(() => {
@@ -304,10 +286,17 @@ export function useSettings(): UseSettingsReturn {
     );
     // Clear dirty so the next sync from server re-seeds local state
     // (the user-toggle-then-cancel case otherwise leaves a stale value).
-    setLiveApiEnabledDirty(false);
-    setNotationDirty(false);
+    clearLiveApiDirty();
+    clearSampleAudioDirty();
+    revertNotation();
     setSaveError(null);
-  }, [applyLoadedSettings, voiceModeSettings]);
+  }, [
+    applyLoadedSettings,
+    voiceModeSettings,
+    revertNotation,
+    clearLiveApiDirty,
+    clearSampleAudioDirty,
+  ]);
 
   // Drop a just-deleted preset from the Subagent-preset pointer, in both places
   // it lives. The saved copy is written through immediately rather than left to
@@ -331,10 +320,8 @@ export function useSettings(): UseSettingsReturn {
     },
     [subagentPresetId, savedSubagentPresetId],
   );
-  const { setApiKey, setModel, setBaseUrl, setThinking } = useProviderSetters(
-    provider,
-    providerStateSetters,
-  );
+  const { setApiKey, setModel, setBaseUrl, setThinking, setContextLength } =
+    useProviderSetters(provider, providerStateSetters);
   // Reconcile presence with the *decrypted* in-memory key. decryptApiKey fails
   // safe to "" for an orphaned/undecryptable envelope (e.g. the IndexedDB crypto
   // key was reset while the localStorage envelope persisted), so reading the raw
@@ -350,7 +337,7 @@ export function useSettings(): UseSettingsReturn {
   const resetBehaviorToDefaults = useCallback(() => {
     setThinking(DEFAULT_SETTINGS[provider].thinking);
   }, [provider, setThinking]);
-  const hasBaseUrl = ["custom", "lmstudio", "ollama"].includes(provider);
+  const hasBaseUrl = PROVIDERS_WITH_URL.has(provider);
 
   return {
     provider,
@@ -368,6 +355,8 @@ export function useSettings(): UseSettingsReturn {
     getProviderConnection,
     baseUrl: hasBaseUrl ? currentSettings.baseUrl : undefined,
     setBaseUrl: hasBaseUrl ? setBaseUrl : undefined,
+    contextLengths: currentSettings.contextLengths,
+    setContextLength,
     model: currentSettings.model,
     setModel,
     savedModel,
@@ -393,15 +382,15 @@ export function useSettings(): UseSettingsReturn {
     maxToolSteps,
     setMaxToolSteps,
     saveError,
-    liveApiEnabled,
-    liveApiEnabledDirty,
-    setLiveApiEnabled,
-    seedLiveApiEnabled,
-    notation,
-    notationDirty,
-    notationKnown,
-    setNotation,
-    seedNotation,
+    liveApiEnabled: liveApi.enabled,
+    liveApiEnabledDirty: liveApi.dirty,
+    setLiveApiEnabled: liveApi.set,
+    seedLiveApiEnabled: liveApi.seed,
+    sampleAudioEnabled: sampleAudio.enabled,
+    sampleAudioEnabledDirty: sampleAudio.dirty,
+    setSampleAudioEnabled: sampleAudio.set,
+    seedSampleAudioEnabled: sampleAudio.seed,
+    ...notationState,
     realtimeVoice: voiceModeSettings.realtimeVoice,
     setRealtimeVoice: voiceModeSettings.setRealtimeVoice,
     savedRealtimeVoice: voiceModeSettings.savedRealtimeVoice,
@@ -417,6 +406,24 @@ export function useSettings(): UseSettingsReturn {
     setVoiceLanguage: voiceModeSettings.setVoiceLanguage,
     savedVoiceLanguage: voiceModeSettings.savedVoiceLanguage,
   };
+}
+
+/**
+ * A context-size map with one model's entry set or, for undefined, removed.
+ * @param {Record<string, number> | undefined} sizes - The current map
+ * @param {string} model - Model to change
+ * @param {number | undefined} tokens - New size, or undefined to clear it
+ * @returns {Record<string, number> | undefined} The new map; undefined when empty
+ */
+function withContextLength(
+  sizes: Record<string, number> | undefined,
+  model: string,
+  tokens: number | undefined,
+): Record<string, number> | undefined {
+  const { [model]: _dropped, ...rest } = sizes ?? {};
+  const next = tokens == null ? rest : { ...rest, [model]: tokens };
+
+  return Object.keys(next).length > 0 ? next : undefined;
 }
 
 /**

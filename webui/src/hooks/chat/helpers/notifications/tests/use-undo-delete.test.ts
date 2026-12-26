@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -23,13 +21,17 @@ import {
 } from "#webui/lib/conversation-db";
 import { createTestRecord } from "#webui/test-utils/conversation-test-helpers";
 
-// Wrap saveConversation in a spy that delegates to the real fake-indexeddb
-// implementation by default, so most tests exercise the real DB. Failure tests
-// queue a one-off rejection via mockRejectedValueOnce.
+// Wrap saveConversation and loadConversation in spies that delegate to the real
+// fake-indexeddb implementation by default, so most tests exercise the real DB.
+// Failure tests queue a one-off rejection via mockRejectedValueOnce.
 vi.mock(import("#webui/lib/conversation-db"), async (importOriginal) => {
   const actual = await importOriginal();
 
-  return { ...actual, saveConversation: vi.fn(actual.saveConversation) };
+  return {
+    ...actual,
+    loadConversation: vi.fn(actual.loadConversation),
+    saveConversation: vi.fn(actual.saveConversation),
+  };
 });
 
 /**
@@ -110,6 +112,23 @@ describe("useUndoDelete", () => {
     const { result } = renderHook(() => useUndoDelete());
 
     await act(() => result.current.deleteWithUndo("never-existed"));
+
+    expect(result.current.undoNotification).toBeNull();
+  });
+
+  it("deleteWithUndo shows no banner when the record is gone by the second read", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    vi.mocked(loadConversation)
+      .mockRejectedValueOnce(new Error("image db unavailable"))
+      .mockResolvedValueOnce(undefined);
+
+    const { result } = renderHook(() => useUndoDelete());
+
+    await act(() => result.current.deleteWithUndo("deleted-elsewhere"));
+    consoleError.mockRestore();
 
     expect(result.current.undoNotification).toBeNull();
   });

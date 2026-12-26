@@ -3,9 +3,10 @@ name: ableton-analyze-audio
 description: >-
   Listen to audio with Google's Gemini API and report on how it sounds: timbre,
   mix balance, arrangement, obvious problems. Works on any audio file; to get
-  one out of Ableton Live first, use the ableton-export-audio skill. Use when
-  the user wants feedback on how a track, mix, or clip actually sounds. Needs a
-  GEMINI_API_KEY; any platform, no Ableton involved.
+  one out of Ableton Live first, use the ableton-export-audio or
+  ableton-record-audio skill. Use when the user wants feedback on how a track,
+  mix, or clip actually sounds. Needs a GEMINI_API_KEY; any platform, no Ableton
+  involved.
 ---
 
 # Ableton: Analyze Audio
@@ -16,8 +17,11 @@ answer. It has nothing to do with Live; the file can come from anywhere.
 **Getting audio out of Live:** use `ableton-export-audio` (installed alongside
 this skill as `../ableton-export-audio/export-audio.mjs`). It bounces the mix, a
 track, or one Session clip to an MP3 and prints the path. Read its SKILL.md for
-the prerequisites (macOS, Accessibility permission) and the dry-by-default and
-whole-arrangement behavior that shape how you prompt below.
+the prerequisites (macOS or Windows) and the dry-by-default and
+whole-arrangement behavior that shape how you prompt below. For a bar range or
+one sound, `ableton-record-audio` (`../ableton-record-audio/record-audio.mjs`)
+records just that passage in real time (WAV by default, so larger than an MP3)
+and prints the path.
 
 **Why a skill and not a Producer Pal tool?** Analysis needs an API key +
 network, which the Max-for-Live runtime has no story for. A coding-agent skill

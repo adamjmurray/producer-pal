@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -23,8 +21,11 @@ import {
   parseToolResult,
   setupMcpTestContext,
 } from "../../mcp-test-helpers";
+import { paramName } from "../helpers/param-name-test-helpers.ts";
 
 const ctx = setupMcpTestContext({ once: true });
+
+const FILTER_FREQ = paramName("Wavetable", "Flt 1 Freq");
 
 interface DeviceEntry {
   id: string;
@@ -104,7 +105,7 @@ describe("ppal-update-device: write rules", () => {
   it("runs an action named twice on one device once", async () => {
     const track = await createMidiTrack(ctx.client!);
     const id = await createTestDevice(ctx.client!, "Wavetable", `t${track}`);
-    const route = "setModulation('Flt 1 Freq','LFO 1',0.5)";
+    const route = `setModulation('${FILTER_FREQ}','LFO 1',0.5)`;
     const updated = parseToolResult<DeviceEntry>(
       await call("ppal-update-device", { id, actions: [route, route] }),
     );
@@ -118,8 +119,8 @@ describe("ppal-update-device: write rules", () => {
   it("fails the earlier mentions of an action whose last mention failed", async () => {
     const track = await createMidiTrack(ctx.client!);
     const id = await createTestDevice(ctx.client!, "Wavetable", `t${track}`);
-    const bad = "setModulation('Flt 1 Freq','LFO 1')";
-    const good = "addModulationTarget('Flt 1 Freq')";
+    const bad = `setModulation('${FILTER_FREQ}','LFO 1')`;
+    const good = `addModulationTarget('${FILTER_FREQ}')`;
     const updated = parseToolResult<DeviceEntry>(
       await call("ppal-update-device", { id, actions: [bad, good, bad] }),
     );

@@ -18,12 +18,20 @@ The AI can undo and redo for you too (the [Manage](/features/tools#ppal-manage)
 tool). That uses Live's own history, which also holds your edits in Live, so an
 undo can revert something you did.
 
-Without it, Live groups all Live API changes into a single undo step until you
-interact with Live's UI (clicking, typing, etc.). So if you make multiple
-requests to Producer Pal without clicking in Live between them, Cmd+Z / Ctrl+Z
-may undo everything at once. On the other hand, heavier operations can get split
-across multiple undo steps, so you might need to press undo several times. This
-comes from Live's own undo model as exposed through the Live API.
+A few requests are two undo steps, because Live won't merge the changes:
+
+- Converting a track or drum pad (to a Drum Rack, to its own track, or a Simpler
+  sliced to a Drum Rack) in a request that also changes something else, like a
+  name. That's two steps for each thing converted.
+- Changing a parameter of a [hosted plug-in](/guide/plugins) that has one of the
+  wrapper's automation slots.
+
+Without the remote script, Live groups all Live API changes into a single undo
+step until you interact with Live's UI (clicking, typing, etc.). So if you make
+multiple requests to Producer Pal without clicking in Live between them, Cmd+Z /
+Ctrl+Z may undo everything at once. On the other hand, heavier operations can
+get split across multiple undo steps, so you might need to press undo several
+times. This comes from Live's own undo model as exposed through the Live API.
 
 **Workaround:** Install the remote script. Without it, save your Live Set before
 big changes, and click somewhere in Live's UI between requests if you want
@@ -96,37 +104,31 @@ and adjusts. Reaching an exact value can take a few tries.
 **Workaround:** add the plug-in with [full control](/guide/plugins), which sets
 its parameters in their own units.
 
-## Some Plug-ins Can Lose the Latest Change
+## A Change Made in Some Plug-ins' Own Window May Not Be Saved
 
-With some plug-ins added with [full control](/guide/plugins), the last change
-Producer Pal made may be missing after you reopen the Set or duplicate the
-device. Seen with SWAM Violin 3, Atoms, Crystalline, Super VHS and Comeback Kid.
-These plug-ins take a moment to update the settings they save, and Producer Pal
-saves them too soon. Changes made in the plug-in's own window may be affected
-too. A fix is planned.
+With Audio Modeling SWAM Violin 3, or Baby Audio Crystalline, Super VHS or
+Comeback Kid, added with [full control](/guide/plugins), a change you make in
+the plug-in's own window may be missing after you reopen the Set or duplicate
+the device. These plug-ins take a moment to update the settings they save.
+Changes Producer Pal makes are kept.
 
-**Workaround:** wait a couple of seconds after the last change, then ask for it
-again with the same value. That saves it, along with any earlier changes to the
-same plug-in. Making a different change instead doesn't help: it saves the
-earlier one but not itself.
+**Workaround:** after your change, ask Producer Pal to set any setting of that
+plug-in. That saves all of its settings.
 
 ## A Value in the Wrong Unit Can Be Set Without a Warning
 
 With a plug-in added with [full control](/guide/plugins), a value in a unit the
-setting doesn't show is usually refused. It can slip through when the setting
-shows bare numbers, note lengths (`1/16`) or a less common unit. Producer Pal
-then goes by the number alone:
-
-- `30%` on a Mix that shows 0 to 1 is set to the maximum.
-- `500 ms` on a rate that also shows note lengths is set as 500 of whatever the
-  setting uses.
-- `-inf dB` is set to -70 dB, even when the setting goes lower.
+setting doesn't show is usually refused. It can still slip through when the
+setting shows no unit Producer Pal knows: only bare numbers, only note lengths
+(`1/16`), or a less common unit such as `bar`, `x` or `oct`. Producer Pal then
+goes by the number alone. For example, `500 ms` on a rate that shows `1/4` and
+`32 bar` is set as 500 of whatever the setting uses, and lands on its highest
+value.
 
 The AI is told the value it landed on, but not that it differs from what you
-asked for. A fix is planned.
+asked for.
 
-**Workaround:** if a setting sounds wrong, ask the AI to read it and set it
-again using the numbers the plug-in shows.
+**Workaround:** ask for the value the way the plug-in shows it, such as `1/8`.
 
 ## A Preset Picked Right After Automated Playback May Not Be Saved
 

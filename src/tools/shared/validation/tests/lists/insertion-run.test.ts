@@ -1,9 +1,7 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type InsertionSpot } from "../../lists/insertion-plan.ts";
 import {
   type InsertionRun,
@@ -61,8 +59,10 @@ function simulate(
     }
 
     // Live refuses an index past the end (an entry that fails is what Live refused).
-    if (!fails.includes(entry)) {
-      expect(insertion.atIndex).toBeLessThanOrEqual(ids.length);
+    if (!fails.includes(entry) && insertion.atIndex > ids.length) {
+      throw new Error(
+        `entry ${entry} inserts at ${insertion.atIndex}, past the end (${ids.length})`,
+      );
     }
 
     creates.push(insertion.insertIndex);
@@ -234,5 +234,38 @@ describe("an insertion run", () => {
       { finalIndex: 2, emptyBelow: 0 },
       null,
     ]);
+  });
+
+  describe("reading the container", () => {
+    it("never reads it while every insert lands", () => {
+      const run = startInsertionRun([2, 0], ["id a", "id b"]);
+      const readIds = vi.fn(() => ["id a", "id b"]);
+
+      insertionFor(run, 0, readIds);
+      insertMade(run, 0, "id c");
+      insertionFor(run, 1, readIds);
+      insertMade(run, 1, "id d");
+
+      expect(placesAfter(run, readIds)).toStrictEqual([
+        { finalIndex: 3, emptyBelow: 0 },
+        { finalIndex: 0, emptyBelow: 0 },
+      ]);
+      expect(readIds).not.toHaveBeenCalled();
+    });
+
+    it("reads it once after a failed insert, not again for each entry after", () => {
+      const ids = ["id a", "id b"];
+      const run = startInsertionRun([2, 2, 2], [...ids]);
+      const readIds = vi.fn(() => ids);
+
+      insertionFor(run, 0, readIds);
+      insertFailed(run, 0);
+      insertionFor(run, 1, readIds);
+      ids.splice(2, 0, "id c");
+      insertMade(run, 1, "id c");
+      insertionFor(run, 2, readIds);
+
+      expect(readIds).toHaveBeenCalledOnce();
+    });
   });
 });

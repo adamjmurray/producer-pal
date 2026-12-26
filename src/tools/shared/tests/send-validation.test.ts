@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Claude Code (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -39,6 +37,11 @@ describe("findReturnIndex", () => {
   it("matches an exact name ignoring case", () => {
     expect(indexOf(names, "chorus")).toBe(2);
     expect(indexOf(names, "A-REVERB")).toBe(0);
+  });
+
+  it("matches no return for an empty name, whether it is nameless or starts with a separator", () => {
+    expect(indexOf(["", "B-Delay"], "")).toBe(-1);
+    expect(indexOf([" Reverb", "-Delay"], "")).toBe(-1);
   });
 
   it("matches nothing for an empty name", () => {
@@ -114,6 +117,10 @@ describe("findReturnIndex with a path", () => {
 
   it("uses the path's index", () => {
     expect(indexOf(names, "rt1", [], 1)).toBe(1);
+  });
+
+  it("treats the path just past the last return as no match", () => {
+    expect(indexOf(names, "rt2", [], 2)).toBe(-1);
   });
 
   it("treats a path past the last return as no match", () => {

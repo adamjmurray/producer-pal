@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -539,7 +537,10 @@ describe("ppal-delete - clip list cap", () => {
     registerMockObject("live_set", {
       path: livePath.liveSet,
       type: "Song",
-      properties: { tracks: children(...ids), scenes: children("scene5") },
+      properties: {
+        tracks: children(...ids),
+        scenes: children("s0", "s1", "s2", "s3", "s4", "scene5"),
+      },
     });
     putClipsInScene(5, "", {
       clips: ids.map((_, index) => ({

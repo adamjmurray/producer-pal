@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Fixtures the MCP e2e suites share: the Live Sets they open, the default Set's
@@ -9,7 +7,7 @@
 
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { liveAppMajorVersion } from "#evals/scenarios/helpers/open-live-set/live-app-major-version.ts";
+import { liveAppVersion } from "#evals/scenarios/helpers/open-live-set/live-app-major-version.ts";
 import { ABLETON_APP } from "#evals/scenarios/helpers/open-live-set/ableton-app.ts";
 
 /** Opened before each test unless a suite names another Set. */
@@ -89,16 +87,23 @@ export const DRUM_LOOP_8BAR_FILE = resolve(
 // A suite for a Live 13 feature skips itself with
 // `describe.skipIf(!LIVE_13_OR_NEWER)`, since Live 12 can't open the Sets it needs.
 
-const LIVE_MAJOR = liveAppMajorVersion(ABLETON_APP);
+const LIVE_VERSION = liveAppVersion(ABLETON_APP);
 
-if (LIVE_MAJOR == null) {
+if (LIVE_VERSION == null) {
   process.stderr.write(
-    `Could not read the Live version from ABLETON_APP (${ABLETON_APP}), so Live 13 suites are skipped.\n`,
+    `Could not read the Live version from ABLETON_APP (${ABLETON_APP}), so Live 13 suites are skipped and the tests expect Live 12.4 or newer.\n`,
   );
 }
 
 /** False when the Live is Live 12 or can't be read, so Live 13 suites skip. */
-export const LIVE_13_OR_NEWER = (LIVE_MAJOR ?? 0) >= 13;
+export const LIVE_13_OR_NEWER = Number.parseInt(LIVE_VERSION ?? "0") >= 13;
+
+/**
+ * Live 12.3, the oldest supported. Tests of what it lacks skip on it, and
+ * `paramName` (device/helpers) gives the param names it uses. False when the
+ * version can't be read.
+ */
+export const LIVE_12_3 = /^12\.3(?:\.|$)/.test(LIVE_VERSION ?? "");
 
 /**
  * A native file path in the spelling Live reports it back in.

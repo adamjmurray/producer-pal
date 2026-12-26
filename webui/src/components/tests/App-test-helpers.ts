@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, vi } from "vitest";
@@ -69,6 +67,10 @@ export const mockSettingsHook = {
   liveApiEnabledDirty: false,
   setLiveApiEnabled: vi.fn(),
   seedLiveApiEnabled: vi.fn(),
+  sampleAudioEnabled: false,
+  sampleAudioEnabledDirty: false,
+  setSampleAudioEnabled: vi.fn(),
+  seedSampleAudioEnabled: vi.fn(),
 
   notation: DEFAULT_NOTATION,
   notationDirty: false,
@@ -132,6 +134,8 @@ export function setupDefaultMocks(): void {
     serverNotation: DEFAULT_NOTATION,
     postSmallModelMode: vi.fn(),
     postLiveApiEnabled: vi.fn().mockResolvedValue(undefined),
+    serverSampleAudioEnabled: false,
+    postSampleAudioEnabled: vi.fn().mockResolvedValue(undefined),
     postNotation: vi.fn(),
   });
 }

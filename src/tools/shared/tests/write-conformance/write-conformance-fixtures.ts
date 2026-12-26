@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -20,6 +18,10 @@ import {
 
 /** The message every injected Live failure carries. */
 export const LIVE_FAILURE = "Live refused the write";
+
+/** Why the whole-call case can't apply to a tool that only writes per target. */
+export const NO_WHOLE_CALL_WRITES =
+  "the steps before and after its targets write nothing to the Set";
 
 /**
  * Make a mock throw when it is written to, the way Live does when it refuses.

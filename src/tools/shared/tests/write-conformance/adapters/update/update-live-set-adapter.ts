@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -56,6 +54,16 @@ export const updateLiveSetAdapter: WriteToolAdapter = {
     replacedLater:
       "a locator at one time is one locator: naming the time twice is a repeat",
     countWithDestinations: "takes no count",
+  },
+
+  wholeCallThrows: () => {
+    failOnSet(setUpLocators(0), "signature_numerator");
+
+    return {
+      args: { tempo: 120, timeSignature: "3/4" },
+      message: LIVE_FAILURE,
+      landed: "tempo",
+    };
   },
 
   many: (n) => {

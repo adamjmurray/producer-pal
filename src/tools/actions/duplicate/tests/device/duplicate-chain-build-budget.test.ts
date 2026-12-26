@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Budget test for copying a rack chain, which carries the source chain's
@@ -105,7 +103,8 @@ describe("duplicate chain build budget", () => {
 
     // Invariant across the carry, resolved per device anyway.
     expect(resolves("live_set tracks * devices * chains *")).toBe(DEVICES);
-    expect(resolves("live_set tracks *")).toBe(DEVICES);
+    // Plus one after the writes, to ask whether the track is frozen.
+    expect(resolves("live_set tracks *")).toBe(DEVICES + 1);
     expect(resolves("live_set tracks * devices *")).toBe(DEVICES + 1);
 
     // Read off the source chain and written to the copy, once each: carrying
