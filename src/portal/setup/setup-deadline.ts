@@ -41,7 +41,9 @@ export async function withinTimeout(
   timeoutMs?: number,
 ): Promise<void> {
   if (timeoutMs == null) {
-    return await promise;
+    await promise;
+
+    return;
   }
 
   let timer: NodeJS.Timeout | undefined;

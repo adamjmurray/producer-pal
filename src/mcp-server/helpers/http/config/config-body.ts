@@ -15,7 +15,7 @@ const configBodySchema = z.object({
   projectContext: z
     .string()
     .max(MAX_CONTEXT_CONTENT_LENGTH, {
-      message: `must be at most ${MAX_CONTEXT_CONTENT_LENGTH} characters`,
+      error: `must be at most ${MAX_CONTEXT_CONTENT_LENGTH} characters`,
     })
     .nullable()
     .optional(),
@@ -28,7 +28,7 @@ const configBodySchema = z.object({
   scratchConfig: z.boolean().optional(),
   notation: z
     .custom<Notation>(isNotation, {
-      message: `must be one of: ${NOTATIONS.join(", ")}`,
+      error: `must be one of: ${NOTATIONS.join(", ")}`,
     })
     .optional(),
   tools: z.unknown().optional(),

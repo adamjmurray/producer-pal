@@ -229,7 +229,7 @@ function laneIdSpec(entry: string): TakeLaneTargetSpec | null {
     entry,
     trackIndex: lane.trackIndex as number,
     trackId: trackIdAt(lane.trackIndex as number),
-    laneIndex: lane.takeLaneIndex as number,
+    laneIndex: lane.takeLaneIndex,
     work: false,
   };
 }

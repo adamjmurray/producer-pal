@@ -164,6 +164,8 @@ export function launchCreatedClips(
   for (const { trackIndex, sceneIndex } of slots) {
     LiveAPI.from(livePath.track(trackIndex).clipSlot(sceneIndex)).call("fire");
   }
+
+  return undefined;
 }
 
 /**

@@ -208,6 +208,7 @@
         "no-else-return": "error",
         "no-unneeded-ternary": "error",
         "no-unmodified-loop-condition": "error",
+        "no-unreachable-loop": "error",
         "no-constructor-return": "error",
         "no-sequences": "error",
         "no-useless-return": "error",
@@ -1039,17 +1040,10 @@
         ]
       }
     },
-    // oxlint attaches an enclosing function's JSDoc block to a nested arrow that
-    // is assigned to a GLOBAL member, then demands tags for the arrow's
-    // signature. Repro: a documented `function f(): void { window.confirm = () =>
-    // false; }` reports jsdoc/require-returns on the arrow. Only test helpers
-    // stub globals that way, so scope it to test files and keep production code
-    // covered. jsdoc-requirements.test.ts still demands the block itself here.
-    //
-    // require-yields is the same bug seen from the other side: a documented
-    // factory whose body declares a nested `async function*` gets the outer
-    // block read as the generator's, and @yields demanded for a function that
-    // has no JSDoc of its own.
+    // Test files need a JSDoc block, which jsdoc-requirements.test.ts demands,
+    // but not its tags. oxlint also applies the JSDoc above a const array to the
+    // arrows inside it, so table-driven tests would be asked for tags that have
+    // nowhere to go.
     {
       "files": [
         "**/*.test.ts",
@@ -1066,8 +1060,7 @@
       ],
       "rules": {
         "jsdoc/require-param": "off",
-        "jsdoc/require-returns": "off",
-        "jsdoc/require-yields": "off"
+        "jsdoc/require-returns": "off"
       },
       "plugins": ["jsdoc"]
     },
@@ -1088,8 +1081,9 @@
         "typescript/no-unnecessary-type-conversion": "off"
       }
     },
-    // Same disagreement in vitest.config.ts: `split(".")[0] as string` is
-    // redundant to oxlint and required by tsc under noUncheckedIndexedAccess.
+    // vitest.config.ts is a different cause: with no root tsconfig.json, oxlint
+    // lints it without noUncheckedIndexedAccess, so it calls
+    // `split(".")[0] as string` redundant.
     {
       "files": [
         "src/tools/actions/duplicate/helpers/focus-if-requested.ts",

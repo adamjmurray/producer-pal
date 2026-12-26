@@ -257,22 +257,22 @@ fixes them upstream:
 
 - `vitest/no-conditional-expect` — fires on a branching assertion helper that
   isn't itself a test callback.
-- `jsdoc/require-param` / `require-returns` / `require-yields`, in test files —
-  oxlint attributes an enclosing function's JSDoc to a nested arrow or
-  generator.
-- `typescript/no-unnecessary-type-assertion`, in two files — oxlint calls an
-  assertion redundant that `tsc` requires under `noUncheckedIndexedAccess`. Its
-  fixer also fights `no-unsafe-enum-comparison`: the `as number` one wants is
-  the assertion the other deletes, so a fix at the comparison site doesn't
-  survive `npm run fix`. Widen through a typed module constant instead.
+- `jsdoc/require-param` / `require-returns`, in test files — oxlint applies the
+  JSDoc above a const array to the arrows inside it. Most test helpers also skip
+  the tags, so turning these on means writing them.
+- `typescript/no-unnecessary-type-assertion`, in `focus-if-requested.ts` —
+  oxlint calls a cast from `object` redundant, but `tsc` requires it. It's also
+  off in `vitest.config.ts`, which isn't an oxlint bug: with no root
+  `tsconfig.json`, oxlint doesn't see `noUncheckedIndexedAccess` there. The
+  rule's fixer also fights `no-unsafe-enum-comparison`: the `as number` one
+  wants is the assertion the other deletes, so a fix at the comparison site
+  doesn't survive `npm run fix`. Widen through a typed module constant instead.
 - `typescript/no-unnecessary-type-conversion`, in `create-express-app.ts` — the
   `Boolean()` calls are a runtime guard on an unvalidated request body,
   redundant against the declared types and load-bearing against the wire.
-- `no-unused-vars` counts `a[i++]` as never reading `i`. Too valuable to
-  disable, so the one site reads and increments on separate lines.
 
-Two nursery rules are left out for the same reason: `no-unreachable-loop` flags
-a `for (;;)` retry loop that does iterate, and
-`typescript/prefer-optional-chain` wants to rewrite a
-`typeof window !== "undefined"` guard where `?.` would still throw. The other
-two nursery rules are enabled and clean.
+`typescript/prefer-optional-chain` is left out for the same reason. It wants
+`x == null || x.y` rewritten as `x?.y`, which lets a missing `x` through. Its
+autofix is also unsafe, and `npm run fix` would apply it:
+`a.p !== p || a.p.length === 0` becomes `a.p?.length === 0`. An inline disable
+only protects the spots we already know about.

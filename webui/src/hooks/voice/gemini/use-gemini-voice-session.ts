@@ -298,6 +298,8 @@ export function useGeminiVoiceSession(
         setError(connectFailureMessage(err));
         await cleanup();
       }
+
+      return undefined;
     },
     [
       mcpUrl,

@@ -97,7 +97,9 @@ export async function runDeciderCompare(
   const args = parseArgs(argv);
 
   if (args.baseline != null) {
-    return await compareToBaseline({ ...args, baseline: args.baseline }, deps);
+    await compareToBaseline({ ...args, baseline: args.baseline }, deps);
+
+    return;
   }
 
   const asked = args.recorded

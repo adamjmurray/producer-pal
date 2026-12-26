@@ -132,6 +132,8 @@ function launchSession(
     return launched instanceof Promise ? launched.catch(ignore) : launched;
   } catch (error) {
     ignore(error);
+
+    return undefined;
   }
 }
 

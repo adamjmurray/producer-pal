@@ -362,6 +362,8 @@ function beforeTargets(
 
     default:
   }
+
+  return undefined;
 }
 
 /**

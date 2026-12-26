@@ -106,6 +106,8 @@ export function writeLoop<Args, Parsed, P, Checked, E extends object, Each>(
 
       runs[index] = run;
     }
+
+    return undefined;
   };
 
   return afterMaybe(next(0), () => runs);

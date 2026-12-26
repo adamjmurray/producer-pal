@@ -272,7 +272,9 @@ async function stubToolList(page: Page): Promise<void> {
     } | null;
 
     if (body?.method !== "tools/list") {
-      return route.fallback();
+      await route.fallback();
+
+      return;
     }
 
     await route.fulfill({

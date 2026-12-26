@@ -443,7 +443,7 @@ export function setupRoutingMocks(
 
   const sourceTrack = registerMockObject("live_set/tracks/0", {
     path: livePath.track(0),
-    properties: mockData[String(livePath.track(0))] as Record<string, unknown>,
+    properties: mockData[String(livePath.track(0))],
   });
   const newTrack = registerPendingMockObject(NEW_TRACK_ID, {
     path: livePath.track(1),

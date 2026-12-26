@@ -348,6 +348,8 @@ export function useVoiceSession(
         setError(extractErrorMessage(err));
         await cleanup();
       }
+
+      return undefined;
     },
     [
       mcpUrl,
