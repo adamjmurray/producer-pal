@@ -12,88 +12,33 @@
  * listener can't hear one. Freezing has no Live API, so the frozen tracks come
  * from the Set.
  * Uses: tracks-test (t0 "Source MIDI" and t1 "Source Audio" hold a clip in s0
- * and at 1|1; t2 "Frozen MIDI" and t3 "Frozen Audio" are frozen, each with a
- * clip in s0 only)
+ * and at 1|1; t2 "Frozen MIDI" and t3 "Frozen Audio" are frozen, with a clip in
+ * s0, and at 1|1 and 2|1 on t2 and 1|1 on t3)
+ * Edits to the arrangement clips on a frozen track: frozen-track-arrangement
  * See: e2e/live-sets/specs/tracks-test-spec.md
  *
- * Run with: npm run e2e:mcp -- track/frozen-track-clips
+ * Run with: npm run e2e:mcp -- track/frozen/frozen-track-clips
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
-  getToolErrorMessage,
-  isToolError,
   parseToolResult,
   readIdAtPath,
   setupMcpTestContext,
-} from "../mcp-test-helpers";
-import { SAMPLE_FILE, TRACKS_TEST_PATH } from "../e2e-test-set.ts";
+} from "../../mcp-test-helpers";
+import { SAMPLE_FILE, TRACKS_TEST_PATH } from "../../e2e-test-set.ts";
+import {
+  type Entry,
+  expectRefused,
+  FROZEN_AUDIO,
+  FROZEN_MIDI,
+  frozenTrackCalls,
+  SOURCE_AUDIO,
+  SOURCE_MIDI,
+} from "./frozen-track-test-helpers.ts";
 
 const ctx = setupMcpTestContext({ liveSetPath: TRACKS_TEST_PATH });
 
-const SOURCE_MIDI = 0;
-const SOURCE_AUDIO = 1;
-const FROZEN_MIDI = 2;
-const FROZEN_AUDIO = 3;
-
-interface Entry {
-  id?: string;
-  path?: string;
-  ok?: false;
-  detail?: string;
-}
-
-interface TrackClips {
-  sessionClips?: Entry[];
-  arrangementClips?: Entry[];
-}
-
-/** Why a write to each frozen track is refused, by track index. */
-const frozenReason: Record<number, string> = {};
-
-beforeEach(async () => {
-  for (const index of [FROZEN_MIDI, FROZEN_AUDIO]) {
-    const id = await readIdAtPath(ctx.client!, "ppal-read-track", `t${index}`);
-
-    frozenReason[index] =
-      `track t${index} (id ${id}) is frozen; ask the user to unfreeze it`;
-  }
-});
-
-async function call(
-  name: string,
-  args: Record<string, unknown>,
-): Promise<unknown> {
-  return await ctx.client!.callTool({ name, arguments: args });
-}
-
-/**
- * Assert a call with one target was refused for that track's freeze.
- * @param result - The raw tool result
- * @param reason - The expected reason
- */
-function expectRefused(result: unknown, reason: string): void {
-  expect(isToolError(result)).toBe(true);
-  expect(getToolErrorMessage(result)).toBe(`Error: ${reason}`);
-}
-
-async function readTrackClips(index: number): Promise<TrackClips> {
-  return parseToolResult<TrackClips>(
-    await call("ppal-read-track", {
-      path: `t${index}`,
-      include: ["session-clips", "arrangement-clips"],
-    }),
-  );
-}
-
-/** A frozen track's clips as the Set has them: one in s0, none arranged. */
-async function expectFrozenUntouched(index: number): Promise<void> {
-  const clips = await readTrackClips(index);
-
-  expect(clips.sessionClips?.map((clip) => clip.path)).toStrictEqual([
-    `t${index}/s0`,
-  ]);
-  expect(clips.arrangementClips).toStrictEqual([]);
-}
+const { call, frozenReason, expectFrozenUntouched } = frozenTrackCalls(ctx);
 
 const clipId = (path: string): Promise<string> =>
   readIdAtPath(ctx.client!, "ppal-read-clip", path);

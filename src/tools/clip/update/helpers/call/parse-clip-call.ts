@@ -60,7 +60,7 @@ import { type ClipUpdateArgs } from "./clip-update-args.ts";
 export interface SplitRequest {
   points: number[];
   mode: SplitMode;
-  /** Why each track asked so far takes no MIDI cut, or null, by track index.
+  /** Why each track asked so far takes no cut, or null, by track index.
    * Kept here so a call cutting many clips asks each track once. */
   frozenReasons: Map<number, string | null>;
 }

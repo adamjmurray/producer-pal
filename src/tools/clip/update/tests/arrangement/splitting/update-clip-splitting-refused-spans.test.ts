@@ -14,7 +14,7 @@ import {
 } from "#src/tools/shared/arrangement/tests/helpers/arrangement-splitting-test-helpers.ts";
 import { updateClip } from "#src/tools/clip/update/update-clip.ts";
 
-type Refused = "frozen" | "take lane" | "session";
+type Refused = "frozen MIDI" | "frozen audio" | "take lane" | "session";
 
 /**
  * clip_1 can be cut and spans 1|1 to 5|1. clip_2, on another track, can't be,
@@ -29,11 +29,12 @@ function setupClips(refused: Refused): void {
   registerMockObject("track_1", {
     path: track,
     type: "Track",
-    properties: { is_frozen: refused === "frozen" ? 1 : 0 },
+    properties: { is_frozen: refused.startsWith("frozen") ? 1 : 0 },
   });
 
   const paths = {
-    frozen: track.arrangementClip(0),
+    "frozen MIDI": track.arrangementClip(0),
+    "frozen audio": track.arrangementClip(0),
     "take lane": track.takeLane(0).arrangementClip(0),
     session: track.clipSlot(0).clip(),
   };
@@ -42,7 +43,11 @@ function setupClips(refused: Refused): void {
     type: "Clip",
   });
 
-  setupSplittingClipGetMock("clip_2", { startTime: 24, endTime: 48 });
+  setupSplittingClipGetMock("clip_2", {
+    isMidi: refused !== "frozen audio",
+    startTime: 24,
+    endTime: 48,
+  });
   clip.properties.is_arrangement_clip = refused === "session" ? 0 : 1;
 }
 
@@ -62,32 +67,35 @@ async function warningsOfSplit(arrangementSplit: string): Promise<string[]> {
 }
 
 describe("updateClip - the split warning when a clip was refused", () => {
-  describe.each(["frozen", "take lane"] as const)("%s clip", (refused) => {
-    it.each(["2|1,9|1", "9|1"])(
-      "says nothing of a position only it spans (%s)",
-      async (points) => {
+  describe.each(["frozen MIDI", "frozen audio", "take lane"] as const)(
+    "%s clip",
+    (refused) => {
+      it.each(["2|1,9|1", "9|1"])(
+        "says nothing of a position only it spans (%s)",
+        async (points) => {
+          setupClips(refused);
+
+          expect(await warningsOfSplit(points)).toStrictEqual([]);
+        },
+      );
+
+      it("names a position no clip spans", async () => {
         setupClips(refused);
 
-        expect(await warningsOfSplit(points)).toStrictEqual([]);
-      },
-    );
+        expect(await warningsOfSplit("9|1,50|1")).toStrictEqual([
+          "arrangementSplit cut nothing at 50|1: no clip in the call spans it.",
+        ]);
+      });
 
-    it("names a position no clip spans", async () => {
-      setupClips(refused);
+      it("lists its span when no position falls inside any clip", async () => {
+        setupClips(refused);
 
-      expect(await warningsOfSplit("9|1,50|1")).toStrictEqual([
-        "arrangementSplit cut nothing at 50|1: no clip in the call spans it.",
-      ]);
-    });
-
-    it("lists its span when no position falls inside any clip", async () => {
-      setupClips(refused);
-
-      expect(await warningsOfSplit("50|1")).toStrictEqual([
-        "arrangementSplit cut nothing: no split point falls inside any of the clips. Positions are on the song timeline; the clips span clip_1 (1|1 to 5|1), clip_2 (7|1 to 13|1).",
-      ]);
-    });
-  });
+        expect(await warningsOfSplit("50|1")).toStrictEqual([
+          "arrangementSplit cut nothing: no split point falls inside any of the clips. Positions are on the song timeline; the clips span clip_1 (1|1 to 5|1), clip_2 (7|1 to 13|1).",
+        ]);
+      });
+    },
+  );
 
   it("leaves a session clip out: it spans no position", async () => {
     setupClips("session");

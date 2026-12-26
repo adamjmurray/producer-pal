@@ -25,10 +25,11 @@ import { SESSION_CLIP, ignoredText } from "#src/shared/max/ignored-wording.ts";
  * target take lanes: the clip's own entry says it wasn't cut, rather than the
  * split silently landing on the main lane.
  *
- * A MIDI cut also trims with create_midi_clip, which a frozen track refuses. The
- * copy the cut works from has landed by then and would be left past the end of
- * the arrangement, so this must be found before the cut starts. An audio cut
- * trims with copies instead, and works.
+ * A cut also trims with a temp clip it creates on the clip's own track, which a
+ * frozen track refuses. By then the copy the cut works from has landed: a MIDI
+ * cut would throw and leave it past the end of the arrangement, and an audio one
+ * would go untrimmed and say it worked. So this must be found before the cut
+ * starts.
  * @param clip - The clip the call would cut
  * @param request - The call's split
  * @returns The reason, or null
@@ -48,7 +49,7 @@ export function cutBlocker(
     );
   }
 
-  const frozen = midiCutFrozenReason(clip, request);
+  const frozen = frozenCutReason(clip, request);
 
   return frozen == null ? null : ignoredText(request.mode.param, frozen);
 }
@@ -109,18 +110,15 @@ export function cutClip(
 // --- Helpers below main exports ---
 
 /**
- * Why a MIDI clip's track takes no cut, asked once per track per call.
+ * Why a clip's track takes no cut, asked once per track per call.
  * @param clip - An arrangement clip
  * @param request - The call's split, which keeps what each track said
- * @returns The reason when the clip is MIDI on a frozen track, else null
+ * @returns The reason when the track is frozen, else null
  */
-function midiCutFrozenReason(
-  clip: LiveAPI,
-  request: SplitRequest,
-): string | null {
+function frozenCutReason(clip: LiveAPI, request: SplitRequest): string | null {
   const { trackIndex } = clip;
 
-  if (trackIndex == null || clip.getProperty("is_midi_clip") !== 1) {
+  if (trackIndex == null) {
     return null;
   }
 

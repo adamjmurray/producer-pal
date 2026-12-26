@@ -14,12 +14,12 @@ Part of [Skip entries, tool by tool](README.md).
   that misses a clip is not a skip: one list cutting many clips is expected to
   miss some, so those clips keep plain entries, and a call or position that cut
   nothing anywhere gets one WARNING for the call. A position inside a clip whose
-  split was refused (a frozen track's MIDI clip, a take-lane clip) gets none:
-  that clip's entry says why, and it is listed with the others when the WARNING
-  names the clips' spans. A session clip spans no position. A MIDI clip on a
-  frozen track can't be cut, so its split is refused whether or not a position
-  is in it, like a take-lane clip's. A MIDI note that crosses a cut stays in the
-  earlier piece and ends at the cut, so that clip's entry says
+  split was refused (a clip on a frozen track or a take lane) gets none: that
+  clip's entry says why, and it is listed with the others when the WARNING names
+  the clips' spans. A session clip spans no position. A clip on a frozen track
+  can't be cut, so its split is refused whether or not a position is in it, like
+  a take-lane clip's. A MIDI note that crosses a cut stays in the earlier piece
+  and ends at the cut, so that clip's entry says
   `N notes crossed a cut and now end at it`. Each note counts once, however many
   cuts it crosses, and only cuts that landed count; a note that ends at a cut or
   loop end, or is muted, does not. If the notes can't be read, the cut goes

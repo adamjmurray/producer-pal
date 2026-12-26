@@ -1,8 +1,8 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-// A MIDI cut trims with create_midi_clip, which a frozen track refuses once the
-// work copy is already made. So it is refused before anything is made.
+// A cut trims with a clip it creates on the track, which a frozen track refuses
+// once the work copy is already made. So it is refused before anything is made.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -49,17 +49,19 @@ function copiesMadeOn(track: RegisteredMockObject): number {
 }
 
 describe("updateClip - splitting on a frozen track", () => {
-  it.each(["arrangementSplit", "split"])(
-    "refuses a MIDI clip's %s and makes nothing",
-    async (param) => {
-      const track = setupClip(true, true);
+  it.each([
+    ["a MIDI", "arrangementSplit", true],
+    ["a MIDI", "split", true],
+    ["an audio", "arrangementSplit", false],
+    ["an audio", "split", false],
+  ])("refuses %s clip's %s and makes nothing", async (_case, param, isMidi) => {
+    const track = setupClip(isMidi, true);
 
-      await expect(
-        updateClip({ id: "clip_1", [param]: "2|1" }),
-      ).rejects.toThrow(REFUSED.replace("arrangementSplit", param));
-      expect(track.call).not.toHaveBeenCalled();
-    },
-  );
+    await expect(updateClip({ id: "clip_1", [param]: "2|1" })).rejects.toThrow(
+      REFUSED.replace("arrangementSplit", param),
+    );
+    expect(track.call).not.toHaveBeenCalled();
+  });
 
   it("refuses a MIDI clip named by path", async () => {
     const track = setupClip(true, true);
@@ -127,10 +129,10 @@ describe("updateClip - splitting on a frozen track", () => {
   });
 
   it.each([
-    ["an audio clip on a frozen track", false, true],
-    ["a MIDI clip on an unfrozen track", true, false],
-  ])("cuts %s", async (_case, isMidi, isFrozen) => {
-    const track = setupClip(isMidi, isFrozen);
+    ["an audio", false],
+    ["a MIDI", true],
+  ])("cuts %s clip on an unfrozen track", async (_case, isMidi) => {
+    const track = setupClip(isMidi, false);
 
     registerEmptyScene();
 

@@ -127,8 +127,8 @@ on another track, so treat that row and the create rows as settled.
 A session clip moved to another slot on its own frozen track is refused by the
 tool with the freeze named (12.4.17).
 
-Arrangement clips, probed on 12.4.17 by freezing a track that held them (no test
-Set is saved that way):
+Arrangement clips, probed on 12.4.17 by freezing tracks that held them.
+`tracks-test` has such tracks, for the e2e tests:
 
 | Write to an arrangement clip on a frozen track   | Result                             |
 | ------------------------------------------------ | ---------------------------------- |
@@ -136,15 +136,23 @@ Set is saved that way):
 | `arrangementLength`, shorter or into empty space | lands                              |
 | `arrangementLength` over another clip, audio     | stops at that clip; the entry says |
 | `arrangementLength` over another clip, MIDI      | refused by the tool, freeze named  |
-| `arrangementSplit`, audio clip                   | lands                              |
-| `arrangementSplit`, MIDI clip                    | refused by the tool, freeze named  |
+| `arrangementSplit`                               | refused by the tool, freeze named  |
 | Envelopes                                        | refused by the tool, freeze named  |
 | Notes, audio clip gain                           | lands                              |
 
-The tool refuses the MIDI split before it starts. Left to run, it made its work
-copy past the song's end, then failed at the first `create_midi_clip` it trims
-with, and left that copy behind each time. An audio split trims with copies of a
-silent clip, never `create_midi_clip`.
+The tool refuses a split before it starts. Left to run:
+
+- **MIDI (probed):** it made its work copy past the song's end, then failed at
+  the first `create_midi_clip` it trims with, and left that copy behind each
+  time.
+- **Audio (probed):** it reported success. An unwarped clip came out right. A
+  warped, looping 1-bar clip cut at its middle left a second piece 1 bar long,
+  running 2 beats past the original end.
+- **Why, for audio (read from the code, not probed):** an audio split trims with
+  a silent clip it first creates in a session slot on the same track, which a
+  frozen track refuses. Nothing checks for that, so the trims do nothing and the
+  last piece is placed at full length. This doesn't explain why the unwarped
+  clip came out right.
 
 A MIDI clip lengthened over another clip needs `create_midi_clip` too, to clear
 the way. Left to run, it failed there and changed nothing.

@@ -82,15 +82,21 @@ A target the call couldn't carry out keeps its slot as a skip entry:
   warp markers, and an envelope written on a device param or a rack chain's
   mixer. A param the clip ignored doesn't count. It adds none for `name`,
   `color`, `timeSignature`, `scale`, `start`, `length`, `looping`, `firstStart`,
-  a move, an audio clip's split, `convert`, or an envelope on the track's own
-  volume, pan or sends.
+  a move, `convert`, or an envelope on the track's own volume, pan or sends.
 
-  A refusal is `track t2 (id 4) is frozen; ask the user to unfreeze it`. A MIDI
-  arrangement clip's `arrangementSplit` (or `split`) is refused with it too, as
-  `arrangementSplit ignored: <that>`, before anything is written. So is its
-  `arrangementLength` when it would grow over another clip, as
-  `arrangementLength ignored: <that>`; growing into empty space and shortening
-  work. An audio clip can be split and resized either way.
+  Known imprecision: on a target that was written, the note goes by what the
+  call asked for, not by what landed. So an update-device rename beside an
+  option the target refused, `transforms` that match nothing, and an update-clip
+  call that fails partway can each carry it though nothing unheard landed. It
+  errs toward telling the model about the freeze.
+
+  A refusal is `track t2 (id 4) is frozen; ask the user to unfreeze it`. An
+  arrangement clip's `arrangementSplit` (or `split`), MIDI or audio, is refused
+  with it too, as `arrangementSplit ignored: <that>`, before anything is
+  written. So is a MIDI clip's `arrangementLength` when it would grow over
+  another clip, as `arrangementLength ignored: <that>`; growing into empty space
+  and shortening work. An audio clip that would grow over another stops at it,
+  and says so.
 
 - **Live fails partway through a target:** if nothing of it landed, its entry is
   `ok: false` with a `detail`; if some of it landed, it keeps its normal entry

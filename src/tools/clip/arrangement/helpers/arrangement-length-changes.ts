@@ -77,8 +77,9 @@ export function handleArrangementLengthening({
 }: HandleArrangementLengtheningArgs): ClipIdResult[] {
   const track = LiveAPI.from(livePath.track(requireTrackIndex(clip)));
 
-  // Clearing the way of a MIDI clip takes create_midi_clip, which a frozen track
-  // refuses. Audio is cleared with a copy of a silent clip, which it allows.
+  // Clearing the way of a MIDI clip takes create_midi_clip, which throws on a
+  // frozen track. Clearing for audio does nothing there instead, so the clip
+  // stops at the next one and its entry says so.
   if (
     !isAudioClip &&
     !isTakeLaneClip(clip) &&
