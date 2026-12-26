@@ -124,9 +124,10 @@ clip — ask the user which ones if it isn't obvious.
   used it: re-rendering is minutes of UI automation. The temp track from
   `--session` is the script's own responsibility and is always removed.
 - **`PPAL-RENDER-TEMP-<6 hex>` is a reserved track-name pattern.** `--session`
-  deletes any track matching it before and after rendering, which also clears
-  leftovers from a crashed run. The random suffix is what keeps that sweep from
-  ever matching a real track.
+  refuses to start if any track matches it, and deletes only its own afterwards.
+  Wait for the other run to finish. A killed run leaves one, and Undo after a
+  run can bring one back: ask the user to check the track, and delete it to run
+  again.
 - **Export settings are sticky**, so the script forces all of them — Rendered
   Track, Include Return and Main Effects, Encode MP3/PCM, Normalize, Convert to
   Mono and the rest. What you last chose by hand can't leak into a render, and

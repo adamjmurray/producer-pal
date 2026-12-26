@@ -73,7 +73,7 @@ import {
   statSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { extname, join, resolve } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { windowsExport } from "./export-windows.mjs";
 
@@ -83,9 +83,8 @@ const IS_WINDOWS = process.platform === "win32";
 const PPAL_API = `http://localhost:${process.env.PPAL_PORT ?? 3350}/api/tools`;
 // The Rendered Track pop-up is matched by NAME, so the temp copy must not
 // collide with a real track — two identical entries make the choice ambiguous.
-// The random suffix matters for more than that: cleanup DELETES every track
-// matching TEMP_TRACK_RE without asking, so the pattern has to be one no human
-// would name a track.
+// A --session run also refuses to start while any track matches TEMP_TRACK_RE,
+// so the pattern has to be one no human would name a track.
 const TEMP_PREFIX = "PPAL-RENDER-TEMP-";
 const TEMP_TRACK_RE = /^PPAL-RENDER-TEMP-[0-9a-f]{6}$/;
 
@@ -237,16 +236,27 @@ async function renderAudio({ track, outDir, label = track, withReturns }) {
  * @returns {Promise<{audio: string, created: string[]}>} As `renderAudio`.
  */
 async function renderSessionClip({ track, scene, outDir, withReturns }) {
-  await removeTempTracks(); // a crashed earlier run could have left one behind
-  const source = await findTrackByName(track);
+  const tracks = await readTracks();
+  // Another run's temp track is never deleted: that run may still be rendering.
+  const existing = tracks
+    .filter((t) => TEMP_TRACK_RE.test(t.name))
+    .map((t) => JSON.stringify(t.name));
+  if (existing.length > 0) {
+    throw new Error(
+      `Another run may be using ${existing.join(", ")}: wait for it to finish. ` +
+        "If no run is active, it is a leftover: ask the user to check it and delete it, then run this again.",
+    );
+  }
+  const source = findTrackByName(tracks, track);
   const tempName = TEMP_PREFIX + randomBytes(3).toString("hex");
   process.stderr.write(`Staging "${track}" scene ${scene} for render…\n`);
-  const temp = await ppal("ppal-duplicate", {
-    id: source.id,
-    type: "track",
-    name: tempName,
-  });
   try {
+    // Inside the try: a duplicate that fails may still have made the track.
+    const temp = await ppal("ppal-duplicate", {
+      id: source.id,
+      type: "track",
+      name: tempName,
+    });
     const copy = await ppal("ppal-read-track", {
       path: temp.path,
       include: ["session-clips", "arrangement-clips"],
@@ -278,7 +288,7 @@ async function renderSessionClip({ track, scene, outDir, withReturns }) {
   } finally {
     // Never let cleanup mask a render error — warn instead of throwing, so a
     // leftover track is visible rather than silent.
-    await removeTempTracks().catch((err) =>
+    await removeTempTrack(tempName).catch((err) =>
       process.stderr.write(
         `Warning: could not delete the temp track "${tempName}": ${err.message}\n`,
       ),
@@ -287,29 +297,35 @@ async function renderSessionClip({ track, scene, outDir, withReturns }) {
 }
 
 /**
- * Delete every track whose name matches `TEMP_TRACK_RE` — ours, plus any left
- * behind by a run that crashed before its `finally`.
- * @returns {Promise<void>} Resolves once they're gone.
+ * Delete this run's temp track, found by name. No other track is touched.
+ * @param {string} name - The temp track's name.
+ * @returns {Promise<void>} Resolves once it's gone, or was never made.
  */
-async function removeTempTracks() {
-  const { tracks = [] } = await ppal("ppal-read-live-set", {
-    include: ["tracks"],
-  });
-  const ids = tracks.filter((t) => TEMP_TRACK_RE.test(t.name)).map((t) => t.id);
-  if (ids.length > 0) {
-    await ppal("ppal-delete", { id: ids.join(","), type: "track" });
+async function removeTempTrack(name) {
+  const tracks = await readTracks();
+  const ours = tracks.find((t) => t.name === name);
+  if (ours != null) {
+    await ppal("ppal-delete", { id: ours.id, type: "track" });
   }
 }
 
 /**
- * Look up a regular (audio/MIDI) track by exact name.
- * @param {string} name - Track name.
- * @returns {Promise<object>} The track overview object.
+ * @returns {Promise<object[]>} The Set's regular (audio/MIDI) tracks.
  */
-async function findTrackByName(name) {
+async function readTracks() {
   const { tracks = [] } = await ppal("ppal-read-live-set", {
     include: ["tracks"],
   });
+  return tracks;
+}
+
+/**
+ * Look up a regular (audio/MIDI) track by exact name.
+ * @param {object[]} tracks - The Set's tracks.
+ * @param {string} name - Track name.
+ * @returns {object} The track overview object.
+ */
+function findTrackByName(tracks, name) {
   const track = tracks.find((t) => t.name === name);
   if (track == null) {
     throw new Error(
@@ -496,10 +512,16 @@ function exportOptions(withReturns) {
  * default filename rather than typing one: the field is pre-filled differently
  * for track vs Main exports, and replacing it reliably is fragile. The caller
  * finds the render by extension instead.
+ *
+ * Every step waits on the panel's state, never on a timer: the Go-to-Folder
+ * sheet ignores Return while it is still resolving the path, so a timed Return
+ * is lost and the next one closes the sheet instead of saving.
  * @param {string} dir - Absolute output directory (fresh/empty).
  * @returns {string} The AppleScript fragment.
  */
 function buildSavePanelScript(dir) {
+  // A keystroke goes to whichever app is in front, so check before each one.
+  const guard = `if not frontmost then error "Live is no longer the front app, so the save panel was left open"`;
   return `
         set panel to missing value
         repeat 60 times
@@ -511,13 +533,57 @@ function buildSavePanelScript(dir) {
         end repeat
         if panel is missing value then error "Save panel did not appear"
         delay 0.5
+        ${guard}
         keystroke "g" using {command down, shift down}
-        delay 0.7
+        repeat 30 times
+          if (count of sheets of panel) > 0 then exit repeat
+          delay 0.1
+        end repeat
+        if (count of sheets of panel) is 0 then error "Go to Folder did not open in the save panel"
+        delay 0.3
+        ${guard}
         keystroke ${as(dir)}
-        delay 0.5
-        keystroke return
-        delay 0.7
-        keystroke return`;
+        -- Press Return until the sheet closes, giving each press time to land.
+        repeat 8 times
+          delay 0.5
+          if (count of sheets of panel) is 0 then exit repeat
+          ${guard}
+          keystroke return
+          repeat 30 times
+            if (count of sheets of panel) is 0 then exit repeat
+            delay 0.1
+          end repeat
+        end repeat
+        if (count of sheets of panel) > 0 then error "Go to Folder did not accept " & ${as(dir)}
+        -- Never save anywhere but the temp folder. The folder pop-up is read
+        -- by its place in the panel; if that can't be read, carry on.
+        set shown to ""
+        repeat 20 times
+          try
+            set shown to (value of pop up button 1 of splitter group 1 of panel) as text
+          end try
+          if shown is ${as(basename(dir))} then exit repeat
+          delay 0.1
+        end repeat
+        if shown is not "" and shown is not ${as(basename(dir))} then error "The save panel is in " & shown & ", not the temp folder"
+        -- Save (Return, the default button), and confirm the panel closed. A
+        -- failed read means Live is busy rendering, so the save went through.
+        set saved to false
+        repeat 3 times
+          ${guard}
+          keystroke return
+          repeat 20 times
+            try
+              if not (exists window "Save") then set saved to true
+            on error
+              set saved to true
+            end try
+            if saved then exit repeat
+            delay 0.1
+          end repeat
+          if saved then exit repeat
+        end repeat
+        if not saved then error "The save panel did not close"`;
 }
 
 /**
