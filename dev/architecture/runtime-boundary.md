@@ -237,7 +237,10 @@ The chat UI, voice and evals use `/mcp` like everyone else, so they mark
 themselves with `BUILT_IN_CLIENT_HEADER` (`src/shared/config.ts`). The portal
 must not send it: the app behind the portal has its own limit.
 
-The device's old Timeout control still sends `timeoutMs`; the server ignores it.
+Requests to the remote script have no limit of their own: V8 waits for the time
+its call has left and sends that, less a margin, as the request's expiry. Only
+reads that send no expiry have a fixed limit in Node
+(`REMOTE_SCRIPT_HTTP_TIMEOUT_MS`).
 
 ## Portal version
 

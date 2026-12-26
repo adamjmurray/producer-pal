@@ -1,13 +1,12 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-// Raising the tool timeout only helps a lookup its deadline cut short: one
-// lookup never waits longer than REMOTE_SCRIPT_REQUEST_TIMEOUT_MS.
+// A lookup waits as long as its call has left. Raising the tool timeout is only
+// suggested to one that had less than an MCP client's usual limit.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
 import { resolveBrowserDevice } from "#src/tools/device/create/helpers/browser-devices.ts";
-import { REMOTE_SCRIPT_REQUEST_TIMEOUT_MS } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 
 vi.mock(
   import("#src/live-api-adapter/protocols/node-request-v8-protocol.ts"),
@@ -29,12 +28,11 @@ const TOO_LONG =
 let now = START;
 
 describe.each([
-  ["cut short by the deadline", -1000, CUT_SHORT],
-  // What is left of the default 58s and 120s timeouts.
-  ["at the longest wait, with 9s to spare", 9000, TOO_LONG],
-  ["at the longest wait, with 71s to spare", 71_000, TOO_LONG],
-])("resolveBrowserDevice %s", (_, spareMs, reason) => {
-  const deadline = START + REMOTE_SCRIPT_REQUEST_TIMEOUT_MS + spareMs;
+  // What the default 58s and 120s timeouts leave a lookup.
+  ["with an MCP client's timeout", 54_000, CUT_SHORT],
+  ["with Producer Pal's own timeout", 116_000, TOO_LONG],
+])("resolveBrowserDevice %s", (_, leftMs, reason) => {
+  const deadline = START + leftMs;
   const failure = new Error(
     `could not look up "Pro-Q 4" in Live's browser: ${reason}`,
   );
@@ -72,6 +70,11 @@ describe.each([
 
     await expect(resolveBrowserDevice("Pro-Q 4", deadline)).rejects.toThrow(
       failure,
+    );
+    expect(requestNode).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      leftMs,
     );
   });
 });

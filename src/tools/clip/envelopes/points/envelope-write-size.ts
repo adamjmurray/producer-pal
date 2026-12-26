@@ -4,16 +4,16 @@
 // Whether one envelope line fits in the single Max message a write is sent as.
 // A message holds fewer points than a repeat may ask for.
 
+import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
 import { MAX_SINGLE_MESSAGE_BYTES } from "#src/shared/mcp-responses.ts";
 import {
   ENVELOPE_ROUTES,
   type EnvelopeWritePoint,
 } from "../remote-script-envelope-contract.ts";
-import { REMOTE_SCRIPT_REQUEST_TIMEOUT_MS } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { remoteScriptExpiry } from "#src/tools/shared/remote-script/remote-script-wait.ts";
 
-/** The longest expiry a write is sent with: the longest wait V8 gives one. */
-const LONGEST_EXPIRY_MS = remoteScriptExpiry(REMOTE_SCRIPT_REQUEST_TIMEOUT_MS);
+/** Longer than any expiry a write is sent with: a whole call at the longest timeout. */
+const LONGEST_EXPIRY_MS = remoteScriptExpiry(MAX_TIMEOUT_MS);
 
 /**
  * Why a write is too large for one Max message, checked before anything is

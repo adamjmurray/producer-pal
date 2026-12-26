@@ -561,16 +561,16 @@ describe("createDevice — a plug-in or Max for Live device", () => {
       );
     });
 
-    it("waits its usual time when there's plenty left", async () => {
+    it("uses all the time left when there's plenty", async () => {
       await createDevice(
         { device: "Pro-Q 4", path: "t0/d+" },
-        { deadline: START + 10 * REMOTE_SCRIPT_REQUEST_TIMEOUT_MS },
+        { deadline: START + 116_000 },
       );
 
       expect(requestNode).toHaveBeenLastCalledWith(
         REMOTE_SCRIPT_ROUTES.load,
-        expect.anything(),
-        REMOTE_SCRIPT_REQUEST_TIMEOUT_MS,
+        expect.objectContaining({ expiresInMs: 112_000 }),
+        114_000,
       );
     });
 

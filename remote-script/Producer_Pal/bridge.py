@@ -22,11 +22,16 @@ PORTS = (3349, *range(3351, 3359))
 
 # How long a request waits for Live's main thread to run it, and then for it to
 # finish. A request that sends `expires_in_ms` or `expires_at_ms` waits to start
-# until then, and its run gets REQUEST_TIMEOUT from when it starts, so time
-# queued behind other jobs isn't charged to it. One without either waits
-# REQUEST_TIMEOUT from queueing, then REQUEST_TIMEOUT more if the job has
-# started. Walking a big plugin folder for the first time is the slow case.
+# until then. Once started, its run gets until then too, or REQUEST_TIMEOUT if
+# that is longer, so time queued behind other jobs isn't charged to it. One
+# without either waits REQUEST_TIMEOUT from queueing, then REQUEST_TIMEOUT more
+# if the job has started. Walking a big plugin folder for the first time is the
+# slow case.
 REQUEST_TIMEOUT = 30.0
+
+# How far past its expiry a started job may still answer. Not less than the
+# client's own wait past it (1s), or this gives up while the client still waits.
+REPLY_GRACE = 1.0
 
 # The longest `expires_in_ms` taken, or `expires_at_ms` from now. A larger one
 # would only tie up a thread, and a huge one overflows the wait.
@@ -271,8 +276,7 @@ class _Job:
         return self._wait_for_reply()
 
     def _wait_from_start(self):
-        # An expiry: wait for the job to start until then, then give it
-        # REQUEST_TIMEOUT of its own.
+        # An expiry: wait for the job to start until then.
         if not self._started.wait(self._queue_limit()):
             with self._lock:
                 if not self._started.is_set():
@@ -285,15 +289,22 @@ class _Job:
     def _wait_for_reply(self):
         # The job started. If it finishes after the client stopped waiting, the
         # client reports a change that did happen.
+        limit = self._run_limit()
         try:
-            return self._reply.get(timeout=REQUEST_TIMEOUT)
+            return self._reply.get(timeout=limit)
         except queue.Empty:
             # `started` tells the client Live may have made the change anyway.
             return 504, {
                 "error": "Live started the request but didn't finish it within %ss"
-                % REQUEST_TIMEOUT,
+                % round(limit, 1),
                 "started": True,
             }
+
+    def _run_limit(self):
+        """How long to wait for a started job: at least REQUEST_TIMEOUT."""
+        if self._expires_at is None:
+            return REQUEST_TIMEOUT
+        return max(REQUEST_TIMEOUT, self._queue_limit() + REPLY_GRACE)
 
     def _queue_limit(self):
         """How long to wait for Live to start a job that has an expiry."""

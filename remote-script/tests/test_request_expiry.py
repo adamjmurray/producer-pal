@@ -205,12 +205,34 @@ class ExpiryTest(unittest.TestCase):
         # Live may have made the change, so the client must not call it a no-op.
         self.assertIs(payload["started"], True)
 
+    def test_a_started_job_gets_until_its_expiry_when_that_is_past_30s(self):
+        # And a moment more, since the client waits up to 1s past its expiry.
+        pending = job(Handler(), 100)
+        pending._started.set()
+        pending._reply = ReplyRecorder()
+
+        status, payload = pending.wait()
+
+        self.assertAlmostEqual(pending._reply.timeouts[0], 101, delta=0.5)
+        self.assertEqual(status, 504)
+        self.assertIn("didn't finish it within 101.0s", payload["error"])
+
+    def test_a_started_job_gets_30s_when_its_expiry_is_sooner(self):
+        pending = job(Handler(), 5)
+        pending._started.set()
+        pending._reply = ReplyRecorder()
+
+        pending.wait()
+
+        self.assertEqual(pending._reply.timeouts, [30.0])
+
     def test_a_started_job_with_an_expiry_that_never_finishes_gets_a_504(self):
         handler = BlockingHandler()
         pending = job(handler, 60)
         runner = threading.Thread(target=pending.run)
         runner.start()
         handler.started.wait(5)
+        pending._expires_at = time.monotonic()
         restore = short_timeout(0.2)
         try:
             status, payload = pending.wait()

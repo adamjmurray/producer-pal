@@ -13,10 +13,7 @@ import {
   presetScopeForDevice,
   resolveBrowserPreset,
 } from "#src/tools/device/create/helpers/browser-presets.ts";
-import {
-  type BrowserItem,
-  REMOTE_SCRIPT_REQUEST_TIMEOUT_MS,
-} from "#src/tools/device/create/helpers/remote-script-contract.ts";
+import { type BrowserItem } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { CONNECTION_LOST } from "#src/mcp-server/rpc/remote-script/remote-script-errors.ts";
 import { unreachedDetail } from "#src/tools/shared/validation/lists/named-targets.ts";
 
@@ -60,9 +57,9 @@ function driftDevice(): LiveAPI {
 }
 
 describe("resolveBrowserPreset", () => {
-  // At the longest wait there is, a longer tool timeout can't help.
+  // Past an MCP client's usual limit, the timeout is already raised.
   it.each([
-    ["the longest wait", REMOTE_SCRIPT_REQUEST_TIMEOUT_MS, TOO_LONG],
+    ["a long wait", 116_000, TOO_LONG],
     ["a wait the deadline cut short", 10_000, CUT_SHORT],
   ])("says why when V8 stopped after %s", async (_, waitMs, message) => {
     let now = 1000;
@@ -85,7 +82,7 @@ describe("resolveBrowserPreset", () => {
   });
 
   it.each([
-    ["the longest wait", null, TOO_LONG],
+    ["a long wait", 117_000, TOO_LONG],
     ["a wait the deadline cut short", 11_000, CUT_SHORT],
   ])("says why when the search ran out of %s", async (_, deadline, message) => {
     vi.spyOn(Date, "now").mockReturnValue(1000);

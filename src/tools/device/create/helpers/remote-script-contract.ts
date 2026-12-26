@@ -6,6 +6,7 @@
 // names, answers, timeouts.
 
 import { type PluginFormat } from "#src/mcp-server/live-library/library-types.ts";
+import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
 import { type RemoteScriptUnavailable } from "#src/tools/shared/remote-script/outdated-remote-script.ts";
 
 /** The Node routes V8 calls to reach the remote script. */
@@ -29,17 +30,16 @@ export const REMOTE_SCRIPT_ROUTES = {
 export const REMOTE_SCRIPT_HTTP_TIMEOUT_MS = 35_000;
 
 /**
- * How long V8 waits for a remote-script route. Cut short to fit the request's
- * deadline: V8 must answer before Node's tool timeout does, even if a load is
- * still queued.
+ * How long V8 waits for a remote-script route when the request has no deadline.
+ * With one, it waits for the time left (`remoteScriptWait`).
  */
 export const REMOTE_SCRIPT_REQUEST_TIMEOUT_MS = 45_000;
 
 /**
  * How long Node lets a remote-script route run. A backstop: the route's own
- * waits end sooner.
+ * waits end sooner, and no tool call outlasts this.
  */
-export const REMOTE_SCRIPT_ROUTE_TIMEOUT_MS = REMOTE_SCRIPT_REQUEST_TIMEOUT_MS;
+export const REMOTE_SCRIPT_ROUTE_TIMEOUT_MS = MAX_TIMEOUT_MS;
 
 /**
  * How much sooner than V8's wait a change expires. Covers the trip to the

@@ -9,7 +9,7 @@ import {
 
 /**
  * How long a read waits on a remote-script route for extra detail. It is never
- * worth holding the whole read up for the usual 45 seconds.
+ * worth holding the whole read up for the rest of the request's time.
  */
 export const READ_DETAIL_MAX_WAIT_MS = 3000;
 
@@ -20,10 +20,9 @@ export const READ_DETAIL_MAX_WAIT_MS = 3000;
 export const WRITE_AFTER_READ_RESERVE_MS = 3000;
 
 /**
- * How long V8 waits on a remote-script route: its usual wait, cut to what is
- * left of the request's time. V8 must answer before Node's tool timeout, or it
- * goes on creating devices the caller was told timed out, and a retry
- * duplicates them.
+ * How long V8 waits on a remote-script route: what is left of the request's
+ * time. V8 must answer before Node's tool timeout, or it goes on creating
+ * devices the caller was told timed out, and a retry duplicates them.
  * @param deadline - The request deadline, or null for none
  * @param reserveMs - Time to keep for work after the route answers
  * @returns The wait, or null when there's no time left to start
@@ -38,7 +37,7 @@ export function remoteScriptWait(
 
   const left = deadline - Date.now() - reserveMs;
 
-  return left > 0 ? Math.min(REMOTE_SCRIPT_REQUEST_TIMEOUT_MS, left) : null;
+  return left > 0 ? left : null;
 }
 
 /**

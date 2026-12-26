@@ -7,6 +7,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
+import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
 import { MAX_SINGLE_MESSAGE_BYTES } from "#src/shared/mcp-responses.ts";
 import { clearMockRegistry } from "#src/test/mocks/mock-registry.ts";
 import { ENVELOPE_ROUTES } from "#src/tools/clip/envelopes/remote-script-envelope-contract.ts";
@@ -47,6 +48,18 @@ function points(count: number, longer = 0): string {
 const TOO_MANY =
   /^envelope "[^"]+": not written: 900 points are too many to send in one write \(about \d{3} fit\)$/;
 
+/**
+ * Write envelopes with the longest timeout, whose expiry has the most digits.
+ * @param envelopes - The envelopes param
+ * @returns The call's result
+ */
+function writeEnvelopes(envelopes: string): ReturnType<typeof updateClip> {
+  return updateClip(
+    { id: "123", envelopes },
+    { deadline: Date.now() + MAX_TIMEOUT_MS },
+  );
+}
+
 /** The write route's calls so far. */
 function writes(): unknown[][] {
   return vi
@@ -63,7 +76,7 @@ function writes(): unknown[][] {
 async function mostThatFit(
   target: string,
 ): Promise<{ fit: number; spare: number }> {
-  await updateClip({ id: "123", envelopes: `${target}: ${points(300)}` });
+  await writeEnvelopes(`${target}: ${points(300)}`);
 
   const [[route, args]] = writes() as [[string, { points: unknown[] }]];
   const all = Array.from({ length: 900 }, () => args.points[0]);
@@ -90,15 +103,9 @@ async function fitThenOver(target: string, over: string) {
 
   vi.mocked(requestNode).mockClear();
 
-  const written = await updateClip({
-    id: "123",
-    envelopes: `${target}: ${points(fit, spare)}`,
-  });
+  const written = await writeEnvelopes(`${target}: ${points(fit, spare)}`);
   const sent = writes().length;
-  const refused = await updateClip({
-    id: "123",
-    envelopes: `${over}: ${points(fit, spare + 1)}`,
-  });
+  const refused = await writeEnvelopes(`${over}: ${points(fit, spare + 1)}`);
 
   return { fit, written, sent, refused, sentAfter: writes().length };
 }

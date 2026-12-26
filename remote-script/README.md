@@ -123,8 +123,9 @@ that changes the Set (`/load`, `/hotswap`, `/replace-producer-pal`,
 it has left, so one deadline covers the lookup and the load, and a change it
 stopped waiting for isn't made later. `/undo/end` carries a deadline too, just
 under the write queue's 1 s wait. A new route that changes the Set must carry
-one as well. A job Live started but didn't finish in 30s is also a 504, with
-`started: true`: Live may have made the change.
+one as well. A job Live started but didn't finish by a second past its deadline,
+or in 30s if that is longer, is also a 504, with `started: true`: Live may have
+made the change.
 
 ### `GET /ping`
 
@@ -258,11 +259,12 @@ buffering across ticks, and a blocking bug would freeze Live's UI. Each
 connection carries one request, since a Set reload replaces the script and a
 kept-alive connection would still reach the old one. With `expires_in_ms` or
 `expires_at_ms`, the HTTP thread waits for Live to start the job until then (a
-job still queued is skipped), and a started job gets its own 30s to finish, so
-time queued behind other jobs doesn't count against it. Without either, the
-thread waits 30s for the reply, and 30s more if the job started in that time.
-`expires_at_ms` is turned into a time from now when the thread takes the
-request, so the time it sat waiting for a busy Live has already counted.
+job still queued is skipped). A started job gets until a second past then to
+finish, or 30s if that is longer, so time queued behind other jobs doesn't count
+against it. Without either, the thread waits 30s for the reply, and 30s more if
+the job started in that time. `expires_at_ms` is turned into a time from now
+when the thread takes the request, so the time it sat waiting for a busy Live
+has already counted.
 
 - `http_server.py`: the HTTP server and the port file; never touches Live
 - `bridge.py`: the main-thread pump and the methods Live calls on a control
@@ -323,7 +325,7 @@ files as last loaded. `/reload` returns the same `hash`.
 ## Notes
 
 - **First plugin listing is slow**: Live scans the plugin folders. That's why a
-  running job gets 30s.
+  running job gets at least 30s.
 - **Loads finish inside `load_item()`**, plug-ins and Max devices included, so
   the response already shows the new device. Checked on Live 12.4; hotswap on
   12.3 too.

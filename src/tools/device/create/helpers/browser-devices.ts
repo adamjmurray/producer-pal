@@ -9,6 +9,7 @@ import {
   type NodeResponse,
   requestNode,
 } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
+import { DEFAULT_MCP_TIMEOUT_MS } from "#src/shared/config.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { waitUntil } from "#src/shared/max/v8-wait-until.ts";
@@ -19,7 +20,6 @@ import {
   type BrowserItemResolution,
   PRODUCER_PAL_REMOVED,
   REMOTE_SCRIPT_EXPIRY_MARGIN_MS,
-  REMOTE_SCRIPT_REQUEST_TIMEOUT_MS,
   REMOTE_SCRIPT_ROUTES,
 } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import {
@@ -68,15 +68,15 @@ const RAISE_TIMEOUT =
 
 /**
  * Why a browser search stopped. A re-run is quicker, since Live keeps what it
- * scanned, so only a repeat points at the tool timeout, and only when the
- * request's deadline cut the search short: a longer timeout can't help one that
- * had the longest wait there is.
+ * scanned, so only a repeat points at the tool timeout, and only when the search
+ * had less than an MCP client's usual limit. With more, the timeout is already
+ * raised: Producer Pal's own chat and REST start at the maximum.
  * @param nothingDone - What is still undone, e.g. "nothing was created"
  * @param waitMs - How long the search was given
  * @returns The reason, worded for the model
  */
 export function lookupOutOfTime(nothingDone: string, waitMs: number): string {
-  return waitMs < REMOTE_SCRIPT_REQUEST_TIMEOUT_MS
+  return waitMs < DEFAULT_MCP_TIMEOUT_MS
     ? `${REQUEST_OUT_OF_TIME} searching Live's browser; ${nothingDone}, re-run it. If it keeps happening, ${RAISE_TIMEOUT}`
     : `Live's browser took too long to search; ${nothingDone}, re-run it`;
 }
