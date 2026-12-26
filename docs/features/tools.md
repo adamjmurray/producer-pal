@@ -414,7 +414,9 @@ for how it reads under [MIDI JSON](/features/midi-notation#midi-json) and
 
 **Off by default.** Lets the AI ask for an audio clip's source file, so a model
 that accepts audio can listen to it. Your AI app has to pass MCP audio on to the
-model, and many don't.
+model, and many don't. Tested in December 2026: Codex CLI with GPT-6.3 Astra
+plays it. Codex with other models, Claude Code, and Antigravity (CLI and
+desktop) don't pass audio to the model.
 
 - The AI gets the whole file, not what the clip sounds like: no warp, pitch,
   gain, effects or cropping

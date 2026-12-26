@@ -236,6 +236,23 @@ describe("ToolToggles", () => {
     expect(setSampleAudioEnabled).toHaveBeenCalledExactlyOnceWith(true);
   });
 
+  it("says which models can play sample audio", () => {
+    render(<ToolToggles {...defaultProps} />);
+
+    const buttons = screen.getAllByRole("button", { name: "Tool description" });
+
+    // Sample audio is the only tooltip that names a model.
+    for (const button of buttons) {
+      fireEvent.click(button);
+    }
+
+    expect(
+      screen.getByText(
+        /As of December 2026, only OpenAI's GPT-6\.3 Astra \(in Codex CLI\) is known to play the audio\. Other clients we tested drop it\./,
+      ),
+    ).toBeDefined();
+  });
+
   describe("checkbox interactions", () => {
     it("all checkboxes are checked when all tools are enabled", () => {
       render(<ToolToggles {...defaultProps} />);
