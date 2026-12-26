@@ -110,11 +110,20 @@ export function parseArgs(argv) {
  */
 export async function recordAudio(opts, { signal } = {}) {
   const call = (tool, args, extra) => ppal(tool, args, { signal, ...extra });
-  const before = await readSet(call);
+  const before = await call("ppal-read-live-set", {
+    include: ["tracks", "recording"],
+  });
   const existing = allTracks(before).filter((t) => TEMP_TRACK_RE.test(t.name));
   if (existing.length > 0) {
     throw new Error(
       `Another run may be using ${names(existing)}. Wait for it to finish or ask the user to check for leftover tracks.`,
+    );
+  }
+  if (before.recordMode !== false) {
+    throw new Error(
+      before.recordMode === true
+        ? "Arrangement Record is on. Let the take finish, or turn it off, then run this again."
+        : "Cannot verify that Arrangement Record is off. Check your Producer Pal version.",
     );
   }
   refuseSessionClips(before);

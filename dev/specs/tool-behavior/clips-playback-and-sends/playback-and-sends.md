@@ -129,9 +129,12 @@ the `endTime` stop in every way not listed here.
 `play-arrangement` with `record: true` records the armed tracks from the start
 position, so `startTime` and `endTime` record an exact range.
 
+- **Check the switch independently of playback.** `ppal-read-live-set` with
+  `include: ["recording"]` reports `recordMode` even during Count-In. Only
+  `false` confirms Arrangement Record is off.
 - **It turns on Live's arrangement record (`record_mode`) and nothing turns it
   off**: Live does when the transport stops, by a `stop`, the `endTime` stop or
-  the user. It isn't a Live Set property in the read or update tools.
+  the user. `ppal-update-live-set` cannot change it.
 - **It turns recording on and calls `start_playing` in the same request**,
   stopped or playing, so the take starts at the start position. Recording on
   alone starts nothing when Live's "Start Transport with Record" is off, and

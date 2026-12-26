@@ -412,6 +412,26 @@ describe("record-audio", () => {
     expect(calls.some((c) => c.args.record === true)).toBe(false);
   });
 
+  it.each([{ recordMode: true, isPlaying: true }, { recordMode: true }, {}])(
+    "refuses before probing playback when recording may be active: %j",
+    async (transport) => {
+      const calls = fakeLive({ transport });
+
+      await expect(recordAudio(RECORD)).rejects.toThrow(/Arrangement Record/);
+      expect(steps(calls)).toStrictEqual(["ppal-read-live-set"]);
+      expect(calls[0]?.args.include).toStrictEqual(["tracks", "recording"]);
+    },
+  );
+
+  it("still interrupts ordinary playback", async () => {
+    fakeLive({ transport: { recordMode: false, isPlaying: true } });
+
+    await expect(recordAudio(RECORD)).resolves.toHaveProperty(
+      "cleanupErrors",
+      [],
+    );
+  });
+
   it("refuses while Session clips are playing", async () => {
     const calls = fakeLive({
       tracks: [{ id: "1", path: "t0", name: "Bass", playingSlotIndex: 2 }],
