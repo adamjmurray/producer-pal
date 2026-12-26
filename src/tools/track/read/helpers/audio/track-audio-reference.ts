@@ -108,7 +108,7 @@ export function compareToReference(
   }
 
   if (ref.lufs < SILENCE_LUFS) {
-    return `Reference ${reference} ${heard} is silent. Choose reference bars with audio.`;
+    return `Reference ${reference} ${heard} is silent. Set audioReferenceRange to bars where it has audio.`;
   }
 
   const lines = [
@@ -203,7 +203,7 @@ function differingBands(
 
 function shares(parts: Contributor[], band: ListenerBand): string {
   if (parts.length === 0) {
-    return "No track the mix hears has a listener to say which tracks.";
+    return "No track the mix hears was measured to say which tracks.";
   }
 
   const top = rankContributors(parts, band)

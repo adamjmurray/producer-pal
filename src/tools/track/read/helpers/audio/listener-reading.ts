@@ -94,6 +94,7 @@ export type BarRange = [from: number, to: number];
 /** What to read: song bars, or a Session clip slot's latest run of bars. */
 export type AudioTarget = BarRange | { slot: number };
 
+/** The listener device's own loudness gate (`ABSOLUTE_GATE_LUFS` in listener.js): below it nothing was audible. */
 export const SILENCE_LUFS = -70;
 
 // A band this far below the loudest picks up its neighbours' audio and reads

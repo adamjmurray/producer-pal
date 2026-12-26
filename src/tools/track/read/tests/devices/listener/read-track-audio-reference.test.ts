@@ -394,7 +394,7 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
 
     expect(compare().slice(1)).toStrictEqual([
-      "250-500 Hz: +3 dB vs reference (level-matched). No track the mix hears has a listener to say which tracks.",
+      "250-500 Hz: +3 dB vs reference (level-matched). No track the mix hears was measured to say which tracks.",
       "Not counted (nothing measured): Bare.",
       "Not counted (frozen, so a listener can't hear it): Ice.",
     ]);
@@ -501,7 +501,7 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
 
     expect(compare()[1]).toBe(
-      "20-60 Hz: +3 dB vs reference (level-matched). No track the mix hears has a listener to say which tracks.",
+      "20-60 Hz: +3 dB vs reference (level-matched). No track the mix hears was measured to say which tracks.",
     );
   });
 
@@ -569,7 +569,7 @@ describe("readOneTrack include audio with audioReference", () => {
       expect(lines[1]).toContain("2-4 kHz: -3 dB vs reference");
     } else {
       expect(lines).toStrictEqual([
-        "Reference t3 bars 9-12 (7.3 s) is silent. Choose reference bars with audio.",
+        "Reference t3 bars 9-12 (7.3 s) is silent. Set audioReferenceRange to bars where it has audio.",
       ]);
     }
   });
