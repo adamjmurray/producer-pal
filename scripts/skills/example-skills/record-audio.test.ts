@@ -249,24 +249,38 @@ describe("record-audio", () => {
     ]);
   });
 
-  it("deletes leftover temp tracks, and only exact matches", async () => {
+  it.each([1, 2])(
+    "refuses %i existing temp track(s) before probing playback",
+    async (count) => {
+      const temps = [
+        { id: "5", path: "t1", name: "PPAL-RECORD-TEMP-a1b2c3" },
+        { id: "6", path: "t2", name: "PPAL-RECORD-TEMP-123456" },
+      ].slice(0, count);
+      const calls = fakeLive({
+        tracks: [{ id: "1", path: "t0", name: "Bass" }, ...temps],
+      });
+
+      await expect(recordAudio(RECORD)).rejects.toThrow(
+        temps.map((t) => `"${t.name}"`).join(", "),
+      );
+      expect(steps(calls)).toStrictEqual(["ppal-read-live-set"]);
+    },
+  );
+
+  it("leaves similarly named tracks alone", async () => {
     const calls = fakeLive({
       tracks: [
         { id: "1", path: "t0", name: "Bass" },
-        { id: "5", path: "t1", name: "PPAL-RECORD-TEMP-a1b2c3" },
-        { id: "6", path: "t2", name: "PPAL-RECORD-TEMP-a1b2c3 copy" },
+        { id: "5", path: "t1", name: "PPAL-RECORD-TEMP-a1b2c3 copy" },
+        { id: "6", path: "t2", name: "PPAL-RECORD-TEMP-a1b2" },
       ],
     });
 
     await recordAudio(RECORD);
 
-    expect(argsOf(calls, "ppal-delete")[0]).toStrictEqual({
-      type: "track",
-      id: "5",
-    });
-    expect(process.stderr.write).toHaveBeenCalledWith(
-      'Deleting temp tracks left by an earlier run: "PPAL-RECORD-TEMP-a1b2c3"\n',
-    );
+    expect(argsOf(calls, "ppal-delete")).toStrictEqual([
+      { type: "track", id: "9" },
+    ]);
   });
 
   it("fails loudly when another track recorded too", async () => {
