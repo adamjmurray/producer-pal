@@ -165,8 +165,10 @@ Session.
 
 **Breakpoints.** The saved `.als` stores each lane as an `AutomationEnvelope`
 keyed by the parameter's `AutomationTarget` id, with timed events and curve
-controls. Not checked here. It reflects the last save only, and Producer Pal
-can't trigger a save.
+controls. The `ableton-read-als` skill reads them
+(`examples/skills/ableton-read-als/als-automation.mjs`). Not checked against
+lanes drawn in Live. It reflects the last save only, and Producer Pal can't
+trigger a save.
 
 ## Dead ends
 

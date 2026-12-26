@@ -84,10 +84,11 @@ a draggable Session clip); only the final drop is manual.
 
 - **[`ableton-read-als`](ableton-read-als/)** — read `.als` files straight from
   disk: tracks, device chains (racks, drum pads, macros, parameters, presets),
-  clips, mixer, routing, scenes, locators. Point it at one Set or a whole
-  projects folder. The one skill here that needs neither Live nor the device, so
-  it's the way to compare many projects at once ("what master chain do I usually
-  use?"). Live 11 and 12 files, any platform, read-only.
+  clips, mixer, routing, scenes, locators, and arrangement automation
+  breakpoints. Point it at one Set or a whole projects folder. The one skill
+  here that needs neither Live nor the device, so it's the way to compare many
+  projects at once ("what master chain do I usually use?"). Live 11 and 12
+  files, any platform, read-only.
 
 ## Open Sets
 

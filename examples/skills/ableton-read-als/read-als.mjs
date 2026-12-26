@@ -8,13 +8,16 @@
 // Options:
 //   --include <list>   comma-separated sections, or "all". Default: devices
 //                      tracks (always) devices parameters clips mixer routing
-//                      scenes locators
+//                      scenes locators automation
+//   --bars <range>     automation only: a bar or bars, like 9 or 9-16
+//   --max-points <n>   automation only: most points to print per lane (100)
 //   --compact          one JSON document per line, no indentation
 //
 // Examples:
 //   node read-als.mjs "My Song Project/My Song.als"
 //   node read-als.mjs ~/Music/Ableton/Projects --include devices,parameters
 //   node read-als.mjs song.als --include all
+//   node read-als.mjs song.als --include automation --bars 9-16
 //
 // Library:
 //   import { readAls } from "./read-als.mjs";
@@ -27,6 +30,16 @@ import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import { automationReader, decodeTimeSignature } from "./als-automation.mjs";
+import {
+  child,
+  children,
+  iterate,
+  parseXml,
+  setUnique,
+  text,
+  value,
+} from "./als-xml.mjs";
 
 const SECTIONS = [
   "devices",
@@ -36,6 +49,7 @@ const SECTIONS = [
   "routing",
   "scenes",
   "locators",
+  "automation",
 ];
 
 // Live's color palette, by color index. Captured from Live 12 by setting a
@@ -190,94 +204,22 @@ const RACK_TAGS = new Set([
 ]);
 
 // ---------------------------------------------------------------------------
-// Minimal XML → tree. Every .als element is either <Tag Value="…"/> or a
-// container; text content (a few binary blobs) is ignored.
-
-function parseXml(xml) {
-  const root = { tag: "", attrs: {}, children: [] };
-  const stack = [root];
-  const tagRe = /<(\/?)([\w.:-]+)((?:\s+[\w.:-]+="[^"]*")*)\s*(\/?)>/g;
-  const attrRe = /([\w.:-]+)="([^"]*)"/g;
-  let m;
-  while ((m = tagRe.exec(xml)) != null) {
-    const [, closing, tag, attrText, selfClosing] = m;
-    if (closing) {
-      stack.pop();
-      continue;
-    }
-    const attrs = {};
-    let a;
-    while ((a = attrRe.exec(attrText)) != null) {
-      attrs[a[1]] = unescape(a[2]);
-    }
-    const node = { tag, attrs, children: [] };
-    stack.at(-1).children.push(node);
-    if (!selfClosing) {
-      stack.push(node);
-    }
-  }
-  return root.children[0];
-}
-
-function unescape(s) {
-  return s.includes("&")
-    ? s
-        .replaceAll("&lt;", "<")
-        .replaceAll("&gt;", ">")
-        .replaceAll("&quot;", '"')
-        .replaceAll("&apos;", "'")
-        .replaceAll(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-        .replaceAll("&amp;", "&")
-    : s;
-}
-
-function child(node, ...path) {
-  let cur = node;
-  for (const tag of path) {
-    cur = cur?.children.find((c) => c.tag === tag);
-  }
-  return cur;
-}
-
-function children(node, ...path) {
-  return child(node, ...path)?.children ?? [];
-}
-
-// A name, path or display string, kept as written ("808" stays a string).
-function text(node, ...path) {
-  return child(node, ...path)?.attrs.Value;
-}
-
-// A numeric or boolean field. Never use it for names: it converts anything
-// number-like.
-function value(node, ...path) {
-  const v = text(node, ...path);
-  if (v == null) {
-    return undefined;
-  }
-  if (v === "true") {
-    return true;
-  }
-  if (v === "false") {
-    return false;
-  }
-  if (v !== "" && !Number.isNaN(Number(v))) {
-    return Number(v);
-  }
-  return v;
-}
-
-// ---------------------------------------------------------------------------
 // Live Set
 
 /**
  * Reads one .als file into a plain object.
  * @param {string} file - Path to the .als
- * @param {{ include?: string[] }} [options]
+ * @param {{ include?: string[], bars?: string, maxPoints?: number }} [options]
  * @returns {object} The Set summary
  */
 export function readAls(file, options = {}) {
   const include = resolveInclude(options.include);
+  if (
+    !include.has("automation") &&
+    (options.bars != null || options.maxPoints != null)
+  ) {
+    throw new Error("bars and maxPoints need the automation section");
+  }
   const xml = gunzipSync(readFileSync(file)).toString("utf8");
   const doc = parseXml(xml);
   const liveSet = child(doc, "LiveSet");
@@ -315,13 +257,23 @@ export function readAls(file, options = {}) {
   }
 
   const tracks = children(liveSet, "Tracks");
+  let readAutomation;
+  if (include.has("automation")) {
+    result.automationNote = automationNote(statSync(file).mtime);
+    readAutomation = automationReader(mainTrack, tracks, options);
+  }
+
   const groupNames = new Map(
     tracks
       .filter((t) => t.tag === "GroupTrack")
       .map((t) => [t.attrs.Id, text(t, "Name", "EffectiveName")]),
   );
-  result.tracks = tracks.map((t) => readTrack(t, include, groupNames));
-  result.mainTrack = readTrack(mainTrack, include, groupNames);
+  const read = (t) => ({
+    ...readTrack(t, include, groupNames),
+    ...(readAutomation && { automation: readAutomation(t) }),
+  });
+  result.tracks = tracks.map(read);
+  result.mainTrack = read(mainTrack);
   return result;
 }
 
@@ -366,15 +318,9 @@ function initialValue(mainTrack, mainMixer, parameter) {
   return first?.value ?? value(mainMixer, parameter, "Manual");
 }
 
-// Live stores the main time signature as denominatorIndex * 99 + numerator - 1,
-// where the denominator is 2 ** denominatorIndex. 201 is 4/4.
-function decodeTimeSignature(encoded) {
-  if (typeof encoded !== "number") {
-    return undefined;
-  }
-  const numerator = (encoded % 99) + 1;
-  const denominator = 2 ** Math.floor(encoded / 99);
-  return `${numerator}/${denominator}`;
+// The file stores no save time, so the modified time is the closest there is.
+function automationNote(modified) {
+  return `Automation is as of the last save, not what is open in Live now: unsaved changes are missing. File last modified ${modified.toISOString()} (a copy or sync can change this time).`;
 }
 
 function color(index) {
@@ -575,16 +521,6 @@ function readPluginParameters(device) {
   return params;
 }
 
-// Names can repeat (two macros both called "Filter"), so a repeat gets a
-// numbered key instead of overwriting the first: "Filter (2)".
-function setUnique(obj, name, val) {
-  let key = name;
-  for (let n = 2; Object.hasOwn(obj, key); n++) {
-    key = `${name} (${n})`;
-  }
-  obj[key] = val;
-}
-
 // A parameter is any element with a Manual value. Containers (an EQ band, a
 // compressor's sidechain) are flattened with a dotted name.
 const SKIP_PARAMETER_TAGS = new Set([
@@ -615,13 +551,6 @@ function readParameters(device, prefix = "", depth = 0) {
     }
   }
   return params;
-}
-
-function* iterate(node) {
-  yield node;
-  for (const c of node.children) {
-    yield* iterate(c);
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -711,13 +640,21 @@ function findSets(paths) {
 function main(argv) {
   const paths = [];
   let include;
+  let bars;
+  let maxPoints;
   let compact = false;
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
+  // "--name=value" reads the same as "--name value".
+  const args = argv.flatMap(
+    (arg) => /^(--[\w-]+)=(.*)$/s.exec(arg)?.slice(1) ?? [arg],
+  );
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
     if (arg === "--include") {
-      include = argv[++i]?.split(",").map((s) => s.trim());
-    } else if (arg.startsWith("--include=")) {
-      include = arg.slice(10).split(",");
+      include = args[++i]?.split(",").map((s) => s.trim());
+    } else if (arg === "--bars") {
+      bars = args[++i] ?? "";
+    } else if (arg === "--max-points") {
+      maxPoints = Number(args[++i]);
     } else if (arg === "--compact") {
       compact = true;
     } else if (arg === "--help" || arg === "-h") {
@@ -740,7 +677,7 @@ function main(argv) {
       return f;
     }
     try {
-      return readAls(f, { include });
+      return readAls(f, { include, bars, maxPoints });
     } catch (error) {
       return { file: resolve(f), error: error.message };
     }
@@ -756,7 +693,7 @@ function main(argv) {
 
 function usage(code) {
   console.error(
-    "Usage: node read-als.mjs <file.als | folder> [...] [--include devices,parameters,clips,mixer,routing,scenes,locators|all] [--compact]",
+    "Usage: node read-als.mjs <file.als | folder> [...] [--include devices,parameters,clips,mixer,routing,scenes,locators,automation|all] [--bars 9-16] [--max-points 100] [--compact]",
   );
   process.exit(code);
 }
