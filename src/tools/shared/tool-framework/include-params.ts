@@ -21,6 +21,7 @@ const COLOR = "color";
 const CLIPS = "clips";
 const MIXER = "mixer";
 const LOCATORS = "locators";
+const RECORDING = "recording";
 
 /** The read tools that take `include`, by what they read. */
 type IncludeToolType = "song" | "track" | "scene" | "clip";
@@ -31,7 +32,7 @@ type IncludeToolType = "song" | "track" | "scene" | "clip";
  * in step.
  */
 export const ALL_INCLUDE_OPTIONS: Record<IncludeToolType, string[]> = {
-  song: ["scenes", "routings", TRACKS, COLOR, MIXER, LOCATORS],
+  song: ["scenes", "routings", TRACKS, COLOR, MIXER, LOCATORS, RECORDING],
   track: [
     SESSION_CLIPS,
     ARRANGEMENT_CLIPS,
@@ -84,6 +85,7 @@ export interface IncludeFlags {
   includeSampleAudio: boolean;
   includeMixer: boolean;
   includeLocators: boolean;
+  includeRecording: boolean;
 }
 
 /**
@@ -120,6 +122,7 @@ export function parseIncludeArray(
       includeSampleAudio: Boolean(defaults.includeSampleAudio),
       includeMixer: Boolean(defaults.includeMixer),
       includeLocators: Boolean(defaults.includeLocators),
+      includeRecording: Boolean(defaults.includeRecording),
     };
   }
 
@@ -153,6 +156,7 @@ export function parseIncludeArray(
       includeSampleAudio: false,
       includeMixer: false,
       includeLocators: false,
+      includeRecording: false,
     };
   }
 
@@ -178,6 +182,7 @@ export function parseIncludeArray(
     includeSampleAudio: includeSet.has(SAMPLE_AUDIO),
     includeMixer: includeSet.has(MIXER),
     includeLocators: includeSet.has(LOCATORS),
+    includeRecording: includeSet.has(RECORDING),
   };
 }
 
@@ -206,6 +211,7 @@ const FLAG_TO_OPTION: [keyof IncludeFlags, string][] = [
   ["includeSampleAudio", SAMPLE_AUDIO],
   ["includeMixer", MIXER],
   ["includeLocators", LOCATORS],
+  ["includeRecording", RECORDING],
 ];
 
 /**
@@ -233,6 +239,7 @@ export const READ_SONG_DEFAULTS: Partial<IncludeFlags> = {
   includeColor: false,
   includeMixer: false,
   includeLocators: false,
+  includeRecording: false,
 };
 
 /**

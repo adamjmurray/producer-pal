@@ -14,6 +14,7 @@ export interface FakeTrack {
 }
 
 export interface FakeOptions {
+  transport?: { recordMode?: boolean; isPlaying?: boolean };
   tracks?: FakeTrack[];
   /** autoStop lines: the record call's, then each wait-for-stop's */
   autoStops?: string[];
@@ -63,6 +64,7 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
       { id: "2", path: "t1", name: "Keys", isArmed: true },
     ]
   ).map((t) => ({ ...t }));
+  const transport = options.transport ?? { recordMode: false };
   const autoStops = [...(options.autoStops ?? ["stopped at 2|1"])];
   const calls: Logged[] = [];
   let startTime = "3|1";
@@ -109,6 +111,7 @@ export function fakeLive(options: FakeOptions = {}): Logged[] {
     switch (tool) {
       case "ppal-read-live-set":
         return {
+          ...transport,
           timeSignature: "4/4",
           tracks: tracks.map((t) => ({ ...t })),
           returnTracks: [],

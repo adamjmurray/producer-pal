@@ -37,6 +37,9 @@ reports.
 - `routings` — propagated: adds routing info to tracks
 - `mixer` — propagated: adds gain, pan, sends to tracks
 - `color` — propagated: adds hex color to tracks and scenes
+- `recording` — adds `recordMode`, the Arrangement Record switch (true or
+  false). Omitted if unreadable. Check it independently of `isPlaying` during
+  Count-In.
 - `locators` — adds arrangement cue points with names and bar|beat positions
 
 For device details, use `ppal-read-track` with `devices` include. For clip

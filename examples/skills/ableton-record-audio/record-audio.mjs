@@ -112,7 +112,16 @@ export function parseArgs(argv) {
  */
 export async function recordAudio(opts, { signal } = {}) {
   const call = (tool, args, extra) => ppal(tool, args, { signal, ...extra });
-  const before = await readSet(call);
+  const before = await call("ppal-read-live-set", {
+    include: ["tracks", "recording"],
+  });
+  if (before.recordMode !== false) {
+    throw new Error(
+      before.recordMode === true
+        ? "Arrangement Record is on. Wait for the take to finish."
+        : "Cannot verify that Arrangement Record is off. Check your Producer Pal version.",
+    );
+  }
   refuseSessionClips(before);
   const source = resolveSource(opts.track, before);
   // Read before the first write: if it can't be read, it couldn't be put back.

@@ -240,6 +240,31 @@ describe("readLiveSet - basic reading", () => {
     });
   });
 
+  it.each([
+    [0, 0],
+    [0, 1],
+    [1, 0], // Count-In
+    [1, 1],
+  ])(
+    "reports record_mode %i independently of is_playing %i on request",
+    (recordMode, playing) => {
+      setupTracklessLiveSet({ record_mode: recordMode, is_playing: playing });
+
+      expect(readLiveSet()).not.toHaveProperty("recordMode");
+      expect(readLiveSet({ include: ["recording"] }).recordMode).toBe(
+        recordMode === 1,
+      );
+    },
+  );
+
+  it("does not report an unreadable record switch as off", () => {
+    setupTracklessLiveSet({ record_mode: null });
+
+    expect(readLiveSet({ include: ["recording"] })).not.toHaveProperty(
+      "recordMode",
+    );
+  });
+
   it("reports an all-digit Live Set name as a string", () => {
     // Live hands back an all-digit project name as a number, not a string.
     setupTracklessLiveSet({ name: 5678, scale_mode: 0, tempo: 100 });

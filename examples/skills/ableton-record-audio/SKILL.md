@@ -67,6 +67,8 @@ fight over the transport.
   (`PPAL_PORT` to override).
 - Live's **Count-In set to None** (Settings → Record, Warp & Launch). Recording
   is refused otherwise, and the script passes the message on.
+- **Arrangement Record off.** The script refuses if the switch is on or cannot
+  be read, even if the transport looks stopped during Count-In.
 - **No Session clips playing.** Recording writes them into the Arrangement on
   their tracks, so the script refuses. Stop them first (`ppal-playback`
   `stop-all-session-clips`).
