@@ -96,20 +96,8 @@ export function loadWrapper(
   const hidden: Rig["hidden"] = {};
   const listeners: Listener[] = [];
   let cancels = 0;
-  let lastParsed = "";
-
+  const Dict = sharedDictStub();
   const Task = taskStub(() => cancels++, tasks);
-
-  class Dict {
-    name = "dict";
-    parse(json: string): void {
-      lastParsed = json;
-    }
-
-    stringify(): string {
-      return lastParsed;
-    }
-  }
   const objects: Record<string, unknown> = {
     pluginname: nameRowBox(nameRow),
     vststate: {
@@ -119,13 +107,15 @@ export function loadWrapper(
 
         return state == null ? 0 : { stringify: () => state };
       },
-      message: () => {
+      message: (_selector: string, name: string) => {
         if (failWrites.on) {
           throw new Error("boom");
         }
 
-        stored.state = lastParsed;
-        writes.push(lastParsed);
+        const json = new Dict(name).stringify();
+
+        stored.state = json;
+        writes.push(json);
       },
     },
     vstname: { getvalueof: () => dictStub(storedName.dict) },
@@ -146,15 +136,17 @@ export function loadWrapper(
         objects[name] ??
         generatedBox(name, { prepends, dials, sent, rects, hidden }),
       newdefault: () => ({
-        message: (name: string) => {
+        message: (name: string, source: string) => {
           if (name !== "dictionary") {
             return;
           }
 
-          restored.push(lastParsed);
+          const json = new Dict(source).stringify();
+
+          restored.push(json);
 
           if (restores.take) {
-            mirror.state = lastParsed;
+            mirror.state = json;
           }
         },
       }),
@@ -433,4 +425,24 @@ function taskStub(
  */
 function dictStub(dict: Record<string, unknown> | null): unknown {
   return dict == null ? 0 : { get: (key: string) => dict[key] };
+}
+
+function sharedDictStub() {
+  const dictionaries = new Map<string, string>();
+
+  let next = 0;
+
+  return class Dict {
+    constructor(readonly name = `dict-${next++}`) {}
+
+    parse(json: string): void {
+      dictionaries.set(this.name, json);
+    }
+
+    stringify(): string {
+      return dictionaries.get(this.name) ?? "{}";
+    }
+
+    freepeer(): void {}
+  };
 }

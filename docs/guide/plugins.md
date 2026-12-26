@@ -57,6 +57,45 @@ instead of the parameter's name. See [Automation](#automation) below.
 - **Latency:** Live compensates for the plug-in's latency, and follows it when
   the plug-in changes it.
 
+## Audition presets
+
+Ask Producer Pal to find “ba” or “bass” on a hosted instrument. Search ignores
+case and matches part of a name, bank or tag. “Bass” also finds BA and BS
+prefixes. Search leaves the sound alone. **Loading a preset replaces the current
+sound**, so save any edits you want to keep first.
+
+Use the matching format when adding the instrument. On macOS, the local catalogs
+cover these formats and libraries.
+
+| Format | Instrument             | Scope                                  |
+| ------ | ---------------------- | -------------------------------------- |
+| AU     | Nexus                  | Installed library and user FXP presets |
+| AU     | Vital                  | Installed Vital presets                |
+| AU     | DUNE 3                 | Native DUNE 3 FXP presets              |
+| AU     | KORG multi/poly native | Installed performances                 |
+| AU     | EZkeys 2               | Session Grand factory presets          |
+| AU     | EZdrummer 3            | Plain v5 expansion presets             |
+| AU     | Omnisphere             | Part one only                          |
+| VST3   | Serum 2                | Instrument presets                     |
+
+Other hosted plug-ins can offer named programs in their current bank, including
+Sylenth1 VST3. A plug-in may report only generic slots. New files can take up to
+five minutes to appear. Use the matching Producer Pal and plug-in host builds.
+
+Search ignores case and ranks preset names first, then banks, categories, tags
+and other metadata. Full instrument names also match common prefixes like `SQ`
+for sequence and `LD` for lead. A bass search includes `BA`, `BS` and `REESE -`
+patches. Search for `808` directly to include drum sounds. Serum 2 returns tags
+from preset headers and adds categories and tags from its browser database when
+available.
+
+1. Call `ppal-read-device` with `path: "t1/inst"` and `presetSearch: "bass"`.
+   Use `""` to list everything. Keep the device id.
+2. Pass one result's `preset` and the same device id to `ppal-update-device`.
+   Play the same MIDI phrase and listen after each change. Repeat one at a time.
+3. For the next page use the same search with `presetOffset` set to
+   `nextPresetOffset`. Keep the preferred preset id to recall it at the end.
+
 ## Limits
 
 - **A plug-in already in your Set can't be switched to full control, or back.**
@@ -69,9 +108,8 @@ instead of the parameter's name. See [Automation](#automation) below.
   plug-in with full control.
 - **Stereo only.** Live gets the first two outputs of a multi-output instrument,
   and an effect gets no sidechain input.
-- **Only what the plug-in exposes.** Producer Pal reaches the parameters a
-  plug-in offers to a host. Anything else, including loading the plug-in's
-  presets, is only in the plug-in's own window.
+- **Parameter access** covers controls exposed to the host. For other settings
+  and unsupported preset libraries, use the plug-in window.
 - **Not supported:** AUv3 plug-ins, VST2 shell plug-ins (such as Waves'
   WaveShell), and AU MIDI effects.
 - **A plug-in that ignores its saved state** when the Set opens is left with

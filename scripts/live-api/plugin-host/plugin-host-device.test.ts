@@ -88,6 +88,18 @@ describe("the committed templates", () => {
       const built = buildPluginHostDevice(templateDevice(template, type), code);
 
       expect(extractTemplate(built)).toBe(template);
+
+      const { boxes, lines } = parse(built).patcher;
+
+      expect(boxes.find(({ box }) => box.id === "programs")?.box.text).toBe(
+        "prepend pgmname",
+      );
+      expect(lines.map(({ patchline }) => patchline)).toStrictEqual(
+        expect.arrayContaining([
+          { source: ["vst", 5], destination: ["programs", 0] },
+          { source: ["programs", 0], destination: ["code", 0] },
+        ]),
+      );
     },
   );
 });

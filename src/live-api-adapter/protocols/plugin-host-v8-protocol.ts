@@ -26,6 +26,10 @@ export const NO_ANSWER = "No plug-in host answered";
 export type PluginHostOp =
   | "info"
   | "load"
+  | "programs"
+  | "program"
+  | "preset_snapshot"
+  | "preset_restore"
   | "params"
   | "set"
   | "write"
@@ -71,8 +75,72 @@ export function requestPluginHost(
   args: object = {},
   maxWaitMs = Infinity,
 ): Promise<PluginHostResponse> {
+  if (op === "preset_snapshot" || op === "preset_restore") {
+    return transferPreset(deviceId, op, args, maxWaitMs);
+  }
+
+  return sendRequest(deviceId, op, args, maxWaitMs);
+}
+
+// Only the name crosses the bus. Keep a native reference until the wrapper
+// replies, even when it waits for the plug-in to settle before saving.
+async function transferPreset(
+  deviceId: string,
+  op: "preset_snapshot" | "preset_restore",
+  args: object,
+  maxWaitMs: number,
+): Promise<PluginHostResponse> {
+  const dict = new Dict();
+
+  try {
+    const { blob, ...fields } = args as { blob?: unknown };
+
+    if (op === "preset_restore") {
+      if (typeof blob !== "string" || !blob) {
+        return { success: false, error: "missing preset state" };
+      }
+
+      dict.parse(JSON.stringify({ blob }));
+    }
+
+    const result = await sendRequest(
+      deviceId,
+      op,
+      { ...fields, transfer: dict.name },
+      maxWaitMs,
+    );
+
+    if (!result.success || op === "preset_restore") {
+      return result;
+    }
+
+    const { blob: state } = JSON.parse(dict.stringify()) as { blob?: unknown };
+
+    if (typeof state !== "string" || !state) {
+      return { success: false, error: "no plug-in state received" };
+    }
+
+    return { ...result, blob: state };
+  } catch {
+    return { success: false, error: "could not transfer plug-in state" };
+  } finally {
+    dict.freepeer();
+  }
+}
+
+function sendRequest(
+  deviceId: string,
+  op: PluginHostOp,
+  args: object,
+  maxWaitMs: number,
+): Promise<PluginHostResponse> {
   const usual =
-    op === "load" || op === "write" ? SLOW_TIMEOUT_MS : QUICK_TIMEOUT_MS;
+    op === "load" ||
+    op === "write" ||
+    op === "program" ||
+    op === "preset_restore"
+      ? SLOW_TIMEOUT_MS
+      : QUICK_TIMEOUT_MS;
 
   const payload = JSON.stringify({ deviceId, op, ...args });
   const subject = `device id ${deviceId} (${op})`;
@@ -92,7 +160,7 @@ export function requestPluginHost(
 /**
  * Why a wrapper didn't save the plug-in's state after a change it made. The
  * change is in the plug-in but not in the Live Set, and a restore can undo it.
- * @param reply - The wrapper's reply to a `load`, `set` or `write`
+ * @param reply - The wrapper's reply to a plug-in change
  * @returns The wrapper's reason, or undefined when the state was saved
  */
 export function unsavedPluginState(
@@ -113,7 +181,7 @@ export function unsavedPluginState(
  */
 export function probePluginHost(
   deviceId: string,
-  op: PluginHostOp,
+  op: Exclude<PluginHostOp, "program" | "preset_snapshot" | "preset_restore">,
   args: object = {},
 ): PluginHostResponse | null {
   const payload = JSON.stringify({ deviceId, op, ...args });

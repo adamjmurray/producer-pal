@@ -1,7 +1,6 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { type BrowserItem } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { midiToNoteName } from "#src/shared/pitch.ts";
 import { LIVE_API_DEVICE_TYPE_AUDIO_EFFECT } from "#src/tools/constants.ts";
 import { extractDevicePath } from "#src/tools/shared/device/helpers/path/device-path-builders.ts";
@@ -34,7 +33,11 @@ import {
   type Target,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import { refuseUnparsableEntries } from "#src/tools/shared/validation/helpers/object-paths.ts";
-import { lookUpPresets, presetDevice } from "./device-presets.ts";
+import {
+  type DevicePreset,
+  lookUpPresets,
+  presetDevice,
+} from "./device-presets.ts";
 import {
   lookUpHiddenMacroMappings,
   racksHidingMappings,
@@ -75,7 +78,7 @@ export interface DeviceChecked {
   options: UpdateTargetOptions;
   lists: TargetLists;
   /** Each target's preset, found in the browser; undefined where it gets none */
-  presets: Array<BrowserItem | undefined>;
+  presets: Array<DevicePreset | undefined>;
   /** Each target's mapped macros, found where a macroCount would hide some */
   macros: Array<MappedMacros | undefined>;
   /** The target params as sent, for a blank one to be reported */
@@ -291,7 +294,7 @@ async function presetsFor(
   lists: TargetLists,
   deadline: number | null | undefined,
   manage: boolean,
-): Promise<Array<BrowserItem | undefined>> {
+): Promise<Array<DevicePreset | undefined>> {
   const devices = targets.map((target) =>
     target.data != null && "resolved" in target.data
       ? presetDevice(target.data.resolved)

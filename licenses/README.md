@@ -1,9 +1,9 @@
 # Producer Pal Third Party Licenses
 
 This folder contains the upstream license notices for third-party code bundled
-with the Producer Pal runtime. Per the terms of the MIT / Apache 2.0 / ISC
-licenses involved, these notices ship with every artifact that contains the
-corresponding code.
+with the Producer Pal runtime. Per the terms of the MIT / Apache 2.0 / ISC /
+BSD-3-Clause-Clear licenses involved, these notices ship with every artifact
+that contains the corresponding code.
 
 Browse online:
 [Producer Pal licenses folder](https://github.com/adamjmurray/producer-pal/tree/dev/licenses)
@@ -16,7 +16,8 @@ dependencies:
 
 - **`mcp-server.mjs`** — the MCP server that runs inside Max. Bundles
   [`@modelcontextprotocol/sdk`](mcp-typescript-sdk-license),
-  [`express`](express-license), and [`zod`](zod-license).
+  [`express`](express-license), [`zod`](zod-license), and the
+  [`@plist` binary parser, serializer and common types](plist-license).
 - **`chat-ui.html`** — the in-device chat UI (single-file Vite build). Bundles
   [`preact`](preact-license), [`marked`](marked-license),
   [`dompurify`](dompurify-license), [`idb`](idb-license),

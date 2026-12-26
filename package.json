@@ -161,6 +161,8 @@
     "@noble/ciphers": "2.5.0",
     "@openai/agents": "0.23.2",
     "@openrouter/ai-sdk-provider": "3.1.0",
+    "@plist/binary.parse": "1.1.0",
+    "@plist/binary.serialize": "1.1.0",
     "@tailwindcss/typography": "0.5.20",
     "ai": "7.1.15",
     "dompurify": "3.5.1",

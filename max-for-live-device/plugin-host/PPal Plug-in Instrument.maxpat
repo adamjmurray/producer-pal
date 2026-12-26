@@ -102,6 +102,21 @@
       },
       {
         "box": {
+          "id": "programs",
+          "maxclass": "newobj",
+          "text": "prepend pgmname",
+          "numinlets": 1,
+          "numoutlets": 1,
+          "patching_rect": [
+            340,
+            180,
+            110,
+            22
+          ]
+        }
+      },
+      {
+        "box": {
           "id": "req",
           "maxclass": "newobj",
           "text": "r ppal-plugin-host-req",
@@ -301,6 +316,30 @@
         "patchline": {
           "source": [
             "values",
+            0
+          ],
+          "destination": [
+            "code",
+            0
+          ]
+        }
+      },
+      {
+        "patchline": {
+          "source": [
+            "vst",
+            5
+          ],
+          "destination": [
+            "programs",
+            0
+          ]
+        }
+      },
+      {
+        "patchline": {
+          "source": [
+            "programs",
             0
           ],
           "destination": [

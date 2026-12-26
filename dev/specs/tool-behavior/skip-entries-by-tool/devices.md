@@ -431,6 +431,20 @@ Part of [Skip entries, tool by tool](README.md).
   disk path) could hold is never guessed: that path's entry is
   `{path, ok: false, detail}` naming each candidate by its browser `uri`, and
   says to load the file from a uniquely named folder.
+- **Hosted plug-in presets.** On a directly addressed wrapper, read-device with
+  `presetSearch` or `presetOffset` returns up to 32 presets, the total
+  `presetCount`, and `nextPresetOffset` when more remain. Search ignores case. A
+  name substring ranks above bank, category, tag and other metadata matches,
+  then instrument aliases (e.g. BS or REESE - for bass, SQ for sequence). Return
+  nonempty tags and category when available. Empty search lists all. A missing
+  catalog or unsupported device adds a detail to that device. Zero matches is a
+  successful empty page. Pass the returned `preset` to update-device. The
+  reserved `ppal:` ids are checked against the loaded plug-in before writes
+  begin. They never go to browser hotswap. A deleted or changed file fails
+  preflight. Reloading the same plug-in invalidates a pending snapshot. A bank
+  program that leaves the state unchanged is reported as unconfirmed. A write
+  that may still land stops that target's update. Success retains the wrapper id
+  and replaces its sound.
 - **A `preset` name (create-device, update-device) is found wherever it's
   filed.** Live's browser is searched first, under the named device or, for
   update-device, then anywhere. The match is the whole name, any case, with or
