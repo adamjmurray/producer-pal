@@ -17,6 +17,10 @@ import {
   joinDetails,
 } from "#src/tools/shared/helpers/entry-details.ts";
 import { liveVersionAtLeast } from "#src/tools/shared/helpers/live-api-values.ts";
+import {
+  markDeviceEnvelope,
+  NOTHING_TO_CLEAR,
+} from "./targets/device-envelopes.ts";
 import { type EnvelopeLine } from "./envelope-lines.ts";
 import { hostedSlots, type HostedSlots } from "./hosted/hosted-slots.ts";
 import { hostedRawPointValues } from "./hosted/hosted-display-values.ts";
@@ -80,9 +84,6 @@ const OLD_LIVE_REFUSAL = `not written: writing envelope points requires Live ${W
 const LANE_CLEAR_REFUSAL =
   "not cleared: an arrangement lane can't be cleared; write a flat line instead";
 
-/** What a clear says when the parameter had no envelope. */
-const NOTHING_TO_CLEAR = "there was no envelope to clear";
-
 /** The user had moved the parameter, which mutes its automation until re-enabled. */
 const REENABLED_NOTE = "re-enabled its automation, which was overridden";
 
@@ -134,14 +135,16 @@ export async function writeEachLine(
   });
 
   for (const [index, line] of lines.entries()) {
-    const outcome = await writeOneLine(
-      resolved[index] as ResolvedEnvelopeLine,
-      address,
-      { deadline, manage, slots },
-    );
+    const target = resolved[index] as ResolvedEnvelopeLine;
+    const outcome = await writeOneLine(target, address, {
+      deadline,
+      manage,
+      slots,
+    });
 
     if (outcome.ok) {
       written += 1;
+      markDeviceEnvelope(entry, target, outcome.note);
 
       if (outcome.note != null) {
         appendDetail(entry, `envelope "${line.target}": ${outcome.note}`);

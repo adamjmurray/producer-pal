@@ -15,6 +15,7 @@ import { warnIgnored } from "#src/shared/max/ignored-wording.ts";
 import { emitWarning } from "#src/shared/max/v8-max-console.ts";
 import { assembleEntries } from "./helpers/assemble-entries.ts";
 import { type CallJournal, callJournal } from "./helpers/call-landed.ts";
+import { noteFrozenTracks } from "./helpers/frozen-notes.ts";
 import { afterMaybe } from "./helpers/maybe-async.ts";
 import { noteMovedPaths } from "./helpers/moved-paths.ts";
 import { resolveTargets } from "./helpers/resolve-targets.ts";
@@ -177,7 +178,10 @@ function finish<Args, Parsed, P, Checked, E extends object, Each>(
     () => {
       verdict.unchanged = changedNothing();
       // After the writes and the tool's settle: the paths are where they stay.
-      noteMovedPaths(spec.locate, { targets, checked, entries, outcomes });
+      const written = { targets, checked, entries, outcomes };
+
+      noteFrozenTracks(spec.unheardWhenFrozen, written);
+      noteMovedPaths(spec.locate, written);
 
       return result;
     },

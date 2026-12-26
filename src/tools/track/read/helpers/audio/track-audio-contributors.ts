@@ -3,6 +3,7 @@
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { groupIdOf } from "#src/tools/shared/arrangement/tracks/get-host-track-index.ts";
+import { isFrozenTrack } from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
 import {
   panStage,
   type PanStage,
@@ -36,6 +37,8 @@ export interface MixParts {
   parts: Contributor[];
   /** Tracks it hears whose part wasn't measured */
   unheard: string[];
+  /** Tracks it hears that are frozen, so their listener can't */
+  frozen: string[];
 }
 
 interface MixTrack extends MixMute {
@@ -48,6 +51,7 @@ interface MixTrack extends MixMute {
   pan: PanStage;
   /** Its listener's numbers; absent with no listener or bars */
   metrics?: AudioMetrics;
+  frozen: boolean;
 }
 
 /**
@@ -73,6 +77,7 @@ export function contributors(
   const isMain = mixId === LiveAPI.from(livePath.masterTrack()).id;
   const out: Contributor[] = [];
   const unheard: string[] = [];
+  const frozen: string[] = [];
   let fed = isMain;
 
   for (const [id, track] of tracks) {
@@ -98,11 +103,11 @@ export function contributors(
       out.push(throughMixers(track.name, track.metrics, [track, ...groups]));
     } else if (!groupIds.has(id)) {
       // An unmeasured group's members are counted or named on their own.
-      unheard.push(track.name);
+      (track.frozen ? frozen : unheard).push(track.name);
     }
   }
 
-  return fed ? { parts: out, unheard } : null;
+  return fed ? { parts: out, unheard, frozen } : null;
 }
 
 /**
@@ -222,8 +227,12 @@ function mixTracks(range: BarRange): Map<string, MixTrack> {
   ]) {
     const mixer = track.child("mixer_device");
     const gain = Number(mixer.child("volume").getProperty("display_value"));
-    const metrics = findListenerReading(track.getChildren("devices"), range)
-      ?.reading.metrics;
+    // A frozen track sounds while its listener reads silence.
+    const frozen = isFrozenTrack(track);
+    const metrics = frozen
+      ? undefined
+      : findListenerReading(track.getChildren("devices"), range)?.reading
+          .metrics;
 
     out.set(track.id, {
       ...mixMuteOf(track),
@@ -232,6 +241,7 @@ function mixTracks(range: BarRange): Map<string, MixTrack> {
       audio: Number(track.getProperty("has_audio_output")) !== 0,
       fader: Number.isFinite(gain) ? gain : -200,
       pan: panStage(mixer),
+      frozen,
       ...(metrics != null && { metrics }),
     });
   }

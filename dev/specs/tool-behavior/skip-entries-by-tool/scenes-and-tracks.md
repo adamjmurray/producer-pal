@@ -87,8 +87,10 @@ Part of [Skip entries, tool by tool](README.md).
   In update-track it is refused like any write the track can't take: the call's
   other writes still land, and with nothing else asked the entry is `ok: false`.
 - **`arm` on a frozen track isn't written**, since Live says it can't be armed:
-  `arm had no effect: the track is frozen; unfreeze it first`, or
+  `arm had no effect: the track is frozen; ask the user to unfreeze it`, or
   `arm already off: the track is frozen`.
+- **`monitoringState` on a frozen track is written**, though it can't be armed.
+  Return, main and group tracks have no monitoring, so it is refused there.
 - **create-track answers per path named.** A track Live didn't make (an insert
   it refused, an answer with no track, one the deadline never reached) holds its
   slot as `{path, ok: false, detail}` in the caller's spelling (`t+`, `t2`,

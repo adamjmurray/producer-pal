@@ -45,13 +45,13 @@ export function bandShares(
     return undefined;
   }
 
-  const unheard =
-    mix.unheard.length === 0
-      ? ""
-      : `Not counted (nothing measured): ${mix.unheard.join(", ")}.`;
+  const uncounted = [
+    notCounted("nothing measured", mix.unheard),
+    notCounted("frozen, so a listener can't hear it", mix.frozen),
+  ].filter((line) => line != null);
 
   if (mix.parts.length === 0) {
-    return unheard === "" ? undefined : unheard;
+    return uncounted.length === 0 ? undefined : uncounted.join(" ");
   }
 
   const lr = leftMinusRight(m);
@@ -68,9 +68,18 @@ export function bandShares(
       return `${band} ${shareText(mix.parts, band, side)}`;
     },
   );
-  const tail = unheard === "" ? "" : ` ${unheard}`;
 
-  return `Tracks behind each band (after fader and pan): ${bands.join(" | ")}.${tail}`;
+  return [
+    `Tracks behind each band (after fader and pan): ${bands.join(" | ")}.`,
+    ...uncounted,
+  ].join(" ");
+}
+
+// Undefined when it names no track.
+function notCounted(why: string, tracks: string[]): string | undefined {
+  return tracks.length === 0
+    ? undefined
+    : `Not counted (${why}): ${tracks.join(", ")}.`;
 }
 
 // e.g. "Violins I 60%, Violas 15%; L Violins I 75%"

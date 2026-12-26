@@ -394,7 +394,7 @@ export function readTrackGeneric({
     ...(includeColor && { color: track.getColor() }),
   };
 
-  addOptionalBooleanProperties(result, track, canBeArmed, isGroup, category);
+  addOptionalBooleanProperties(result, track, canBeArmed, isGroup);
 
   const instrumentName = getInstrumentName(trackDevices);
 

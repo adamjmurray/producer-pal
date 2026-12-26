@@ -453,7 +453,7 @@ describe("handleClipSlotMove", () => {
 
     expectMoveRefused(
       moved,
-      "not moved: track t17 (id live_set/tracks/17) is frozen; unfreeze it first",
+      "not moved: track t17 (id live_set/tracks/17) is frozen; ask the user to unfreeze it",
     );
   });
 

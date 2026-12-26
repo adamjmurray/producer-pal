@@ -58,6 +58,35 @@ A target the call couldn't carry out keeps its slot as a skip entry:
   `mute`/`solo` on the main track, `arm` on a track that can't be armed, a rack
   chain's disabled gain. Turning one of those _off_ is a no-op (a `detail`, no
   `ok`). An `arm` Live ignored, on or off, is refused too.
+- **A write that changes what Live rendered into a frozen track's audio lands,
+  but isn't heard.** The track keeps playing its freeze audio, and only the user
+  can unfreeze it, in Live. The target's entry says so, joined to any other
+  `detail`: `track t2 is frozen: not heard until the user unfreezes it`. A write
+  that is heard, makes no sound or didn't land gets no note. It goes by where
+  the target ends up, so a device moved onto a frozen track gets it and one
+  moved off doesn't.
+
+  | Tool                                                                        | On a frozen track                                  |
+  | --------------------------------------------------------------------------- | -------------------------------------------------- |
+  | update-clip                                                                 | written, with the note as below; a move is refused |
+  | create-clip                                                                 | refused                                            |
+  | create-device                                                               | written, with the note                             |
+  | update-device                                                               | written, with the note unless only name or color   |
+  | duplicate                                                                   | clip refused; device, chain or pad gets the note   |
+  | delete                                                                      | device, chain or pad gets the note; a clip doesn't |
+  | update-track                                                                | written, and heard; arming is refused              |
+  | create-track, create-scene, update-scene, update-live-set, playback, select | nothing to say                                     |
+
+  update-clip adds the note for `notes`, `transforms`, `preTransforms`, `code`,
+  `quantize`, `duplicateLoop`, `gainDb`, `pitchShift`, `warpMode`, `warping`,
+  warp markers, and an envelope written on a device param or a rack chain's
+  mixer. A param the clip ignored doesn't count. It adds none for `name`,
+  `color`, `timeSignature`, `scale`, `start`, `length`, `looping`, `firstStart`,
+  a move, a split, `convert`, or an envelope on the track's own volume, pan or
+  sends.
+
+  A refusal is `track t2 (id 4) is frozen; ask the user to unfreeze it`.
+
 - **Live fails partway through a target:** if nothing of it landed, its entry is
   `ok: false` with a `detail`; if some of it landed, it keeps its normal entry
   plus a `detail` saying what landed and what didn't. Earlier targets keep their

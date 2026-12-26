@@ -130,4 +130,5 @@ const CREATE_WRITE: WriteSpec<
     checkCreateCall(call, targets, ctx.deadline, manageOffered(ctx)),
   write: writeCreatedDevice,
   settle: settleCreatedDevices,
+  unheardWhenFrozen: () => true,
 };

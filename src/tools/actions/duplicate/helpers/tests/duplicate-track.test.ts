@@ -396,7 +396,7 @@ describe("duplicate-track", () => {
       {
         desc: "says a frozen source wasn't armed",
         track: { can_be_armed: 0, is_frozen: 1 },
-        reason: "the track is frozen; unfreeze it first",
+        reason: "the track is frozen; ask the user to unfreeze it",
       },
     ])("$desc", ({ track, reason }) => {
       const { sourceTrack } = setupRoutingMocks(

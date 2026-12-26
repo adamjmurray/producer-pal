@@ -266,7 +266,7 @@ describe("updateTrack - refused mute, solo and arm", () => {
     });
 
     expect(() => updateTrack({ id: "ice1", arm: true })).toThrow(
-      /^arm had no effect: the track is frozen; unfreeze it first$/,
+      /^arm had no effect: the track is frozen; ask the user to unfreeze it$/,
     );
     expect(updateTrack({ id: "ice1", arm: false })).toStrictEqual({
       id: "ice1",

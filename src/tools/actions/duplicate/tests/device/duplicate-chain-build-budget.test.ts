@@ -103,7 +103,8 @@ describe("duplicate chain build budget", () => {
 
     // Invariant across the carry, resolved per device anyway.
     expect(resolves("live_set tracks * devices * chains *")).toBe(DEVICES);
-    expect(resolves("live_set tracks *")).toBe(DEVICES);
+    // Plus one after the writes, to ask whether the track is frozen.
+    expect(resolves("live_set tracks *")).toBe(DEVICES + 1);
     expect(resolves("live_set tracks * devices *")).toBe(DEVICES + 1);
 
     // Read off the source chain and written to the copy, once each: carrying

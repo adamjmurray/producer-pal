@@ -7,6 +7,8 @@ import {
   LIVE_API_MONITORING_STATE_OFF,
   MONITORING_STATE,
 } from "#src/tools/constants.ts";
+import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
+import { isFrozenTrack } from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
 import {
   type TargetNotes,
   noteLanded,
@@ -39,8 +41,8 @@ export function validateMonitoringState(
 }
 
 /**
- * Apply monitoring state to a track. Monitoring exists only on armable tracks
- * that aren't returns, so it is refused on the rest.
+ * Apply monitoring state to a track. Refused on the tracks without a
+ * monitoring switch.
  * @param track - Track object
  * @param monitoringState - Monitoring state value (in, auto, off), already
  *   checked by {@link validateMonitoringState}
@@ -71,10 +73,14 @@ export function applyMonitoringState(
 
 /**
  * Whether the track has a monitoring switch. Live 13 lets a return track be
- * armed, but it still has no monitoring: Live ignores a write to it.
+ * armed, but it still has no monitoring: Live ignores a write to it. A frozen
+ * track can't be armed, but Live takes its monitoring.
  * @param track - Track object
  * @returns True when monitoring can be set
  */
 export function hasMonitoring(track: LiveAPI): boolean {
-  return canBeArmed(track) && track.category !== "return";
+  return (
+    (canBeArmed(track) && track.category !== "return") ||
+    (isFrozenTrack(track) && !isGroupTrack(track))
+  );
 }

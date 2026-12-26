@@ -98,5 +98,7 @@ function duplicateSpec(
 
     settle: (done, call) => settleDuplicate(run, done, call),
     locate: locateSources,
+    unheardWhenFrozen: ({ data: { body } }) =>
+      body.kind === "device" || body.kind === "chain" || body.kind === "pad",
   };
 }

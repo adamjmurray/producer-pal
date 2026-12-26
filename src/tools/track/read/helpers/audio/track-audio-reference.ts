@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
+import { isFrozenTrack } from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
 import { trackApiAtPath } from "#src/tools/shared/validation/path-target-lookup.ts";
 import {
   type AudioMetrics,
@@ -9,6 +10,7 @@ import {
   barsHeard,
   unheard,
   findListenerReading,
+  FROZEN_UNHEARD,
   isCeiling,
   LISTENER_BANDS,
   type ListenerBand,
@@ -65,6 +67,10 @@ export function compareToReference(
     refTrack = trackApiAtPath(reference, "audioReference");
   } catch (error) {
     return (error as Error).message;
+  }
+
+  if (isFrozenTrack(refTrack)) {
+    return `Reference ${reference}: ${FROZEN_UNHEARD}`;
   }
 
   const listener = findListenerReading(refTrack.getChildren("devices"), [

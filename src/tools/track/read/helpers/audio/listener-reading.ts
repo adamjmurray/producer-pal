@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 import { probePluginHost } from "#src/live-api-adapter/protocols/plugin-host-v8-protocol.ts";
+import { UNFREEZE_ADVICE } from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
 import { lastMixChange } from "./mix-change.ts";
+
+/** What a listener on a frozen track has to say, in place of its silence. */
+export const FROZEN_UNHEARD = `a listener can't hear a frozen track, since Live plays its freeze audio in place of the devices; ${UNFREEZE_ADVICE}.`;
 
 /** The bands a listener measures, low to high. */
 export const LISTENER_BANDS = [

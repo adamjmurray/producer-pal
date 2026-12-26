@@ -6,6 +6,10 @@ import {
   overridesActivator,
 } from "#src/tools/shared/arrangement/tracks/automation-override.ts";
 import {
+  isFrozenTrack,
+  UNFREEZE_ADVICE,
+} from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
+import {
   type TargetNotes,
   noteLanded,
   noteTarget,
@@ -125,8 +129,10 @@ export function cantArmReason(track: LiveAPI, arm: boolean): string {
     return "a group track can't be armed";
   }
 
-  if ((track.getProperty("is_frozen") as number) > 0) {
-    return `the track is frozen${arm ? "; unfreeze it first" : ""}`;
+  if (isFrozenTrack(track)) {
+    return arm
+      ? `the track is frozen; ${UNFREEZE_ADVICE}`
+      : "the track is frozen";
   }
 
   return "this track can't be armed";

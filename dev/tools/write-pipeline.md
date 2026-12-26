@@ -14,18 +14,19 @@ logic. If a rule is missing, add a hook to the pipeline so every tool gets it.
 
 Types are in `write-pipeline-types.ts`; `runWrite()` is in `write-pipeline.ts`.
 
-| Stage | Hook             | Does                                                                                                                         |
-| ----- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `parse`          | Read the args once. A throw refuses the call.                                                                                |
-| 2     | `targets`        | Name the targets, in the order the caller named them. Reads only.                                                            |
-|       | `lists`          | Then compare per-target list lengths. A mismatch refuses the call.                                                           |
-| 3     | `check`          | Look things up, never write. A throw refuses the call.                                                                       |
-| 3b    | `before`         | Write what the call as a whole changes (tempo, transport), once. Runs after every refusal, so a refused call writes nothing. |
-| 4a    | `plan`           | Pure: choose the write order and what each target's write needs (`order`, `each`). A throw refuses the call.                 |
-| 4b    | `write`          | Write one target; return its entry. A throw becomes that target's entry.                                                     |
-| 5     | `settle`         | After every target: fix up paths, focus, warnings. May await a write that needs every entry.                                 |
-|       | `loneSkipThrows` | Whether a lone skipped target throws its detail (default yes).                                                               |
-|       | `locate`         | Optional: where path-named objects sit, so a skip whose path another target moved says where its object went (below).        |
+| Stage | Hook                | Does                                                                                                                          |
+| ----- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `parse`             | Read the args once. A throw refuses the call.                                                                                 |
+| 2     | `targets`           | Name the targets, in the order the caller named them. Reads only.                                                             |
+|       | `lists`             | Then compare per-target list lengths. A mismatch refuses the call.                                                            |
+| 3     | `check`             | Look things up, never write. A throw refuses the call.                                                                        |
+| 3b    | `before`            | Write what the call as a whole changes (tempo, transport), once. Runs after every refusal, so a refused call writes nothing.  |
+| 4a    | `plan`              | Pure: choose the write order and what each target's write needs (`order`, `each`). A throw refuses the call.                  |
+| 4b    | `write`             | Write one target; return its entry. A throw becomes that target's entry.                                                      |
+| 5     | `settle`            | After every target: fix up paths, focus, warnings. May await a write that needs every entry.                                  |
+|       | `loneSkipThrows`    | Whether a lone skipped target throws its detail (default yes).                                                                |
+|       | `locate`            | Optional: where path-named objects sit, so a skip whose path another target moved says where its object went (below).         |
+|       | `unheardWhenFrozen` | Optional: which written targets changed what Live renders into a frozen track, so an entry there says it isn't heard (below). |
 
 Refusals (stages 1 to 4a) happen before the first write. Once targets are being
 written, a failed target costs only its own entry; the rest still run. A
@@ -57,6 +58,17 @@ can shift paths, so they have `locate`. The create tools name places for new
 objects, in the caller's coordinates, so a skip names no existing object.
 update-scene, update-live-set, playback and select write in place and never
 insert, move or delete.
+
+## Frozen tracks
+
+A frozen track plays its freeze audio, so a change to what Live rendered into it
+(notes, a device) isn't heard. The track's own mixer, a mixer clip envelope and
+a clip trim are heard. A tool that can make an unheard change sets
+`unheardWhenFrozen`, which gets the target, `checked` and the target's entry and
+answers for that one write. After `settle`, the pipeline takes the track from
+each written entry's `path` or `deletedPath` (its `id` when it has neither),
+reads `is_frozen` once per track, and adds the note to the entry's `detail`. A
+lookup that throws leaves the entry as it was.
 
 ## Targets
 

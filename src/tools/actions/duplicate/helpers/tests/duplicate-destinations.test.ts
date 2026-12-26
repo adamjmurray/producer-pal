@@ -171,7 +171,9 @@ describe("resolveDestinationTargets", () => {
 
     expect(resolveDestinationTargets(clip, [mainLane(6)])).toStrictEqual({
       destinations: [null],
-      refusals: ["track t6 (id dest_track_6) is frozen; unfreeze it first"],
+      refusals: [
+        "track t6 (id dest_track_6) is frozen; ask the user to unfreeze it",
+      ],
     });
   });
 

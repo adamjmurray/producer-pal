@@ -56,6 +56,7 @@ import {
   writePitchBendParams,
 } from "./helpers/call/simpler-pitch-bend.ts";
 import { slicesToDrumRack } from "./helpers/call/slices-to-drum-rack.ts";
+import { unheardDeviceWrite } from "./helpers/call/unheard-device-write.ts";
 import {
   type EarlyCopy,
   type UpdateTargetOptions,
@@ -155,6 +156,7 @@ const DEVICE_WRITE: WriteSpec<
     idAt: deviceIdAt,
     whereIs: (id, spelled) => whereObjectIs(id, writtenContainer(spelled)),
   },
+  unheardWhenFrozen: unheardDeviceWrite,
 };
 
 // --- Helpers below main export ---

@@ -8,7 +8,10 @@ import {
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import { MONITORING_STATE } from "#src/tools/constants.ts";
+import {
+  LIVE_API_MONITORING_STATE_OFF,
+  MONITORING_STATE,
+} from "#src/tools/constants.ts";
 import { updateTrack } from "../update-track.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
@@ -478,6 +481,32 @@ describe("updateTrack", () => {
           expect.anything(),
         );
         expect(capturedWarnings()).toStrictEqual([]);
+      });
+
+      it("writes monitoring on a frozen track, which can't be armed", () => {
+        const frozen = registerMockObject("ice1", {
+          path: livePath.track(6),
+          properties: { can_be_armed: 0, is_foldable: 0, is_frozen: 1 },
+        });
+
+        expect(
+          updateTrack({ id: "ice1", monitoringState: MONITORING_STATE.OFF }),
+        ).toStrictEqual({ id: "ice1", path: "t6" });
+        expect(frozen.set).toHaveBeenCalledWith(
+          "current_monitoring_state",
+          LIVE_API_MONITORING_STATE_OFF,
+        );
+      });
+
+      it("refuses monitoring on a frozen group track", () => {
+        registerMockObject("ice2", {
+          path: livePath.track(6),
+          properties: { can_be_armed: 0, is_foldable: 1, is_frozen: 1 },
+        });
+
+        expect(() =>
+          updateTrack({ id: "ice2", monitoringState: MONITORING_STATE.OFF }),
+        ).toThrow("group tracks have no monitoring");
       });
 
       // Two targets: the return track keeps its slot as a skip, in the order

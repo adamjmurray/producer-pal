@@ -5,8 +5,12 @@
  * E2E tests for writes aimed at a frozen track: create-clip, duplicate and
  * update-clip moves are refused with a reason that names the freeze, the source
  * stays put, and the other targets in the same call still land and are
- * reported. Arming one is refused the same way. ppal-read-track flags the frozen tracks. Freezing has no Live API,
- * so the frozen tracks come from the Set.
+ * reported. Arming one is refused the same way. Clip and device edits, and
+ * monitoring, land; the ones Live rendered into the freeze audio (notes, device
+ * changes) say they aren't heard, and a trim or a rename doesn't.
+ * ppal-read-track flags the frozen tracks, and its audio reading says a
+ * listener can't hear one. Freezing has no Live API, so the frozen tracks come
+ * from the Set.
  * Uses: tracks-test (t0 "Source MIDI" and t1 "Source Audio" hold a clip in s0
  * and at 1|1; t2 "Frozen MIDI" and t3 "Frozen Audio" are frozen, each with a
  * clip in s0 only)
@@ -20,6 +24,7 @@ import {
   isToolError,
   parseToolResult,
   readIdAtPath,
+  setConfig,
   setupMcpTestContext,
 } from "../mcp-test-helpers";
 import { SAMPLE_FILE, TRACKS_TEST_PATH } from "../e2e-test-set.ts";
@@ -51,7 +56,7 @@ beforeEach(async () => {
     const id = await readIdAtPath(ctx.client!, "ppal-read-track", `t${index}`);
 
     frozenReason[index] =
-      `track t${index} (id ${id}) is frozen; unfreeze it first`;
+      `track t${index} (id ${id}) is frozen; ask the user to unfreeze it`;
   }
 });
 
@@ -117,7 +122,7 @@ describe("ppal-update-track arming a frozen track", () => {
 
       expectRefused(
         await call("ppal-update-track", { path, arm: true }),
-        "arm had no effect: the track is frozen; unfreeze it first",
+        "arm had no effect: the track is frozen; ask the user to unfreeze it",
       );
 
       const track = parseToolResult<{ isArmed?: boolean }>(
@@ -125,6 +130,131 @@ describe("ppal-update-track arming a frozen track", () => {
       );
 
       expect(track.isArmed ?? false).toBe(false);
+    }
+  });
+});
+
+describe("ppal-update-track monitoring on a frozen track", () => {
+  it("writes it", async () => {
+    await setConfig({ liveApiEnabled: true });
+
+    const path = `t${FROZEN_MIDI}`;
+
+    // Live's values: 0 is in, 2 is off.
+    for (const [monitoringState, value] of [
+      ["in", 0],
+      ["off", 2],
+    ] as const) {
+      const entry = parseToolResult<Entry>(
+        await call("ppal-update-track", { path, monitoringState }),
+      );
+
+      expect(entry.path).toBe(path);
+      expect(entry.detail).toBeUndefined();
+
+      const read = parseToolResult<{ results: unknown[] }>(
+        await call("ppal-live-api", {
+          path: `live_set tracks ${FROZEN_MIDI}`,
+          operations: [
+            { type: "get-property", property: "current_monitoring_state" },
+          ],
+        }),
+      );
+
+      expect(read.results[0]).toBe(value);
+    }
+  });
+});
+
+describe("ppal-read-track audio on a frozen track", () => {
+  it("says a listener can't hear it", async () => {
+    const { audio } = parseToolResult<{ audio: string }>(
+      await call("ppal-read-track", {
+        path: `t${FROZEN_AUDIO}`,
+        include: ["audio"],
+      }),
+    );
+
+    expect(audio).toMatch(/^A listener can't hear a frozen track/);
+  });
+});
+
+describe("edits that land on a frozen track", () => {
+  const note = `track t${FROZEN_MIDI} is frozen: not heard until the user unfreezes it`;
+
+  it("writes a clip's notes, and says they aren't heard", async () => {
+    const path = `t${FROZEN_MIDI}/s0`;
+    const readNotes = async (): Promise<string> =>
+      parseToolResult<{ notes: string }>(
+        await call("ppal-read-clip", { path, include: ["notes"] }),
+      ).notes;
+
+    // A pitch the Set's clip doesn't have, so finding it proves the write.
+    expect(await readNotes()).not.toContain("G8");
+
+    const entry = parseToolResult<Entry>(
+      await call("ppal-update-clip", { path, notes: "G8 1|2" }),
+    );
+
+    expect(entry).toStrictEqual(
+      expect.objectContaining({ path, detail: note }),
+    );
+    expect(await readNotes()).toContain("G8");
+  });
+
+  it("trims a clip without the note, since the trim is heard", async () => {
+    const path = `t${FROZEN_MIDI}/s0`;
+
+    for (const trim of [{ length: "n1/2" }, { start: "1|2", length: "n1/2" }]) {
+      const entry = parseToolResult<Entry>(
+        await call("ppal-update-clip", { path, ...trim }),
+      );
+
+      expect(entry.path).toBe(path);
+      expect(entry.detail ?? "").not.toContain("frozen");
+    }
+  });
+
+  it("creates, changes, copies and deletes a device with the note, and renames it without", async () => {
+    const created = parseToolResult<Entry>(
+      await call("ppal-create-device", {
+        deviceName: "Reverb",
+        path: `t${FROZEN_MIDI}/d+`,
+      }),
+    );
+
+    expect(created.detail).toBe(note);
+
+    const { id, path } = created;
+
+    const renamed = parseToolResult<Entry>(
+      await call("ppal-update-device", { path, name: "Renamed" }),
+    );
+
+    expect(renamed.id).toBe(id);
+    expect(renamed.detail).toBeUndefined();
+
+    expect(
+      parseToolResult<Entry>(
+        await call("ppal-update-device", {
+          path,
+          params: [{ name: "Dry/Wet", value: 30 }],
+        }),
+      ),
+    ).toStrictEqual(expect.objectContaining({ id, detail: note }));
+
+    const copy = parseToolResult<Entry>(
+      await call("ppal-duplicate", { type: "device", id }),
+    );
+
+    expect(copy.detail).toContain(note);
+
+    for (const made of [copy.id, id]) {
+      expect(
+        parseToolResult<Entry>(
+          await call("ppal-delete", { type: "device", id: made }),
+        ),
+      ).toStrictEqual(expect.objectContaining({ id: made, detail: note }));
     }
   });
 });

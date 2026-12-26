@@ -42,7 +42,7 @@ export type DeletePayload =
     };
 
 /** The delete types whose paths run down a track's device chain. */
-const DEVICE_CHAIN_TYPES = new Set(["device", "chain", "drum-pad"]);
+export const DEVICE_CHAIN_TYPES = new Set(["device", "chain", "drum-pad"]);
 
 /** An absent target: what the call asked for has already happened. */
 export const NOTHING_TO_DELETE = "nothing to delete";

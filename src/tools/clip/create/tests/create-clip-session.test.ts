@@ -190,7 +190,7 @@ describe("createClip - session view", () => {
       "a frozen track",
       {},
       { is_frozen: 1 },
-      "track t0 (id track-0) is frozen; unfreeze it first",
+      "track t0 (id track-0) is frozen; ask the user to unfreeze it",
     ],
     [
       "a track of the wrong kind",
@@ -652,7 +652,7 @@ describe("createClip - session view - per-clip transforms", () => {
 describe("createClip - session view - auto", () => {
   const NO_SLOT_LAUNCHED =
     "auto ignored: it launches clip slots, and none got a clip";
-  const frozen = "track t1 (id track-1) is frozen; unfreeze it first";
+  const frozen = "track t1 (id track-1) is frozen; ask the user to unfreeze it";
 
   it("play-clip fires only the slots that got a clip", async () => {
     setupLiveSet();

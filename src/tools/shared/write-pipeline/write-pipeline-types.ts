@@ -255,4 +255,15 @@ export interface WriteSpec<
    * where that object is now. Costs nothing when nothing moved.
    */
   locate?: Locate<Checked>;
+  /**
+   * Whether a written target changed something Live renders into a frozen
+   * track's audio (notes, a device). After `settle`, the entry of each one that
+   * is on a frozen track says it isn't heard. `entry` is the target's own, for
+   * a tool that has to see what landed.
+   */
+  unheardWhenFrozen?: (
+    target: AppliedTarget<P>,
+    checked: Checked,
+    entry: object,
+  ) => boolean;
 }

@@ -22,6 +22,7 @@ import { clipDeletes } from "./helpers/clip-deletes.ts";
 import { listsId } from "./helpers/confirm-deleted.ts";
 import { deleteObjectByType } from "./helpers/delete-object-by-type.ts";
 import {
+  DEVICE_CHAIN_TYPES,
   type DeletePayload,
   NOTHING_TO_DELETE,
   deletePathId,
@@ -115,6 +116,9 @@ const DELETE_WRITE: WriteSpec<
     idAt: (path, { type }) => deletePathId(path, type),
     whereIs: (id) => whereObjectIs(id),
   },
+  // A target with nothing there deleted nothing.
+  unheardWhenFrozen: ({ data }, { type }) =>
+    data.kind === "delete" && DEVICE_CHAIN_TYPES.has(type),
 };
 
 // --- Helpers below main export ---

@@ -8,6 +8,7 @@ import {
   barsHeard,
   unheard,
   findListenerReading,
+  FROZEN_UNHEARD,
   heardVsChange,
   isCeiling,
   LISTENER_BANDS,
@@ -20,6 +21,7 @@ import {
   type SideMid,
 } from "./listener-reading.ts";
 import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
+import { isFrozenTrack } from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
 import { notInMix } from "./not-in-mix.ts";
 import { type ReadTrackArgs } from "../read-track-targets.ts";
 import { compareToReference } from "./track-audio-reference.ts";
@@ -80,6 +82,10 @@ function audioReport(
 
   if (bad != null) {
     return bad;
+  }
+
+  if (isFrozenTrack(track)) {
+    return sentence(FROZEN_UNHEARD);
   }
 
   const devices = track.getChildren("devices");

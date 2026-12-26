@@ -486,7 +486,7 @@ describe("applyClipEnvelopes - arrangement clip", () => {
     const entry = await apply([RAMP]);
 
     expect(entry.envelopes).toBe(
-      "not written: track t0 (id track0) is frozen; unfreeze it first",
+      "not written: track t0 (id track0) is frozen; ask the user to unfreeze it",
     );
     expect(world.copies).toStrictEqual([]);
   });

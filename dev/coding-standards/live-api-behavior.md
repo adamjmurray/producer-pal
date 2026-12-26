@@ -121,9 +121,9 @@ probes on 12.4.5 disagree, so treat the create and duplicate rows as settled and
 the old reading as wrong. `delete_clip` is the one row carried over from 12.4.3
 and not re-probed since.
 
-A same-track move never consults `clipCopyBlocker` — that only checks a named
-destination — and runs through duplicate and delete, so on a frozen track it has
-no guard in front of a refusal. Not verified end to end.
+A session clip moved to another slot on its own frozen track is refused by the
+tool with the freeze named (12.4.17). The arrangement case is not verified: no
+test Set has an arrangement clip on a frozen track.
 
 The refusal shows up as the bare `1` above — the same "no object, no answer"
 sentinel a call on a nonexistent object returns, so the two are
@@ -140,6 +140,36 @@ read `is_frozen` back. Freezing a track in a probe means driving Live's **Edit �
 Freeze Track** menu. That acts on the UI's selected track, and writing
 `live_set view selected_track` does not move it — the write reports as applied
 and the menu still acts elsewhere.
+
+### Other writes land, but not all are heard
+
+Probed on 12.4.17 through the tools, on `tracks-test`. Live's UI blocks most of
+these on a frozen track; the API does not. The track stays frozen and plays its
+freeze audio in place of its clips' content and its devices, so a change to
+either isn't heard until the user unfreezes. The track's mixer still runs live.
+"Heard" was measured on the track's output meter while its clip played.
+
+| Write on a frozen track                                       | Result                      | Heard?                       |
+| ------------------------------------------------------------- | --------------------------- | ---------------------------- |
+| Track gain                                                    | lands                       | yes                          |
+| Track pan, mute, solo, routing                                | lands                       | yes (only gain measured)     |
+| `current_monitoring_state`                                    | lands (`can_be_armed` is 0) | n/a                          |
+| Track or clip name, color                                     | lands                       | n/a                          |
+| Clip envelope on the track mixer                              | lands                       | yes (volume measured)        |
+| Clip trim (start, length)                                     | lands                       | yes: plays another slice     |
+| Clip notes, transforms, quantize                              | lands                       | no (removing notes measured) |
+| Audio clip gain                                               | lands                       | no                           |
+| Audio clip pitch shift, warp mode, warping                    | lands                       | not measured                 |
+| Clip envelope on a device param                               | lands                       | not measured                 |
+| Device param                                                  | lands                       | no (a Utility's mute)        |
+| Device created, moved in or out, duplicated, wrapped, deleted | lands                       | no (only a param measured)   |
+
+These work too: converting an audio clip to a MIDI track, copying a clip to
+another track, duplicating the track (the copy is frozen), converting it to a
+Drum Rack track, deleting it, firing a clip and playing the arrangement.
+
+A PPal Listener on the track reads silent while the track sounds, since it is in
+the device chain. `output_meter_level` still shows signal.
 
 ## The Song Loop Doesn't Read Back In The Same Request
 

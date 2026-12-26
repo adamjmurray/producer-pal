@@ -43,6 +43,7 @@ interface ListenerTrack {
   split?: [number, number];
   /** A MIDI track with no instrument: it sends out no audio */
   noAudio?: boolean;
+  frozen?: boolean;
   /** A group track */
   group?: boolean;
   /** What its listener answers; leave out for a track with no listener */
@@ -180,6 +181,7 @@ export function setupListenerTracks(tracks: ListenerTrack[]): WrapperMessage[] {
         group_track: ["id", track.groupId ?? 0],
         devices: children(...devices),
         has_audio_output: track.noAudio === true ? 0 : 1,
+        is_frozen: track.frozen === true ? 1 : 0,
         is_foldable: track.group === true ? 1 : 0,
       }),
     });
