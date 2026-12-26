@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { SILENT_CHANGES } from "./call/unheard-device-write.ts";
 import {
   type CopiedParams,
   copyDeviceParams,
@@ -388,7 +389,7 @@ function applyChainColor(
   }
 
   target.setColor(color);
-  noteLanded(notes, "color");
+  noteLanded(notes, SILENT_CHANGES.color);
 
   const landed = landedColor(target, color);
 

@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { SILENT_CHANGES } from "./call/unheard-device-write.ts";
 import { PRODUCER_PAL_REMOVED } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { nestedRackHintForPath } from "#src/tools/shared/device/helpers/path/nested-rack-hint.ts";
 import { type ChainMixerReport } from "./chain/chain-mixer-report.ts";
@@ -112,7 +113,7 @@ export function updateDeviceTarget(
   // since Live drops writes to `pad.name`.
   if (options.name != null) {
     target.set("name", stripReturnChainLetter(target, options.name));
-    noteLanded(notes, "name");
+    noteLanded(notes, SILENT_CHANGES.name);
   }
 
   if (!isDeviceClass(type)) {

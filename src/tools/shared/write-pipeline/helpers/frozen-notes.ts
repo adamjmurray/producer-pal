@@ -35,6 +35,7 @@ interface PlacedEntry extends EntryWithDetail {
  * @param run.checked - What the tool's check found
  * @param run.entries - One entry per target; changed in place
  * @param run.outcomes - What happened to each target
+ * @param run.landed - What each target's write said it changed
  */
 export function noteFrozenTracks<P, Checked, E extends object>(
   unheardWhenFrozen: WriteSpec<
@@ -49,13 +50,14 @@ export function noteFrozenTracks<P, Checked, E extends object>(
     checked: Checked;
     entries: Array<AnyEntry<E>>;
     outcomes: Outcome[];
+    landed: Array<readonly string[]>;
   },
 ): void {
   if (unheardWhenFrozen == null) {
     return;
   }
 
-  const { targets, checked, entries, outcomes } = run;
+  const { targets, checked, entries, outcomes, landed } = run;
   const frozen = new Map<number, boolean>();
 
   for (const [index, target] of targets.entries()) {
@@ -65,6 +67,7 @@ export function noteFrozenTracks<P, Checked, E extends object>(
         target as AppliedTarget<P>,
         checked,
         entries[index] as object,
+        landed[index] as readonly string[],
       )
     ) {
       continue;

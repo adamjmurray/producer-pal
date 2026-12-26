@@ -46,20 +46,14 @@ export function clearAheadOfClip({
   context,
   reportScratch,
 }: ClearAheadOfClipArgs): void {
-  const length = to - from;
-
-  if (
-    length <= SAME_TIME_EPSILON ||
-    laneViewOf(context).overlapping(trackLane(track), from, to, track)
-      .length === 0
-  ) {
+  if (!hasClipsAhead({ track, from, to, context })) {
     return;
   }
 
   createAndDeleteTempClip(
     track,
     from,
-    length,
+    to - from,
     !isAudioClip,
     {
       ...context,
@@ -68,5 +62,27 @@ export function clearAheadOfClip({
     },
     // A temp clip Live won't delete is said, not thrown over the clear.
     (id) => removeTempArrangementClip(track, id, reportScratch),
+  );
+}
+
+/**
+ * Whether a clip about to grow has another in its way, to be cleared first.
+ * @param args - The growth
+ * @param args.track - The track whose main lane the clip is on
+ * @param args.from - Where the clip ends now, in beats
+ * @param args.to - Where it will end, in beats
+ * @param args.context - The call's lanes
+ * @returns True when something is there
+ */
+export function hasClipsAhead({
+  track,
+  from,
+  to,
+  context,
+}: Pick<ClearAheadOfClipArgs, "track" | "from" | "to" | "context">): boolean {
+  return (
+    to - from > SAME_TIME_EPSILON &&
+    laneViewOf(context).overlapping(trackLane(track), from, to, track).length >
+      0
   );
 }

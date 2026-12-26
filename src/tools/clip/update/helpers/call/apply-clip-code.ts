@@ -10,6 +10,7 @@ import {
   noteClipReason,
   noteLanded,
 } from "../entries/clip-reasons.ts";
+import { RENDERED_CHANGES } from "../entries/rendered-changes.ts";
 import { reportCodeWriteEffects } from "../notes/muted-note-effects.ts";
 import { ignoredText } from "#src/shared/max/ignored-wording.ts";
 import { noNotesReason } from "#src/tools/shared/clip/slot-contents/clip-kind.ts";
@@ -57,7 +58,7 @@ export async function applyCodeToWrittenClips(
       () =>
         noteLanded(
           reasons,
-          "notes",
+          RENDERED_CHANGES.notes,
           clipResult === updatedClips[0] ? { id: clipResult.id } : undefined,
         ),
     );

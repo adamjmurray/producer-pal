@@ -64,11 +64,13 @@ insert, move or delete.
 A frozen track plays its freeze audio, so a change to what Live rendered into it
 (notes, a device) isn't heard. The track's own mixer, a mixer clip envelope and
 a clip trim are heard. A tool that can make an unheard change sets
-`unheardWhenFrozen`, which gets the target, `checked` and the target's entry and
-answers for that one write. After `settle`, the pipeline takes the track from
-each written entry's `path` or `deletedPath` (its `id` when it has neither),
-reads `is_frozen` once per track, and adds the note to the entry's `detail`. A
-lookup that throws leaves the entry as it was.
+`unheardWhenFrozen`, which gets the target, `checked`, the target's entry and
+the phrases its write gave `step.landed`, and answers for that one write. It
+goes by what landed, never by what the call asked for, so a write that can go
+unheard has to report itself with `step.landed`. After `settle`, the pipeline
+takes the track from each written entry's `path` or `deletedPath` (its `id` when
+it has neither), reads `is_frozen` once per track, and adds the note to the
+entry's `detail`. A lookup that throws leaves the entry as it was.
 
 ## Targets
 

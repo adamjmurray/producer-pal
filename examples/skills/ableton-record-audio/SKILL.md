@@ -31,7 +31,7 @@ kill it mid-run**: it cleans up after an interrupt (up to 30 s), but a second
 interrupt or a hard kill leaves the Live Set changed (a temp track, other tracks
 disarmed, the start position moved).
 
-**One run at a time.** Parallel runs would delete each other's temp track and
+**One run at a time.** Two runs that start together can both pass the check and
 fight over the transport.
 
 ## What a run does
@@ -99,7 +99,9 @@ case.
 If Live doesn't offer the default tap for an input (possibly `Main`), the script
 records Live's own choice instead, says so on stderr, and names it in `tap`,
 e.g. `"Post Mixer (Live's choice: no Post FX)"`. Then the mixer may apply. An
-explicit `--tap` that isn't offered fails.
+explicit `--tap` that isn't offered fails. Before arming, the script checks the
+actual source, tap and monitoring state. If Live substituted another offered tap
+or monitoring is still on, the script stops.
 
 Output on stdout:
 
@@ -130,5 +132,5 @@ Output on stdout:
 - **If another armed track recorded anyway**, the script fails and names it.
   Check that track for new clips in the range; Undo in Live removes them.
 - **`PPAL-RECORD-TEMP-<6 hex>` is a reserved track-name pattern.** The script
-  deletes any track matching it before a run, clearing leftovers from a run that
-  was killed, and says so on stderr.
+  refuses to start if any track matches it. Wait for the other run to finish. If
+  a run was killed, ask the user to check the track before removing it.

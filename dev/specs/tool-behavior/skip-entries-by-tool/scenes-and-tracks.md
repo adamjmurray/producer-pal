@@ -89,8 +89,9 @@ Part of [Skip entries, tool by tool](README.md).
 - **`arm` on a frozen track isn't written**, since Live says it can't be armed:
   `arm had no effect: the track is frozen; ask the user to unfreeze it`, or
   `arm already off: the track is frozen`.
-- **`monitoringState` on a frozen track is written**, though it can't be armed.
-  Return, main and group tracks have no monitoring, so it is refused there.
+- **`monitoringState` on a frozen track is written**, though it can't be armed,
+  and read-track's `routings` shows it. Return, main and group tracks have no
+  monitoring, so it is refused there and a read leaves it out.
 - **create-track answers per path named.** A track Live didn't make (an insert
   it refused, an answer with no track, one the deadline never reached) holds its
   slot as `{path, ok: false, detail}` in the caller's spelling (`t+`, `t2`,

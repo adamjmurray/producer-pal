@@ -94,6 +94,8 @@ export type BarRange = [from: number, to: number];
 /** What to read: song bars, or a Session clip slot's latest run of bars. */
 export type AudioTarget = BarRange | { slot: number };
 
+export const SILENCE_LUFS = -70;
+
 // A band this far below the loudest picks up its neighbours' audio and reads
 // high, so its level is only a ceiling.
 const CEILING_BELOW_DB = 25;
