@@ -157,7 +157,7 @@
     "@codemirror/view": "6.44.3",
     "@google/genai": "3.12.0",
     "@lezer/highlight": "1.2.5",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@noble/ciphers": "2.5.0",
     "@openai/agents": "0.24.0",
     "@openrouter/ai-sdk-provider": "3.1.0",
