@@ -173,10 +173,10 @@
   "devDependencies": {
     "@anthropic-ai/mcpb": "2.1.2",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@preact/preset-vite": "2.10.6",
-    "@stryker-mutator/core": "10.1.1",
-    "@stryker-mutator/vitest-runner": "10.1.1",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/vitest-runner": "10.2.0",
     "@stylistic/eslint-plugin": "6.1.0",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/preact": "3.2.6",
