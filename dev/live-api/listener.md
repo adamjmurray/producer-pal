@@ -339,6 +339,9 @@ every placement route; see the object-paths catalog in the tool-behavior specs.
 
 ### Level-matching
 
+A reference below -70 LUFS reads as silent. The report names the bars and skips
+level-matching and contributor shares. At -70 LUFS it still compares.
+
 A reference is usually louder, so bands are compared after removing the
 **median** band shift. Matching on total level lets a loud band drag every other
 band with it; K- and A-weighting each hid one kind of buildup in evals. The
