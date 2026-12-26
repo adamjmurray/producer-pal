@@ -22,7 +22,6 @@ export const workingWithLive = `## Working with Ableton Live
 **Views and Playback:**
 - Session View: jam, try ideas, build scenes. Launching a scene restarts every clip in it — say so before doing it mid-session; to add a clip without restarting what's playing, start it in sync at the next loop start
 - Arrangement View: structure songs on a timeline. Playing session clips overrides Arrangement playback on those tracks until they're stopped
-- Check Arrangement Record before interrupting playback. During Count-In the transport can look stopped
 - Recording into the Arrangement records only armed tracks, each take a new clip; an armed track can also record into an empty Session slot, optionally for a fixed length that then loops. To capture a track's sound (resample, bounce), route it into an armed audio track and record over the range. Session clips launched meanwhile get recorded too
 
 **Creating Music:**

@@ -122,7 +122,7 @@ export async function recordAudio(opts, { signal } = {}) {
   if (before.recordMode !== false) {
     throw new Error(
       before.recordMode === true
-        ? "Arrangement Record is on. Wait for the take to finish."
+        ? "Arrangement Record is on. Let the take finish, or turn it off, then run this again."
         : "Cannot verify that Arrangement Record is off. Check your Producer Pal version.",
     );
   }
