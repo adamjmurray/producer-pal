@@ -42,6 +42,7 @@ describe("record-audio", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -226,9 +227,15 @@ describe("record-audio", () => {
         },
       });
 
-      await expect(recordAudio(RECORD)).rejects.toThrow(
-        /record timed out[\s\S]*re-arm "Keys"/,
-      );
+      // The stop check retries on a timer before it gives up.
+      vi.useFakeTimers();
+
+      await Promise.all([
+        expect(recordAudio(RECORD)).rejects.toThrow(
+          /record timed out[\s\S]*re-arm "Keys"/,
+        ),
+        vi.runAllTimersAsync(),
+      ]);
       expect(argsOf(calls, "ppal-update-track")).not.toContainEqual({
         id: "2",
         arm: true,
@@ -256,6 +263,20 @@ describe("record-audio", () => {
       "ppal-read-live-set",
       ...CLEANUP,
     ]);
+  });
+
+  it("waits for a stop that Live reports late before re-arming", async () => {
+    const calls = fakeLive({
+      afterStop: [{ recordMode: true, isPlaying: true }, { recordMode: false }],
+      fail: (_tool, args) =>
+        args.record === true ? "record timed out" : undefined,
+    });
+
+    await expect(recordAudio(RECORD)).rejects.toThrow(/record timed out$/);
+    expect(argsOf(calls, "ppal-update-track")).toContainEqual({
+      id: "2",
+      arm: true,
+    });
   });
 
   it("fails when the recording made more than one take", async () => {

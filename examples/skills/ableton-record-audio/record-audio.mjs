@@ -40,11 +40,15 @@ const TAPS = {
 };
 const MAIN = "Main";
 const PLAYBACK = "ppal-playback";
+const READ_LIVE_SET = "ppal-read-live-set";
 const READ_TRACK = "ppal-read-track";
 const UPDATE_TRACK = "ppal-update-track";
 // In quarter notes: how far the take's start may sit off --start, and how much
 // shorter than the range it may be.
 const TAKE_TOLERANCE = 0.05;
+// Cleanup checks the stop up to this many times, this far apart (2 s in all).
+const STOP_CHECKS = 20;
+const STOP_CHECK_MS = 100;
 const EXIT_CODES = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
 
 const USAGE = `Usage: node record-audio.mjs --track <name> --start <bar|beat> --end <bar|beat> [options]
@@ -110,7 +114,7 @@ export function parseArgs(argv) {
  */
 export async function recordAudio(opts, { signal } = {}) {
   const call = (tool, args, extra) => ppal(tool, args, { signal, ...extra });
-  const before = await call("ppal-read-live-set", {
+  const before = await call(READ_LIVE_SET, {
     include: ["tracks", "recording"],
   });
   const existing = allTracks(before).filter((t) => TEMP_TRACK_RE.test(t.name));
@@ -437,16 +441,7 @@ async function cleanUp(run) {
   if (run.transportMayRun) {
     await step("stop the transport", async () => {
       await cleanupCall(PLAYBACK, { action: "stop" });
-      // The stop reply predicts the state. Check Live before re-arming.
-      const set = await cleanupCall("ppal-read-live-set", {
-        include: ["recording"],
-      });
-      if (set.isPlaying) {
-        throw new Error("still playing");
-      }
-      if (set.recordMode !== false) {
-        throw new Error("cannot confirm Arrangement Record is off");
-      }
+      await confirmStopped();
       run.transportMayRun = false;
     });
   }
@@ -483,6 +478,32 @@ async function cleanUp(run) {
     }),
   );
   return errors;
+}
+
+/**
+ * Wait until Live reports the transport stopped and Arrangement Record off.
+ * The stop reply only predicts the state, and a read right after it can still
+ * show Live playing or recording for a few tens of ms, so this retries.
+ * @returns {Promise<void>} Resolves once both read as stopped.
+ */
+async function confirmStopped() {
+  let set;
+  for (let attempt = 0; attempt < STOP_CHECKS; attempt++) {
+    set = await cleanupCall(READ_LIVE_SET, { include: ["recording"] });
+    if (!set.isPlaying && set.recordMode === false) {
+      return;
+    }
+    // Missing means it can't be read, and waiting won't change that.
+    if (set.recordMode == null) {
+      break;
+    }
+    await sleep(STOP_CHECK_MS);
+  }
+  throw new Error(
+    set.isPlaying
+      ? "still playing"
+      : "cannot confirm Arrangement Record is off",
+  );
 }
 
 /**
@@ -660,7 +681,7 @@ export function lengthInQuarters(length, { num, den }) {
  * @returns {Promise<object>} The Live Set with its tracks.
  */
 function readSet(call) {
-  return call("ppal-read-live-set", { include: ["tracks"] });
+  return call(READ_LIVE_SET, { include: ["tracks"] });
 }
 
 /**
