@@ -76,3 +76,20 @@ export function registerNeighbourClip(
 
   return neighbour;
 }
+
+/** An empty scene, where an audio cut or clearing makes its silent clip. */
+export function registerEmptyScene(): void {
+  registerMockObject("live_set", {
+    path: livePath.liveSet,
+    type: "Song",
+    properties: {
+      signature_numerator: 4,
+      signature_denominator: 4,
+      scenes: ["id", "scene_1"],
+    },
+  });
+  registerMockObject("scene_1", {
+    path: livePath.scene(0),
+    properties: { is_empty: 1 },
+  });
+}

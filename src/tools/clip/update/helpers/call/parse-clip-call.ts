@@ -60,6 +60,9 @@ import { type ClipUpdateArgs } from "./clip-update-args.ts";
 export interface SplitRequest {
   points: number[];
   mode: SplitMode;
+  /** Why each track asked so far takes no MIDI cut, or null, by track index.
+   * Kept here so a call cutting many clips asks each track once. */
+  frozenReasons: Map<number, string | null>;
 }
 
 /** An update-clip call, read once and refused if it was written wrong. */
@@ -270,6 +273,7 @@ function readSplitRequest(
     : {
         points: readSplitPoints(request.value, request.mode),
         mode: request.mode,
+        frozenReasons: new Map(),
       };
 }
 

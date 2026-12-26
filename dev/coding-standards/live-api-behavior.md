@@ -103,23 +103,26 @@ returns 1.
 
 Verified against Live 12.4.5, on a track with `is_frozen` reading 1:
 
-| Call                               | On a frozen track          |
-| ---------------------------------- | -------------------------- |
-| `create_midi_clip` (arrangement)   | refused — returns bare `1` |
-| `create_audio_clip` (arrangement)  | refused                    |
-| `create_clip` (session slot)       | refused                    |
-| `duplicate_clip_to_arrangement`    | refused — returns bare `1` |
-| `duplicate_clip_to` (session slot) | refused — returns bare `1` |
-| `delete_clip`                      | works — the clip is gone   |
+| Call                                                      | On a frozen track          |
+| --------------------------------------------------------- | -------------------------- |
+| `create_midi_clip` (arrangement)                          | refused — returns bare `1` |
+| `create_audio_clip` (arrangement)                         | refused                    |
+| `create_clip` (session slot)                              | refused                    |
+| `duplicate_clip_to_arrangement`, source on another track  | refused — returns bare `1` |
+| `duplicate_clip_to_arrangement`, source on the same track | lands (see below)          |
+| `duplicate_clip_to` (session slot)                        | refused — returns bare `1` |
+| `delete_clip`                                             | works — the clip is gone   |
 
 A refused copy returns `1` for a frozen destination and for a type mismatch
 alike; a real copy returns `["id", n]`.
 
-An earlier probe on 12.4.3 recorded `duplicate_clip_to_arrangement` as working
-on a frozen track, and code and tickets were reasoned from that. Two independent
-probes on 12.4.5 disagree, so treat the create and duplicate rows as settled and
-the old reading as wrong. `delete_clip` is the one row carried over from 12.4.3
-and not re-probed since.
+The same-track row was not probed with a raw call. It is read off the tool's
+MIDI split on 12.4.17, which copies the clip within its own track: each try left
+a real clip on the frozen track, past the song's end. A 12.4.3 probe also
+recorded `duplicate_clip_to_arrangement` as working on a frozen track, without
+saying where the source was. Two independent probes on 12.4.5 refused a source
+on another track, so treat that row and the create rows as settled.
+`delete_clip` is the one row carried over from 12.4.3 and not re-probed since.
 
 A session clip moved to another slot on its own frozen track is refused by the
 tool with the freeze named (12.4.17).
@@ -127,14 +130,24 @@ tool with the freeze named (12.4.17).
 Arrangement clips, probed on 12.4.17 by freezing a track that held them (no test
 Set is saved that way):
 
-| Write to an arrangement clip on a frozen track | Result                                       |
-| ---------------------------------------------- | -------------------------------------------- |
-| Move along the track, or to a slot on it       | refused by the tool, freeze named            |
-| `arrangementLength`, longer or shorter         | lands                                        |
-| `arrangementSplit`, audio clip                 | lands                                        |
-| `arrangementSplit`, MIDI clip                  | fails, and leaves a copy past the song's end |
-| Envelopes                                      | refused by the tool, freeze named            |
-| Notes, audio clip gain                         | lands                                        |
+| Write to an arrangement clip on a frozen track   | Result                             |
+| ------------------------------------------------ | ---------------------------------- |
+| Move along the track, or to a slot on it         | refused by the tool, freeze named  |
+| `arrangementLength`, shorter or into empty space | lands                              |
+| `arrangementLength` over another clip, audio     | stops at that clip; the entry says |
+| `arrangementLength` over another clip, MIDI      | refused by the tool, freeze named  |
+| `arrangementSplit`, audio clip                   | lands                              |
+| `arrangementSplit`, MIDI clip                    | refused by the tool, freeze named  |
+| Envelopes                                        | refused by the tool, freeze named  |
+| Notes, audio clip gain                           | lands                              |
+
+The tool refuses the MIDI split before it starts. Left to run, it made its work
+copy past the song's end, then failed at the first `create_midi_clip` it trims
+with, and left that copy behind each time. An audio split trims with copies of a
+silent clip, never `create_midi_clip`.
+
+A MIDI clip lengthened over another clip needs `create_midi_clip` too, to clear
+the way. Left to run, it failed there and changed nothing.
 
 The refusal shows up as the bare `1` above — the same "no object, no answer"
 sentinel a call on a nonexistent object returns, so the two are

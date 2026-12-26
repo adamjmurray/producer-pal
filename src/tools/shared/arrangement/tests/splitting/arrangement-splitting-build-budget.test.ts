@@ -63,16 +63,17 @@ function setupTrack(): void {
 describe("arrangement splitting build budget", () => {
   beforeEach(setupTrack);
 
-  it("resolves the track once for the whole call, not once per cut", async () => {
+  it("resolves the track twice for the whole call, not once per cut", async () => {
     // One point inside every clip.
     const points = clipIds.map((_, i) => `${String(i * 4 + 2)}|1`).join(",");
 
     await updateClip({ id: clipIds.join(","), arrangementSplit: points }, {});
 
-    // One, whatever the cut count: the split resolves it, and each clip's pieces
-    // are read back through that same track. Resolving the track is what used to
-    // carry the per-clip holding-area scan with it.
-    expect(resolves("live_set tracks *")).toBe(1);
+    // Two, whatever the cut count: one asks up front whether it is frozen, then
+    // the split resolves it, and each clip's pieces are read back through that
+    // same track. Resolving the track is what used to carry the per-clip
+    // holding-area scan with it.
+    expect(resolves("live_set tracks *")).toBe(2);
 
     // About 6 per clip: the id the caller listed, the one scan of the track
     // (which the holding area comes from), the clips the cut changed, and the

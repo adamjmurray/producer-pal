@@ -82,10 +82,15 @@ A target the call couldn't carry out keeps its slot as a skip entry:
   warp markers, and an envelope written on a device param or a rack chain's
   mixer. A param the clip ignored doesn't count. It adds none for `name`,
   `color`, `timeSignature`, `scale`, `start`, `length`, `looping`, `firstStart`,
-  a move, a split, `convert`, or an envelope on the track's own volume, pan or
-  sends.
+  a move, an audio clip's split, `convert`, or an envelope on the track's own
+  volume, pan or sends.
 
-  A refusal is `track t2 (id 4) is frozen; ask the user to unfreeze it`.
+  A refusal is `track t2 (id 4) is frozen; ask the user to unfreeze it`. A MIDI
+  arrangement clip's `arrangementSplit` (or `split`) is refused with it too, as
+  `arrangementSplit ignored: <that>`, before anything is written. So is its
+  `arrangementLength` when it would grow over another clip, as
+  `arrangementLength ignored: <that>`; growing into empty space and shortening
+  work. An audio clip can be split and resized either way.
 
 - **Live fails partway through a target:** if nothing of it landed, its entry is
   `ok: false` with a `detail`; if some of it landed, it keeps its normal entry
