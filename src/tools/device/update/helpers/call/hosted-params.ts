@@ -36,7 +36,11 @@ import {
 import { isBareNumber, landedElsewhere } from "./hosted-landed-number.ts";
 import { type SettledParams } from "./simpler-pitch-bend.ts";
 import { AUTOMATION_OVERRIDDEN } from "#src/tools/shared/arrangement/tracks/automation-override.ts";
-import { slotName } from "#src/tools/shared/device/helpers/params/hosted-automation-slots.ts";
+import {
+  slotName,
+  UNKNOWN_OP,
+  WRAPPER_OUTDATED,
+} from "#src/tools/shared/device/helpers/params/hosted-automation-slots.ts";
 import { isDeviceClass } from "#src/tools/shared/device/is-device-class.ts";
 import {
   joinDetails,
@@ -515,13 +519,13 @@ function refuseUnanswered(
   }
 
   // A wrapper from before this op existed doesn't know it.
-  const outdated = reply.error?.startsWith("unknown op") === true;
+  const outdated = reply.error?.startsWith(UNKNOWN_OP) === true;
 
   return refuseAll(
     settled,
     sent,
     outdated
-      ? "not set: this wrapper is out of date; create the hosted plug-in again"
+      ? `not set: ${WRAPPER_OUTDATED}`
       : `not set: ${reply.error ?? "write failed"}`,
   );
 }

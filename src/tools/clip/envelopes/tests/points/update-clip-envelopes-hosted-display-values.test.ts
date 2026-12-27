@@ -20,6 +20,7 @@ import {
   setupUpdateClipMocks,
 } from "#src/tools/clip/update/helpers/update-clip-test-helpers.ts";
 import { updateClip } from "#src/tools/clip/update/update-clip.ts";
+import { WRAPPER_OUTDATED } from "#src/tools/shared/device/helpers/params/hosted-automation-slots.ts";
 
 vi.mock(
   import("#src/live-api-adapter/protocols/node-request-v8-protocol.ts"),
@@ -242,7 +243,7 @@ describe("updateClip - display values on a hosted plug-in's param", () => {
   it.each([
     [
       { success: false, error: "unknown op: find" },
-      "not written: this wrapper is out of date; create the hosted plug-in again",
+      `not written: ${WRAPPER_OUTDATED}`,
     ],
     [
       { success: false, error: "no param 56" },

@@ -48,11 +48,11 @@ Not installed, not running and another program on the port stay.
 
 ### The companion device line
 
-`companionDevices:` names each companion device (the plug-in host wrappers and
-the MPE adapter) in the User Library that is missing or differs from this build,
-and says to call `ppal-manage install-producer-pal`, or, for a caller without
-`ppal-manage`, to have the user install them in the Chat UI's Settings →
-Installation. Devices that are in place add no line.
+`companionDevices:` names each companion device (the plug-in host wrappers, the
+MPE adapter and the listener) in the User Library that is missing or differs
+from this build, and says to call `ppal-manage install-producer-pal`, or, for a
+caller without `ppal-manage`, to have the user install them in the Chat UI's
+Settings → Installation. Devices that are in place add no line.
 
 It stays out while the remote script line still has something to install or
 start (the script isn't running, or its copy is behind this build): the tools

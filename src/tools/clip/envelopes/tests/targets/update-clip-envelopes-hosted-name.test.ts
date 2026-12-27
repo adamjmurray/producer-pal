@@ -29,6 +29,7 @@ import {
   NO_PLUGIN_LOADED,
   PLUGIN_NOT_LOADED,
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
+import { WRAPPER_OUTDATED } from "#src/tools/shared/device/helpers/params/hosted-automation-slots.ts";
 import {
   answerAsWrapper,
   answerRoutes,
@@ -271,10 +272,7 @@ describe("updateClip - envelopes on a hosted param named by path and name", () =
   });
 
   it.each<[WrapperMessage | undefined, string]>([
-    [
-      { success: false, error: "unknown op: lookup" },
-      "this wrapper is out of date; create the hosted plug-in again",
-    ],
+    [{ success: false, error: "unknown op: lookup" }, WRAPPER_OUTDATED],
     [
       { success: false, error: "boom" },
       "couldn't look up the param's name: boom",

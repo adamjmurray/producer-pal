@@ -176,7 +176,9 @@ other lines still run:
   told, and to stop its session clips.
 - **The wrapper is still loading** (just after a Set opens or a track is
   duplicated): `the device is still loading; try again in a moment`, nothing
-  mapped. A wrapper that is out of date, or doesn't answer, says so.
+  mapped. One that doesn't answer says so. One that is out of date says to have
+  the user update the companion devices in the Chat UI's Settings →
+  Installation, then reopen the Set.
 - **No plug-in loaded**: the line skips with read-device's `detail` for the
   wrapper (the plug-in isn't installed, or there never was one), even for a
   param a slot drove, since the wrapper can't confirm its mapping.

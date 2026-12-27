@@ -629,6 +629,10 @@ function sentChange(req, result, before, sentAt) {
   );
 }
 
+// Max can garbage-collect a scheduled Task that nothing references, and then it
+// never fires. Hold each one made by a local until it runs out or is cancelled.
+const heldTasks = new Set();
+
 // Every intervalMs, ask done(); once it says yes, save and reply. busy stays
 // up until then. holds: nothing else reads the state meanwhile (see "late").
 function finishWhen(
@@ -654,6 +658,7 @@ function finishWhen(
     if (!ready) return;
 
     task.cancel();
+    heldTasks.delete(task);
 
     try {
       save();
@@ -666,6 +671,7 @@ function finishWhen(
   });
 
   task.interval = intervalMs;
+  heldTasks.add(task);
   task.repeat();
 }
 
@@ -885,6 +891,7 @@ function askPorts(route, sent, ports, onAnswer, onNone) {
   // No answer at all: XMLHttpRequest itself is stuck (seen in a Live that had
   // been open a long time, until it was restarted), so skip the other ports.
   const giveUp = new Task(() => {
+    heldTasks.delete(giveUp);
     if (done) return;
 
     done = true;
@@ -898,6 +905,7 @@ function askPorts(route, sent, ports, onAnswer, onNone) {
 
     done = true;
     giveUp.cancel();
+    heldTasks.delete(giveUp);
     if (xhr.status !== 200) {
       logFollow(`:${port} answered ${xhr.status} ${String(xhr.responseText).slice(0, 80)}`);
 
@@ -908,6 +916,7 @@ function askPorts(route, sent, ports, onAnswer, onNone) {
     onAnswer(JSON.parse(xhr.responseText), port);
   };
   xhr.send(sent);
+  heldTasks.add(giveUp);
   giveUp.schedule(REMOTE_SCRIPT_TIMEOUT_MS);
 }
 

@@ -15,6 +15,7 @@ import {
   parseSlotName,
   readSlotMap,
   slotName,
+  WRAPPER_OUTDATED,
 } from "../hosted-automation-slots.ts";
 
 describe("slot names", () => {
@@ -31,6 +32,20 @@ describe("slot names", () => {
 });
 
 describe("readSlotMap", () => {
+  it("says to update and reopen, not to recreate, when the wrapper is out of date", () => {
+    installWrapper({
+      slots: () => ({ success: false, error: "unknown op: slots" }),
+    });
+
+    expect(readSlotMap("9")).toStrictEqual({
+      ok: false,
+      reason: WRAPPER_OUTDATED,
+    });
+    expect(WRAPPER_OUTDATED).toBe(
+      "this wrapper is out of date; have the user update the companion devices in the Producer Pal chat UI's Settings → Installation, then reopen the Set",
+    );
+  });
+
   it("reads a wrapper's slot count and what its slots drive", () => {
     installWrapper({
       slots: () => ({

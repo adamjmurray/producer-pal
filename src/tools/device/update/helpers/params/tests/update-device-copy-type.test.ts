@@ -13,6 +13,7 @@ import {
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/tools/device/update/tests/update-device-test-helpers.ts";
+import { WRAPPER_OUTDATED } from "#src/tools/shared/device/helpers/params/hosted-automation-slots.ts";
 import {
   type DeviceSpec,
   copyOnto,
@@ -414,7 +415,7 @@ describe("updateDevice - copyParamsFrom, plug-in and Max devices", () => {
       });
 
       expect(() => copyOnto("102")).toThrow(
-        "not copied: the source's slots can't be read: this wrapper is out of date; create the hosted plug-in again",
+        `not copied: the source's slots can't be read: ${WRAPPER_OUTDATED}`,
       );
     });
 
