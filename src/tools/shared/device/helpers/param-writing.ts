@@ -48,8 +48,10 @@ export function isParamEnabled(param: LiveAPI): boolean {
  * a value the parameter doesn't hold.
  *
  * A disabled parameter is refused on the target's entry: Live accepts the
- * `set`, reports success, and ignores it. A write that overrides the
- * parameter's arrangement lane says so there too.
+ * `set`, reports success, and ignores it. So is a parameter that isn't there:
+ * a MIDI Effect Rack chain's mixer has no volume or panning, and a `set` on the
+ * missing object reports success too. A write that overrides the parameter's
+ * arrangement lane says so there too.
  *
  * Max serializes some floats as strings (a pan of 0.0001 comes back as
  * "9.999999747378752e-05"), which publish as the number they spell; a volume at
@@ -72,6 +74,13 @@ export function setParamAndReadBack(
   notes: TargetNotes,
 ): PublishedValue | undefined {
   if (value == null) {
+    return undefined;
+  }
+
+  // Checked first: a missing object reads is_enabled as null, which passes.
+  if (!param.exists()) {
+    refuseTargetWork(notes, [field], `${field} ${PARAM_MISSING_REASON}`);
+
     return undefined;
   }
 
@@ -149,6 +158,10 @@ export function setRawParamValueAndVerify(
     ? null
     : `was not changed — it still reads ${actual}. Live ignores a value outside the parameter's range.`;
 }
+
+/** Why a write to a mixer control the target doesn't have lands nowhere. */
+export const PARAM_MISSING_REASON =
+  "was not changed — there is no such control here. A MIDI Effect Rack chain has no gain or pan.";
 
 /** Why a write to a parameter something else owns lands nowhere. */
 export const PARAM_DISABLED_REASON =
