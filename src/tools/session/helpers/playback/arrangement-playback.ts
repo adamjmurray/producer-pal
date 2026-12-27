@@ -334,6 +334,38 @@ export interface ArmedTrack {
   path?: string;
 }
 
+/** What a play-arrangement says about recording. */
+export type RecordReport =
+  | { record: true; armed: ArmedTrack[] }
+  | { record: false };
+
+/**
+ * End a running take, for a play-arrangement that doesn't record. Live clears
+ * record_mode only when the transport stops, so the play would otherwise record
+ * a new take over what is at its start position.
+ * @param liveSet - LiveAPI instance for live_set
+ * @param action - The playback action; any other leaves recording alone
+ * @param landed - Records what has changed Live, for an error later in the call
+ * @returns The report, or undefined when nothing was turned off
+ */
+export function endArrangementRecording(
+  liveSet: LiveAPI,
+  action: string,
+  landed: (phrase: string) => void,
+): RecordReport | undefined {
+  if (
+    action !== PLAY_ARRANGEMENT ||
+    !((liveSet.getProperty("record_mode") as number) > 0)
+  ) {
+    return undefined;
+  }
+
+  liveSet.set("record_mode", 0);
+  landed("arrangement record off");
+
+  return { record: false };
+}
+
 /**
  * The tracks a recording takes in: every regular and return track that can be
  * armed and is.

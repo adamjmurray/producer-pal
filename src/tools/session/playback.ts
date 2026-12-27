@@ -47,8 +47,9 @@ import {
   type WriteSpec,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import {
-  type ArmedTrack,
+  type RecordReport,
   armedTracks,
+  endArrangementRecording,
   handlePlayArrangement,
   planArrangementTimeline,
   PLAY_ARRANGEMENT,
@@ -95,8 +96,8 @@ interface PlaybackChecked extends PlaybackCall, ClipWriteState {
   end?: ArrangementEnd;
   /** Whether the call armed its endTime or endAfter stop */
   stopArmed?: boolean;
-  /** With record: the tracks it records, read before anything was written */
-  armed?: ArmedTrack[];
+  /** play-arrangement: what it records, or that it ended a recording */
+  recording?: RecordReport;
   writes: TimelineWrites;
   state: PlaybackState;
 }
@@ -176,13 +177,13 @@ function playbackResult(
   clip: PipelineResult<ClipSlotEntry>,
 ): PlaybackResult {
   // Missing when the final step threw: leave out what only it can say.
-  const { playing, startTime, armed, scene, sync, autoStop, loop } =
+  const { playing, startTime, recording, scene, sync, autoStop, loop } =
     run.outcome ?? {};
 
   return {
     ...(playing != null && { playing }),
     ...(startTime != null && { startTime }),
-    ...(armed != null && { record: true, armed }),
+    ...recording,
     // Which scene fired, since a scene id or a clip in it can name it
     ...(scene && { scene }),
     ...(sync != null && { sync }),
@@ -277,7 +278,9 @@ function checkPlayback(
     plan,
     ...(call.action === PLAY_ARRANGEMENT && {
       end: planArrangementEnd(liveSet, call.run.args.endTime, plan),
-      ...(call.record && { armed: armedTracks(liveSet) }),
+      ...(call.record && {
+        recording: { record: true, armed: armedTracks(liveSet) },
+      }),
     }),
     isPlayingBefore: false,
     writes: { wroteLoop: false },
@@ -305,6 +308,9 @@ function beforeTargets(
     forgetEndedAutoStop();
   }
 
+  // Before the timeline write, so a take ends before anything moves. A call
+  // that records already has its report.
+  checked.recording ??= endArrangementRecording(liveSet, action, call.landed);
   checked.writes =
     action === STOP
       ? { wroteLoop: false }
@@ -499,7 +505,7 @@ function reportPlayback(
         ? (liveSet.getProperty("is_playing") as number) > 0
         : isPlaying),
     startTime,
-    armed: checked.armed,
+    recording: checked.recording,
     scene: checked.state.scene,
     sync: syncReport(checked),
     autoStop: stop?.line ?? noStopLine(checked),
