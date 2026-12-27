@@ -276,11 +276,12 @@ the group's last one. Producer Pal
 
 ### Try two versions side by side
 
-> make two copies of my vocal track without its clips. put the lyric version on
-> one and a chopped version on the other, and mute the chops
+> make a copy of my vocal track without its clips, put a chopped version on it,
+> and mute the copy
 
-The copies keep the track's devices, and a copy of a grouped track stays in the
-group. Switch between them with the track on/off buttons.
+The original keeps the full vocal. The copy keeps the track's devices, and a
+copy of a grouped track stays in the group. Switch between them with the track
+on/off buttons.
 
 ### Build a transition at a locator
 
