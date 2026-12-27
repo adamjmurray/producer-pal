@@ -63,7 +63,7 @@ const STUB_OPENROUTER_MODELS = {
     },
     { id: "moonshotai/kimi-k3.1-pro", reasoning: { mandatory: false } },
     {
-      id: "nvidia/nemotron-3-ultra-550b-a55b:free",
+      id: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
       reasoning: { mandatory: false },
     },
     { id: "~z-ai/glm-latest:free", reasoning: { mandatory: true } },

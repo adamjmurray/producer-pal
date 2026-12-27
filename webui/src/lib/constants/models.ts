@@ -225,8 +225,8 @@ export const OPENROUTER_MODELS = [
   { value: "liquid/lfm-3-1.7b:free", label: "[Free] LiquidAI LFM3 1.7B" },
   { value: "~z-ai/glm-latest:free", label: "[Free] Z.ai GLM (latest)" },
   {
-    value: "nvidia/nemotron-3-ultra-550b-a55b:free",
-    label: "[Free] Nvidia Nemotron 3 Ultra 550B",
+    value: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    label: "[Free] Nvidia Nemotron 3 Nano Omni 30B",
   },
   OTHER_MODEL_OPTION,
 ];
