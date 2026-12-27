@@ -157,8 +157,8 @@ describe("arrangementLength equal to the current length", () => {
 });
 
 /**
- * Check a re-created clip is the length, loop and start/end it was. If Live
- * can't keep the length, the entry's detail must say so.
+ * Check a re-created clip is the length, loop and start/end it was, and that
+ * its entry says nothing about its length.
  * @param detail - The move's entry detail
  * @param clip - The clip as read back after the move
  * @param before - The clip as read before the move
@@ -168,12 +168,9 @@ function expectSpanKept(
   clip: ReadClipResult,
   before: ReadClipResult,
 ): void {
-  if (clip.arrangementLength === before.arrangementLength) {
-    expect(detail).not.toContain("length is");
-  } else {
-    expect(detail).toContain("length is");
-  }
-
+  expect(detail).toContain("re-created on");
+  expect(detail).not.toContain("length is");
+  expect(clip.arrangementLength).toBe(before.arrangementLength);
   expect(clip.length).toBe(before.length);
   expect(clip.start).toBe(before.start);
   expect(clip.end).toBe(before.end);

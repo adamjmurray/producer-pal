@@ -156,24 +156,20 @@ describe("ppal-connect", () => {
     expect(typeof parsed.liveSet.returnTrackCount).toBe("number");
     expect(typeof parsed.liveSet.sceneCount).toBe("number");
 
-    // The overview lists tracks as { path, name }; an empty or 257+ list is left out
+    // The overview lists every track as { path, name }
     const { liveSet } = parsed;
 
     for (const [list, count, prefix] of [
       [liveSet.tracks, liveSet.regularTrackCount, /^t\d+$/],
       [liveSet.returnTracks, liveSet.returnTrackCount, /^rt\d+$/],
     ] as const) {
-      if (count === 0 || count > 256) {
-        expect(list).toBeUndefined();
-      } else {
-        expect(list).toHaveLength(count);
-        expect(
-          list?.every(
-            (track) =>
-              prefix.test(track.path) && typeof track.name === "string",
-          ),
-        ).toBe(true);
-      }
+      expect(count).toBeGreaterThan(0);
+      expect(list).toHaveLength(count);
+      expect(
+        list?.every(
+          (track) => prefix.test(track.path) && typeof track.name === "string",
+        ),
+      ).toBe(true);
     }
 
     expect(parsed.liveSet.tempo).toBeDefined();

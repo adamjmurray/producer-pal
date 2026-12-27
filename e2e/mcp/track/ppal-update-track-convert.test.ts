@@ -312,23 +312,23 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("update-track convert", () => {
       `t${x + 1}`,
     ]);
 
-    // Every reported path names the same object when read back by id.
-    for (const entry of entries) {
-      for (const [id, path] of [
-        [entry.id, entry.path],
-        [entry.converted?.track.id, entry.converted?.track.path],
-      ] as const) {
-        if (path != null && id != null) {
-          const read = parseToolResult<PathRead>(
-            await ctx.client!.callTool({
-              name: "ppal-read-track",
-              arguments: { id },
-            }),
-          );
+    // Every reported path names the same object when read back by id. z's own
+    // entry has no path, since its track was replaced.
+    const reported = entries
+      .flatMap((entry) => [entry, entry.converted?.track])
+      .filter((track) => track?.path != null);
 
-          expect(read.path).toBe(path);
-        }
-      }
+    expect(reported).toHaveLength(5);
+
+    for (const track of reported) {
+      const read = parseToolResult<PathRead>(
+        await ctx.client!.callTool({
+          name: "ppal-read-track",
+          arguments: { id: track!.id },
+        }),
+      );
+
+      expect(read.path).toBe(track!.path);
     }
   });
 });

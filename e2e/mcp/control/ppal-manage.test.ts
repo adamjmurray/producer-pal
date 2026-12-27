@@ -292,7 +292,7 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
   }
 
   it.each(["install-producer-pal", "install-remote-script"])(
-    "%s installs the remote script into a User Library and reports the device too",
+    "%s installs the remote script into a User Library and says why the device wasn't",
     async (action) => {
       const userLibrary = scratchLibrary();
       const result = parseToolResult<InstallResult>(
@@ -305,28 +305,22 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
       );
       expect(result.remoteScript.path!.startsWith(userLibrary)).toBe(true);
 
-      // A development device can't be copied, so the debug build reports it as
-      // failed beside the installed script; a frozen one is installed. Either
-      // way each file reports for itself and the next steps match.
-      if (result.device.ok === false) {
-        expect(result.device.detail).toBeTruthy();
-        expect(result.nextSteps).toContain(
-          "Only the remote script was installed; the device was not (see device).",
-        );
-        // The MPE adapter shares the device's folder, so check the file.
-        expect(
-          existsSync(
-            join(
-              userLibrary,
-              "Presets/MIDI Effects/Max MIDI Effect/Producer_Pal.amxd",
-            ),
+      // The test Set loads the development device, which can't be copied, so it
+      // is reported as failed beside the installed script.
+      expect(result.device.ok).toBe(false);
+      expect(result.device.detail).toContain("development device");
+      expect(result.nextSteps).toContain(
+        "Only the remote script was installed; the device was not (see device).",
+      );
+      // The MPE adapter shares the device's folder, so check the file.
+      expect(
+        existsSync(
+          join(
+            userLibrary,
+            "Presets/MIDI Effects/Max MIDI Effect/Producer_Pal.amxd",
           ),
-        ).toBe(false);
-      } else {
-        expect(result.device.status).toBe("installed");
-        expect(existsSync(result.device.path!)).toBe(true);
-        expect(result.nextSteps).toContain("restart Live");
-      }
+        ),
+      ).toBe(false);
     },
   );
 

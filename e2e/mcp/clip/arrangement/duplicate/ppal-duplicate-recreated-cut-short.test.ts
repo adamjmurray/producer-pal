@@ -370,37 +370,23 @@ describe("a re-created copy asked for less than the clip", () => {
     await expectClip(second.id, "29|1", `${bars}bar`);
   });
 
-  // Live may shorten the new clip or overwrite the one in the way; the entry
-  // and the clip's length must agree either way.
-  it("says what a lane clip that lands short ran into", async () => {
-    const source = await makeEightBars(`${MIDI}[1|1]`);
+  // Live makes a MIDI lane clip at its full length, over whatever is there.
+  it.each(["6|1", "7|1"])(
+    "overwrites a lane clip at %s that a copy really reaches, and says so",
+    async (at) => {
+      const source = await makeEightBars(`${MIDI}[1|1]`);
 
-    await makeOneBar(`${MIDI}/l0[6|1]`);
+      await makeOneBar(`${MIDI}/l0[${at}]`);
 
-    const copy = await duplicateClipAndSettle(ctx.client!, source.id, {
-      toPath: `${MIDI}/l0[5|1]`,
-      arrangementLength: "4bar",
-    });
-    const length = /length is (\w+)/.exec(copy.detail ?? "")?.[1];
+      const copy = await duplicateClipAndSettle(ctx.client!, source.id, {
+        toPath: `${MIDI}/l0[5|1]`,
+        arrangementLength: "4bar",
+      });
 
-    if (length != null) {
-      await expectClip(copy.id, "5|1", length);
-    } else {
-      expect(copy.detail).toContain("overwrote the clip at");
+      expect(copy.detail).toContain(`overwrote the clip at ${MIDI}/l0[${at}]`);
+      expect(copy.detail).not.toContain("length is");
       await expectClip(copy.id, "5|1", "4bar");
-    }
-  });
-
-  it("still says what a copy that really reaches a clip overwrote", async () => {
-    const source = await makeEightBars(`${MIDI}[1|1]`);
-
-    await makeOneBar(`${MIDI}/l0[7|1]`);
-
-    const copy = await duplicateClipAndSettle(ctx.client!, source.id, {
-      toPath: `${MIDI}/l0[5|1]`,
-      arrangementLength: "4bar",
-    });
-
-    expect(copy.detail).toContain("overwrote the clip at");
-  });
+      expect(await laneClipCount()).toBe(1);
+    },
+  );
 });

@@ -520,7 +520,7 @@
       "rules": {
         "vitest/expect-expect": "error",
         "vitest/no-commented-out-tests": "error",
-        "vitest/no-conditional-expect": "off",
+        "vitest/no-conditional-expect": "error",
         "vitest/no-disabled-tests": "warn",
         "vitest/no-focused-tests": "error",
         "vitest/no-identical-title": "error",
@@ -969,8 +969,6 @@
       "files": ["e2e/mcp/**/*.test.ts"],
       "rules": {
         "vitest/max-expects": "off",
-        // 40 to fix, and each fix needs a run against a real Live.
-        "vitest/no-conditional-expect": "off",
         "vitest/prefer-to-have-length": "off"
       },
       "plugins": ["vitest"]

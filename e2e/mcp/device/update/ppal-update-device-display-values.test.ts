@@ -248,12 +248,8 @@ async function writeThenRead(
   expect(entry?.id).toStrictEqual(expect.any(String));
   expect(entry?.name).toBe(name);
 
-  if (entry?.value == null) {
-    // Silence means the param took the number asked for.
-    expect(readValue).toBe(value);
-  } else {
-    expect(entry.value).toBe(readValue);
-  }
+  // Silence means the param took the number asked for.
+  expect(readValue).toBe(entry?.value ?? value);
 
   return readValue;
 }

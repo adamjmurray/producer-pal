@@ -139,6 +139,12 @@ weaker:
 `unicorn/prefer-number-properties` is stricter in oxlint (it reports a bare
 `NaN`) and is left alone.
 
+`vitest/no-conditional-expect` is stricter too: it follows helpers in the same
+file. It misses an `if` in an imported helper and a loop over an empty list, so
+don't hide a skipped `expect` in either. Split the cases into separate tests,
+use `it.skipIf` or `skip()` when the machine or Live version decides, or put the
+message in `expect(value, message)`.
+
 An unknown option key is mostly caught: oxlint hard-fails on one, and the bridge
 validates against the real plugin's schema. The exception is
 `import/extensions`, whose options are a free-form map, so unknown keys are
@@ -268,11 +274,6 @@ fixes them upstream:
 - `typescript/no-unnecessary-type-conversion`, in `create-express-app.ts` — the
   `Boolean()` calls are a runtime guard on an unvalidated request body,
   redundant against the declared types and load-bearing against the wire.
-
-`vitest/no-conditional-expect` is off in `e2e/mcp` only, until its 40 reports
-are fixed: each fix needs a run against a real Live. It follows helpers called
-from a test, so moving an `if` into one doesn't help. Split the cases into
-separate tests, or put the message in `expect(value, message)`.
 
 `typescript/prefer-optional-chain` is left out because of oxlint bugs. It wants
 `x == null || x.y` rewritten as `x?.y`, which lets a missing `x` through. Its
