@@ -1,8 +1,8 @@
 # Translating the Docs Site
 
 The docs site is in English, with some pages in other languages. So far, in
-German and Spanish: the homepage, Getting Started, Usage Examples and the
-install guide.
+German, Spanish and French: the homepage, Getting Started, Usage Examples and
+the install guide.
 
 A coding-agent CLI writes the translations on a developer's machine, using their
 existing subscription. The translated files are committed, so the deploy never
