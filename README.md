@@ -1,5 +1,9 @@
 <h1 align="center"><a href="https://producer-pal.org"><sub><img src="./assets/image/producer-pal-logo-animated.svg" height="40"/></sub> Producer Pal™</a></h1>
 
+<!-- languages -->
+<p align="center"><b>English</b> · <a href="./readme/README.de.md">Deutsch</a> · <a href="./readme/README.es.md">Español</a> · <a href="./readme/README.fr.md">Français</a> · <a href="./readme/README.ja.md">日本語</a></p>
+<!-- /languages -->
+
 **Control Ableton Live with words**
 
 Producer Pal is an **Ableton MCP** server that brings **AI to Ableton Live** —

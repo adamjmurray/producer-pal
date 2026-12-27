@@ -24,6 +24,9 @@ only for urgent fixes on a shipped release, on a branch off `main`.
 On `dev`:
 
 - [ ] Remote changes pulled (e.g. dependabot), `npm i` run
+- [ ] Translations are current: `npm run docs:translate` (needs a signed-in
+      agent CLI; takes minutes per page that changed). Read the diff and commit
+      it. See [Translating the Docs Site](./docs-localization.md).
 - [ ] Everything committed and pushed
 - [ ] `npm run check` passes
 - [ ] The release PR has a green build

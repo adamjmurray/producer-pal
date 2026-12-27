@@ -31,6 +31,21 @@ export type AskModel = (
   prompt: string,
 ) => Promise<string>;
 
+/** One file to translate: a docs page, a partial, or the README. */
+export interface TranslationUnit {
+  locale: string;
+  englishFile: string;
+  outputFile: string;
+  /** Splits the English file, and the committed translation, into parts. */
+  split: (source: string) => PageParts;
+  /** Reads the hash a committed translation was made from. */
+  readHash: (translated: string) => string | undefined;
+  /** Turns a checked translation into the file's text. */
+  finish: (source: PageParts, translation: PageParts, hash: string) => string;
+  /** Anything else the file is made from, so a change translates it again. */
+  hashExtras?: string[];
+}
+
 export interface TranslatePageOptions {
   docsDir: string;
   md: MarkdownRenderer;
@@ -59,12 +74,38 @@ export async function translatePage(
   options: TranslatePageOptions,
 ): Promise<string | null> {
   const { docsDir, md } = options;
-  const promptDir = path.join(docsDir, ".vitepress/localization");
 
-  const english = await read(path.join(docsDir, pageFile(ROOT_LOCALE, page)));
-  // Only a partial has no frontmatter: a page carries its tag there.
-  const split = english.startsWith("---\n") ? splitPage : splitFragment;
-  const source = split(english);
+  return await translateUnit(
+    {
+      locale,
+      englishFile: path.join(docsDir, pageFile(ROOT_LOCALE, page)),
+      outputFile: path.join(docsDir, pageFile(locale, page)),
+      // Only a partial has no frontmatter: a page carries its tag there.
+      split: (text) =>
+        text.startsWith("---\n") ? splitPage(text) : splitFragment(text),
+      readHash: readSourceHash,
+      finish: (source, translation, hash) =>
+        joinPage(pinHeadingIds(md, source, translation), hash),
+    },
+    options,
+  );
+}
+
+/**
+ * Translate one file into one language, unless the committed translation is
+ * already current.
+ * @param unit - The file, and how to read and write it
+ * @param options - Docs folder, renderer, and how to reach the model
+ * @returns The file written, or null when it was current
+ * @throws Error listing every problem when the reply isn't safe to write
+ */
+export async function translateUnit(
+  unit: TranslationUnit,
+  options: TranslatePageOptions,
+): Promise<string | null> {
+  const { locale, outputFile, split } = unit;
+  const promptDir = path.join(options.docsDir, ".vitepress/localization");
+  const source = split(await read(unit.englishFile));
   const [shared, glossary, keywords] = await Promise.all([
     read(path.join(promptDir, "glossary.md")),
     read(path.join(promptDir, locale, "glossary.md")),
@@ -78,18 +119,17 @@ export async function translatePage(
     glossary,
     keywords,
     instructions,
+    ...(unit.hashExtras ?? []),
   ]);
-
-  const outputFile = path.join(docsDir, pageFile(locale, page));
   const current = existsSync(outputFile) ? await read(outputFile) : null;
 
-  if (!options.force && current != null && readSourceHash(current) === hash) {
+  if (!options.force && current != null && unit.readHash(current) === hash) {
     return null;
   }
 
   assertPartialsExist(source.body, path.dirname(outputFile));
   // Fails on a page the checks can't read, before paying for a translation.
-  readPageStructure(md, source.body);
+  readPageStructure(options.md, source.body);
   options.onStart?.();
 
   const inputs = {
@@ -121,7 +161,7 @@ export async function translatePage(
 
   await writeFormatted(
     outputFile,
-    joinPage(pinHeadingIds(md, source, translation), hash),
+    unit.finish(source, translation, hash),
     options.format,
   );
 

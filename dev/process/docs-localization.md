@@ -54,8 +54,9 @@ so add new labels when you add a page to the nav.
 2. Run `npm run docs:translate`.
 3. Read the diff, then commit it.
 
-Run the script again before each release. It skips pages that are up to date. If
-`docs:dev` is running, restart it to see a new page in the nav.
+Run the script again before each release; the release checklist has the step. It
+skips pages that are up to date. If `docs:dev` is running, restart it to see a
+new page in the nav.
 
 ```bash
 npm run docs:translate                                    # everything that's due
@@ -117,6 +118,23 @@ If you delete or rename an English page, do the same with its translations. If
 an English page becomes a redirect stub, delete its translations and its
 `translate` tag: a translated stub would send the reader to the English page.
 
+## The GitHub README
+
+The same command translates `README.md` into `readme/README.<code>.md`, for
+every language. Name it to translate it alone:
+`npm run docs:translate -- README`.
+
+It differs from a docs page in three ways:
+
+- The hash is in a comment on the last line, since GitHub shows frontmatter as a
+  table.
+- The script rewrites the links: files in the repository are reached from one
+  folder down, and a `producer-pal.org` page that exists in the language gets
+  that language's URL.
+- The list of languages near the top is made by the script, between the
+  `<!-- languages -->` comments. In `README.md` it is written by hand, and a
+  test fails when it doesn't match, so update it when adding a language.
+
 ## Correcting a translation
 
 Edit the file under `docs/de/` and commit it. The script leaves it alone until
@@ -134,7 +152,8 @@ it in the glossary too. That makes every page in that language due.
 2. Add it to `TRANSLATED_LOCALES` in `locales.ts`, and its `docs/` folder to the
    `ignore` list in `config/.jscpd-docs.json`: markup that must be the same in
    every language counts as duplicate text.
-3. Run `npm run docs:translate -- --lang <code>`.
+3. Add the language to the list near the top of `README.md`.
+4. Run `npm run docs:translate -- --lang <code>`.
 
 The homepage must be among the translated pages, since the site title links to
 it. Have a native speaker review all of it, including the three files.

@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Translates the docs pages tagged `translate: true`, using a coding-agent CLI
- * you are signed in to. See dev/process/docs-localization.md.
+ * Translates the docs pages tagged `translate: true`, and the GitHub README,
+ * using a coding-agent CLI you are signed in to. See dev/process/docs-localization.md.
  */
 
 import { execFileSync } from "node:child_process";
@@ -19,6 +19,7 @@ import { TRANSLATED_LOCALES } from "../../../../docs/.vitepress/localization/loc
 import { findIncludedPartials } from "./included-partials.ts";
 import { findTaggedPages } from "./tagged-pages.ts";
 import { type AskModel, translatePage } from "./translate-page.ts";
+import { README_PAGE, translateReadme } from "./translate-readme.ts";
 
 const PROJECT_ROOT = path.join(import.meta.dirname, "../../../..");
 const DOCS_DIR = path.join(PROJECT_ROOT, "docs");
@@ -34,8 +35,10 @@ const program = new Command();
 
 program
   .name("docs:translate")
-  .description("Translate the docs pages tagged `translate: true`")
-  .argument("[pages...]", "Only these pages, like index or guide/chat-ui")
+  .description(
+    "Translate the docs pages tagged `translate: true`, and the README",
+  )
+  .argument("[pages...]", "Only these, like index, guide/chat-ui or README")
   .option("-l, --lang <code>", "Only this language, like de")
   .option(
     "-m, --model <provider/model>",
@@ -59,9 +62,10 @@ async function translateDocs(
 ): Promise<void> {
   const pages = selectFrom(
     "page tagged `translate: true`",
-    findTaggedPages(DOCS_DIR),
+    [...findTaggedPages(DOCS_DIR), README_PAGE],
     pageArgs.map((page) => page.replace(/^docs\//, "").replace(/\.md$/, "")),
   );
+  const docsPages = pages.filter((page) => page !== README_PAGE);
   const locales = selectFrom(
     "language",
     Object.keys(TRANSLATED_LOCALES),
@@ -71,14 +75,18 @@ async function translateDocs(
   const md = await createMarkdownRenderer(DOCS_DIR);
 
   // Partials first: a page is refused until the ones it includes exist.
-  const units = [...findIncludedPartials(DOCS_DIR, pages), ...pages];
+  const units = [...findIncludedPartials(DOCS_DIR, docsPages), ...pages];
 
   for (const locale of locales) {
     for (const page of units) {
       const name = `${locale}/${page}`;
 
       try {
-        const file = await translatePage(page, locale, {
+        const translate =
+          page === README_PAGE
+            ? translateReadme.bind(null, locale, PROJECT_ROOT)
+            : translatePage.bind(null, page, locale);
+        const file = await translate({
           docsDir: DOCS_DIR,
           md,
           ask,
