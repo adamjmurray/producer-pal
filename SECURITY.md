@@ -56,8 +56,14 @@ You choose the provider, you bring the key, and the key stays on your machine.
 - Keys are **encrypted at rest** in your browser (AES-GCM, with the key held in
   IndexedDB: non-extractable where the browser allows it, raw bytes on plain
   HTTP pages). Plaintext keys are not written to local storage.
-- **Text chat** calls your provider directly from the browser. The key does not
-  pass through the local server.
+- **Text chat** calls an online provider directly from the browser. Its key does
+  not pass through the local server.
+- **Local AI** (Ollama, Bionic / LM Studio, Unsloth, or another model server on
+  Live's computer) is sometimes reached through the local server: from a phone
+  or another computer, or when the model server doesn't accept calls from a
+  browser. A key for it, such as Unsloth's, then passes through the local server
+  on its way to the model server on the same computer. It is not logged and not
+  stored.
 - **Voice mode** is the exception: the key is sent to the local server, which
   exchanges it with the provider for a short-lived token. It is not logged and
   not stored, but it does transit the local process.
