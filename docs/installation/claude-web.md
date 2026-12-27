@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Use Claude in your browser with Ableton Live. Add Producer Pal to claude.ai
   through a web tunnel, which puts Live on the public internet.

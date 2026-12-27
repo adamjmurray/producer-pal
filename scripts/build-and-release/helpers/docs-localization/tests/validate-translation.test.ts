@@ -124,6 +124,15 @@ describe("validateTranslation", () => {
       validateTranslation(md, ENGLISH, { ...GERMAN, body: ENGLISH.body }),
     ).toStrictEqual(["the body is still in English"]);
   });
+
+  it("accepts a partial made only of includes, which has nothing to translate", () => {
+    const includes = {
+      frontmatter: "",
+      body: "<!--@include: ./a.md-->\n\n<!--@include: ./b.md-->\n",
+    };
+
+    expect(validateTranslation(md, includes, includes)).toStrictEqual([]);
+  });
 });
 
 describe("validateTranslation block structure", () => {

@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Pick an AI for Producer Pal's built-in Chat UI for Ableton Live. Run local AI
   for free, use an AI router (recommended), or bring your own API key.

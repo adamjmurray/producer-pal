@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Control Ableton Live from the terminal with an AI coding agent. Compare Claude
   Code, Codex CLI, Antigravity CLI, and Mistral Vibe CLI.

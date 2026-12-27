@@ -109,7 +109,8 @@ A relative snippet (`<<< ../../examples/a.py`) needs nothing: the translated
 page shows the same file as the English one.
 
 If you delete or rename an English page, do the same with its translations. If
-an English page becomes a redirect stub, delete its translations.
+an English page becomes a redirect stub, delete its translations and its
+`translate` tag: a translated stub would send the reader to the English page.
 
 ## Correcting a translation
 

@@ -33,7 +33,7 @@ export function validateTranslation(
     problems.push(`the Markdown doesn't parse: ${String(error)}`);
   }
 
-  if (source.body !== "" && source.body === translation.body) {
+  if (hasText(source.body) && source.body === translation.body) {
     problems.push("the body is still in English");
   }
 
@@ -76,4 +76,13 @@ function bodyProblems(
         english.order,
         translated.order,
       );
+}
+
+/**
+ * @param body - A page body
+ * @returns Whether it has anything to translate. A partial made only of
+ *   includes doesn't.
+ */
+function hasText(body: string): boolean {
+  return body.replaceAll(/<!--[\s\S]*?-->/g, "").trim() !== "";
 }

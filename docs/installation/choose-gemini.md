@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Ways to use Google Gemini with Ableton Live and Producer Pal. Compare the
   built-in Chat UI, Google Antigravity, and Antigravity CLI, with model tips.

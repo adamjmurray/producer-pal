@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Use the AI subscription you already have with Ableton Live. Add Producer Pal
   to Claude Desktop, the ChatGPT App, Google Antigravity, or Mistral Vibe.

@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Connect any MCP client to Ableton Live with Producer Pal. Use npx
   producer-pal, local HTTP, or a web tunnel. Includes a Cline example.

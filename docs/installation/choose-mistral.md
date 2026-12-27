@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Use Mistral AI with Ableton Live through Producer Pal. Compare the built-in
   Chat UI, Mistral Vibe desktop app, Mistral Vibe CLI, and Mistral Vibe Web.

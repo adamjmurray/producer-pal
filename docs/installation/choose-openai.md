@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Use OpenAI's GPT models with Ableton Live and Producer Pal. Compare the
   ChatGPT App, Codex CLI, API keys in the built-in Chat UI, and ChatGPT Web.
