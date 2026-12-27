@@ -21,12 +21,14 @@ export default defineConfig({
     // Before any test: what Live will load must match this checkout.
     globalSetup: [
       join(__dirname, "../scripts/live-api/install-check/install-check.ts"),
+      join(__dirname, "../evals/shared/e2e-setup/live-heap-report.ts"),
     ],
     // Deliberately NOT the main setup file - don't want the Live API mocks.
     // This one only swaps in a sane fetch dispatcher; see the file for why.
     setupFiles: [
       join(__dirname, "../evals/shared/install-fetch-dispatcher.ts"),
-      join(__dirname, "../evals/shared/log-e2e-retries.ts"),
+      join(__dirname, "../evals/shared/e2e-setup/log-e2e-retries.ts"),
+      join(__dirname, "../evals/shared/e2e-setup/record-live-heap.ts"),
     ],
     clearMocks: true,
     restoreMocks: true,

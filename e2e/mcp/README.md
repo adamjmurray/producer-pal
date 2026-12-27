@@ -64,6 +64,19 @@ port, so the tests talk to the wrong one and every test times out.
 
 A single file doesn't need a restart.
 
+### Measuring the leak
+
+```bash
+E2E_MEASURE_HEAP=true npm run e2e:mcp
+```
+
+Records Live's V8 heap after each test, then prints how much it grew per Set
+load and which files grew it more than that. Every reading is kept in
+`test-reports/live-heap/`, one file per run. macOS only.
+
+Go by files, not single tests: garbage V8 hasn't collected yet moves the heap by
+about 5 MB either way. Run a suspicious file by itself to confirm it.
+
 ### Code execution tests
 
 The `clip/ppal-code-exec.test.ts` suite exercises the sandboxed `code`

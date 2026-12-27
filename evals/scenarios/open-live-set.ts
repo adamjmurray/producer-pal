@@ -67,6 +67,8 @@ const SERVER_START_TIMEOUT_MS = 45000;
 // Live shows this instead of opening a Set that a newer version saved.
 const UNSUPPORTED_VERSION_TEXT = "newer version of Live";
 
+let liveSetOpens = 0;
+
 /**
  * Opens an Ableton Live project, clearing any dialogs in the way.
  * @param projectPath - Path to the .als file
@@ -86,6 +88,7 @@ export async function openLiveSet(projectPath: string): Promise<void> {
     const wasServing = await serverIsAnswering();
 
     await openAbletonLiveProject(absolutePath);
+    liveSetOpens++;
 
     // Only wait for a teardown there is something to tear down. With Live shut
     // (or its Set device-less) nothing is serving, and the wait would just burn
@@ -101,6 +104,15 @@ export async function openLiveSet(projectPath: string): Promise<void> {
   } finally {
     await watcher.stop();
   }
+}
+
+/**
+ * Counts the Live Sets this process has opened. Under vitest that means this
+ * test file, since each one loads its own copy of this module.
+ * @returns The number of opens
+ */
+export function countLiveSetOpens(): number {
+  return liveSetOpens;
 }
 
 /**
