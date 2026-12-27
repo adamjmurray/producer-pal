@@ -22,6 +22,7 @@ export const JAPANESE: LocaleStrings = {
   downloadMarkdown: "Markdownでダウンロード",
   navLabels: {
     // Top nav and section titles
+    Installation: "インストール",
     Guide: "ガイド",
     Features: "機能",
     Integrations: "連携",

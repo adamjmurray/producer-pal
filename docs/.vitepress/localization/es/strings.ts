@@ -23,6 +23,7 @@ export const SPANISH: LocaleStrings = {
   downloadMarkdown: "Descargar como Markdown",
   navLabels: {
     // Top nav and section titles
+    Installation: "Instalación",
     Guide: "Guía",
     Features: "Funciones",
     Integrations: "Integraciones",
