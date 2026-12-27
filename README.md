@@ -110,8 +110,7 @@ source and other technical details are in [DEVELOPERS.md](./DEVELOPERS.md).
 
 ### Contributors
 
-Created by [Adam Murray](https://adammurray.link). Producer Pal is developed
-with AI assistance from Claude (Anthropic).
+Created by Adam Murray ([@adamjmurray](https://github.com/adamjmurray)).
 
 Thanks to everyone who has contributed to Producer Pal:
 
