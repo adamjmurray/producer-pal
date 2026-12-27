@@ -119,8 +119,7 @@ compilation depuis les sources et les autres détails techniques se trouvent dan
 
 ### Contributeurs
 
-Créé par [Adam Murray](https://adammurray.link). Producer Pal est développé avec
-l'aide de l'IA Claude (Anthropic).
+Créé par Adam Murray ([@adamjmurray](https://github.com/adamjmurray)).
 
 Merci à toutes les personnes qui ont contribué à Producer Pal :
 
@@ -149,4 +148,4 @@ signifie :
 - Le nom Producer Pal est une marque déposée, donc un fork doit porter son
   propre nom (voir [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: f9cf7ccd27c1b815 -->
+<!-- sourceHash: cc3487009fd72689 -->

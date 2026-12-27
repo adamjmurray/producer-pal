@@ -1,5 +1,5 @@
 ---
-sourceHash: "36c6763625cea536"
+sourceHash: "9960d917e6947c6e"
 ---
 
 MCPを使っていて、エージェントにProducer

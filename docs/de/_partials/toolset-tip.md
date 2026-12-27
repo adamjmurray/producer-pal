@@ -1,5 +1,5 @@
 ---
-sourceHash: "a7167b7fe72bf2a5"
+sourceHash: "cb5feee06b81534d"
 ---
 
 `--tools` behält nur, was du aufführst; `--disable-tools` entfernt, was du
@@ -14,14 +14,14 @@ Wenn du ein Tool zurückhältst, fällt auch der Teil der
 jeder Unterhaltung weder für das Schema des Tools _noch_ für seine Anleitung.
 `--tools read-only` kürzt den Skills-Text um mehr als die Hälfte.
 
-Anders als die anderen Flags gilt dieses pro Client: Die
-[Chat-Oberfläche](/guide/chat-ui) und deine anderen MCP-Clients behalten alle
-Tools. `ppal-connect` bleibt immer erhalten, denn darüber verbindet sich die KI
-und erhält die Skills.
+Beide Flags gelten nur für diesen Client: Die [Chat-Oberfläche](/guide/chat-ui)
+und deine anderen MCP-Clients behalten ihre eigenen Tools. `ppal-connect` bleibt
+immer erhalten, denn darüber verbindet sich die KI und erhält die Skills.
 
 Ein Haken bei `--tools`: Es behält, was du aufführst, indem es alles andere
 zurückhält, und „alles andere“ ist die Tool-Liste, die diese Kopie von
 `npx producer-pal` kennt. Ein Tool, das in einer neueren Version von Producer
 Pal dazukommt, bleibt also aktiviert, bis du aktualisierst. `--disable-tools`
 nennt Tools direkt und kann daher auch in einer älteren Kopie ein neueres Tool
-zurückhalten; nur seine _Gruppen_namen sind auf die oben genannten beschränkt.
+zurückhalten; nur die Namen seiner _Gruppen_ sind auf die oben genannten
+beschränkt.

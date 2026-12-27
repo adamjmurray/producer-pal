@@ -2,7 +2,7 @@
 description:
   Mistral Vibeのウェブアプリ（旧Le Chat）でAbleton Liveを操作します。Producer
   Palはウェブトンネル経由で追加するため、Liveが公開インターネット上に公開されます。
-sourceHash: "9e2e032e1359c6e7"
+sourceHash: "08a7609bd89ac061"
 ---
 
 # Mistral Vibeウェブアプリ {#mistral-vibe-web-app}
@@ -46,10 +46,10 @@ cloudflared tunnel --url http://localhost:3350
 1. Vibeでサイドパネルを開き、**Intelligence** → **Connectors**に移動します
 2. **+ Add Connector**をクリックし、**Custom MCP Connector**タブに切り替えます
 3. 詳細を入力します：
-   - **Connector name:** `producer-pal`（スペースや特殊文字は不可）
-   - **Connection server:** トンネルのURL +
+   - **Connector name**：`producer-pal`（スペースや特殊文字は不可）
+   - **Connection server**：トンネルのURL +
      `/mcp`（例：`https://abc-xyz.trycloudflare.com/mcp`）
-   - **Authentication method:** No Authentication
+   - **Authentication method**：No Authentication
 4. **Connect**をクリックします
 
 <img src="/img/le-chat-setup.png" alt="Mistral VibeのカスタムMCPコネクタの設定" width="450"/>

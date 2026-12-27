@@ -3,7 +3,7 @@ description:
   "Claude DesktopをAbleton Liveに接続します。Producer
   Palの拡張機能をダウンロードしてインストールすれば、ClaudeがMax for
   Liveデバイスをセットアップしてくれます。"
-sourceHash: "66e819cb515f7e4a"
+sourceHash: "f7c1a883cdcd06d8"
 ---
 
 # Claude Desktopのインストール {#claude-desktop-installation}
@@ -62,7 +62,7 @@ Desktopへのインストールを完了してください：
 **セキュリティ警告について**：Anthropicは一般的なセキュリティ対策として、すべての拡張機能にこの警告を表示します。Producer
 Palはオープンソースなので、インストール前に[GitHub](https://github.com/adamjmurray/producer-pal)ですべてのコードを確認できます。
 
-ほかの接続方法ではこの警告は表示されませんが、安全性は変わりません。どの方法でもProducer
+ほかの接続方法ではこの警告は表示されませんが、より安全というわけではありません。どの方法でもProducer
 PalはLive上で同じソフトウェアを動かすからです。さらにこの拡張機能には便利な機能もあります。Liveが起動していなくても応答でき、[Remote Script](/guide/remote-script)とMax
 for
 Liveデバイスをインストールし、デバイスのないLiveセットにデバイスを追加してくれます。

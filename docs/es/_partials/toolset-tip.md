@@ -1,5 +1,5 @@
 ---
-sourceHash: "7ba18e0c3820f357"
+sourceHash: "117e55d69f242876"
 ---
 
 `--tools` conserva solo lo que indicas; `--disable-tools` quita lo que indicas.
@@ -14,10 +14,10 @@ Al retirar una herramienta también se quita la parte de las
 por el esquema de la herramienta _y_ por sus instrucciones en cada conversación.
 `--tools read-only` reduce el texto de las skills a menos de la mitad.
 
-A diferencia de las otras opciones, esta se aplica a cada cliente: la
-[interfaz de chat](/guide/chat-ui) y tus otros clientes MCP conservan todas las
-herramientas. `ppal-connect` se conserva siempre, porque es la forma en que la
-IA se conecta y recibe las skills.
+Ambas opciones se aplican solo a este cliente: la
+[interfaz de chat](/guide/chat-ui) y tus otros clientes MCP conservan su propio
+conjunto de herramientas. `ppal-connect` se conserva siempre, porque es la forma
+en que la IA se conecta y recibe las skills.
 
 Un detalle de `--tools`: conserva lo que indicas retirando todo lo demás, y
 "todo lo demás" es la lista de herramientas que conoce esta copia de

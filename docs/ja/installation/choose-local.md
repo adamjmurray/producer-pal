@@ -3,7 +3,7 @@ description:
   "Ableton
   LiveのAIを自分のコンピューターで無料・オフラインで動かせます。必要なハードウェアと、Unsloth、Ollama、Bionic
   / LM Studioのどれを使うかを説明します。"
-sourceHash: "7cf36b86dc0133a9"
+sourceHash: "87cbdacebcb57f43"
 ---
 
 # Producer Palをローカル / オフラインで実行 {#running-producer-pal-locally-offline}

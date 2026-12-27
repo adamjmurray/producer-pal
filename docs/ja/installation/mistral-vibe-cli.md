@@ -1,9 +1,9 @@
 ---
 description:
   "Mistralのオープンソースのコーディングアシスタント、Mistral Vibe CLIをAbleton
-  Liveに接続。vibe mcp addコマンド1つでProducer Pal(Ableton
-  MCPサーバー)を追加できます。"
-sourceHash: "197817195c8bcbe9"
+  Liveに接続。vibe mcp addコマンド1つでProducer Pal（Ableton
+  MCPサーバー）を追加できます。"
+sourceHash: "bb412a2005620a2b"
 ---
 
 # Mistral Vibe CLI {#mistral-vibe-cli}
@@ -18,7 +18,7 @@ Palを使います。
 <!--@include: ../_partials/live-requirement.md-->
 
 - [Node.js 20+](https://nodejs.org/en/download)
-- [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe#readme)(MistralアカウントまたはAPIキーでサインインしたもの)
+- [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe#readme)（MistralアカウントまたはAPIキーでサインインしたもの）
 
 ## インストール手順 {#installation-steps}
 
@@ -40,7 +40,7 @@ vibe mcp add producer-pal --transport stdio --command npx --arg=-y --arg=produce
 
 <!--@include: ../_partials/mcp-option-http.md-->
 
-Vibeの設定ファイル(`~/.vibe/config.toml`)に以下を追加します。この方法ではファイルを直接編集してください。URLを指定した`vibe mcp add`は、ログインが必要なサーバーを想定しているためです。
+Vibeの設定ファイル（`~/.vibe/config.toml`）に以下を追加します。この方法ではファイルを直接編集してください。URLを指定した`vibe mcp add`は、ログインが必要なサーバーを想定しているためです。
 
 ```toml
 [[mcp_servers]]
@@ -51,8 +51,8 @@ url = "http://localhost:3350/mcp"
 
 ### 2. Producer Palを使い始める {#_2-start-using-producer-pal}
 
-1. 空のフォルダーで`vibe`を実行します(コーディングではなくProducer
-   Palに集中させるため)
+1. 空のフォルダーで`vibe`を実行します（コーディングではなくProducer
+   Palに集中させるため）
 2. Liveを開いた状態で、「connect to ableton」と入力して会話を始めます
 3. 確認を求められたら、Producer Palのツールの使用を許可します
 

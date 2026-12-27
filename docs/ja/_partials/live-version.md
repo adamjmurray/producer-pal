@@ -1,5 +1,5 @@
 ---
-sourceHash: "04b61a486fc720d6"
+sourceHash: "dd17894aae1006f9"
 ---
 
 - [Ableton Live 12.3以降](https://www.ableton.com/live/)と[Max for Live](https://www.ableton.com/live/max-for-live/)。Live
@@ -10,5 +10,7 @@ sourceHash: "04b61a486fc720d6"
   - デバイス自身のプリセット以外での名前によるプリセットの検索（パックのドラムキット、Soundsのラック、カスタムフォルダ）
   - プラグインのエディターウィンドウを開くこと
   - すべてのパラメーターを操作するための[プラグインのフルコントロール](/guide/plugins)
+  - MIDIクリップに独自のスケールを設定すること（これにはLive
+    12.4.15以降が必要です）
 
   Liveに付属のバージョンのMaxを使うか、スタンドアロン版のMaxを最新の状態にしてください。

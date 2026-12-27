@@ -1,9 +1,9 @@
 ---
 description:
-  Gemini向けのデスクトップエージェントアプリGoogle
+  "Gemini向けのデスクトップエージェントアプリGoogle
   Antigravityを、MCP設定ファイルにProducer Palを追加してAbleton
-  Liveに接続します。
-sourceHash: "8cfd9d6e4b844f27"
+  Liveに接続します。"
+sourceHash: "ef1d91e38bdae1b1"
 ---
 
 # Google Antigravity {#google-antigravity}

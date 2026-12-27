@@ -1,5 +1,5 @@
 ---
-sourceHash: "74be267d4bbf5f2d"
+sourceHash: "0c3f54451ed3a77b"
 ---
 
 ### 1. Max for Liveデバイスをインストールする {#_1-install-the-max-for-live-device}

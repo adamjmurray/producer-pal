@@ -1,8 +1,8 @@
 ---
 description:
-  Google の Antigravity CLIをAbleton Liveに接続します。1つのコマンドでProducer
-  PalをMCPサーバーとして追加し、ターミナルからLiveセットを操作できます。
-sourceHash: "dc42b162c3d26f98"
+  "GoogleのAntigravity CLIをAbleton Liveに接続します。1つのコマンドでProducer
+  PalをMCPサーバーとして追加し、ターミナルからLiveセットを操作できます。"
+sourceHash: "4c4c9d7aa8032850"
 ---
 
 # Antigravity CLI {#antigravity-cli}

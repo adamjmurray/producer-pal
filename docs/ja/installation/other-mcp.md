@@ -2,7 +2,7 @@
 description:
   "Producer Palで任意のMCPクライアントをAbleton Liveに接続できます。npx
   producer-pal、ローカルHTTP、ウェブトンネルの3つの方法があります。Clineの設定例付き。"
-sourceHash: "16f6ad58830abd0e"
+sourceHash: "571c2ce6542d3f9b"
 ---
 
 # その他のMCPクライアント {#other-mcp-clients}
@@ -88,7 +88,7 @@ npx -y producer-pal@latest
 ```
 
 デフォルトでの使用はおすすめしません。専用ツールは確実な結果が出るように調整されていますが、生のLive
-APIは低レベルで誤用しやすいためです。標準のツールでは足りないときに、独自の操作、連携、または[Live Object Model](https://docs.cycling74.com/apiref/lom/)に直接アクセスしてのデバッグに使ってください。このフラグはツールを_有効にする_だけで、デバイスでオンにした設定をオフにすることはありません。
+APIは低レベルで誤用しやすいためです。標準のツールでは足りないときに、独自の操作、連携、または[Live Object Model](https://docs.cycling74.com/apiref/lom/)に直接アクセスしてのデバッグに使ってください。このフラグはツールを*有効にする*だけで、デバイスでオンにした設定をオフにすることはありません。
 
 :::
 

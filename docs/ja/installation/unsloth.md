@@ -3,7 +3,7 @@ description:
   "Unslothのチャット画面から、オフラインでAbleton
   Liveを操作。ローカルモデルをダウンロードし、Producer
   PalをMCPサーバーとして追加して、小さなモデル向けに調整します。"
-sourceHash: "3bf66712cc95254b"
+sourceHash: "6b3efaef34440788"
 ---
 
 # Unsloth {#unsloth}

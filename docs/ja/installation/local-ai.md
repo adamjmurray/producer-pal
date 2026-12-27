@@ -1,10 +1,10 @@
 ---
 description:
-  Unsloth、Ollama、Bionic / LM Studioを設定して、Producer
+  "Unsloth、Ollama、Bionic / LM Studioを設定して、Producer
   Pal内蔵のチャットUIでローカルAIを動かします。Ableton
-  Liveで無料、プライベート、オフラインのAI音楽制作。
+  Liveで無料、プライベート、オフラインのAI音楽制作。"
 outline: [2, 3]
-sourceHash: "9d6d3e089e6970e3"
+sourceHash: "64fed140d55a1bfb"
 ---
 
 # ローカルAI {#local-ai}

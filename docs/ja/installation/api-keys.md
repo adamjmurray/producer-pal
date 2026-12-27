@@ -3,13 +3,13 @@ description:
   Gemini、OpenAI、Anthropic、MistralのAPIキーをAbleton
   Liveで使えます。キーを取得してProducer
   Pal内蔵のチャットUIに追加し、使った分だけ支払います。
-sourceHash: "1be5b18a98e06fee"
+sourceHash: "a9eb12d09b1ad7f1"
 ---
 
 # APIキー {#api-keys}
 
 AI企業1社から直接取得したキーを使います。APIキーはパスワードのようなコードで、Producer
-Palがあなたのアカウントを使えるようにします。料金は使った分だけ企業から請求されます（[AI Costs and Results](/support#ai-costs-and-results)を参照）。すべての企業のモデルを1つのアカウントで使いたい場合は、代わりに[AIルーターを使用](./ai-routers)してください。
+Palがあなたのアカウントを使えるようにします。料金は使った分だけ企業から請求されます（[AIの料金と結果](/support#ai-costs-and-results)を参照）。すべての企業のモデルを1つのアカウントで使いたい場合は、代わりに[AIルーターを使用](./ai-routers)してください。
 
 ## 必要なもの {#what-you-need}
 
@@ -41,7 +41,7 @@ AIのサブスクリプションで[Google Antigravity](./antigravity)を使っ�
 1. [OpenAI APIキーを取得](https://platform.openai.com/api-keys)
 2. 手順3で使う設定：
    - Provider：**OpenAI**
-   - Model：例 `gpt-6.2-sol`
+   - Model：例：`gpt-6.2-sol`
 
 ### Anthropic {#anthropic}
 
@@ -50,7 +50,7 @@ Claudeのモデルを直接使います。Claudeを使うほかの方法は[Prod
 1. [Anthropic APIキーを取得](https://console.anthropic.com/settings/keys)
 2. 手順3で使う設定：
    - Provider：**Anthropic**
-   - Model：例 `claude-sonnet-5-5`
+   - Model：例：`claude-sonnet-5-5`
 
 ### Mistral {#mistral}
 
@@ -59,14 +59,14 @@ Claudeのモデルを直接使います。Claudeを使うほかの方法は[Prod
 1. [Mistral APIキーを取得](https://console.mistral.ai/home?workspace_dialog=apiKeys)
 2. 手順3で使う設定：
    - Provider：**Mistral**
-   - Model：例 `mistral-5-flash`
+   - Model：例：`mistral-5-flash`
 
 ### その他のサービス {#custom-providers}
 
 上級ユーザー向け：OpenAIと同じように動作するサービスなら何でも使えます。サービスのアドレス（「URL」）はそのサービスのドキュメントで確認してください。手順3で使う設定：
 
 - Provider：**Custom (OpenAI-compatible)**
-- URL：サービスのアドレス。例：Groqなら `https://api.groq.com/openai/v1`
+- URL：サービスのアドレス。例：Groqなら`https://api.groq.com/openai/v1`
 - Model：モデル名。例：`llama-3.3-70b-versatile`
 
 このコンピューター上のモデルサーバー（`http://localhost`または`http://127.0.0.1`で始まるURL）も使えます。ウェブページからの接続をブロックしている場合でも使えます。Producer

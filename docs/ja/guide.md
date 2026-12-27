@@ -3,7 +3,7 @@ title: はじめに
 description:
   Ableton LiveでAI音楽制作を行うAbleton MCPサーバー、Producer
   Palを始めましょう。インストールしてAIと接続するためのクイックガイドです。
-sourceHash: "0d964289a5ff629d"
+sourceHash: "75fda0c62a77ad08"
 ---
 
 # はじめに {#getting-started}
@@ -42,11 +42,10 @@ MCP対応のクライアントをすでにお持ちですか？`npx producer-pal
 1. プロジェクトを開いた状態でAbleton Liveを起動する
 2. Producer PalのMax for
    LiveデバイスをMIDIトラックに読み込む（[最新版をダウンロード](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd)）
-3. [Remote Script](/guide/remote-script)をインストールする：デバイスの **Finish
-   installation…** をクリックしてチャットUIのInstallationタブを開き、そこで
-   **Install** をクリックしてLiveを再起動し、**環境設定 → Link, Tempo & MIDI**
-   で **コントロールサーフェス** を **Producer Pal**
-   に設定します。これはすべての人におすすめです。クリップのオートメーション、取り消しとやり直し、プラグインの読み込みが使えるようになります。
+3. [Remote Script](/guide/remote-script)をインストールする：デバイスの**Finish
+   installation**…をクリックしてチャットUIのInstallationタブを開き、そこで**Install**をクリックしてLiveを再起動し、**環境設定
+   → Link, Tempo & MIDI**で**コントロールサーフェス**を**Producer
+   Pal**に設定します。これはすべての人におすすめです。クリップのオートメーション、取り消しとやり直し、プラグインの読み込みが使えるようになります。
 4. AIのインターフェースでProducer Palに接続する
 5. 「connect to ableton」と話しかける
 6. 簡単な指示を試す：

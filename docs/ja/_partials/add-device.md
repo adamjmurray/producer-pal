@@ -1,8 +1,8 @@
 ---
-sourceHash: "9a49d03a9f533d64"
+sourceHash: "771802da0b651a22"
 ---
 
-Max MIDI Effectフォルダから、MIDIトラックにドラッグします：
+Max MIDI EffectフォルダからMIDIトラックにドラッグします：
 
 <img src="/img/device-main-tab.png" alt="Ableton Liveで動作しているProducer Palデバイス" width="375"/>
 

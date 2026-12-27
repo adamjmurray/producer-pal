@@ -2,7 +2,7 @@
 description:
   Controla Ableton Live desde un móvil u otro ordenador. Activa el Remote
   Control de Producer Pal para tu red, o usa un túnel web para webs de chat.
-sourceHash: "ef783cade4b2230d"
+sourceHash: "d065486a93dd8ae9"
 ---
 
 # Acceso remoto {#remote-access}
@@ -73,11 +73,15 @@ Bionic / LM Studio de la memoria (nunca bajarlos ni borrarlos).
 
 ### Claves de API por HTTP sin cifrar {#api-keys-over-plain-http}
 
-La interfaz de chat guarda tu clave de API en el navegador, cifrada. Va
-directamente de tu navegador al proveedor de IA, sin pasar por un servidor de
-Producer Pal. (El modo de voz, que solo funciona en el ordenador de Live, envía
-la clave a Producer Pal en ese ordenador para obtener un token de corta duración
-del proveedor.)
+La interfaz de chat guarda tu clave de API en el navegador, cifrada. La clave de
+un proveedor en línea va directamente de tu navegador al proveedor, sin pasar
+por un servidor de Producer Pal. (El modo de voz, que solo funciona en el
+ordenador de Live, envía la clave a Producer Pal en ese ordenador para obtener
+un token de corta duración del proveedor.)
+
+La clave de una IA local en el ordenador de Live, como la de Unsloth, es
+distinta: desde un móvil u otro ordenador pasa por Producer Pal para llegar al
+servidor del modelo, por la misma conexión sin cifrar que se describe más abajo.
 
 El cifrado mantiene tu clave fuera del almacenamiento del navegador en texto
 plano, así que un programa cualquiera que busque claves de API en tus archivos

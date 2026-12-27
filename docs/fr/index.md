@@ -50,7 +50,7 @@ features:
       développé entièrement en public.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Voir sur GitHub
-sourceHash: "b52abe97d3522bbf"
+sourceHash: "cdddd334fd0fb3ee"
 ---
 
 <div class="quick-install">
@@ -210,9 +210,10 @@ Il va au-delà de ce qu'un seul périphérique Max for Live peut faire. Un
 [Remote Script](/guide/remote-script) Python (une surface de contrôle Live)
 ajoute l'automation des clips, l'annulation, et le chargement de plug-ins et de
 presets. De petits périphériques compagnons offrent un
-[contrôle complet des plug-ins tiers](/guide/plugins), ajoutent l'expression par
-note (MPE), et écoutent une piste pour mesurer son niveau, son image stéréo et
-son spectre afin de donner des conseils de mixage.
+[contrôle complet des plug-ins tiers](/guide/plugins), ajoutent
+l'[expression par note (MPE)](/guide/automation#mpe), et écoutent une piste pour
+mesurer son niveau, son image stéréo et son spectre afin de donner des conseils
+de mixage.
 
 Producer Pal est gratuit, open source (MIT) et développé en public, avec des
 mises à jour pour les nouvelles fonctionnalités d'Ableton Live.

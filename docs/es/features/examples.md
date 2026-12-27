@@ -3,7 +3,7 @@ title: "Ejemplos de uso: IA para Ableton Live"
 description:
   Qué decirle a Producer Pal. Ejemplos de prompts para explorar tu Live Set,
   crear pistas, editar MIDI, hacer arreglos y trabajar con samples.
-sourceHash: "ddcc741858ed1679"
+sourceHash: "eeeb2ecbc68db0df"
 ---
 
 # Ejemplos de uso {#usage-examples}
@@ -60,10 +60,11 @@ reiniciar Live y elegir **Producer Pal** como Superficie de control. Consulta
 Es lo que más rendimiento te da, y lo más fácil de saltarse. Producer Pal
 recuerda cosas en [tres capas](/guide/context): **contexto del proyecto** (qué
 es este Set), **contexto global** (lo que siempre quieres) y **memoria** (lo que
-la IA ha aprendido sobre ti). Las tres se envían en cada conversación, así que
-la IA empieza conociendo tu proyecto en lugar de preguntar.
+la IA ha aprendido sobre ti). Los dos contextos se envían en cada conversación,
+junto con un índice de las memorias, que la IA lee completas cuando son
+relevantes. Así la IA empieza conociendo tu proyecto en lugar de preguntar.
 
-Puedes escribirlas a mano en el
+Puedes escribirlos a mano en el
 [editor de contexto](/guide/context#the-context-editor), o simplemente decírselo
 a la IA:
 
@@ -256,6 +257,64 @@ o polirrítmicos:
 - **Polirritmos**: crea un patrón de 3 compases, superpón otra pista y pide un
   clip de 4 compases en la nueva pista. Los dos se desfasan entre sí y vuelven a
   coincidir cada 12 compases.
+
+## Trabaja en un Set completo {#work-in-a-full-set}
+
+En un Set que ya tiene mucho contenido, di dónde van las partes nuevas y qué no
+hay que tocar.
+
+### Remezcla a partir de stems {#remix-around-stems}
+
+Primero pon los stems del tema en sus propias pistas de audio:
+
+> build a new version of the chorus around the vocal stem. put new drums and
+> bass under it, on new tracks
+
+La IA puede copiar secciones de los stems a otros lugares, transponerlas y
+escribir MIDI alrededor de ellas. Producer Pal no separa un tema en stems ni
+detecta la tonalidad o el tempo a partir del audio, así que importa tú los stems
+y dale ambos datos, o configúralos en tu Set.
+
+### Añade una parte dentro de un grupo {#add-a-part-inside-a-group}
+
+> add a new MIDI track for a sub bass inside my bass group
+
+La pista nueva se inserta antes de una pista que ya está en el grupo, así que no
+puede ser la última del grupo. Producer Pal
+[no puede mover pistas existentes a un grupo](/features/limitations#tracks-can-t-be-grouped-or-ungrouped).
+
+### Prueba dos versiones en paralelo {#try-two-versions-side-by-side}
+
+> make a copy of my vocal track without its clips, put a chopped version on it,
+> and mute the copy
+
+La original conserva la voz completa. La copia conserva los dispositivos de la
+pista, y la copia de una pista agrupada se queda en el grupo. Cambia entre ellas
+con los botones de activar/desactivar de las pistas.
+
+### Crea una transición en un locator {#build-a-transition-at-a-locator}
+
+Añade un locator donde deba empezar la transición y luego usa su nombre:
+
+> starting at the locator called "transition", build an 8-bar transition into
+> the next section on new tracks, using pieces of the vocal
+
+El nombre de un locator sirve en lugar de un número de compás. Di cuánto quieres
+que dure, o puede que salga más larga de lo que esperabas. En un Set con cambios
+de compás,
+[las posiciones del arreglo son incorrectas](/features/limitations#time-signature-changes-aren-t-visible).
+
+### Reparte el trabajo entre agentes {#split-the-work-between-agents}
+
+> we need a second version of this song. give drums, music and vocals each to a
+> separate agent, each on its own tracks
+
+Esto requiere una app de IA que pueda ejecutar varios agentes a la vez, como un
+agente de programación, o los [Subagents](/features#subagents) experimentales de
+la interfaz de chat. Producer Pal aplica sus cambios de uno en uno, así que un
+cambio grande hace esperar a los demás. Añadir una pista desplaza las posiciones
+de las pistas que van después, así que haz que se creen las pistas nuevas antes
+de repartir el trabajo.
 
 ## Consejos {#tips}
 

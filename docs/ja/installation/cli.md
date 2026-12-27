@@ -2,7 +2,7 @@
 description:
   AIコーディングエージェントを使ってターミナルからAbleton Liveを操作。Claude
   Code、Codex CLI、Antigravity CLI、Mistral Vibe CLIを比較します。
-sourceHash: "51e79c9542debe0d"
+sourceHash: "f8b29fc9e045ddfa"
 ---
 
 # コマンドラインのコーディングエージェント {#cli-coding-agents}

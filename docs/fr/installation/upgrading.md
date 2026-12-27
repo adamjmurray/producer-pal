@@ -1,10 +1,10 @@
 ---
 description:
-  Passez à la dernière version de Producer Pal. Mettez à jour le périphérique
-  Max for Live et le Remote Script à la main ou via votre IA, et réglez les
-  problèmes.
+  "Mettez Producer Pal à la dernière version : périphérique Max for Live et
+  Remote Script, à la main ou via votre IA. Résolvez les problèmes de mise à
+  jour."
 outline: [2, 3]
-sourceHash: "499d165c1d899b93"
+sourceHash: "d7316412d967b143"
 ---
 
 # Mettre à jour Producer Pal {#upgrading-producer-pal}
@@ -36,9 +36,9 @@ minutes.
    v{{ $frontmatter.version }}.
 5. Sur le périphérique, cliquez sur **Finish installation…** (ou sur **Open Chat
    UI**, puis **Settings → Installation**). Cliquez sur **Install** (ou
-   **Update**) à côté de Remote script. Si **Max for Live device** affiche
-   **Install the companion devices**, cliquez aussi dessus : les périphériques
-   compagnons (comme les
+   **Update**) à côté de Control Surface remote script. Si **Max for Live
+   device** affiche **Install the companion devices**, cliquez aussi dessus :
+   les périphériques compagnons (comme les
    [périphériques d'encapsulation de plug-ins](/guide/plugins)) s'installent
    séparément du Remote Script.
 6. <!--@include: ../_partials/control-surface.md-->
@@ -62,8 +62,8 @@ Desktop (pas en mode petit modèle), et avec le
 [Remote Script](/guide/remote-script) en marche.
 
 1. Mettez à jour la connexion. Claude Desktop : désinstallez l'ancienne
-   extension (Settings → Extensions, menu `...`, **Uninstall**) et ouvrez le
-   nouveau
+   extension (Settings → Desktop app → Extensions, menu `...`, **Uninstall**) et
+   ouvrez le nouveau
    [Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb).
    `npx -y producer-pal@latest` : rien à faire. Redémarrez ensuite votre
    application d'IA et démarrez une nouvelle conversation.

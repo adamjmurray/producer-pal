@@ -3,7 +3,7 @@ title: Exemples d'utilisation
 description:
   Que dire à Producer Pal. Exemples de prompts pour explorer votre Set Live,
   créer des pistes, éditer le MIDI, arranger et travailler avec des samples.
-sourceHash: "3affe83eb4554347"
+sourceHash: "207afb0e922df41e"
 ---
 
 # Exemples d'utilisation {#usage-examples}
@@ -59,9 +59,10 @@ redémarrer Live et choisir **Producer Pal** comme Surface de contrôle. Voir
 C'est ce que vous pouvez faire de plus utile, et le plus facile à oublier.
 Producer Pal retient les choses sur [trois niveaux](/guide/context) : le
 **contexte du projet** (ce qu'est ce Set), le **contexte global** (ce que vous
-voulez toujours) et la **mémoire** (ce que l'IA a appris sur vous). Les trois
-sont envoyés à chaque conversation, donc l'IA connaît votre projet dès le départ
-au lieu de poser des questions.
+voulez toujours) et la **mémoire** (ce que l'IA a appris sur vous). Les deux
+contextes sont envoyés à chaque conversation, avec un index des mémoires, que
+l'IA lit en entier quand elles sont pertinentes. Ainsi l'IA connaît votre projet
+dès le départ au lieu de poser des questions.
 
 Vous pouvez les écrire à la main dans
 l'[éditeur de contexte](/guide/context#the-context-editor), ou simplement le
@@ -259,6 +260,64 @@ motifs complexes ou polyrythmiques :
 - **Polyrythmies** : créez un motif de 3 mesures, superposez-lui une autre
   piste, et demandez un clip de 4 mesures dans la nouvelle piste. Les deux se
   déphasent et se retrouvent toutes les 12 mesures.
+
+## Travailler dans un Set complet {#work-in-a-full-set}
+
+Dans un Set qui contient déjà beaucoup de choses, dites où vont les nouvelles
+parties et à quoi ne pas toucher.
+
+### Remixer autour de stems {#remix-around-stems}
+
+Placez d'abord les stems du morceau sur leurs propres pistes audio :
+
+> build a new version of the chorus around the vocal stem. put new drums and
+> bass under it, on new tracks
+
+L'IA peut copier des sections des stems à de nouveaux endroits, les transposer
+et écrire du MIDI autour. Producer Pal ne sépare pas un morceau en stems et ne
+détecte ni la tonalité ni le tempo à partir de l'audio : importez donc les stems
+vous-même et donnez-lui les deux, ou réglez-les dans votre Set.
+
+### Ajouter une partie dans un groupe {#add-a-part-inside-a-group}
+
+> add a new MIDI track for a sub bass inside my bass group
+
+La nouvelle piste est insérée avant une piste déjà présente dans le groupe, elle
+ne peut donc pas être la dernière du groupe. Producer Pal
+[ne peut pas déplacer des pistes existantes dans un groupe](/features/limitations#tracks-can-t-be-grouped-or-ungrouped).
+
+### Essayer deux versions côte à côte {#try-two-versions-side-by-side}
+
+> make a copy of my vocal track without its clips, put a chopped version on it,
+> and mute the copy
+
+L'original garde la voix complète. La copie garde les périphériques de la piste,
+et la copie d'une piste groupée reste dans le groupe. Passez de l'une à l'autre
+avec les boutons d'activation des pistes.
+
+### Créer une transition à un locator {#build-a-transition-at-a-locator}
+
+Ajoutez un locator là où la transition doit commencer, puis utilisez son nom :
+
+> starting at the locator called "transition", build an 8-bar transition into
+> the next section on new tracks, using pieces of the vocal
+
+Un nom de locator peut remplacer un numéro de mesure. Indiquez la durée voulue,
+sinon elle risque d'être plus longue que prévu. Dans un Set qui change de
+métrique,
+[les positions dans l'arrangement sont fausses](/features/limitations#time-signature-changes-aren-t-visible).
+
+### Répartir le travail entre agents {#split-the-work-between-agents}
+
+> we need a second version of this song. give drums, music and vocals each to a
+> separate agent, each on its own tracks
+
+Il faut pour cela une app d'IA capable de faire tourner plusieurs agents à la
+fois, comme un agent de code, ou les [Subagents](/features#subagents)
+expérimentaux de l'interface de chat. Producer Pal applique leurs modifications
+une par une, donc une grosse modification fait attendre les autres. Ajouter une
+piste décale la position des pistes qui la suivent, donc faites créer les
+nouvelles pistes avant de répartir le travail.
 
 ## Conseils {#tips}
 

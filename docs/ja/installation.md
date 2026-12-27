@@ -3,7 +3,7 @@ title: インストールガイド
 description:
   "Producer Palのインストール方法。AIをAbleton Liveにつなぐ無料のAbleton
   MCPサーバーです。Claude、Gemini、ChatGPT、Ollamaなどのセットアップガイドがあります。"
-sourceHash: "1a04c40f99f197dd"
+sourceHash: "38cb665ef5f47a64"
 ---
 
 # インストールガイド {#installation-guide}

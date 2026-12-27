@@ -50,7 +50,7 @@ features:
       entwickelt.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Auf GitHub ansehen
-sourceHash: "c63be3c9a8c1fe41"
+sourceHash: "eeb7ae6602561dd9"
 ---
 
 <div class="quick-install">
@@ -212,8 +212,8 @@ Python-[Remote Script](/guide/remote-script) (eine Bedienoberfläche für Live)
 ergänzt Clip-Automation, die Rückgängig-Funktion sowie das Laden von Plug-ins
 und Presets. Kleine Begleitgeräte bieten
 [volle Kontrolle über Plug-ins von Drittanbietern](/guide/plugins), ergänzen
-Ausdruck pro Note (MPE) und hören eine Spur ab, um Pegel, Stereobild und
-Spektrum für Mixing-Tipps zu messen.
+[Ausdruck pro Note (MPE)](/guide/automation#mpe) und hören eine Spur ab, um
+Pegel, Stereobild und Spektrum für Mixing-Tipps zu messen.
 
 Producer Pal ist kostenlos, Open Source (MIT) und wird offen entwickelt, mit
 Updates für neue Funktionen von Ableton Live.

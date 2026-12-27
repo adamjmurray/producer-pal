@@ -3,7 +3,7 @@ description:
   ウェブブラウザのChatGPTをAbleton
   Liveで使います。chatgpt.comでウェブトンネル経由でProducer
   Palを追加します。この方法ではLiveが公開インターネット上に公開されます。
-sourceHash: "b81ed5387709ad3d"
+sourceHash: "82bd34508de6fabf"
 ---
 
 # ChatGPTウェブアプリ {#chatgpt-web-app}

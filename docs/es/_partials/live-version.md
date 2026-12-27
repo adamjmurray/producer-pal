@@ -1,5 +1,5 @@
 ---
-sourceHash: "962db719f8d18fd9"
+sourceHash: "efdff30d9e66b878"
 ---
 
 - [Ableton Live 12.3+](https://www.ableton.com/live/) con
@@ -15,6 +15,8 @@ sourceHash: "962db719f8d18fd9"
   - abrir la ventana del editor de un plug-in
   - [el control total de un plug-in](/guide/plugins), para acceder a todos sus
     parámetros
+  - darle a un clip MIDI su propia escala (esto requiere Live 12.4.15 o
+    posterior)
 
   Usa la versión de Max incluida con Live, o asegúrate de que tu Max
   independiente esté actualizado.

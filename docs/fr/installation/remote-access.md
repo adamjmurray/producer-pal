@@ -3,7 +3,7 @@ description:
   Contrôlez Ableton Live depuis un téléphone ou un autre ordinateur. Activez le
   Remote Control de Producer Pal sur votre réseau, ou un tunnel web pour les
   sites de chat.
-sourceHash: "8f68bcfadf4f201c"
+sourceHash: "9cecf52637ea3ea5"
 ---
 
 # Accès à distance {#remote-access}
@@ -78,11 +78,16 @@ des modèles Bionic / LM Studio (jamais en télécharger ni en supprimer).
 
 ### Clés API en HTTP non chiffré {#api-keys-over-plain-http}
 
-L'interface de chat garde votre clé API dans le navigateur web, chiffrée. Elle
-va directement de votre navigateur web au fournisseur d'IA, sans passer par un
-serveur Producer Pal. (Le mode vocal, qui ne fonctionne que sur l'ordinateur de
-Live, envoie la clé à Producer Pal sur cet ordinateur pour obtenir un jeton de
-courte durée auprès du fournisseur.)
+L'interface de chat garde votre clé API dans le navigateur web, chiffrée. La clé
+d'un fournisseur en ligne va directement de votre navigateur web au fournisseur,
+sans passer par un serveur Producer Pal. (Le mode vocal, qui ne fonctionne que
+sur l'ordinateur de Live, envoie la clé à Producer Pal sur cet ordinateur pour
+obtenir un jeton de courte durée auprès du fournisseur.)
+
+La clé d'une IA locale sur l'ordinateur de Live, comme celle d'Unsloth, est un
+cas à part : depuis un téléphone ou un autre ordinateur, elle passe par Producer
+Pal pour atteindre le serveur du modèle, via la même connexion non chiffrée
+décrite plus bas.
 
 Le chiffrement tient votre clé à l'écart du stockage en clair du navigateur web,
 si bien qu'un programme qui fouille vos fichiers à la recherche de clés API ne

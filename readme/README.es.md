@@ -77,7 +77,7 @@ Producer Pal es gratis. La IA no lo es, a menos que uses un modelo local: tu
 proveedor de IA cobra por el uso, incluidos los errores y los resultados que no
 conservas. Los resultados varían según el modelo y la tarea, y no están
 garantizados. Consulta
-[AI Costs and Results](https://producer-pal.org/support#ai-costs-and-results).
+[Costes y resultados de la IA](https://producer-pal.org/support#ai-costs-and-results).
 
 **→ [Guía de instalación](https://producer-pal.org/es/installation)** para
 ChatGPT, Antigravity, Mistral Vibe y todas las demás opciones
@@ -118,8 +118,7 @@ compilar desde el código fuente y otros detalles técnicos están en
 
 ### Colaboradores
 
-Creado por [Adam Murray](https://adammurray.link). Producer Pal se desarrolla
-con la ayuda de la IA Claude (Anthropic).
+Creado por Adam Murray ([@adamjmurray](https://github.com/adamjmurray)).
 
 Gracias a todas las personas que han contribuido a Producer Pal:
 
@@ -148,4 +147,4 @@ significa:
 - El nombre Producer Pal es una marca registrada, así que un fork necesita su
   propio nombre (consulta [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: 9f7c72149a7d84fa -->
+<!-- sourceHash: 317953fcbd637ce9 -->

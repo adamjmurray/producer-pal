@@ -1,8 +1,8 @@
 ---
 description:
-  OpenAIのGPTモデルをAbleton LiveとProducer Palで使う方法。ChatGPTアプリ、Codex
-  CLI、内蔵チャットUIでのAPIキー、ChatGPT Webを比較します。
-sourceHash: "0652d03acfcd9100"
+  "OpenAIのGPTモデルをAbleton LiveとProducer Palで使う方法。ChatGPTアプリ、Codex
+  CLI、内蔵チャットUIでのAPIキー、ChatGPT Webを比較します。"
+sourceHash: "f136840c5f05a0a9"
 ---
 
 # Producer PalでOpenAIを使う {#using-openai-with-producer-pal}
@@ -24,11 +24,9 @@ Codex CLIでは、MCPの代わりにポータブルな[Agent Skill](/guide/skill
 
 ## おすすめ {#recommendation}
 
-最も簡単にセットアップするなら
-**[ChatGPTアプリ](./chatgpt-app)**（旧Codexアプリ）。APIの従量課金がよければ
-**[内蔵チャットUI](./api-keys#openai)**。
+**[ChatGPTアプリ](./chatgpt-app)**（旧Codexアプリ）：最も簡単にセットアップできます。**[内蔵チャットUI](./api-keys#openai)**：APIの従量課金がよい場合に。
 
 ## モデルについて {#model-notes}
 
-- デフォルトではGPT-6.1 Terraを推奨
-- ほかに利用可能：GPT-6.2 Sol、GPT-6.3 Astra、GPT-6 Luna
+- GPT-6.2 Solを推奨
+- ほかに利用可能：GPT-6.1 Terra、GPT-6.3 Astra、GPT-6 Luna

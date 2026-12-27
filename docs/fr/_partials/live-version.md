@@ -1,5 +1,5 @@
 ---
-sourceHash: "de286433563cc17b"
+sourceHash: "31bb2d56e1c3997b"
 ---
 
 - [Ableton Live 12.3+](https://www.ableton.com/live/) avec
@@ -17,6 +17,8 @@ sourceHash: "de286433563cc17b"
   - l'ouverture de la fenêtre d'édition d'un plug-in
   - le [contrôle complet d'un plug-in](/guide/plugins), pour accéder à tous ses
     paramètres
+  - l'attribution d'une gamme propre à un clip MIDI (cette fonction nécessite
+    Live 12.4.15 ou une version ultérieure)
 
   Utilisez la version de Max fournie avec Live, ou assurez-vous que votre
   version autonome de Max est à jour.

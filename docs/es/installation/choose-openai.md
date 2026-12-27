@@ -2,7 +2,7 @@
 description:
   Usa los modelos GPT de OpenAI con Ableton Live y Producer Pal. Compara ChatGPT
   App, Codex CLI, claves de API en la interfaz de chat integrada y ChatGPT Web.
-sourceHash: "8b0aa36a2b3c5f0a"
+sourceHash: "528a3e8e9b4819ae"
 ---
 
 # Usar OpenAI con Producer Pal {#using-openai-with-producer-pal}
@@ -30,5 +30,5 @@ la API por uso.
 
 ## Notas sobre los modelos {#model-notes}
 
-- GPT-6.1 Terra, recomendado por defecto
-- También disponibles: GPT-6.2 Sol, GPT-6.3 Astra, GPT-6 Luna
+- GPT-6.2 Sol, recomendado
+- También disponibles: GPT-6.1 Terra, GPT-6.3 Astra, GPT-6 Luna

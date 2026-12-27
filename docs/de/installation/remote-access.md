@@ -2,7 +2,7 @@
 description:
   "Steuere Ableton Live vom Handy oder einem anderen Computer aus: mit Remote
   Control von Producer Pal im Netzwerk oder per Web-Tunnel für Chat-Websites."
-sourceHash: "de6efb917c99616c"
+sourceHash: "e22f34e6f56df350"
 ---
 
 # Remote-Zugriff {#remote-access}
@@ -74,11 +74,16 @@ und entladen (aber nie herunterladen oder löschen).
 
 ### API-Schlüssel über unverschlüsseltes HTTP {#api-keys-over-plain-http}
 
-Die Chat-Oberfläche speichert deinen API-Schlüssel verschlüsselt im Browser. Er
-geht direkt von deinem Browser an den KI-Anbieter, nicht über einen Server von
-Producer Pal. (Der Sprachmodus, der nur auf dem Live-Computer funktioniert,
-schickt den Schlüssel an Producer Pal auf diesem Computer, um beim Anbieter ein
-kurzlebiges Token zu holen.)
+Die Chat-Oberfläche speichert deinen API-Schlüssel verschlüsselt im Browser. Der
+Schlüssel eines Online-Anbieters geht direkt von deinem Browser an den Anbieter,
+nicht über einen Server von Producer Pal. (Der Sprachmodus, der nur auf dem
+Live-Computer funktioniert, schickt den Schlüssel an Producer Pal auf diesem
+Computer, um beim Anbieter ein kurzlebiges Token zu holen.)
+
+Anders ist es bei einem Schlüssel für lokale KI auf dem Live-Computer, etwa dem
+von Unsloth: Vom Handy oder einem anderen Computer aus geht er über Producer Pal
+zum Modellserver, über dieselbe unverschlüsselte Verbindung, die weiter unten
+beschrieben ist.
 
 Durch die Verschlüsselung liegt dein Schlüssel nicht im Klartext im
 Browserspeicher, sodass ihn ein beliebiges Programm, das deine Dateien nach

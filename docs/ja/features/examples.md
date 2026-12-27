@@ -3,7 +3,7 @@ title: 使用例：AIでAbleton Liveを操作するプロンプト
 description:
   Producer
   Palへの話しかけ方。Liveセットの確認、トラックの作成、MIDIの編集、アレンジ、サンプルの活用のためのプロンプト例です。
-sourceHash: "d23047892fae4922"
+sourceHash: "020f106823db6b1f"
 ---
 
 # 使用例 {#usage-examples}
@@ -54,7 +54,7 @@ Pal**を選択する必要があります。[Remote Script](/guide/remote-script
 ## プロジェクトコンテキストを設定する {#set-up-project-context}
 
 これは最も効果が大きく、そして最も省略されがちな作業です。Producer
-Palは[3つの層](/guide/context)で物事を記憶します。**プロジェクトコンテキスト**（このLiveセットが何か）、**グローバルコンテキスト**（いつも望むこと）、そして**メモリー**（AIがあなたについて学んだこと）です。3つとも毎回の会話で送られるので、AIは質問しなくても最初からプロジェクトを把握しています。
+Palは[3つの層](/guide/context)で物事を記憶します。**プロジェクトコンテキスト**（このLiveセットが何か）、**グローバルコンテキスト**（いつも望むこと）、そして**メモリー**（AIがあなたについて学んだこと）です。2つのコンテキストは毎回の会話で送られ、メモリーはその索引が送られます。AIは関係があるときにメモリーの全文を読みます。そのため、AIは質問しなくても最初からプロジェクトを把握しています。
 
 [コンテキストエディター](/guide/context#the-context-editor)で手で書くこともできますし、AIに伝えるだけでもかまいません。
 
@@ -227,6 +227,51 @@ Palはコード、ベース、メロディを生成するときにそれに従�
 - **ドラムのレイヤー**：キックのパターンを作り、「layer another track onto the
   drums」と言ってそこにスネアを加え、さらにハイハット用のレイヤーを追加します。異なるクリップの組み合わせを再生して、変化のあるアレンジにできます。
 - **ポリリズム**：3小節のパターンを作り、そこに別のトラックを重ねて、新しいトラックに4小節のクリップを頼みます。2つは12小節ごとに位相がずれて一巡します。
+
+## 作り込んだLiveセットで作業する {#work-in-a-full-set}
+
+すでに多くの要素があるLiveセットでは、新しいパートをどこに置くか、何に手を付けないかを伝えてください。
+
+### ステムを軸にリミックスする {#remix-around-stems}
+
+まず曲のステムをそれぞれ専用のオーディオトラックに置きます。
+
+> build a new version of the chorus around the vocal stem. put new drums and
+> bass under it, on new tracks
+
+AIはステムの一部を別の場所にコピーしたり、ピッチを変えたり、それに合わせてMIDIを書いたりできます。Producer
+Palは曲をステムに分離することも、オーディオからキーやテンポを検出することもしないので、ステムは自分で用意し、キーとテンポの両方をAIに伝えるか、Liveセットに設定してください。
+
+### グループ内にパートを追加する {#add-a-part-inside-a-group}
+
+> add a new MIDI track for a sub bass inside my bass group
+
+新しいトラックはグループ内の既存のトラックの前に入るので、グループの最後のトラックにはできません。Producer
+Palは[既存のトラックをグループに移動できません](/features/limitations#tracks-can-t-be-grouped-or-ungrouped)。
+
+### 2つのバージョンを並べて試す {#try-two-versions-side-by-side}
+
+> make a copy of my vocal track without its clips, put a chopped version on it,
+> and mute the copy
+
+元のトラックにはボーカル全体が残ります。コピーにはトラックのデバイスが引き継がれ、グループ内のトラックのコピーはそのグループ内に残ります。トラックのオン/オフボタンで切り替えてください。
+
+### ロケーターの位置でトランジションを作る {#build-a-transition-at-a-locator}
+
+トランジションを始めたい位置にロケーターを追加し、その名前を使います。
+
+> starting at the locator called "transition", build an 8-bar transition into
+> the next section on new tracks, using pieces of the vocal
+
+小節番号の代わりにロケーター名を使えます。長さを伝えないと、予想より長くなることがあります。拍子記号が変わるLiveセットでは、[アレンジメントの位置が正しくありません](/features/limitations#time-signature-changes-aren-t-visible)。
+
+### 作業を複数のエージェントに分担する {#split-the-work-between-agents}
+
+> we need a second version of this song. give drums, music and vocals each to a
+> separate agent, each on its own tracks
+
+これには、コーディングエージェントやチャットUIの実験的な[Subagents](/features#subagents)など、複数のエージェントを同時に動かせるAIアプリが必要です。Producer
+Palは変更を1つずつ適用するので、大きな変更があると他の変更は待たされます。トラックを追加すると後ろのトラックの位置がずれるので、作業を割り振る前に新しいトラックを作っておいてください。
 
 ## ヒント {#tips}
 

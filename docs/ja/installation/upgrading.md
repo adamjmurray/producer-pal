@@ -1,10 +1,10 @@
 ---
 description:
-  Producer Palを最新バージョンにアップグレードします。Max for
+  "Producer Palを最新バージョンにアップグレードします。Max for
   LiveデバイスとRemote
-  Scriptを手動で、またはAIに任せて更新し、アップグレード時の問題を解決します。
+  Scriptを手動で、またはAIに任せて更新し、アップグレード時の問題を解決します。"
 outline: [2, 3]
-sourceHash: "e36f118e2b05553f"
+sourceHash: "7e1d5de23f6edb1d"
 ---
 
 # Producer Palのアップグレード {#upgrading-producer-pal}
@@ -27,7 +27,8 @@ Skillを使っている場合、または次のセクションが環境に合わ
 
 4. Liveセットを開き直し、デバイスにv{{ $frontmatter.version }}と表示されていることを確認します。
 5. デバイスで**Finish installation**…をクリックします（または**Open Chat
-   UI**をクリックしてから**Settings → Installation**を開きます）。Remote
+   UI**をクリックしてから**Settings → Installation**を開きます）。Control
+   Surface remote
    scriptの横にある**Install**（または**Update**）をクリックします。**Max for
    Live device**に**Install the companion
    devices**と表示されている場合は、それもクリックしてください：コンパニオンデバイス（[プラグインラッパーデバイス](/guide/plugins)など）はRemote
@@ -49,7 +50,7 @@ model
 modeではない）、[Remote Script](/guide/remote-script)が動作している場合の手順です。
 
 1. 接続を更新します。Claude Desktop：古い拡張機能をアンインストールし（Settings
-   →
+   → Desktop app →
    Extensions、`...`メニュー、**Uninstall**）、新しい[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)を開きます。`npx -y producer-pal@latest`：何もする必要はありません。その後、AIアプリを再起動し、新しい会話を始めます。
 2. AIに「**update Producer Pal and its remote script**」と頼みます。
 3. Liveを再起動します。コントロールサーフェスの設定は保持されます。AIが途中で再起動を求めることがあります。その場合は再起動してから、AIに作業を続けさせてください。

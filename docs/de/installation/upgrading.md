@@ -4,7 +4,7 @@ description:
   Max-for-Live-Gerät und das Remote Script von Hand oder per KI und behebe
   Update-Probleme.
 outline: [2, 3]
-sourceHash: "f4664b62cd9e5c6e"
+sourceHash: "b13437f164479e70"
 ---
 
 # Producer Pal aktualisieren {#upgrading-producer-pal}
@@ -34,10 +34,10 @@ mach das von Hand. Es dauert ein paar Minuten.
 4. Öffne dein Live-Set erneut und prüfe, ob das Gerät
    v{{ $frontmatter.version }} anzeigt.
 5. Klicke auf dem Gerät auf **Finish installation…** (oder auf **Open Chat UI**
-   und dann auf **Settings → Installation**). Klicke neben Remote script auf
-   **Install** (oder **Update**). Wenn bei **Max for Live device** der Eintrag
-   **Install the companion devices** erscheint, klicke auch darauf: Die
-   Begleitgeräte (zum Beispiel die
+   und dann auf **Settings → Installation**). Klicke neben Control Surface
+   remote script auf **Install** (oder **Update**). Wenn bei **Max for Live
+   device** der Eintrag **Install the companion devices** erscheint, klicke auch
+   darauf: Die Begleitgeräte (zum Beispiel die
    [Wrapper-Geräte für Plug-ins](/guide/plugins)) werden getrennt vom Remote
    Script installiert.
 6. <!--@include: ../_partials/control-surface.md-->
@@ -61,8 +61,8 @@ Für 2.5 oder neuer, mit `npx producer-pal` oder der Claude-Desktop-Erweiterung
 [Remote Script](/guide/remote-script).
 
 1. Aktualisiere die Verbindung. Claude Desktop: Deinstalliere die alte
-   Erweiterung (Settings → Extensions, Menü `...`, **Uninstall**) und öffne die
-   neue
+   Erweiterung (Settings → Desktop app → Extensions, Menü `...`, **Uninstall**)
+   und öffne die neue
    [Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb).
    `npx -y producer-pal@latest`: Nichts zu tun. Starte dann deine KI-App neu und
    beginne eine neue Unterhaltung.

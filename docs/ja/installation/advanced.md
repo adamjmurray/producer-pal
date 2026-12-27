@@ -3,7 +3,7 @@ title: その他の接続方法
 description:
   "Producer Palのその他の接続方法: npx
   producer-palを使えばMCP対応のどのクライアントからでも接続できます。別のコンピューターやチャットサイトからのリモートアクセスも可能です。"
-sourceHash: "0c2b5be4fd6af427"
+sourceHash: "1ee73c14027cb661"
 ---
 
 # その他の接続方法 {#other-options}

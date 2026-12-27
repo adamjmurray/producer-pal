@@ -2,7 +2,7 @@
 description:
   Ableton Live用のProducer
   Pal内蔵チャットUIで使うAIを選びます。ローカルAIを無料で動かすか、AIルーター（推奨）を使うか、自分のAPIキーを使います。
-sourceHash: "5febd1b5135e01af"
+sourceHash: "7839cb7acd81725b"
 ---
 
 # 内蔵チャットUI {#built-in-chat-ui}

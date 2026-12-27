@@ -2,7 +2,7 @@
 description:
   "Ableton LiveとProducer PalでGoogle Geminiを使う方法。内蔵チャットUI、Google
   Antigravity、Antigravity CLIを比較し、モデル選びのヒントも紹介します。"
-sourceHash: "f3926c4ae640c514"
+sourceHash: "7f8b6aefd055ce76"
 ---
 
 # Producer PalでGeminiを使う {#using-gemini-with-producer-pal}

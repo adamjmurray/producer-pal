@@ -101,8 +101,7 @@ Palがより多くの人に見つかるよう手伝ってください！
 
 ### コントリビューター
 
-作成者は[Adam Murray](https://adammurray.link)です。Producer
-Palは、Claude（Anthropic）によるAIの支援を受けて開発されています。
+作成者はAdam Murray（[@adamjmurray](https://github.com/adamjmurray)）です。
 
 Producer Palに貢献してくださった皆さんに感謝します：
 
@@ -130,4 +129,4 @@ Palは、[MIT License](../LICENSE)のもとで提供されるオープンソー�
 - Producer
   Palという名前は商標なので、フォークには独自の名前が必要です（[TRADEMARK.md](../TRADEMARK.md)を参照）
 
-<!-- sourceHash: d71cd5597977a27d -->
+<!-- sourceHash: c5a87b03ab3fcd8a -->

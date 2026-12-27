@@ -3,7 +3,7 @@ title: "Anwendungsbeispiele: Ableton Live mit KI steuern"
 description:
   "Was du Producer Pal sagen kannst: Beispiel-Prompts zum Erkunden deines
   Live-Sets, für Spuren, MIDI-Bearbeitung, Arrangement und Samples."
-sourceHash: "ae6f953e0219a43b"
+sourceHash: "d033dcd785ec853d"
 ---
 
 # Anwendungsbeispiele {#usage-examples}
@@ -60,9 +60,10 @@ Live neu starten und **Producer Pal** als Bedienoberfläche auswählen. Siehe
 Das ist das Wirkungsvollste, was du tun kannst, und das, was man am leichtesten
 überspringt. Producer Pal merkt sich Dinge in [drei Ebenen](/guide/context):
 **Projektkontext** (was dieses Set ist), **globaler Kontext** (was du immer
-willst) und **Gedächtnis** (was die KI über dich gelernt hat). Alle drei werden
-bei jeder Unterhaltung mitgeschickt, sodass die KI dein Projekt von Anfang an
-kennt, statt nachzufragen.
+willst) und **Gedächtnis** (was die KI über dich gelernt hat). Beide Kontexte
+werden bei jeder Unterhaltung mitgeschickt, dazu ein Index der
+Gedächtniseinträge, die die KI vollständig liest, wenn sie relevant sind. So
+kennt die KI dein Projekt von Anfang an, statt nachzufragen.
 
 Du kannst sie im [Kontext-Editor](/guide/context#the-context-editor) von Hand
 schreiben oder es der KI einfach sagen:
@@ -258,6 +259,65 @@ polyrhythmische Patterns:
 - **Polyrhythmen**: Mach ein Pattern mit 3 Takten, schichte eine weitere Spur
   darauf und bitte um einen Clip mit 4 Takten in der neuen Spur. Die beiden
   verschieben sich gegeneinander in einem Zyklus von 12 Takten.
+
+## In einem vollen Set arbeiten {#work-in-a-full-set}
+
+In einem Set, in dem schon viel drin ist, sag, wohin neue Parts sollen und was
+unangetastet bleiben soll.
+
+### Um Stems herum remixen {#remix-around-stems}
+
+Leg die Stems des Songs zuerst auf eigene Audio-Spuren:
+
+> build a new version of the chorus around the vocal stem. put new drums and
+> bass under it, on new tracks
+
+Die KI kann Abschnitte der Stems an neue Stellen kopieren, ihre Tonhöhe
+verschieben und MIDI um sie herum schreiben. Producer Pal zerlegt keinen Song in
+Stems und erkennt weder Tonart noch Tempo aus Audio. Bring die Stems also selbst
+mit und nenne ihm beides, oder stell beides in deinem Set ein.
+
+### Einen Part in einer Gruppe hinzufügen {#add-a-part-inside-a-group}
+
+> add a new MIDI track for a sub bass inside my bass group
+
+Die neue Spur kommt vor eine Spur, die schon in der Gruppe ist, deshalb kann sie
+nicht die letzte Spur der Gruppe sein. Producer Pal
+[kann vorhandene Spuren nicht in eine Gruppe verschieben](/features/limitations#tracks-can-t-be-grouped-or-ungrouped).
+
+### Zwei Versionen nebeneinander ausprobieren {#try-two-versions-side-by-side}
+
+> make a copy of my vocal track without its clips, put a chopped version on it,
+> and mute the copy
+
+Das Original behält die vollständigen Vocals. Die Kopie behält die Geräte der
+Spur, und die Kopie einer gruppierten Spur bleibt in der Gruppe. Wechsle mit den
+An/Aus-Schaltern der Spuren zwischen ihnen.
+
+### Einen Übergang an einem Locator bauen {#build-a-transition-at-a-locator}
+
+Setz einen Locator dort, wo der Übergang beginnen soll, und nutze dann seinen
+Namen:
+
+> starting at the locator called "transition", build an 8-bar transition into
+> the next section on new tracks, using pieces of the vocal
+
+Ein Locator-Name funktioniert anstelle einer Taktnummer. Sag, wie lang der
+Übergang werden soll, sonst wird er womöglich länger als erwartet. In einem Set,
+in dem die Taktart wechselt,
+[sind die Positionen im Arrangement falsch](/features/limitations#time-signature-changes-aren-t-visible).
+
+### Die Arbeit auf Agents aufteilen {#split-the-work-between-agents}
+
+> we need a second version of this song. give drums, music and vocals each to a
+> separate agent, each on its own tracks
+
+Dafür brauchst du eine KI-App, die mehrere Agents gleichzeitig ausführen kann,
+zum Beispiel einen Coding-Agent, oder die experimentellen
+[Subagents](/features#subagents) der Chat-Oberfläche. Producer Pal übernimmt
+ihre Änderungen nacheinander, eine große Änderung lässt die anderen also warten.
+Eine neue Spur verschiebt die Positionen der Spuren danach, also lass die neuen
+Spuren erstellen, bevor du die Arbeit verteilst.
 
 ## Tipps {#tips}
 

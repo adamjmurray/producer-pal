@@ -3,13 +3,12 @@ description:
   ウェブブラウザのClaudeでAbleton
   Liveを操作できます。ウェブトンネル経由でclaude.aiにProducer
   Palを追加します。この方法ではLiveがパブリックなインターネットに公開されます。
-sourceHash: "978fcda82c0f0f80"
+sourceHash: "ab9be653f1eae982"
 ---
 
 # Claudeウェブアプリ {#claude-web-app}
 
-Anthropicの
-Claudeウェブアプリ[claude.ai](https://claude.ai/)で、ウェブブラウザからProducer
+AnthropicのClaudeウェブアプリ[claude.ai](https://claude.ai/)で、ウェブブラウザからProducer
 Palを使えます。
 
 <!--@include: ../_partials/plan-usage-note.md-->

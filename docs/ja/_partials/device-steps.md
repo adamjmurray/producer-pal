@@ -1,5 +1,5 @@
 ---
-sourceHash: "fd2c9c7051163bb9"
+sourceHash: "f8fe7823143806f5"
 ---
 
 [Producer_Pal.amxd](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd)（Producer

@@ -2,7 +2,7 @@
 description:
   Ableton LiveでClaudeを使うならどの環境が最適？Producer Pal向けにClaude
   Desktop、Claude Code、内蔵チャットUI、Claude Webを比較します。
-sourceHash: "49d529bb7578be56"
+sourceHash: "b0bc405be7a07442"
 ---
 
 # Producer PalでClaudeを使う {#using-claude-with-producer-pal}
