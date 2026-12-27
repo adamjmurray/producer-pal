@@ -239,9 +239,10 @@ test.describe("Falling back to English", () => {
     expect(links.map(({ text }) => text).join()).toContain("Funktionen");
   });
 
-  // Translated labels, the markers and the picker all take up room
-  for (const path of ["/", "/de/"]) {
-    for (const width of [1024, 1280, 1440]) {
+  // Translated labels, the markers and the picker all take up room, and a
+  // sidebar leaves the bar less of it
+  for (const path of ["/", "/de/", "/installation", "/de/installation"]) {
+    for (const width of [1024, 1280, 1366, 1440]) {
       test(`the nav bar on ${path} fits at ${width}px`, async ({ page }) => {
         expect(await navBarRightEdge(page, path, width)).toBeLessThanOrEqual(
           width,

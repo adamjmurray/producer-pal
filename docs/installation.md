@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Installation Guide
 description:
   How to install Producer Pal — the Ableton MCP server that brings AI to Ableton

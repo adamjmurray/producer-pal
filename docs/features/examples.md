@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Usage Examples
 description:
   What to say to Producer Pal. Example prompts for exploring your Live Set,

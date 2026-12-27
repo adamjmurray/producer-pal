@@ -27,3 +27,31 @@
     }
   }
 }
+
+/* Next to a sidebar the bar is narrower, and the language picker, theme switch
+   and social icons don't all fit below about 1380px. How wide they run depends
+   on the machine's fonts, so keep them in the "..." menu until 1440px. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .VPNav .VPNavBar.has-sidebar {
+    .VPNavBarExtra {
+      display: block;
+    }
+
+    .VPNavBarTranslations,
+    .VPNavBarAppearance,
+    .VPNavBarSocialLinks {
+      display: none;
+    }
+  }
+}
+
+/* Below that, the sidebar pushes the "..." menu off the right edge, in English
+   too. Shrink the search box to its icon to make room. */
+@media (min-width: 960px) and (max-width: 1099px) {
+  .VPNav .VPNavBar.has-sidebar .VPNavBarSearch {
+    .DocSearch-Button-Placeholder,
+    .DocSearch-Button-Keys {
+      display: none;
+    }
+  }
+}

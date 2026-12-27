@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Getting Started
 description:
   Get started with Producer Pal, the Ableton MCP server for AI-powered music

@@ -1,7 +1,8 @@
 # Translating the Docs Site
 
-The docs site is in English, with some pages in other languages. So far: the
-homepage in German.
+The docs site is in English, with some pages in other languages. So far, in
+German: the homepage, Getting Started, the Installation Guide, Claude Desktop
+and Usage Examples.
 
 A coding-agent CLI writes the translations on a developer's machine, using their
 existing subscription. The translated files are committed, so the deploy never
@@ -96,7 +97,8 @@ links to a section work in every language. Leave those in place.
 
 A page that uses `<!--@include: ./_partials/...-->` needs a translated copy of
 the partial at the same path under `docs/de/`. The script doesn't make those
-yet, and refuses the page until they exist.
+yet, and refuses the page until they exist. It doesn't notice when the English
+partial changes either, so update the translated copy by hand.
 
 A relative snippet (`<<< ../../examples/a.py`) needs nothing: the translated
 page shows the same file as the English one.
