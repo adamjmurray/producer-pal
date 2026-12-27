@@ -1,8 +1,8 @@
 # Translating the Docs Site
 
 The docs site is in English, with some pages in other languages. So far, in
-German: the homepage, Getting Started, the Installation Guide, Claude Desktop
-and Usage Examples.
+German and Spanish: the homepage, Getting Started, Usage Examples and the
+install guide.
 
 A coding-agent CLI writes the translations on a developer's machine, using their
 existing subscription. The translated files are committed, so the deploy never
@@ -77,8 +77,9 @@ Before writing a page, the script checks that only text changed:
 - the same frontmatter, apart from text a reader sees (title, description,
   button labels, some `head` meta tags)
 
-If not, it lists the problems, leaves the old file alone and exits with an
-error. Running it again often fixes it.
+If not, it asks the model once more, with the problems. If that reply fails too,
+it lists the problems, leaves the old file alone and exits with an error.
+Running it again often fixes it.
 
 It can't catch everything, so read the diff. It misses:
 
@@ -89,8 +90,8 @@ It can't catch everything, so read the diff. It misses:
 
 It can also reject a good translation: when a bare URL runs into a word
 (`https://x.org-Seite`), when `<br>` becomes `<br />`, when a translated
-attribute has single quotes, when a page is only includes, or when `prev`,
-`next` or `outline.label` in the frontmatter is translated.
+attribute has single quotes, or when `prev`, `next` or `outline.label` in the
+frontmatter is translated.
 
 It also gives each heading its English anchor (`## Über uns {#about-us}`), so
 links to a section work in every language. Leave those in place.
@@ -126,7 +127,9 @@ it in the glossary too. That makes every page in that language due.
 
 1. Copy `docs/.vitepress/localization/de/` to a folder named for the language
    code, and translate `strings.ts`, `glossary.md` and `keywords.md`.
-2. Add it to `TRANSLATED_LOCALES` in `locales.ts`.
+2. Add it to `TRANSLATED_LOCALES` in `locales.ts`, and its `docs/` folder to the
+   `ignore` list in `config/.jscpd-docs.json`: markup that must be the same in
+   every language counts as duplicate text.
 3. Run `npm run docs:translate -- --lang <code>`.
 
 The homepage must be among the translated pages, since the site title links to

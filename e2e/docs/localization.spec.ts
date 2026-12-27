@@ -241,7 +241,10 @@ test.describe("Falling back to English", () => {
 
   // Translated labels, the markers and the picker all take up room, and a
   // sidebar leaves the bar less of it
-  for (const path of ["/", "/de/", "/installation", "/de/installation"]) {
+  for (const path of ["/", ...TRANSLATED_HOMES].flatMap((home) => [
+    home,
+    `${home}installation`,
+  ])) {
     for (const width of [1024, 1280, 1366, 1440]) {
       test(`the nav bar on ${path} fits at ${width}px`, async ({ page }) => {
         expect(await navBarRightEdge(page, path, width)).toBeLessThanOrEqual(
@@ -252,16 +255,18 @@ test.describe("Falling back to English", () => {
   }
 
   // Whether the bar fits this narrow depends on the machine's fonts, and the
-  // English one overflows on some. So only hold German to the English bar.
-  for (const width of [930, 960]) {
-    test(`the German nav bar is no wider than the English one at ${width}px`, async ({
-      page,
-    }) => {
-      const english = await navBarRightEdge(page, "/", width);
-      const german = await navBarRightEdge(page, "/de/", width);
+  // English one overflows on some. So only hold a language to the English bar.
+  for (const home of TRANSLATED_HOMES) {
+    for (const width of [930, 960]) {
+      test(`the nav bar on ${home} is no wider than the English one at ${width}px`, async ({
+        page,
+      }) => {
+        const english = await navBarRightEdge(page, "/", width);
+        const translated = await navBarRightEdge(page, home, width);
 
-      expect(german).toBeLessThanOrEqual(english + NAV_WIDTH_SLACK);
-    });
+        expect(translated).toBeLessThanOrEqual(english + NAV_WIDTH_SLACK);
+      });
+    }
   }
 
   // Trivial until a page the homepage links to is translated

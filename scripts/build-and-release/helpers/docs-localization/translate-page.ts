@@ -11,9 +11,15 @@ import { pinHeadingIds } from "./pin-heading-ids.ts";
 import { readPageStructure } from "./page-structure.ts";
 import { computeSourceHash, readSourceHash } from "./source-hash.ts";
 import { includeTargets } from "./included-partials.ts";
-import { joinPage, splitFragment, splitPage } from "./split-page.ts";
+import {
+  joinPage,
+  type PageParts,
+  splitFragment,
+  splitPage,
+} from "./split-page.ts";
 import {
   parseTranslationReply,
+  type TranslationInputs,
   translationPrompt,
   translatorInstructions,
 } from "./translation-prompt.ts";
@@ -86,25 +92,31 @@ export async function translatePage(
   readPageStructure(md, source.body);
   options.onStart?.();
 
-  const reply = await options.ask(
+  const inputs = {
+    language,
+    source,
+    glossary: `${shared}\n${glossary}`,
+    keywords,
+    ...(current != null ? { current: split(current) } : {}),
+  };
+  let translation = await requestTranslation(
+    options,
+    split,
     instructions,
-    translationPrompt({
-      language,
-      source,
-      glossary: `${shared}\n${glossary}`,
-      keywords,
-      ...(current != null ? { current: split(current) } : {}),
-    }),
+    inputs,
   );
-  const translation = split(`${parseTranslationReply(reply)}\n`);
-  const problems = validateTranslation(md, source, translation);
 
-  if (problems.length > 0) {
-    const list = problems.map((problem) => `  - ${problem}`).join("\n");
+  // Most rejected replies are a slip the model fixes when told, such as an
+  // unquoted colon in the frontmatter. So ask once more before giving up.
+  if (typeof translation === "string") {
+    translation = await requestTranslation(options, split, instructions, {
+      ...inputs,
+      rejected: translation,
+    });
+  }
 
-    throw new Error(
-      `the translation broke the page, so it was not written:\n${list}`,
-    );
+  if (typeof translation === "string") {
+    throw new Error(translation);
   }
 
   await writeFormatted(
@@ -114,6 +126,40 @@ export async function translatePage(
   );
 
   return outputFile;
+}
+
+/**
+ * Ask the model for one translation and check it.
+ * @param options - How to reach the model, and the renderer
+ * @param split - Splits a page or a partial, whichever this is
+ * @param instructions - The translator's instructions
+ * @param inputs - What the translation is made from
+ * @returns The translation, or why the reply can't be written
+ */
+async function requestTranslation(
+  options: TranslatePageOptions,
+  split: (source: string) => PageParts,
+  instructions: string,
+  inputs: TranslationInputs,
+): Promise<PageParts | string> {
+  const reply = await options.ask(instructions, translationPrompt(inputs));
+  let translation: PageParts;
+
+  try {
+    translation = split(`${parseTranslationReply(reply)}\n`);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  const problems = validateTranslation(options.md, inputs.source, translation);
+
+  if (problems.length === 0) {
+    return translation;
+  }
+
+  const list = problems.map((problem) => `  - ${problem}`).join("\n");
+
+  return `the translation broke the page, so it was not written:\n${list}`;
 }
 
 /**

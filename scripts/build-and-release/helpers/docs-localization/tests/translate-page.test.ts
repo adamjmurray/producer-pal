@@ -94,6 +94,23 @@ describe("translatePage", () => {
     );
   });
 
+  it("asks once more when a reply is rejected, saying why", async () => {
+    ask.mockResolvedValueOnce(REPLY.replace("## Los", "Los"));
+
+    await expect(translate()).resolves.toContain("de/guide/start.md");
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(ask.mock.calls[0]?.[1]).not.toContain("rejected");
+    expect(ask.mock.lastCall?.[1]).toContain("Your last reply was rejected");
+    expect(ask.mock.lastCall?.[1]).toContain("headings");
+  });
+
+  it("asks once more when a reply has no page in it", async () => {
+    ask.mockResolvedValueOnce("Hallo");
+
+    await expect(translate()).resolves.toContain("de/guide/start.md");
+    expect(ask.mock.lastCall?.[1]).toContain("no complete <translated_page>");
+  });
+
   it("skips a current page unless forced, even after a reviewer edits it", async () => {
     const file = String(await translate());
     const edited = readFileSync(file, "utf8").replace("Hallo", "Servus");

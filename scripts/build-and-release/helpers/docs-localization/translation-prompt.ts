@@ -13,6 +13,8 @@ export interface TranslationInputs {
   keywords: string;
   /** The committed translation, with any corrections reviewers made. */
   current?: PageParts;
+  /** Why the last reply for this page was refused, when asking again. */
+  rejected?: string;
 }
 
 const RESPONSE_TAG = "translated_page";
@@ -70,9 +72,13 @@ export function translationPrompt(inputs: TranslationInputs): string {
     sections.push(["current_translation", joinPage(inputs.current)]);
   }
 
+  const request = `Translate the English page into ${inputs.language}.`;
+
   return [
     ...sections.map(([tag, text]) => `<${tag}>\n${text?.trim()}\n</${tag}>`),
-    `Translate the English page into ${inputs.language}.`,
+    inputs.rejected == null
+      ? request
+      : `${request} Your last reply was rejected: ${inputs.rejected}\nFix that and reply again.`,
   ].join("\n\n");
 }
 
