@@ -416,6 +416,18 @@ test.describe("Search", () => {
     ).toHaveAttribute("href", /^\/de\//);
   });
 
+  // Japanese has no spaces, so this word sits inside a longer run of text
+  test("finds a Japanese word from the middle of a sentence", async ({
+    page,
+  }) => {
+    await page.goto("/ja/");
+    await page.getByRole("button", { name: "検索" }).click();
+    await page.locator(".VPLocalSearchBox input").fill("再起動");
+    await expect(
+      page.locator(".VPLocalSearchBox .result").first(),
+    ).toHaveAttribute("href", /^\/ja\//);
+  });
+
   test("still finds English pages on the English site", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Search" }).click();

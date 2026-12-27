@@ -125,6 +125,23 @@ describe("validateTranslation", () => {
     ).toStrictEqual(["the body is still in English"]);
   });
 
+  it("reports bold markers that show as text, as after Japanese punctuation", () => {
+    const english = { frontmatter: "", body: "**Recommended.** Use it.\n" };
+    const stray = {
+      frontmatter: "",
+      body: "**おすすめです。**今すぐ使えます。\n",
+    };
+    const bold = {
+      frontmatter: "",
+      body: "**おすすめです**。今すぐ使えます。\n",
+    };
+
+    expect(validateTranslation(md, english, stray).join("\n")).toContain(
+      "bold markers show as text",
+    );
+    expect(validateTranslation(md, english, bold)).toStrictEqual([]);
+  });
+
   it("accepts a partial made only of includes, which has nothing to translate", () => {
     const includes = {
       frontmatter: "",

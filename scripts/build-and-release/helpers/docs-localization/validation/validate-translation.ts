@@ -68,6 +68,14 @@ function bodyProblems(
     ...compareAsSet("expressions", english.expressions, translated.expressions),
   ];
 
+  if (translated.strayBold.length > english.strayBold.length) {
+    const near = translated.strayBold.map((text) => `"${text}"`).join(", ");
+
+    problems.push(
+      `bold markers show as text near ${near}: a closing ** right after punctuation and right before a letter doesn't close, so move the punctuation outside the bold`,
+    );
+  }
+
   // The sets name what is wrong; the order only matters once they match.
   return problems.length > 0
     ? problems

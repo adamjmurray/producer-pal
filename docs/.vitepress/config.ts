@@ -14,6 +14,7 @@ import {
   localizeLinks,
 } from "./localization/localize-links.ts";
 import { localizeSitemap } from "./localization/localize-sitemap.ts";
+import { splitSearchWords } from "./localization/split-search-words.ts";
 import { localizeNavigation } from "./localization/localize-navigation.ts";
 import {
   ENGLISH,
@@ -226,6 +227,7 @@ export default defineConfig<ThemeConfig>({
     search: {
       provider: "local",
       options: {
+        miniSearch: { options: { tokenize: splitSearchWords } },
         locales: Object.fromEntries(
           Object.entries(TRANSLATED_LOCALES).map(([locale, { search }]) => [
             locale,

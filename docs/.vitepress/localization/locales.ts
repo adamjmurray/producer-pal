@@ -4,6 +4,7 @@
 import { GERMAN } from "./de/strings.ts";
 import { SPANISH } from "./es/strings.ts";
 import { FRENCH } from "./fr/strings.ts";
+import { JAPANESE } from "./ja/strings.ts";
 import { type LocaleIdentity, type LocaleStrings } from "./locale-strings.ts";
 
 /** VitePress's key for the language served from the site root. */
@@ -22,4 +23,5 @@ export const TRANSLATED_LOCALES: Record<string, LocaleStrings> = {
   de: GERMAN,
   es: SPANISH,
   fr: FRENCH,
+  ja: JAPANESE,
 };

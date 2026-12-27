@@ -37,6 +37,12 @@ export interface PageStructure {
    * between languages.
    */
   order: string[];
+  /**
+   * Text around each `**` that shows as text instead of making bold. It happens
+   * where a language has no spaces: a closing `**` after punctuation and before
+   * a letter doesn't close.
+   */
+  strayBold: string[];
 }
 
 /** HTML tags that sit inside a sentence, so they can move with its words. */
@@ -76,6 +82,7 @@ export function readPageStructure(
     comments: [],
     expressions: body.match(/{{[\S\s]*?}}/g) ?? [],
     order: [],
+    strayBold: [],
   };
 
   for (const token of md.parse(body, { path: PLACEHOLDER_PATH })) {
@@ -91,6 +98,11 @@ export function readPageStructure(
       // A component alone on its line is an html_inline with no paragraph.
       structure.order.push(...readHtml(token.content, structure));
     } else if (token.type === "inline") {
+      structure.strayBold.push(
+        ...(token.children ?? [])
+          .filter(({ type }) => type === "text")
+          .flatMap(({ content }) => content.match(/.{0,12}\*\*.{0,12}/g) ?? []),
+      );
       structure.order.push(
         ...(token.children ?? [])
           .flatMap((child, i, children) =>

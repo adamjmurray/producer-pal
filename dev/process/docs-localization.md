@@ -1,8 +1,8 @@
 # Translating the Docs Site
 
 The docs site is in English, with some pages in other languages. So far, in
-German, Spanish and French: the homepage, Getting Started, Usage Examples and
-the install guide.
+German, Spanish, French and Japanese: the homepage, Getting Started, Usage
+Examples and the install guide.
 
 A coding-agent CLI writes the translations on a developer's machine, using their
 existing subscription. The translated files are committed, so the deploy never
@@ -29,7 +29,9 @@ calls a model and people can correct the files by hand.
   file name, and ours use its internal `VPFlyout` and `VPSwitchAppearance`.
 
 - Search covers one language at a time. On the German site it finds only
-  translated pages.
+  translated pages. Japanese has no spaces between words, so
+  `split-search-words.ts` splits it into words for the search index and for what
+  the reader types.
 
 The site's code is in `docs/.vitepress/localization/`, and the script is in
 `scripts/build-and-release/helpers/docs-localization/`. Each language has a
@@ -74,6 +76,8 @@ Before writing a page, the script checks that only text changed:
 - the same paragraphs, list items, table cells, containers and headings, in the
   same order, none of them empty
 - the same code, links, HTML tags, includes and snippets, in the same order
+- no `**` that shows as text, which happens in Japanese when a closing `**`
+  follows punctuation and a letter comes right after
 - the same frontmatter, apart from text a reader sees (title, description,
   button labels, some `head` meta tags)
 
