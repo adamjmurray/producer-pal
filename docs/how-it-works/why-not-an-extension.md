@@ -112,7 +112,8 @@ Right now the SDK can't. Its one rendering command works only on **audio
 tracks**, and only captures the sound _before_ the track's effects. There's no
 way to render a MIDI instrument, and no freeze, flatten, or bounce. (I checked
 this directly against the SDK's code.) So the most compelling reason to reach
-for an extension isn't there yet.
+for an extension isn't there yet. A coding agent can already do it from outside
+Live, with the [companion audio skills](/guide/skills#companion-skills).
 
 ## "But couldn't Producer Pal use both?"
 

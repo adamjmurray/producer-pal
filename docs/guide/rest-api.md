@@ -324,10 +324,10 @@ modify them for your own integrations.
 
 ::: tip Upgrading an existing script?
 
-Several response fields moved in 2.3, and the index params these examples once
-used are deprecated: they still work, with a warning, and will be removed. See
-the [migration guide](/guide/migration), which comes with an adapter script for
-the mechanical cases.
+Response fields and behavior have changed in every release since 2.3, and the
+index params these examples once used are deprecated: they still work, with a
+warning, and will be removed. See the [migration guide](/guide/migration), which
+comes with an adapter script for the mechanical cases.
 
 :::
 

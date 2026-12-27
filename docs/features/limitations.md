@@ -88,6 +88,10 @@ Producer Pal can't see MPE in a clip, so it can't warn you or put it back;
 Live's undo restores it. Keep a copy of a clip with MPE you care about before
 asking for edits like these.
 
+Producer Pal can add per-note expression of its own as clip automation, which
+these edits don't remove unless they re-create the clip. See
+[Per-Note Expression](/guide/automation#mpe).
+
 ## Arrangement Automation Replaces the Lane Over the Clip
 
 Live's API can't read or draw a track's arrangement automation directly. With

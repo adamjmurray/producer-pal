@@ -52,7 +52,9 @@ with your Live Set. A newer `.amxd` starts as a fresh, empty device, so an
 upgrade used to lose it. Version 2.1.0 fixes that with a backup:
 `Producer Pal Project Context.md`, saved in your Live Project folder. One file,
 shared by every Set in it. It restores automatically the first time the AI uses
-a tool after upgrading.
+a tool after upgrading. Updating the device through the AI (the
+[Manage](/features/tools#ppal-manage) tool) replaces it in place and keeps the
+context.
 
 **Upgrading from a device older than 2.1.0 has nothing to restore from.** Those
 devices never wrote the backup. Copy the context out of the old device before
@@ -194,12 +196,14 @@ quit and reopen it now and then. Reopening a Set is not enough.
 
 ## Claude Desktop Caches Tool Definitions
 
-If you change a setting that rewrites the tool definitions (**small model mode**
-or the **[notation](/features/midi-notation)**) in the Max for Live device while
-Claude Desktop is running, Claude Desktop will continue using the previously
-cached definitions. For example, if you launch Claude Desktop with small model
-mode enabled and then disable it, Claude Desktop will remain stuck in small
-model mode; switch the notation to Stark and it will keep writing bar|beat.
+If you change a setting that rewrites the tool definitions (**small model
+mode**, the **[notation](/features/midi-notation)** or
+**[Sample Audio](/features/tools#sample-audio)**) in the Max for Live device
+while Claude Desktop is running, Claude Desktop will continue using the
+previously cached definitions. For example, if you launch Claude Desktop with
+small model mode enabled and then disable it, Claude Desktop will remain stuck
+in small model mode; switch the notation to Stark and it will keep writing
+bar|beat.
 
 **Workaround:** Either fully quit Claude Desktop (not just close the window) and
 relaunch it, or go to Settings → Desktop app → Extensions → Producer Pal →
