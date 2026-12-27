@@ -171,6 +171,14 @@ Library** to **No**. The project folder then won't hold the wrappers, so whoever
 you share the Set with needs Producer Pal installed. In a Set that already has
 the copies, don't delete them: the plug-ins already in the Set use them.
 
+## Moving a Set Between macOS and Windows Is Untested With Full Control
+
+A Set with a VST3 plug-in added with [full control](/guide/plugins) has not been
+tested saved on macOS and opened on Windows, or the reverse. The plug-in may
+fail to load or lose its settings.
+
+**Workaround:** keep a copy of the Set before opening it on the other system.
+
 ## A Plug-in From a Custom Folder Can Reopen at Its Defaults
 
 A plug-in added with [full control](/guide/plugins) can come back at its default
