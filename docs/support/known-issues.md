@@ -19,16 +19,17 @@ they aren't listed here.
 
 ## Undo/Redo Behavior
 
-With the [remote script](/guide/remote-script) installed, each Producer Pal
-request is its own undo step, so Cmd+Z / Ctrl+Z undoes one request at a time.
+With the [remote script](/guide/remote-script) installed, each Producer Pal tool
+call that changes the Set is its own undo step, so Cmd+Z / Ctrl+Z undoes one at
+a time. One message to the AI can take several tool calls, and so several undos.
 The AI can undo and redo for you too (the [Manage](/features/tools#ppal-manage)
 tool). That uses Live's own history, which also holds your edits in Live, so an
 undo can revert something you did.
 
-A few requests are two undo steps, because Live won't merge the changes:
+A few tool calls are two undo steps, because Live won't merge the changes:
 
 - Converting a track or drum pad (to a Drum Rack, to its own track, or a Simpler
-  sliced to a Drum Rack) in a request that also changes something else, like a
+  sliced to a Drum Rack) in a call that also changes something else, like a
   name. That's two steps for each thing converted.
 - Changing a parameter of a [hosted plug-in](/guide/plugins) that has one of the
   wrapper's automation slots.

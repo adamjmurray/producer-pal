@@ -599,9 +599,9 @@ sounding.
 How the tools work with take lanes, which stack alternate versions of an
 arrangement clip at the same position. Only the active take plays.
 
-- A lane is part of the path: `t2/l0` is track 2's first take lane (0-based, and
-  lanes are created up to the index). Plain `t2` is the main lane. Use it as
-  `path` on [Create Clip](#ppal-create-clip) or `toPath` on
+- A lane is part of the path: `t2/l0` is the third track's first take lane
+  (0-based, and lanes are created up to the index). Plain `t2` is the main lane.
+  Use it as `path` on [Create Clip](#ppal-create-clip) or `toPath` on
   [Duplicate](#ppal-duplicate).
 - Naming one lane twice stacks both copies on it, so
   `toPath: "t2/l0[9|1],t2/l0[13|1]"` puts two takes on one lane. A lane per copy

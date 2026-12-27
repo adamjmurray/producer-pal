@@ -52,12 +52,13 @@ Drop the folder into your agent's skills directory and it can control Live
 through the REST API, no MCP client needed.
 
 A coding agent can write and run code against the API, iterate on a generative
-script while you listen, and change device settings mid-session:
-[notation](/features/midi-notation),
-[small model mode](/features#small-model-mode),
-[Direct Live API](/features/tools#ppal-live-api). MCP clients set them per
-client with [`npx` flags](/guide/npx-cli) or headers, but the tool descriptions
-are fixed for the conversation, so a change needs a new one.
+script while you listen, and change settings mid-session:
+[notation](/features/midi-notation) and
+[small model mode](/features#small-model-mode) for its own requests, without
+changing them for your other clients, and
+[Direct Live API](/features/tools#ppal-live-api) on the device. MCP clients set
+them per client with [`npx` flags](/guide/npx-cli) or headers, but the tool
+descriptions are fixed for the conversation, so a change needs a new one.
 
 [Companion skills](/guide/skills#companion-skills) build on that connection.
 **`ableton-audio-generator`** synthesizes audio from scratch with plain Node.js

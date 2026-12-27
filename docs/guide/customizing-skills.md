@@ -234,7 +234,8 @@ If you do drop a fragment something else needs, Producer Pal says so: the Skills
 After editing, use the Skills tab's **Preview** view to see the assembled
 document, and start a new conversation for the change to take effect. The
 preview defaults to **Enabled tools only**, the gated view a chat gets; uncheck
-it to see the full document an external MCP client receives.
+it to see the full document, which is what an external MCP client with every
+tool on receives.
 
 :::
 

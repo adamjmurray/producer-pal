@@ -51,7 +51,7 @@ For 2.5 or later, using `npx producer-pal` or the Claude Desktop extension (not
 in small model mode), with the [remote script](/guide/remote-script) running.
 
 1. Update the connection. Claude Desktop: uninstall the old extension (Settings
-   → Extensions, `...` menu, **Uninstall**) and open the new
+   → Desktop app → Extensions, `...` menu, **Uninstall**) and open the new
    [Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb).
    `npx -y producer-pal@latest`: nothing to do. Then restart your AI app and
    start a fresh conversation.

@@ -150,9 +150,9 @@ Live's take lanes stack alternate versions of an arrangement clip at the same
 position, and only the active take plays, so you can audition variations without
 cluttering the timeline.
 
-- A lane is part of the path: `t2/l0` is track 2's first take lane. Plain `t2`
-  is the main lane. The AI can create clips on lanes, stack copies, and move
-  clips between lanes and tracks.
+- A lane is part of the path: `t2/l0` is the third track's first take lane.
+  Plain `t2` is the main lane. The AI can create clips on lanes, stack copies,
+  and move clips between lanes and tracks.
 - Limits: up to 10 take lanes per track from Producer Pal, and Live's API can't
   remove take-lane clips. Expand the take-lane arrow on a track header in Live
   to see them.
