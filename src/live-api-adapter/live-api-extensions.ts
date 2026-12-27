@@ -465,7 +465,9 @@ if (typeof LiveAPI !== "undefined") {
  */
 function defineGetter(name: string, get: (this: LiveAPI) => unknown): void {
   if (!Object.prototype.hasOwnProperty.call(LiveAPI.prototype, name)) {
-    Object.defineProperty(LiveAPI.prototype, name, { get });
+    // Configurable, so the device can remove it when it closes. Otherwise the
+    // getter keeps the whole script in memory.
+    Object.defineProperty(LiveAPI.prototype, name, { get, configurable: true });
   }
 }
 
