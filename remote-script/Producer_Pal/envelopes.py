@@ -325,10 +325,18 @@ def _mixer_parameter(mixer, name):
     raise RouteError(400, "mixer parameter must be volume, pan or send0..")
 
 
-def _mixer_parameters(mixer):
-    """(name, parameter) for a mixer's volume, pan and sends."""
-    yield "volume", mixer.volume
-    yield "pan", mixer.panning
+def _mixer_parameters(holder):
+    """(name, parameter) for the volume, pan and sends of a track or chain."""
+    mixer = holder.mixer_device
+    for name, control in (("volume", "volume"), ("pan", "panning")):
+        try:
+            param = getattr(mixer, control)
+        except RuntimeError:
+            # A MIDI chain has no volume or pan, and Live raises on reading them.
+            if holder.has_audio_output:
+                raise
+            continue
+        yield name, param
     for i, send in enumerate(members(mixer, "sends")):
         yield "send%d" % i, send
 
@@ -346,14 +354,14 @@ def _automated(track, clip):
 def _automatable(track):
     """(target, parameter) for every mixer and device parameter on the track,
     a rack chain's own mixer included."""
-    for name, param in _mixer_parameters(track.mixer_device):
+    for name, param in _mixer_parameters(track):
         yield {"parameter_name": name}, param
     for path, found in _devices(track, ""):
         if hasattr(found, "parameters"):
             for i, param in enumerate(found.parameters):
                 yield {"device": path, "parameter_index": i}, param
         else:
-            for name, param in _mixer_parameters(found.mixer_device):
+            for name, param in _mixer_parameters(found):
                 yield {"device": path, "parameter_name": name}, param
 
 

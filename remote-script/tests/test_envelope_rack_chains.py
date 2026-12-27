@@ -53,6 +53,10 @@ class FakeClip:
     def automation_envelope(self, param):
         return FakeEnvelope() if any(param is p for p in self.params) else None
 
+    def clear_all_envelopes(self):
+        self.params = ()
+        self.has_envelopes = False
+
 
 def mixer(sends=0):
     return types.SimpleNamespace(
@@ -76,6 +80,22 @@ def device(*names, chains=None, return_chains=None):
     if return_chains is not None:
         fake.return_chains = [chain(c) for c in return_chains]
     return fake
+
+
+class FakeMidiChainMixer:
+    """A MIDI Effect Rack chain's mixer: Live raises on volume, pan and sends."""
+
+    @property
+    def sends(self):
+        raise RuntimeError("MIDI chains don't have send parameters!")
+
+    @property
+    def volume(self):
+        raise RuntimeError("MIDI chains don't have a volume parameter!")
+
+    @property
+    def panning(self):
+        raise RuntimeError("MIDI chains don't have a panning parameter!")
 
 
 class World:
@@ -155,6 +175,32 @@ class ChainMixerEnvelopeTest(unittest.TestCase):
         with self.assertRaises(RouteError) as caught:
             self.world.call("read", device="d1/c0", parameter="send0")
         self.assertEqual(caught.exception.status, 400)
+
+
+class MidiChainEnvelopeTest(unittest.TestCase):
+    def setUp(self):
+        self.world = World()
+        self.chain = self.world.effect_rack.chains[0]
+        self.chain.mixer_device = FakeMidiChainMixer()
+        self.chain.has_audio_output = False
+        # Only past the MIDI chain, so every walk has to get through it.
+        self.world.clip.params = (self.chain.devices[0].parameters[0],)
+
+    def test_list_gets_past_a_midi_chain(self):
+        listed = self.world.call("list")["envelopes"]
+        self.assertEqual(
+            [(e["device"], e["parameter_index"]) for e in listed], [("d1/c0/d0", 0)]
+        )
+
+    def test_clear_all_gets_past_a_midi_chain(self):
+        self.assertEqual(
+            self.world.call("clear"), {"cleared": True, "all": True, "remaining": False}
+        )
+
+    def test_an_error_from_a_chain_with_audio_is_not_hidden(self):
+        self.chain.has_audio_output = True
+        with self.assertRaisesRegex(RuntimeError, "volume"):
+            self.world.call("list")
 
 
 if __name__ == "__main__":
