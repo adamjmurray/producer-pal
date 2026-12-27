@@ -366,6 +366,7 @@ export async function restore(opts, { signal } = {}) {
     stageBar: stageBar(plan),
     samples: refuseIfBlocked(plan),
     kept: new Set(),
+    placed: new Set(),
     recreated: [],
     problems: [],
   };

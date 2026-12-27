@@ -302,11 +302,14 @@ function create(live: FakeLive, args: Args): FakeClip {
     id: String(nextId++),
     from,
     to: from + (sampleQuarters ?? quartersLong(String(args.length))),
-    name: String(args.name),
     notes: args.notes as string | undefined,
     sampleFile: args.sampleFile as string | undefined,
     sampleQuarters,
     warping: args.warping as boolean | undefined,
+    // create-clip leaves a clip unnamed when name is omitted or blank.
+    ...(typeof args.name === "string" && args.name !== ""
+      ? { name: args.name }
+      : {}),
   };
 
   land(track, clip);
@@ -355,27 +358,7 @@ function update(live: FakeLive, id: string, args: Args): string {
     clip.notes = undefined;
   }
 
-  for (const field of [
-    "name",
-    "color",
-    "notes",
-    "gainDb",
-    "pitchShift",
-    "warpMode",
-    "warping",
-    "looping",
-    "start",
-    "length",
-  ] as const) {
-    if (args[field] != null) {
-      const value = args[field];
-
-      Object.assign(clip, {
-        [field]:
-          typeof value === "string" ? value.replaceAll("\\,", ",") : value,
-      });
-    }
-  }
+  applyFields(clip, args);
 
   keepEndMarker(clip, args.arrangementLength);
 
@@ -398,6 +381,36 @@ function update(live: FakeLive, id: string, args: Args): string {
   }
 
   return id;
+}
+
+function applyFields(clip: FakeClip, args: Args): void {
+  for (const field of [
+    "name",
+    "color",
+    "notes",
+    "gainDb",
+    "pitchShift",
+    "warpMode",
+    "warping",
+    "looping",
+    "start",
+    "length",
+  ] as const) {
+    if (args[field] == null) {
+      continue;
+    }
+
+    const value = args[field];
+
+    // On `dev`, ppal-update-clip treats an empty name as no change.
+    if (field === "name" && value === "") {
+      continue;
+    }
+
+    Object.assign(clip, {
+      [field]: typeof value === "string" ? value.replaceAll("\\,", ",") : value,
+    });
+  }
 }
 
 /** Put a clip on the lane, cutting whatever is under it. */

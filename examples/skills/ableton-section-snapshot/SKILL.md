@@ -124,9 +124,10 @@ see the change, so bar numbers after it are wrong.
 - **`tempo` in the result** means the song's tempo changed since the save.
   Unwarped audio clips then cover a different number of bars and may stay
   different.
-- **`PPAL-SNAPSHOT-TEMP` is a reserved clip name.** A clip being rebuilt has it,
-  past the end of the song. A restore deletes any it finds on the tracks it
-  works on, clearing leftovers from a run that was killed.
+- **`PPAL-SNAPSHOT-TEMP` is a reserved clip name.** A named clip being rebuilt
+  has it, past the end of the song. A restore deletes leftovers with that name
+  on the tracks it works on, unless it just rebuilt that clip. An unnamed clip
+  is rebuilt without a name.
 
 ## Prerequisites
 

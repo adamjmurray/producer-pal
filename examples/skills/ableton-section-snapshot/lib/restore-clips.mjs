@@ -48,7 +48,8 @@ class StrandedError extends Error {}
  * clip can cut into another, and Live may not land exactly where asked.
  * @param {{saved: object, live: object, sameId: boolean}} pair - The track.
  * @param {object} run - The restore: meter, range, liveScale, stageBar,
- *   sampleFor(clip), signal, kept (ids to leave be), recreated[], problems[].
+ *   sampleFor(clip), signal, kept (ids to leave be), placed (ids rebuilt this
+ *   run), recreated[], problems[].
  * @returns {Promise<void>} Resolves when nothing is left that it can fix.
  */
 export async function restoreTrack(pair, run) {
@@ -64,7 +65,11 @@ export async function restoreTrack(pair, run) {
       run.range,
       sameId,
     );
-    const mine = clips.filter((c) => c.name === TEMP_NAME);
+    // A rebuilt clip is known by id. An empty name is ignored, so a temp name
+    // can't be cleared and must not be the only leftover mark.
+    const mine = clips.filter(
+      (c) => c.name === TEMP_NAME && !run.placed.has(c.id),
+    );
     const unwanted = extra.filter((c) => !run.kept.has(c.id));
     if (await clear([...new Set([...unwanted, ...mine])], run.range)) {
       continue;
@@ -131,13 +136,25 @@ function needsUnmuting({ muted }) {
   return muted != null && !muted[0];
 }
 
+/** Live and the tool leave a name alone when asked to write "". */
+function clipName(clip) {
+  return (clip?.name ?? "").trim();
+}
+
+function mustUnname(saved, live) {
+  return live != null && clipName(saved) === "" && clipName(live) !== "";
+}
+
 /**
  * Fix or rebuild one clip. A failure is noted and counted, so one clip Live
  * refuses doesn't stop the rest.
  */
 async function attempt({ saved, live, fields }, track, tried, run) {
   try {
-    const canFix = tried.fixes < MAX_FIXES && !needsUnmuting(fields ?? {});
+    const canFix =
+      tried.fixes < MAX_FIXES &&
+      !needsUnmuting(fields ?? {}) &&
+      !mustUnname(saved, live);
     // A muted clip is never rebuilt: nothing could mute it again, so it'd play.
     if (live != null && (canFix || saved.muted)) {
       tried.fixes++;
@@ -145,6 +162,10 @@ async function attempt({ saved, live, fields }, track, tried, run) {
       await (resizes(saved, fields)
         ? fixPastTheEnd({ clip: live, saved, track, tried }, run)
         : fix({ id: live.id }, saved, fields));
+      return;
+    }
+    // A muted clip can't be rebuilt: nothing could mute it again, so it'd play.
+    if (saved.muted) {
       return;
     }
     tried.rebuilds++;
@@ -219,9 +240,12 @@ async function putBack(ref, clip, track, run, cause) {
 async function recreate(saved, track, run) {
   const stage = `${run.stageBar}|1`;
   const midi = saved.type === "midi";
+  const named = clipName(saved) !== "";
   const created = await ppal("ppal-create-clip", {
     path: `${track.path}[${stage}]`,
-    name: TEMP_NAME,
+    // Named clips get a temp name so a killed run can find leftovers. Unnamed
+    // ones stay unnamed: writing "" would not clear a temp name.
+    ...(named && { name: TEMP_NAME }),
     timeSignature: saved.timeSignature,
     ...(midi
       ? { length: saved.length, ...(saved.notes && { notes: saved.notes }) }
@@ -229,11 +253,17 @@ async function recreate(saved, track, run) {
   });
   const ref = { id: String(created.id) };
   try {
-    const want = { ...saved, at: stage, name: TEMP_NAME };
+    const want = { ...saved, at: stage, ...(named && { name: TEMP_NAME }) };
     await shape(ref, want, track, run);
-    await move(ref, saved.at, { name: escaped(saved.name ?? "") });
+    await move(
+      ref,
+      saved.at,
+      named ? { name: escaped(saved.name) } : undefined,
+    );
+    run.placed.add(ref.id);
   } catch (err) {
-    // The next round, or the next restore, deletes it by name if this can't.
+    // The next round, or the next restore, deletes a named leftover if this
+    // can't. An unnamed leftover is deleted here by id.
     await ppal(DELETE, { type: "clip", id: ref.id }).catch(() => {});
     throw err;
   }
@@ -313,11 +343,16 @@ async function fix(ref, want, fields) {
   }
   const settings = Object.keys(SETTINGS).filter((field) => has(field));
   if (settings.length > 0) {
-    const args = settings.map((f) => [f, want[f] ?? SETTINGS[f]]);
-    await update(ref, {
-      ...Object.fromEntries(args),
-      ...(has("name") && { name: escaped(want.name ?? "") }),
-    });
+    const args = settings
+      .filter((f) => f !== "name" || clipName(want) !== "")
+      .map((f) => [f, want[f] ?? SETTINGS[f]]);
+    if (args.length > 0) {
+      await update(ref, {
+        ...Object.fromEntries(args),
+        ...(has("name") &&
+          clipName(want) !== "" && { name: escaped(want.name) }),
+      });
+    }
   }
   if (has("start", "length", "looping", "firstStart", "warping")) {
     await update(ref, {

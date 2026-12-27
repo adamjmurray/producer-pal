@@ -57,6 +57,13 @@ function clip(name: string): FakeClip {
 }
 
 /**
+ * @returns The Keys clip that starts the saved section
+ */
+function chords(): FakeClip {
+  return track("Keys").clips.find((c) => c.id === "11") as FakeClip;
+}
+
+/**
  * @param expected - The fields to check; a report has others
  * @returns A matcher
  */
@@ -165,6 +172,44 @@ describe("section-snapshot restore", () => {
     expect(clip("Chords")).toStrictEqual(
       having({ id: "11", notes: "E3 1|1", handEdited: true }),
     );
+  });
+
+  it.each([
+    [
+      "renamed",
+      () => {
+        chords().name = "Renamed";
+      },
+    ],
+    [
+      "deleted",
+      () => {
+        track("Keys").clips = track("Keys").clips.filter((c) => c.id !== "11");
+      },
+    ],
+    [
+      "moved",
+      () => {
+        Object.assign(chords(), { from: 60, to: 68 });
+      },
+    ],
+  ])("restores an unnamed clip that was since %s", async (_, change) => {
+    delete chords().name;
+    const unnamed = join(dir, "unnamed");
+
+    await save({ start: "5|1", end: "9|1", out: unnamed });
+    change();
+
+    const report = await restore({ folder: unnamed });
+    const back = track("Keys").clips.find((c) => c.from === 16 && c.to === 24);
+
+    expect(report).toStrictEqual(OK);
+    expect(back).toStrictEqual(having({ notes: "E3 1|1" }));
+    expect(back?.name ?? "").toBe("");
+    expect(layout(track("Keys"))).toContain(" 16-24");
+    expect(
+      track("Keys").clips.some((c) => c.name === "PPAL-SNAPSHOT-TEMP"),
+    ).toBe(false);
   });
 
   it("rebuilds a deleted clip without touching the ones after it", async () => {
