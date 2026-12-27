@@ -116,7 +116,7 @@ works.
 
 ## Ideas under consideration
 
-These aren't commitments, just what I'm thinking about after 2.1:
+These aren't commitments, just what I'm thinking about:
 
 - **Custom skills as first-class.** Today you extend the skills by overriding a
   fragment and `@include`-ing your own files. Registering a standalone skill
@@ -135,8 +135,8 @@ Have an opinion on any of these?
 
 ## Stable core
 
-The core repo won't change much after 2.0, and that's on purpose. Extensions
-don't break when the core doesn't move.
+The core stays stable, and that's on purpose. Extensions don't break when the
+core doesn't move.
 
 Starting with 2.0, breaking changes need at least a minor version bump (2.1,
 3.0); patch releases stay backward-compatible. Core work continues on bug fixes,
