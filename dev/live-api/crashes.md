@@ -48,7 +48,7 @@ All in [plugin-hosting.md](plugin-hosting.md):
 
 Its `Crash/` folder has the system crash report and `Preferences/Log.txt` is
 Live's log. **Don't post the zip publicly.** It can also hold a copy of the Live
-Set, your preferences and your Live unlock file.
+Set, your preferences and other information you might not want to share.
 
 **On macOS, the crash report alone** is there right after the crash, as
 `Live-<date>-<time>.ips` in `~/Library/Logs/DiagnosticReports/` or its `Retired`
