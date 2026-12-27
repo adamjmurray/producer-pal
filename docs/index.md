@@ -2,6 +2,7 @@
 layout: home
 title: "Producer Pal: Ableton MCP for AI music production"
 titleTemplate: false
+translate: true
 description:
   The open Ableton MCP server and REST API. Bring any AI to Ableton Live
   (Claude, Gemini, ChatGPT, Ollama), or script Live with no AI at all. Free and

@@ -51,7 +51,7 @@ npm run docs:test:headed
 **Internal Links:**
 
 - Must exist in the sitemap (after stripping hash fragments)
-- Must not have trailing slashes
+- Must not have trailing slashes, except on a homepage (`/` and `/de/`)
 - Hash-only links (#section) are allowed
 
 **External Links:**
@@ -71,6 +71,12 @@ npm run docs:test:headed
 
 The zips the skills page links to (`/downloads/*.zip`, generated during
 `docs:build`) are served and are real, non-empty archives.
+
+### 5. Localization
+
+`localization.spec.ts` checks the language tags of every page that has a
+translation (`lang`, canonical, hreflang, og:locale), the English fallback of
+the nav, and that the language picker only offers pages that exist.
 
 ## Adding New External Domains
 

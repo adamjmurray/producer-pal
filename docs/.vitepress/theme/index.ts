@@ -5,10 +5,12 @@ import { inBrowser, useRoute } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { defineComponent, h, nextTick, onMounted, watch } from "vue";
 import DownloadMarkdown from "./DownloadMarkdown.vue";
+import LanguageNote from "./LanguageNote.vue";
 import "./demo.css";
 import "./footer.css";
 import "./get-started.css";
 import "./install-paths.css";
+import "./language.css";
 import "./screenshots.css";
 import "./sidebar.css";
 import "./tool-schemas.css";
@@ -28,6 +30,7 @@ export default {
       return () =>
         h(DefaultTheme.Layout, null, {
           "doc-before": () => h(DownloadMarkdown),
+          "home-hero-after": () => h(LanguageNote),
         });
     },
   }),

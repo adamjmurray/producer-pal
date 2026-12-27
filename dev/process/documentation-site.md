@@ -96,7 +96,8 @@ configures:
 
 - Site metadata (title, description)
 - Navigation sidebar and top nav
-- Theme settings
+- Languages (see [docs-localization.md](docs-localization.md))
+- Theme settings (the nav and sidebar entries are in `navigation.ts`)
 - Build options
 - Markdown extensions
 
@@ -118,6 +119,8 @@ files are copied to the root of the build output.
 docs/
 ├── .vitepress/
 │   ├── config.ts           # Main configuration
+│   ├── navigation.ts       # Top nav and sidebar entries
+│   ├── localization/       # Languages, glossaries, link and SEO logic
 │   ├── theme/              # Theme customization (index.ts + CSS and Vue files)
 │   ├── cache/              # Build cache (gitignored)
 │   └── dist/               # Build output (gitignored)
@@ -136,6 +139,7 @@ docs/
 ├── support.md
 ├── support/
 ├── _partials/              # Snippets included in other pages
+├── de/                     # German pages, mirroring the English paths
 ├── index.md                # Homepage
 └── roadmap.md              # Development roadmap
 ```
@@ -192,9 +196,10 @@ npm run docs:dev
 
 1. Create a new markdown file in the appropriate directory
 2. Add frontmatter with title and description
-3. Update `docs/.vitepress/config.ts` to add the page to navigation:
-   - Add to `sidebar` configuration for sidebar navigation
-   - Add to `nav` configuration for top navigation (if appropriate)
+3. Update `docs/.vitepress/navigation.ts` to add the page to navigation:
+   - Add to `SIDEBAR` for sidebar navigation
+   - Add to `NAV` for top navigation (if appropriate)
+4. To translate it, see [docs-localization.md](docs-localization.md)
 
 ## Search
 

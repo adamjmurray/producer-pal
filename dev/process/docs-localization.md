@@ -1,0 +1,125 @@
+# Translating the Docs Site
+
+The docs site is in English, with some pages in other languages. So far: the
+homepage in German.
+
+A coding-agent CLI writes the translations on a developer's machine, using their
+existing subscription. The translated files are committed, so the deploy never
+calls a model and people can correct the files by hand.
+
+## How it fits together
+
+- English pages stay at the site root. German pages live in `docs/de/`, with the
+  same paths, and are served from `/de/`.
+- **A page is translated when its file exists.** There is no other list. The
+  language picker, links, nav, hreflang tags and sitemap all look for the file.
+- A link on a German page goes to the German version of the target if there is
+  one, and to the English page otherwise. This is decided when the site is
+  built. The translated files keep the English link targets, so they don't go
+  stale when another page is translated.
+- Nav and sidebar entries that lead to an English page are marked "(EN)".
+- The language picker lists the languages the page exists in, with the current
+  one checked, and is hidden when there is only one. The built-in picker links
+  to pages that don't exist and doesn't mark the current language, so we replace
+  three small VitePress components with our own in `docs/.vitepress/theme/nav/`.
+
+  **Check on VitePress upgrades:** `config.ts` swaps `VPNavBarTranslations`,
+  `VPNavBarExtra` (the "..." menu) and `VPNavScreenTranslations` (phones) by
+  file name, and ours use its internal `VPFlyout` and `VPSwitchAppearance`.
+
+- Search covers one language at a time. On the German site it finds only
+  translated pages.
+
+The site's code is in `docs/.vitepress/localization/`, and the script is in
+`scripts/build-and-release/helpers/docs-localization/`. Each language has a
+folder in `docs/.vitepress/localization/` with three files:
+
+| File          | What it holds                                                        |
+| ------------- | -------------------------------------------------------------------- |
+| `strings.ts`  | Nav labels, footer, search labels, site title, "chat in German" note |
+| `glossary.md` | How to translate music and Ableton Live terms, and style rules       |
+| `keywords.md` | Search keywords for titles, descriptions and headings                |
+
+`glossary.md` one level up lists what stays in English in every language.
+
+`strings.ts` is written by hand. A nav label that isn't in it shows in English,
+so add new labels when you add a page to the nav.
+
+## Translate a page
+
+1. Add `translate: true` to the English page's frontmatter.
+2. Run `npm run docs:translate`.
+3. Read the diff, then commit it.
+
+Run the script again before each release. It skips pages that are up to date. If
+`docs:dev` is running, restart it to see a new page in the nav.
+
+```bash
+npm run docs:translate                                    # everything that's due
+npm run docs:translate -- guide/chat-ui --lang de         # one page, one language
+npm run docs:translate -- index --force                   # even if up to date
+npm run docs:translate -- --model codex-code/sol          # another CLI or model
+```
+
+The default is `claude-code/opus`. `--model` takes the agent CLIs the evals
+support. Providers that bill per call are refused.
+
+A page is due when its English text, a glossary, the keywords or the script's
+instructions change. The script stores a hash of these in the translated page as
+`sourceHash`.
+
+Before writing a page, the script checks that only text changed:
+
+- the same paragraphs, list items, table cells, containers and headings, in the
+  same order, none of them empty
+- the same code, links, HTML tags, includes and snippets, in the same order
+- the same frontmatter, apart from text a reader sees (title, description,
+  button labels, some `head` meta tags)
+
+If not, it lists the problems, leaves the old file alone and exits with an
+error. Running it again often fixes it.
+
+It can't catch everything, so read the diff. It misses:
+
+- wrong or missing words, a paragraph cut short, or a missing `:::` title
+- links or code swapped within one paragraph, or HTML links swapped between two
+  block tags, since word order differs between languages
+- changed text in `<script setup>` or in HTML `<code>`
+
+It can also reject a good translation: when a bare URL runs into a word
+(`https://x.org-Seite`), when `<br>` becomes `<br />`, when a translated
+attribute has single quotes, when a page is only includes, or when `prev`,
+`next` or `outline.label` in the frontmatter is translated.
+
+It also gives each heading its English anchor (`## Über uns {#about-us}`), so
+links to a section work in every language. Leave those in place.
+
+A page that uses `<!--@include: ./_partials/...-->` needs a translated copy of
+the partial at the same path under `docs/de/`. The script doesn't make those
+yet, and refuses the page until they exist.
+
+A relative snippet (`<<< ../../examples/a.py`) needs nothing: the translated
+page shows the same file as the English one.
+
+If you delete or rename an English page, do the same with its translations. If
+an English page becomes a redirect stub, delete its translations.
+
+## Correcting a translation
+
+Edit the file under `docs/de/` and commit it. The script leaves it alone until
+the page is due again. Then it gives the model the corrected file and tells it
+to keep the wording wherever the English still says the same. That is an
+instruction, not a guarantee, so check the diff for lost corrections.
+
+If a correction applies to every page, such as the word for a Live feature, put
+it in the glossary too. That makes every page in that language due.
+
+## Add a language
+
+1. Copy `docs/.vitepress/localization/de/` to a folder named for the language
+   code, and translate `strings.ts`, `glossary.md` and `keywords.md`.
+2. Add it to `TRANSLATED_LOCALES` in `locales.ts`.
+3. Run `npm run docs:translate -- --lang <code>`.
+
+The homepage must be among the translated pages, since the site title links to
+it. Have a native speaker review all of it, including the three files.

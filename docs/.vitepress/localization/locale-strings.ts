@@ -1,0 +1,40 @@
+// Copyright (C) Producer Pal contributors
+// SPDX-License-Identifier: MIT
+
+import { type DefaultTheme } from "vitepress";
+
+/** What every language needs, English included. */
+export interface LocaleIdentity {
+  /** The language's own name, shown in the picker. */
+  label: string;
+  /** Used for `<html lang>` and hreflang. */
+  lang: string;
+  /** Used for og:locale. */
+  ogLocale: string;
+  /** Heading of the language list: the word "Language". */
+  languageLabel: string;
+  /** What a screen reader calls the "..." menu. */
+  extraMenuLabel: string;
+}
+
+/** The text of a translated site that isn't part of any page. */
+export interface LocaleStrings extends LocaleIdentity {
+  /** Social title for pages with no title of their own; also the social image's alt text. */
+  siteTitle: string;
+  /** Browser title of every page; `:title` is the page's own title. */
+  titleTemplate: string;
+  /** Meta description for pages with none of their own. */
+  description: string;
+  /** The keywords meta tag. */
+  keywords: string;
+  /** Homepage note that you can chat in this language. Shown in no English page. */
+  languageNote: string;
+  /** Tooltip on the "(EN)" marker. */
+  englishOnly: string;
+  downloadMarkdown: string;
+  /** Nav and sidebar labels by English label. One missing here stays English. */
+  navLabels: Record<string, string>;
+  /** VitePress's own labels, and the footer. */
+  theme: Partial<DefaultTheme.Config>;
+  search: DefaultTheme.LocalSearchOptions["translations"];
+}

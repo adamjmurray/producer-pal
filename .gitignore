@@ -50,6 +50,8 @@ src/notation/*/parser/generated-*-parser.js
 docs/_generated
 docs/public/markdown
 docs/public/downloads
+# Left behind when docs:translate is killed
+docs/**/*.draft.md
 
 # VitePress Documentation Site
 docs/.vitepress/dist
