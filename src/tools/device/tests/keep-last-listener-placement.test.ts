@@ -13,6 +13,11 @@ import {
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 import { copyDeviceInPlace } from "#src/tools/actions/duplicate/helpers/device/remote-script-copy/in-place-device-copy.ts";
+import {
+  LIVE_API_DEVICE_TYPE_AUDIO_EFFECT,
+  LIVE_API_DEVICE_TYPE_INSTRUMENT,
+  LIVE_API_DEVICE_TYPE_MIDI_EFFECT,
+} from "#src/tools/constants.ts";
 import { newTargetNotes } from "#src/tools/shared/helpers/target-notes.ts";
 import { createDevice } from "#src/tools/device/create/create-device.ts";
 import { REMOTE_SCRIPT_ROUTES } from "#src/tools/device/create/helpers/remote-script-contract.ts";
@@ -41,6 +46,10 @@ vi.mock(
 
 // t0 holds [fx, listener]: the listener sits at index 1, and "d+" is index 2.
 const CHAIN = ["plain-fx", "listener"];
+
+function insertCalls(track: RegisteredMockObject): unknown[][] {
+  return track.call.mock.calls.filter(([method]) => method === "insert_device");
+}
 
 describe("placing a device before a Keep Last listener", () => {
   beforeEach(() => {
@@ -84,6 +93,38 @@ describe("placing a device before a Keep Last listener", () => {
       await createDevice({ device: "Utility", path: "t0/d+" });
 
       expect(track.call).toHaveBeenCalledWith("insert_device", "Utility");
+    });
+  });
+
+  // Live refuses an index the device's type can't sit at, and sorts an append
+  // by type, so these check the exact call: with an index or without one.
+  describe("create-device, native, not an audio effect", () => {
+    it.each([
+      ["Arpeggiator", "t0/d+", ["plain-synth", "listener"]],
+      ["Scale", "t0", ["plain-synth", "listener"]],
+      ["MIDI Effect Rack", "t0/d+", ["listener"]],
+      ["Operator", "t0/d+", CHAIN],
+      ["Operator", "t0", ["listener"]],
+    ])("appends %s at %s with no index", async (device, path, ids) => {
+      const track = registerChainWith(ids);
+
+      await createDevice({ device, path });
+
+      expect(insertCalls(track)).toStrictEqual([["insert_device", device]]);
+    });
+
+    it.each([
+      ["t0/d0", 0],
+      ["t0/d1", 1],
+      ["t0/d2", 1],
+    ])("hands Live a named index: %s", async (path, index) => {
+      const track = registerChainWith(["plain-midi-fx", "listener"]);
+
+      await createDevice({ device: "Arpeggiator", path });
+
+      expect(insertCalls(track)).toStrictEqual([
+        ["insert_device", "Arpeggiator", index],
+      ]);
     });
   });
 
@@ -233,14 +274,15 @@ describe("placing a device before a Keep Last listener", () => {
   });
 
   describe("update-device, wrapInRack", () => {
-    it("puts the rack before the listener", () => {
+    // Wraps a device of the given Live type into a rack on t0.
+    function wrapOnto(toPath: string, ids: string[], type: number): unknown {
       mockWorkingDeviceMoves();
-      const track = registerChainWith(CHAIN);
+      const track = registerChainWith(ids);
 
       registerMockObject("mover", {
         path: livePath.track(1).device(0),
         type: "RackDevice",
-        properties: { type: 2 },
+        properties: { type },
       });
       registerMockObject("new-rack", {
         path: "new-rack",
@@ -249,13 +291,55 @@ describe("placing a device before a Keep Last listener", () => {
       });
       track.methods.insert_device = () => ["id", "new-rack"];
 
+      updateDevice({ ids: "mover", wrapInRack: true, toPath });
+
+      return insertCalls(track);
+    }
+
+    it.each(["t0/d+", "t0/d2", "t0/d1"])(
+      "puts an audio effect rack for %s before the listener",
+      (toPath) => {
+        expect(
+          wrapOnto(toPath, CHAIN, LIVE_API_DEVICE_TYPE_AUDIO_EFFECT),
+        ).toStrictEqual([["insert_device", "Audio Effect Rack", 1]]);
+      },
+    );
+
+    // d2 is the end of the chain, which a wrap has always read as an append.
+    it.each(["t0/d+", "t0/d2"])(
+      "appends a MIDI effect rack at %s with no index",
+      (toPath) => {
+        const ids = ["plain-synth", "listener"];
+
+        expect(
+          wrapOnto(toPath, ids, LIVE_API_DEVICE_TYPE_MIDI_EFFECT),
+        ).toStrictEqual([["insert_device", "MIDI Effect Rack"]]);
+      },
+    );
+  });
+
+  describe("update-device, wrapInRack around an instrument", () => {
+    it("appends the instrument rack with no index", () => {
+      const liveSet = mockWorkingDeviceMoves();
+      const track = registerChainWith(CHAIN);
+
+      registerMockObject("mover", {
+        path: livePath.track(1).device(0),
+        properties: { type: LIVE_API_DEVICE_TYPE_INSTRUMENT },
+      });
+      registerMockObject("new-rack", {
+        path: "new-rack",
+        type: "RackDevice",
+        properties: { chains: children("chain-0") },
+      });
+      registerTempTrack(liveSet);
+      track.methods.insert_device = () => ["id", "new-rack"];
+
       updateDevice({ ids: "mover", wrapInRack: true, toPath: "t0/d+" });
 
-      expect(track.call).toHaveBeenCalledWith(
-        "insert_device",
-        "Audio Effect Rack",
-        1,
-      );
+      expect(insertCalls(track)).toStrictEqual([
+        ["insert_device", "Instrument Rack"],
+      ]);
     });
   });
 

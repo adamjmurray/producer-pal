@@ -38,6 +38,26 @@ describe("positionBeforeKeepLast", () => {
     expect(positionBeforeKeepLast(track(), 0)).toBe(0);
   });
 
+  it("leaves an append of a MIDI effect or instrument to Live", () => {
+    const heard = installListeners({ listener: true });
+
+    for (const kind of ["midi-effect", "instrument"] as const) {
+      expect(positionBeforeKeepLast(track(), null, { kind })).toBeNull();
+    }
+
+    expect(heard).toStrictEqual([]);
+  });
+
+  it("holds back an audio effect, an unknown kind and a named index", () => {
+    installListeners({ listener: true });
+
+    expect(
+      positionBeforeKeepLast(track(), null, { kind: "audio-effect" }),
+    ).toBe(1);
+    expect(positionBeforeKeepLast(track(), null, { kind: null })).toBe(1);
+    expect(positionBeforeKeepLast(track(), 3, { kind: "midi-effect" })).toBe(1);
+  });
+
   it("places as asked with Keep Last off", () => {
     installListeners({ listener: false });
 

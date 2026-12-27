@@ -5,12 +5,12 @@
  * E2E test for ppal-read-track's `audio` include: a PPal Listener measures a
  * drum loop while the arrangement plays, the read reports it (a range, a
  * compare, a reference), and ppal-delete takes the listener off again. A
- * listener keeps itself last: devices added with `d+` land before it. Moved to
- * another track, it leaves its old track's bars behind.
+ * listener keeps itself last: devices of any kind added with `d+` land before
+ * it. Moved to another track, it leaves its old track's bars behind.
  * Needs the companion devices installed and the remote script, which loads
  * the listener by its browser name.
  *
- * Uses: e2e-test-set (t5 "Audio 2", plus a new audio track as the reference)
+ * Uses: e2e-test-set (t5 "Audio 2", plus new audio and MIDI tracks)
  *
  * Run with: npm run e2e:mcp -- ppal-read-track-audio
  */
@@ -70,7 +70,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
   // A new track comes with the machine's default track preset, and a device
   // ahead of the listener changes what it hears: take them off.
-  async function createBareAudioTrack(args: object = {}): Promise<string> {
+  async function createBareTrack(args: object = {}): Promise<string> {
     const path = (
       await call<CreateTrackResult>("ppal-create-track", {
         type: "audio",
@@ -90,6 +90,26 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     }
 
     return path;
+  }
+
+  // Each device by id, a listener as LISTENER: a read leaves a device's name
+  // out when it matches its type.
+  async function deviceOrder(path: string): Promise<string[]> {
+    const { devices = [] } = await call<TrackRead>("ppal-read-track", {
+      path,
+      include: ["devices"],
+    });
+
+    return devices.map((device) =>
+      device.name === LISTENER ? LISTENER : (device.id ?? "?"),
+    );
+  }
+
+  async function create(
+    deviceName: string,
+    path: string,
+  ): Promise<{ id: string; path?: string }> {
+    return await call("ppal-create-device", { deviceName, path });
   }
 
   // The drum loop in bars 1-2, nothing in bars 3-4. Unwarped, since the file is
@@ -117,7 +137,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
   it("measures a playing track, reads it, and deletes the listener", async () => {
     const mix = `t${AUDIO_TRACK}`;
-    const reference = await createBareAudioTrack();
+    const reference = await createBareTrack();
 
     await addLoop(mix);
     await addLoop(reference);
@@ -255,13 +275,13 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     await call("ppal-update-track", { path: loop, solo: false });
 
     // Inserted before Child, so it joins the Parent group.
-    const inner = await createBareAudioTrack({
+    const inner = await createBareTrack({
       path: `t${CHILD_TRACK}`,
       name: "Inner Loop",
     });
-    const reference = await createBareAudioTrack({ mute: true });
+    const reference = await createBareTrack({ mute: true });
 
-    await createBareAudioTrack({ name: "Unmeasured" });
+    await createBareTrack({ name: "Unmeasured" });
     await addLoop(loop);
     await addLoop(inner);
 
@@ -328,7 +348,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
   it("leaves a track silenced by another track's solo out of the main track's shares", async () => {
     const soloed = `t${AUDIO_TRACK}`;
-    const silenced = await createBareAudioTrack({ name: "Solo Silenced" });
+    const silenced = await createBareTrack({ name: "Solo Silenced" });
 
     // Soloed already in the test Set; said here so the test doesn't lean on it.
     await call("ppal-update-track", { path: soloed, solo: true });
@@ -371,8 +391,8 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
   });
 
   it("reads a track whose sides cancel as loud per band as the same track unflipped", async () => {
-    const plain = await createBareAudioTrack();
-    const flipped = await createBareAudioTrack();
+    const plain = await createBareTrack();
+    const flipped = await createBareTrack();
 
     // A mono file, so flipping one side leaves nothing in the middle.
     await addLoop(plain);
@@ -484,8 +504,8 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
   it("reads none of its old track's bars after a move", async () => {
     // A track in the test Set is soloed, so each read of a new track opens with
     // a line saying it isn't in the mix.
-    const from = await createBareAudioTrack();
-    const to = await createBareAudioTrack();
+    const from = await createBareTrack();
+    const to = await createBareTrack();
 
     await addLoop(from);
     await addLoop(to);
@@ -528,8 +548,8 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
   });
 
   it("tells a fader change the listener can't hear, only on a track that has one", async () => {
-    const heard = await createBareAudioTrack();
-    const other = await createBareAudioTrack();
+    const heard = await createBareTrack();
+    const other = await createBareTrack();
     const listener = await createTestDeviceAt(ctx.client!, LISTENER, heard);
     const update = async (path: string, args: object) =>
       await call<{ path?: string; detail?: string }>("ppal-update-track", {
@@ -545,24 +565,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
   it("keeps the listener last, in Producer Pal's writes and on its own", async () => {
     const track = `t${AUDIO_TRACK}`;
-    // Each device by id, a listener as LISTENER: a read leaves a device's name
-    // out when it matches its type.
-    const order = async (): Promise<string[]> =>
-      (
-        (
-          await call<TrackRead>("ppal-read-track", {
-            path: track,
-            include: ["devices"],
-          })
-        ).devices ?? []
-      ).map((device) =>
-        device.name === LISTENER ? LISTENER : (device.id ?? "?"),
-      );
-    const create = async (deviceName: string, path: string) =>
-      await call<{ id: string; path?: string }>("ppal-create-device", {
-        deviceName,
-        path,
-      });
+    const order = async (): Promise<string[]> => await deviceOrder(track);
 
     const listener = await createTestDeviceAt(ctx.client!, LISTENER, track);
     const utility = await create("Utility", `${track}/d+`);
@@ -613,5 +616,47 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
       .poll(async () => (await order()).slice(-2), { timeout: 10_000 })
       .toStrictEqual([LISTENER, LISTENER]);
     expect(await order()).toHaveLength(count + 1);
+  });
+
+  it("appends a MIDI effect, a wrapped one and an instrument beside a listener", async () => {
+    const track = await createBareTrack({ type: "midi" });
+    const synth = await create("Operator", track);
+
+    await createTestDeviceAt(ctx.client!, LISTENER, track);
+
+    // Live puts these in front of the synth, not at the listener's index.
+    const arp = await create("Arpeggiator", `${track}/d+`);
+
+    expect(await deviceOrder(track)).toStrictEqual([
+      arp.id,
+      synth.id,
+      LISTENER,
+    ]);
+
+    const rack = await call<{ id: string }>("ppal-update-device", {
+      id: arp.id,
+      wrapInRack: true,
+      toPath: `${track}/d+`,
+    });
+
+    expect(await deviceOrder(track)).toStrictEqual([
+      rack.id,
+      synth.id,
+      LISTENER,
+    ]);
+
+    // An instrument goes in front of an audio effect the same way.
+    const other = await createBareTrack({ type: "midi" });
+    const utility = await create("Utility", other);
+
+    await createTestDeviceAt(ctx.client!, LISTENER, other);
+
+    const instrument = await create("Operator", `${other}/d+`);
+
+    expect(await deviceOrder(other)).toStrictEqual([
+      instrument.id,
+      utility.id,
+      LISTENER,
+    ]);
   });
 });

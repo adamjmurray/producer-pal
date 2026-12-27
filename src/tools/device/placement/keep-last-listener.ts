@@ -6,6 +6,7 @@
 // path that places a device runs its index through here.
 
 import { probePluginHost } from "#src/live-api-adapter/protocols/plugin-host-v8-protocol.ts";
+import { type DeviceKind } from "#src/tools/shared/device/helpers/path/device-fit.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 
 const MAX_AUDIO_EFFECT = "MxDeviceAudioEffect";
@@ -19,6 +20,8 @@ export interface Placing {
   listener?: boolean;
   /** Devices in the container that leave it in the same call */
   leaving?: LiveAPI[];
+  /** The kind going in, for `insert_device`; left out or null is held back */
+  kind?: DeviceKind | null;
 }
 
 /**
@@ -39,6 +42,16 @@ export function positionBeforeKeepLast(
   position: number | null,
   placing: Placing = {},
 ): number | null {
+  // Live appends a MIDI effect or instrument ahead of every audio effect, so
+  // ahead of the listener. The listener's own index would be refused: it can
+  // follow the instrument, where neither kind can go.
+  if (
+    position == null &&
+    (placing.kind === "midi-effect" || placing.kind === "instrument")
+  ) {
+    return null;
+  }
+
   const ids = container.getChildIds("devices");
   const skipped = new Set(
     [placing.device, ...(placing.leaving ?? [])]
