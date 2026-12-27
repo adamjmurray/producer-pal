@@ -219,16 +219,14 @@ export const OPENROUTER_MODELS = [
     label: "[Free] Google Gemma 4 31B",
   },
   {
+    value: "~recursive/flint-latest:free",
+    label: "[Free] Recursive Flint (latest)",
+  },
+  { value: "liquid/lfm-3-1.7b:free", label: "[Free] LiquidAI LFM3 1.7B" },
+  { value: "~z-ai/glm-latest:free", label: "[Free] Z.ai GLM (latest)" },
+  {
     value: "nvidia/nemotron-3-ultra-550b-a55b:free",
     label: "[Free] Nvidia Nemotron 3 Ultra 550B",
-  },
-  {
-    value: "poolside/laguna-xs-2.1:free",
-    label: "[Free] Poolside Laguna XS 2.1",
-  },
-  {
-    value: "cohere/north-mini-code:free",
-    label: "[Free] Cohere North Mini Code",
   },
   OTHER_MODEL_OPTION,
 ];

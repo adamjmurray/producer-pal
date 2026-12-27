@@ -51,6 +51,18 @@ describe("buildProviderOptions for the Vercel gateway", () => {
     ).toStrictEqual({ anthropic: { effort: "low" } });
   });
 
+  it.each(["opus", "sonnet"])(
+    "asks Claude %s 5.6 for the lowest effort when Off",
+    (tier) => {
+      expect(
+        buildProviderOptions("anthropic", "Off", `claude-${tier}-5-6`),
+      ).toStrictEqual({ anthropic: { effort: "low" } });
+      expect(
+        buildProviderOptions("vercel", "Off", `anthropic/claude-${tier}-5.6`),
+      ).toStrictEqual({ ...caching, anthropic: { effort: "low" } });
+    },
+  );
+
   it("uses adaptive thinking for Haiku 5.5", () => {
     expect(
       buildProviderOptions("vercel", "Max", "anthropic/claude-haiku-5.5"),

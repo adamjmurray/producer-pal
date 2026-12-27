@@ -62,7 +62,11 @@ const STUB_OPENROUTER_MODELS = {
       reasoning: { mandatory: false },
     },
     { id: "moonshotai/kimi-k3.1-pro", reasoning: { mandatory: false } },
-    { id: "poolside/laguna-xs-2.1:free", reasoning: { mandatory: false } },
+    {
+      id: "nvidia/nemotron-3-ultra-550b-a55b:free",
+      reasoning: { mandatory: false },
+    },
+    { id: "~z-ai/glm-latest:free", reasoning: { mandatory: true } },
   ],
 };
 

@@ -17,6 +17,10 @@ describe("getThinkingOffType", () => {
     ["claude-sonnet-4-6", "disabled"],
     ["claude-opus-5-5", undefined],
     ["claude-opus-5.5", undefined],
+    ["claude-opus-5-6", undefined],
+    ["claude-opus-5.6", undefined],
+    ["claude-sonnet-5-6", undefined],
+    ["claude-sonnet-5.6", undefined],
     ["claude-fable-5-1", undefined],
     ["claude-mythos-5", undefined],
     ["claude-3-5-sonnet-20241022", undefined],
@@ -29,6 +33,15 @@ describe("isAlwaysOnThinkingModel", () => {
   it("is true for Opus 5.5 under either id spelling", () => {
     expect(isAlwaysOnThinkingModel("claude-opus-5-5")).toBe(true);
     expect(isAlwaysOnThinkingModel("claude-opus-5.5")).toBe(true);
+  });
+
+  it.each([
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
+    "anthropic/claude-opus-5.6",
+    "anthropic/claude-sonnet-5.6",
+  ])("is true for %s, which the SDK table gets wrong", (model) => {
+    expect(isAlwaysOnThinkingModel(model)).toBe(true);
   });
 
   it("is true for Fable and Mythos models", () => {

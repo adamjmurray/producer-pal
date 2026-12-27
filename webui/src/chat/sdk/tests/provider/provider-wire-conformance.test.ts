@@ -38,6 +38,7 @@ const OPENROUTER_LIST = {
     },
     { id: "moonshotai/kimi-k3.1-pro", reasoning: { mandatory: false } },
     { id: "qwen/qwen3.8-max-prime", reasoning: { mandatory: true } },
+    { id: "~z-ai/glm-latest:free", reasoning: { mandatory: true } },
   ],
 };
 
@@ -156,7 +157,12 @@ describe("provider wire conformance", () => {
   });
 
   describe("anthropic thinking Off", () => {
-    const models = presetModels("anthropic");
+    // The 5.6 ids aren't presets, and the SDK table is wrong about them.
+    const models = [
+      ...presetModels("anthropic"),
+      "claude-opus-5-6",
+      "claude-sonnet-5-6",
+    ];
     const offBody = (model: string): Promise<Body> =>
       wireBody(
         "anthropic",
@@ -288,6 +294,7 @@ describe("provider wire conformance", () => {
     ["anthropic/claude-sonnet-5.5", "low"],
     ["google/gemini-3.8-flash", "low"],
     ["qwen/qwen3.8-max-prime", "low"],
+    ["~z-ai/glm-latest:free", "low"],
     ["qwen/qwen3.8-max", undefined],
   ])("openrouter Off for %s", (model, effort) => {
     it("sends the effort the model accepts, or none for an unlisted model", async () => {

@@ -62,6 +62,7 @@ describe("config", () => {
       expect(getModelName("google/gemma-4-31b-it:free")).toBe(
         "Google Gemma 4 31B",
       );
+      expect(getModelName("~z-ai/glm-latest:free")).toBe("Z.ai GLM (latest)");
     });
 
     it("returns the modelId unchanged for unknown models", () => {
