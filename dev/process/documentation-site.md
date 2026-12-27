@@ -58,10 +58,11 @@ Serves the built site locally to test the production build before deploying.
 
 The site is built two ways, both with `npm run docs:build`:
 
-- **Netlify**: configured in `netlify.toml` (publishes `docs/.vitepress/dist`).
-  Its `ignore` command skips a build when nothing relevant changed. Keep that
-  path list in step with the `paths` filter in `deploy-docs.yml`, or one site
-  serves a stale copy.
+- **Netlify**: previews only, for pull requests against `main` or `dev`.
+  Configured in `netlify.toml`. Its `ignore` command cancels every production
+  build, and skips a preview when nothing relevant changed. Keep that path list
+  in step with the `paths` filter in `deploy-docs.yml`, or a preview is skipped
+  for a change the live site rebuilds for.
 - **GitHub Pages**: `.github/workflows/deploy-docs.yml` deploys when changes are
   pushed to `main`.
 
