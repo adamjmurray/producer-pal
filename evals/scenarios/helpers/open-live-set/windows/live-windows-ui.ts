@@ -268,12 +268,16 @@ async function runPowerShell(
  * @param script - The PowerShell source
  * @returns powershell.exe arguments
  */
+// Windows PowerShell prints in the console's legacy code page; Node reads UTF-8.
+const UTF8_OUTPUT =
+  "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false;";
+
 function powerShellArgs(script: string): string[] {
   return [
     "-NoProfile",
     "-NonInteractive",
     "-EncodedCommand",
-    Buffer.from(script, "utf16le").toString("base64"),
+    Buffer.from(`${UTF8_OUTPUT}${script}`, "utf16le").toString("base64"),
   ];
 }
 

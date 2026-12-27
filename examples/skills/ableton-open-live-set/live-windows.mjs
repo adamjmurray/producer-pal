@@ -16,6 +16,11 @@ import { join } from "node:path";
 const POWERSHELL_TIMEOUT_MS = 15_000;
 const NO_PROCESS = "no-process";
 
+// Windows PowerShell prints in the console's legacy code page unless told
+// otherwise, which garbles non-ASCII names.
+const UTF8_OUTPUT =
+  "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false;";
+
 // Live's process, plus Win32 and UI Automation helpers. The C# compiles only
 // when a script clicks something, keeping polls fast.
 const PRELUDE = `
@@ -253,7 +258,8 @@ export async function windowsWindowTitles() {
  *   stdout (null if empty or failed), and the error text if it failed.
  */
 function powerShell(script) {
-  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  const source = `${UTF8_OUTPUT}${script}`;
+  const encoded = Buffer.from(source, "utf16le").toString("base64");
   const args = ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded];
   return new Promise((done) => {
     execFile(

@@ -17,6 +17,11 @@ import { execFile } from "node:child_process";
 
 const POWERSHELL_TIMEOUT_MS = 90_000;
 
+// Windows PowerShell prints in the console's legacy code page unless told
+// otherwise, which garbles non-ASCII names.
+const UTF8_OUTPUT =
+  "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false;";
+
 /**
  * Open Live's Export dialog, set it up and save into `dir` under Live's
  * default file name. Rendering starts once this returns.
@@ -165,7 +170,8 @@ function exportScript(track, dir, offList, onList) {
  *   stdout (null if empty or failed), and the error text if it failed.
  */
 function powerShell(script) {
-  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  const source = `${UTF8_OUTPUT}${script}`;
+  const encoded = Buffer.from(source, "utf16le").toString("base64");
   const args = ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded];
   return new Promise((done) => {
     execFile(
