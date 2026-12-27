@@ -13,7 +13,9 @@ publish = "docs/.vitepress/dist"
 # Keep this list in step with deploy-docs.yml's paths filter, so a change that
 # rebuilds the live site also gets a preview. That is what examples/skills/ is
 # doing here: it is zipped into the downloads and inlined into the skills guide.
-ignore = "test \"$CONTEXT\" = production || git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF docs/ src/ examples/skills/ scripts/build-and-release/generate-docs-markdown.ts scripts/build-and-release/generate-skill-downloads.ts scripts/build-and-release/tool-reference/"
+# This file is the one path only Netlify watches, so a change to it gets a
+# preview that tests it.
+ignore = "test \"$CONTEXT\" = production || git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF docs/ src/ examples/skills/ scripts/build-and-release/generate-docs-markdown.ts scripts/build-and-release/generate-skill-downloads.ts scripts/build-and-release/tool-reference/ netlify.toml"
 
 [build.environment]
 NODE_VERSION = "24"
