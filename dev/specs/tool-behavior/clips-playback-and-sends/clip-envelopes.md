@@ -313,7 +313,9 @@ stamp writes them all.
     `not written: couldn't write the lane (<why>); the clip is unchanged`.
   - Putting the clip back fails: the parked copy is kept. The entry names it
     (`id`, `path`) and says
-    `couldn't put the clip back (<why>); already changed: the lane was written and the clip was replaced by an empty clip carrying the automation; its copy is parked at <path> (id <id>), so move it back`.
+    `couldn't put the clip back (<why>); already changed: the lane was written over the clip; its copy is parked at <path> (id <id>), so move it back`.
+    If the stamped clip is still there, it adds
+    `an empty clip was left in its place (id <id>)`.
   - The parked copy or the scratch clip can't be deleted afterwards:
     `left a copy of the clip parked at <path> (id <id>): <why>; delete it`, or
     the scratch wording of the arrangement tools.

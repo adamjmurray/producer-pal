@@ -8,20 +8,17 @@ belongs and add a line here.
 
 ### API calls
 
-| Trigger                                                                               | Live                | In Producer Pal                | Details                                                                                            |
-| ------------------------------------------------------------------------------------- | ------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `duplicate_clip_to_arrangement` from an arrangement clip onto an existing clip        | 12.x, no fix known  | Worked around, one gap (below) | [arrangement-operations](arrangement-operations/README.md#duplicate_clip_to_arrangement-crash-bug) |
-| Creating an arrangement clip strictly inside another                                  | 12.3; fixed in 12.4 | Guarded                        | [tool spec](../specs/tool-behavior/skip-entries-by-tool/clips.md)                                  |
-| `copy_pad` on a rack with `has_drum_pads` of 0 (a Drum Rack nested in a pad)          | Not recorded        | Guarded                        | [drum-racks.md](specialized-devices/drum-racks.md)                                                 |
-| Replacing a Simpler's sample and converting it to a Drum Rack in one main-thread call | 12.4                | Split into two requests        | [conversions.md](conversions.md)                                                                   |
-| Converting a clip-less track to a Drum Rack when it is its group's only track         | 12.4                | Refused                        | [conversions.md](conversions.md#track-devices-to-a-drum-rack-pad)                                  |
-| Listing `app.browser.sounds` from a remote script                                     | 12.4.6, once        | Avoided                        | [remote script README](../../remote-script/README.md)                                              |
+| Trigger                                                                               | Live                | In Producer Pal         | Details                                                                                            |
+| ------------------------------------------------------------------------------------- | ------------------- | ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `duplicate_clip_to_arrangement` from an arrangement clip onto an existing clip        | 12.x, no fix known  | Worked around           | [arrangement-operations](arrangement-operations/README.md#duplicate_clip_to_arrangement-crash-bug) |
+| Creating an arrangement clip strictly inside another                                  | 12.3; fixed in 12.4 | Guarded                 | [tool spec](../specs/tool-behavior/skip-entries-by-tool/clips.md)                                  |
+| `copy_pad` on a rack with `has_drum_pads` of 0 (a Drum Rack nested in a pad)          | Not recorded        | Guarded                 | [drum-racks.md](specialized-devices/drum-racks.md)                                                 |
+| Replacing a Simpler's sample and converting it to a Drum Rack in one main-thread call | 12.4                | Split into two requests | [conversions.md](conversions.md)                                                                   |
+| Converting a clip-less track to a Drum Rack when it is its group's only track         | 12.4                | Refused                 | [conversions.md](conversions.md#track-devices-to-a-drum-rack-pad)                                  |
+| Listing `app.browser.sounds` from a remote script                                     | 12.4.6, once        | Avoided                 | [remote script README](../../remote-script/README.md)                                              |
 
-**The gap:** writing `envelopes` on an arrangement clip copies the parked clip
-back over the stamped one without clearing it first
-([steps](arrangement-automation.md#writing-a-lane-under-an-existing-arrangement-clip)).
-That is the first trigger in the table, yet it nearly always works. One crash
-during such a write was reported on 12.4.6; the cause is not proven.
+A crash while writing `envelopes` on an arrangement clip was reported on 12.4.6,
+before that path cleared its target; the cause is not proven.
 
 ### Max devices and hosted plug-ins
 
