@@ -98,7 +98,7 @@ export function simplerSlicingParams(): PseudoParam[] {
       read: (device) => sampleOf(device)?.getProperty("slicing_region_count"),
       write: writeRegions,
     },
-    { name: "slices", read: readSlices },
+    { name: "slices", read: readSlices, notCopied: manualSlicesNotCopied },
   ];
 }
 
@@ -268,6 +268,25 @@ function readSlices(device: LiveAPI): number[] | undefined {
   const frames = sample.getPropertyList("slices") as number[];
 
   return frames.map((frame) => Math.round((frame / rate) * 10000) / 10000);
+}
+
+/**
+ * Why a copy left the source's slices behind. Any style can hold slices moved
+ * by hand; untouched ones come out the same from the copied settings.
+ * @param source - The Simpler copied from
+ * @param target - The Simpler copied onto
+ * @returns The reason, or undefined when the target has the same slices
+ */
+function manualSlicesNotCopied(
+  source: LiveAPI,
+  target: LiveAPI,
+): string | undefined {
+  const slices = readSlices(source);
+
+  return slices == null ||
+    JSON.stringify(slices) === JSON.stringify(readSlices(target))
+    ? undefined
+    : "not copied; place them with setSlices(...)";
 }
 
 /**

@@ -257,6 +257,116 @@ describe("updateDevice - copyParamsFrom settings", () => {
     });
   });
 
+  describe("a sliced Simpler's slices", () => {
+    const MANUAL = 3;
+    const REGION = 2;
+    const NOT_COPIED = "slices: not copied; place them with setSlices(...)";
+
+    /**
+     * Register a Simpler in slicing mode holding a 2-second sample.
+     * @param id - The device's id
+     * @param sampleProps - Sample properties over the defaults
+     * @param playbackMode - Live's `playback_mode`: 2 is slicing
+     * @returns The Simpler and its sample
+     */
+    function registerSliced(
+      id: string,
+      sampleProps: Record<string, unknown>,
+      playbackMode = 2,
+    ): { device: RegisteredMockObject; sample: RegisteredMockObject } {
+      const sample = registerMockObject(`${id}-sample`, {
+        type: "Sample",
+        properties: {
+          file_path: "/Library/loop.wav",
+          gain: 0.5,
+          sample_rate: 44100,
+          length: 88200,
+          slicing_style: MANUAL,
+          slicing_sensitivity: 0.5,
+          slicing_beat_division: 4,
+          slicing_region_count: 4,
+          slices: [0],
+          ...sampleProps,
+        },
+      });
+      const { device } = registerCopyDevice(id, {
+        className: "OriginalSimpler",
+        displayName: "Simpler",
+        slot: Number(id) - 101,
+        params: [],
+        extra: {
+          multi_sample_mode: 0,
+          playback_mode: playbackMode,
+          sample: children(`${id}-sample`),
+        },
+      });
+
+      return { device, sample };
+    }
+
+    it("says hand-placed slices were left behind, beside what copied", () => {
+      registerSliced("101", { slices: [0, 22050, 44100] });
+      const target = registerSliced("102", { slicing_style: REGION }, 0);
+
+      expect(copyOnto("102")).toStrictEqual(
+        entryFor("102", {
+          copied: {
+            params: 0,
+            settings: ["playbackMode", "sliceBy"],
+            skipped: [NOT_COPIED],
+          },
+        }),
+      );
+      expect(target.sample.call).not.toHaveBeenCalled();
+    });
+
+    it("says so when the target's sample didn't load either", () => {
+      registerSliced("101", { slices: [0, 22050] });
+      registerSliced("102", { file_path: "/Library/other.wav" });
+
+      expect(copyOnto("102")).toStrictEqual(
+        entryFor("102", {
+          copied: {
+            params: 0,
+            skipped: [
+              'sample: not loaded — check the path; "/Library/other.wav" is still there',
+              NOT_COPIED,
+            ],
+          },
+        }),
+      );
+    });
+
+    it("says so for slices moved by hand in another style", () => {
+      registerSliced("101", { slicing_style: REGION, slices: [0, 22050] });
+      registerSliced("102", { slicing_style: REGION });
+
+      expect(copyOnto("102")).toStrictEqual(
+        entryFor("102", { copied: { params: 0, skipped: [NOT_COPIED] } }),
+      );
+    });
+
+    it.each([
+      ["the target already has the same slices", MANUAL, [0, 22050], 2],
+      ["the source isn't in slicing mode", MANUAL, [0], 0],
+    ])("says nothing when %s", (_case, style, targetSlices, playbackMode) => {
+      registerSliced(
+        "101",
+        { slicing_style: style, slices: [0, 22050] },
+        playbackMode,
+      );
+      registerSliced(
+        "102",
+        { slicing_style: style, slices: targetSlices },
+        playbackMode,
+      );
+
+      expect(copyOnto("102")).toStrictEqual(
+        entryFor("102", { copied: { params: 0 } }),
+      );
+    });
+  });
+
   it("says when a copy overrode arrangement automation", () => {
     const target = registerThresholdPair({ value: 0.5 });
 
