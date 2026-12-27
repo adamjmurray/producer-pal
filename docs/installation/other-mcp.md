@@ -1,3 +1,9 @@
+---
+description:
+  Connect any MCP client to Ableton Live with Producer Pal. Use npx
+  producer-pal, local HTTP, or a web tunnel. Includes a Cline example.
+---
+
 # Other MCP Clients
 
 Producer Pal works with any LLM that supports the Model Context Protocol (MCP).

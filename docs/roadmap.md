@@ -1,3 +1,9 @@
+---
+description:
+  What's next for Producer Pal, the AI assistant for Ableton Live. Upcoming
+  features, ideas under consideration, and a changelog of past releases.
+---
+
 # Roadmap
 
 ## Upcoming

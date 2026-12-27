@@ -1,4 +1,7 @@
 ---
+description:
+  Set up Unsloth, Ollama, or Bionic / LM Studio to run local AI in Producer
+  Pal's built-in Chat UI. Free, private, and offline with Ableton Live.
 outline: [2, 3]
 ---
 

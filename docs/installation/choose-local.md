@@ -1,3 +1,9 @@
+---
+description:
+  Run AI for Ableton Live on your own computer, free and offline. See what
+  hardware you need and whether to use Unsloth, Ollama, or Bionic / LM Studio.
+---
+
 # Running Producer Pal Locally / Offline
 
 Run the AI on your own computer. It's free, private and works without internet.

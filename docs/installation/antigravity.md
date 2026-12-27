@@ -1,3 +1,9 @@
+---
+description:
+  Connect Google Antigravity, the desktop agent app for Gemini models, to
+  Ableton Live by adding Producer Pal to its MCP config file.
+---
+
 # Google Antigravity
 
 Google's agent app for Gemini models. Setup takes one extra step compared to the

@@ -1,3 +1,9 @@
+---
+description:
+  Use OpenAI's GPT models with Ableton Live and Producer Pal. Compare the
+  ChatGPT App, Codex CLI, API keys in the built-in Chat UI, and ChatGPT Web.
+---
+
 # Using OpenAI with Producer Pal
 
 OpenAI's models work with Producer Pal through several options. A ChatGPT Plus

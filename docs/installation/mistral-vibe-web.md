@@ -1,3 +1,9 @@
+---
+description:
+  Use the Mistral Vibe web app (formerly Le Chat) with Ableton Live. Add
+  Producer Pal through a web tunnel, which puts Live on the public internet.
+---
+
 # Mistral Vibe Web App
 
 Use Producer Pal in your web browser at

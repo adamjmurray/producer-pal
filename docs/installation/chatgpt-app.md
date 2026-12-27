@@ -1,3 +1,9 @@
+---
+description:
+  Connect the ChatGPT desktop app (formerly the Codex app) to Ableton Live.
+  Install the Producer Pal plugin in Codex mode and start a conversation.
+---
+
 # ChatGPT App
 
 OpenAI's ChatGPT desktop app is an easy way to use Producer Pal with an OpenAI

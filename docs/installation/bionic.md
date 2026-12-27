@@ -1,3 +1,9 @@
+---
+description:
+  Control Ableton Live offline from the Bionic / LM Studio chat window. Pick a
+  local model that supports tools, add Producer Pal, and tune it.
+---
+
 # Bionic / LM Studio
 
 Run Producer Pal fully offline with Bionic / LM Studio, a free app that

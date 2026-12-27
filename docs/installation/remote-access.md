@@ -1,3 +1,9 @@
+---
+description:
+  Control Ableton Live from a phone or another computer. Turn on Producer Pal's
+  Remote Control for your network, or use a web tunnel for chat websites.
+---
+
 # Remote Access
 
 Reach Producer Pal from somewhere other than Live's computer: another computer

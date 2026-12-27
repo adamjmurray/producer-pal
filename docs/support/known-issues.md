@@ -1,3 +1,9 @@
+---
+description:
+  Known bugs in Producer Pal for Ableton Live, with workarounds where there are
+  any. Undo behavior, library search, plug-in settings, and more.
+---
+
 # Known Issues
 
 Known bugs and rough edges.

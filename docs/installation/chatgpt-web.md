@@ -1,3 +1,9 @@
+---
+description:
+  Use ChatGPT in your browser with Ableton Live. Add Producer Pal at chatgpt.com
+  through a web tunnel, which puts Live on the public internet.
+---
+
 # ChatGPT Web App
 
 Use Producer Pal in your web browser at [chatgpt.com](https://chatgpt.com/),

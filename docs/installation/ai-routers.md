@@ -1,3 +1,9 @@
+---
+description:
+  Use Claude, Gemini, GPT, and more in Ableton Live with one account. Set up
+  OpenRouter or Vercel AI Gateway in Producer Pal's built-in Chat UI.
+---
+
 # AI Routers
 
 One account gets you AI models from every big company: Claude, Gemini, GPT and

@@ -1,3 +1,9 @@
+---
+description:
+  Connect Claude Code to Ableton Live. Add Producer Pal with one claude mcp add
+  command, check that its tools loaded, and start making music.
+---
+
 # Claude Code
 
 Use Producer Pal with Anthropic's command line coding assistant.

@@ -1,3 +1,9 @@
+---
+description:
+  Pick an AI for Producer Pal's built-in Chat UI for Ableton Live. Run local AI
+  for free, use an AI router (recommended), or bring your own API key.
+---
+
 # Built-in Chat UI
 
 Producer Pal includes a [built-in chat window](/guide/chat-ui) that runs in your

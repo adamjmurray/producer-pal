@@ -1,3 +1,9 @@
+---
+description:
+  What every control does on the Producer Pal Max for Live device in Ableton
+  Live, from the Main tab to project context, server, and notation settings.
+---
+
 # Max for Live Device
 
 The Producer Pal device is a Max for Live MIDI effect that connects Ableton Live

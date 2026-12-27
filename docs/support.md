@@ -1,3 +1,9 @@
+---
+description:
+  Get help with Producer Pal on Discord, on GitHub, or by email. How to report
+  bugs, what the AI costs, and what happens to your Ableton Live data.
+---
+
 # Support
 
 ## Getting Help

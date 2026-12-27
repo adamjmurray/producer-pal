@@ -1,3 +1,9 @@
+---
+description:
+  Connect Google's Antigravity CLI to Ableton Live. Add Producer Pal as an MCP
+  server with one command, then work on your Live Set from the terminal.
+---
+
 # Antigravity CLI
 
 Use Producer Pal with Google's command line coding assistant.

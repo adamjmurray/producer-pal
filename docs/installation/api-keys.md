@@ -1,3 +1,9 @@
+---
+description:
+  Use a Gemini, OpenAI, Anthropic, or Mistral API key with Ableton Live. Get a
+  key, add it to Producer Pal's built-in Chat UI, and pay for what you use.
+---
+
 # API Keys
 
 Use a key straight from one AI company. An API key is a password-like code that

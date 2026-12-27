@@ -1,3 +1,9 @@
+---
+description:
+  Control Ableton Live from the terminal with an AI coding agent. Compare Claude
+  Code, Codex CLI, Antigravity CLI, and Mistral Vibe CLI.
+---
+
 # CLI Coding Agents
 
 For users comfortable with the terminal. Each guide below sets the CLI up as an

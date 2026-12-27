@@ -1,3 +1,9 @@
+---
+description:
+  Why use an AI router with Producer Pal? Switch between Claude, Gemini, GPT,
+  and Mistral in Ableton Live with one bill. Includes recommended models.
+---
+
 # Using an AI Router
 
 Want to switch between AI companies or try many models? An AI router gives you
