@@ -71,11 +71,12 @@ export function resolveConfigPath(filename: string): string {
  * real content we merely can't read right now, and returning "" would let the
  * editor's GET/PUT round-trip overwrite a recoverable file with nothing.
  *
- * Content is returned byte-faithful (not trimmed) so a GET/PUT round-trip from
- * the editor echoes exactly what was written — otherwise a trailing newline
- * would make the saved draft and the server echo diverge and spuriously fire
- * the editor's "changed externally" banner. Callers that want a clean blob for
- * display (e.g. the ppal-connect injection) trim at the point of use.
+ * Content is returned byte-faithful (not trimmed; only a leading BOM is
+ * dropped) so a GET/PUT round-trip from the editor echoes exactly what was
+ * written — otherwise a trailing newline would make the saved draft and the
+ * server echo diverge and spuriously fire the editor's "changed externally"
+ * banner. Callers that want a clean blob for display (e.g. the ppal-connect
+ * injection) trim at the point of use.
  *
  * @param filename - Slot filename (e.g. "context.md")
  * @returns File contents verbatim, or "" when the file is absent
@@ -86,7 +87,7 @@ export function readConfigMarkdown(filename: string): string {
   }
 
   try {
-    return readFileSync(resolveConfigPath(filename), "utf8");
+    return stripBom(readFileSync(resolveConfigPath(filename), "utf8"));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return "";
@@ -94,6 +95,17 @@ export function readConfigMarkdown(filename: string): string {
 
     throw error;
   }
+}
+
+/**
+ * Drop the byte order mark some Windows editors put at the start of a UTF-8
+ * file. JSON.parse rejects it, and a model would see it as a stray character.
+ *
+ * @param text - A file's decoded contents
+ * @returns The text without a leading BOM
+ */
+export function stripBom(text: string): string {
+  return text.replace(/^\uFEFF/, "");
 }
 
 /**

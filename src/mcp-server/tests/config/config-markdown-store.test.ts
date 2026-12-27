@@ -8,6 +8,7 @@ import {
   deleteConfigMarkdown,
   listConfigMarkdownFiles,
   listConfigMarkdownFilesRecursive,
+  readConfigMarkdown,
   skipIfUnreadable,
 } from "#src/mcp-server/helpers/config-store/config-markdown-store.ts";
 import { nodeWarn } from "#src/mcp-server/node-for-max-logger.ts";
@@ -40,6 +41,14 @@ function writeInSubdir(subdir: string, file: string): void {
   mkdirSync(join(getDir(), subdir), { recursive: true });
   writeFileSync(join(getDir(), subdir, file), "x");
 }
+
+describe("readConfigMarkdown", () => {
+  it("drops a leading BOM and keeps everything else as written", () => {
+    writeFileSync(join(getDir(), "context.md"), "\uFEFF  I like\uFEFF dub\r\n");
+
+    expect(readConfigMarkdown("context.md")).toBe("  I like\uFEFF dub\r\n");
+  });
+});
 
 describe("listConfigMarkdownFiles", () => {
   it("returns sorted .md basenames, ignoring other files", () => {
