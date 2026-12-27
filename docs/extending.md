@@ -1,9 +1,8 @@
 ---
 title: Extending Producer Pal
 description:
-  Build on Producer Pal. Script Ableton Live over the REST API with or without
-  AI, drive it from coding agents with an Agent Skill, customize the skills and
-  context the AI receives.
+  Build on Producer Pal. Script Ableton Live over the REST API, drive it from
+  coding agents with an Agent Skill, or customize what the AI is told.
 ---
 
 # Extending Producer Pal

@@ -2,8 +2,7 @@
 title: Customizing Skills
 description:
   Override or trim Producer Pal's built-in skills, the instructions that teach
-  the AI how to make music with your Ableton Live Set. Remove guidance you don't
-  use to save tokens, or tune it to your workflow.
+  the AI to make music in Ableton Live. Save tokens or fit your workflow.
 ---
 
 # Customizing Skills

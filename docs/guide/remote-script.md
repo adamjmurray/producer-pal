@@ -1,9 +1,8 @@
 ---
 title: Remote Script
 description:
-  The Producer Pal remote script adds clip automation, undo, and loading
-  plug-ins and Max for Live devices to Ableton Live. How to install, enable,
-  update and remove it.
+  Install, enable, update, and remove the Producer Pal remote script, which adds
+  clip automation, undo, and plug-in loading to Ableton Live.
 ---
 
 # Remote Script

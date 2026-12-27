@@ -1,9 +1,8 @@
 ---
 title: Clip Automation
 description:
-  Ask Producer Pal to read and write automation on your clips - volume, pan,
-  sends and device parameters - in Session and Arrangement. What it can do, what
-  it can't, and how to ask for it.
+  Ask Producer Pal to automate volume, pan, sends, and device parameters on
+  Session and Arrangement clips. What it can do, what it can't, and how to ask.
 ---
 
 # Clip Automation

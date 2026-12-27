@@ -1,9 +1,8 @@
 ---
 title: How It Works
 description:
-  How Producer Pal runs a full Node.js server and complete Live API control
-  together inside a single Max for Live device, the bridge that connects them,
-  and what it adds on top of the Live API.
+  How Producer Pal runs a Node.js server and Live API control inside a single
+  Max for Live device, and what it adds on top of the Live API.
 ---
 
 # How It Works

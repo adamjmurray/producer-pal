@@ -1,10 +1,9 @@
 ---
 title: Ableton Live Agent Skills
 description:
-  Producer Pal ships a portable Agent Skill for Ableton Live. Works as a Claude
-  Skill, Codex Skill, Gemini Skill, or any coding agent that supports the
-  SKILL.md convention. AI music production from any agent runtime, no MCP client
-  required.
+  A portable Agent Skill for Ableton Live. Use it as a Claude Skill, Codex
+  Skill, or Gemini Skill in any coding agent that supports SKILL.md. No MCP
+  needed.
 head:
   - - meta
     - name: keywords

@@ -1,9 +1,8 @@
 ---
 title: MIDI Notation
 description:
-  How Producer Pal encodes MIDI for AI. The bar|beat, MIDI JSON, and Stark
-  notations, their strengths and tradeoffs, and the transforms expression
-  language for reshaping notes with math.
+  How Producer Pal encodes MIDI for AI. Compare the bar|beat, MIDI JSON, and
+  Stark notations, and reshape notes with math using transforms.
 ---
 
 # MIDI Notation

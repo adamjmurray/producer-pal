@@ -1,9 +1,8 @@
 ---
 title: Why Not an Ableton Extension?
 description:
-  Ableton's new Extensions SDK looks like a natural home for Producer Pal.
-  Here's an honest, under-the-hood look at how I weighed it, what the SDK can
-  and can't do today, and where things would have to change.
+  Why Producer Pal isn't an Ableton extension. What the new Extensions SDK can
+  and can't do today, and what would have to change.
 ---
 
 # Why Not an Ableton Extension?

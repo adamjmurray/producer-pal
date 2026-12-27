@@ -1,9 +1,8 @@
 ---
 title: Context & Memory
 description:
-  Teach Producer Pal about your project and your taste. Project context, global
-  context, and memory. What AI sees on every conversation, where each layer is
-  stored, and how to edit them in the context editor.
+  Teach Producer Pal about your project and your taste. How project context,
+  global context, and memory work, and how to edit them.
 ---
 
 # Context & Memory

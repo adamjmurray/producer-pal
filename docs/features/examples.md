@@ -1,9 +1,8 @@
 ---
 title: Usage Examples
 description:
-  What to say to Producer Pal. Setting up project context, reading and
-  reorganizing your Live Set, building tracks and devices, editing MIDI you
-  already have, arranging, and working with samples.
+  What to say to Producer Pal. Example prompts for exploring your Live Set,
+  building tracks, editing MIDI, arranging, and working with samples.
 ---
 
 # Usage Examples

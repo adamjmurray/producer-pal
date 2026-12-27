@@ -2,9 +2,7 @@
 title: "The Bridge: JSON Over Patch Cables"
 description:
   How Producer Pal connects its Node.js MCP server to the Live API engine inside
-  one Max for Live device, sending JSON between two JavaScript runtimes over Max
-  patch cables, with a chunking scheme for large messages and a trick for
-  capturing warnings on the way back.
+  one Max for Live device, by sending JSON over Max patch cables.
 ---
 
 # The Bridge: JSON Over Patch Cables
