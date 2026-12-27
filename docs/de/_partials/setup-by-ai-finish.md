@@ -1,9 +1,13 @@
+---
+sourceHash: "19d3b77b81332184"
+---
+
 Beim ersten Mal richtet die KI Live für dich ein:
 
 1. Sie installiert das [Remote Script von Producer Pal](/guide/remote-script)
-   und das Producer Pal-Gerät in deiner User Library.
+   und das Producer-Pal-Gerät in deiner User Library.
 2. <!--@include: ./control-surface.md-->
-3. Sag der KI Bescheid, wenn du fertig bist. Sie fügt das Producer Pal-Gerät zu
+3. Sag der KI Bescheid, wenn du fertig bist. Sie fügt das Producer-Pal-Gerät zu
    deinem Live-Set hinzu (sie fragt vorher).
 
 Du willst Live noch nicht neu starten? Zieh Producer Pal stattdessen aus deiner

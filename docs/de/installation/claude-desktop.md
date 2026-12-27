@@ -1,9 +1,9 @@
 ---
 description:
-  Verbinde Claude Desktop mit Ableton Live. Lade die Producer Pal Erweiterung
-  herunter, installiere sie, und Claude kann das Max for Live-Gerät für dich
+  Verbinde Claude Desktop mit Ableton Live. Lade die Producer-Pal-Erweiterung
+  herunter, installiere sie, und Claude kann das Max-for-Live-Gerät für dich
   einrichten.
-sourceHash: "d73eb8f2bbdcb0e1"
+sourceHash: "927245fa9cd171d5"
 ---
 
 # Installation in Claude Desktop {#claude-desktop-installation}
@@ -19,11 +19,11 @@ einem Claude-Konto zu nutzen.
   <p class="download-subtitle">Hol dir die Erweiterung und folge dann den Schritten unten. Claude kann das Gerät für dich installieren.</p>
   <div class="download-actions">
     <a class="download-btn download-btn-primary" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb">
-      <span class="download-btn-label">Claude Desktop-Erweiterung</span>
+      <span class="download-btn-label">Claude-Desktop-Erweiterung</span>
       <span class="download-btn-sub">Producer_Pal.mcpb: für Claude Desktop</span>
     </a>
     <a class="download-btn" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">
-      <span class="download-btn-label">Max for Live-Gerät (optional)</span>
+      <span class="download-btn-label">Max-for-Live-Gerät (optional)</span>
       <span class="download-btn-sub">Producer_Pal.amxd: um es selbst zu installieren</span>
     </a>
   </div>
@@ -37,10 +37,10 @@ einem Claude-Konto zu nutzen.
 
 <!--@include: ../_partials/setup-by-ai.md-->
 
-### 1. Claude Desktop-Erweiterung herunterladen {#_1-download-the-claude-desktop-extension}
+### 1. Claude-Desktop-Erweiterung herunterladen {#_1-download-the-claude-desktop-extension}
 
 Lade die
-[Producer Pal Claude Desktop-Erweiterung (`Producer_Pal.mcpb`)](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
+[Producer-Pal-Erweiterung für Claude Desktop (`Producer_Pal.mcpb`)](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
 herunter.
 
 ### 2. Erweiterung in Claude Desktop installieren {#_2-install-the-extension-in-claude-desktop}
@@ -69,7 +69,7 @@ Source, und du kannst den gesamten Code vor der Installation auf
 Andere Verbindungswege umgehen diese Warnung, sind aber nicht sicherer, denn
 Producer Pal führt so oder so dieselbe Software in Live aus. Diese Erweiterung
 bietet außerdem einige Annehmlichkeiten: Sie kann reagieren, wenn Live nicht
-läuft, das [Remote Script](/guide/remote-script) und das Max for Live-Gerät für
+läuft, das [Remote Script](/guide/remote-script) und das Max-for-Live-Gerät für
 dich installieren und das Gerät zu einem Live-Set hinzufügen, das noch keins
 hat.
 
@@ -87,9 +87,9 @@ darauf, dass es aktiviert ist, wenn du eine Unterhaltung beginnst):
 ### 5. Producer Pal verwenden {#_5-start-using-producer-pal}
 
 Starte bei geöffnetem Live eine Unterhaltung mit „connect to ableton“. Erlaube
-die Producer Pal-Tools, wenn Claude sie verwenden will:
+die Producer-Pal-Tools, wenn Claude sie verwenden will:
 
-![Producer Pal-Tools erlauben](/img/producer-pal-permission.png)
+![Producer-Pal-Tools erlauben](/img/producer-pal-permission.png)
 
 ::: tip Berechtigungsabfragen überspringen
 
@@ -119,9 +119,9 @@ Einstellungen (**Claude Desktop → Settings → Desktop app → Extensions → 
 Pal → Configure**). Die meisten brauchen sie nie anzufassen: Die Standardwerte
 werden empfohlen.
 
-![Einstellungen der Producer Pal-Erweiterung](/img/claude-desktop-extension-settings.png)
+![Einstellungen der Producer-Pal-Erweiterung](/img/claude-desktop-extension-settings.png)
 
-- **Ableton device URL**: wo das Max for Live-Gerät erreichbar ist (Standard
+- **Ableton device URL**: wo das Max-for-Live-Gerät erreichbar ist (Standard
   `http://127.0.0.1:3350`). Nur ändern, wenn du den Port des Geräts geändert
   hast oder dich über das Netzwerk verbindest.
 - **MIDI notation**: wie Producer Pal die Noten in Clips liest und schreibt.
@@ -153,8 +153,8 @@ werden empfohlen.
 
 ::: info Diese Einstellungen gehören nur zur Erweiterung
 
-Sie gelten nur für Claude Desktop: Die [Chat-UI](/guide/chat-ui) und alle
-anderen verbundenen MCP-Clients behalten ihre eigenen Einstellungen.
+Sie gelten nur für Claude Desktop: Die [Chat-Oberfläche](/guide/chat-ui) und
+alle anderen verbundenen MCP-Clients behalten ihre eigenen Einstellungen.
 
 Bei den drei Checkboxen gilt das in beide Richtungen: **Small model mode**,
 **Direct Live API** und **JSON output** sind hier aus, solange du sie nicht hier

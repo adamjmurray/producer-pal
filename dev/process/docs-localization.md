@@ -96,9 +96,14 @@ It also gives each heading its English anchor (`## Über uns {#about-us}`), so
 links to a section work in every language. Leave those in place.
 
 A page that uses `<!--@include: ./_partials/...-->` needs a translated copy of
-the partial at the same path under `docs/de/`. The script doesn't make those
-yet, and refuses the page until they exist. It doesn't notice when the English
-partial changes either, so update the translated copy by hand.
+the partial at the same path under `docs/de/`. The script translates those
+first, along with any partial they include, and keeps them current the same way
+as pages. A translated partial has frontmatter holding only its `sourceHash`;
+VitePress drops it on include. A partial needs no `translate` tag: it is
+translated when a tagged page includes it.
+
+Files in `_generated/` are built on every docs build and are not translated, so
+a page that includes one is refused.
 
 A relative snippet (`<<< ../../examples/a.py`) needs nothing: the translated
 page shows the same file as the English one.

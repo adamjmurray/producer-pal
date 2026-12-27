@@ -32,13 +32,31 @@ export function splitPage(source: string): PageParts {
 }
 
 /**
+ * Split a partial, which has no frontmatter in English. Its translation has
+ * one, holding only the `sourceHash`. VitePress drops it on include.
+ * @param source - The partial
+ * @returns Its parts
+ */
+export function splitFragment(source: string): PageParts {
+  return source.startsWith("---\n")
+    ? splitPage(source)
+    : { frontmatter: "", body: source.trim() };
+}
+
+/**
  * Put a page back together.
  * @param parts - Frontmatter and body
  * @param sourceHash - Hash to record in the frontmatter, for a translated page
- * @returns The Markdown page
+ * @returns The Markdown page, with no frontmatter block when there is nothing
+ *   to put in it
  */
 export function joinPage(parts: PageParts, sourceHash?: string): string {
-  const hashLine = sourceHash == null ? "" : `sourceHash: "${sourceHash}"\n`;
+  const lines = [
+    parts.frontmatter,
+    sourceHash == null ? "" : `sourceHash: "${sourceHash}"`,
+  ].filter((line) => line !== "");
 
-  return `---\n${parts.frontmatter}\n${hashLine}---\n\n${parts.body}\n`;
+  return lines.length === 0
+    ? `${parts.body}\n`
+    : `---\n${lines.join("\n")}\n---\n\n${parts.body}\n`;
 }

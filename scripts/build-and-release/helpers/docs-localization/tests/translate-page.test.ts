@@ -185,6 +185,57 @@ describe("a page with partials", () => {
   });
 });
 
+describe("a partial", () => {
+  const translatePartial = (): Promise<string | null> =>
+    translatePage("_partials/tip", "de", {
+      docsDir,
+      md,
+      ask,
+      format,
+      force: false,
+    });
+
+  beforeEach(() => {
+    writeDoc("_partials/tip.md", "## Tip\n\nSave often.\n");
+    ask.mockResolvedValue(
+      "<translated_page>\n## Tipp\n\nSpeichere oft.\n</translated_page>",
+    );
+  });
+
+  it("is written with a hash and nothing else in its frontmatter", async () => {
+    const file = String(await translatePartial());
+
+    expect(file).toBe(path.join(docsDir, "de/_partials/tip.md"));
+    expect(readFileSync(file, "utf8")).toMatch(
+      /^---\nsourceHash: "[\da-f]{16}"\n---\n\n## Tipp {#tip}\n\nSpeichere oft\.\n$/,
+    );
+    await expect(translatePartial()).resolves.toBeNull();
+  });
+
+  it("is due when translated by hand, and the model gets that wording", async () => {
+    writeDoc("de/_partials/tip.md", "## Tipp\n\nSichere oft.\n");
+
+    await expect(translatePartial()).resolves.not.toBeNull();
+    expect(ask.mock.lastCall?.[1]).toContain("Sichere oft.");
+    expect(ask.mock.lastCall?.[1]).not.toContain("---");
+  });
+
+  it("is due again when the English changes", async () => {
+    await translatePartial();
+    writeDoc("_partials/tip.md", "## Tip\n\nSave very often.\n");
+
+    await expect(translatePartial()).resolves.not.toBeNull();
+  });
+
+  it("is refused when the model adds frontmatter", async () => {
+    ask.mockResolvedValue(
+      "<translated_page>\n---\ntitle: Tipp\n---\n\n## Tipp\n\nSpeichere oft.\n</translated_page>",
+    );
+
+    await expect(translatePartial()).rejects.toThrow("frontmatter keys");
+  });
+});
+
 describe("findTaggedPages", () => {
   it("finds tagged English pages only", () => {
     writeDoc("index.md", "---\ntranslate: true\n---\n");

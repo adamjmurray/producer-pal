@@ -49,6 +49,8 @@ In the frontmatter, put double quotes around any value that contains a colon fol
 
 If you get the current translation, start from it. People have corrected it by hand. Keep its wording wherever it still says what the English says, and change only what the English, the glossary or these rules now require.
 
+A page with no frontmatter is a fragment that other pages include. Don't add frontmatter to it.
+
 Reply with the whole page, frontmatter included, between <${RESPONSE_TAG}> and </${RESPONSE_TAG}>, and nothing else.`;
 }
 

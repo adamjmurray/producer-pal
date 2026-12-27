@@ -10,13 +10,14 @@ import { ROOT_LOCALE } from "../../../../docs/.vitepress/localization/locales.ts
 import { pinHeadingIds } from "./pin-heading-ids.ts";
 import { readPageStructure } from "./page-structure.ts";
 import { computeSourceHash, readSourceHash } from "./source-hash.ts";
-import { joinPage, splitPage } from "./split-page.ts";
+import { includeTargets } from "./included-partials.ts";
+import { joinPage, splitFragment, splitPage } from "./split-page.ts";
 import {
   parseTranslationReply,
   translationPrompt,
   translatorInstructions,
 } from "./translation-prompt.ts";
-import { validateTranslation } from "./validate-translation.ts";
+import { validateTranslation } from "./validation/validate-translation.ts";
 
 /** Sends one prompt to a model and returns its reply. */
 export type AskModel = (
@@ -37,9 +38,10 @@ export interface TranslatePageOptions {
 }
 
 /**
- * Translate one page into one language, unless the committed translation is
- * already current.
- * @param page - English page, like `guide/chat-ui` or `index`
+ * Translate one page or partial into one language, unless the committed
+ * translation is already current.
+ * @param page - English page, like `guide/chat-ui` or `index`, or a partial,
+ *   like `_partials/save-device`
  * @param locale - Locale key, which is also the folder under `docs/`
  * @param options - Docs folder, renderer, and how to reach the model
  * @returns The file written, or null when it was current
@@ -53,9 +55,10 @@ export async function translatePage(
   const { docsDir, md } = options;
   const promptDir = path.join(docsDir, ".vitepress/localization");
 
-  const source = splitPage(
-    await read(path.join(docsDir, pageFile(ROOT_LOCALE, page))),
-  );
+  const english = await read(path.join(docsDir, pageFile(ROOT_LOCALE, page)));
+  // Only a partial has no frontmatter: a page carries its tag there.
+  const split = english.startsWith("---\n") ? splitPage : splitFragment;
+  const source = split(english);
   const [shared, glossary, keywords] = await Promise.all([
     read(path.join(promptDir, "glossary.md")),
     read(path.join(promptDir, locale, "glossary.md")),
@@ -90,10 +93,10 @@ export async function translatePage(
       source,
       glossary: `${shared}\n${glossary}`,
       keywords,
-      ...(current != null ? { current: splitPage(current) } : {}),
+      ...(current != null ? { current: split(current) } : {}),
     }),
   );
-  const translation = splitPage(`${parseTranslationReply(reply)}\n`);
+  const translation = split(`${parseTranslationReply(reply)}\n`);
   const problems = validateTranslation(md, source, translation);
 
   if (problems.length > 0) {
@@ -146,11 +149,8 @@ async function writeFormatted(
  * @throws Error naming the missing files
  */
 function assertPartialsExist(body: string, outputDir: string): void {
-  // An include can end in #region or {lines}
-  const missing = [
-    ...body.matchAll(/<!--\s*@include:\s*([^\s#{]+?)(?:[#{].*?)?\s*-->/g),
-  ]
-    .map(([, file = ""]) => path.resolve(outputDir, file))
+  const missing = includeTargets(body)
+    .map((file) => path.resolve(outputDir, file))
     .filter((file) => !existsSync(file));
 
   if (missing.length > 0) {

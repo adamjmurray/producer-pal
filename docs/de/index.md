@@ -50,7 +50,7 @@ features:
       entwickelt.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Auf GitHub ansehen
-sourceHash: "491502abfe75083d"
+sourceHash: "c63be3c9a8c1fe41"
 ---
 
 <div class="quick-install">
@@ -100,7 +100,7 @@ MCP-Server verwenden</a>
 <div class="quick-install-device">
 <div class="quick-install-device-text">
 <h3 class="quick-install-name">Keine KI-App? Nutze den integrierten Chat</h3>
-<p>Lade das Max for Live-Gerät herunter und zieh es auf eine MIDI-Spur. Es funktioniert mit API-Schlüsseln und lokalen Modellen.</p>
+<p>Lade das Max-for-Live-Gerät herunter und zieh es auf eine MIDI-Spur. Es funktioniert mit API-Schlüsseln und lokalen Modellen.</p>
 <p><a class="quick-install-more" href="/installation/chat-ui">Anleitung zum integrierten Chat</a></p>
 </div>
 <a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">
@@ -193,7 +193,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 ## Über Producer Pal {#about-producer-pal}
 
 Producer Pal ist ein **Ableton MCP**-Server (Model Context Protocol), verpackt
-als Max for Live-Gerät, und eine Möglichkeit, **KI für Ableton Live** zu nutzen,
+als Max-for-Live-Gerät, und eine Möglichkeit, **KI für Ableton Live** zu nutzen,
 ohne Live zu verlassen. Verbinde einen KI-Assistenten, sag in einfachen Worten,
 was du willst, und er nimmt echte Änderungen an deinem Live-Set vor: Spuren
 erstellen, MIDI- und Audio-Clips schreiben, Instrumente und Effekte anpassen,
@@ -207,7 +207,7 @@ eigenen Tools), ein Live-Set ganz ohne KI lesen und bearbeiten kann. Außerdem
 gibt es einen portablen [Agent Skill](/guide/skills) für Claude Code, Codex CLI,
 Antigravity CLI und jede SKILL.md-kompatible Laufzeitumgebung.
 
-Es geht über das hinaus, was ein einzelnes Max for Live-Gerät kann. Ein
+Es geht über das hinaus, was ein einzelnes Max-for-Live-Gerät kann. Ein
 Python-[Remote Script](/guide/remote-script) (eine Bedienoberfläche für Live)
 ergänzt Clip-Automation, die Rückgängig-Funktion sowie das Laden von Plug-ins
 und Presets. Kleine Begleitgeräte bieten

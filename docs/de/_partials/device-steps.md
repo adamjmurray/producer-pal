@@ -1,6 +1,10 @@
+---
+sourceHash: "ef60a5fb55b34292"
+---
+
 Lade
 [Producer_Pal.amxd](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd)
-herunter, das Max for Live-Gerät von Producer Pal.
+herunter, das Max-for-Live-Gerät von Producer Pal.
 
 <!--@include: ./save-device.md-->
 

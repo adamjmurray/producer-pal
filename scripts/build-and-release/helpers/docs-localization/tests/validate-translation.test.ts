@@ -5,7 +5,7 @@ import { createMarkdownRenderer, type MarkdownRenderer } from "vitepress";
 import { beforeAll, describe, expect, it } from "vitest";
 import { pinHeadingIds } from "../pin-heading-ids.ts";
 import { type PageParts } from "../split-page.ts";
-import { validateTranslation } from "../validate-translation.ts";
+import { validateTranslation } from "../validation/validate-translation.ts";
 
 const ENGLISH: PageParts = {
   frontmatter: `title: Clips

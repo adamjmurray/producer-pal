@@ -4,14 +4,14 @@ description:
   Erste Schritte mit Producer Pal, dem Ableton MCP-Server für Musikproduktion
   mit KI in Ableton Live. Kurzanleitung zum Installieren und Verbinden deiner
   KI.
-sourceHash: "444ff62da1a0d8dc"
+sourceHash: "49229618b64dcc8e"
 ---
 
 # Erste Schritte {#getting-started}
 
 Producer Pal ist ein Ableton MCP-Server, eine [REST API](/guide/rest-api) und
-ein portabler [Agent Skill](/guide/skills). Drei Wege zum selben Max for Live
-Gerät.
+ein portabler [Agent Skill](/guide/skills). Drei Wege zum selben
+Max-for-Live-Gerät.
 
 ## Installation {#installation}
 
@@ -22,8 +22,8 @@ Drei Wege zu einer KI:
 
 - **[Dein KI-Abo](/installation#option-1-use-your-subscription)** - Du zahlst
   schon für Claude, ChatGPT, Gemini oder Mistral? Nutze die Desktop-App oder den
-  [CLI-Coding-Agenten](/installation#command-line). Die Nutzung zählt zu den
-  Limits deines Abos
+  [Coding-Agent für die Kommandozeile](/installation#command-line). Die Nutzung
+  zählt zu den Limits deines Abos
 - **[API-Schlüssel mit nutzungsbasierter Abrechnung](/installation#option-2-use-api-keys)** -
   Probiere fast jedes KI-Modell in der integrierten Chat-Oberfläche aus, über
   einen KI-Router wie OpenRouter oder deinen eigenen API-Schlüssel
@@ -46,14 +46,14 @@ Du hast schon einen MCP-kompatiblen Client? Verbinde dich mit `npx producer-pal`
 Nach der Installation:
 
 1. Öffne Ableton Live mit deinem Projekt
-2. Lade das Producer Pal Max for Live Gerät auf eine MIDI-Spur
+2. Lade das Max-for-Live-Gerät Producer Pal auf eine MIDI-Spur
    ([neueste Version herunterladen](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd))
 3. Installiere das [Remote Script](/guide/remote-script): Klicke im Gerät auf
    **Finish installation…**, um den Installation-Tab der Chat-Oberfläche zu
    öffnen, klicke dort auf **Install**, starte Live neu und stelle dann unter
-   **Settings → Tempo & MIDI** eine **Control Surface** auf **Producer Pal**.
-   Das empfehlen wir allen. Es bringt Clip-Automation, Rückgängig und
-   Wiederholen sowie das Laden von Plug-ins.
+   **Einstellungen → Link, Tempo & MIDI** eine **Bedienoberfläche** auf
+   **Producer Pal**. Das empfehlen wir allen. Es bringt Clip-Automation,
+   Rückgängig und Wiederholen sowie das Laden von Plug-ins.
 4. Verbinde dich in deiner KI-Oberfläche mit Producer Pal
 5. Sag „connect to ableton“
 6. Probiere einen einfachen Befehl:
@@ -69,8 +69,8 @@ Ein einfaches Skript kann die anderen Tools sofort aufrufen.
 
 ## Benutzeroberfläche {#user-interface}
 
-- [Geräteoberfläche](/guide/device) - Die Tabs und Einstellungen des Max for
-  Live Geräts
+- [Geräteoberfläche](/guide/device) - Die Tabs und Einstellungen des
+  Max-for-Live-Geräts
 - [Chat-Oberfläche](/guide/chat-ui) - Die integrierte Chat-Oberfläche im Browser
 - [Kontext & Gedächtnis](/guide/context) - Bring der KI dein Projekt und deine
   Vorlieben bei und sieh nach, was sie sich über dich merkt
@@ -90,4 +90,4 @@ Ein einfaches Skript kann die anderen Tools sofort aufrufen.
 
 ## Brauchst du Hilfe? {#need-help}
 
-- Auf der [Support-Seite](/support) findest du Hilfe, Fehlermeldungen und mehr
+- Auf der [Support-Seite](/support) findest du Hilfe, Fehlerberichte und mehr

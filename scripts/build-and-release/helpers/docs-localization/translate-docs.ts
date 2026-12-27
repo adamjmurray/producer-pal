@@ -16,6 +16,7 @@ import { requireAgentCliTransport } from "#evals/chat/agent-cli/agent-cli-regist
 import { parseModelArg } from "#evals/shared/parse-model-arg.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { TRANSLATED_LOCALES } from "../../../../docs/.vitepress/localization/locales.ts";
+import { findIncludedPartials } from "./included-partials.ts";
 import { findTaggedPages } from "./tagged-pages.ts";
 import { type AskModel, translatePage } from "./translate-page.ts";
 
@@ -47,8 +48,8 @@ program
 await program.parseAsync();
 
 /**
- * Translate every selected page into every selected language. A failed page is
- * reported and doesn't stop the others.
+ * Translate every selected page, and the partials it includes, into every
+ * selected language. A failed page is reported and doesn't stop the others.
  * @param pageArgs - Pages named on the command line; empty for all
  * @param options - Command line options
  */
@@ -69,8 +70,11 @@ async function translateDocs(
   const ask = createAsk(options.model);
   const md = await createMarkdownRenderer(DOCS_DIR);
 
+  // Partials first: a page is refused until the ones it includes exist.
+  const units = [...findIncludedPartials(DOCS_DIR, pages), ...pages];
+
   for (const locale of locales) {
-    for (const page of pages) {
+    for (const page of units) {
       const name = `${locale}/${page}`;
 
       try {

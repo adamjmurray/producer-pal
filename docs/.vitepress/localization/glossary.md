@@ -17,3 +17,6 @@ Keep these in English, exactly as written:
 - What the reader is told to type or say to the AI, such as "connect to ableton"
 - Names of buttons and settings in Producer Pal's device and chat UI, which are
   only in English
+- Live's device types Max MIDI Effect, Max Instrument and Max Audio Effect, and
+  the folders inside the User Library, such as Presets → MIDI Effects → Max MIDI
+  Effect. Live shows these in English in every language.

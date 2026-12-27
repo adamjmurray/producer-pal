@@ -3,8 +3,8 @@
 
 import { type MarkdownRenderer } from "vitepress";
 import { compareAsSet, compareInOrder } from "./compare-items.ts";
-import { type PageStructure, readPageStructure } from "./page-structure.ts";
-import { type PageParts } from "./split-page.ts";
+import { type PageStructure, readPageStructure } from "../page-structure.ts";
+import { type PageParts } from "../split-page.ts";
 import { validateFrontmatter } from "./validate-frontmatter.ts";
 
 /**

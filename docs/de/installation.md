@@ -3,7 +3,7 @@ title: Installationsanleitung
 description:
   So installierst du Producer Pal, den Ableton MCP-Server, der KI in Ableton
   Live bringt. Anleitungen für Claude, Gemini, ChatGPT, Ollama und mehr.
-sourceHash: "d2f8f895b6919e71"
+sourceHash: "e524ee9e79706d17"
 ---
 
 # Installationsanleitung {#installation-guide}
@@ -59,7 +59,7 @@ Der einfachste Weg: Du chattest, die KI arbeitet in Live.
   Gemini
 - **[Mistral Vibe](./installation/mistral-vibe)**: Mistral
 
-#### CLI-Coding-Agenten {#command-line}
+#### Coding-Agents für die Kommandozeile {#command-line}
 
 Der mächtigste Weg, wenn du mit dem Terminal vertraut bist. Ein Coding-Agent
 kann Skripte schreiben, die lange Abfolgen von Producer-Pal-Schritten ausführen,
@@ -95,9 +95,9 @@ nach niemandes Regeln außer deinen. Aber sie braucht einen starken Computer, is
 langsamer und funktioniert nicht so gut wie die kostenpflichtigen Optionen.
 [Prüfe, ob dein Computer stark genug ist](./installation/choose-local).
 
-- **[Lokale KI im integrierten Chat UI](./installation/local-ai)**: Unsloth
-  (empfohlen), Ollama oder Bionic / LM Studio führt das Modell aus, und du
-  chattest im Chatfenster von Producer Pal.
+- **[Lokale KI in der integrierten Chat-Oberfläche](./installation/local-ai)**:
+  Unsloth (empfohlen), Ollama oder Bionic / LM Studio führt das Modell aus, und
+  du chattest im Chatfenster von Producer Pal.
 - **[Unsloth](./installation/unsloth)** oder
   **[Bionic / LM Studio](./installation/bionic)**: eine Desktop-App, die das
   Modell ausführt und ein eigenes Chatfenster hat.
@@ -128,19 +128,19 @@ Die Einrichtung folgt je nach App einem von zwei Wegen.
       <ol class="install-path-steps">
         <li>Füge Producer Pal zu deiner App hinzu</li>
         <li>Öffne Live und sag „connect to ableton“</li>
-        <li>Starte Live neu und richte die Producer Pal Control Surface ein</li>
+        <li>Starte Live neu und richte Producer Pal als Bedienoberfläche ein</li>
         <li>Sag der KI, dass du fertig bist; sie fragt, bevor sie das Gerät hinzufügt</li>
       </ol>
     </div>
     <div class="install-path install-path-device">
       <h3 class="install-path-title">Weg B: Zuerst das Gerät</h3>
-      <p class="install-path-apps">Integriertes Chat UI, der Agent Skill, die REST API, andere HTTP-Clients</p>
+      <p class="install-path-apps">Integrierte Chat-Oberfläche, der Agent Skill, die REST API, andere HTTP-Clients</p>
       <ol class="install-path-steps">
         <li>Lade das Gerät herunter</li>
         <li>Speichere es in deiner User Library</li>
         <li>Zieh es auf eine MIDI-Spur</li>
         <li>Klicke auf „Finish installation…“ und installiere das Remote Script</li>
-        <li>Starte Live neu und richte die Producer Pal Control Surface ein</li>
+        <li>Starte Live neu und richte Producer Pal als Bedienoberfläche ein</li>
         <li>Verbinde deine App nach ihrer Anleitung und sag dann „connect to ableton“</li>
       </ol>
     </div>
@@ -148,16 +148,17 @@ Die Einrichtung folgt je nach App einem von zwei Wegen.
 </div>
 
 Beide Wege enden mit einer Einstellung in Live. Das Remote Script belegt einen
-freien Control-Surface-Platz und kein MIDI, sodass deine anderen Controller
-weiter funktionieren. Im [Small-Model-Modus](/features#small-model-mode) nutze
-Weg B.
+freien Platz für eine Bedienoberfläche und kein MIDI, sodass deine anderen
+Controller weiter funktionieren. Im
+[Small-Model-Modus](/features#small-model-mode) nutze Weg B.
 
 ### Weg B: Zuerst das Gerät {#path-b-device-first}
 
 Für den Agent Skill, Web-Apps, die REST API und andere HTTP-Clients.
 
-Du nutzt das integrierte Chat UI? Überspringe diesen Abschnitt: Die Anleitungen
-[Lokale KI](./installation/local-ai), [KI-Router](./installation/ai-routers) und
+Du nutzt die integrierte Chat-Oberfläche? Überspringe diesen Abschnitt: Die
+Anleitungen [Lokale KI](./installation/local-ai),
+[KI-Router](./installation/ai-routers) und
 [API-Schlüssel](./installation/api-keys) enthalten diese Schritte.
 
 #### Installiere das Gerät {#install-the-device}

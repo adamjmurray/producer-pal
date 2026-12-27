@@ -1,3 +1,7 @@
+---
+sourceHash: "91aaf40caab19689"
+---
+
 ## Prüfen, ob es funktioniert {#check-it-works}
 
 Sobald die Verbindung steht, bestätigt die KI, dass sie dein Live-Set sehen

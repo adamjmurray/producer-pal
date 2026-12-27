@@ -1,9 +1,9 @@
 ---
 title: "Anwendungsbeispiele: Ableton Live mit KI steuern"
 description:
-  "Was du Producer Pal sagen kannst: Beispiel-Prompts für dein Live-Set, für
-  Spuren, Geräte, MIDI-Bearbeitung, Arrangement und Samples."
-sourceHash: "a5258f8345b003c3"
+  "Was du Producer Pal sagen kannst: Beispiel-Prompts zum Erkunden deines
+  Live-Sets, für Spuren, MIDI-Bearbeitung, Arrangement und Samples."
+sourceHash: "ae6f953e0219a43b"
 ---
 
 # Anwendungsbeispiele {#usage-examples}
@@ -23,7 +23,7 @@ Beginne einen Chat zum Beispiel so:
 
 > connect to ableton
 
-Wenn Ableton Live oder das Max for Live-Gerät von Producer Pal nicht laufen,
+Wenn Ableton Live oder das Max-for-Live-Gerät von Producer Pal nicht laufen,
 sagt dir die KI das. Sobald es läuft, sag „try again“ oder starte eine neue
 Unterhaltung.
 
@@ -45,14 +45,14 @@ Hier wird nichts generiert. Producer Pal liest nur:
 
 ### Lass die KI Producer Pal einrichten {#let-the-ai-set-up-producer-pal}
 
-Wenn du dich mit `npx producer-pal` oder der Claude Desktop-Erweiterung
+Wenn du dich mit `npx producer-pal` oder der Claude-Desktop-Erweiterung
 verbindest, kann die KI das [Remote Script](/guide/remote-script) für dich
 installieren:
 
 > connect to ableton and set up Producer Pal for me
 
 Sie fragt nach, bevor sie das Gerät zu deinem Live-Set hinzufügt, und du musst
-Live neu starten und **Producer Pal** als Control Surface auswählen. Siehe
+Live neu starten und **Producer Pal** als Bedienoberfläche auswählen. Siehe
 [Remote Script](/guide/remote-script#install-by-asking-the-ai).
 
 ## Projektkontext einrichten {#set-up-project-context}
@@ -172,7 +172,7 @@ brauchst du Live 12.4 oder neuer. Mehr unter
 
 > read the automation on the clip in track 2, scene 1
 
-## Rückgängig und Wiederherstellen {#undo-and-redo}
+## Rückgängig und Wiederholen {#undo-and-redo}
 
 Braucht das [Remote Script](/guide/remote-script). Fast jede Anfrage ist in Live
 ein einziger Rückgängig-Schritt

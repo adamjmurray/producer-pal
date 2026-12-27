@@ -3,14 +3,15 @@
 Goes into the prompt for German pages. The reference is Ableton Live's own
 German user interface and manual.
 
-**Starter list, not yet reviewed by a native speaker.** Correct it freely: a
-change makes every German page due for a new translation.
+**Not yet reviewed by a native speaker.** Live's own terms were checked against
+Ableton's German manual for Live 12. Correct it freely: a change makes every
+German page due for a new translation.
 
 | English          | German              |
 | ---------------- | ------------------- |
 | track            | Spur                |
 | MIDI track       | MIDI-Spur           |
-| audio track      | Audiospur           |
+| audio track      | Audio-Spur          |
 | return track     | Return-Spur         |
 | clip             | Clip                |
 | scene            | Szene               |
@@ -31,8 +32,41 @@ change makes every German page due for a new translation.
 | AI               | KI                  |
 | open source      | Open Source         |
 
+Labels in Live's own windows, as Live's German interface shows them:
+
+| English            | German             |
+| ------------------ | ------------------ |
+| Settings           | Einstellungen      |
+| Link, Tempo & MIDI | Link, Tempo & MIDI |
+| Control Surface    | Bedienoberfläche   |
+| browser            | Browser            |
+| Places             | Orte               |
+| User Library       | User Library       |
+| redo               | Wiederholen        |
+
+Producer Pal's own terms:
+
+| English             | German                              |
+| ------------------- | ----------------------------------- |
+| Max for Live device | Max-for-Live-Gerät                  |
+| Producer Pal device | Producer-Pal-Gerät                  |
+| remote script       | Remote Script                       |
+| API key             | API-Schlüssel                       |
+| chat UI             | Chat-Oberfläche                     |
+| coding agent        | Coding-Agent (plural Coding-Agents) |
+| CLI coding agents   | Coding-Agents für die Kommandozeile |
+| AI router           | KI-Router                           |
+| subscription        | Abo                                 |
+| local model         | lokales Modell                      |
+| troubleshooting     | Fehlerbehebung                      |
+
 Style:
 
+- For a label in Live's windows that isn't listed above, keep the English label.
+  The Input, Output and None choices beside a control surface are not listed,
+  because their German labels are unconfirmed.
+- Where the English says "Settings → Tempo & MIDI", write "Einstellungen → Link,
+  Tempo & MIDI", which is the tab's full name.
 - Address the reader as "du", in lower case.
 - Use German quotation marks („ “) in prose, but keep straight quotes in HTML
   attributes and frontmatter.
