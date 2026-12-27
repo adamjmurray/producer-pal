@@ -104,12 +104,15 @@ Stated plainly, because you should be able to make your own call:
   can't reach it. Turning on "Remote Control" in the device's Setup tab, or in
   the chat UI opened on this computer (a per-computer setting, off by default,
   never saved in a Live Set) makes it listen on all network interfaces, and then
-  anyone on that network who finds the port can drive Ableton Live. Only turn it
-  on for a network you trust. Other programs on your own computer can always
-  reach it. The chat UI refuses to turn it on from other computers, web tunnels
-  and other websites. A raw TCP forwarder on this computer (`ssh -R`, socat,
-  `ngrok tcp`) relays the caller's own headers and can't be told apart from a
-  local client.
+  anyone on that network who finds the port can drive Ableton Live. They can
+  also use the local AI on this computer (Ollama, Bionic / LM Studio, and
+  Unsloth if they have its API key), load and unload Bionic / LM Studio models,
+  and add context-size copies of installed Ollama models. They can't download or
+  delete models. Only turn it on for a network you trust. Other programs on your
+  own computer can always reach it. The chat UI refuses to turn it on from other
+  computers, web tunnels and other websites. A raw TCP forwarder on this
+  computer (`ssh -R`, socat, `ngrok tcp`) relays the caller's own headers and
+  can't be told apart from a local client.
 - **Web pages can't reach the server by pointing a domain at your computer**
   (DNS rebinding). Reached by any name other than localhost, an IP address, or a
   known tunnel domain (Cloudflare quick tunnels, Pinggy, ngrok), only the MCP
@@ -118,7 +121,8 @@ Stated plainly, because you should be able to make your own call:
   the local network decides where they point. So on a custom domain, MCP
   connectors work, but the chat UI and REST API don't yet.
 - **Web tunnel URLs are effectively secrets.** If you expose Producer Pal
-  through a tunnel, anyone with the URL can reach it. Treat it like a password.
+  through a tunnel, anyone with the URL can reach it, including your local AI as
+  above. Treat it like a password.
 - **Tool inputs trust the AI provider.** Producer Pal assumes the model's tool
   calls are well-intentioned. Rendered chat output is sanitized against XSS, but
   the tools themselves do not defend against a hostile model.
