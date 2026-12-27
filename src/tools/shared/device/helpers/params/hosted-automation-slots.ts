@@ -13,6 +13,7 @@ import {
   NO_PLUGIN_LOADED,
   noPluginDetail,
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
+import { INSTALL_IN_CHAT_UI } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 
 /** A slot's Live parameter name: three digits, since Live sorts names as text. */
 const SLOT_PARAMETER_NAME = /^Slot (\d{3})$/;
@@ -147,6 +148,13 @@ export function slotParameters(device: LiveAPI): Map<number, SlotParameter> {
 /** How a wrapper's error begins when it predates the op it was asked. */
 export const UNKNOWN_OP = "unknown op";
 
+/**
+ * What to do about such a wrapper. A new one doesn't help: it can load the same
+ * old file, and it leaves this one's sound and automation behind. Names the
+ * chat UI alone, which works for a caller without ppal-manage too.
+ */
+export const WRAPPER_OUTDATED = `this wrapper is out of date; have the user update the companion devices in ${INSTALL_IN_CHAT_UI}, then reopen the Set`;
+
 /** What a wrapper failed at, by what was asked of it. */
 const FAILED = {
   read: "couldn't read the automation slots",
@@ -172,7 +180,7 @@ function refusal(error: string | undefined, what: keyof typeof FAILED): string {
   }
 
   if (error.startsWith(UNKNOWN_OP)) {
-    return "this wrapper is out of date; create the hosted plug-in again";
+    return WRAPPER_OUTDATED;
   }
 
   return `${FAILED[what]}: ${error}`;

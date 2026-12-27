@@ -15,6 +15,8 @@ describe("modelThinkingLevels", () => {
   it.each<[Provider, string, string[]]>([
     // Anthropic: Off only where the model can stop thinking.
     ["anthropic", "claude-opus-5-5", CLAUDE],
+    ["anthropic", "claude-opus-5-6", CLAUDE],
+    ["anthropic", "claude-sonnet-5-6", CLAUDE],
     ["anthropic", "claude-haiku-5-5", ["off", ...CLAUDE]],
     ["anthropic", "claude-sonnet-4-6", ["off", "low", "medium", "high", "max"]],
     ["anthropic", "claude-next-9", ["off", ...CLAUDE]],
@@ -59,6 +61,7 @@ describe("modelThinkingLevels", () => {
     ["mistral", "mistral-next-9", ["off", "high"]],
     // Vercel: the upstream's own levels; other upstreams get none.
     ["vercel", "anthropic/claude-opus-5.5", CLAUDE],
+    ["vercel", "anthropic/claude-sonnet-5.6", CLAUDE],
     ["vercel", "openai/gpt-6.3-astra", CLAUDE],
     ["vercel", "google/gemini-4-carbon", ["low", "medium", "high"]],
     ["vercel", "xai/grok-5", []],

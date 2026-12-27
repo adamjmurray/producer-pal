@@ -91,6 +91,25 @@ describe("global settings store", () => {
     ).toBe(42);
   });
 
+  it("reads a file saved with a UTF-8 BOM, and saves it back without one", () => {
+    writeRawSettings(
+      '\uFEFF{"autoUpdateCheck": false, "mcpTimeoutSeconds": 90}',
+    );
+
+    expect(readGlobalSettings().autoUpdateCheck).toBe(false);
+
+    updateGlobalSettings({ dismissedUpdateVersion: "1.0.0" });
+
+    // JSON.parse throws on a BOM, so this also proves it is gone.
+    expect(
+      JSON.parse(readFileSync(join(getDir(), "settings.json"), "utf8")),
+    ).toStrictEqual({
+      autoUpdateCheck: false,
+      mcpTimeoutSeconds: 90,
+      dismissedUpdateVersion: "1.0.0",
+    });
+  });
+
   it("falls back to defaults on a malformed or mistyped file", () => {
     // Preferences must never wedge the features that read them.
     writeRawSettings("{ this is not json");

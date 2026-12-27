@@ -117,7 +117,14 @@ export async function applyArrangementEnvelopes(
     if (carrierId != null) {
       stampClipLane(
         entry,
-        { clipId: entry.id, trackIndex, startBeats, endBeats, carrierId },
+        {
+          clipId: entry.id,
+          trackIndex,
+          startBeats,
+          endBeats,
+          isMidiClip: !isAudio,
+          carrierId,
+        },
         context,
       );
       // Before the scratch clip goes: the check reads what it automates.

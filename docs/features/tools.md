@@ -82,10 +82,13 @@ gives you this shape.
   in place and keeps your project context. Your AI offers this when the device
   is older. Needs the remote script.
 - Undo and redo in Live's own history, one step or several at a time. One
-  Producer Pal tool call that changed the Live Set is one step, or two when it
-  converted devices and changed something else as well. It never removes
-  Producer Pal itself. The history also holds your own edits in Live, so an undo
-  can revert something you did. Needs the remote script.
+  Producer Pal tool call that changed the Live Set is one step.
+  [A few are two](/support/known-issues#undo-redo-behavior): converting devices
+  and changing something else as well is two for each thing converted, and
+  changing a [full-control plug-in](/guide/plugins) parameter that has an
+  automation slot is two. It never removes Producer Pal itself. The history also
+  holds your own edits in Live, so an undo can revert something you did. Needs
+  the remote script.
 - Not available in [small model mode](/features#small-model-mode).
 
 <!--@include: ../_generated/ppal-manage-schema.md-->
@@ -184,8 +187,8 @@ Live, or make sure your standalone Max is up to date. See
 
 ### Delete (`ppal-delete`) {#ppal-delete}
 
-- Remove tracks, return tracks, scenes, clips, devices, drum pads, or rack
-  chains
+- Remove tracks, return tracks, scenes, clips, devices, drum pads, or a single
+  chain on a Drum Rack pad (Live can't delete other racks' chains)
 - Bulk delete multiple objects
 
 <!--@include: ../_generated/ppal-delete-schema.md-->
@@ -480,10 +483,11 @@ can open the file at the clip's `sampleFile` path. It isn't offered in
 #### Audio Clips {#audio-clips}
 
 A new audio clip's region comes from its sample, so `start`, `length`,
-`firstStart`, and `looping` are MIDI-only on Create Clip and are ignored (with a
-warning) alongside a `sampleFile`. `timeSignature` and the audio properties
-(`gainDb`, `pitchShift`, `warpMode`, `warping`) do apply. On Update Clip,
-`start` and `length` reshape an existing audio clip's region normally.
+`firstStart`, and `looping` are MIDI-only on Create Clip and are ignored
+alongside a `sampleFile`; the clip's `detail` says so. `timeSignature` and the
+audio properties (`gainDb`, `pitchShift`, `warpMode`, `warping`) do apply. On
+Update Clip, `start` and `length` reshape an existing audio clip's region
+normally.
 
 **Warping.** When you create an audio clip, Live decides for itself whether to
 warp the sample, following your **Loop/Warp Short Samples** preference, which no
@@ -595,9 +599,9 @@ sounding.
 How the tools work with take lanes, which stack alternate versions of an
 arrangement clip at the same position. Only the active take plays.
 
-- A lane is part of the path: `t2/l0` is track 2's first take lane (0-based, and
-  lanes are created up to the index). Plain `t2` is the main lane. Use it as
-  `path` on [Create Clip](#ppal-create-clip) or `toPath` on
+- A lane is part of the path: `t2/l0` is the third track's first take lane
+  (0-based, and lanes are created up to the index). Plain `t2` is the main lane.
+  Use it as `path` on [Create Clip](#ppal-create-clip) or `toPath` on
   [Duplicate](#ppal-duplicate).
 - Naming one lane twice stacks both copies on it, so
   `toPath: "t2/l0[9|1],t2/l0[13|1]"` puts two takes on one lane. A lane per copy

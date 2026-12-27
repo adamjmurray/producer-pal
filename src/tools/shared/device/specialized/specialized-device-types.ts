@@ -59,6 +59,12 @@ export interface PseudoParam {
    * the value it had.
    */
   writeFailed?: (write: PseudoParamWrite) => string | ClearedWrite | undefined;
+  /**
+   * For a read-only param holding something the user made: why `copyParamsFrom`
+   * left it behind, or undefined when there is nothing to say. Asked after the
+   * settings listed before it have copied.
+   */
+  notCopied?: (source: LiveAPI, target: LiveAPI) => string | undefined;
 }
 
 /** What a pseudo-param write asked for, and what the param read before/after. */

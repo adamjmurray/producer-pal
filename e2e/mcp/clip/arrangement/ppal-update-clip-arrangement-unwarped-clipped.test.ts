@@ -21,7 +21,11 @@
  */
 import { describe, expect, it } from "vitest";
 import { AUDIO_TRACK, DRUM_LOOP_8BAR_FILE } from "../../e2e-test-set.ts";
-import { setupMcpTestContext } from "../../mcp-test-helpers.ts";
+import {
+  type CreateClipResult,
+  type ReadClipResult,
+  setupMcpTestContext,
+} from "../../mcp-test-helpers.ts";
 import {
   createClipAndSettle,
   duplicateClipAndSettle,
@@ -39,12 +43,27 @@ const AUDIO = `t${AUDIO_TRACK}`;
  * @param warping - Whether it is warped
  * @returns The created clip
  */
-function makeLoop(path: string, warping: boolean): Promise<{ id: string }> {
+function makeLoop(path: string, warping: boolean): Promise<CreateClipResult> {
   return createClipAndSettle(ctx.client!, {
     path,
     sampleFile: DRUM_LOOP_8BAR_FILE,
     warping,
   });
+}
+
+/**
+ * Make an unwarped clip 6 bars before another clip.
+ * @param lane - "" for the main lane, or "/l0" for the first take lane
+ * @returns The create's own entry, and the clip as read back
+ */
+async function makeUnwarpedBeforeClip(
+  lane: string,
+): Promise<{ made: CreateClipResult; clip: ReadClipResult }> {
+  await makeLoop(`${AUDIO}${lane}[27|1]`, true);
+
+  const made = await makeLoop(`${AUDIO}${lane}[21|1]`, false);
+
+  return { made, clip: await readClipFully(ctx.client!, { id: made.id }) };
 }
 
 /**
@@ -54,21 +73,14 @@ function makeLoop(path: string, warping: boolean): Promise<{ id: string }> {
  * @returns The unwarped clip's id
  */
 async function makeClippedClip(lane: string): Promise<string> {
-  await makeLoop(`${AUDIO}${lane}[27|1]`, true);
-
-  const made = await makeLoop(`${AUDIO}${lane}[21|1]`, false);
+  const { made, clip: before } = await makeUnwarpedBeforeClip(lane);
   const { id } = made;
-  let clip = await readClipFully(ctx.client!, { id });
 
-  if (clip.arrangementLength === "9bar") {
+  if (before.arrangementLength === "9bar") {
     await makeLoop(`${AUDIO}${lane}[29|1]`, true);
-    clip = await readClipFully(ctx.client!, { id });
-  } else {
-    // create-clip says so itself: the sample's length, and the shorter span.
-    expect(made).toStrictEqual(
-      expect.objectContaining({ length: "9bar", arrangementLength: "8bar" }),
-    );
   }
+
+  const clip = await readClipFully(ctx.client!, { id });
 
   // The whole point: it spans 8 bars of a 9-bar sample.
   expect(clip.arrangementLength).toBe("8bar");
@@ -77,19 +89,42 @@ async function makeClippedClip(lane: string): Promise<string> {
   return id;
 }
 
+const LANES = [
+  ["the main lane", ""],
+  ["a take lane", "/l0"],
+] as const;
+
+describe("ppal-create-clip on an unwarped clip that spans less than its sample", () => {
+  it.for(LANES)(
+    "says the sample's length and the shorter span on %s",
+    async ([, lane], { skip }) => {
+      const { made, clip } = await makeUnwarpedBeforeClip(lane);
+
+      skip(
+        clip.arrangementLength === "9bar",
+        '"Loop/Warp Short Samples" is unwarped, so the clip spans its sample',
+      );
+
+      expect(made).toStrictEqual(
+        expect.objectContaining({ length: "9bar", arrangementLength: "8bar" }),
+      );
+    },
+  );
+});
+
 describe("arrangementLength on an unwarped clip that spans less than its sample", () => {
-  it.each([
-    ["the main lane", ""],
-    ["a take lane", "/l0"],
-  ])("shortens a clip on %s to the length asked for", async (_, lane) => {
-    const id = await makeClippedClip(lane);
+  it.each(LANES)(
+    "shortens a clip on %s to the length asked for",
+    async (_, lane) => {
+      const id = await makeClippedClip(lane);
 
-    await updateClip(ctx.client!, id, { arrangementLength: "2bar" });
+      await updateClip(ctx.client!, id, { arrangementLength: "2bar" });
 
-    const clip = await readClipFully(ctx.client!, { id });
+      const clip = await readClipFully(ctx.client!, { id });
 
-    expect(clip.arrangementLength).toBe("2bar");
-  });
+      expect(clip.arrangementLength).toBe("2bar");
+    },
+  );
 
   it("copies an unwarped 9-bar clip onto a take lane at the length asked for", async () => {
     const source = await makeLoop(`${AUDIO}[1|1]`, false);

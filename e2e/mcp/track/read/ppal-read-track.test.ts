@@ -22,6 +22,16 @@ import { LIVE_13_OR_NEWER } from "../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext({ once: true });
 
+/** @returns The test Set's first return track */
+async function readReturnTrack(): Promise<ReadTrackResult> {
+  return parseToolResult<ReadTrackResult>(
+    await ctx.client!.callTool({
+      name: "ppal-read-track",
+      arguments: { path: "rt0" },
+    }),
+  );
+}
+
 describe("ppal-read-track", () => {
   it("reads tracks by various methods with different include params", async () => {
     // Get a track ID from read-live-set first
@@ -61,22 +71,10 @@ describe("ppal-read-track", () => {
     expect(byIndex.type).toBe("midi");
 
     // Test 3: Read return track
-    const returnResult = await ctx.client!.callTool({
-      name: "ppal-read-track",
-      arguments: { path: "rt0" },
-    });
-    const returnTrack = parseToolResult<ReadTrackResult>(returnResult);
+    const returnTrack = await readReturnTrack();
 
     expect(returnTrack.id).toBeDefined();
     expect(returnTrack.path).toBe("rt0");
-
-    // Live 13 return tracks have a clip slot per scene; Live 12's have none.
-    if (LIVE_13_OR_NEWER) {
-      expect(typeof returnTrack.sessionClipCount).toBe("number");
-    } else {
-      expect(returnTrack).not.toHaveProperty("sessionClipCount");
-    }
-
     expect(returnTrack).not.toHaveProperty("arrangementClipCount");
 
     // Test 4: Read master track
@@ -172,6 +170,21 @@ describe("ppal-read-track", () => {
 
     expect(ppalTrack.hasProducerPalDevice).toBe(true);
   });
+
+  // Live 13 return tracks have a clip slot per scene; Live 12's have none.
+  it.skipIf(LIVE_13_OR_NEWER)(
+    "gives a return track no session clip count on Live 12",
+    async () => {
+      expect(await readReturnTrack()).not.toHaveProperty("sessionClipCount");
+    },
+  );
+
+  it.skipIf(!LIVE_13_OR_NEWER)(
+    "counts a return track's session clips on Live 13",
+    async () => {
+      expect(typeof (await readReturnTrack()).sessionClipCount).toBe("number");
+    },
+  );
 
   it("reads group track relationships and routing", async () => {
     // Test group: t9 is parent of t10

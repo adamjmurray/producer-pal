@@ -184,6 +184,11 @@ describe.each(BUNDLES)("release bundle: $name", ({ name, stubs }) => {
     expect(chunkCode[name]).not.toContain(DEV_BUILD_MARKER);
   });
 
+  // Max silently refuses to run a script file with a raw NUL byte in it.
+  it("has no raw NUL bytes", () => {
+    expect(chunkCode[name]?.split("\0")).toHaveLength(1);
+  });
+
   // A dev-only debug tool: ENABLE_LIVE_API picks it, so a release leaves it out.
   it("does not carry the ppal-plugin-host tool", () => {
     expect(chunkCode[name]).not.toContain('"ppal-plugin-host"');
@@ -404,6 +409,13 @@ describe("generative-UI chat panel", () => {
   it.each(text)("a gen-UI chat-ui.html has %s", (str) => {
     expect(readUi(genUiDir)).toContain(str);
   });
+});
+
+// The device bundle inlines this file, and browsers turn a raw NUL into U+FFFD.
+it("has no raw NUL bytes in either chat UI", () => {
+  for (const dir of [releaseUiDir, genUiDir]) {
+    expect(readUi(dir).split("\0")).toHaveLength(1);
+  }
 });
 
 it("finds a built chat UI for each variant", () => {

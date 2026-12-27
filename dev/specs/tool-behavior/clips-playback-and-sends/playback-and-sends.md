@@ -132,9 +132,10 @@ position, so `startTime` and `endTime` record an exact range.
 - **Check the switch independently of playback.** `ppal-read-live-set` with
   `include: ["recording"]` reports `recordMode` even during Count-In. Only
   `false` confirms Arrangement Record is off.
-- **It turns on Live's arrangement record (`record_mode`) and nothing turns it
-  off**: Live does when the transport stops, by a `stop`, the `endTime` stop or
-  the user. `ppal-update-live-set` cannot change it.
+- **It turns on Live's arrangement record (`record_mode`)**, which Live turns
+  off when the transport stops, by a `stop`, the `endTime` stop or the user. The
+  only thing here that turns it off is a `play-arrangement` without `record`.
+  `ppal-update-live-set` cannot change it.
 - **It turns recording on and calls `start_playing` in the same request**,
   stopped or playing, so the take starts at the start position. Recording on
   alone starts nothing when Live's "Start Transport with Record" is off, and
@@ -160,7 +161,13 @@ position, so `startTime` and `endTime` record an exact range.
   past the range. Not compensated.
 - **After the action lands, an error names it**: `arrangement record on`, then
   `recording started` once the transport is started.
-- **`record: false` plays without recording**, and turns nothing off.
+- **Without `record: true`, `play-arrangement` plays without recording.** With
+  arrangement record on, whether the transport plays or not and whoever turned
+  it on, it turns it off first, in the same request, and answers
+  `record: false`: a running take ends where it was and stays. With it off, the
+  result has no `record`. An armed stop from the recording call is dropped or
+  replaced as on any `play-arrangement`. An error after it names
+  `arrangement record off`.
 - **Exclusive arm.** The API can arm several tracks even with Live's exclusive
   arm on, but arming one can disarm a track the user had armed.
 - **Not probed**: Live's punch-in with a start before the punch point.

@@ -41,6 +41,8 @@ part is a file beside it.
   can and can't be reused.
 - [live-api/performance.md](live-api/performance.md) — what object lifetime
   costs, and how to measure it.
+- [live-api/crashes.md](live-api/crashes.md) — what is known to crash Live, and
+  how to diagnose a new crash.
 - [live-api/arrangement-operations/](live-api/arrangement-operations/README.md)
   — lengthening, splitting and moving arrangement clips.
 - [live-api/device-param-labels.md](live-api/device-param-labels.md) — reading

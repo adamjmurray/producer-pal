@@ -38,6 +38,7 @@ interface Entry {
   path: string;
   params?: Param[];
   actions?: Array<{ action: string; ok?: boolean; detail?: string }>;
+  copied?: { params: number; settings?: string[]; skipped?: string[] };
 }
 
 interface DeviceRead {
@@ -165,6 +166,39 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || LIVE_12_3)(
       expect(entry.actions).toStrictEqual([{ action: "setSlices(0.5, 1)" }]);
       expect(value(device, "sliceBy")).toBe("manual");
       expect(value(device, "slices")).toStrictEqual([0, 0.5, 1]);
+    });
+
+    it("copyParamsFrom says hand-placed slices weren't copied", async () => {
+      const source = await createLoopSimpler();
+
+      await update(source, {
+        params: [{ name: "playbackMode", value: "slicing" }],
+        actions: ["setSlices(0.5, 1)"],
+      });
+
+      const target = await createSimpler();
+      const entry = await update(target, { copyParamsFrom: source });
+
+      expect(entry.copied?.settings).toStrictEqual([
+        "sample",
+        "playbackMode",
+        "sliceBy",
+      ]);
+      expect(entry.copied?.skipped).toStrictEqual([
+        "slices: not copied; place them with setSlices(...)",
+      ]);
+
+      const copy = await read(target, ["params"]);
+
+      expect(value(copy, "sliceBy")).toBe("manual");
+      expect(value(copy, "slices")).toStrictEqual([0]);
+
+      // Once they are placed as the entry says, a copy has nothing to add.
+      await update(target, { actions: ["setSlices(0.5, 1)"] });
+
+      const again = await update(target, { copyParamsFrom: source });
+
+      expect(again.copied).toStrictEqual({ params: 0 });
     });
 
     it("converts a sliced Simpler to a Drum Rack with one pad per slice", async () => {

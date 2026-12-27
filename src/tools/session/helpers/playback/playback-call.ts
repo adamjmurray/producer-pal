@@ -11,6 +11,7 @@ import {
   foldLocatorParams,
   PLAY_ARRANGEMENT,
   type ArrangementParams,
+  type RecordReport,
   type reportArrangementLoop,
 } from "./arrangement-playback.ts";
 import {
@@ -120,8 +121,8 @@ export interface PlaybackResult {
   /** Absent when the final step failed: the call can't say what is playing */
   playing?: boolean;
   startTime?: string;
-  /** play-arrangement with record: recording was turned on */
-  record?: true;
+  /** play-arrangement: true when it records, false when it ended a recording */
+  record?: boolean;
   /** With record: the tracks it records */
   armed?: ArmedTrack[];
   loop?: boolean;
@@ -140,7 +141,7 @@ export interface PlaybackResult {
 export interface PlaybackOutcome {
   playing: boolean;
   startTime?: string;
-  armed?: ArmedTrack[];
+  recording?: RecordReport;
   scene?: FiredScene;
   sync?: string;
   autoStop?: string;

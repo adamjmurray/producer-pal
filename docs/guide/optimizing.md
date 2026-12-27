@@ -16,8 +16,8 @@ head:
 
 Every Producer Pal conversation starts with a fixed overhead: the schemas for
 the tools your client can call, plus the [skills](/features#skills) that teach
-the AI how to use them. With everything switched on that's roughly **114,000
-characters, about 28,500 tokens** before you type a word.
+the AI how to use them. With everything switched on that's roughly **127,000
+characters, about 31,800 tokens** before you type a word.
 
 You can cut that by more than half without giving up anything you actually use.
 Worth doing if you run a [small or local model](/installation/choose-local) with
@@ -28,9 +28,9 @@ Producer Pal.
 
 | Sent at the start of every conversation | Characters | Tokens  |
 | --------------------------------------- | ---------- | ------- |
-| Tool schemas (the 22 default tools)     | ~53,000    | ~13,200 |
-| [Skills](/features#skills)              | ~61,000    | ~15,300 |
-| **Total**                               | ~114,000   | ~28,500 |
+| Tool schemas (the 22 default tools)     | ~56,000    | ~13,900 |
+| [Skills](/features#skills)              | ~71,000    | ~17,900 |
+| **Total**                               | ~127,000   | ~31,800 |
 
 On top of that: your [context and memory](/guide/context), however much you've
 written. Then per message, your prompt, the AI's reply, and the result of every
@@ -55,9 +55,9 @@ Schemas plus skills, measured against the default toolset:
 
 | Toolset           | Tools | Characters | Tokens  | Saved |
 | ----------------- | ----- | ---------- | ------- | ----- |
-| Default           | 22    | ~114,000   | ~28,500 | 0%    |
-| `core,clip,track` | 9     | ~68,000    | ~17,000 | 41%   |
-| `read-only`       | 8     | ~36,000    | ~8,900  | 69%   |
+| Default           | 22    | ~127,000   | ~31,800 | 0%    |
+| `core,clip,track` | 9     | ~78,000    | ~19,500 | 39%   |
+| `read-only`       | 8     | ~44,000    | ~11,000 | 65%   |
 
 Those two rows are one tool apart and save very different amounts: `read-only`
 wins because dropping every writer takes the whole write-side half of the skills
@@ -87,14 +87,14 @@ to a much shorter set, and advanced parameters come out of the tool schemas.
 
 | All tools enabled      | Standard | Small model mode |
 | ---------------------- | -------- | ---------------- |
-| Schemas (characters)   | ~53,000  | ~28,000          |
-| Skills (characters)    | ~61,000  | ~4,100           |
-| **Total (characters)** | ~114,000 | **~32,000**      |
-| **Total (tokens)**     | ~28,500  | **~8,000**       |
+| Schemas (characters)   | ~56,000  | ~28,000          |
+| Skills (characters)    | ~71,000  | ~5,000           |
+| **Total (characters)** | ~127,000 | **~33,000**      |
+| **Total (tokens)**     | ~31,800  | **~8,300**       |
 
-That's 72% off, the largest single reduction available, and it stacks with a
-narrow toolset: `read-only` in small model mode comes to ~11,000 characters
-(~2,800 tokens), 90% off.
+That's 74% off, the largest single reduction available, and it stacks with a
+narrow toolset: `read-only` in small model mode comes to ~11,600 characters
+(~2,900 tokens), 91% off.
 
 It isn't a pure cost lever, though. It exists to make
 [local models](/installation/choose-local) viable, so it trades away capability:
@@ -112,22 +112,22 @@ changes with the notation, and the three differ a lot:
 
 | Notation    | Notation guide (characters) | All skills (characters) | All skills (tokens) |
 | ----------- | --------------------------- | ----------------------- | ------------------- |
-| `bar\|beat` | ~8,600                      | ~61,000                 | ~15,300             |
-| `stark`     | ~3,800                      | ~56,000                 | ~14,100             |
-| `midi-json` | ~1,000                      | ~54,000                 | ~13,400             |
+| `bar\|beat` | ~8,700                      | ~71,000                 | ~17,900             |
+| `stark`     | ~3,800                      | ~67,000                 | ~16,600             |
+| `midi-json` | ~1,100                      | ~64,000                 | ~16,000             |
 
 `midi-json` needs an eighth of the guidance `bar|beat` does. It's a JSON array
 of note objects, so there's little to teach, and nothing extra for writing
 notes. Everything else in the skills is notation-neutral, so that gap _is_ the
 whole difference between the two totals.
 
-Still, pick for fit rather than size: the guide is a small slice of the ~114,000
+Still, pick for fit rather than size: the guide is a small slice of the ~127,000
 characters a conversation starts with, and the notation decides how well your
 model actually writes music. `midi-json` for coding agents, `stark` for small
 models, `bar|beat` for conversation.
 
 In [small model mode](#small-model-mode) the order changes (`stark`'s basic
-guide is ~3,100 characters against `bar|beat`'s ~1,500), so the standing
+guide is ~3,100 characters against `bar|beat`'s ~1,900), so the standing
 recommendation of `stark` for local models is about reliability, not size.
 
 ## Keep responses compact

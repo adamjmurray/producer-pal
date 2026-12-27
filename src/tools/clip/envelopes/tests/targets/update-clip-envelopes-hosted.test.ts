@@ -22,6 +22,7 @@ import {
   infoReply,
   installWrapper,
 } from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
+import { WRAPPER_OUTDATED } from "#src/tools/shared/device/helpers/params/hosted-automation-slots.ts";
 import {
   answerAsWrapper,
   FULL_BANK,
@@ -309,7 +310,7 @@ describe("updateClip - envelopes on a hosted plug-in's param", () => {
     [
       "whose slots can't be read",
       { slots: () => ({ success: false, error: "unknown op slots" }) },
-      "this wrapper is out of date; create the hosted plug-in again",
+      WRAPPER_OUTDATED,
     ],
     ["that doesn't answer", {}, "the hosted plug-in didn't answer"],
   ])("skips a wrapper %s", async (_why, replies, detail) => {

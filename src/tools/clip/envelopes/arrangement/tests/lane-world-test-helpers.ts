@@ -46,6 +46,13 @@ export interface LaneWorldOptions {
   noScratchClip?: boolean;
   /** The track's `playing_slot_index`: -1 when it follows the arrangement */
   playingSlotIndex?: number;
+  /** How far past its own length a session clip's copy ends, in beats */
+  stampOverrun?: number;
+  /**
+   * How much longer a clip reads past the Set's end than in its own spot, in
+   * beats, as unwarped audio does where the tempo is faster
+   */
+  parkedStretch?: number;
 }
 
 /** What a hook says about the call it is shown. */
@@ -65,10 +72,16 @@ export interface LaneWorld {
   scenesMade: number[];
   /** How many times a clip was made with `create_clip`, as a MIDI scratch clip is */
   midiClipsMade: number;
-  /** Called before each copy: throw to fail it, or return "decline" for Live's no-op */
-  onCopy: (call: CopyHookCall) => "decline" | undefined;
-  /** Called before each arrangement delete */
-  onDelete: (id: string) => void;
+  /**
+   * Called before each copy: throw to fail it, or return "decline" for Live's
+   * no-op or "throw-after" to fail once the copy is made
+   */
+  onCopy: (call: CopyHookCall) => "decline" | "throw-after" | undefined;
+  /**
+   * Called before each arrangement delete: throw to fail it, or return
+   * "decline" to leave the clip without an error
+   */
+  onDelete: (id: string) => "decline" | undefined;
   /** Called before the scratch clip is deleted */
   onSlotDelete: () => void;
   /** The ids on the main lane, in start order */
@@ -97,6 +110,8 @@ interface State {
   takeLaneEnd: number | undefined;
   noScratchClip: boolean;
   audio: boolean;
+  stampOverrun: number;
+  parkedStretch: number;
   counts: { copies: number; made: number; clips: number };
 }
 
@@ -116,7 +131,7 @@ export function registerLaneWorld(options: LaneWorldOptions = {}): LaneWorld {
     scenesMade: [],
     midiClipsMade: 0,
     onCopy: () => undefined,
-    onDelete: () => {},
+    onDelete: () => undefined,
     onSlotDelete: () => {},
     laneIds: () => [],
     sceneCount: () => 0,
@@ -143,6 +158,8 @@ export function registerLaneWorld(options: LaneWorldOptions = {}): LaneWorld {
     takeLaneEnd: options.takeLaneEnd,
     noScratchClip: options.noScratchClip === true,
     audio: options.audio === true,
+    stampOverrun: options.stampOverrun ?? 0,
+    parkedStretch: options.parkedStretch ?? 0,
     counts: { copies: 0, made: 0, clips: 0 },
   };
 
@@ -357,7 +374,10 @@ function registerTrack(state: State): void {
       delete_clip: (id) => {
         const bare = String(id).replace(/^id /, "");
 
-        state.world.onDelete(bare);
+        if (state.world.onDelete(bare) === "decline") {
+          return;
+        }
+
         state.world.deleted.push(bare);
         state.lane.delete(bare);
         deleteMockObject(bare);
@@ -369,7 +389,8 @@ function registerTrack(state: State): void {
 
 /**
  * Track.duplicate_clip_to_arrangement: a copy of the clip, replacing the clips
- * under its span. A copy of an arrangement clip keeps its properties.
+ * under its span. A copy of an arrangement clip keeps its properties, and
+ * throws when a clip is in the way, since that can crash Live.
  * @param state - The Set
  * @param sourceId - The clip copied
  * @param at - Where it goes, in beats
@@ -386,25 +407,33 @@ function copyToArrangement(
 
   state.world.copies.push(call);
 
-  if (
-    state.world.onCopy({ count, source: sourceId, at: start }) === "decline"
-  ) {
+  const outcome = state.world.onCopy({ count, source: sourceId, at: start });
+
+  if (outcome === "decline") {
     return ["id", 0];
   }
 
   const source = lookupMockObject(sourceId)?.properties ?? {};
   const length =
     source.is_arrangement_clip === 1
-      ? (source.end_time as number) - (source.start_time as number)
-      : ((source.loop_end ?? source.length) as number);
+      ? (source.end_time as number) -
+        (source.start_time as number) -
+        stretchAt(state, source.start_time as number) +
+        stretchAt(state, start)
+      : ((source.loop_end ?? source.length) as number) + state.stampOverrun;
   const end = start + length;
+  const covered = [...state.lane]
+    .filter(([, span]) => span.start < end && span.end > start)
+    .map(([laneId]) => laneId);
+
+  if (source.is_arrangement_clip === 1 && covered.length > 0) {
+    throw new Error(`Live can crash: copied onto ${covered.join(", ")}`);
+  }
+
   const id = String(800 + state.counts.made++);
 
-  for (const [laneId, span] of state.lane) {
-    if (span.start < end && span.end > start) {
-      state.lane.delete(laneId);
-      deleteMockObject(laneId);
-    }
+  for (const laneId of covered) {
+    replaceUnder(state, laneId, start, end);
   }
 
   const kept = source.is_arrangement_clip === 1 ? source : {};
@@ -423,7 +452,48 @@ function copyToArrangement(
   refreshLane(state);
   call.made = id;
 
+  if (outcome === "throw-after") {
+    throw new Error("boom");
+  }
+
   return ["id", id];
+}
+
+/**
+ * @param state - The Set
+ * @param at - A clip's start, in beats
+ * @returns How much longer the clip reads there than in the Set, in beats
+ */
+function stretchAt(state: State, at: number): number {
+  return at >= state.songLengthAtStart ? state.parkedStretch : 0;
+}
+
+/**
+ * What a copy does to a clip in its way: a later clip it only reaches into
+ * loses its head, and any other goes.
+ * @param state - The Set
+ * @param id - The clip in the way
+ * @param start - Where the copy starts, in beats
+ * @param end - Where it ends, in beats
+ */
+function replaceUnder(
+  state: State,
+  id: string,
+  start: number,
+  end: number,
+): void {
+  const span = state.lane.get(id) as Span;
+  const properties = lookupMockObject(id)?.properties;
+
+  if (properties != null && span.start > start && span.end > end) {
+    state.lane.set(id, { start: end, end: span.end });
+    properties.start_time = end;
+
+    return;
+  }
+
+  state.lane.delete(id);
+  deleteMockObject(id);
 }
 
 /**

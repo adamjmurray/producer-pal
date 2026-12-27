@@ -58,8 +58,9 @@ Live and pick **Producer Pal** as a Control Surface. See
 This is the highest-leverage thing you can do, and the easiest to skip. Producer
 Pal remembers things in [three layers](/guide/context): **project context**
 (what this Set is), **global context** (what you always want), and **memory**
-(what the AI has learned about you). All three are sent on every conversation,
-so the AI starts out knowing your project instead of asking.
+(what the AI has learned about you). Both contexts are sent on every
+conversation, plus an index of the memories, which the AI reads in full when
+they're relevant. So the AI starts out knowing your project instead of asking.
 
 You can write them by hand in the
 [context editor](/guide/context#the-context-editor), or just tell the AI:
@@ -248,6 +249,62 @@ polyrhythmic patterns:
 - **Polyrhythms**: make a 3-bar pattern, layer another track onto it, and ask
   for a 4-bar clip in the new track. The two phase against each other every 12
   bars.
+
+## Work in a full Set
+
+In a Set that already has a lot in it, say where new parts go and what to leave
+alone.
+
+### Remix around stems
+
+Put the song's stems on their own audio tracks first:
+
+> build a new version of the chorus around the vocal stem. put new drums and
+> bass under it, on new tracks
+
+The AI can copy sections of the stems to new places, pitch shift them, and write
+MIDI around them. Producer Pal doesn't split a song into stems or detect key or
+tempo from audio, so bring the stems in yourself and give it both, or set them
+on your Set.
+
+### Add a part inside a group
+
+> add a new MIDI track for a sub bass inside my bass group
+
+The new track goes in before a track that's already in the group, so it can't be
+the group's last one. Producer Pal
+[can't move existing tracks into a group](/features/limitations#tracks-can-t-be-grouped-or-ungrouped).
+
+### Try two versions side by side
+
+> make a copy of my vocal track without its clips, put a chopped version on it,
+> and mute the copy
+
+The original keeps the full vocal. The copy keeps the track's devices, and a
+copy of a grouped track stays in the group. Switch between them with the track
+on/off buttons.
+
+### Build a transition at a locator
+
+Add a locator where the transition should start, then use its name:
+
+> starting at the locator called "transition", build an 8-bar transition into
+> the next section on new tracks, using pieces of the vocal
+
+A locator name works in place of a bar number. Say how long you want it, or it
+may run longer than you expected. In a Set that changes time signature,
+[arrangement positions are wrong](/features/limitations#time-signature-changes-aren-t-visible).
+
+### Split the work between agents
+
+> we need a second version of this song. give drums, music and vocals each to a
+> separate agent, each on its own tracks
+
+This needs an AI app that can run several agents at once, such as a coding
+agent, or the Chat UI's experimental [Subagents](/features#subagents). Producer
+Pal applies their changes one at a time, so a big change makes the others wait.
+Adding a track shifts the positions of the tracks after it, so have the new
+tracks made before handing out the work.
 
 ## Tips
 

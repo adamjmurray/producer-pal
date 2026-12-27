@@ -29,5 +29,5 @@ pricing.
 
 ## Model Notes
 
-- GPT-6.1 Terra recommended by default
-- Also available: GPT-6.2 Sol, GPT-6.3 Astra, GPT-6 Luna
+- GPT-6.2 Sol recommended
+- Also available: GPT-6.1 Terra, GPT-6.3 Astra, GPT-6 Luna

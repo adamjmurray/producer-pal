@@ -329,13 +329,16 @@ ignores other listeners after it, so two of them stay put.
 **Producer Pal's writes agree with it.** Every tool that places a device puts it
 just before a listener whose Keep Last is on, instead of after it: `d+` and any
 index past the listener. The listener would only move itself back, and the
-result would name a path that's gone. Producer Pal asks each Max audio effect in
-the container for `listener_info` over the plug-in host bus
-(`{listener: true, keepLast}`), only when the index could land past one. A
-listener built before Keep Last doesn't answer, so it reads as off. A listener
-being placed is not held back (listeners ignore each other), and moving a
-listener to `d+` puts it last. The rule is in `keep-last-listener.ts`, shared by
-every placement route; see the object-paths catalog in the tool-behavior specs.
+result would name a path that's gone. The exception is a MIDI effect or
+instrument appended with `insert_device`: it takes no index, since Live refuses
+one past the type's own section and already sorts it ahead of the listener.
+Producer Pal asks each Max audio effect in the container for `listener_info`
+over the plug-in host bus (`{listener: true, keepLast}`), only when the index
+could land past one. A listener built before Keep Last doesn't answer, so it
+reads as off. A listener being placed is not held back (listeners ignore each
+other), and moving a listener to `d+` puts it last. The rule is in
+`keep-last-listener.ts`, shared by every placement route; see the object-paths
+catalog in the tool-behavior specs.
 
 ### Level-matching
 

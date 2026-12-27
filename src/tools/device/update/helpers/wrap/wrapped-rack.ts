@@ -11,6 +11,7 @@ import {
   positionBeforeKeepLast,
   refreshListener,
 } from "#src/tools/device/placement/keep-last-listener.ts";
+import { nativeDeviceKind } from "#src/tools/shared/device/helpers/path/device-fit.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { type NamedTarget } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { pathField } from "#src/tools/shared/validation/object-path-for-api.ts";
@@ -71,14 +72,18 @@ export function insertRack(
   leaving: LiveAPI[] = [],
 ): LiveAPI {
   const rackName = RACK_TYPE_TO_DEVICE_NAME[rackType];
-  // Never past a listener that keeps itself last.
-  const slot = positionBeforeKeepLast(container, position, { leaving });
   // Append (no index) at the end: Live refuses index 0 on an empty track or
   // chain. Count here, after a wrapped instrument has moved out. Never pass 0
   // for "no index" — that puts the rack first.
-  const appends = slot == null || slot === container.getChildCount("devices");
+  const asked =
+    position === container.getChildCount("devices") ? null : position;
+  // Never past a listener that keeps itself last.
+  const slot = positionBeforeKeepLast(container, asked, {
+    leaving,
+    kind: nativeDeviceKind(rackName),
+  });
   const rackId = (
-    appends
+    slot == null
       ? container.call("insert_device", rackName)
       : container.call("insert_device", rackName, slot)
   ) as string;

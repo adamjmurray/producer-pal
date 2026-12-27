@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   lastPowerShellScript,
   powerShellReturns,
+  UTF8_OUTPUT,
 } from "#evals/scenarios/helpers/open-live-set/windows/powershell-test-helpers.ts";
 import {
   windowsAnswerDialog,
@@ -79,6 +80,13 @@ describe("open-live-set on Windows", () => {
       "Untitled",
       "Live",
     ]);
+  });
+
+  it("asks PowerShell for UTF-8, so a non-ASCII Set name survives", async () => {
+    powerShellReturns("Café 東京* - Ableton Live 12 Suite\r\n");
+
+    await expect(windowsWindowTitles()).resolves.toStrictEqual(["Café 東京"]);
+    expect(lastPowerShellScript().startsWith(UTF8_OUTPUT)).toBe(true);
   });
 
   it("reads no windows or dialog text when Live isn't running", async () => {

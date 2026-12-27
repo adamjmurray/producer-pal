@@ -143,6 +143,56 @@ describe("playback - play-arrangement with record", () => {
     expect(result).not.toHaveProperty("armed");
   });
 
+  // Live leaves record_mode on until the transport stops, so a play during a
+  // take would record another over what is at the new position.
+  it.each([
+    ["no record", {}, true],
+    ["record: false", { record: false }, true],
+    ["record armed on a stopped transport", {}, false],
+  ])(
+    "turns arrangement record off before playing with %s",
+    (_, args, playing) => {
+      setupRecordingSet(playing, { record_mode: 1 });
+
+      const result = playback({ action: PLAY, startTime: "5|1", ...args });
+
+      expect(liveSetWrites()).toStrictEqual([
+        ["record_mode", 0],
+        ["start_time", 16],
+        ["back_to_arranger", 0],
+        ["start_playing"],
+      ]);
+      expect(result).toStrictEqual({
+        playing: true,
+        record: false,
+        loop: false,
+      });
+    },
+  );
+
+  it("starts a new take over a running one with record: true", () => {
+    setupRecordingSet(true, { record_mode: 1 });
+
+    const result = playback({ action: PLAY, startTime: "5|1", record: true });
+
+    expect(liveSetWrites()).toStrictEqual(RECORD_WRITES);
+    expect(result.record).toBe(true);
+  });
+
+  it.each(["update-arrangement", "stop"])(
+    "leaves arrangement record to Live on %s",
+    (action) => {
+      setupRecordingSet(true, { record_mode: 1 });
+
+      const result = playback({ action, startTime: "5|1" });
+
+      expect(liveSetWrites().map(([name]) => name)).not.toContain(
+        "record_mode",
+      );
+      expect(result).not.toHaveProperty("record");
+    },
+  );
+
   it("refuses record with count-in on, changing nothing", () => {
     setupRecordingSet(false, { count_in_duration: 1 });
 
@@ -209,13 +259,65 @@ describe("playback - record failing after Live changed", () => {
       "Live refused start_playing; already changed: start time, arrangement record on",
     );
   });
+
+  it("names the ended take when starting a plain play then fails", () => {
+    liveSet = setupRecordingSet(true, { record_mode: 1 }).liveSet;
+    liveSet.call.mockImplementation((name: string) => {
+      if (name === "start_playing") {
+        throw new Error("Live refused start_playing");
+      }
+    });
+
+    expect(() => playback({ action: PLAY, startTime: "5|1" })).toThrow(
+      "Live refused start_playing; already changed: arrangement record off, start time",
+    );
+  });
 });
 
 describe("playback - record with endTime", () => {
+  /**
+   * Record to 2|1 with a deadline too short to hold for it, so the stop is
+   * still armed after.
+   */
+  async function startTakeWithArmedStop(): Promise<void> {
+    const world = setupTransport();
+    const result = await playback(
+      { action: PLAY, startTime: "1|1", endTime: "2|1", record: true },
+      { deadline: world.now() },
+    );
+
+    expect(result.autoStop).toContain("playing");
+    world.liveSet.properties.record_mode = 1;
+  }
+
   afterEach(async () => {
     clearAutoStop();
     await Promise.resolve();
     vi.unstubAllGlobals();
+  });
+
+  it("drops the recording's armed stop on a plain play", async () => {
+    await startTakeWithArmedStop();
+
+    expect(playback({ action: PLAY, startTime: "5|1" }).record).toBe(false);
+
+    const waited = await playback({ action: "wait-for-stop" });
+
+    expect(waited.autoStop).toBe("no stop armed");
+    expect(waited.playing).toBe(true);
+  });
+
+  it("replaces the recording's armed stop on a play with endTime", async () => {
+    await startTakeWithArmedStop();
+
+    const result = await playback({
+      action: PLAY,
+      startTime: "5|1",
+      endTime: "6|1",
+    });
+
+    expect(result.record).toBe(false);
+    expect(result.autoStop).toBe("stopped at 6|1");
   });
 
   // The mock transport, like Live with "Start Transport with Record" off, only

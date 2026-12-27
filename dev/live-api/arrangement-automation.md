@@ -99,8 +99,10 @@ nothing, so the route is:
    nothing.
 3. **Stamp**: `duplicate_clip_to_arrangement(scratch, clip.start_time)` writes
    the lane and replaces the clip with an empty one.
-4. **Put back**: `duplicate_clip_to_arrangement(parked, clip.start_time)`
-   restores the clip (new id) and writes nothing to the lane.
+4. **Put back**: delete the stamped clip whole (the lane keeps what it wrote,
+   and copying onto a clip can crash Live, see [crashes.md](crashes.md)), then
+   `duplicate_clip_to_arrangement(parked, clip.start_time)` restores the clip
+   (new id) and writes nothing to the lane.
 5. Delete the parked copy and the scratch clip.
 
 Parking beats re-creating the clip from its notes: the copy keeps everything the

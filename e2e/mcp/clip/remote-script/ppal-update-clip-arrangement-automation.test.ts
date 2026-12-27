@@ -330,5 +330,20 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
       ]);
       expect((await readWithoutId(result.id)).warping).toBe(false);
     });
+
+    it("leaves no extra clip beside an unwarped audio clip that is off the grid", async () => {
+      const id = await createUnwarpedDrumLoop(ctx.client!, "t5[3|1.71]");
+      const spans = async () =>
+        (await readArrangementClips(ctx.client!, EMPTY_AUDIO_TRACK)).map(
+          ({ path, arrangementLength }) => ({ path, arrangementLength }),
+        );
+      const before = await spans();
+
+      const result = await update({ id, envelopes: "pan: 1|1 0.5" });
+
+      expect(result).toStrictEqual(expect.objectContaining({ envelopes: 1 }));
+      expect(before).toHaveLength(1);
+      expect(await spans()).toStrictEqual(before);
+    });
   },
 );

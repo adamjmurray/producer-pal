@@ -124,6 +124,21 @@ function fileName(item: LibraryItem): string {
 /** A filter every search here sends, since a search with none is refused. */
 const SOME = { query: "a" };
 
+/**
+ * Run one search for plug-in preset folder items, and the same one without
+ * asking for them.
+ * @returns Both results
+ */
+async function searchWithAndWithoutPresetFolders(): Promise<{
+  asked: LibrarySearchResult;
+  result: LibrarySearchResult;
+}> {
+  return {
+    asked: await search({ ...SOME, source: "preset-folder", limit: 1 }),
+    result: await search({ ...SOME, limit: 200 }),
+  };
+}
+
 /** Live's database directory, or null on a platform that has none. */
 const DB_DIR = liveDatabaseDir();
 
@@ -293,15 +308,10 @@ describe("ppal-library", () => {
       }
     });
 
-    it("leaves plug-in preset folder items out unless asked, and says so", async ({
+    it("leaves plug-in preset folder items out unless asked", async ({
       skip,
     }) => {
-      const asked = await search({
-        ...SOME,
-        source: "preset-folder",
-        limit: 1,
-      });
-      const result = await search({ ...SOME, limit: 200 });
+      const { asked, result } = await searchWithAndWithoutPresetFolders();
 
       skip(result.items.length === 0, "no library items match the query");
 
@@ -310,15 +320,31 @@ describe("ppal-library", () => {
       }
 
       expect(asked.note).toBeUndefined();
+    });
 
-      // Only machines with plug-in sample libraries have anything to report.
-      if (asked.items.length > 0) {
-        expect(result.note).toMatch(
-          /^\d+ matching files? in plug-in preset folders left out; source: preset-folder includes them$/,
-        );
-      } else {
-        expect(result.note).toBeUndefined();
-      }
+    // Only machines with plug-in sample libraries have anything to report.
+    it("says how many plug-in preset folder items it left out", async ({
+      skip,
+    }) => {
+      const { asked, result } = await searchWithAndWithoutPresetFolders();
+
+      skip(result.items.length === 0, "no library items match the query");
+      skip(asked.items.length === 0, "no plug-in preset folder items match");
+
+      expect(result.note).toMatch(
+        /^\d+ matching files? in plug-in preset folders left out; source: preset-folder includes them$/,
+      );
+    });
+
+    it("has no note when no plug-in preset folder items were left out", async ({
+      skip,
+    }) => {
+      const { asked, result } = await searchWithAndWithoutPresetFolders();
+
+      skip(result.items.length === 0, "no library items match the query");
+      skip(asked.items.length > 0, "plug-in preset folder items match");
+
+      expect(result.note).toBeUndefined();
     });
 
     // A drum kit is an .adg, so a preset search for one finds nothing.
@@ -484,19 +510,20 @@ describe("ppal-library", () => {
   // the install that is running. A lookup that picked another major's DB —
   // higher-numbered, or newer on disk — would read stale tags here.
   describe.skipIf(DB_DIR == null || LIVE_12_3)("database selection", () => {
-    it("reads the running Live major's files database", async (test) => {
+    it("reads the running Live major's files database", async ({ skip }) => {
       const major = Number.parseInt(await readLiveVersion(ctx.client!), 10);
       const dbPath = await filesDbForMajor(major);
 
-      if (dbPath == null) {
-        test.skip(`no Live-files DB for Live ${major} on this machine`);
-      } else {
-        const expected = await readTagsDirectly(dbPath);
-        const result = await listTags({ limit: TAG_LIMIT });
+      skip(
+        dbPath == null,
+        `no Live-files DB for Live ${major} on this machine`,
+      );
 
-        expect(result.dbAvailable).toBe(true);
-        expect(result.tags).toStrictEqual(expected);
-      }
+      const expected = await readTagsDirectly(dbPath!);
+      const result = await listTags({ limit: TAG_LIMIT });
+
+      expect(result.dbAvailable).toBe(true);
+      expect(result.tags).toStrictEqual(expected);
     });
   });
 });

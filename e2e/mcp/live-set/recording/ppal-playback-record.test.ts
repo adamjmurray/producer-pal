@@ -33,7 +33,7 @@ const ctx = setupMcpTestContext();
 const { callPlayback, playback, isPlaying } = playbackCalls(ctx);
 
 type RecordResult = PlaybackResult & {
-  record?: true;
+  record?: boolean;
   armed?: Array<{ id: string; path?: string }>;
   autoStop?: string;
 };
@@ -132,6 +132,9 @@ describe("ppal-playback play-arrangement with record", () => {
   });
 
   afterEach(async () => {
+    // A test that failed midway may have left a take running.
+    await callPlayback({ action: "stop" });
+
     if (track != null) {
       await call("ppal-delete", { id: track.id, type: "track" });
       track = null;
@@ -189,6 +192,43 @@ describe("ppal-playback play-arrangement with record", () => {
 
       await sleep(500);
       await expectOneTakeAtBar3(track.path!);
+    },
+    TEST_MS,
+  );
+
+  it(
+    "ends the running take on a plain play, and records nothing there",
+    async (testCtx) => {
+      await skipWithCountIn(ctx.client!, testCtx);
+      track = await createArmedAudioTrack();
+
+      await playback({
+        action: "play-arrangement",
+        startTime: "3|1",
+        record: true,
+      });
+      await sleep(2000);
+      expect(await readRecordMode()).toBe(1);
+
+      const result: RecordResult = await playback({
+        action: "play-arrangement",
+        startTime: "1|1",
+      });
+
+      expect(result.playing).toBe(true);
+      expect(result.record).toBe(false);
+
+      // Long enough for a stray take at 1|1 to show.
+      await sleep(1500);
+      expect(await isPlaying()).toBe(true);
+      expect(await readRecordMode()).toBe(0);
+
+      await playback({ action: "stop" });
+      await sleep(500);
+      const take = await expectOneTakeAtBar3(track.path!);
+
+      // 2 s at 108 BPM is 3.6 beats; calls in between run it longer.
+      expect(take.endBeats - take.startBeats).toBeGreaterThan(2.5);
     },
     TEST_MS,
   );

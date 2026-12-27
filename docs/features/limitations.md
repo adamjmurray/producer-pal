@@ -53,19 +53,24 @@ them works fully: no mapping step, nothing to keep in sync.
 
 ## Some Moves Drop Clip Envelopes
 
-Envelopes you already have are safe through most edits: they live in the clip,
-so they travel with it. The exception is any move that has to **re-create** the
-clip (from its notes for MIDI, from its sample for audio), which leaves the
-envelopes behind:
+A session clip's envelopes are safe through most edits: they live in the clip,
+so they travel with it. In the Arrangement, automation belongs to the track, so
+it stays where it was when a clip moves (see
+[below](#arrangement-automation-replaces-the-lane-over-the-clip)).
 
-- duplicating a clip onto or off a take lane
-- moving an arrangement clip onto or off a take lane
-- moving an arrangement clip to another track
-- moving an arrangement clip back into a session slot
+Moving or duplicating a session clip **to another track** drops its device
+envelopes, even if that track has the same devices. The track's own volume, pan
+and send envelopes are kept, and the result says when device envelopes were
+dropped.
 
-A move along a track's own arrangement lane is not affected. A re-created audio
-clip also loses any warp markers you edited by hand, and the result says which
-of the two applied.
+Some moves and copies have to **re-create** the clip (from its notes for MIDI,
+from its sample for audio), which leaves all of its envelopes behind:
+
+- moving or duplicating a clip onto or off a take lane
+- moving or duplicating an arrangement clip into a session slot
+
+A re-created audio clip also loses any warp markers you edited by hand, and the
+result says which of the two applied.
 
 ## Replacing a Note Removes Its MPE
 
@@ -82,6 +87,10 @@ loses its MPE when an edit replaces it:
 Producer Pal can't see MPE in a clip, so it can't warn you or put it back;
 Live's undo restores it. Keep a copy of a clip with MPE you care about before
 asking for edits like these.
+
+Producer Pal can add per-note expression of its own as clip automation, which
+these edits don't remove unless they re-create the clip. See
+[Per-Note Expression](/guide/automation#mpe).
 
 ## Arrangement Automation Replaces the Lane Over the Clip
 
@@ -171,9 +180,11 @@ outside the group.
 ## Step Sequencer Clips Can't Be Read or Edited
 
 Live 13 adds step sequencer clips. Producer Pal recognizes one, and can rename,
-recolor, move and copy it like any other clip. But it can't see or change the
-steps inside, can't create one, and can't turn a regular MIDI clip into one. Ask
-the AI to add notes to one and it will tell you it can't.
+recolor, move and copy it. But it can't see or change the steps inside, can't
+create one, and can't turn a regular MIDI clip into one. That also means it
+can't move or copy one onto or off a take lane, or from the Arrangement into a
+session slot, since those [re-create the clip](#some-moves-drop-clip-envelopes).
+Ask the AI to add notes to one and it will tell you it can't.
 
 If you want the AI to write a pattern, have it use a regular MIDI clip.
 

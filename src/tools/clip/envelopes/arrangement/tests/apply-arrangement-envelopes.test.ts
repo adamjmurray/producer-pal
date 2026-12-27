@@ -129,8 +129,25 @@ describe("applyClipEnvelopes - arrangement clip", () => {
     expect(copiesMade(world)).toStrictEqual(PARK_STAMP_RESTORE);
     expect(entry).toStrictEqual({ id: "802", path: "t0[5|1]", envelopes: 1 });
     expect(world.laneIds()).toStrictEqual(["802"]);
-    expect(world.deleted).toStrictEqual(["800"]);
+    // The stamped clip goes before the parked one is copied over its place.
+    expect(world.deleted).toStrictEqual(["801", "800"]);
   });
+
+  it.each([
+    ["a hair", 0.0004],
+    ["a visible sliver", 0.25],
+  ])(
+    "leaves no piece of a stamped clip that ends %s late",
+    async (_name, stampOverrun) => {
+      world = registerLaneWorld({ stampOverrun });
+
+      const entry = await apply([RAMP]);
+
+      expect(entry).toStrictEqual({ id: "802", path: "t0[5|1]", envelopes: 1 });
+      expect(world.laneIds()).toStrictEqual(["802"]);
+      expect(world.deleted).toStrictEqual(["801", "800"]);
+    },
+  );
 
   it("writes the lines into a scratch clip as long as the clip, from its start", async () => {
     await apply([RAMP]);
@@ -250,6 +267,36 @@ describe("applyClipEnvelopes - arrangement clip", () => {
     expect(
       lanes.clips({ kind: "track", trackIndex: 0 }).map(({ id }) => id),
     ).toStrictEqual(["802"]);
+  });
+
+  it("leaves the next clip alone when the parked copy reads longer", async () => {
+    world = registerLaneWorld({
+      parkedStretch: 2,
+      neighbors: [{ id: "901", start: 24, end: 26 }],
+    });
+
+    const entry = await apply([RAMP]);
+
+    expect(entry).toStrictEqual({ id: "802", path: "t0[5|1]", envelopes: 1 });
+    expect(world.laneIds()).toStrictEqual(["802", "901"]);
+    expect(world.deleted).toStrictEqual(["801", "800"]);
+  });
+
+  it("tells the lane view when the stamped clip cut into the next one", async () => {
+    const lanes = new LaneView();
+
+    world = registerLaneWorld({
+      stampOverrun: 0.25,
+      neighbors: [{ id: "901", start: 24, end: 32 }],
+    });
+    lanes.clips({ kind: "track", trackIndex: 0 });
+
+    await apply([RAMP], { lanes });
+
+    expect(lanes.clips({ kind: "track", trackIndex: 0 })).toStrictEqual([
+      { id: "901", start: 24.25, end: 32 },
+      { id: "802", start: CLIP_START, end: 24 },
+    ]);
   });
 
   it("says a point past the clip's end never plays", async () => {

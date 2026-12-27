@@ -9,6 +9,7 @@
     Sounds racks, custom folders)
   - opening a plug-in's editor window
   - [full control of a plug-in](/guide/plugins), to reach all its parameters
+  - giving a MIDI clip its own scale (this one needs Live 12.4.15 or later)
 
   Use the version of Max bundled with Live, or make sure your standalone Max is
   up to date.

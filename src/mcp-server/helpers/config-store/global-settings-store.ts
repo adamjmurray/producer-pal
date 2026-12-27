@@ -17,6 +17,7 @@ import { nodeWarn } from "../../node-for-max-logger.ts";
 import {
   homeConfigDir,
   isHomeConfigDirInert,
+  stripBom,
   writeConfigFileAtomic,
 } from "./config-markdown-store.ts";
 
@@ -227,7 +228,7 @@ function readRawStrict(): Record<string, unknown> {
   let text: string;
 
   try {
-    text = readFileSync(target, "utf8");
+    text = stripBom(readFileSync(target, "utf8"));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return {};

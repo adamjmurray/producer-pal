@@ -51,16 +51,18 @@ Part of [Skip entries, tool by tool](README.md).
   within about six significant digits count as matching, since that is all Max
   passes. `skipped` names each param a rack macro owns
   (`Threshold: mapped to a macro`), each setting or param Live refused
-  (`<name>: <reason>`), and, when the two devices list different params, one
-  `N params not on both devices` for those with no partner by name. On a hosted
-  plug-in the copy goes just before the `params` request is sent, and it leaves
-  out a slot that drives a plug-in param `params` names, whether or not that
-  write lands (`Slot 001: drives Env 1 Decay, which the call names`), since a
-  slot's change reaches the plug-in after the call's own write whatever the
-  order; a slot that already matches says nothing. Sidechain routing and a
-  Simpler's pitch bend ranges are not copied. A copy that overrode arrangement
-  automation adds `copyParamsFrom: automation overridden` and the params. A
-  target is refused, with nothing written to it, when it is the source
+  (`<name>: <reason>`), a sliced Simpler's hand-placed slices when the target's
+  differ (`slices: not copied; place them with setSlices(...)`), and, when the
+  two devices list different params, one `N params not on both devices` for
+  those with no partner by name. On a hosted plug-in the copy goes just before
+  the `params` request is sent, and it leaves out a slot that drives a plug-in
+  param `params` names, whether or not that write lands
+  (`Slot 001: drives Env 1 Decay, which the call names`), since a slot's change
+  reaches the plug-in after the call's own write whatever the order; a slot that
+  already matches says nothing. Sidechain routing and a Simpler's pitch bend
+  ranges are not copied. A copy that overrode arrangement automation adds
+  `copyParamsFrom: automation overridden` and the params. A target is refused,
+  with nothing written to it, when it is the source
   (`not copied: this is the source device`), is another type
   (`not copied: the source is Compressor, not EQ Eight`), or the source is gone
   by its turn (`not copied: the source device is gone`). A built-in device's

@@ -22,10 +22,10 @@ to AI by giving it an interface to the Live API.
   **Remote Control** (Setup tab) to also reach it from other computers on your
   network, for
   [phone access](/installation/remote-access#chat-from-a-phone-or-another-computer).
-- **Finish installation…** - Shown while the User Library copy of the device or
-  the remote script is missing or out of date. Opens the Chat UI's
-  [Installation](/guide/chat-ui#installation) tab. Hidden while **Update
-  available** shows.
+- **Finish installation…** - Shown while the User Library copy of the device,
+  the remote script or a companion device is missing or out of date. Opens the
+  Chat UI's [Installation](/guide/chat-ui#installation) tab. Hidden while
+  **Update available** shows.
 - **Update available** - A newer release exists. The **×** dismisses it for that
   version (same as the **×** next to **(update)** in the Chat UI).
 
@@ -121,8 +121,10 @@ built-in [Chat UI](/guide/chat-ui), external MCP clients, and the
   [MIDI Notation](/features/midi-notation) for what each one is good at
 
 AI is taught the notation at the start of a conversation, so switching notation
-takes full effect in a **new conversation**. In an ongoing chat, AI can still
-read your existing notes in the new notation but will keep writing the old one.
+takes full effect in a **new conversation**. A chat already open in the Chat UI
+keeps reading and writing the old notation. Other AI apps that use the device's
+setting switch right away, even though the AI was taught the old notation, so
+start a new conversation there too.
 
 ### Debug
 

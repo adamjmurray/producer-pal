@@ -65,6 +65,38 @@ Parameters of a plug-in added with [full control](/guide/plugins) can be
 automated too. Live shows them under generic slot names, like "Slot 002". See
 [Full Plug-in Control: Automation](/guide/plugins#automation).
 
+## Per-Note Expression (MPE) {#mpe}
+
+Producer Pal can bend, press or slide one note of a chord while the others stay
+put. It does this with **PPal MPE Adapter**, a Max for Live MIDI effect that has
+its own Bend, Pressure and Slide parameters for every pitch. The curves are
+ordinary clip automation on those parameters.
+
+Besides the remote script and Live 12.4, you need:
+
+- **An instrument that supports MPE**, such as Wavetable, on the same track
+  after the adapter. The AI can add the adapter for you.
+- **The adapter in your User Library.** It installs with Producer Pal. If it's
+  missing, install from the Chat UI's **Settings → Installation**, or ask the AI
+  to install Producer Pal.
+- **A matching bend range.** The adapter's **Bend Range** (1 to 48 semitones, 48
+  by default) must be the same as the instrument's per-note bend range, or bends
+  land on the wrong pitch.
+
+A few things to know:
+
+- **A curve belongs to a pitch, not a note.** It shapes every note of that pitch
+  in the clip while it runs. If you transpose the notes, the curves stay on the
+  old pitches.
+- **It's built to add to MPE already in the notes**, recorded from a controller
+  or drawn in Live. Producer Pal can't see or edit that MPE, and
+  [some note edits remove it](/features/limitations#replacing-a-note-removes-its-mpe).
+  The adapter's curves aren't stored in the notes, so note edits leave them
+  alone.
+- **Copying the clip to another track drops the curves**, as with any device
+  automation. Duplicating the whole track keeps them.
+- **Timing isn't sample-accurate.** Values update every 10 ms.
+
 ## Try Asking
 
 - "Read the automation on the clip in track 2, scene 1."
@@ -73,6 +105,8 @@ automated too. Live shows them under generic slot names, like "Slot 002". See
 - "Pan the hi-hat clip slowly from left to right."
 - "Add a send 1 swell on the last bar of the vocal clip."
 - "Clear the volume automation on that session clip."
+- "Bend only the top note of that chord up two semitones over the first bar."
+- "Add a slow pressure swell to the E3 in the pad clip."
 
 ## How It's Written
 

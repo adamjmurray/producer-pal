@@ -70,10 +70,14 @@ models (never download or delete).
 
 ### API Keys Over Plain HTTP
 
-The chat UI keeps your API key in the browser, encrypted. It goes straight from
-your browser to the AI provider, not through a Producer Pal server. (Voice mode,
-which only works on Live's computer, sends the key to Producer Pal on that
-computer to get a short-lived token from the provider.)
+The chat UI keeps your API key in the browser, encrypted. An online provider's
+key goes straight from your browser to the provider, not through a Producer Pal
+server. (Voice mode, which only works on Live's computer, sends the key to
+Producer Pal on that computer to get a short-lived token from the provider.)
+
+A key for local AI on Live's computer, such as Unsloth's, is different: from a
+phone or another computer it goes through Producer Pal to reach the model
+server, over the same unencrypted connection described below.
 
 The encryption keeps your key out of plain-text browser storage, so a stray
 program that scans your files for API keys won't find it. That's a step up from

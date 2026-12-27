@@ -21,6 +21,7 @@ const outDir = resolve(
   rootDir,
   process.env.CHAT_UI_OUT_DIR ?? "max-for-live-device",
 );
+const chatUIPath = join(outDir, "chat-ui.html");
 const buildInputsPath = join(outDir, "chat-ui.inputs.json");
 // The unfinished generative-UI panel is build-flagged; a release UI must carry
 // none of its code.
@@ -50,12 +51,11 @@ export default defineConfig({
       name: "rename-output",
       closeBundle() {
         const oldPath = join(outDir, "index.html");
-        const newPath = join(outDir, "chat-ui.html");
 
         try {
-          renameSync(oldPath, newPath);
+          renameSync(oldPath, chatUIPath);
           console.log(
-            `Renamed ${oldPath.replace(rootDir + "/", "")} -> ${newPath.replace(rootDir + "/", "")}`,
+            `Renamed ${oldPath.replace(rootDir + "/", "")} -> ${chatUIPath.replace(rootDir + "/", "")}`,
           );
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);
@@ -65,12 +65,21 @@ export default defineConfig({
       },
     },
     {
+      // The minifier writes "\0" in a template literal as a raw NUL byte. Max
+      // silently won't run a script with one, and the server bundle inlines this
+      // file. Not `\0`: before a digit that's a syntax error.
+      name: "escape-nul-bytes",
+      closeBundle() {
+        const content = readFileSync(chatUIPath, "utf-8");
+
+        writeFileSync(chatUIPath, content.replaceAll("\0", "\\x00"), "utf-8");
+      },
+    },
+    {
       name: "add-license-header",
       closeBundle() {
-        const filePath = join(outDir, "chat-ui.html");
-
         try {
-          const content = readFileSync(filePath, "utf-8");
+          const content = readFileSync(chatUIPath, "utf-8");
 
           const licenseHeader = `<!--
 ${licenseText}
@@ -96,9 +105,9 @@ See https://github.com/adamjmurray/producer-pal/tree/main/licenses for third-par
 
           const contentWithHeader = licenseHeader + content;
 
-          writeFileSync(filePath, contentWithHeader, "utf-8");
+          writeFileSync(chatUIPath, contentWithHeader, "utf-8");
           console.log(
-            `Added license header to ${filePath.replace(rootDir + "/", "")}`,
+            `Added license header to ${chatUIPath.replace(rootDir + "/", "")}`,
           );
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);

@@ -120,7 +120,9 @@ function insertInto(
   const { container } = target;
   const { position: asked, deviceCount } = insertionPosition(target);
   // A native device is never a listener, so it always lands before one.
-  const position = positionBeforeKeepLast(container, asked);
+  const position = positionBeforeKeepLast(container, asked, {
+    kind: nativeDeviceKind(deviceName),
+  });
 
   const result =
     position != null

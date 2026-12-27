@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   lastPowerShellScript,
   powerShellReturns,
+  UTF8_OUTPUT,
 } from "#evals/scenarios/helpers/open-live-set/windows/powershell-test-helpers.ts";
 import { windowsExport } from "../../../examples/skills/ableton-export-audio/export-windows.mjs";
 
@@ -58,6 +59,13 @@ describe("export-audio on Windows", () => {
     await expect(windowsExport(OPTIONS)).rejects.toThrow(
       "Export failed: Rendered Track has no 'Nope'. It offers: Main",
     );
+  });
+
+  it("asks PowerShell for UTF-8, so non-ASCII track names survive", async () => {
+    powerShellReturns("error: Rendered Track has no 'Nope'. It offers: Café");
+
+    await expect(windowsExport(OPTIONS)).rejects.toThrow("It offers: Café");
+    expect(lastPowerShellScript().startsWith(UTF8_OUTPUT)).toBe(true);
   });
 
   it("reports a PowerShell failure by its first line", async () => {

@@ -52,12 +52,13 @@ Drop the folder into your agent's skills directory and it can control Live
 through the REST API, no MCP client needed.
 
 A coding agent can write and run code against the API, iterate on a generative
-script while you listen, and change device settings mid-session:
-[notation](/features/midi-notation),
-[small model mode](/features#small-model-mode),
-[Direct Live API](/features/tools#ppal-live-api). MCP clients set them per
-client with [`npx` flags](/guide/npx-cli) or headers, but the tool descriptions
-are fixed for the conversation, so a change needs a new one.
+script while you listen, and change settings mid-session:
+[notation](/features/midi-notation) and
+[small model mode](/features#small-model-mode) for its own requests, without
+changing them for your other clients, and
+[Direct Live API](/features/tools#ppal-live-api) on the device. MCP clients set
+them per client with [`npx` flags](/guide/npx-cli) or headers, but the tool
+descriptions are fixed for the conversation, so a change needs a new one.
 
 [Companion skills](/guide/skills#companion-skills) build on that connection.
 **`ableton-audio-generator`** synthesizes audio from scratch with plain Node.js
@@ -116,7 +117,7 @@ works.
 
 ## Ideas under consideration
 
-These aren't commitments, just what I'm thinking about after 2.1:
+These aren't commitments, just what I'm thinking about:
 
 - **Custom skills as first-class.** Today you extend the skills by overriding a
   fragment and `@include`-ing your own files. Registering a standalone skill
@@ -135,8 +136,8 @@ Have an opinion on any of these?
 
 ## Stable core
 
-The core repo won't change much after 2.0, and that's on purpose. Extensions
-don't break when the core doesn't move.
+The core stays stable, and that's on purpose. Extensions don't break when the
+core doesn't move.
 
 Starting with 2.0, breaking changes need at least a minor version bump (2.1,
 3.0); patch releases stay backward-compatible. Core work continues on bug fixes,

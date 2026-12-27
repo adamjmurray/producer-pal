@@ -19,6 +19,7 @@ import {
   PLUGIN_LOADING,
   PLUGIN_NOT_LOADED,
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
+import { WRAPPER_OUTDATED } from "#src/tools/shared/device/helpers/params/hosted-automation-slots.ts";
 import { writeHostedParams } from "../../helpers/call/hosted-params.ts";
 import { livePath, updateDevice } from "../update-device-test-helpers.ts";
 
@@ -452,7 +453,7 @@ describe("updateDevice hosted plug-in params", () => {
     });
   });
 
-  it("tells a wrapper that doesn't know the write to be made again", async () => {
+  it("says how to update a wrapper that doesn't know the write", async () => {
     installWrapper({
       info: () => infoReply("Serum 2"),
       write: () => ({ success: false, error: "unknown op: write" }),
@@ -460,9 +461,7 @@ describe("updateDevice hosted plug-in params", () => {
 
     await expect(
       update({ id: "device-123", params: [{ name: "Mix", value: "75" }] }),
-    ).rejects.toThrow(
-      'no param landed — "Mix": not set: this wrapper is out of date; create the hosted plug-in again',
-    );
+    ).rejects.toThrow(`no param landed — "Mix": not set: ${WRAPPER_OUTDATED}`);
   });
 
   it("says a write may have landed when the wrapper never answers, and tries no more", async () => {

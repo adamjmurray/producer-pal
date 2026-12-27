@@ -152,6 +152,12 @@ function copySettings(
 
   for (const setting of getSpecForDevice(target)?.params ?? []) {
     if (setting.write == null || NOT_COPIED.has(setting.name)) {
+      const left = setting.notCopied?.(source, target);
+
+      if (left != null) {
+        skipped.push(`${setting.name}: ${left}`);
+      }
+
       continue;
     }
 

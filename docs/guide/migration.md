@@ -1,7 +1,7 @@
 ---
 title: Migration Guide
 description:
-  Upgrading a script that drives Producer Pal. What changed in 2.3 to 2.6, what
+  Upgrading a script that drives Producer Pal. What changed in 2.3 to 2.7, what
   is deprecated, and an adapter script that rewrites the old arguments.
 head:
   - - meta
@@ -15,7 +15,7 @@ head:
   - - meta
     - property: og:description
       content:
-        What changed for scripts in Producer Pal 2.3 to 2.6, what is deprecated,
+        What changed for scripts in Producer Pal 2.3 to 2.7, what is deprecated,
         and how to rewrite the old arguments.
 ---
 
@@ -34,8 +34,8 @@ There are three kinds of migration here and they are not equally urgent:
 
 | What                        | When                                  | Urgency                                                                       |
 | --------------------------- | ------------------------------------- | ----------------------------------------------------------------------------- |
-| **Response fields** moved   | 2.3, and reshaped again in 2.4 to 2.6 | **Do this now.** No field kept a back-compat key.                             |
-| **Behavior** changed        | 2.4, 2.5 and 2.6                      | **Do this now.** A few calls act on more targets, or refuse what 2.3 guessed. |
+| **Response fields** moved   | 2.3, and reshaped again in 2.4 to 2.7 | **Do this now.** No field kept a back-compat key.                             |
+| **Behavior** changed        | 2.4 to 2.7                            | **Do this now.** A few calls act on more targets, or refuse what 2.3 guessed. |
 | **Input params** deprecated | removed in a later release            | Forward notice. Everything still works, and warns, until then.                |
 
 Most upgrade guides lead with the deprecations. This one leads with the
@@ -911,6 +911,113 @@ there's no such memory, and no longer appends the memory index; call `read` with
 no `name` for it. A `write` name is capped at 200 characters and can't contain a
 comma.
 
+## Results changed in 2.7
+
+- **A drum pad move reports the pad its chains landed on** (`ppal-update-device`
+  with `toPath`). The entry's `id` and `path` are that pad's. In 2.6 they named
+  the pad the chains left.
+- **A pad inside another pad answers as the whole pad**, for a path such as
+  `t0/d0/pC1/c0/d0/pD1`. `ppal-read-device` returns the pad, with no `id`, and
+  `ppal-update-device` applies pad settings (mute, solo, color, choke group,
+  pitch, moves) to every layer on it; both used only its first chain. On a pad
+  with several layers, per-layer settings (`name`, `gainDb`, `pan`, sends) are
+  now skipped, where 2.6 wrote them to the first chain. `ppal-delete` and
+  `ppal-duplicate` with `type: "chain"` took the first chain too, and now refuse
+  a pad with several layers. For one layer, name it (`.../pD1/c0`).
+- **A plug-in's repeated param names are numbered** when it was added with
+  [full control](/guide/plugins): `Attack`, `Attack (2)`. The plain name now
+  writes the first one, where 2.6 refused it and listed the ids. Param ids are
+  unchanged.
+- **An unwarped audio clip's `start`, `end` and `length` count its transpose.**
+  A clip at +12 semitones plays twice as fast, so it reads half as long as in
+  2.6. A `start` or `length` you write is taken the same way.
+- **The override `detail` says `automation overridden`.** It said
+  `arrangement automation overridden`. Search for the text, since a field name
+  or an earlier detail can come before it.
+- **`ppal-connect`'s `pluginWrappers:` line is now `companionDevices:`.**
+
+## Calls that act differently in 2.7
+
+**REST calls get 120 seconds, and the device's Timeout setting is gone.** 2.6
+gave every call the Setup tab's Timeout, 45 seconds unless you changed it. A
+timeout saved in a Live Set is now ignored: set `builtInTimeoutSeconds` (REST)
+or `mcpTimeoutSeconds` (MCP, 58 by default) in `~/.producer-pal/settings.json`.
+`?timeoutMs=` goes up to 120000, from 55000. Make sure your HTTP client waits
+longer than the call can take. See [Tool Timeouts](/guide/timeouts).
+
+**After a call times out, later calls can be refused with `Not run`.** While
+Live is still busy with it, or the device isn't answering, a call is refused
+within about 3 seconds instead of waiting out its own timeout. Over REST that is
+a **200** with `isError: true`, not a 504, so a script that retries on 504
+should check for it. A write that times out also holds the writes and reads
+after it until Live finishes it, or for up to 55 seconds; 2.6 sent the next one
+right away.
+
+**`ppal-create-device` refuses a `deviceName` that is only part of a name.** In
+2.6, `Diva` could load a device called "PPal Diva". The refusal lists up to five
+similar names. Case and spaces still don't matter.
+
+**Two names for one thing are refused**, where 2.6 used one and dropped the
+other without a word:
+
+- `searches` beside its old name `queries` (`ppal-library`)
+- a routing param beside its `*Id` spelling, such as `inputRoutingType` and
+  `inputRoutingTypeId` (`ppal-update-track`)
+- `trackIndex` or `sceneIndex` beside an `id` that names a different track or
+  scene (`ppal-read-track`, `ppal-read-scene`)
+
+**A device moved later in its own track or chain lands where `toPath` says**
+(`ppal-update-device`). 2.6 landed it one slot early, so `t0/d0` to `t0/d1` did
+nothing. If your script adds one to make up for that, remove it.
+
+**Some param values land elsewhere or are refused** (`ppal-update-device`):
+
+- `-inf dB` sets the param's lowest value. 2.6 stopped at -70 dB on a param that
+  goes lower.
+- `inf dB` no longer means `-inf dB`. It sets a top end that reads `inf dB`, and
+  is refused on any other param.
+- A pan past the end, such as `60R`, is set to `50R` with a `detail`. 2.6
+  refused it.
+- On a plug-in with full control, a value in a unit the param doesn't show is
+  refused in more cases: `30%` on a param that shows 0 to 1, or `500 ms` on one
+  that shows Hz and note values. 2.6 wrote the number, or the nearest end.
+
+**Writing a full-control plug-in param that has automation now overrides the
+automation**, as it does for one of Live's own params, until Re-Enable
+Automation or a clip relaunch. While that automation is playing, the entry says
+`automation overridden`. In 2.6 the playing automation took the value back at
+its next move.
+
+**Writes that never landed no longer report success.** A chain in a MIDI Effect
+Rack has no gain or pan, so `gainDb` and `pan` are refused there
+(`ppal-update-device`). `arm` is read back: when Live ignores it, as it does on
+an audio track with no audio input device selected, the track's entry says
+`arm had no effect`.
+
+**`arrangementSplit` is refused on a frozen track** (`ppal-update-clip`). 2.6
+could report success for an audio clip and leave a piece the wrong length.
+
+**`ppal-duplicate` guards two copies that went wrong.** An audio copy onto a
+take lane is refused when a later source in the same call is on that lane and
+reaches past where the copy starts, because the copy could cut it: list that
+source first, or copy it in its own call. A drum pad copied onto the same pad
+twice in one call is copied once, where 2.6 doubled its chains.
+
+**Some notation is refused.** In Stark, a note takes an octave number or octave
+marks, not both: `C4'` is an error, and so is a comma list of notes with octave
+numbers in a voicing (`[C3, E3, G3]`). In transforms, a pitch name works only on
+`pitch`, so `velocity -= C3` is an error. On an audio clip, `clip.duration` in a
+transform is now the region before the call's own `start` and `length`.
+
+**`ppal-live-api` refuses to point an object at `this_device`** with `goto` or
+`set-path`. Send it as the call's `path` instead.
+
+**Write calls that overlap no longer share an undo step** (with the
+[remote script](/guide/remote-script) running). 2.6 merged overlapping calls
+into one step, so a script that sends writes in parallel now needs an undo for
+each call that changed something.
+[A few calls are two steps](/support/known-issues#undo-redo-behavior).
+
 ## Deprecated params
 
 Every param below still works and emits a deprecation warning saying what to use
@@ -1147,5 +1254,6 @@ lane.
 ```
 
 Over the REST API these arrive in a `warnings` array beside the result; over MCP
-they're appended to the tool result. Run your existing scripts against 2.5, log
-every warning, and you have the list of calls to fix, with no auditing by hand.
+they're appended to the tool result. Run your existing scripts against the
+version you're upgrading to, log every warning, and you have the list of
+deprecated params to replace, with no auditing by hand.

@@ -434,11 +434,14 @@ describe("transformAnthropicRequest", () => {
       expect(parsed.thinking).toStrictEqual({ type: "disabled" });
     });
 
-    it("leaves omitted thinking alone for Opus 5.5, which rejects a disable", async () => {
-      const parsed = await transform({ model: "claude-opus-5-5" });
+    it.each(["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6"])(
+      "leaves omitted thinking alone for %s, which rejects a disable",
+      async (model) => {
+        const parsed = await transform({ model });
 
-      expect(parsed.thinking).toBeUndefined();
-    });
+        expect(parsed.thinking).toBeUndefined();
+      },
+    );
 
     it("leaves omitted thinking alone for always-on (Fable) models", async () => {
       const parsed = await transform({ model: "claude-fable-5-1" });

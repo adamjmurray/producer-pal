@@ -234,7 +234,8 @@ The skill ships with the Node script because nearly every agent runtime has Node
 available, but a zero-dependency Python equivalent is also maintained; see the
 [Python sample script](/guide/rest-api#python). To use it, swap the
 `node ppal.mjs` commands in `SKILL.md` for `python ppal.py` and drop `ppal.py`
-into the skill folder.
+into the skill folder. Leave the `--add-to-live-set` and `--set-config` commands
+on `ppal.mjs`: the Python script doesn't have them.
 
 :::
 

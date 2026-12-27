@@ -170,8 +170,9 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
       ).toBe(before);
     });
 
-    // A param with no -inf to show used to get -70 dB, whatever its floor.
-    it("sets -inf dB to the lowest dB value the param shows", async ({
+    // Serum 2 shows its floor as "-∞ dB", so there is nothing to explain. Unit
+    // tests cover a param with no -inf to show.
+    it("sets -inf dB on a param that shows -∞ dB, with nothing to report", async ({
       skip,
     }) => {
       const { path } = await hostOnNewTrack("Serum 2");
@@ -191,13 +192,6 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
 
       skip(name == null, "no Serum 2 param shows dB");
 
-      // Past the bottom, so it lands on the lowest dB value.
-      const lowest = (
-        await call<{ params: { value: string }[] }>("ppal-update-device", {
-          path,
-          params: [{ name, value: "-999 dB" }],
-        })
-      ).params[0]?.value;
       const entry = (
         await call<{ params: { value: string; detail?: string }[] }>(
           "ppal-update-device",
@@ -205,15 +199,8 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
         )
       ).params[0];
 
-      // Serum 2 shows its floor as "-∞ dB".
-      if (/^[-−](inf|∞)/i.test(String(entry?.value))) {
-        expect(entry?.detail).toBeUndefined();
-      } else {
-        expect(entry?.value).toBe(lowest);
-        expect(entry?.detail).toBe(
-          "no -inf on this param; set to its lowest value",
-        );
-      }
+      expect(entry?.value, `the floor of "${name}"`).toMatch(/^[-−](inf|∞)/i);
+      expect(entry?.detail).toBeUndefined();
     });
   },
 );
