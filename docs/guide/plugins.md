@@ -117,8 +117,10 @@ edit its lane by hand.
   nothing (it restores the plug-in's saved state). A slot with automation keeps
   its automation, and an edit made while Live plays isn't copied to its slot.
 - **While Live plays**, an edit in the plug-in's window to an automated
-  parameter, or a program change while automation is moving, may not save with
-  the Set until you make another edit with Live stopped.
+  parameter may not save with the Set until you make another edit with Live
+  stopped. A program change while automation is moving saves a few seconds after
+  you stop, with
+  [one exception](/support/known-issues#a-preset-picked-right-after-automated-playback-may-not-be-saved).
 
 This automation follows the same rules as any other
 [clip automation](/guide/automation). The wrapper must be on the clip's own

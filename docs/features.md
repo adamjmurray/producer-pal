@@ -34,7 +34,9 @@ the loop.
 - **Audio clips**: place samples, set gain, pitch shift, and warp settings,
   reshape the region, and arrange them on the timeline. Producer Pal manages
   audio but can't listen to it; see [Limitations](/features/limitations). It can
-  [send a clip's source file](/features/tools#sample-audio) to an AI that can.
+  [send a clip's source file](/features/tools#sample-audio) to an AI that can,
+  and with a PPal Listener on a track it can
+  [measure the sound](/features/tools#ppal-read-track) for mixing advice.
   [Clip tools →](/features/tools#clip-tools)
 - **Arrangement**: place, move, split, and duplicate clips along the timeline,
   add locators, and stack alternate versions on [take lanes](#take-lanes).
@@ -70,8 +72,8 @@ the loop.
 Every tool, with its full parameter list:
 **[Tool Reference →](/features/tools)**
 
-What it can't do (audio analysis, seeing time signature changes, grouping
-tracks): **[Limitations →](/features/limitations)**
+What it can't do (recognizing or generating audio, seeing time signature
+changes, grouping tracks): **[Limitations →](/features/limitations)**
 
 ## MIDI Notation {#custom-music-notation}
 
@@ -243,9 +245,11 @@ teaches the AI how to use Producer Pal's [notation](/features/midi-notation),
 conventions. It's sent to external MCP clients in the `ppal-connect` result and
 used by the built-in [Chat UI](/guide/chat-ui) on every conversation.
 
-The exact text depends on the active [notation](/features/midi-notation) and on
-[small model mode](#small-model-mode), six combinations in all, so rather than
-reproduce them here:
+The exact text depends on the active [notation](/features/midi-notation), on
+[small model mode](#small-model-mode), on which [tools](#toolset) are on, and on
+whether the [remote script](/guide/remote-script) is running and
+[sample audio](/features/tools#sample-audio) is turned on, so rather than
+reproduce it here:
 
 - **Read them** in the Chat UI's [Skills tab](/guide/context#skills) →
   **Preview**, which assembles the whole document for any notation and model

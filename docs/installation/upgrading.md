@@ -29,8 +29,8 @@ update a 2.4 device, so do this by hand. It takes a few minutes.
 4. Reopen your Live Set and check the device shows v{{ $frontmatter.version }}.
 5. On the device, click **Finish installation…** (or **Open Chat UI**, then
    **Settings → Installation**). Click **Install** (or **Update**) next to
-   Remote script. If **Max for Live device** shows **Install the companion
-   devices**, click that too: the companion devices (such as the
+   Control Surface remote script. If **Max for Live device** shows **Install the
+   companion devices**, click that too: the companion devices (such as the
    [plug-in wrapper devices](/guide/plugins)) are installed separately from the
    remote script.
 6. <!--@include: ../_partials/control-surface.md-->

@@ -93,8 +93,9 @@ Asking for it gets you 10 or 11, whichever is nearer, rather than always down.
 
 **Check the write landed at all.** Hand Live a value outside a parameter's range
 and it doesn't clamp it. It silently _ignores_ you and leaves the knob where it
-was. So every parameter write is read back afterward, and one that didn't take
-says so
+was. So Producer Pal sets a number past the range to the nearest end and tells
+the AI it did. And every parameter write is read back afterward, so one that
+still didn't take says so
 ([`param-writing.ts`](https://github.com/adamjmurray/producer-pal/blob/main/src/tools/shared/device/helpers/param-writing.ts)):
 
 > param "Drive" was not changed. It still reads "0.0 dB". Live ignores a value

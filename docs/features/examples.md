@@ -57,8 +57,9 @@ Live and pick **Producer Pal** as a Control Surface. See
 This is the highest-leverage thing you can do, and the easiest to skip. Producer
 Pal remembers things in [three layers](/guide/context): **project context**
 (what this Set is), **global context** (what you always want), and **memory**
-(what the AI has learned about you). All three are sent on every conversation,
-so the AI starts out knowing your project instead of asking.
+(what the AI has learned about you). Both contexts are sent on every
+conversation, plus an index of the memories, which the AI reads in full when
+they're relevant. So the AI starts out knowing your project instead of asking.
 
 You can write them by hand in the
 [context editor](/guide/context#the-context-editor), or just tell the AI:

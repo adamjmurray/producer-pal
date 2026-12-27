@@ -86,7 +86,8 @@ The core lives in a single Max for Live device. Drop it onto a track and the
 whole bridge comes up with it: server, Live API access, and all. No separate
 processes to launch, no juggling an extension and a helper device.
 
-One small add-on goes beside it: the [remote script](/guide/remote-script), a
-Live control surface that does what Max for Live can't on its own, like clip
-automation, loading plug-ins, and undo. It installs with one click from the
-device's **Finish installation…** button.
+A small add-on goes beside it: the [remote script](/guide/remote-script), a Live
+control surface that does what Max for Live can't on its own, like clip
+automation, loading plug-ins, and undo. The device's **Finish installation…**
+button opens the tab that installs it. Then restart Live and choose Producer Pal
+as a Control Surface.

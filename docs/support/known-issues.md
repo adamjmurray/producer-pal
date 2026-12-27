@@ -10,9 +10,10 @@ Known bugs and rough edges.
 
 ::: tip Looking for what Producer Pal can't do?
 
-Clip envelopes lost on some moves, VST/AU plug-in internals, audio analysis and
-synthesis, and drum pitch maps are **[Limitations](/features/limitations)**:
-design boundaries rather than bugs, so they aren't listed here.
+Clip envelopes lost on some moves, VST/AU plug-in internals, recognizing or
+generating audio, and drum pitch maps are
+**[Limitations](/features/limitations)**: design boundaries rather than bugs, so
+they aren't listed here.
 
 :::
 
@@ -131,19 +132,23 @@ goes by the number alone. For example, `500 ms` on a rate that shows `1/4` and
 `32 bar` is set as 500 of whatever the setting uses, and lands on its highest
 value.
 
-The AI is told the value it landed on, but not that it differs from what you
-asked for.
+On a setting that shows only bare numbers, this happens only when the number is
+within its range. Past the range, the value is refused.
+
+The AI is told the value it landed on. If the number was past the setting's
+range, it is usually told that too. Otherwise, as in the example, it isn't told
+that the value differs from what you asked for.
 
 **Workaround:** ask for the value the way the plug-in shows it, such as `1/8`.
 
 ## A Preset Picked Right After Automated Playback May Not Be Saved
 
 This affects a plug-in added with [full control](/guide/plugins) that has
-automated parameters. If you pick a preset in the plug-in's own window within a
-few seconds of stopping playback, Producer Pal can miss the change. The preset
-plays, but reopening the Set brings back the old one. A change made in the
-plug-in's window just as you press play can be missed the same way. A fix is
-planned.
+automated parameters. If you pick a preset in the plug-in's own window during
+playback or within a few seconds of stopping it, Producer Pal can miss the
+change. This mainly happens when the preset moves no parameters besides the
+automated ones. The preset plays, but reopening the Set brings back the old one.
+Loading a sample or wavetable can be missed the same way.
 
 **Workaround:** wait a few seconds after stopping before picking the preset. If
 you already picked it, turn any knob in the plug-in's window afterwards: that

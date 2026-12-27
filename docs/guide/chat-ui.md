@@ -123,8 +123,8 @@ During conversations, you'll see:
 
 ### Expandable Thoughts
 
-Some AI models output "thoughts". When they do, you can click "Thought about:"
-sections to see the AI's reasoning process:
+Some AI models output "thoughts". When they do, you'll see a section marked 💭
+with the first line of the thought. Click it to see the AI's reasoning process:
 
 ![Expandable thoughts](/img/producer-pal-chat-expandable-thoughts.png)
 
@@ -288,7 +288,8 @@ but for speech:
 - **Voice label** - Shows the active voice. It turns amber when you change the
   voice in settings mid-session, as a reminder that the change applies on the
   next Stop → Talk.
-- **Thinking level** - The same per-session thinking menu as in chat.
+- **Thinking level** - The same per-session thinking menu as in chat. OpenAI
+  only: Gemini's voice model has no thinking setting, so the menu is hidden.
 
 ### Transcript
 
@@ -301,7 +302,8 @@ revisit them later.
 ### Rate limits
 
 If OpenAI rate-limits your account mid-session, an error banner shows a
-countdown and a **Retry** button that activates once the limit clears.
+countdown and retries on its own when it ends. After five retries in a row it
+stops, and you can click **Retry now** to try again.
 
 ::: tip Hitting rate limits?
 
@@ -620,8 +622,9 @@ cards use the one User Library path at the top of the tab.
   device in your Set with it. The AI connection drops for a moment while the new
   device starts. Save your Live Set afterwards so it keeps using the User
   Library copy. The card also says whether the companion devices (the two
-  [plug-in wrapper devices](/guide/plugins) and the MPE adapter) are in your
-  User Library, and installs them along with the device.
+  [plug-in wrapper devices](/guide/plugins), the MPE adapter and the
+  [PPal Listener](/features/tools#ppal-read-track)) are in your User Library,
+  and installs them along with the device.
 - **Control Surface remote script:** installs the Producer Pal
   [remote script](/guide/remote-script), which adds clip automation, undo and
   redo, and loading plug-ins, Max for Live devices and presets. It shows whether
