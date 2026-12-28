@@ -146,7 +146,8 @@ export function updateSuccess(fullConnectSeen = true): McpContent {
   return textContent(
     toCompactJSLiteral({
       device: { from: OLD_VERSION, to: VERSION },
-      track: { path: "t1", name: "Producer Pal" },
+      // Where the device sits in basic-midi-4-track, as the real connect lists it.
+      track: { path: "t4", name: "5-MIDI" },
       nextSteps: updatedNextSteps(fullConnectSeen),
     }),
   );

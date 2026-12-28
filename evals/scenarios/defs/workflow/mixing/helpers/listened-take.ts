@@ -56,10 +56,17 @@ export async function addListenedTake(
   });
 }
 
-// A default track preset can put devices on a new track. An EQ ahead of the
-// listener changes the readings, and a Utility offers a way to turn the take
-// down without choosing anything.
-async function removeDevices(client: Client, path: string): Promise<void> {
+/**
+ * Delete every device on a new track. A default track preset can put some
+ * there: an EQ ahead of the listener changes the readings, and a Utility offers
+ * a way to turn the part down without choosing anything.
+ * @param client - The MCP client
+ * @param path - The track's path
+ */
+export async function removeDevices(
+  client: Client,
+  path: string,
+): Promise<void> {
   const result = await client.callTool({
     name: TOOLS.readTrack,
     arguments: { path, include: ["devices"] },

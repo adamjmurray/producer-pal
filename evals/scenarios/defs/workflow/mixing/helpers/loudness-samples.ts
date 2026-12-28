@@ -4,6 +4,7 @@
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import { setupCall as call } from "../listener-checks.ts";
+import { removeDevices } from "./listened-take.ts";
 import { type Frame, writeWav } from "./wav-file.ts";
 
 // Two bars at 120 BPM.
@@ -24,7 +25,7 @@ export function writeLoudnessSamples(): { dark: string; bright: string } {
 
 /**
  * Add a looping "Bassoon" and a "Violins" audio track at the end of the Set,
- * from {@link writeLoudnessSamples}.
+ * from {@link writeLoudnessSamples}, with no other devices on them.
  * @param client - The MCP client
  * @param paths - Where the two tracks land: Bassoon, then Violins
  * @param listeners - Put a PPal Listener on each
@@ -41,6 +42,7 @@ export async function addLoudnessTracks(
     ["Violins", paths[1], bright],
   ] as const) {
     await call(client, TOOLS.createTrack, { type: "audio", name });
+    await removeDevices(client, path);
     await call(client, TOOLS.createClip, {
       path: `${path}/s0`,
       sampleFile: file,
