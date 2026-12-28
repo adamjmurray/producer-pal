@@ -264,15 +264,18 @@ function Transcript(props: ChatScreenProps & { overrides: MessageOverrides }) {
 }
 
 /**
- * Check if the conversation is in an error state (last message is an error).
- * When true, the user must retry or edit to continue.
+ * Check if the conversation is in an error state (last reply is an error).
+ * When true, the user must retry or edit to continue. An error before a
+ * compaction doesn't count: the model no longer sees that turn.
  * @param messages - Current UI messages
  * @returns True if the conversation ends in an error
  */
 function conversationHasError(messages: UIMessage[]): boolean {
-  const lastModel = messages.findLast((m) => m.role === "model");
+  const last = messages.findLast(
+    (m) => m.role === "model" || m.parts.some((p) => p.type === "compaction"),
+  );
 
-  return lastModel?.parts.some((p) => p.type === "error") ?? false;
+  return last?.parts.some((p) => p.type === "error") ?? false;
 }
 
 /**
