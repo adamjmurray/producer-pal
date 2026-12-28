@@ -47,10 +47,17 @@ committed.
   bar lines at 60, 120 and 180 BPM did, with six more listeners and a busy CPU
   in the last run. The cost is a bar's last 13 to 62 ms, which count toward the
   next bar, so a hit just before the line can land there. That was the better
-  side to err on: far more hits sit on a line than just before it. With a 2048
-  audio buffer a snap can also land up to 46 ms late, so there a downbeat's
-  attack can still land in the bar before. `listener.genexpr` and `listener.js`
-  each hold the number, and a test keeps them equal.
+  side to err on: far more hits sit on a line than just before it. It still
+  shows: a silent bar straight after a loud one reads the loud one's peak, and
+  isn't called silent. Played by itself it reads right (12 of 12), so the Skill
+  says to do that. Working out from Live's reports where the line was, and
+  having gen~ wait that long before the split, cut the overlap to 0 to 15 ms,
+  but a few ms carry the peak just the same (0 of 24 silent bars read silent).
+  gen~ takes a message only at its next audio block, so a clean split needs a
+  transport signal in the audio itself. With a 2048 audio buffer a snap can also
+  land up to 46 ms late, so there a downbeat's attack can still land in the bar
+  before. `listener.genexpr` and `listener.js` each hold the number, and a test
+  keeps them equal.
 - **`listener-timing.test.ts`** runs the script on a made-up clock with Live's
   delays, over many tempos, meters, audio blocks and restarts. Extend it before
   adding or changing any wait.
