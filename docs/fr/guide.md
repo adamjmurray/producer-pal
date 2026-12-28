@@ -8,7 +8,7 @@ sourceHash: "986ddc0fab0c16f4"
 
 # Premiers pas {#getting-started}
 
-Producer Pal est un serveur MCP pour Ableton, une [REST API](/guide/rest-api) et
+Producer Pal est un serveur MCP pour Ableton, une [API REST](/guide/rest-api) et
 une [Agent Skill](/guide/skills) portable. Trois façons d'accéder au même
 périphérique Max for Live.
 
@@ -35,7 +35,7 @@ Aucune IA nécessaire pour ceux-ci :
 
 - **[Agent Skill](/guide/skills)** - Déposez un dossier dans Claude Code, Codex
   CLI ou Antigravity CLI, sans configuration MCP
-- **[REST API](/guide/rest-api)** - Pilotez Live par scripts en simple HTTP,
+- **[REST API](/guide/rest-api)** - Pilotez Live par scripts simplement via HTTP,
   sans IA
 
 Vous avez déjà un client compatible MCP ? Connectez-vous avec `npx producer-pal`
@@ -53,20 +53,19 @@ Après l'installation :
    l'interface de chat, cliquez sur **Install**, redémarrez Live, puis réglez
    une **Surface de contrôle** sur **Producer Pal** dans **Réglages → Link,
    Tempo & MIDI**. C'est recommandé pour tout le monde. Cela ajoute l'automation
-   de clip, annuler et réappliquer, et le chargement de plug-ins.
+   de clip, les fonctions annuler et rétablir, et le chargement de plug-ins.
 4. Connectez-vous à Producer Pal dans votre interface d'IA
-5. Dites « connect to ableton »
+5. Dites « connecte-toi à ableton »
 6. Essayez une commande simple :
-   - « What's in my project? »
-   - « Create a new MIDI track called Bass »
-   - « Change the tempo to 108 BPM »
+   - « Qu'y a-t-il dans mon projet ? »
+   - « Crée une nouvelle piste MIDI appelée Basse »
+   - « Passe le tempo à 108 BPM »
 
-Vous utilisez plutôt l'[Agent Skill](/guide/skills) ? Les étapes 4 et 5 sont
-prises en charge par son amorçage. Vous utilisez directement la
-[REST API](/guide/rest-api) ? Rien ne se connecte pour vous : appelez donc
-d'abord `ppal-connect` quand un modèle est impliqué, car c'est lui qui renvoie
-les skills et le [contexte](/guide/context). Un simple script peut appeler les
-autres outils directement.
+Vous utilisez plutôt l'[Agent Skill](/guide/skills) ? Sa procédure de démarrage se charge 
+des étapes 4 et 5.. Vous utilisez directement l'[API REST](/guide/rest-api) ? La connexion 
+n'est pas automatique : si un modèle est impliqué, appelez d'abord 
+`ppal-connect`, qui renvoie les skills et le [contexte](/guide/context). Un simple script 
+peut appeler les autres outils directement.
 
 ## Interface utilisateur {#user-interface}
 
