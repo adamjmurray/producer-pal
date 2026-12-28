@@ -26,6 +26,9 @@ Four separate bundles built with rolldown (MCP server, V8, Portal) and Vite
 - **Output:** `max-for-live-device/live-api-adapter.js`
 - **Target:** V8 engine (Max v8 object)
 - **Dependencies:** None (uses Max built-ins)
+- **Wrapper:** `freeOnClose()` (`config/rolldown-plugin-free-on-close.mjs`) runs
+  the script inside a function, so its memory can be freed when the device
+  closes. See [v8-heap-leak.md](../live-api/v8-heap-leak.md)
 
 ## Portal Bundle
 

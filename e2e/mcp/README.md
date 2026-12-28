@@ -54,11 +54,12 @@ you opened hundreds of Sets in it yourself: the harness only counts its own.
 
 ### The harness restarts Live
 
-Every Set load leaves about 1 MB on Live's V8 heap that is never freed, and Live
-crashes at about 1,350 loads. A full run opens about 1,500 Sets, so the harness
-kills and relaunches Live once it has loaded 1,000, and prints a line saying so.
-See
-[performance.md](../../dev/live-api/performance.md#v8-heap-grows-per-set-load).
+Max leaks V8 memory with every Set load. The device script frees its own share
+when its Set closes, which leaves about 0.3 MB per load. Before that it was
+about 1 MB, and Live crashed at about 1,350 loads. A full run opens about 1,500
+Sets, so the harness kills and relaunches Live once it has loaded 1,000, and
+prints a line saying so. See
+[v8-heap-leak.md](../../dev/live-api/v8-heap-leak.md).
 
 The count belongs to the running Live, so loads from earlier runs and evals
 count too, and a single-file run can hit the limit. To change the limit:
