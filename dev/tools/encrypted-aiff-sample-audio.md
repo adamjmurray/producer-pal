@@ -94,6 +94,28 @@ the check or has no AIFF extension. Its wording changes from "compressed" to
 
 This changes how the tool answers, so the sample audio spec changes with it.
 
+## Other formats the same route covers
+
+Probed on the same setup, with files made by `afconvert` from one 16-bit WAV.
+FLAC, raw AAC and compressed AIFF-C are the formats sent today with a caution.
+
+| File                          | `buffer~` reads it          | Written back as WAV          |
+| ----------------------------- | --------------------------- | ---------------------------- |
+| FLAC                          | yes, straight from its path | byte-identical to the source |
+| M4A (AAC)                     | yes                         | yes (lossy, as expected)     |
+| AIFF-C `ima4`, `ulaw`, `alaw` | no                          | no                           |
+| Raw AAC (`.aac`)              | no                          | no                           |
+
+- **FLAC can use steps 2 and 3 as they are, minus `live.drop`**:
+  `replace <path>` on the `buffer~`, then `samptype` and `writewave`. So the V8
+  write step and Node's temp file handling can serve both formats.
+- **`live.drop` only helps with `able` files.** Given any other file by `set`,
+  it hands back the original path and decodes nothing.
+- **Compressed AIFF-C and raw AAC get nothing from this route.**
+
+Not tested: whether Live can load compressed AIFF-C or raw AAC as a clip at all
+(if not, they need no support), FLAC at 24-bit, and Windows.
+
 ## Rejected
 
 - **Decoding the format ourselves.** No public spec; it is encryption, so
