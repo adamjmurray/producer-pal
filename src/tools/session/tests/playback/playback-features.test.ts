@@ -218,7 +218,7 @@ describe("transport", () => {
     it("should not switch views for actions that don't have a target view", () => {
       liveSet = setupPlaybackLiveSet();
 
-      playback({
+      void playback({
         action: "stop",
         focus: true,
       });

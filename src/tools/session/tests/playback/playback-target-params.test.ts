@@ -55,7 +55,7 @@ describe("playback target params on actions that have no target", () => {
   it("says nothing when no target param was sent", () => {
     const warn = spyOnWarn();
 
-    playback({ action: "stop" });
+    void playback({ action: "stop" });
 
     expect(warn).not.toHaveBeenCalled();
   });

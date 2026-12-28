@@ -1,52 +1,35 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { askListenerStatus } from "#src/live-api-adapter/protocols/plugin-host-v8-protocol.ts";
 import { waitUntil } from "#src/shared/max/v8-wait-until.ts";
 import { type MaybePromise } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 
-// A listener stores the bar it was hearing up to 160 ms after the transport
-// stops. Asked sooner, it answers with what it held before: an older pass of
-// the bar, or no last bar. The rest is margin for a busy Live.
-const SETTLE_MS = 400;
-
 const POLL_MS = 20;
 
-let stoppedAt: number | undefined;
+// About a second. A listener usually takes 100 to 200 ms. Counted in polls, not
+// by the clock: while Max is busy neither the listener nor this makes progress.
+const MAX_POLLS = 50;
 
 /**
- * Note that Producer Pal stopped the transport. Call it at every
- * `stop_playing`, or a listener read right after it is out of date.
+ * Wait for every PPal Listener to hear that the transport stopped and save its
+ * last bar. Await it before a call that stopped the transport answers: the
+ * write queue then holds the next read, change and play until the listeners are
+ * done. A Set with no listener doesn't wait.
+ * @returns Whether they are all done, as a promise only when it had to wait
  */
-export function noteTransportStop(): void {
-  stoppedAt = Date.now();
+export function awaitListeners(): MaybePromise<boolean> {
+  return (
+    listenersDone() ||
+    waitUntil(listenersDone, {
+      pollingInterval: POLL_MS,
+      maxRetries: MAX_POLLS,
+    })
+  );
 }
 
-/**
- * Run a track read, once the listeners have stored what they heard before
- * Producer Pal last stopped the transport.
- * @param include - The read's include list; only `audio` waits
- * @param read - Does the read
- * @returns What the read returns, as a promise only when it had to wait
- */
-export function onceListenersSettled<T>(
-  include: string[] | undefined,
-  read: () => T,
-): MaybePromise<T> {
-  if (include?.includes("audio") !== true || settled()) {
-    return read();
-  }
-
-  return waitUntil(settled, {
-    pollingInterval: POLL_MS,
-    maxRetries: SETTLE_MS / POLL_MS + 5,
-  }).then(read);
-}
-
-/** Forget the last stop (tests). */
-export function resetTransportStop(): void {
-  stoppedAt = undefined;
-}
-
-function settled(): boolean {
-  return stoppedAt == null || Date.now() - stoppedAt >= SETTLE_MS;
+function listenersDone(): boolean {
+  return askListenerStatus().every(
+    ({ playing, filing }) => !playing && !filing,
+  );
 }

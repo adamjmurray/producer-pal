@@ -1,11 +1,8 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { noteTransportStop } from "#src/tools/track/read/helpers/audio/listener-settling.ts";
-import { focusSelect } from "#src/tools/session/helpers/focus-select.ts";
 import { idOrPathRequired } from "#src/tools/shared/validation/id-validation.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
-import { blankTargetIgnores } from "#src/tools/shared/validation/lists/target-lists.ts";
 import {
   parsePlaybackCall,
   PLAY_SCENE,
@@ -17,14 +14,14 @@ import {
   type PlaybackResult,
   type PlaybackRun,
 } from "./helpers/playback/playback-call.ts";
-import { awaitLaunchWindow } from "./helpers/playback/synced-launch.ts";
 import {
-  type ArrangementEnd,
-  planArrangementEnd,
-} from "./helpers/playback/auto-stop/arrangement-end.ts";
+  type PlaybackChecked,
+  reportPlayback,
+} from "./helpers/playback/playback-report.ts";
+import { awaitLaunchWindow } from "./helpers/playback/synced-launch.ts";
+import { planArrangementEnd } from "./helpers/playback/auto-stop/arrangement-end.ts";
 import {
   armAutoStop,
-  autoStopReport,
   awaitAutoStop,
   clearAutoStop,
   forgetEndedAutoStop,
@@ -48,19 +45,14 @@ import {
   type WriteSpec,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import {
-  type RecordReport,
   armedTracks,
   endArrangementRecording,
   handlePlayArrangement,
   planArrangementTimeline,
   PLAY_ARRANGEMENT,
-  readStartTime,
   refuseRecordWithCountIn,
-  reportArrangementLoop,
   startArrangementRecording,
   writeArrangementTimeline,
-  type TimelinePlan,
-  type TimelineWrites,
 } from "./helpers/playback/arrangement-playback.ts";
 import {
   handlePlayScene,
@@ -72,9 +64,7 @@ import {
   FIRE_ACTIONS,
   PLAY_SYNCED,
   syncedLaunchFor,
-  syncReport,
   writeSessionClip,
-  type ClipWriteState,
 } from "./helpers/playback/session-clips/session-clip-writes.ts";
 import {
   type ClipSlotEntry,
@@ -85,23 +75,6 @@ import {
   slotRecordLengths,
   slotRecordListArgs,
 } from "./helpers/playback/session-clips/slot-recording.ts";
-
-/** What the call shares between its hooks. */
-interface PlaybackChecked extends PlaybackCall, ClipWriteState {
-  liveSet: LiveAPI;
-  /** Read before the action: Live updates is_playing asynchronously */
-  isPlayingBefore: boolean;
-  /** The timeline, resolved before anything was written */
-  plan: TimelinePlan;
-  /** Where a play-arrangement stops by itself, when it says */
-  end?: ArrangementEnd;
-  /** Whether the call armed its endTime or endAfter stop */
-  stopArmed?: boolean;
-  /** play-arrangement: what it records, or that it ended a recording */
-  recording?: RecordReport;
-  writes: TimelineWrites;
-  state: PlaybackState;
-}
 
 /**
  * Unified control for all playback functionality in both Arrangement and Session views.
@@ -131,7 +104,7 @@ interface PlaybackChecked extends PlaybackCall, ClipWriteState {
 export function playback(
   args: PlaybackArgs &
     (
-      | { action: typeof PLAY_SYNCED | typeof WAIT_FOR_STOP }
+      | { action: typeof PLAY_SYNCED | typeof STOP | typeof WAIT_FOR_STOP }
       | { endTime: string }
       | { endAfter: string }
     ),
@@ -152,7 +125,8 @@ export function playback(
  * @param args - Tool arguments
  * @param ctx - Internal context object, for the request deadline
  * @returns Result with transport state, as a promise only when the call had
- *   to wait: a synced launch for its loop start, or a hold for the stop
+ *   to wait: a synced launch for its loop start, a hold for the stop, or a
+ *   PPal Listener to save what it heard before the stop
  */
 export function playback(
   args: PlaybackArgs = {},
@@ -178,8 +152,16 @@ function playbackResult(
   clip: PipelineResult<ClipSlotEntry>,
 ): PlaybackResult {
   // Missing when the final step threw: leave out what only it can say.
-  const { playing, startTime, recording, scene, sync, autoStop, loop } =
-    run.outcome ?? {};
+  const {
+    playing,
+    startTime,
+    recording,
+    scene,
+    sync,
+    autoStop,
+    listeners,
+    loop,
+  } = run.outcome ?? {};
 
   return {
     ...(playing != null && { playing }),
@@ -189,6 +171,7 @@ function playbackResult(
     ...(scene && { scene }),
     ...(sync != null && { sync }),
     ...(autoStop != null && { autoStop }),
+    ...(listeners != null && { listeners }),
     // One entry per clip slot the call named, in the order it named them
     ...(Array.isArray(clip) && clip.length === 0 ? {} : { clip }),
     ...loop,
@@ -389,9 +372,7 @@ function settlePlayback(
   const { action, liveSet } = checked;
 
   if (!FIRE_ACTIONS.includes(action)) {
-    reportPlayback(done, call, checked.state.isPlaying);
-
-    return;
+    return reportPlayback(done, call, checked.state.isPlaying);
   }
 
   const fired = done.outcomes.filter((outcome) => outcome === "written");
@@ -422,7 +403,8 @@ function settlePlayback(
         )
       : undefined;
 
-  const report = (): void => reportPlayback(done, call, isPlaying);
+  const report = (): MaybePromise<void> =>
+    reportPlayback(done, call, isPlaying);
 
   return hold instanceof Promise ? hold.then(report) : report();
 }
@@ -458,114 +440,6 @@ function holdForStop(
 }
 
 /**
- * Gather what the result reports, once the action and any hold are over.
- * @param done - What the call did
- * @param call - The call's shared state
- * @param isPlaying - Whether the transport plays, as the action left it
- */
-function reportPlayback(
-  done: Done<SlotPayload, PlaybackChecked, ClipSlotEntry>,
-  call: Call,
-  isPlaying: boolean,
-): void {
-  const { checked } = done;
-  const { action, liveSet, plan, timeline, sceneIndex } = checked;
-
-  if (action === STOP) {
-    checked.writes = writeArrangementTimeline(liveSet, plan, call.landed);
-  }
-
-  // Said once the action ran: it claims what the call did.
-  for (const { param, why } of blankTargetIgnores(
-    checked.sent,
-    sceneIndex == null ? "clips" : "scene",
-    sceneIndex == null ? done.targets.length : 1,
-  )) {
-    call.ignored(param, why);
-  }
-
-  // Where the next play begins. Not the playhead: writing this leaves the
-  // playhead where it was, and starting playback jumps it here.
-  const startTime = readStartTime(liveSet, action, {
-    ...checked.writes,
-    startTime: timeline.startTime,
-  });
-
-  handleFocus(action, checked.focus);
-
-  // Read after any hold, so it says how the stop stands now. Only this call's
-  // own stop: one that armed nothing must not report an earlier call's.
-  const waitsForStop = checked.stopArmed === true || action === WAIT_FOR_STOP;
-  const stop = waitsForStop ? autoStopReport(liveSet) : null;
-
-  checked.run.outcome = {
-    // A hold outlasts Live's lag in is_playing, so it is read, not predicted.
-    playing:
-      stop?.playing ??
-      (waitsForStop
-        ? (liveSet.getProperty("is_playing") as number) > 0
-        : isPlaying),
-    startTime,
-    recording: checked.recording,
-    scene: checked.state.scene,
-    sync: syncReport(checked),
-    autoStop: stop?.line ?? noStopLine(checked),
-    loop: reportArrangementLoop(
-      liveSet,
-      action,
-      timeline,
-      checked.writes.wroteLoop,
-    ),
-  };
-}
-
-/**
- * @param checked - The checked call
- * @param checked.action - Its action
- * @param checked.end - Where it stops by itself, when it says
- * @param checked.endAfter - How long it plays, when it says
- * @param checked.stopArmed - Whether it armed its stop
- * @returns What to say when no stop is armed or has ended, if anything
- */
-function noStopLine({
-  action,
-  end,
-  endAfter,
-  stopArmed,
-}: PlaybackChecked): string | undefined {
-  if (action === WAIT_FOR_STOP) {
-    return "no stop armed";
-  }
-
-  if (end == null && endAfter == null) {
-    return undefined;
-  }
-
-  // Only another playback call drops a stop while this one holds for it.
-  return stopArmed
-    ? "cancelled by another playback call"
-    : "no stop armed: nothing fired";
-}
-
-/**
- * Handle focus (view switching) if requested. A failed switch warns: the
- * transport has already changed, and the result must still say so.
- * @param action - The playback action
- * @param focus - Whether to focus
- */
-function handleFocus(action: string, focus?: boolean): void {
-  if (!focus) {
-    return;
-  }
-
-  if (action === PLAY_ARRANGEMENT) {
-    focusSelect({ view: "arrangement" });
-  } else if (action === PLAY_SCENE || FIRE_ACTIONS.includes(action)) {
-    focusSelect({ view: "session" });
-  }
-}
-
-/**
  * Stop the transport without letting it move the arrangement start position.
  * @param liveSet - LiveAPI instance for live_set
  * @param landed - Records what has changed Live, for an error later in the call
@@ -578,7 +452,6 @@ function stopTransport(
   const startTimeBeats = liveSet.getProperty("start_time") as number;
 
   liveSet.call("stop_playing");
-  noteTransportStop();
   landed("transport stopped");
   liveSet.set("start_time", startTimeBeats);
 

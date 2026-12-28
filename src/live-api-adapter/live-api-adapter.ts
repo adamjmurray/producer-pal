@@ -59,7 +59,6 @@ import { library } from "#src/tools/session/library.ts";
 import { playback } from "#src/tools/session/playback.ts";
 import { select } from "#src/tools/session/select.ts";
 import { createTrack } from "#src/tools/track/create/create-track.ts";
-import { onceListenersSettled } from "#src/tools/track/read/helpers/audio/listener-settling.ts";
 import { noteMixChange } from "#src/tools/track/read/helpers/audio/mix-change.ts";
 import { readTrack } from "#src/tools/track/read/read-track.ts";
 import { updateTrack } from "#src/tools/track/update/update-track.ts";
@@ -160,10 +159,7 @@ const toolDispatch: Record<
   "ppal-read-live-set": (args, ctx) => readLiveSet(args as any, ctx),
   "ppal-update-live-set": (args, ctx) => updateLiveSet(args as any, ctx),
   "ppal-create-track": (args, ctx) => createTrack(args as any, ctx),
-  "ppal-read-track": (args, ctx) =>
-    onceListenersSettled((args as any).include, () =>
-      readTrack(args as any, ctx),
-    ),
+  "ppal-read-track": (args, ctx) => readTrack(args as any, ctx),
   "ppal-update-track": (args, ctx) => updateTrack(args as any, ctx),
   "ppal-create-scene": (args, ctx) => createScene(args as any, ctx),
   "ppal-read-scene": (args, ctx) => readScene(args as any, ctx),

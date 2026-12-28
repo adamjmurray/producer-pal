@@ -15,27 +15,29 @@ import {
   type LocatorTarget,
   type SongMeter,
 } from "./locator-targets.ts";
-import { type Step } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
-import { noteTransportStop } from "#src/tools/track/read/helpers/audio/listener-settling.ts";
+import {
+  type MaybePromise,
+  type Step,
+} from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
+import { awaitListeners } from "#src/tools/track/read/helpers/audio/listener-settling.ts";
 import { cleanupTempClip, extendSongIfNeeded } from "./song-extension.ts";
 
 /**
  * Stop playback if currently playing (required for locator modifications)
  * @param liveSet - The live_set LiveAPI object
- * @returns True if playback was stopped
+ * @returns Nothing, as a promise only when a listener still has a bar to save
  */
-export function stopPlaybackIfNeeded(liveSet: LiveAPI): boolean {
-  const isPlaying = (liveSet.getProperty("is_playing") as number) > 0;
-
-  if (isPlaying) {
-    liveSet.call("stop_playing");
-    noteTransportStop();
-    emitWarning("Playback stopped to modify locators");
-
-    return true;
+export function stopPlaybackIfNeeded(liveSet: LiveAPI): MaybePromise<void> {
+  if (!((liveSet.getProperty("is_playing") as number) > 0)) {
+    return undefined;
   }
 
-  return false;
+  liveSet.call("stop_playing");
+  emitWarning("Playback stopped to modify locators");
+
+  const waited = awaitListeners();
+
+  return waited instanceof Promise ? waited.then(() => {}) : undefined;
 }
 
 /**
@@ -116,7 +118,7 @@ export async function createLocator(
     return createWhereOneIs(target, existing.locator);
   }
 
-  stopPlaybackIfNeeded(liveSet);
+  await stopPlaybackIfNeeded(liveSet);
 
   // The playhead can't pass the song's end, so extend it for a later locator.
   const tempClipInfo = extendSongIfNeeded(liveSet, targetBeats, context);

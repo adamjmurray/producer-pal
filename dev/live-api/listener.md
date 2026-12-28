@@ -81,13 +81,21 @@ committed.
   the next bar too when that one's sums would span the gap. A fixed wait instead
   filed the bar before's numbers.
 - **After a stop** the listener hears of it, waits 60 ms for the last of the
-  late audio, and then stores the bar: up to about 160 ms after the stop. A
-  start within that wait closes the bar at once, and one just after it doesn't
-  reset the sums again: a second snap would queue and cut into the new play. A
-  read sent sooner got the bar's previous pass, or no last bar, with nothing to
-  say so. So a `ppal-read-track` with `audio` waits until 400 ms after Producer
-  Pal last stopped the transport (`listener-settling.ts`). A stop made by hand
-  in Live isn't seen.
+  late audio, and then saves the bar: 100 to 200 ms after the stop. A start
+  within the 60 ms closes the bar at once, and one just after it doesn't reset
+  the sums again: a second snap would queue and cut into the new play. Such a
+  start counts up to 46 ms of the old play in the new one.
+- **The call that stopped the transport waits for that**
+  (`listener-settling.ts`): a play with `endTime` or `endAfter`, `stop`,
+  `wait-for-stop`, and a locator edit that stops playback. It asks every
+  listener with `listener_status` until all are done, then answers. These calls
+  hold the write queue, so a read, change or play sent along with them runs only
+  once the bar is saved. The read itself doesn't wait: by then a later call
+  could have moved its track or started the next play. The wait is counted in
+  polls, about a second of them, since a busy Max holds up the listener and the
+  polls alike. If it runs out, the result says so in `listeners`.
+- **Not covered:** a read sent while Live still plays, or right after a stop
+  made by hand with no call waiting for it.
 - **Reads** go over the plug-in host bus (op `listener_read`, see
   [plugin-hosting.md](plugin-hosting.md)): Producer Pal asks every Max audio
   effect on the track, and only a listener answers. It sums the asked bars and

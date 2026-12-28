@@ -63,7 +63,7 @@ describe("playback - a timeline that can't be read", () => {
   });
 
   it("still writes a timeline it can read, after the stop", () => {
-    playback({ action: "stop", startTime: "loc:Verse" });
+    void playback({ action: "stop", startTime: "loc:Verse" });
 
     expect(writesMade().map(({ name }) => name)).toStrictEqual([
       "stop_playing",

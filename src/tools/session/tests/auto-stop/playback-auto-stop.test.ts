@@ -374,7 +374,7 @@ describe("playback - what replaces an armed stop", () => {
   it("drops it on stop", async () => {
     const world = armed();
 
-    playback({ action: "stop" });
+    void playback({ action: "stop" });
 
     expect(await playback({ action: WAIT })).toStrictEqual({
       playing: false,

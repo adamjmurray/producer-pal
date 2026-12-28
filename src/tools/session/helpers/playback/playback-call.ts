@@ -133,6 +133,8 @@ export interface PlaybackResult {
   sync?: string;
   /** With endTime or endAfter, wait-for-stop: how the stop stands */
   autoStop?: string;
+  /** Only when a PPal Listener didn't finish measuring in time */
+  listeners?: string;
   /** One entry per clip slot named, in order; a lone one is unwrapped */
   clip?: PipelineResult<ClipSlotEntry>;
 }
@@ -145,6 +147,7 @@ export interface PlaybackOutcome {
   scene?: FiredScene;
   sync?: string;
   autoStop?: string;
+  listeners?: string;
   loop: ReturnType<typeof reportArrangementLoop>;
 }
 

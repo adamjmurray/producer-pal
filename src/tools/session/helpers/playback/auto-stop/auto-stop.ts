@@ -16,7 +16,6 @@ import { waitUntil } from "#src/shared/max/v8-wait-until.ts";
 import { detachWarningCapture } from "#src/shared/max/v8-warning-capture.ts";
 import { type MaybePromise } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
-import { noteTransportStop } from "#src/tools/track/read/helpers/audio/listener-settling.ts";
 import { type ArrangementEnd } from "./arrangement-end.ts";
 import {
   countPlayed,
@@ -171,6 +170,13 @@ export function forgetEndedAutoStop(): void {
 }
 
 /**
+ * @returns Whether the last armed stop has ended with the transport stopped
+ */
+export function autoStopLanded(): boolean {
+  return ended != null && ended.how !== "moved-back";
+}
+
+/**
  * What to say of the armed stop, or of the last one once it has ended.
  * @param liveSet - The live_set object
  * @returns The line for the result and whether the transport plays, or null
@@ -197,7 +203,7 @@ export function autoStopReport(liveSet: LiveAPI): AutoStopReport | null {
 
   return {
     line: endedLine(ended),
-    playing: ended.how === "moved-back",
+    playing: !autoStopLanded(),
   };
 }
 
@@ -377,7 +383,6 @@ function stopKeepingStartTime(liveSet: LiveAPI): void {
   const startBeats = liveSet.getProperty("start_time") as number;
 
   liveSet.call("stop_playing");
-  noteTransportStop();
 
   if (liveSet.getProperty("start_time") !== startBeats) {
     liveSet.set("start_time", startBeats);
