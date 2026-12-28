@@ -18,7 +18,9 @@ calls a model and people can correct the files by hand.
   one, and to the English page otherwise. This is decided when the site is
   built. The translated files keep the English link targets, so they don't go
   stale when another page is translated.
-- Nav and sidebar entries that lead to an English page are marked "(EN)".
+- Nav and sidebar entries that lead to an English page have an "EN" badge. Links
+  in a page's text have `hreflang="en"` instead. Nav and sidebar entries and
+  homepage buttons don't, since VitePress has no setting for it.
 - The language picker lists the languages the page exists in, with the current
   one checked, and is hidden when there is only one. The built-in picker links
   to pages that don't exist and doesn't mark the current language, so we replace

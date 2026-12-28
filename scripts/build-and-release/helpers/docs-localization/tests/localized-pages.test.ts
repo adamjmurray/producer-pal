@@ -17,6 +17,7 @@ import { localizeSitemap } from "../../../../../docs/.vitepress/localization/loc
 import {
   isRedirectStub,
   localizeHref,
+  opensEnglishPage,
   pageVersions,
 } from "../../../../../docs/.vitepress/localization/localized-pages.ts";
 
@@ -67,6 +68,23 @@ describe("localizeHref", () => {
   });
 });
 
+describe("opensEnglishPage", () => {
+  it.each([
+    ["de", "/guide/device#top", true],
+    ["de", "/guide/device?x=1", true],
+    ["de", "/", true],
+    ["de", "/de/", false],
+    ["de", "/de/guide/chat-ui", false],
+    ["de", "/downloads/skill.zip", false],
+    ["de", "//x.org/guide/device", false],
+    ["de", "https://x.org/guide/device", false],
+    ["de", "#top", false],
+    ["root", "/guide/device", false],
+  ])("on a %s page, %s: %s", (locale, href, expected) => {
+    expect(opensEnglishPage(docsDir, locale, href)).toBe(expected);
+  });
+});
+
 describe("localizeLinks", () => {
   it("localizes Markdown and HTML links, but not code", async () => {
     const md = await createMarkdownRenderer(docsDir);
@@ -76,7 +94,9 @@ describe("localizeLinks", () => {
     const source = `[a](/guide/chat-ui) <a class="x"
 href="/guide/chat-ui">b</a>
 
-<p><a href="/guide/device">c</a></p>
+<p><a href="/guide/device" class="y">c</a></p>
+
+[d](/guide/device#top) [e](/downloads/skill.zip) [f](https://x.org/)
 
 \`<a href="/guide/chat-ui">\``;
     const german = md.render(source, {
@@ -88,10 +108,18 @@ href="/guide/chat-ui">b</a>
       'href="/de/guide/chat-ui"',
       'href="/de/guide/chat-ui"',
       'href="/guide/device"',
+      'href="/guide/device#top"',
+      'href="/downloads/skill.zip"',
+      'href="https://x.org/"',
     ]);
+    expect(german).toContain(
+      '<a href="/guide/device" hreflang="en" class="y">c</a>',
+    );
+    expect(german).toContain('<a href="/guide/device#top" hreflang="en">d</a>');
+    expect(german.match(/hreflang/g)).toHaveLength(2);
     expect(german).toContain("href=&quot;/guide/chat-ui&quot;");
-    expect(md.render(source, { relativePath: "index.md" })).not.toContain(
-      "/de/",
+    expect(md.render(source, { relativePath: "index.md" })).not.toMatch(
+      /\/de\/|hreflang/,
     );
   });
 });
@@ -234,9 +262,7 @@ describe("localizeNavigation", () => {
       items: [
         { text: "Chat-Oberfläche", link: "/de/guide/chat-ui" },
         {
-          text: expect.stringMatching(
-            /^Geräteoberfläche <span.*>\(EN\)<\/span>$/,
-          ),
+          text: `Geräteoberfläche<span class="english-only">&nbsp;<span class="english-only-badge" role="img" aria-label="${GERMAN.englishOnly}" title="${GERMAN.englishOnly}">EN</span></span>`,
           link: "/guide/device",
         },
       ],

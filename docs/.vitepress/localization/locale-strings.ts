@@ -33,7 +33,7 @@ export interface LocaleStrings extends LocaleIdentity {
   translationNote: string;
   /** Link text after that note, inviting the reader to help improve the page. */
   translationNoteLink: string;
-  /** Tooltip on the "(EN)" marker. */
+  /** Tooltip on the "EN" badge, which screen readers say instead of "EN". */
   englishOnly: string;
   downloadMarkdown: string;
   /** Nav and sidebar labels by English label. One missing here stays English. */

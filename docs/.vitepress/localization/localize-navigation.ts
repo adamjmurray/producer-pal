@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { type LocaleStrings } from "./locale-strings.ts";
-import { localizeHref } from "./localized-pages.ts";
+import { localizeHref, opensEnglishPage } from "./localized-pages.ts";
 
 interface NavigationItem {
   text?: string;
@@ -12,7 +12,7 @@ interface NavigationItem {
 
 /**
  * Translate nav or sidebar entries. An entry whose page isn't translated links
- * to the English page and is marked "(EN)".
+ * to the English page and gets an "EN" badge.
  * @param docsDir - The `docs/` folder
  * @param locale - Locale key
  * @param strings - The language's strings
@@ -33,9 +33,8 @@ export function localizeNavigation<T extends NavigationItem>(
     if (item.link != null) {
       localized.link = localizeHref(docsDir, locale, item.link);
 
-      if (item.link.startsWith("/") && localized.link === item.link) {
-        // The theme renders labels as HTML.
-        text += ` <span class="english-only" title="${strings.englishOnly}">(EN)</span>`;
+      if (opensEnglishPage(docsDir, locale, localized.link)) {
+        text += englishBadge(strings.englishOnly);
       }
     }
 
@@ -52,4 +51,20 @@ export function localizeNavigation<T extends NavigationItem>(
 
     return localized;
   });
+}
+
+/**
+ * The theme renders labels as HTML, so the badge is part of the label. The
+ * no-break space keeps it on the same line as the label's last word.
+ * @param tooltip - What the badge means, which screen readers say in its place
+ * @returns The badge's HTML
+ */
+function englishBadge(tooltip: string): string {
+  // The text goes into attributes, so a quote in it must not end them.
+  tooltip = tooltip
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;");
+
+  return `<span class="english-only">&nbsp;<span class="english-only-badge" role="img" aria-label="${tooltip}" title="${tooltip}">EN</span></span>`;
 }

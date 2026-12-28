@@ -66,6 +66,19 @@ function hasVersion(home: string, path: string): boolean {
 }
 
 /**
+ * @param home the translated homepage's URL path, such as `/de/`
+ * @param href a link on a page in that language
+ * @returns whether the link goes to an English page of the site
+ */
+function isEnglishPage(home: string, href: string): boolean {
+  return (
+    href.startsWith("/") &&
+    !href.startsWith(home) &&
+    parseSitemap().includes(SITE_URL + href.replace(/[#?].*/, ""))
+  );
+}
+
+/**
  * Read the attributes of every tag that matches.
  * @param html the page's built HTML
  * @param tag regex for the start of the tag
@@ -212,34 +225,125 @@ test.describe("Language tags", () => {
 });
 
 test.describe("Falling back to English", () => {
-  test("the German nav marks the links that go to English pages", async ({
-    page,
-  }) => {
+  for (const [locale, { englishOnly }] of Object.entries(TRANSLATED_LOCALES)) {
+    const home = `/${locale}/`;
+
+    test(`the nav, sidebar and pager on ${home} badge the links that go to English pages`, async ({
+      page,
+    }) => {
+      await page.goto(`${home}guide`);
+
+      const links = await page
+        .locator(".VPNavBarMenuLink, .VPSidebarItem a, .pager-link .title")
+        .evaluateAll((labels) =>
+          labels.map((label) => {
+            const badges = [...label.querySelectorAll(".english-only-badge")];
+
+            return {
+              href: label.closest("a")?.getAttribute("href") ?? "",
+              text: label.textContent,
+              badges: badges.map((badge) => [
+                badge.textContent,
+                badge.getAttribute("title"),
+              ]),
+            };
+          }),
+        );
+
+      expect(links.length).toBeGreaterThan(0);
+
+      for (const { href, text, badges } of links) {
+        const isEnglish = isEnglishPage(home, href);
+
+        expect(badges, `${text} -> ${href}`).toEqual(
+          isEnglish ? [["EN", englishOnly]] : [],
+        );
+        expect(text).not.toContain("(EN)");
+        expect(isEnglish && hasVersion(home, href), href).toBe(false);
+      }
+    });
+
+    test(`screen readers get the badge's meaning on ${home}`, async ({
+      page,
+    }) => {
+      await page.goto(home);
+
+      for (const link of await page
+        .locator(".VPNavBarMenuLink:has(.english-only-badge)")
+        .all()) {
+        const label = (await link.textContent())?.replace(/\sEN$/, "");
+
+        await expect(link).toHaveAccessibleName(`${label} ${englishOnly}`);
+      }
+    });
+
+    test(`sidebar badges on ${home} stay on the label's last line`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${home}guide`);
+
+      const strays = await page
+        .locator(".VPSidebarItem .text:has(.english-only-badge)")
+        .evaluateAll((labels) =>
+          labels
+            .filter((label) => {
+              const range = label.ownerDocument.createRange();
+
+              range.setStart(label, 0);
+              range.setEnd(label, 1);
+
+              const lastLine = [...range.getClientRects()].at(-1);
+              const badge = label
+                .querySelector(".english-only-badge")
+                ?.getBoundingClientRect();
+
+              return !lastLine || !badge || badge.top > lastLine.bottom;
+            })
+            .map((label) => label.textContent),
+        );
+
+      expect(strays).toEqual([]);
+    });
+
+    test(`links in the text of ${home} pages declare an English target`, async ({
+      page,
+    }) => {
+      for (const path of ["", "guide", "installation/upgrading"]) {
+        await page.goto(home + path);
+
+        const links = await page
+          .locator(".vp-doc a[href]")
+          .evaluateAll((anchors) =>
+            anchors.map((a) => ({
+              href: a.getAttribute("href") ?? "",
+              hreflang: a.getAttribute("hreflang"),
+            })),
+          );
+
+        expect(links.length).toBeGreaterThan(0);
+
+        for (const { href, hreflang } of links) {
+          expect(hreflang, `${href} on ${home}${path}`).toBe(
+            isEnglishPage(home, href) ? "en" : null,
+          );
+        }
+      }
+    });
+  }
+
+  test("the German nav is translated", async ({ page }) => {
     await page.goto("/de/");
-
-    const links = await page
-      .locator(".VPNavBarMenuLink")
-      .evaluateAll((anchors) =>
-        anchors.map((a) => ({
-          href: a.getAttribute("href") ?? "",
-          text: a.textContent.trim(),
-        })),
-      );
-
-    expect(links.length).toBeGreaterThan(0);
-
-    for (const { href, text } of links) {
-      // External links have no German version to miss
-      const isEnglish = href.startsWith("/") && !href.startsWith("/de/");
-
-      expect(text.endsWith("(EN)"), `${text} -> ${href}`).toBe(isEnglish);
-      expect(isEnglish && hasVersion("/de/", href), href).toBe(false);
-    }
-
-    expect(links.map(({ text }) => text).join()).toContain("Funktionen");
+    await expect(page.locator(".VPNavBarMenu")).toContainText("Funktionen");
   });
 
-  // Translated labels, the markers and the picker all take up room, and a
+  test("an English page has no badges or hreflang links", async ({ page }) => {
+    await page.goto("/guide");
+    await expect(page.locator(".VPSidebarItem a").first()).toBeVisible();
+    await expect(page.locator(".english-only, a[hreflang]")).toHaveCount(0);
+  });
+
+  // Translated labels, the badges and the picker all take up room, and a
   // sidebar leaves the bar less of it
   for (const path of ["/", ...TRANSLATED_HOMES].flatMap((home) => [
     home,

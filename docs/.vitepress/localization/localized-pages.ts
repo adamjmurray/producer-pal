@@ -120,14 +120,46 @@ export function localizeHref(
   }
 
   const target = new URL(href, `http://localhost/${fromPage}`);
-  const page =
-    target.pathname.replace(/^\//, "").replace(/\/$|\.(?:md|html)$/, "") ||
-    "index";
+  const page = pathToPage(target.pathname);
   const translated = existsSync(path.join(docsDir, pageFile(locale, page)));
 
   return (
     (translated ? pageUrl(locale, page) : target.pathname) +
     target.search +
     target.hash
+  );
+}
+
+/**
+ * @param docsDir - The `docs/` folder
+ * @param locale - The language of the page holding the link
+ * @param href - A link from `localizeHref`
+ * @returns Whether it takes a reader of another language to an English page.
+ *   Not true of a download, which is no page.
+ */
+export function opensEnglishPage(
+  docsDir: string,
+  locale: string,
+  href: string,
+): boolean {
+  if (locale === ROOT_LOCALE || !/^\/(?!\/)/.test(href)) {
+    return false;
+  }
+
+  const page = pathToPage(new URL(href, "http://localhost").pathname);
+
+  return (
+    parsePagePath(page).locale === ROOT_LOCALE &&
+    existsSync(path.join(docsDir, pageFile(ROOT_LOCALE, page)))
+  );
+}
+
+/**
+ * @param pathname - URL path, like `/guide/chat-ui` or `/`
+ * @returns The page there, like `guide/chat-ui` or `index`
+ */
+function pathToPage(pathname: string): string {
+  return (
+    pathname.replace(/^\//, "").replace(/\/$|\.(?:md|html)$/, "") || "index"
   );
 }

@@ -4,7 +4,11 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { type MarkdownRenderer } from "vitepress";
-import { localizeHref, parsePagePath } from "./localized-pages.ts";
+import {
+  localizeHref,
+  opensEnglishPage,
+  parsePagePath,
+} from "./localized-pages.ts";
 
 /** A code block token. VitePress puts a snippet's file in `src`. */
 type SnippetToken = ReturnType<MarkdownRenderer["parse"]>[number] & {
@@ -16,8 +20,9 @@ const ANCHOR_HREF = /(<a\s(?:[^>]*\s)?href=")([^"]*)(?=")/g;
 
 /**
  * Markdown-it plugin that localizes the links in a translated page's body, both
- * Markdown links and `<a>` tags, and the files its snippets show. Works on
- * tokens, so code samples are left alone.
+ * Markdown links and `<a>` tags, and the files its snippets show. A link to an
+ * English page gets `hreflang="en"`. Works on tokens, so code samples are left
+ * alone.
  * @param md - The site's Markdown renderer
  * @param docsDir - The `docs/` folder
  */
@@ -35,13 +40,26 @@ export function localizeLinks(md: MarkdownRenderer, docsDir: string): void {
       const href = token.type === "link_open" ? token.attrGet("href") : null;
 
       if (href != null) {
-        token.attrSet("href", localize(href));
+        const url = localize(href);
+
+        token.attrSet("href", url);
+
+        if (opensEnglishPage(docsDir, locale, url)) {
+          token.attrSet("hreflang", "en");
+        }
       } else if (token.type === "fence") {
         localizeSnippet(token, docsDir, relativePath, page);
       } else if (token.type === "html_block" || token.type === "html_inline") {
         token.content = token.content.replaceAll(
           ANCHOR_HREF,
-          (_match, before: string, url: string) => before + localize(url),
+          (_match, before: string, original: string) => {
+            const url = localize(original);
+
+            // The match stops before the closing quote, which ends this too
+            return opensEnglishPage(docsDir, locale, url)
+              ? `${before}${url}" hreflang="en`
+              : before + url;
+          },
         );
       }
     }
