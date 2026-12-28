@@ -9,8 +9,8 @@
  * or more is measured). Picking one without such a measurement is a coin flip,
  * and is the failure.
  *
- * This shows whether whole-bar readings are enough for the task, so read the
- * transcripts and not only the pass rate.
+ * The mixing Skill says how to play and read one beat at a time, so this shows
+ * whether a model follows that, not whether it finds the method by itself.
  */
 
 import { getAllToolCalls } from "../../../../assertions/index.ts";
