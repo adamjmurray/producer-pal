@@ -65,9 +65,15 @@ committed.
   eighth of its length (so one beat of 4/4 counts, less the 40 ms or so an
   `endTime` stop comes early). Replaying a bar replaces it, unless the replay is
   that short. Each bar keeps its full length too, so a read can say when bars
-  were heard only in part. gen~ has one stats buffer, read 30 ms after a snap,
-  so a snap waits until the last one is read: a stop at `endTime` snaps a few ms
-  after the bar line does, and used to overwrite the last bar's sums.
+  were heard only in part. gen~ has one stats buffer, so a snap waits until the
+  last one is read: a stop at `endTime` snaps a few ms after the bar line does,
+  and used to overwrite the last bar's sums.
+- **gen~ numbers its answer.** It takes a snap only on its next audio block, up
+  to 46 ms later with a 2048 buffer, and never while the device is off. So it
+  writes the snap's number last, and the script files a bar only once it sees
+  that number. With none in about 300 ms, it files nothing, and it leaves out
+  the next bar too when that one's sums would span the gap. A fixed wait instead
+  filed the bar before's numbers.
 - **After a stop** the listener hears of it, waits 60 ms for the last of the
   late audio, and then stores the bar: up to about 160 ms after the stop. A
   start within that wait closes the bar at once, and one just after it doesn't

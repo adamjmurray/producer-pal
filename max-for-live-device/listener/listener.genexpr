@@ -14,8 +14,8 @@
 // channel) is above -3, -6, ... -24 dBFS (each counts every sample above its
 // level, so the counts nest), 46 on: K-weighted mean power (L + R) of each
 // 100 ms slice, 558 on: each slice's peak (the louder channel), in the same
-// order. listener.js has the same numbers (STATS, BINS, MAX_SLICES): keep them
-// in step.
+// order, 1070 the number of the snap all of this came from. listener.js has the
+// same numbers (STATS, BINS, MAX_SLICES, SNAP): keep them in step.
 
 // Filter state lives in Data, one row per biquad: a History inside a gen
 // function is shared by every call to it, so it can't hold per-filter state.
@@ -175,6 +175,8 @@ if (snap != lastsnap) {
 	q1 = 0; q2 = 0; q3 = 0; q4 = 0; q5 = 0; q6 = 0; q7 = 0;
 	c1 = 0; c2 = 0; c3 = 0; c4 = 0; c5 = 0; c6 = 0; c7 = 0;
 	ab1 = 0; ab2 = 0; ab3 = 0; ab4 = 0; ab5 = 0; ab6 = 0; ab7 = 0; ab8 = 0;
+	// Last, so the script sees it only once the rest is in place.
+	poke(stats, snap, 1070);
 	lastsnap = snap;
 }
 

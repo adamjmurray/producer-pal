@@ -244,7 +244,7 @@ describe("listener.js", () => {
 
     rig.playing(true);
     rig.holdReads();
-    rig.setSums(oneSecond(0.01, 0.5).with(0, 47_000));
+    rig.setSums(oneSecond(0.01, 0.5).with(0, 40_000));
     rig.playing(false);
     // The rest of the bar's audio comes through after the stop.
     rig.setSums(oneSecond(0.01, 0.5));
@@ -296,6 +296,49 @@ describe("listener.js", () => {
     rig.elapse();
     expect(rig.snaps()).toBe(before);
     expect(read(rig).allBars).toBe("1");
+  });
+
+  it("files nothing while the device is off, nor the bar that spans the gap", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+    rig.deviceOn(false);
+    rig.at(8);
+    rig.at(12);
+    expect(read(rig).allBars).toBe("1");
+
+    // Bar 4's snap goes out while it is off, and is taken once it is back on.
+    rig.holdReads();
+    rig.at(16);
+    rig.deviceOn(true);
+    rig.elapse();
+    expect(read(rig).allBars).toBe("1");
+
+    rig.at(20);
+    rig.elapse();
+    expect(read(rig).allBars).toBe("1, 5");
+  });
+
+  it("waits for gen~ to take the snap before it reads the sums", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+    rig.setSums(oneSecond(0.04, 0.8));
+    rig.holdReads();
+    // The next audio block is still to come.
+    rig.deviceOn(false);
+    rig.at(8);
+    rig.elapseOnce();
+    rig.elapseOnce();
+    expect(read(rig).allBars).toBe("1");
+
+    rig.deviceOn(true);
+    rig.elapse();
+    expect(read(rig, { from: 2, to: 2 }).peak).toBe(-1.9);
   });
 
   it("files a bar whose stop snaps before the bar line's snap is read", () => {

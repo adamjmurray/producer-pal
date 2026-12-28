@@ -41,8 +41,13 @@ const RELATIVE_GATE_LU = 10;
 const SPREAD_PERCENTILES = [10, 50, 95];
 // A slice this close to the highest slice peak (dB) counts as a top peak.
 const TOP_PEAK_DB = 3;
-// The gen~ copies its sums on the next audio block; read after that.
-const READ_DELAY_MS = 30;
+// Where gen~ writes the number of the snap the buffer holds, after the slices.
+const SNAP = 1070;
+// gen~ copies its sums on its next audio block, up to 46 ms away with a large
+// buffer, or never while the device is off. So after a snap, look for its number
+// in the buffer this often, this many times.
+const READ_DELAY_MS = 15;
+const MAX_READS = 20;
 // The gen~ measures the audio this late. Live reports a bar line or a start up to
 // about 40 ms after it, and measuring on time then filed a downbeat's attack in
 // the bar before. The cost: a bar's last moments (up to this long) count toward
@@ -104,7 +109,7 @@ let slotApi = null;
 let slotTrack = null;
 let slot = NO_SLOT;
 let barSlot = NO_SLOT;
-// The scheduled read of the last snap, held until it runs: Max never runs a
+// The scheduled read of the last snap, held until it is done: Max never runs a
 // Task that is garbage collected first. While it waits, new snaps queue.
 let pendingStore = null;
 // After a stop, the snap that waits for the last of the late audio.
@@ -473,11 +478,25 @@ function snapshot(
     return;
   }
 
+  // The sums run from the last snap gen~ took. If it missed one (the device was
+  // off), they hold more than this bar, so they aren't filed.
+  const sound = snapTaken();
+  let reads = 0;
+
   snapCount++;
   host.getnamed("dsp").message("snap", snapCount);
   pendingStore = new Task(() => {
+    reads++;
+
+    const taken = snapTaken();
+
+    if (!taken && reads < MAX_READS) {
+      pendingStore.schedule(READ_DELAY_MS);
+      return;
+    }
+
     pendingStore = null;
-    store(bar, barSlotNow, run, chain);
+    if (taken && sound) store(bar, barSlotNow, run, chain);
 
     const next = queuedSnaps.shift();
 
@@ -486,15 +505,27 @@ function snapshot(
   pendingStore.schedule(READ_DELAY_MS);
 }
 
+// Whether the buffer holds the sums of the last snap sent.
+function snapTaken() {
+  return buffer != null && peek(SNAP, 1)[0] === snapCount;
+}
+
+// Max gives one value as a bare number.
+function peek(start, count) {
+  const values = buffer.peek(1, start, count);
+
+  return typeof values === "number" ? [values] : [...values];
+}
+
 // A bar heard for less than this share of it (a stop, start or jump just past
 // a bar line) isn't filed, and a replay this short doesn't replace one heard on
 // the same chain. Half a beat of 4/4: a play of one beat loses some at each end.
 const MIN_SHARE = 0.125;
 
 function store(bar, heardSlot, run, chain) {
-  if (bar == null || buffer == null) return;
+  if (bar == null) return;
 
-  const sums = buffer.peek(1, 0, STATS);
+  const sums = peek(0, STATS);
   const tempo = Number(songApi.get("tempo")[0]) || 120;
   const barSamples = ((beatsPerBar() * 60) / tempo) * sums[SAMPLE_RATE];
   const old = buckets.get(bar);
@@ -505,8 +536,7 @@ function store(bar, heardSlot, run, chain) {
   // tell a partial bar and one heard before the mix changed.
   if (replaces || sums[0] > old[0] * MIN_SHARE) {
     const count = Math.min(sums[SLICE_COUNT], MAX_SLICES);
-    const slicesAt = (start) =>
-      count > 0 ? [...buffer.peek(1, start, count)] : [];
+    const slicesAt = (start) => (count > 0 ? peek(start, count) : []);
 
     buckets.set(bar, [
       ...sums,

@@ -43,6 +43,8 @@ export const STATS = constant("STATS");
 
 const MAX_SLICES = constant("MAX_SLICES");
 
+const SNAP = constant("SNAP");
+
 /** Where the eight level counts start in the stats buffer. */
 export const BINS = constant("BINS");
 
@@ -115,6 +117,8 @@ export interface Rig {
   setSums: (sums: number[]) => void;
   /** From now on, a Task scheduled with a delay waits for elapse(). */
   holdReads: () => void;
+  /** Switches the device on or off. On again, gen~ takes the last snap sent. */
+  deviceOn: (on: boolean) => void;
   /** How many times the script has told gen~ to snap. */
   snaps: () => number;
   /** Runs the delayed Tasks held so far, and any they schedule. */
@@ -202,6 +206,8 @@ export function loadListener(
     objects: new LiveObjectCount(),
     queued: [],
     snaps: 0,
+    deviceOn: true,
+    lastSnap: 0,
     moves: [],
     shared: new Map(),
     exists: new Set([DEVICE_ID]),
@@ -227,6 +233,10 @@ export function loadListener(
     },
     setSums: (next) => {
       world.sums = next;
+    },
+    deviceOn: (on) => {
+      world.deviceOn = on;
+      takeSnap(world);
     },
     snaps: () => world.snaps,
     holdReads: () => {
@@ -334,24 +344,36 @@ function chainControls(
 
 const REGISTRY = "ppal-listener-ids";
 
+// What gen~ does with a new snap on its next block, if it is running.
+function takeSnap(world: World): void {
+  if (world.deviceOn && world.buffer[SNAP] !== world.lastSnap) {
+    world.buffer = [...world.sums];
+    world.buffer[SNAP] = world.lastSnap;
+  }
+}
+
 // The globals Max gives a script.
 function sandboxFor(world: World): object {
   return {
     patcher: {
       newdefault: () => ({}),
       getnamed: (name: string) => ({
-        message: (selector: string) => {
+        message: (selector: string, value: unknown) => {
           if (name === "dsp" && selector === "snap") {
-            world.buffer = [...world.sums];
+            world.lastSnap = Number(value);
             world.snaps++;
+            takeSnap(world);
           }
         },
         getvalueof: () => (name === KEEP_LAST_VARNAME ? world.keepLastOn : 0),
       }),
     },
     Buffer: class {
-      peek(_channel: number, start: number, count: number): number[] {
-        return world.buffer.slice(start, start + count);
+      peek(_channel: number, start: number, count: number): unknown {
+        // As in Max, one value comes bare.
+        return count === 1
+          ? (world.buffer[start] ?? 0)
+          : world.buffer.slice(start, start + count);
       }
     },
     Task: class {
