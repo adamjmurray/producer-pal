@@ -70,11 +70,11 @@ describe("ppal-playback stop at endTime", () => {
     await sleep(250);
     expect(await isPlaying()).toBeFalsy();
 
-    // At beat 8, and no more than a poll or two past it
+    // Just before beat 8, so nothing on it plays
     const playhead = await readPlayhead();
 
-    expect(playhead).toBeGreaterThanOrEqual(8);
-    expect(playhead).toBeLessThan(8.5);
+    expect(playhead).toBeGreaterThan(7.75);
+    expect(playhead).toBeLessThan(8.05);
 
     // The stop left the start position where the call put it.
     expect((await playback({ action: "play-arrangement" })).startTime).toBe(

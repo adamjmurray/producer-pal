@@ -48,12 +48,20 @@ committed.
   counted in the Set's current time signature, like every other tool's song
   bars, so a signature change in the arrangement shifts the numbering. Fixing it
   here alone would put the listener's bars out of step with the rest. Audio
-  before the transport starts is dropped, and so is a bar heard for under a
-  quarter of its length. Replaying a bar replaces it, unless the replay is that
-  short. Each bar keeps its full length too, so a read can say when bars were
-  heard only in part. gen~ has one stats buffer, read 30 ms after a snap, so a
-  snap waits until the last one is read: a stop at `endTime` snaps a few ms
-  after the bar line does, and used to overwrite the last bar's sums.
+  before the transport starts is dropped, and so is a bar heard for under an
+  eighth of its length (so one beat of 4/4 counts, less what a play loses at
+  each end). Replaying a bar replaces it, unless the replay is that short. Each
+  bar keeps its full length too, so a read can say when bars were heard only in
+  part. gen~ has one stats buffer, read 30 ms after a snap, so a snap waits
+  until the last one is read: a stop at `endTime` snaps a few ms after the bar
+  line does, and used to overwrite the last bar's sums.
+- **A play's first moments aren't measured**: the listener hears that the
+  transport started 10 to 40 ms late (120 ms seen), and drops the audio before
+  that. So a hit right on `startTime` loses its attack.
+- **A hit right on a bar line counts toward the bar before**, since the snap
+  comes after the line, at the next playhead update. A downbeat 8 dB louder than
+  the rest showed as the peak of the previous bar 5 times out of 5. Fixing it
+  means finding bar lines in gen~, from the transport's own signal.
 - **After a stop** the listener stores its last bar up to 100 ms late (measured
   on 12.4.17: 24-98 ms). A read sent sooner got the bar's previous pass, or no
   last bar, with nothing to say so. So a `ppal-read-track` with `audio` waits
@@ -209,9 +217,9 @@ Consequences of the run rule:
 - Stopping and resuming from the same place starts a new run, so a slot read
   after a resume gives only the bars since the resume.
 - Stopping a looping bar partway through a pass leaves that partial pass as the
-  bar when it is over a quarter of the earlier one; the read shows its shorter
+  bar when it is over an eighth of the earlier one; the read shows its shorter
   length.
-- A loop shorter than a quarter of a bar isn't measured: each pass is under the
+- A loop shorter than an eighth of a bar isn't measured: each pass is under the
   minimum share.
 
 Limits, by choice: a clip whose loop isn't whole bars is averaged over whole

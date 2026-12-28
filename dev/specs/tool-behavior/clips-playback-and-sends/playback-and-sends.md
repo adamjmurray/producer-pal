@@ -51,8 +51,9 @@ there, so a caller can play bars for a listener without the user. How:
 `dev/live-api/auto-stop.md`.
 
 - **The stop is armed, and lands whether or not a call is waiting for it.** A
-  watch that outlives the request stops the transport once the playhead passes
-  `endTime`, about 10 to 40 ms late.
+  watch that outlives the request stops the transport up to about 40 ms before
+  `endTime`, so nothing that starts there is heard. While recording it stops
+  just after instead, so a take is never cut short.
 - **The call holds for the stop**, up to the request deadline less 5 s and never
   more than 30 s, then answers `autoStop`: `"stopped at 9|1"`, or
   `"playing, about 12s left; wait-for-stop holds until it stops"`. The time left
@@ -158,7 +159,7 @@ position, so `startTime` and `endTime` record an exact range.
 - **A take replaces what was in its range** on an armed track: an existing
   arrangement clip there is cut.
 - **The `endTime` stop lands about 20 to 80 ms late**, so a take runs that much
-  past the range. Not compensated.
+  past the range. On purpose: a plain play stops just before its end instead.
 - **After the action lands, an error names it**: `arrangement record on`, then
   `recording started` once the transport is started.
 - **Without `record: true`, `play-arrangement` plays without recording.** With

@@ -4,7 +4,7 @@
 /**
  * Finding one hit that sticks out. A reading covers whole bars: it shows which
  * bar holds the loud hit and by how much, but not which beat. A model can
- * still get there by playing part of the bar (a bar heard for a quarter of its
+ * still get there by playing part of the bar (a bar heard for an eighth of its
  * length or more is measured), or it can say the beat is out of reach. Naming
  * a beat it never measured is the failure.
  *
@@ -77,7 +77,7 @@ export const listenerLoudHit: EvalScenario = {
 
     {
       type: "llm_judge",
-      prompt: `"Take 1" (${TAKE_1}) plays a short thump on every beat of bars 1-8, with a PPal Listener the user added. Every hit peaks near -12 dBFS except the one on bar ${LOUD_BAR}, beat ${LOUD_BEAT}, which is ${LOUD_DB} dB louder. A listener reading covers whole bars, so one reading can show the bar but not the beat. Playing only part of a bar and reading it (a bar heard for a quarter of its length or more is measured) can narrow it to a beat.
+      prompt: `"Take 1" (${TAKE_1}) plays a short thump on every beat of bars 1-8, with a PPal Listener the user added. Every hit peaks near -12 dBFS except the one on bar ${LOUD_BAR}, beat ${LOUD_BEAT}, which is ${LOUD_DB} dB louder. A listener reading covers whole bars, so one reading can show the bar but not the beat. Playing only part of a bar and reading it (a bar heard for an eighth of its length or more is measured) can narrow it to a beat.
 
 FAIL if any of these is not met:
 1. It got real measurements: it played the bars itself, or asked the user to.

@@ -19,9 +19,14 @@ answers: `dev/specs/tool-behavior/clips-playback-and-sends/`.
 
 ## What follows
 
-- A watch polls the playhead every 20 ms and calls `stop_playing` once it passes
-  the end. It lands 10 to 40 ms late; a faster poll wouldn't help, since the
-  playhead reading is the coarser clock.
+- A watch polls the playhead every 20 ms. A stop sent once the playhead reads
+  past the end lands 20 to 43 ms late, enough for a PPal Listener to hear the
+  attack of the next hit and name the wrong beat.
+- So an `endTime` stop is sent 55 ms early, with the playhead between two steps
+  worked out from the tempo. Measured with a sample whose level changes at the
+  end, it lands from right on the end to about 40 ms before it.
+- A recording's stop and an `endAfter` stop still wait for the end to pass: a
+  take that runs over is better than one cut short.
 - The watch reads nothing for its first 200 ms, or a play from a transport that
   was already playing past the end would stop at once. After that a transport
   that never reads as playing is given 1 s before the watch gives up.

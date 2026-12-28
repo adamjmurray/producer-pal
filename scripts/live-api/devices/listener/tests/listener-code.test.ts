@@ -215,14 +215,18 @@ describe("listener.js", () => {
     expect(read(rig).allBars).toBe("");
   });
 
-  it("drops a bar it heard less than a quarter of", () => {
+  // A bar at the rig's 120 BPM is 2 s, or 96000 samples; a beat is 24000.
+  it.each([
+    ["drops a bar it heard less than an eighth of", 11_000, ""],
+    ["files a bar it heard one beat of, less what a play loses", 16_000, "1"],
+  ])("%s", (_, samples, allBars) => {
     const rig = loadListener();
 
     rig.playing(true);
-    rig.setSums(oneSecond(0.01, 0.5).with(0, 20000));
+    rig.setSums(oneSecond(0.01, 0.5).with(0, samples));
     rig.at(4);
 
-    expect(read(rig).allBars).toBe("");
+    expect(read(rig).allBars).toBe(allBars);
   });
 
   it("files the bar it stopped in", () => {

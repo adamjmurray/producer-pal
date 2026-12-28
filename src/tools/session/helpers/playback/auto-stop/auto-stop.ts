@@ -39,6 +39,14 @@ const START_GRACE_MS = 1000;
 const DEADLINE_MARGIN_MS = 5000;
 /** The longest one call holds */
 const MAX_HOLD_MS = 30_000;
+/**
+ * How long before the end an endTime stop is sent. Sent at the end it lands
+ * late, and a listener hears the start of the next hit. Measured to land from
+ * right on the end to about 40 ms before it.
+ */
+const STOP_LEAD_MS = 55;
+/** Live moves the playhead every 60 ms or so: one still for longer has stalled */
+const MAX_STEP_MS = 80;
 /** A playhead this far behind its last reading was moved, not rounded */
 const JUMP_BACK_BEATS = 0.01;
 
@@ -54,6 +62,8 @@ type ArmedStop = StopPlan & {
   started: boolean;
   sawPlaying: boolean;
   lastBeats: number | null;
+  /** When lastBeats was first read */
+  lastMovedAt: number;
 };
 
 /** How the last armed stop ended. */
@@ -105,6 +115,7 @@ export function armAutoStop(stop: ArrangementEnd | PlayedEnd): void {
     started: plan.at != null || stop.fromBeats != null,
     sawPlaying: false,
     lastBeats: null,
+    lastMovedAt: armedAt,
   };
 
   armed = mine;
@@ -225,9 +236,12 @@ function watchPlayhead(mine: ArmedStop): boolean {
         return endWatch(mine, "moved-back", beats);
       }
 
-      mine.lastBeats = beats;
+      if (beats !== mine.lastBeats) {
+        mine.lastBeats = beats;
+        mine.lastMovedAt = Date.now();
+      }
 
-      if (beats < mine.at.endBeats) {
+      if (!reachesEnd(liveSet, mine.at.endBeats, beats, mine.lastMovedAt)) {
         return false;
       }
     } else if (
@@ -253,6 +267,36 @@ function watchPlayhead(mine: ArmedStop): boolean {
   } finally {
     endLiveApiScope();
   }
+}
+
+/**
+ * Whether to send an endTime stop now. The playhead is read in steps, so where
+ * it is between them is worked out from the tempo. A recording waits for the
+ * playhead to pass the end instead: better a take that runs over than one cut
+ * short.
+ * @param liveSet - The live_set object
+ * @param endBeats - Where to stop
+ * @param beats - The playhead as read
+ * @param movedAt - When it was first read there
+ * @returns True once it is time to stop
+ */
+function reachesEnd(
+  liveSet: LiveAPI,
+  endBeats: number,
+  beats: number,
+  movedAt: number,
+): boolean {
+  if (beats >= endBeats) {
+    return true;
+  }
+
+  const beatsPerMs = (liveSet.getProperty("tempo") as number) / 60_000;
+  const aheadMs = Math.min(Date.now() - movedAt, MAX_STEP_MS) + STOP_LEAD_MS;
+
+  return (
+    beats + aheadMs * beatsPerMs >= endBeats &&
+    !((liveSet.getProperty("record_mode") as number) > 0)
+  );
 }
 
 /**

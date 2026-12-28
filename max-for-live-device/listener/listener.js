@@ -445,8 +445,8 @@ function snapshot(
 
 // A bar heard for less than this share of it (a stop, start or jump just past
 // a bar line) isn't filed, and a replay this short doesn't replace one heard on
-// the same chain.
-const MIN_SHARE = 0.25;
+// the same chain. Half a beat of 4/4: a play of one beat loses some at each end.
+const MIN_SHARE = 0.125;
 
 function store(bar, heardSlot, run, chain) {
   if (bar == null || buffer == null) return;
