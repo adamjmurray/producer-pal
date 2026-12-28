@@ -45,6 +45,40 @@ describe("createDeviceClient", () => {
     fetchSpy.mockRestore();
   });
 
+  it("sends calls made together one after the other", async () => {
+    const answers: (() => void)[] = [];
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answers.push(() => resolve(new Response(null, { status: 202 })));
+        }),
+    );
+    const { transport } = createDeviceClient(
+      new URL("http://127.0.0.1:3350/mcp"),
+      {},
+    );
+    const notify = (method: string): Promise<void> =>
+      transport.send({ jsonrpc: "2.0", method });
+
+    await transport.start();
+
+    const sent = [notify("first"), notify("second")];
+
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers[0]?.();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.();
+    await Promise.all(sent);
+
+    expect(
+      fetchSpy.mock.calls.map(
+        ([, init]) =>
+          (JSON.parse(init?.body as string) as { method: string }).method,
+      ),
+    ).toStrictEqual(["first", "second"]);
+    fetchSpy.mockRestore();
+  });
+
   it("closes the client on a damaged reply even when closing fails", async () => {
     const { client, transport } = createDeviceClient(
       new URL("http://127.0.0.1:3350/mcp"),

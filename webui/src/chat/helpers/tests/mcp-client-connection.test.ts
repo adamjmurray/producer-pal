@@ -95,6 +95,13 @@ describe("createConnectedMcpClient", () => {
     expect(mockConnect).toHaveBeenCalledOnce();
   });
 
+  it("sends its requests in order", async () => {
+    await createConnectedMcpClient("http://localhost:3000/mcp");
+
+    // Behavior is covered by in-order-fetch.test.ts.
+    expect(mockTransport.mock.calls[0]?.[1]?.fetch).toBeTypeOf("function");
+  });
+
   it("always marks itself a built-in client that takes no audio, and sends no profile header when smallModelMode is omitted", async () => {
     await createConnectedMcpClient("http://localhost:3000/mcp");
 

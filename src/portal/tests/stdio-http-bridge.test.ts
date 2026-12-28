@@ -226,6 +226,7 @@ describe("StdioHttpBridge", () => {
             [DISABLED_TOOLS_HEADER]: "ppal-create-clip",
           },
         },
+        fetch: expect.any(Function),
       });
     });
 
@@ -249,6 +250,7 @@ describe("StdioHttpBridge", () => {
 
       expect(transportMock.mock.calls.at(-1)?.[1]).toStrictEqual({
         requestInit: { headers: { [PORTAL_VERSION_HEADER]: VERSION } },
+        fetch: expect.any(Function),
       });
     });
 

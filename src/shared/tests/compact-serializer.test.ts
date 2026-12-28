@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { toCompactJSLiteral } from "#src/shared/compact/compact-serializer.ts";
+import { toCompactJSLiteral } from "#src/shared/mcp/compact-serializer.ts";
 
 describe("toCompactJSLiteral - Primitives", () => {
   it("converts strings to JSON-quoted format", () => {

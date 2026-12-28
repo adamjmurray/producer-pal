@@ -5,7 +5,7 @@
 // "Error: <why>", a result is compact JS literal text.
 
 import { VERSION } from "#src/shared/config.ts";
-import { toCompactJSLiteral } from "#src/shared/compact/compact-serializer.ts";
+import { toCompactJSLiteral } from "#src/shared/mcp/compact-serializer.ts";
 import { canonicalManageAction } from "#src/tools/core/helpers/manage-contract.ts";
 import {
   formatErrorResponse,

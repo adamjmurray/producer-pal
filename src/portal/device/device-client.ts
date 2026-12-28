@@ -4,6 +4,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { VERSION } from "#src/shared/config.ts";
+import { inOrderFetch } from "#src/shared/mcp/in-order-fetch.ts";
 import { checkReply } from "./check-reply.ts";
 import {
   type BridgeOptions,
@@ -32,10 +33,10 @@ export function createDeviceClient(
   replyAltered: (mcpUrl: string) => Promise<boolean> = async (mcpUrl) =>
     (await checkReply(mcpUrl)) === "altered",
 ): DeviceClient {
-  const transport = new StreamableHTTPClientTransport(
-    url,
-    requestHeaderTransportOptions(options),
-  );
+  const transport = new StreamableHTTPClientTransport(url, {
+    ...requestHeaderTransportOptions(options),
+    fetch: inOrderFetch(),
+  });
   const client = new Client({ name: "producer-pal-portal", version: VERSION });
   let checked = false;
 

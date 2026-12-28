@@ -130,6 +130,8 @@ describe("the request headers", () => {
           [SAMPLE_AUDIO_HEADER]: "false",
         },
       },
+      // Keeps the calls of one step in order (see in-order-fetch.ts).
+      fetch: expect.any(Function),
     });
     expect(callTool.mock.calls[0]?.[2]).toStrictEqual({
       timeout: CLIENT_TOOL_TIMEOUT_MS,
@@ -152,6 +154,8 @@ describe("the request headers", () => {
   it("are not sent by connectMcp, whose callers use the SDK's 60s default", async () => {
     await connectMcp("http://localhost:3350/mcp");
 
-    expect(transportOptions).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(transportOptions).toHaveBeenCalledExactlyOnceWith({
+      fetch: expect.any(Function),
+    });
   });
 });
