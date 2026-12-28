@@ -28,6 +28,16 @@ interface Case {
 }
 
 /**
+ * @param listener - The listener
+ * @returns Whether it says it is still playing or filing
+ */
+function isBusy(listener: ClockedListener): boolean {
+  const status = listener.ask({ op: "listener_status" });
+
+  return status?.playing === true || status?.filing === true;
+}
+
+/**
  * @param seed - Any whole number
  * @returns Numbers from 0 to 1, the same ones for the same seed
  */
@@ -129,6 +139,32 @@ describe("listener timing", () => {
         const heard = filed.find(({ bar }) => bar === stoppedIn);
 
         expect(heard?.toMs, `seed ${seed}`).toBeGreaterThan(last.endMs - 1);
+      }
+    },
+  );
+
+  it.each(cases)(
+    "is done only once the last bar is filed, however busy Max is: $name, $blockMs ms blocks",
+    ({ blockMs, meter }) => {
+      for (let seed = 1; seed <= ROUNDS; seed++) {
+        const { listener, plays } = threePlays(seed, blockMs, meter);
+        const { endMs } = plays.at(-1) as Play;
+
+        // Max stops answering soon after the stop, for up to 400 ms.
+        listener.busy(endMs + 5 * seed, endMs + 38 * seed);
+
+        let now = endMs;
+
+        do {
+          now += 20;
+          listener.runTo(now);
+        } while (isBusy(listener) && now < endMs + 2000);
+
+        const then = listener.filed();
+
+        listener.runTo(now + 2000);
+        expect(listener.filed(), `seed ${seed}`).toStrictEqual(then);
+        expect(now - endMs, `seed ${seed}`).toBeLessThan(1000);
       }
     },
   );

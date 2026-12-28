@@ -5,8 +5,9 @@
 // transport runs, it files the gen~ sums under the bar they were measured in.
 // Producer Pal reads a bar range over the plug-in host bus with op
 // `listener_read`, and asks for the Keep Last setting with `listener_info`.
-// Only the addressed device answers, and it ignores every other op, so nothing
-// mistakes it for a plug-in host wrapper.
+// Only the addressed device answers those. Every listener answers
+// `listener_status`, which names no device. It ignores every other op, so
+// nothing mistakes it for a plug-in host wrapper.
 //
 // With Keep Last on, the device moves itself to the end of its chain whenever a
 // device is added after it, so it hears the whole chain.
@@ -560,7 +561,14 @@ function request(id, json) {
   // Never start up from here: a request can reach a just-loaded device before
   // live.thisdevice says the Live API is ready, and a start-up then fails for
   // good. Until then it doesn't answer.
-  if (ownId == null || String(req.deviceId) !== ownId) return;
+  if (ownId == null) return;
+
+  if (req.op === "listener_status") {
+    reply(id, status());
+    return;
+  }
+
+  if (String(req.deviceId) !== ownId) return;
   if (req.op !== "listener_read" && req.op !== "listener_info") return;
 
   // Producer Pal asks right after placing a listener: the chance to follow it.
@@ -571,6 +579,17 @@ function request(id, json) {
       ? { success: true, listener: true, keepLast: keepLast() }
       : read(req),
   );
+}
+
+// Whether this listener has heard the transport stop and filed the last bar, so
+// a caller can wait for that instead of guessing how long it takes.
+function status() {
+  return {
+    success: true,
+    listener: true,
+    playing,
+    filing: pendingStop != null || pendingStore != null,
+  };
 }
 
 function reply(id, payload) {

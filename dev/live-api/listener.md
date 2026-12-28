@@ -92,7 +92,9 @@ committed.
   [plugin-hosting.md](plugin-hosting.md)): Producer Pal asks every Max audio
   effect on the track, and only a listener answers. It sums the asked bars and
   returns dB figures. Op `listener_info` is the light ask: it answers
-  `{listener: true, keepLast}` and nothing else, and every other op is ignored.
+  `{listener: true, keepLast}` and nothing else. Op `listener_status` names no
+  device, so every listener answers it: `playing` until it hears the transport
+  stop, then `filing` until the last bar is saved. Every other op is ignored.
 
 A band's level is its mid power plus its side power, which is the mean of its
 left and right power. So a mono band reads its mid alone, and one whose left and

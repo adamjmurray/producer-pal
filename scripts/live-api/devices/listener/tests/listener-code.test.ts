@@ -338,6 +338,32 @@ describe("listener.js", () => {
     },
   );
 
+  it("says it is busy from a start until the last bar is filed", () => {
+    const rig = loadListener();
+    const status = (): unknown => rig.ask({ op: "listener_status" });
+    const idle = {
+      success: true,
+      listener: true,
+      playing: false,
+      filing: false,
+    };
+
+    expect(status()).toStrictEqual(idle);
+    rig.playing(true);
+    expect(status()).toStrictEqual({ ...idle, playing: true });
+
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.holdReads();
+    rig.playing(false);
+    expect(status()).toStrictEqual({ ...idle, filing: true });
+    // The hold is over and the snap is out: its store is still to come.
+    rig.elapseOnce();
+    expect(status()).toStrictEqual({ ...idle, filing: true });
+    rig.elapse();
+    expect(status()).toStrictEqual(idle);
+    expect(read(rig).allBars).toBe("1");
+  });
+
   it("files nothing while the device is off, nor the bar that spans the gap", () => {
     const rig = loadListener();
 

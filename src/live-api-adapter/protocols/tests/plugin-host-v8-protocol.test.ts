@@ -6,6 +6,7 @@ import * as maxConsole from "#src/shared/max/v8-max-console.ts";
 import { MAX_SINGLE_MESSAGE_BYTES } from "#src/shared/mcp-responses.ts";
 import { plugin_host_response } from "#src/live-api-adapter/live-api-adapter.ts";
 import {
+  askListenerStatus,
   probePluginHost,
   requestPluginHost,
   unsavedPluginState,
@@ -176,6 +177,35 @@ describe("plugin-host-v8-protocol", () => {
         tooLarge: true,
       });
       expect(globalThis.messnamed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("askListenerStatus", () => {
+    it("returns every listener's answer, and names no device", () => {
+      vi.mocked(globalThis.messnamed).mockImplementationOnce(
+        (_bus: string, ...args: unknown[]) => {
+          for (const status of [
+            { success: true, listener: true, playing: true, filing: false },
+            { success: true, listener: true, playing: false, filing: true },
+          ]) {
+            plugin_host_response(args[1] as string, JSON.stringify(status));
+          }
+
+          plugin_host_response(args[1] as string, "cut short");
+        },
+      );
+
+      expect(askListenerStatus()).toStrictEqual([
+        { playing: true, filing: false },
+        { playing: false, filing: true },
+      ]);
+      expect(latestBusMessage().payload).toStrictEqual({
+        op: "listener_status",
+      });
+    });
+
+    it("returns nothing at once when no listener answers", () => {
+      expect(askListenerStatus()).toStrictEqual([]);
     });
   });
 
