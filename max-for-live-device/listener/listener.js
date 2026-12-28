@@ -43,6 +43,11 @@ const SPREAD_PERCENTILES = [10, 50, 95];
 const TOP_PEAK_DB = 3;
 // The gen~ copies its sums on the next audio block; read after that.
 const READ_DELAY_MS = 30;
+// The gen~ measures the audio this late. Live reports a bar line or a start up to
+// about 40 ms after it, and measuring on time then filed a downbeat's attack in
+// the bar before. The cost: a bar's last moments (up to this long) count toward
+// the next. listener.genexpr has the same number.
+const MEASURE_LATE_MS = 60;
 // A width band quieter than this (mean power, dB) has no width to report.
 const SILENT_BAND_DB = -100;
 const BANDS = [
@@ -102,6 +107,8 @@ let barSlot = NO_SLOT;
 // The scheduled read of the last snap, held until it runs: Max never runs a
 // Task that is garbage collected first. While it waits, new snaps queue.
 let pendingStore = null;
+// After a stop, the snap that waits for the last of the late audio.
+let pendingStop = null;
 const queuedSnaps = [];
 
 // Keep Last: the toggle's varname on the device face, and a Global shared by
@@ -368,7 +375,11 @@ function onPlaying(args) {
   const now = Number(args[1]) === 1;
 
   if (now && !playing) {
-    snapshot(null);
+    // Soon after a stop, the snap that closes the stopped bar starts the new
+    // sums too. Another would wait its turn and cut into the play.
+    if (pendingStop != null) finishStop();
+    else if (pendingStore == null) snapshot(null);
+
     transportRun++;
     lastBeats = Number(songApi.get("current_song_time")[0]);
     currentBar = barAt(lastBeats);
@@ -377,7 +388,7 @@ function onPlaying(args) {
     barMoved = false;
     barSlot = slot;
   } else if (!now && playing) {
-    closeBar();
+    closeStoppedBar();
     currentBar = null;
   }
 
@@ -408,9 +419,41 @@ function onTime(args) {
 // File the bar just heard, unless the device changed chains during it: that bar
 // is part one track, part another.
 function closeBar(parent) {
+  snapshot(...endBar(parent));
+}
+
+// What to file the bar that just ended under, as snapshot() takes it.
+function endBar(parent) {
   watchDevices(parent);
-  snapshot(barMoved ? null : currentBar, barSlot);
+
+  const filed = [
+    barMoved ? null : currentBar,
+    barSlot,
+    transportRun,
+    devicesParent,
+  ];
+
   barMoved = false;
+
+  return filed;
+}
+
+// Close the bar a stop ended, once the last of the late audio is measured. What
+// to file it under is read now: a start or a move could change it meanwhile.
+function closeStoppedBar() {
+  const filed = endBar();
+  const task = new Task(finishStop);
+
+  pendingStop = { filed, task };
+  task.schedule(MEASURE_LATE_MS);
+}
+
+function finishStop() {
+  const { filed, task } = pendingStop;
+
+  pendingStop = null;
+  task.cancel();
+  snapshot(...filed);
 }
 
 // Close the running sums. A null bar discards them (audio from before the

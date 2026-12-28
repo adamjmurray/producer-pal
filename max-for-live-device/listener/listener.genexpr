@@ -93,6 +93,9 @@ Data kslices(512);
 Data pslices(512);
 History inited(0);
 
+// The audio is measured 60 ms late, so a snap sent just after a bar line still
+// catches the line. Room for that at 192 kHz.
+Delay dl(19200), dr(19200);
 Param snap(0);
 Buffer stats("ppal-listener-unbound");
 History lastsnap(0);
@@ -130,10 +133,14 @@ if (inited != samplerate) {
 	inited = samplerate + z * 0;
 }
 
-l = in1;
-r = in2;
-out1 = l;
-out2 = r;
+out1 = in1;
+out2 = in2;
+dl.write(in1);
+dr.write(in2);
+// listener.js has the same number (MEASURE_LATE_MS).
+lateby = samplerate * 0.06;
+l = dl.read(lateby);
+r = dr.read(lateby);
 
 if (snap != lastsnap) {
 	// A slice cut short by the snap counts if half of it was heard.

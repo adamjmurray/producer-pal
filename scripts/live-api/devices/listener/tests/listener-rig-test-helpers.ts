@@ -115,8 +115,12 @@ export interface Rig {
   setSums: (sums: number[]) => void;
   /** From now on, a Task scheduled with a delay waits for elapse(). */
   holdReads: () => void;
+  /** How many times the script has told gen~ to snap. */
+  snaps: () => number;
   /** Runs the delayed Tasks held so far, and any they schedule. */
   elapse: () => void;
+  /** Runs only the oldest of them. */
+  elapseOnce: () => void;
   playing: (on: boolean) => void;
   /** Moves the playhead to a song time in beats. */
   at: (beats: number) => void;
@@ -197,6 +201,7 @@ export function loadListener(
     chainIds: new Map(),
     objects: new LiveObjectCount(),
     queued: [],
+    snaps: 0,
     moves: [],
     shared: new Map(),
     exists: new Set([DEVICE_ID]),
@@ -223,6 +228,7 @@ export function loadListener(
     setSums: (next) => {
       world.sums = next;
     },
+    snaps: () => world.snaps,
     holdReads: () => {
       world.held = [];
     },
@@ -230,6 +236,9 @@ export function loadListener(
       while (world.held != null && world.held.length > 0) {
         world.held.shift()?.();
       }
+    },
+    elapseOnce: () => {
+      world.held?.shift()?.();
     },
     playing: (on) =>
       world.observers.get("is_playing")?.(["is_playing", on ? 1 : 0]),
@@ -334,6 +343,7 @@ function sandboxFor(world: World): object {
         message: (selector: string) => {
           if (name === "dsp" && selector === "snap") {
             world.buffer = [...world.sums];
+            world.snaps++;
           }
         },
         getvalueof: () => (name === KEEP_LAST_VARNAME ? world.keepLastOn : 0),
@@ -359,6 +369,10 @@ function sandboxFor(world: World): object {
         } else {
           this.#fn();
         }
+      }
+
+      cancel(): void {
+        world.held = world.held?.filter((fn) => fn !== this.#fn) ?? null;
       }
     },
     Global: class {

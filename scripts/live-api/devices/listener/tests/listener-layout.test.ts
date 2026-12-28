@@ -108,6 +108,20 @@ describe("listener.genexpr and listener.js stats layout", () => {
     expect(count(/\bks = 0; kc = 0; sp = 0;/g)).toBe(2);
   });
 
+  it("measures the audio as late as listener.js allows for, and passes it on time", () => {
+    const seconds = Number(
+      /^lateby = samplerate \* ([\d.]+);/m.exec(genexpr)?.[1],
+    );
+    const room = Number(/^Delay dl\((\d+)\), dr\(\1\);/m.exec(genexpr)?.[1]);
+
+    expect(seconds * 1000).toBe(constant("MEASURE_LATE_MS"));
+    expect(room).toBeGreaterThan(seconds * 192_000);
+    expect(genexpr).toMatch(
+      /^l = dl\.read\(lateby\);\nr = dr\.read\(lateby\);/m,
+    );
+    expect(genexpr).toMatch(/^out1 = in1;\nout2 = in2;/m);
+  });
+
   it("keeps as many slices as listener.js reads", () => {
     expect(genexpr).toContain(`Data kslices(${constant("MAX_SLICES")});`);
     expect(genexpr).toContain(`Data pslices(${constant("MAX_SLICES")});`);

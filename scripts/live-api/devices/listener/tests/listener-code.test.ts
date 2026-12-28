@@ -239,6 +239,65 @@ describe("listener.js", () => {
     expect(read(rig).allBars).toBe("3");
   });
 
+  it("waits for the last of the late audio before it closes a stopped bar", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.holdReads();
+    rig.setSums(oneSecond(0.01, 0.5).with(0, 47_000));
+    rig.playing(false);
+    // The rest of the bar's audio comes through after the stop.
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.elapse();
+
+    expect(read(rig)).toStrictEqual(
+      expect.objectContaining({ allBars: "1", seconds: 1 }),
+    );
+  });
+
+  it("closes a stopped bar at once when the transport starts again, with one snap", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.holdReads();
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.playing(false);
+
+    const before = rig.snaps();
+
+    rig.at(8);
+    rig.playing(true);
+    expect(rig.snaps()).toBe(before + 1);
+
+    rig.setSums(oneSecond(0.04, 0.8));
+    rig.elapse();
+    rig.at(12);
+    rig.elapse();
+
+    expect(read(rig).allBars).toBe("1, 3");
+    expect(read(rig, { from: 1, to: 1 }).peak).toBe(-6);
+    expect(read(rig, { from: 3, to: 3 }).peak).toBe(-1.9);
+  });
+
+  it("doesn't snap for a start while the stopped bar is being stored", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.holdReads();
+    rig.playing(false);
+    // The hold ends and the snap goes out; its store is still to come.
+    rig.elapseOnce();
+
+    const before = rig.snaps();
+
+    rig.playing(true);
+    expect(rig.snaps()).toBe(before);
+    rig.elapse();
+    expect(rig.snaps()).toBe(before);
+    expect(read(rig).allBars).toBe("1");
+  });
+
   it("files a bar whose stop snaps before the bar line's snap is read", () => {
     const rig = loadListener();
 

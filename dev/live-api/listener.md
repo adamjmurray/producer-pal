@@ -40,6 +40,19 @@ committed.
   of those slices (the louder channel), and eight counts of samples whose peak
   (the louder channel) is above -3, -6, ... -24 dBFS. When its `snap` param
   changes it copies the sums into a buffer and restarts, in the same sample.
+- **The audio is measured 60 ms late** (it passes through on time). Live reports
+  a bar line up to about 32 ms after it and a transport start 10 to 40 ms after
+  (12.4.17), so measuring on time filed the attack of a hit on beat 1 in the bar
+  before (54 of 58 bar lines) and lost the start of every play. Late, 0 of 109
+  bar lines at 60, 120 and 180 BPM did, with six more listeners and a busy CPU
+  in the last run. The cost is a bar's last 13 to 62 ms, which count toward the
+  next bar, so a hit just before the line can land there. That was the better
+  side to err on: far more hits sit on a line than just before it. Large audio
+  buffers weren't tried; one could report lines later than the 60 ms covers.
+  `listener.genexpr` and `listener.js` each hold the number, and a test keeps
+  them equal.
+- **A start reported over 60 ms late** still loses the play's first moments. It
+  is rare: 0 of 44 plays on a quiet computer, 4 of 32 on one busy starting up.
 - **v8** (`listener.js`) watches the song time and snaps at the first update
   after each bar line, so each bar gets its own sums. A jump back of 0.1 beats
   or more inside the same bar (a loop of one bar or less) ends that pass too: it
@@ -49,24 +62,20 @@ committed.
   bars, so a signature change in the arrangement shifts the numbering. Fixing it
   here alone would put the listener's bars out of step with the rest. Audio
   before the transport starts is dropped, and so is a bar heard for under an
-  eighth of its length (so one beat of 4/4 counts, less what a play loses at
-  each end). Replaying a bar replaces it, unless the replay is that short. Each
-  bar keeps its full length too, so a read can say when bars were heard only in
-  part. gen~ has one stats buffer, read 30 ms after a snap, so a snap waits
-  until the last one is read: a stop at `endTime` snaps a few ms after the bar
-  line does, and used to overwrite the last bar's sums.
-- **A play's first moments aren't measured**: the listener hears that the
-  transport started 10 to 40 ms late (120 ms seen), and drops the audio before
-  that. So a hit right on `startTime` loses its attack.
-- **A hit right on a bar line counts toward the bar before**, since the snap
-  comes after the line, at the next playhead update. A downbeat 8 dB louder than
-  the rest showed as the peak of the previous bar 5 times out of 5. Fixing it
-  means finding bar lines in gen~, from the transport's own signal.
-- **After a stop** the listener stores its last bar up to 100 ms late (measured
-  on 12.4.17: 24-98 ms). A read sent sooner got the bar's previous pass, or no
-  last bar, with nothing to say so. So a `ppal-read-track` with `audio` waits
-  until 300 ms after Producer Pal last stopped the transport
-  (`listener-settling.ts`). A stop made by hand in Live isn't seen.
+  eighth of its length (so one beat of 4/4 counts, less the 40 ms or so an
+  `endTime` stop comes early). Replaying a bar replaces it, unless the replay is
+  that short. Each bar keeps its full length too, so a read can say when bars
+  were heard only in part. gen~ has one stats buffer, read 30 ms after a snap,
+  so a snap waits until the last one is read: a stop at `endTime` snaps a few ms
+  after the bar line does, and used to overwrite the last bar's sums.
+- **After a stop** the listener hears of it, waits 60 ms for the last of the
+  late audio, and then stores the bar: up to about 160 ms after the stop. A
+  start within that wait closes the bar at once, and one just after it doesn't
+  reset the sums again: a second snap would queue and cut into the new play. A
+  read sent sooner got the bar's previous pass, or no last bar, with nothing to
+  say so. So a `ppal-read-track` with `audio` waits until 400 ms after Producer
+  Pal last stopped the transport (`listener-settling.ts`). A stop made by hand
+  in Live isn't seen.
 - **Reads** go over the plug-in host bus (op `listener_read`, see
   [plugin-hosting.md](plugin-hosting.md)): Producer Pal asks every Max audio
   effect on the track, and only a listener answers. It sums the asked bars and

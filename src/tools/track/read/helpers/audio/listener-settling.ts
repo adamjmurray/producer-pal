@@ -4,10 +4,10 @@
 import { waitUntil } from "#src/shared/max/v8-wait-until.ts";
 import { type MaybePromise } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 
-// A listener stores the bar it was hearing up to 100 ms after the transport
+// A listener stores the bar it was hearing up to 160 ms after the transport
 // stops. Asked sooner, it answers with what it held before: an older pass of
 // the bar, or no last bar. The rest is margin for a busy Live.
-const SETTLE_MS = 300;
+const SETTLE_MS = 400;
 
 const POLL_MS = 20;
 
