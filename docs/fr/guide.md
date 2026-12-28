@@ -62,7 +62,7 @@ Après l'installation :
    - « Passe le tempo à 108 BPM »
 
 Vous utilisez plutôt l'[Agent Skill](/guide/skills) ? Sa procédure de démarrage se charge 
-des étapes 4 et 5.. Vous utilisez directement l'[API REST](/guide/rest-api) ? La connexion 
+des étapes 4 et 5. Vous utilisez directement l'[API REST](/guide/rest-api) ? La connexion 
 n'est pas automatique : si un modèle est impliqué, appelez d'abord 
 `ppal-connect`, qui renvoie les skills et le [contexte](/guide/context). Un simple script 
 peut appeler les autres outils directement.
