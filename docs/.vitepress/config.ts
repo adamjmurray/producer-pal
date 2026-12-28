@@ -34,6 +34,8 @@ interface ThemeConfig extends DefaultTheme.Config {
   languageLabel?: string;
   extraMenuLabel?: string;
   languageNote?: string;
+  translationNote?: string;
+  translationNoteLink?: string;
   downloadMarkdown?: string;
 }
 
@@ -68,6 +70,14 @@ export default defineConfig<ThemeConfig>({
           // mark the current language
           find: /^\.\/(VPNavBarExtra|VPNavBarTranslations|VPNavScreenTranslations)\.vue$/,
           replacement: path.join(import.meta.dirname, "theme/nav/$1.vue"),
+        },
+        {
+          // The homepage has no slot after its content
+          find: /^\.\/VPHomeContent\.vue$/,
+          replacement: path.join(
+            import.meta.dirname,
+            "theme/VPHomeContent.vue",
+          ),
         },
       ],
     },
@@ -283,6 +293,8 @@ function translatedLocales(): Record<
           languageLabel: strings.languageLabel,
           extraMenuLabel: strings.extraMenuLabel,
           languageNote: strings.languageNote,
+          translationNote: strings.translationNote,
+          translationNoteLink: strings.translationNoteLink,
           downloadMarkdown: strings.downloadMarkdown,
         },
       },

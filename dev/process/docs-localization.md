@@ -26,7 +26,12 @@ calls a model and people can correct the files by hand.
 
   **Check on VitePress upgrades:** `config.ts` swaps `VPNavBarTranslations`,
   `VPNavBarExtra` (the "..." menu) and `VPNavScreenTranslations` (phones) by
-  file name, and ours use its internal `VPFlyout` and `VPSwitchAppearance`.
+  file name, and ours use its internal `VPFlyout` and `VPSwitchAppearance`. It
+  swaps `VPHomeContent` too, for the note below.
+
+- Every translated page ends with a note that it is machine-translated, linking
+  to "Improving a translation" in `CONTRIBUTING.md`. The homepage has no theme
+  slot there, so `theme/VPHomeContent.vue` adds it.
 
 - Search covers one language at a time. On the German site it finds only
   translated pages. Japanese has no spaces between words, so
@@ -37,11 +42,11 @@ The site's code is in `docs/.vitepress/localization/`, and the script is in
 `scripts/build-and-release/helpers/docs-localization/`. Each language has a
 folder in `docs/.vitepress/localization/` with three files:
 
-| File          | What it holds                                                        |
-| ------------- | -------------------------------------------------------------------- |
-| `strings.ts`  | Nav labels, footer, search labels, site title, "chat in German" note |
-| `glossary.md` | How to translate music and Ableton Live terms, and style rules       |
-| `keywords.md` | Search keywords for titles, descriptions and headings                |
+| File          | What it holds                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| `strings.ts`  | Nav labels, footer, search labels, site title, "chat in German" and "machine-translated" notes |
+| `glossary.md` | How to translate music and Ableton Live terms, and style rules                                 |
+| `keywords.md` | Search keywords for titles, descriptions and headings                                          |
 
 `glossary.md` one level up lists what stays in English in every language.
 

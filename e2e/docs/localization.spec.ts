@@ -296,6 +296,63 @@ test.describe("Falling back to English", () => {
   });
 });
 
+test.describe("Machine translation note", () => {
+  const NOTE = ".translation-note";
+
+  test("is built into every translated page and no English one", () => {
+    for (const url of parseSitemap()) {
+      const html = readFileSync(toDistPath(url), "utf-8");
+      const count = html.match(/class="translation-note/g)?.length ?? 0;
+      const isTranslated = TRANSLATED_HOMES.some((home) =>
+        url.startsWith(SITE_URL + home),
+      );
+
+      expect(count, url).toBe(isTranslated ? 1 : 0);
+    }
+  });
+
+  for (const [locale, strings] of Object.entries(TRANSLATED_LOCALES)) {
+    for (const [path, content] of [
+      [`/${locale}/`, ".VPHome .vp-doc"],
+      [`/${locale}/installation`, ".VPDoc .vp-doc"],
+    ] as const) {
+      test(`links to the guide for fixes, below the text of ${path}`, async ({
+        page,
+      }) => {
+        await page.goto(path);
+
+        const note = page.locator(NOTE);
+        const link = note.getByRole("link", {
+          name: strings.translationNoteLink,
+          exact: true,
+        });
+
+        await expect(note).toBeVisible();
+        await expect(note).toContainText(strings.translationNote);
+        await expect(link).toHaveAttribute(
+          "href",
+          "https://github.com/adamjmurray/producer-pal/blob/main/CONTRIBUTING.md#improving-a-translation",
+        );
+
+        const contentBox = await page.locator(content).boundingBox();
+        const noteBox = await note.boundingBox();
+
+        expect(noteBox?.y).toBeGreaterThanOrEqual(
+          (contentBox?.y ?? Infinity) + (contentBox?.height ?? 0),
+        );
+      });
+    }
+  }
+
+  test("is not on English pages", async ({ page }) => {
+    for (const path of ["/", "/installation"]) {
+      await page.goto(path);
+      await expect(page.locator(".VPFooter")).toBeVisible();
+      await expect(page.locator(NOTE)).toHaveCount(0);
+    }
+  });
+});
+
 test.describe("Language picker", () => {
   for (const { name, width, picker, button } of PICKERS) {
     for (const [path, heading, active, other, otherPath] of [

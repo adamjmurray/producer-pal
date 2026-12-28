@@ -18,6 +18,8 @@ export const JAPANESE: LocaleStrings = {
     "Ableton MCP, Ableton AI, Ableton Live AI, AI音楽制作, Max for Live MCPサーバー, Claude Ableton, Gemini Ableton, ChatGPT Ableton, Ableton REST API",
   languageNote:
     "Producer Palとは、いますぐ日本語でチャットできます。AIは日本語を理解し、日本語で答えます。デバイスとチャットUIの表示は、いまのところ英語のみです。",
+  translationNote: "このページは機械翻訳です。",
+  translationNoteLink: "誤りを見つけたら、改善にご協力ください。",
   englishOnly: "英語のみ",
   downloadMarkdown: "Markdownでダウンロード",
   navLabels: {

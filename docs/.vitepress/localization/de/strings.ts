@@ -19,6 +19,9 @@ export const GERMAN: LocaleStrings = {
     "Ableton MCP, KI für Ableton, Ableton Live KI, Musikproduktion mit KI, KI-Musikproduktion, Max for Live MCP-Server, Claude Ableton, Gemini Ableton, ChatGPT Ableton, Ableton REST API",
   languageNote:
     "Du kannst mit Producer Pal schon jetzt auf Deutsch chatten: Die KI versteht dich und antwortet auf Deutsch. Das Gerät und die Chat-Oberfläche selbst gibt es bisher nur auf Englisch.",
+  translationNote: "Diese Seite wurde maschinell übersetzt.",
+  translationNoteLink:
+    "Fehler entdeckt? Hilf mit, die Übersetzung zu verbessern.",
   englishOnly: "Nur auf Englisch verfügbar",
   downloadMarkdown: "Als Markdown herunterladen",
   navLabels: {
