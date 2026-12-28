@@ -3,7 +3,7 @@ layout: home
 title: "Producer Pal : Ableton MCP, production musicale avec l'IA"
 titleTemplate: false
 description:
-  Le serveur MCP ouvert pour Ableton et sa REST API. Utilisez n'importe quelle
+  Le serveur MCP ouvert pour Ableton et son API REST. Utilisez n'importe quelle
   IA avec Ableton Live (Claude, Gemini, ChatGPT, Ollama), ou scriptez Live sans
   aucune IA. Gratuit et open source.
 
@@ -11,7 +11,7 @@ hero:
   name: Producer Pal™
   text: Contrôlez Ableton Live avec des mots
   tagline:
-    Le serveur MCP ouvert pour Ableton et sa REST API. Utilisez n'importe quelle
+    Le serveur MCP ouvert pour Ableton et son API REST. Utilisez n'importe quelle
     IA (Claude, Gemini, ChatGPT, Ollama), ou scriptez Live sans aucune IA.
     Gratuit et open source.
   image:
@@ -29,25 +29,25 @@ features:
   - title: Dites simplement ce que vous voulez
     details: >
       Gérez les pistes, éditez les clips MIDI et audio, ajustez instruments et
-      effets, et construisez des arrangements. Faites les éditions fastidieuses
-      en quelques secondes et explorez vos idées rapidement.
+      effets, et construisez des arrangements. Expédiez les tâches d'édition 
+      fastidieuses en quelques secondes et explorez rapidement vos idées.
     link: /features
     linkText: Voir toutes les fonctionnalités
 
   - title: Votre propre IA, ou aucune
     details: >
-      Utilisez une IA dans le cloud (Claude, Gemini, ChatGPT), restez gratuit et
-      privé avec des modèles locaux (Unsloth, Ollama, Bionic), ou passez-vous
-      complètement d'IA et scriptez Live via la REST API ouverte. Aucune
-      dépendance.
+      Utilisez une IA dans le cloud (Claude, Gemini, ChatGPT), optez pour des 
+      modèles locaux, gratuits et privés (Unsloth, Ollama, Bionic), ou 
+      passez-vous complètement d'IA et scriptez Live via l'API REST ouverte. 
+      Aucune dépendance.
     link: /installation
     linkText: Guide d'installation
 
   - title: Open source et gratuit pour toujours
     details: >
-      Construit sur un savoir partagé, et repartagé avec nous tous. Pas
+      Fondé sur un savoir partagé, et repartagé avec nous tous. Pas
       d'abonnement, pas de paywall, pas d'offre premium. Sous licence MIT et
-      développé entièrement en public.
+      développé entièrement ouverte.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Voir sur GitHub
 sourceHash: "cdddd334fd0fb3ee"
@@ -55,7 +55,7 @@ sourceHash: "cdddd334fd0fb3ee"
 
 <div class="quick-install">
 <h2 class="quick-install-title" id="install">Installer en une étape</h2>
-<p class="quick-install-subtitle">Ajoutez Producer Pal à votre app d'IA, ouvrez Ableton Live et dites <strong>« connect to ableton »</strong>. L'IA s'occupe du reste.</p>
+<p class="quick-install-subtitle">Ajoutez Producer Pal à votre application d'IA, ouvrez Ableton Live et dites <strong>« connecte-toi à ableton »</strong>. L'IA s'occupe du reste.</p>
 <p class="quick-install-cost">Producer Pal est gratuit. L'IA ne l'est pas, sauf si vous utilisez un modèle local : votre fournisseur d'IA facture l'utilisation, y compris les erreurs et les résultats que vous ne gardez pas.</p>
 <div class="quick-install-grid">
 <div class="quick-install-card">
@@ -86,7 +86,7 @@ codex mcp add producer-pal -- npx -y producer-pal@latest
 <a class="quick-install-more" href="/installation/claude-desktop">Guide Claude Desktop</a>
 </div>
 <div class="quick-install-card">
-<h3 class="quick-install-name">Toute autre app MCP</h3>
+<h3 class="quick-install-name">Toute autre application MCP</h3>
 
 ```bash
 npx -y producer-pal@latest
@@ -98,7 +98,7 @@ commande du serveur MCP</a>
 </div>
 <div class="quick-install-device">
 <div class="quick-install-device-text">
-<h3 class="quick-install-name">Pas d'app d'IA ? Utilisez le chat intégré</h3>
+<h3 class="quick-install-name">Pas d'application d'IA ? Utilisez le chat intégré</h3>
 <p>Téléchargez le périphérique Max for Live et déposez-le sur une piste MIDI. Il fonctionne avec des clés API et des modèles locaux.</p>
 <p><a class="quick-install-more" href="/installation/chat-ui">Guide du chat intégré</a></p>
 </div>
@@ -191,7 +191,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 
 ## À propos de Producer Pal {#about-producer-pal}
 
-Producer Pal est un serveur **Ableton MCP** (Model Context Protocol) fourni sous
+Producer Pal est un serveur **MCP Ableton** (Model Context Protocol) fourni sous
 forme de périphérique Max for Live, et un moyen d'utiliser l'**IA pour Ableton
 Live** sans quitter Live. Connectez un assistant IA, dites ce que vous voulez en
 langage courant, et il effectue de vraies modifications dans votre Set Live :
@@ -204,7 +204,7 @@ facultative. Le même périphérique expose une [REST API](/guide/rest-api)
 ouverte, donc tout ce qui peut envoyer une requête HTTP (scripts, agents de
 code, vos propres outils) peut lire et modifier un Set Live sans aucune IA. Il
 existe aussi une [Agent Skill](/guide/skills) portable pour Claude Code, Codex
-CLI, Antigravity CLI et tout environnement compatible SKILL.md.
+CLI, Antigravity CLI et tout autre environnement compatible SKILL.md.
 
 Il va au-delà de ce qu'un seul périphérique Max for Live peut faire. Un
 [Remote Script](/guide/remote-script) Python (une surface de contrôle Live)
@@ -215,8 +215,9 @@ l'[expression par note (MPE)](/guide/automation#mpe), et écoutent une piste pou
 mesurer son niveau, son image stéréo et son spectre afin de donner des conseils
 de mixage.
 
-Producer Pal est gratuit, open source (MIT) et développé en public, avec des
-mises à jour pour les nouvelles fonctionnalités d'Ableton Live.
+Producer Pal est gratuit, open source (MIT) et développé de façon ouverte. Il 
+est régulièrement mis à jour pour prendre en charge les nouvelles 
+fonctionnalités d'Ableton Live.
 
 ## Assistance {#support}
 
