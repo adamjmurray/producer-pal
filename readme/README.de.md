@@ -116,6 +116,10 @@ Du willst mitmachen? Siehe [CONTRIBUTING.md](../CONTRIBUTING.md). Wie du aus dem
 Quellcode baust und weitere technische Details findest du in
 [DEVELOPERS.md](../DEVELOPERS.md).
 
+Die deutschen, spanischen, französischen und japanischen Seiten sind maschinell
+übersetzt. Wenn sich eine falsch liest, siehe
+[Eine Übersetzung verbessern](../CONTRIBUTING.md#improving-a-translation).
+
 ### Mitwirkende
 
 Erstellt von Adam Murray ([@adamjmurray](https://github.com/adamjmurray)).
@@ -148,4 +152,4 @@ bedeutet:
 - Der Name Producer Pal ist eine Marke, daher braucht ein Fork einen eigenen
   Namen (siehe [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: a1ec676a7c1f2df8 -->
+<!-- sourceHash: 93d848e5745e142e -->

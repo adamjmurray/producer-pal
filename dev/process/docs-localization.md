@@ -158,6 +158,22 @@ instruction, not a guarantee, so check the diff for lost corrections.
 If a correction applies to every page, such as the word for a Live feature, put
 it in the glossary too. That makes the pages that use the term due.
 
+### A translation fix from a contributor
+
+`CONTRIBUTING.md` tells a native speaker how to send one. When it arrives:
+
+1. If the format check fails, run `npm run fix` on their branch and push it.
+   Their commits come from GitHub's web editor, so the pre-push hook can't
+   verify the signatures: push with `--no-verify`.
+2. Squash merge it.
+3. Move what applies to more than one page into the glossary: a term goes in a
+   table row, a rule goes under "Style". Fix the same thing in the other
+   languages where it applies, such as word order for "REST API".
+4. Run `npm run docs:translate` and read the diff of the files they edited. A
+   sentence of theirs that was put back usually says something the English
+   doesn't. Change the English, or tell them why it went.
+5. Add them to the contributors in `README.md`.
+
 ## Add a language
 
 1. Copy `docs/.vitepress/localization/de/` to a folder named for the language

@@ -99,6 +99,8 @@ Palがより多くの人に見つかるよう手伝ってください！
 
 コントリビュートしたい方は[CONTRIBUTING.md](../CONTRIBUTING.md)を参照してください。ソースからのビルドなどの技術的な詳細は[DEVELOPERS.md](../DEVELOPERS.md)にあります。
 
+ドイツ語、スペイン語、フランス語、日本語のページは機械翻訳です。不自然な箇所があれば、[翻訳の改善](../CONTRIBUTING.md#improving-a-translation)を参照してください。
+
 ### コントリビューター
 
 作成者はAdam Murray（[@adamjmurray](https://github.com/adamjmurray)）です。
@@ -130,4 +132,4 @@ Palは、[MIT License](../LICENSE)のもとで提供されるオープンソー�
 - Producer
   Palという名前は商標なので、フォークには独自の名前が必要です（[TRADEMARK.md](../TRADEMARK.md)を参照）
 
-<!-- sourceHash: 98b714724b92c41f -->
+<!-- sourceHash: 9a5cd4f798d5d111 -->

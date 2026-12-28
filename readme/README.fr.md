@@ -117,6 +117,10 @@ Vous voulez contribuer ? Consultez [CONTRIBUTING.md](../CONTRIBUTING.md). La
 compilation depuis les sources et les autres détails techniques se trouvent dans
 [DEVELOPERS.md](../DEVELOPERS.md).
 
+Les pages en allemand, espagnol, français et japonais sont traduites
+automatiquement. Si l'une d'elles vous semble incorrecte, consultez
+[Améliorer une traduction](../CONTRIBUTING.md#improving-a-translation).
+
 ### Contributeurs
 
 Créé par Adam Murray ([@adamjmurray](https://github.com/adamjmurray)).
@@ -149,4 +153,4 @@ signifie :
 - Le nom Producer Pal est une marque déposée, donc un fork doit porter son
   propre nom (voir [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: 8ac05aca46ba058d -->
+<!-- sourceHash: baeb0adb949b5de6 -->

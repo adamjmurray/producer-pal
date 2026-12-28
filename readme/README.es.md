@@ -116,6 +116,10 @@ Pal!
 compilar desde el código fuente y otros detalles técnicos están en
 [DEVELOPERS.md](../DEVELOPERS.md).
 
+Las páginas en alemán, español, francés y japonés están traducidas
+automáticamente. Si alguna suena mal, consulta
+[Mejorar una traducción](../CONTRIBUTING.md#improving-a-translation).
+
 ### Colaboradores
 
 Creado por Adam Murray ([@adamjmurray](https://github.com/adamjmurray)).
@@ -148,4 +152,4 @@ significa:
 - El nombre Producer Pal es una marca registrada, así que un fork necesita su
   propio nombre (consulta [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: 754bbdbdf2d6117c -->
+<!-- sourceHash: b6c8aefb744a5ad6 -->

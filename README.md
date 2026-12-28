@@ -112,6 +112,10 @@ Star ⭐️ the repo to help others discover Producer Pal!
 Want to contribute? See [CONTRIBUTING.md](./CONTRIBUTING.md). Building from
 source and other technical details are in [DEVELOPERS.md](./DEVELOPERS.md).
 
+The German, Spanish, French and Japanese pages are machine-translated. If one
+reads wrong, see
+[Improving a translation](./CONTRIBUTING.md#improving-a-translation).
+
 ### Contributors
 
 Created by Adam Murray ([@adamjmurray](https://github.com/adamjmurray)).
