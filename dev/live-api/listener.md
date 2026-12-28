@@ -54,8 +54,11 @@ committed.
 - **`listener-timing.test.ts`** runs the script on a made-up clock with Live's
   delays, over many tempos, meters, audio blocks and restarts. Extend it before
   adding or changing any wait.
-- **A start reported over 60 ms late** still loses the play's first moments. It
-  is rare: 0 of 44 plays on a quiet computer, 4 of 32 on one busy starting up.
+- **Live itself can skip the first hit of a play.** An audio clip played from
+  disk sometimes starts silent for up to 150 ms, so the hit isn't in the audio
+  and the reading is right to miss it. One-beat plays at 180 BPM: 7 of 96 from
+  disk, 0 of 96 with the clip in RAM (`ram_mode`); none of 224 at 120 and 150
+  BPM. Put clips in RAM before testing the listener's timing.
 - **v8** (`listener.js`) watches the song time and snaps at the first update
   after each bar line, so each bar gets its own sums. A jump back of 0.1 beats
   or more inside the same bar (a loop of one bar or less) ends that pass too: it
@@ -65,8 +68,9 @@ committed.
   bars, so a signature change in the arrangement shifts the numbering. Fixing it
   here alone would put the listener's bars out of step with the rest. Audio
   before the transport starts is dropped, and so is a bar heard for under half a
-  beat, or an eighth of the bar if that is less. So one beat counts in any
-  meter, less the 40 ms or so an `endTime` stop comes early. Replaying a bar
+  beat, or an eighth of the bar if that is less, and never under 0.15 s, since
+  an `endAfter` stop can land that far into the next bar. So one beat counts in
+  any meter, less the 40 ms or so an `endTime` stop comes early. Replaying a bar
   replaces it, unless the replay is that short. When a bar ended, and the tempo
   and meter then, are noted as it ends: its sums arrive a little later, and a
   change made in between must not look older than the bar. Each bar keeps its
@@ -93,7 +97,9 @@ committed.
   once the bar is saved. The read itself doesn't wait: by then a later call
   could have moved its track or started the next play. The wait is counted in
   polls, about a second of them, since a busy Max holds up the listener and the
-  polls alike. If it runs out, the result says so in `listeners`.
+  polls alike. If it runs out, the result says so in `listeners`. A listener
+  switched off takes about half a second to give up on its last bar, and the bar
+  keeps its older reading.
 - **Not covered:** a read sent while Live still plays, or right after a stop
   made by hand with no call waiting for it.
 - **Reads** go over the plug-in host bus (op `listener_read`, see

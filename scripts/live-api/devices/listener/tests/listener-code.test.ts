@@ -364,6 +364,23 @@ describe("listener.js", () => {
     expect(read(rig).allBars).toBe("1");
   });
 
+  it("keeps a bar in a fast x/8 meter when a late stop runs a little into it", () => {
+    const rig = loadListener({
+      signature_numerator: 6,
+      signature_denominator: 8,
+      tempo: 180,
+    });
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.playing(false);
+    rig.playing(true);
+    rig.setSums(oneSecond(0.04, 0.8).with(0, 48_000 * 0.14));
+    rig.playing(false);
+
+    expect(read(rig).peak).toBe(-6);
+  });
+
   it("files nothing while the device is off, nor the bar that spans the gap", () => {
     const rig = loadListener();
 

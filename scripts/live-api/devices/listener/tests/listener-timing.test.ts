@@ -7,6 +7,7 @@ import {
   type Play,
   clockedListener,
 } from "./listener-clock-test-helpers.ts";
+import { constant } from "./listener-rig-test-helpers.ts";
 
 /** 128, 512 and 2048 samples at 44.1 kHz. */
 const BLOCKS_MS = [2.9, 11.6, 46.4];
@@ -23,6 +24,9 @@ const ROUNDS = 12;
 interface Case {
   listener: ClockedListener;
   plays: Play[];
+  /** How far past its start a play can be cut: a late report and a long audio
+   * block together outlast the measuring delay */
+  lateMs: number;
   /** The bar one play sounded at a time, 0-based and in fractions */
   barAt: (play: Play, ms: number) => number;
 }
@@ -99,6 +103,7 @@ function threePlays(
   return {
     listener,
     plays,
+    lateMs: Math.max(0, lagMs + blockMs - constant("MEASURE_LATE_MS")),
     barAt: (play, ms) =>
       (play.fromBeats + ((ms - play.startMs) * tempo) / 60_000) /
       (numerator * beat),
@@ -114,7 +119,11 @@ describe("listener timing", () => {
     "files each bar with its own audio: $name, $blockMs ms blocks",
     ({ blockMs, meter }) => {
       for (let seed = 1; seed <= ROUNDS; seed++) {
-        const { listener, plays, barAt } = threePlays(seed, blockMs, meter);
+        const { listener, plays, lateMs, barAt } = threePlays(
+          seed,
+          blockMs,
+          meter,
+        );
         const last = plays.at(-1) as Play;
 
         listener.runTo(last.endMs + 2000);
@@ -134,7 +143,15 @@ describe("listener timing", () => {
           ).toBe(bar);
         }
 
-        // The bar the last play stopped in holds that play.
+        // The bar the last play started in holds a hit right on its start.
+        const startedIn = Math.floor(barAt(last, last.startMs));
+        const first = filed.find(({ bar }) => bar === startedIn);
+
+        expect(first?.fromMs, `seed ${seed}`).toBeLessThanOrEqual(
+          last.startMs + lateMs,
+        );
+
+        // The bar it stopped in holds it to the end.
         const stoppedIn = Math.floor(barAt(last, last.endMs - 1));
         const heard = filed.find(({ bar }) => bar === stoppedIn);
 

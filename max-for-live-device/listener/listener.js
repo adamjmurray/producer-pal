@@ -435,14 +435,15 @@ function endBar(parent) {
   watchDevices(parent);
 
   const tempo = Number(songApi.get("tempo")[0]) || 120;
+  const seconds = (beatsPerBar() * 60) / tempo;
   const ended = {
     bar: currentBar,
     slot: barSlot,
     run: transportRun,
     chain: devicesParent,
     heardAt: Date.now(),
-    seconds: (beatsPerBar() * 60) / tempo,
-    minShare: minShare(),
+    seconds,
+    minSeconds: minSeconds(seconds),
   };
   const moved = barMoved;
 
@@ -516,21 +517,23 @@ function peek(start, count) {
   return typeof values === "number" ? [values] : [...values];
 }
 
-// A bar heard for less than this share of it (a stop, start or jump just past
-// a bar line) isn't filed, so it doesn't replace what the bar held either. It is
-// half a beat, or an eighth of the bar if that is less: a play of one beat loses
-// some at its end.
-function minShare() {
+// A bar heard for less than this (a stop, start or jump just past a bar line)
+// isn't filed, so it doesn't replace what the bar held either. It is half a beat,
+// or an eighth of the bar if that is less: a play of one beat loses some at its
+// end. Never under MIN_HEARD: a stop can land that far into the next bar.
+const MIN_HEARD = 0.15;
+
+function minSeconds(barSeconds) {
   const beats = Number(songApi.get("signature_numerator")[0]) || 4;
 
-  return Math.min(0.125, 0.5 / beats);
+  return Math.max(MIN_HEARD, barSeconds * Math.min(0.125, 0.5 / beats));
 }
 
 function store({ bar, slot: heardSlot, run, chain, heardAt, ...length }) {
   const sums = peek(0, STATS);
   const barSamples = length.seconds * sums[SAMPLE_RATE];
 
-  if (!(sums[0] >= barSamples * length.minShare)) return;
+  if (!(sums[0] >= length.minSeconds * sums[SAMPLE_RATE])) return;
 
   const count = Math.min(sums[SLICE_COUNT], MAX_SLICES);
   const slicesAt = (start) => (count > 0 ? peek(start, count) : []);
