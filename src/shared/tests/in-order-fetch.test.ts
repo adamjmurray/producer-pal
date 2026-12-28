@@ -10,6 +10,8 @@ const URL = "http://localhost:3350/mcp";
 let sent: {
   body: unknown;
   answer: () => void;
+  /** Headers now, and a body that never ends: a tool still running */
+  startAnswering: () => void;
   fail: (error: Error) => void;
 }[];
 
@@ -29,6 +31,7 @@ beforeEach(() => {
           sent.push({
             body: init.body,
             answer: () => resolve(new Response(init.body as string)),
+            startAnswering: () => resolve(new Response(new ReadableStream())),
             fail: reject,
           });
         }),
@@ -66,6 +69,18 @@ describe("inOrderFetch", () => {
       "change",
       "play",
     ]);
+  });
+
+  it("doesn't wait for a call still running to finish", async () => {
+    const send = inOrderFetch();
+
+    void send(URL, { body: "long play" });
+    void send(URL, { body: "read" });
+    await flush();
+
+    sent[0]?.startAnswering();
+    await flush();
+    expect(bodies()).toStrictEqual(["long play", "read"]);
   });
 
   it("carries on after a request that fails", async () => {

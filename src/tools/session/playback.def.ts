@@ -29,6 +29,11 @@ export const toolDefPlayback = defineTool("ppal-playback", {
     (action === "play-session-clips" && record === true) ||
     actionReadsTimeline(action),
 
+  // These answer once the transport has stopped. A read sent along with one is
+  // of what it played, so it has to wait.
+  holdsQueue: ({ action, endAfter }) =>
+    action === "wait-for-stop" || endAfter != null,
+
   inputSchema: {
     action: z
       .enum([
