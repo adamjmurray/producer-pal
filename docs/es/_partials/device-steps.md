@@ -1,5 +1,5 @@
 ---
-sourceHash: "6bc654aebfb972ba"
+sourceHash: "15ab8be917f40246"
 ---
 
 Descarga
@@ -12,7 +12,7 @@ el dispositivo Max for Live de Producer Pal.
 
 Después, termina la instalación: haz clic en **Finish installation…** en el
 dispositivo (o en **Open Chat UI** y luego en **Settings → Installation**) y haz
-clic en **Install** para añadir el Remote Script (automatización de clips,
+clic allí en **Install** para añadir el Remote Script (automatización de clips,
 deshacer, plug-ins).
 
 <!--@include: ./control-surface.md-->

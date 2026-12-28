@@ -1,9 +1,9 @@
 ---
 description:
   Utilisez les modèles GPT d'OpenAI avec Ableton Live et Producer Pal. Comparez
-  l'app ChatGPT, Codex CLI, les clés API dans l'interface de chat intégrée et
-  ChatGPT Web.
-sourceHash: "8e64fa49d326ce7c"
+  l'application ChatGPT, Codex CLI, les clés API de l'interface de chat intégrée
+  et ChatGPT Web.
+sourceHash: "ed26da138b0b032f"
 ---
 
 # Utiliser OpenAI avec Producer Pal {#using-openai-with-producer-pal}
@@ -16,7 +16,7 @@ régulier.
 
 | Option                                          | Idéal pour                | Compromis                                                                    |
 | ----------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------- |
-| [App ChatGPT](./chatgpt-app)                    | La plupart des gens       | Installation facile.                                                         |
+| [Application ChatGPT](./chatgpt-app)            | La plupart des gens       | Installation facile.                                                         |
 | [Codex CLI](./codex-cli)                        | Développeurs              | Dans le terminal, pratique pour les scripts.                                 |
 | [Interface de chat intégrée](./api-keys#openai) | Accès direct à l'API      | Nécessite une clé API, paiement à l'usage.                                   |
 | [ChatGPT Web](./chatgpt-web)                    | Navigateur web uniquement | Déconseillé : nécessite un [tunnel web](./remote-access#web-tunnels) public. |
@@ -26,9 +26,10 @@ MCP.
 
 ## Recommandation {#recommendation}
 
-**[App ChatGPT](./chatgpt-app)** (anciennement l'app Codex) pour l'installation
-la plus simple. **[Interface de chat intégrée](./api-keys#openai)** si vous
-préférez la tarification API à l'usage.
+**[Application ChatGPT](./chatgpt-app)** (anciennement l'application Codex) pour
+l'installation la plus simple.
+**[Interface de chat intégrée](./api-keys#openai)** si vous préférez la
+tarification API à l'usage.
 
 ## Remarques sur les modèles {#model-notes}
 

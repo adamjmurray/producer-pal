@@ -1,8 +1,8 @@
 ---
 description:
-  Verbinde Claude Code mit Ableton Live. Füge Producer Pal mit dem Befehl claude
-  mcp add hinzu, prüfe, ob die Tools geladen sind, und mach Musik.
-sourceHash: "cd45d2b63de20bce"
+  Verbinde Claude Code mit Ableton Live. Füge Producer Pal mit einem einzigen
+  claude mcp add-Befehl hinzu, prüfe, ob die Tools geladen sind, und mach Musik.
+sourceHash: "ced83044c039193c"
 ---
 
 # Claude Code {#claude-code}
@@ -81,8 +81,8 @@ Pal verfügbar sind:
 
 ### 4. Producer Pal verwenden {#_4-start-using-producer-pal}
 
-Starte bei geöffnetem Live eine Unterhaltung mit „connect to ableton“. Erlaube
-die Tools von Producer Pal, wenn Claude versucht, sie zu verwenden:
+Starte bei geöffnetem Live eine Unterhaltung mit „verbinde dich mit Ableton“.
+Erlaube die Tools von Producer Pal, wenn Claude versucht, sie zu verwenden:
 
 ![Berechtigungsabfrage für Tools in Claude Code](/img/claude-code-permissions.png)
 

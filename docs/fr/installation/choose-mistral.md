@@ -1,9 +1,9 @@
 ---
 description:
   Utilisez Mistral AI avec Ableton Live grâce à Producer Pal. Comparez
-  l'interface de chat intégrée, l'app Mistral Vibe, Mistral Vibe CLI et Mistral
-  Vibe Web.
-sourceHash: "7197b8e48080aa85"
+  l'interface de chat intégrée, l'application de bureau Mistral Vibe, Mistral
+  Vibe CLI et Mistral Vibe Web.
+sourceHash: "29726a343fbd6b38"
 ---
 
 # Utiliser Mistral avec Producer Pal {#using-mistral-with-producer-pal}

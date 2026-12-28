@@ -1,5 +1,5 @@
 ---
-sourceHash: "91aaf40caab19689"
+sourceHash: "f46c076a380a17bb"
 ---
 
 ## Prüfen, ob es funktioniert {#check-it-works}
@@ -7,7 +7,7 @@ sourceHash: "91aaf40caab19689"
 Sobald die Verbindung steht, bestätigt die KI, dass sie dein Live-Set sehen
 kann. Probier eine erste Anfrage, die nichts verändert:
 
-> What tracks are in my Live Set?
+> Welche Spuren gibt es in meinem Live-Set?
 
 Sie sollte deine Spuren auflisten. Wenn sie sich nicht verbinden kann oder etwas
-falsch macht, siehe [Fehlerbehebung](#troubleshooting) weiter unten.
+falsch macht, sieh dir weiter unten die [Fehlerbehebung](#troubleshooting) an.

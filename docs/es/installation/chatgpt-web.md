@@ -1,8 +1,8 @@
 ---
 description:
   Usa ChatGPT en tu navegador con Ableton Live. Añade Producer Pal en
-  chatgpt.com mediante un túnel web, lo que expone Live a internet.
-sourceHash: "7c5aca42176e03b8"
+  chatgpt.com mediante un túnel web, lo que expone Live a la internet pública.
+sourceHash: "510497b602ec07d6"
 ---
 
 # Aplicación web de ChatGPT {#chatgpt-web-app}
@@ -73,7 +73,7 @@ en el menú +:
 
 ### 6. Empieza a usar Producer Pal {#_6-start-using-producer-pal}
 
-Empieza el chat con "connect to ableton":
+Empieza el chat con "conéctate a Ableton":
 
 ![ChatGPT conectado correctamente a Producer Pal](/img/chatgpt-success.png)
 

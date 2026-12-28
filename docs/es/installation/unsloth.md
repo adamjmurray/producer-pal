@@ -3,7 +3,7 @@ description:
   Controla Ableton Live sin conexión desde el chat de Unsloth. Descarga un
   modelo local, añade Producer Pal como servidor MCP y ajústalo para modelos
   pequeños.
-sourceHash: "cb4cc03cf727d02f"
+sourceHash: "05a2f02a02d5445f"
 ---
 
 # Unsloth {#unsloth}
@@ -91,7 +91,7 @@ Carga tu modelo en el selector de modelos del cuadro de chat.
 
 <!--@include: ../_partials/unsloth-context.md-->
 
-Con Live abierto, inicia una conversación y di "connect to ableton".
+Con Live abierto, inicia una conversación y di "conéctate a Ableton".
 
 Unsloth pregunta antes de cada llamada a una herramienta. Haz clic en **Always
 allow** para que deje de preguntar por esa herramienta:

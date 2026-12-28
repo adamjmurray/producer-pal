@@ -4,7 +4,7 @@ description:
   Pal内蔵のチャットUIでローカルAIを動かします。Ableton
   Liveで無料、プライベート、オフラインのAI音楽制作。"
 outline: [2, 3]
-sourceHash: "64fed140d55a1bfb"
+sourceHash: "66a9fa00c8399632"
 ---
 
 # ローカルAI {#local-ai}

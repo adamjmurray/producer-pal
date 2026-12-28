@@ -2,7 +2,7 @@
 description:
   "Claude CodeをAbleton Liveに接続します。claude mcp addコマンド1つでProducer
   Palを追加し、ツールが読み込まれたことを確認して、AI音楽制作を始めましょう。"
-sourceHash: "fc7b99aab298014f"
+sourceHash: "c589f1786daabde2"
 ---
 
 # Claude Code {#claude-code}
@@ -79,8 +79,7 @@ Claude Codeで`/mcp`を実行し、Producer Palのツールが使えることを
 
 ### 4. Producer Palを使い始める {#_4-start-using-producer-pal}
 
-Liveを開いた状態で、「connect to
-ableton」と入力して会話を始めます。ClaudeがProducer
+Liveを開いた状態で、「Abletonに接続して」と入力して会話を始めます。ClaudeがProducer
 Palのツールを使おうとしたら許可してください：
 
 ![Claude Codeのツール許可の確認画面](/img/claude-code-permissions.png)

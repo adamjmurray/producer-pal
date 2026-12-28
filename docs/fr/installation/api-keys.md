@@ -1,9 +1,9 @@
 ---
 description:
   Utilisez une clé API Gemini, OpenAI, Anthropic ou Mistral avec Ableton Live.
-  Obtenez une clé, ajoutez-la à l'interface de chat de Producer Pal et payez à
-  l'usage.
-sourceHash: "2f2945553a54e538"
+  Obtenez une clé, ajoutez-la à l'interface de chat intégrée de Producer Pal et
+  payez à l'usage.
+sourceHash: "6d6148ff49d7d556"
 ---
 
 # Clés API {#api-keys}
@@ -11,8 +11,8 @@ sourceHash: "2f2945553a54e538"
 Utilisez une clé fournie directement par une entreprise d'IA. Une clé API est un
 code, semblable à un mot de passe, qui permet à Producer Pal d'utiliser votre
 compte. L'entreprise vous facture ce que vous utilisez (voir
-[AI Costs and Results](/support#ai-costs-and-results)). Vous voulez les modèles
-de toutes les entreprises dans un seul compte ?
+[Coûts et résultats de l'IA](/support#ai-costs-and-results)). Vous voulez les
+modèles de toutes les entreprises dans un seul compte ?
 [Utilisez plutôt un routeur IA](./ai-routers).
 
 ## Ce qu'il vous faut {#what-you-need}

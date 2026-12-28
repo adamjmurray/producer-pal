@@ -3,7 +3,7 @@ description:
   "スマートフォンや別のコンピュータからAbleton
   Liveを操作できます。ネットワーク向けにProducer PalのRemote
   Controlをオンにするか、チャットサイト向けにウェブトンネルを使います。"
-sourceHash: "deeaa3d15568ad79"
+sourceHash: "52fe203fab1286ad"
 ---
 
 # リモートアクセス {#remote-access}

@@ -3,7 +3,7 @@ description:
   Connectez Antigravity CLI de Google à Ableton Live. Ajoutez Producer Pal comme
   serveur MCP en une commande, puis travaillez sur votre Set Live depuis le
   terminal.
-sourceHash: "94cfd0a5d69153a5"
+sourceHash: "ad9f3c0bcf9674cf"
 ---
 
 # Antigravity CLI {#antigravity-cli}
@@ -115,7 +115,7 @@ est connecté.
 
 ### 4. Commencer à utiliser Producer Pal {#_4-start-using-producer-pal}
 
-Avec Live ouvert, commencez une conversation par « connect to ableton ».
+Avec Live ouvert, commencez une conversation par « connecte-toi à Ableton ».
 Autorisez les outils Producer Pal quand Antigravity essaie de les utiliser.
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->

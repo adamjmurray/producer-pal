@@ -1,8 +1,9 @@
 ---
 description:
   Wähle eine KI für die eingebaute Chat-Oberfläche von Producer Pal für Ableton
-  Live. Lokale KI kostenlos, ein KI-Router (empfohlen) oder dein API-Schlüssel.
-sourceHash: "521272db34798ede"
+  Live. Lokale KI kostenlos, ein KI-Router (empfohlen) oder dein eigener
+  API-Schlüssel.
+sourceHash: "20cafa969379765e"
 ---
 
 # Eingebaute Chat-Oberfläche {#built-in-chat-ui}

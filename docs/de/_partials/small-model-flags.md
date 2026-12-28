@@ -1,5 +1,5 @@
 ---
-sourceHash: "0c8305503f8d3ec2"
+sourceHash: "1c568185d8e3102f"
 ---
 
 - `--small-model-mode`: eine kleinere, einfachere Oberfläche für lokale Modelle

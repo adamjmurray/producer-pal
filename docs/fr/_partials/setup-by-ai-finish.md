@@ -1,5 +1,5 @@
 ---
-sourceHash: "33a604b786fed793"
+sourceHash: "afe0f825b8a58686"
 ---
 
 La première fois, l'IA configure Live pour vous :
@@ -8,7 +8,7 @@ La première fois, l'IA configure Live pour vous :
    périphérique Producer Pal dans votre Bibliothèque utilisateur.
 2. <!--@include: ./control-surface.md-->
 3. Prévenez l'IA quand c'est fait. Elle ajoute le périphérique Producer Pal à
-   votre Set Live (en vous demandant d'abord).
+   votre Set Live (elle vous demande d'abord).
 
 Vous ne voulez pas encore redémarrer Live ? Faites plutôt glisser Producer Pal
 depuis votre Bibliothèque utilisateur (**Presets → MIDI Effects → Max MIDI

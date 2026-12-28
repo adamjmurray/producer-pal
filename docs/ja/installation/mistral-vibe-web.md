@@ -1,8 +1,8 @@
 ---
 description:
-  Mistral Vibeのウェブアプリ（旧Le Chat）でAbleton Liveを操作します。Producer
-  Palはウェブトンネル経由で追加するため、Liveが公開インターネット上に公開されます。
-sourceHash: "08a7609bd89ac061"
+  "Mistral Vibeのウェブアプリ（旧Le Chat）でAbleton Liveを操作します。Producer
+  Palはウェブトンネル経由で追加するため、Liveが公開インターネット上に公開されます。"
+sourceHash: "8c8050ae178f7c84"
 ---
 
 # Mistral Vibeウェブアプリ {#mistral-vibe-web-app}
@@ -62,7 +62,7 @@ cloudflared tunnel --url http://localhost:3350
 
 ### 5. Producer Palを使い始める {#_5-start-using-producer-pal}
 
-「connect to ableton」と入力して会話を始めます：
+「Abletonに接続して」と入力して会話を始めます：
 
 ![Mistral VibeがProducer Palに接続できた様子](/img/le-chat-success.png)
 

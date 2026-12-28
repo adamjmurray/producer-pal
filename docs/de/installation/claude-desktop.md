@@ -3,7 +3,7 @@ description:
   Verbinde Claude Desktop mit Ableton Live. Lade die Producer-Pal-Erweiterung
   herunter, installiere sie, und Claude kann das Max-for-Live-Gerät für dich
   einrichten.
-sourceHash: "927245fa9cd171d5"
+sourceHash: "3fcf9bdbd4f4daf9"
 ---
 
 # Installation in Claude Desktop {#claude-desktop-installation}
@@ -86,8 +86,8 @@ darauf, dass es aktiviert ist, wenn du eine Unterhaltung beginnst):
 
 ### 5. Producer Pal verwenden {#_5-start-using-producer-pal}
 
-Starte bei geöffnetem Live eine Unterhaltung mit „connect to ableton“. Erlaube
-die Producer-Pal-Tools, wenn Claude sie verwenden will:
+Starte bei geöffnetem Live eine Unterhaltung mit „verbinde dich mit Ableton“.
+Erlaube die Producer-Pal-Tools, wenn Claude sie verwenden will:
 
 ![Producer-Pal-Tools erlauben](/img/producer-pal-permission.png)
 

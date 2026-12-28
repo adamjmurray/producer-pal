@@ -3,7 +3,7 @@ description:
   Utiliser Google Gemini avec Ableton Live et Producer Pal. Comparez l'interface
   de chat intégrée, Google Antigravity et Antigravity CLI. Conseils sur les
   modèles.
-sourceHash: "fe05a93cbc47f2d6"
+sourceHash: "ddd1cc4f26665f51"
 ---
 
 # Utiliser Gemini avec Producer Pal {#using-gemini-with-producer-pal}
@@ -13,11 +13,11 @@ façons.
 
 ## Options {#options}
 
-| Option                                          | Idéal pour                  | Compromis                                                                                  |
-| ----------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
-| [Interface de chat intégrée](./api-keys#gemini) | Un premier essai rapide     | Installation facile. Un usage régulier demande une facturation ou un routeur IA.           |
-| [Google Antigravity](./antigravity)             | Amateurs d'applis de bureau | L'application d'agent de Google. Les serveurs MCP s'ajoutent en modifiant un fichier JSON. |
-| [Antigravity CLI](./antigravity-cli)            | Développeurs                | Dans le terminal. Un abonnement Google AI augmente les limites de la CLI.                  |
+| Option                                          | Idéal pour                        | Compromis                                                                                  |
+| ----------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
+| [Interface de chat intégrée](./api-keys#gemini) | Un premier essai rapide           | Installation facile. Un usage régulier demande une facturation ou un routeur IA.           |
+| [Google Antigravity](./antigravity)             | Amateurs d'applications de bureau | L'application d'agent de Google. Les serveurs MCP s'ajoutent en modifiant un fichier JSON. |
+| [Antigravity CLI](./antigravity-cli)            | Développeurs                      | Dans le terminal. Un abonnement Google AI augmente les limites de la CLI.                  |
 
 Antigravity CLI peut aussi utiliser l'[Agent Skill](/guide/skills) portable au
 lieu de MCP.

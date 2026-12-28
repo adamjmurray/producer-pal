@@ -1,5 +1,5 @@
 ---
-sourceHash: "062772b1a004cb49"
+sourceHash: "00327d52363b41f2"
 ---
 
 Schalte im [Setup-Tab](/guide/device#setup-tab) des Geräts **Small Model Mode**

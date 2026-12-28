@@ -3,7 +3,7 @@ description:
   Steuere Ableton Live offline im Chatfenster von Bionic / LM Studio. Wähle ein
   lokales Modell mit Tool-Unterstützung, füge Producer Pal hinzu und stimm es
   ab.
-sourceHash: "654f299f76d12e8f"
+sourceHash: "7aff82b739820a2c"
 ---
 
 # Bionic / LM Studio {#bionic-lm-studio}
@@ -84,7 +84,7 @@ Sessions mit Producer Pal empfiehlt sich ein leerer Ordner. Du kannst gern
 Referenzdokumente hineinlegen, etwa allgemeine Anweisungen zu deinem Workflow
 oder Details zu deinem bevorzugten Musikstil und deinen Produktionstechniken.
 
-Öffne Live, beginne eine Unterhaltung und sag „connect to ableton“.
+Öffne Live, beginne eine Unterhaltung und sag „verbinde dich mit Ableton“.
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->
 

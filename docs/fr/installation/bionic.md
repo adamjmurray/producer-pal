@@ -3,7 +3,7 @@ description:
   Contrôlez Ableton Live hors ligne depuis le chat de Bionic / LM Studio.
   Choisissez un modèle local qui gère les outils, ajoutez Producer Pal,
   réglez-le.
-sourceHash: "6e22fd3aa5bcd3c5"
+sourceHash: "516f6a6dfcf80d97"
 ---
 
 # Bionic / LM Studio {#bionic-lm-studio}
@@ -85,7 +85,7 @@ pour les sessions Producer Pal. N'hésitez pas à y placer des documents de
 référence, comme des instructions sur vos méthodes de travail habituelles ou des
 détails sur votre style musical et vos techniques de production préférés.
 
-Avec Live ouvert, lancez une conversation et dites « connect to ableton ».
+Avec Live ouvert, lancez une conversation et dites « connecte-toi à Ableton ».
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "1653a05498109a7b"
+sourceHash: "db63585ce48b8a99"
 ---
 
 Si usas MCP y vas a pedir al agente que **escriba código que genere o analice**

@@ -3,7 +3,7 @@ title: インストールガイド
 description:
   "Producer Palのインストール方法。AIをAbleton Liveにつなぐ無料のAbleton
   MCPサーバーです。Claude、Gemini、ChatGPT、Ollamaなどのセットアップガイドがあります。"
-sourceHash: "38cb665ef5f47a64"
+sourceHash: "c935eca39ca5a5b3"
 ---
 
 # インストールガイド {#installation-guide}
@@ -101,7 +101,7 @@ Palの[内蔵チャットウィンドウ](/guide/chat-ui)でチャットしま�
       <p class="install-path-apps">Claude Desktop、Claude Code、Codex CLI、Antigravity CLI、Mistral Vibe CLI、ChatGPTアプリ、Google Antigravity、Mistral Vibe、Unsloth、Bionic / LM Studio、その他のMCPクライアント</p>
       <ol class="install-path-steps">
         <li>アプリにProducer Palを追加する</li>
-        <li>Liveを開き、「connect to ableton」と伝える</li>
+        <li>Liveを開き、「Abletonに接続して」と伝える</li>
         <li>Liveを再起動し、Producer Palのコントロールサーフェスを設定する</li>
         <li>完了したことをAIに伝える。AIはデバイスを追加する前に確認する</li>
       </ol>
@@ -115,7 +115,7 @@ Palの[内蔵チャットウィンドウ](/guide/chat-ui)でチャットしま�
         <li>MIDIトラックにドラッグする</li>
         <li>「Finish installation…」をクリックしてRemote Scriptをインストールする</li>
         <li>Liveを再起動し、Producer Palのコントロールサーフェスを設定する</li>
-        <li>アプリのガイドに従って接続し、「connect to ableton」と伝える</li>
+        <li>アプリのガイドに従って接続し、「Abletonに接続して」と伝える</li>
       </ol>
     </div>
   </div>
@@ -150,8 +150,7 @@ Agent Skill、ウェブアプリ、REST API、その他のHTTPクライアント
 
 5. Control Surface remote scriptの横にある**Install**をクリックします。
 6. <!--@include: ./_partials/control-surface.md-->
-7. ステップ1で選んだアプリのガイドに従って接続し、「**connect to
-   ableton**」と伝えます。
+7. ステップ1で選んだアプリのガイドに従って接続し、「**Abletonに接続して**」と伝えます。
 
 Remote
 Scriptを使うと、クリップのオートメーション、取り消しとやり直し、プラグインとMax

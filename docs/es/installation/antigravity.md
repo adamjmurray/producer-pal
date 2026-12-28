@@ -3,7 +3,7 @@ description:
   Conecta Google Antigravity, la app de escritorio con agentes para modelos
   Gemini, a Ableton Live añadiendo Producer Pal a su archivo de configuración
   MCP.
-sourceHash: "f1cbd595a293598a"
+sourceHash: "d0b6f7b309b30810"
 ---
 
 # Google Antigravity {#google-antigravity}
@@ -111,8 +111,8 @@ activadas:
 
 ### 3. Empieza a usar Producer Pal {#_3-start-using-producer-pal}
 
-Con Live abierto, empieza una conversación con "connect to ableton". Permite las
-herramientas de Producer Pal cuando Antigravity te lo pida:
+Con Live abierto, empieza una conversación con "conéctate a Ableton". Permite
+las herramientas de Producer Pal cuando Antigravity te lo pida:
 
 <img src="/img/antigravity-permissions.png" alt="Antigravity pidiendo permiso para usar una herramienta de Producer Pal" width="650"/>
 

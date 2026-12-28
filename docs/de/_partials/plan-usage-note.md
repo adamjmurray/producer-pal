@@ -1,6 +1,6 @@
 ---
-sourceHash: "e74738eb8fe91455"
+sourceHash: "83787d2b4f1b6418"
 ---
 
-Die Nutzung zählt zu den Limits deines Abos. Siehe
+Die Nutzung wird auf die Limits deines Abos angerechnet. Siehe
 [KI-Kosten und Ergebnisse](/support#ai-costs-and-results).

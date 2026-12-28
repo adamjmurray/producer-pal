@@ -2,7 +2,7 @@
 description:
   Nutze dein bestehendes KI-Abo mit Ableton Live. Füge Producer Pal zu Claude
   Desktop, der ChatGPT App, Google Antigravity oder Mistral Vibe hinzu.
-sourceHash: "37fa6ca21f27c3da"
+sourceHash: "0d02d8d7da648180"
 ---
 
 # Desktop-Apps {#desktop-apps}

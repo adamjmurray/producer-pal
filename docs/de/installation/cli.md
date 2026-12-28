@@ -2,7 +2,7 @@
 description:
   Ableton Live mit KI steuern, direkt aus dem Terminal per Coding-Agent. Claude
   Code, Codex CLI, Antigravity CLI und Mistral Vibe CLI im Vergleich.
-sourceHash: "e92ac3004b5edf60"
+sourceHash: "30b2808a6ae84088"
 ---
 
 # Coding-Agents für die Kommandozeile {#cli-coding-agents}
@@ -11,7 +11,7 @@ Für alle, die sich im Terminal wohlfühlen. Jede Anleitung unten richtet die CL
 als MCP-Client ein, meist über `npx producer-pal`.
 
 Claude Code, Codex CLI und Antigravity CLI können stattdessen den portablen
-[Agent Skill](/guide/skills) nutzen. Er steuert die [REST API](/guide/rest-api),
+[Agent Skill](/guide/skills) nutzen. Er steuert die [REST-API](/guide/rest-api),
 du brauchst also überhaupt keine MCP-Konfiguration.
 
 | CLI                                    | Anbieter  | Kosten                 | Hinweise        |
@@ -35,6 +35,6 @@ alle Flags und Umgebungsvariablen in der
 Der [Agent Skill](/guide/skills) ist ein einziger Ordner, den du nach
 `~/.claude/skills/`, `~/.codex/skills/` oder `~/.gemini/skills/` entpackst. Du
 musst kein eigenes Konfigurationsformat pro CLI lernen. Der Agent ruft ein
-kleines Node-Skript auf, das die [REST API](/guide/rest-api) anspricht. So kann
+kleines Node-Skript auf, das die [REST-API](/guide/rest-api) anspricht. So kann
 er pro Anfrage seine eigene [Notation](/features/midi-notation) und seine
 eigenen Tools wählen, während deine anderen Clients ihre behalten.

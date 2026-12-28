@@ -52,6 +52,7 @@ Producer Pal's own terms:
 | Producer Pal device | Producer-Pal-Gerät                  |
 | remote script       | Remote Script                       |
 | API key             | API-Schlüssel                       |
+| REST API            | REST-API                            |
 | chat UI             | Chat-Oberfläche                     |
 | coding agent        | Coding-Agent (plural Coding-Agents) |
 | CLI coding agents   | Coding-Agents für die Kommandozeile |
@@ -62,6 +63,7 @@ Producer Pal's own terms:
 
 Style:
 
+- For "connect to ableton", always write "verbinde dich mit Ableton".
 - For a label in Live's windows that isn't listed above, keep the English label.
   The Input, Output and None choices beside a control surface are not listed,
   because their German labels are unconfirmed.

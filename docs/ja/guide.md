@@ -3,7 +3,7 @@ title: はじめに
 description:
   Ableton LiveでAI音楽制作を行うAbleton MCPサーバー、Producer
   Palを始めましょう。インストールしてAIと接続するためのクイックガイドです。
-sourceHash: "75fda0c62a77ad08"
+sourceHash: "b76621c3fdd8c072"
 ---
 
 # はじめに {#getting-started}
@@ -47,11 +47,11 @@ MCP対応のクライアントをすでにお持ちですか？`npx producer-pal
    → Link, Tempo & MIDI**で**コントロールサーフェス**を**Producer
    Pal**に設定します。これはすべての人におすすめです。クリップのオートメーション、取り消しとやり直し、プラグインの読み込みが使えるようになります。
 4. AIのインターフェースでProducer Palに接続する
-5. 「connect to ableton」と話しかける
+5. 「Abletonに接続して」と話しかける
 6. 簡単な指示を試す：
-   - 「What's in my project?」
-   - 「Create a new MIDI track called Bass」
-   - 「Change the tempo to 108 BPM」
+   - 「プロジェクトには何が入ってる？」
+   - 「『ベース』という名前の新しいMIDIトラックを作って」
+   - 「テンポを108 BPMに変えて」
 
 代わりに[Agent Skill](/guide/skills)を使う場合は、手順4と5はそのブートストラップが処理します。[REST API](/guide/rest-api)を直接使う場合は、自動で接続してくれるものがないため、モデルが関わるときは最初に`ppal-connect`を呼び出してください。スキルと[コンテキスト](/guide/context)を返すのがこのツールだからです。単純なスクリプトなら、ほかのツールをすぐに呼び出せます。
 

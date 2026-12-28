@@ -4,7 +4,7 @@ description:
   Chat-Oberfläche von Producer Pal ein. Kostenlos, privat und offline mit
   Ableton Live.
 outline: [2, 3]
-sourceHash: "e7fbf18509a26175"
+sourceHash: "b109b1ec5cd30524"
 ---
 
 # Lokale KI für Ableton Live {#local-ai}

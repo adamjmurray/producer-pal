@@ -2,7 +2,7 @@
 description:
   Elige una IA para la interfaz de chat integrada de Producer Pal para Ableton
   Live. Usa IA local gratis, un router de IA (recomendado) o tu clave de API.
-sourceHash: "a727744170acae4f"
+sourceHash: "63542e96586f5f60"
 ---
 
 # Interfaz de chat integrada {#built-in-chat-ui}

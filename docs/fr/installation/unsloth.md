@@ -3,7 +3,7 @@ description:
   "Contrôlez Ableton Live hors ligne depuis le chat d'Unsloth : téléchargez un
   modèle local, ajoutez Producer Pal comme serveur MCP et adaptez-le aux petits
   modèles."
-sourceHash: "3382a5471db0b2bb"
+sourceHash: "c435b736dca8d4ee"
 ---
 
 # Unsloth {#unsloth}
@@ -93,7 +93,7 @@ Chargez votre modèle dans le sélecteur de modèle de la zone de chat.
 
 <!--@include: ../_partials/unsloth-context.md-->
 
-Avec Live ouvert, lancez une conversation et dites « connect to ableton ».
+Avec Live ouvert, lancez une conversation et dites « connecte-toi à Ableton ».
 
 Unsloth demande votre accord avant chaque appel d'outil. Cliquez sur **Always
 allow** pour qu'il ne le demande plus pour cet outil :

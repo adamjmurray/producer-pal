@@ -2,7 +2,7 @@
 description:
   Usa los modelos GPT de OpenAI con Ableton Live y Producer Pal. Compara ChatGPT
   App, Codex CLI, claves de API en la interfaz de chat integrada y ChatGPT Web.
-sourceHash: "528a3e8e9b4819ae"
+sourceHash: "42294dc3a12e1c48"
 ---
 
 # Usar OpenAI con Producer Pal {#using-openai-with-producer-pal}

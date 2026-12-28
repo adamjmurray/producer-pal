@@ -11,4 +11,4 @@ speaker.** A change makes every German page due for a new translation.
 - Ableton KI
 - Musikproduktion mit KI
 - Ableton Live mit KI steuern
-- Ableton REST API
+- Ableton REST-API

@@ -3,7 +3,7 @@ description:
   ChatGPTデスクトップアプリ（旧Codexアプリ）をAbleton
   Liveに接続します。CodexモードでProducer
   Palプラグインをインストールして、会話を始めます。
-sourceHash: "65201c8c0a7a79f7"
+sourceHash: "8cbcdcb51f1b2e48"
 ---
 
 # ChatGPTアプリ {#chatgpt-app}
@@ -101,7 +101,7 @@ project**で選びます。Producer
 Palのセッションには空のフォルダーをおすすめします（スクリーンショットでは**Producer
 Pal**と表示されています）。よく使うワークフローの指示や、好みの音楽スタイルや制作テクニックの詳細など、参考資料を自由に入れておいてかまいません。
 
-Liveを開いた状態で、「connect to ableton」と入力して会話を始めます。
+Liveを開いた状態で、「Abletonに接続して」と入力して会話を始めます。
 
 <img src="/img/chatgpt-app-conversation-start.png" alt="ChatGPTアプリで会話を始める" width="600"/>
 

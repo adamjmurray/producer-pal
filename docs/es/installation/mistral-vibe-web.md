@@ -2,7 +2,7 @@
 description:
   Usa la app web de Mistral Vibe (antes Le Chat) con Ableton Live. Añade
   Producer Pal mediante un túnel web, que deja Live expuesto en internet.
-sourceHash: "4362e254dc4a646d"
+sourceHash: "80a05135d78be470"
 ---
 
 # App web de Mistral Vibe {#mistral-vibe-web-app}
@@ -65,7 +65,7 @@ Al empezar una conversación nueva, haz clic en el botón **+** y ve a
 
 ### 5. Empieza a usar Producer Pal {#_5-start-using-producer-pal}
 
-Empieza una conversación con "connect to ableton":
+Empieza una conversación con "conéctate a Ableton":
 
 ![Mistral Vibe conectado correctamente a Producer Pal](/img/le-chat-success.png)
 

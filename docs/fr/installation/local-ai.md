@@ -4,14 +4,14 @@ description:
   l'interface de chat intégrée de Producer Pal. Gratuit, privé et hors ligne
   avec Ableton Live.
 outline: [2, 3]
-sourceHash: "b04703bcd09b773e"
+sourceHash: "f64b4b77185d3042"
 ---
 
 # IA locale pour Ableton Live {#local-ai}
 
 Faites tourner l'IA sur votre propre ordinateur et discutez dans la fenêtre de
 chat intégrée de Producer Pal : gratuit, privé et hors ligne, mais moins
-intelligent qu'une IA en ligne. Trois apps peuvent la faire tourner :
+intelligent qu'une IA en ligne. Trois applications peuvent la faire tourner :
 [Unsloth](#unsloth) (recommandé), [Ollama](#ollama) ou
 [Bionic / LM Studio](#bionic-lm-studio).
 [D'autres serveurs locaux](#other-local-servers) fonctionnent aussi.
@@ -26,7 +26,7 @@ intelligent qu'une IA en ligne. Trois apps peuvent la faire tourner :
 
 <!--@include: ../_partials/device-steps.md-->
 
-## 2. Configurer une app d'IA locale {#_2-set-up-a-local-ai-app}
+## 2. Configurer une application d'IA locale {#_2-set-up-a-local-ai-app}
 
 Choisissez-en une.
 
@@ -36,7 +36,7 @@ Vous n'avez pas encore installé le périphérique ? Faites d'abord
 l'[étape 1](#_1-install-the-max-for-live-device).
 
 Vous préférez la fenêtre de chat d'Unsloth ? Consultez
-[Unsloth comme app de bureau](./unsloth).
+[Unsloth comme application de bureau](./unsloth).
 
 1. Téléchargez et installez [Unsloth Desktop](https://unsloth.ai/docs/desktop)
    (gratuit).
@@ -80,10 +80,10 @@ Vous n'avez pas encore installé le périphérique ? Faites d'abord
 l'[étape 1](#_1-install-the-max-for-live-device).
 
 1. Téléchargez et installez [Ollama](https://ollama.com/download).
-2. Téléchargez un modèle capable de contrôler d'autres apps (Ollama appelle cela
-   « tools »), comme `qwen3.8`, `inkling-2-mini`, `gemma4`, `muse-glimmer` ou
-   `mistral-small3.2`. Ouvrez Terminal (Mac) ou l'invite de commandes (Windows),
-   tapez ceci et appuyez sur Entrée :
+2. Téléchargez un modèle capable de contrôler d'autres applications (Ollama
+   appelle cela « tools »), comme `qwen3.8`, `inkling-2-mini`, `gemma4`,
+   `muse-glimmer` ou `mistral-small3.2`. Ouvrez Terminal (Mac) ou l'invite de
+   commandes (Windows), tapez ceci et appuyez sur Entrée :
 
    ```
    ollama pull qwen3.8
@@ -94,10 +94,11 @@ l'[étape 1](#_1-install-the-max-for-live-device).
    intelligente. Parcourez d'autres
    [modèles qui prennent en charge les outils](https://ollama.com/search?c=tools).
 
-3. Ouvrez les réglages de l'app Ollama et réglez **Context length** sur **16k ou
-   plus**. Les instructions de Producer Pal ne tiennent pas dans la valeur par
-   défaut, et l'IA ne peut pas utiliser Producer Pal sans elles. (Vous utilisez
-   Ollama sans l'app ? Définissez plutôt `OLLAMA_CONTEXT_LENGTH=16384`.)
+3. Ouvrez les réglages de l'application Ollama et réglez **Context length** sur
+   **16k ou plus**. Les instructions de Producer Pal ne tiennent pas dans la
+   valeur par défaut, et l'IA ne peut pas utiliser Producer Pal sans elles.
+   (Vous utilisez Ollama sans l'application ? Définissez plutôt
+   `OLLAMA_CONTEXT_LENGTH=16384`.)
 4. Réglages à utiliser à l'étape 4 :
    - Provider : **Ollama (local)**
    - URL : laissez `http://localhost:11434` (pour faire tourner Ollama sur un
@@ -112,9 +113,10 @@ l'[étape 1](#_1-install-the-max-for-live-device).
 Vous n'avez pas encore installé le périphérique ? Faites d'abord
 l'[étape 1](#_1-install-the-max-for-live-device).
 
-Cette section concerne Bionic. L'ancienne app LM Studio fonctionne aussi : ses
-menus diffèrent, mais les réglages sont les mêmes. Vous préférez la fenêtre de
-chat de Bionic ? Consultez [Bionic / LM Studio comme app de bureau](./bionic).
+Cette section concerne Bionic. L'ancienne application LM Studio fonctionne aussi
+: ses menus diffèrent, mais les réglages sont les mêmes. Vous préférez la
+fenêtre de chat de Bionic ? Consultez
+[Bionic / LM Studio comme application de bureau](./bionic).
 
 1. Installez [Bionic](https://lmstudio.ai/bionic) (gratuit, sans compte).
 2. Téléchargez un modèle sous Settings &rarr; Explore, comme une version récente
@@ -148,9 +150,9 @@ chat de Bionic ? Consultez [Bionic / LM Studio comme app de bureau](./bionic).
 
 ### Autres serveurs locaux {#other-local-servers}
 
-Toute autre app qui fait tourner des modèles avec une API compatible OpenAI
-fonctionne aussi : utilisez le provider **Custom (OpenAI-compatible)** avec
-l'URL et le nom de modèle de l'app. Consultez
+Toute autre application qui fait tourner des modèles avec une API compatible
+OpenAI fonctionne aussi : utilisez le provider **Custom (OpenAI-compatible)**
+avec l'URL et le nom de modèle de l'application. Consultez
 [Autres services](./api-keys#custom-providers).
 
 ## 3. Activer Small Model Mode (recommandé) {#_3-turn-on-small-model-mode-recommended}

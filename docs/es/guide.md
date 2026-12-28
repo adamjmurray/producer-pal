@@ -3,12 +3,12 @@ title: Primeros pasos
 description:
   Empieza con Producer Pal, el servidor MCP para Ableton para la producción
   musical con IA en Ableton Live. Guía rápida para instalar y conectar tu IA.
-sourceHash: "555b950164b9a6a5"
+sourceHash: "5fe64dc051525722"
 ---
 
 # Primeros pasos {#getting-started}
 
-Producer Pal es un servidor MCP para Ableton, una [REST API](/guide/rest-api) y
+Producer Pal es un servidor MCP para Ableton, una [API REST](/guide/rest-api) y
 una [Agent Skill](/guide/skills) portátil. Tres formas de acceder al mismo
 dispositivo Max for Live.
 
@@ -33,7 +33,7 @@ Para esto no necesitas IA:
 
 - **[Agent Skill](/guide/skills)** - Copia una carpeta en Claude Code, Codex CLI
   o Antigravity CLI, sin configurar MCP
-- **[REST API](/guide/rest-api)** - Controla Live con scripts mediante HTTP
+- **[API REST](/guide/rest-api)** - Controla Live con scripts mediante HTTP
   simple, sin IA
 
 ¿Ya tienes un cliente compatible con MCP? Conéctate con `npx producer-pal`
@@ -45,7 +45,7 @@ Para esto no necesitas IA:
 Después de la instalación:
 
 1. Abre Ableton Live con tu proyecto
-2. Carga el dispositivo Max for Live de Producer Pal en una pista MIDI
+2. Carga el dispositivo Producer Pal de Max for Live en una pista MIDI
    ([descargar la última versión](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd))
 3. Instala el [Remote Script](/guide/remote-script): haz clic en **Finish
    installation…** en el dispositivo para abrir la pestaña Installation de la
@@ -54,14 +54,14 @@ Después de la instalación:
    Tempo & MIDI**. Se recomienda para todos. Añade automatización de clips,
    deshacer y rehacer, y carga de plug-ins.
 4. Conéctate a Producer Pal en tu interfaz de IA
-5. Di "connect to ableton"
+5. Di "conéctate a Ableton"
 6. Prueba un comando sencillo:
-   - "What's in my project?"
-   - "Create a new MIDI track called Bass"
-   - "Change the tempo to 108 BPM"
+   - "¿Qué hay en mi proyecto?"
+   - "Crea una nueva pista MIDI llamada Bajo"
+   - "Cambia el tempo a 108 BPM"
 
 ¿Usas la [Agent Skill](/guide/skills)? Su arranque se encarga de los pasos 4
-y 5. ¿Usas la [REST API](/guide/rest-api) directamente? Nada se conecta por ti,
+y 5. ¿Usas la [API REST](/guide/rest-api) directamente? Nada se conecta por ti,
 así que llama primero a `ppal-connect` cuando haya un modelo de por medio, ya
 que es lo que devuelve las skills y el [contexto](/guide/context). Un script
 simple puede llamar a las demás herramientas directamente.

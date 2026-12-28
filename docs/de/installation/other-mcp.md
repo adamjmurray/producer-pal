@@ -2,7 +2,7 @@
 description:
   Verbinde jeden MCP-Client mit Ableton Live über Producer Pal. Nutze npx
   producer-pal, lokales HTTP oder einen Web-Tunnel. Mit Cline-Beispiel.
-sourceHash: "24a068f7c949109f"
+sourceHash: "aaaa7891c8aa100d"
 ---
 
 # Andere MCP-Clients {#other-mcp-clients}
@@ -33,7 +33,7 @@ Konfiguriere deine KI so, dass sie sich über eine der
 
 ### 2. Producer Pal verwenden {#_2-start-using-producer-pal}
 
-Starte bei geöffnetem Live eine Unterhaltung mit „connect to ableton“.
+Starte bei geöffnetem Live eine Unterhaltung mit „verbinde dich mit Ableton“.
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->
 
@@ -99,12 +99,11 @@ andere Clients:
 ```
 
 Nicht als Standard empfohlen: Die spezialisierten Tools sind auf zuverlässige
-Ergebnisse abgestimmt, während die rohe Live API sehr low-level ist und sich
-leicht falsch verwenden lässt. Nutze sie für eigene Steuerung, Integrationen
-oder zum Debuggen direkt am
-[Live Object Model](https://docs.cycling74.com/apiref/lom/), wenn die
-Standard-Tools nicht reichen. Das Flag _aktiviert_ das Tool immer nur, es
-schaltet nie eine Einstellung aus, die du am Gerät eingeschaltet hast.
+Ergebnisse abgestimmt, während die rohe Live API low-level ist und sich leicht
+falsch verwenden lässt. Nutze sie für eigene Steuerung, Integrationen oder zum
+Debuggen direkt am [Live Object Model](https://docs.cycling74.com/apiref/lom/),
+wenn die Standard-Tools nicht reichen. Das Flag _aktiviert_ das Tool immer nur,
+es schaltet nie eine Einstellung aus, die du am Gerät eingeschaltet hast.
 
 :::
 
@@ -166,8 +165,8 @@ kannst:
 ```
 
 Sobald Producer Pal konfiguriert ist, starte einen neuen Chat mit aktivierten
-Producer-Pal-Tools, sag „connect to ableton“ oder „connect to ableton with your
-producer pal tools“ und erlaube die Nutzung der Tools:
+Producer-Pal-Tools, sag „verbinde dich mit Ableton“ oder „verbinde dich mit
+Ableton über deine Producer-Pal-Tools“ und erlaube die Nutzung der Tools:
 
 ![Producer Pal mit Cline verwenden](/img/cline-success.png)
 

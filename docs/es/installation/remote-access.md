@@ -2,7 +2,7 @@
 description:
   Controla Ableton Live desde un móvil u otro ordenador. Activa el Remote
   Control de Producer Pal para tu red, o usa un túnel web para webs de chat.
-sourceHash: "d065486a93dd8ae9"
+sourceHash: "ff852ab146eb2c38"
 ---
 
 # Acceso remoto {#remote-access}
@@ -124,7 +124,7 @@ o que apunta a la dirección de red del ordenador, necesita el ajuste activado.
 La interfaz de chat funciona a través de los túneles de abajo. Con tu propio
 dominio (un túnel de Cloudflare con nombre, un dominio personalizado de ngrok),
 conectar claude.ai, ChatGPT o Mistral Vibe funciona, pero la interfaz de chat y
-la REST API todavía no.
+la API REST todavía no.
 
 ::: danger Advertencia de seguridad
 

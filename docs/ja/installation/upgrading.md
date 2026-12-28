@@ -4,7 +4,7 @@ description:
   LiveデバイスとRemote
   Scriptを手動で、またはAIに任せて更新し、アップグレード時の問題を解決します。"
 outline: [2, 3]
-sourceHash: "7e1d5de23f6edb1d"
+sourceHash: "596f80a021af33eb"
 ---
 
 # Producer Palのアップグレード {#upgrading-producer-pal}
@@ -52,7 +52,7 @@ modeではない）、[Remote Script](/guide/remote-script)が動作している
 1. 接続を更新します。Claude Desktop：古い拡張機能をアンインストールし（Settings
    → Desktop app →
    Extensions、`...`メニュー、**Uninstall**）、新しい[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)を開きます。`npx -y producer-pal@latest`：何もする必要はありません。その後、AIアプリを再起動し、新しい会話を始めます。
-2. AIに「**update Producer Pal and its remote script**」と頼みます。
+2. AIに「**Producer PalとRemote Scriptを更新して**」と頼みます。
 3. Liveを再起動します。コントロールサーフェスの設定は保持されます。AIが途中で再起動を求めることがあります。その場合は再起動してから、AIに作業を続けさせてください。
 
 ## あまり多くないケース {#less-common-situations}

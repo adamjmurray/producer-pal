@@ -6,7 +6,7 @@
 
 **Contrôlez Ableton Live avec des mots**
 
-Producer Pal est un serveur **MCP pour Ableton** qui apporte **l'IA à Ableton
+Producer Pal est un **serveur MCP pour Ableton** qui apporte **l'IA à Ableton
 Live**. Il fonctionne avec Claude, Gemini, ChatGPT, Ollama et d'autres. C'est
 aussi une **API REST ouverte pour Ableton Live** : l'IA est facultative, donc
 des scripts, des agents de code et vos propres outils peuvent lire et modifier
@@ -19,7 +19,7 @@ un Set Live simplement via HTTP.
 ## Installation en une étape
 
 Ajoutez Producer Pal à votre application d'IA, ouvrez Ableton Live et dites **«
-connecte-toi à ableton »**. L'IA s'occupe du reste.
+connecte-toi à Ableton »**. L'IA s'occupe du reste.
 
 ### Claude Code
 
@@ -58,8 +58,8 @@ fonctionne avec des clés API et des modèles locaux.
 Téléchargez
 [Producer_Pal.amxd](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd)
 et déposez-le sur une piste MIDI. Ensuite, tout ce qui peut envoyer une requête
-HTTP peut lire et modifier votre Set Live avec la
-[REST API](https://producer-pal.org/guide/rest-api) :
+HTTP peut lire et modifier votre Set Live avec
+l'[API REST](https://producer-pal.org/guide/rest-api) :
 
 ```bash
 curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
@@ -99,7 +99,7 @@ open source.
 ## Ressources
 
 - [Documentation](https://producer-pal.org/fr/)
-- [REST API](https://producer-pal.org/guide/rest-api) &
+- [API REST](https://producer-pal.org/guide/rest-api) &
   [Étendre Producer Pal](https://producer-pal.org/extending)
 - [Tutoriels vidéo](https://www.youtube.com/playlist?list=PLFqWfbwGKmqenUb1DUFZ5ECYU6klUWNtX)
 - [Dernières versions](https://github.com/adamjmurray/producer-pal/releases)
@@ -132,9 +132,10 @@ Merci à toutes les personnes qui ont contribué à Producer Pal :
 - Roman ([@romanr](https://github.com/romanr))
 - Bart Saunders ([@Trabz2020](https://github.com/Trabz2020))
 - Serhii ([@joyshmitz](https://github.com/joyshmitz))
+- [@sytham](https://github.com/sytham)
+- Thomas Winckell ([@thomaswinckell](https://github.com/thomaswinckell))
 - Dominik Zeman
   ([@dominikzeman56-cloud](https://github.com/dominikzeman56-cloud))
-- [@sytham](https://github.com/sytham)
 
 ## Open source
 
@@ -148,4 +149,4 @@ signifie :
 - Le nom Producer Pal est une marque déposée, donc un fork doit porter son
   propre nom (voir [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: cc3487009fd72689 -->
+<!-- sourceHash: 417d4f24479f121c -->

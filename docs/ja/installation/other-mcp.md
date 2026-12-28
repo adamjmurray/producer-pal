@@ -1,8 +1,9 @@
 ---
 description:
-  "Producer Palで任意のMCPクライアントをAbleton Liveに接続できます。npx
+  "Producer PalでどのMCPクライアントもAbleton Liveに接続できます（Ableton
+  MCP）。npx
   producer-pal、ローカルHTTP、ウェブトンネルの3つの方法があります。Clineの設定例付き。"
-sourceHash: "571c2ce6542d3f9b"
+sourceHash: "c391c56e25886f44"
 ---
 
 # その他のMCPクライアント {#other-mcp-clients}
@@ -17,7 +18,7 @@ PalのMCPサーバーに接続するには`npx producer-pal`を使います。�
 <!--@include: ../_partials/live-requirement.md-->
 
 - [MCP](https://modelcontextprotocol.io)に対応したAI
-- [Node.js 20+](https://nodejs.org/en/download)（`npx producer-pal`で接続する場合（下記のオプションA）のみ必要です。オプションBとCでは不要です）
+- [Node.js 20+](https://nodejs.org/en/download)：`npx producer-pal`で接続する場合（下記のオプションA）にのみ必要です。オプションBとCでは不要です
 
 ## インストール手順 {#installation-steps}
 
@@ -30,13 +31,13 @@ Palに接続するように設定します。
 
 ### 2. Producer Palを使い始める {#_2-start-using-producer-pal}
 
-Liveを開いた状態で、「connect to ableton」と話しかけて会話を始めます。
+Liveを開いた状態で、「Abletonに接続して」と話しかけて会話を始めます。
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->
 
 <!--@include: ../_partials/check-it-works.md-->
 
-## 接続方法 {#connection-methods}
+## Ableton MCPの接続方法 {#connection-methods}
 
 ### オプションA：npxを使ったstdio経由のローカルMCP（推奨） {#option-a-local-mcp-via-stdio-with-npx-recommended}
 
@@ -140,9 +141,8 @@ Palを使うように設定できます：
 ```
 
 Producer Palを設定したら、Producer
-Palのツールを有効にした状態で新しいチャットを始め、「connect to
-ableton」または「connect to ableton with your producer pal
-tools」と話しかけて、ツールの使用を許可します：
+Palのツールを有効にした状態で新しいチャットを始め、「Abletonに接続して」または「Producer
+PalのツールでAbletonに接続して」と話しかけて、ツールの使用を許可します：
 
 ![ClineでProducer Palを使う](/img/cline-success.png)
 

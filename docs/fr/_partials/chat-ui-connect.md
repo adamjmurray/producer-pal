@@ -1,5 +1,5 @@
 ---
-sourceHash: "b2593bbb98ac6e4e"
+sourceHash: "324a129279d8a386"
 ---
 
 1. Dans le périphérique, cliquez sur « Open Chat UI ». Le chat s'ouvre dans

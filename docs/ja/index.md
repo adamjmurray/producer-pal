@@ -43,12 +43,12 @@ features:
       共有された知識の上に作られ、みんなに還元されています。サブスクリプションも、ペイウォールも、プレミアムプランもありません。MITライセンスで、開発はすべてオープンに行われています。
     link: https://github.com/adamjmurray/producer-pal
     linkText: GitHubで見る
-sourceHash: "d34edb89ac731b82"
+sourceHash: "138d1eb5b56b6c22"
 ---
 
 <div class="quick-install">
 <h2 class="quick-install-title" id="install">1ステップでインストール</h2>
-<p class="quick-install-subtitle">AIアプリにProducer Palを追加し、Ableton Liveを開いて、<strong>「connect to ableton」</strong>と伝えてください。残りはAIが設定します。</p>
+<p class="quick-install-subtitle">AIアプリにProducer Palを追加し、Ableton Liveを開いて、「<strong>Abletonに接続して</strong>」と伝えてください。残りはAIが設定します。</p>
 <p class="quick-install-cost">Producer Palは無料です。AIは、ローカルモデルを使う場合を除いて無料ではありません。AIプロバイダーは使用量に応じて料金を請求し、そこにはミスや採用しなかった結果も含まれます。</p>
 <div class="quick-install-grid">
 <div class="quick-install-card">
@@ -192,8 +192,8 @@ CLI、そしてSKILL.md対応のあらゆるランタイムで使えるポータ
 1つのMax for
 Liveデバイスでできることを超える機能もあります。Pythonの[Remote Script](/guide/remote-script)（Liveのコントロールサーフェス）が、クリップのオートメーション、取り消し、プラグインやプリセットの読み込みを可能にします。小さなコンパニオンデバイスは、[サードパーティ製プラグインのフルコントロール](/guide/plugins)を実現し、[ノートごとの（MPE）エクスプレッション](/guide/automation#mpe)を追加し、トラックを聴いてレベル、ステレオイメージ、スペクトラムを測定してミキシングのアドバイスに活かします。
 
-Producer Palは無料のオープンソース（MIT）で、オープンに開発されており、Ableton
-Liveの新機能に合わせてアップデートされています。
+Producer Palは無料のオープンソース（MIT）で、オープンに開発されています。Ableton
+Liveの新機能に対応するため、定期的にアップデートされています。
 
 ## サポート {#support}
 

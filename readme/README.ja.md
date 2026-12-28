@@ -17,8 +17,8 @@ API**でもあります。AIは必須ではないので、スクリプトやコ�
 
 ## ワンステップでインストール
 
-AIアプリにProducer Palを追加し、Ableton Liveを開いて、「**connect to
-ableton**」と言ってください。残りはAIがセットアップします。
+AIアプリにProducer Palを追加し、Ableton
+Liveを開いて、「**Abletonに接続して**」と言ってください。残りはAIがセットアップします。
 
 ### Claude Code
 
@@ -114,9 +114,10 @@ Producer Palに貢献してくださった皆さんに感謝します：
 - Roman（[@romanr](https://github.com/romanr)）
 - Bart Saunders（[@Trabz2020](https://github.com/Trabz2020)）
 - Serhii（[@joyshmitz](https://github.com/joyshmitz)）
+- [@sytham](https://github.com/sytham)
+- Thomas Winckell（[@thomaswinckell](https://github.com/thomaswinckell)）
 - Dominik
   Zeman（[@dominikzeman56-cloud](https://github.com/dominikzeman56-cloud)）
-- [@sytham](https://github.com/sytham)
 
 ## オープンソース
 
@@ -129,4 +130,4 @@ Palは、[MIT License](../LICENSE)のもとで提供されるオープンソー�
 - Producer
   Palという名前は商標なので、フォークには独自の名前が必要です（[TRADEMARK.md](../TRADEMARK.md)を参照）
 
-<!-- sourceHash: c5a87b03ab3fcd8a -->
+<!-- sourceHash: e882796989b4c6ff -->

@@ -2,7 +2,7 @@
 description:
   Connectez n'importe quel client MCP à Ableton Live avec Producer Pal. Utilisez
   npx producer-pal, HTTP local ou un tunnel web. Exemple avec Cline inclus.
-sourceHash: "d80ecd46687899a8"
+sourceHash: "3c520b75a8ffae5a"
 ---
 
 # Autres clients MCP {#other-mcp-clients}
@@ -34,7 +34,7 @@ Configurez votre IA pour qu'elle se connecte à Producer Pal avec l'une des
 
 ### 2. Commencez à utiliser Producer Pal {#_2-start-using-producer-pal}
 
-Avec Live ouvert, commencez une conversation par « connect to ableton ».
+Avec Live ouvert, commencez une conversation par « connecte-toi à Ableton ».
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->
 
@@ -146,7 +146,7 @@ l'accès à distance :
 
 ## Exemple : configurer Cline {#example-configuring-cline}
 
-[Cline](https://cline.bot/) est un plugin d'IA pour IDE qui peut être configuré
+[Cline](https://cline.bot/) est un plug-in d'IA pour IDE qui peut être configuré
 pour utiliser Producer Pal dans son fichier de configuration
 `cline_mcp_settings.json` :
 
@@ -167,9 +167,9 @@ pour utiliser Producer Pal dans son fichier de configuration
 ```
 
 Une fois Producer Pal configuré, commencez une nouvelle conversation avec les
-outils Producer Pal activés, dites « connect to ableton » ou « connect to
-ableton with your producer pal tools », puis autorisez l'utilisation des outils
-:
+outils Producer Pal activés, dites « connecte-toi à Ableton » ou « connecte-toi
+à Ableton avec tes outils Producer Pal », puis autorisez l'utilisation des
+outils :
 
 ![Utiliser Producer Pal avec Cline](/img/cline-success.png)
 

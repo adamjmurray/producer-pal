@@ -2,7 +2,7 @@
 description:
   Usa IA para Ableton Live en tu propio ordenador, gratis y sin conexión. Mira
   qué hardware necesitas y si usar Unsloth, Ollama o Bionic / LM Studio.
-sourceHash: "1ae6077148d3efbd"
+sourceHash: "129ace413ef1137e"
 ---
 
 # Producer Pal en local / sin conexión {#running-producer-pal-locally-offline}
@@ -24,9 +24,9 @@ potente.
 
 ## Elige una app {#pick-an-app}
 
-**Empieza con Unsloth.** Es una app sencilla, de apuntar y hacer clic, para
-buscar y ejecutar modelos, mejora rápido y ejecuta los modelos con rapidez.
-Puedes usarla de dos maneras:
+**Empieza con Unsloth.** Es una app de apuntar y hacer clic para buscar y
+ejecutar modelos, mejora rápido y ejecuta los modelos con rapidez. Puedes usarla
+de dos maneras:
 
 - **[En la ventana de chat integrada de Producer Pal](./local-ai#unsloth)**:
   Unsloth ejecuta el modelo y chateas en la misma ventana que con cualquier otra

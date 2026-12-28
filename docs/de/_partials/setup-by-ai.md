@@ -1,5 +1,5 @@
 ---
-sourceHash: "b3ccc519a2365c98"
+sourceHash: "6118aa3fb0305694"
 ---
 
 Du musst das Producer-Pal-Gerät nicht selbst installieren: Im letzten Schritt

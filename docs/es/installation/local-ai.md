@@ -1,10 +1,10 @@
 ---
 description:
   Configura Unsloth, Ollama o Bionic / LM Studio para usar IA local en la
-  interfaz de chat de Producer Pal. Gratis, privada y sin conexión con Ableton
-  Live.
+  interfaz de chat integrada de Producer Pal. Gratis, privada y sin conexión con
+  Ableton Live.
 outline: [2, 3]
-sourceHash: "8e2dc172e5aadccd"
+sourceHash: "fea48957b140ce2e"
 ---
 
 # IA local {#local-ai}

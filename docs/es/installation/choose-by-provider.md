@@ -1,9 +1,10 @@
 ---
 title: Elegir por proveedor de IA para Ableton Live
 description:
-  ¿Ya sabes qué IA usas? Ve directo a la guía de Producer Pal para Claude,
-  ChatGPT, Gemini, Mistral, un modelo local o una combinación de proveedores.
-sourceHash: "35b6242456eb8b92"
+  ¿Ya sabes qué IA usas? Ve directo a la guía de configuración de Producer Pal
+  para Claude, ChatGPT, Gemini, Mistral, un modelo local o una mezcla de
+  proveedores.
+sourceHash: "7f7daf8f9d26f5b0"
 ---
 
 # Elegir por proveedor {#choose-by-provider}

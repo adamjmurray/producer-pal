@@ -1,9 +1,9 @@
 ---
 description:
-  Actualiza Producer Pal a la última versión. Actualiza el dispositivo Max for
-  Live y el Remote Script a mano o deja que lo haga tu IA, y resuelve problemas.
+  "Actualiza Producer Pal a la última versión: el dispositivo Max for Live y el
+  Remote Script, a mano o con tu IA, y resuelve problemas de actualización."
 outline: [2, 3]
-sourceHash: "b354eecb4875783a"
+sourceHash: "3db02f30ef85eea9"
 ---
 
 # Actualizar Producer Pal {#upgrading-producer-pal}
@@ -16,7 +16,7 @@ Mira la versión que muestra tu dispositivo y elige una sección.
 ## Actualizar a mano {#update-by-hand}
 
 Usa esta sección si tienes la 2.4 o anterior, si usas la interfaz de chat, una
-app web, la REST API o la skill de agente, o si la siguiente sección no encaja
+app web, la API REST o la skill de agente, o si la siguiente sección no encaja
 con tu configuración. Tu IA no puede actualizar un dispositivo 2.4, así que
 hazlo a mano. Tarda unos minutos.
 
@@ -104,7 +104,7 @@ actual. Consulta
 
 ### Llamar a Producer Pal desde tus propios scripts {#calling-producer-pal-from-your-own-scripts}
 
-Por [MCP](/guide/npx-cli), la [REST API](/guide/rest-api) o una
+Por [MCP](/guide/npx-cli), la [API REST](/guide/rest-api) o una
 [skill de agente](/guide/skills), los formatos de entrada y salida pueden
 cambiar un poco en cada versión. Consulta la
 [Guía de migración](/guide/migration) para ver qué ha cambiado desde tu versión.

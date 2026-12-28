@@ -3,7 +3,7 @@ title: Premiers pas
 description:
   Premiers pas avec Producer Pal, le serveur MCP pour Ableton et la production
   musicale avec l'IA. Guide rapide pour installer et connecter votre IA.
-sourceHash: "986ddc0fab0c16f4"
+sourceHash: "39f3d178a031606f"
 ---
 
 # Premiers pas {#getting-started}
@@ -35,7 +35,7 @@ Aucune IA nécessaire pour ceux-ci :
 
 - **[Agent Skill](/guide/skills)** - Déposez un dossier dans Claude Code, Codex
   CLI ou Antigravity CLI, sans configuration MCP
-- **[REST API](/guide/rest-api)** - Pilotez Live par scripts simplement via
+- **[API REST](/guide/rest-api)** - Pilotez Live par scripts simplement via
   HTTP, sans IA
 
 Vous avez déjà un client compatible MCP ? Connectez-vous avec `npx producer-pal`
@@ -55,7 +55,7 @@ Après l'installation :
    Tempo & MIDI**. C'est recommandé pour tout le monde. Cela ajoute l'automation
    de clip, les fonctions annuler et rétablir, et le chargement de plug-ins.
 4. Connectez-vous à Producer Pal dans votre interface d'IA
-5. Dites « connecte-toi à ableton »
+5. Dites « connecte-toi à Ableton »
 6. Essayez une commande simple :
    - « Qu'y a-t-il dans mon projet ? »
    - « Crée une nouvelle piste MIDI appelée Basse »

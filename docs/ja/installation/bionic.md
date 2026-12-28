@@ -3,7 +3,7 @@ description:
   Bionic / LM StudioのチャットウィンドウからオフラインでAbleton
   Liveを操作。ツール対応のローカルモデルを選び、Producer
   Palを追加して調整します。
-sourceHash: "b25ad6bbac9d785a"
+sourceHash: "69529bdf3acd9076"
 ---
 
 # Bionic / LM Studio {#bionic-lm-studio}
@@ -78,7 +78,7 @@ Bionicはローカルフォルダーに紐づいたプロジェクト内で動�
 Project**でプロジェクトを作成してください。Producer
 Palのセッションには空のフォルダーをおすすめします。よく使うワークフローの指示や、好みの音楽スタイルや制作テクニックの詳細など、参考資料を自由に入れておいてかまいません。
 
-Liveを開いた状態で会話を始め、「connect to ableton」と言います。
+Liveを開いた状態で会話を始め、「Abletonに接続して」と言います。
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->
 

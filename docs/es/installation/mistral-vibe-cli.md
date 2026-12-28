@@ -2,7 +2,7 @@
 description:
   Conecta Mistral Vibe CLI, el asistente de programación de código abierto de
   Mistral, a Ableton Live. Añade Producer Pal con un solo comando vibe mcp add.
-sourceHash: "8ae34038e0b0a0cb"
+sourceHash: "98e96128b32720a6"
 ---
 
 # Mistral Vibe CLI {#mistral-vibe-cli}
@@ -57,7 +57,7 @@ url = "http://localhost:3350/mcp"
 
 1. Ejecuta `vibe` en una carpeta vacía (para que se centre en Producer Pal en
    lugar de en programar)
-2. Con Live abierto, empieza una conversación con "connect to ableton"
+2. Con Live abierto, empieza una conversación con "conéctate a Ableton"
 3. Permite el uso de las herramientas de Producer Pal cuando te lo pida
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->

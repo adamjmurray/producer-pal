@@ -2,7 +2,7 @@
 description:
   Conecta Codex CLI de OpenAI a Ableton Live. Añade Producer Pal a config.toml
   como servidor MCP. La ChatGPT App comparte la misma configuración.
-sourceHash: "0093cf592c1893c4"
+sourceHash: "50e7b9955c92288d"
 ---
 
 # Codex CLI {#codex-cli}
@@ -31,8 +31,8 @@ esta es una buena opción.
 
 <!--@include: ../_partials/live-requirement.md-->
 
-- [Node.js 22+](https://nodejs.org/en/download) (lo exige Codex; Producer Pal
-  solo necesita 20+)
+- [Node.js 22+](https://nodejs.org/en/download) (lo exige Codex; Producer Pal en
+  sí solo necesita 20+)
 - [OpenAI Codex](https://github.com/openai/codex#quickstart) (requiere una
   cuenta de OpenAI; se recomienda una suscripción de pago)
 
@@ -108,7 +108,7 @@ están disponibles:
 
 ### 4. Empieza a usar Producer Pal {#_4-start-using-producer-pal}
 
-Con Live abierto, inicia una conversación con "connect to ableton".
+Con Live abierto, inicia una conversación con "conéctate a Ableton".
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->
 

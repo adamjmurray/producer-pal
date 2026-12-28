@@ -1,5 +1,5 @@
 ---
-sourceHash: "e24abac0421172fa"
+sourceHash: "d3dfbc26ba1136b0"
 ---
 
 **Opción A: con npx (recomendada).** Permite iniciar las cosas en cualquier

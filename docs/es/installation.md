@@ -3,7 +3,7 @@ title: Guía de instalación
 description:
   Cómo instalar Producer Pal, el servidor MCP para Ableton que lleva la IA a
   Ableton Live. Guías para Claude, Gemini, ChatGPT, Ollama y más.
-sourceHash: "a9fbc693ba703bc9"
+sourceHash: "5ea14c5001c0647e"
 ---
 
 # Guía de instalación {#installation-guide}
@@ -108,7 +108,7 @@ bien como las opciones de pago.
 - **[Otros clientes MCP](./installation/other-mcp)**: conecta cualquier app
   compatible con MCP con
   [`npx producer-pal`](https://www.npmjs.com/package/producer-pal).
-- **[REST API](/guide/rest-api)**: prescinde de la IA y controla Live desde tus
+- **[API REST](/guide/rest-api)**: prescinde de la IA y controla Live desde tus
   propios scripts. Solo necesitas el dispositivo; el Remote Script añade
   deshacer y más.
 - **[Elegir por proveedor](./installation/choose-by-provider)**: todas las
@@ -128,21 +128,21 @@ configuración sigue una de dos rutas, según tu app.
       <p class="install-path-apps">Claude Desktop, Claude Code, Codex CLI, Antigravity CLI, Mistral Vibe CLI, app de ChatGPT, Google Antigravity, Mistral Vibe, Unsloth, Bionic / LM Studio, otros clientes MCP</p>
       <ol class="install-path-steps">
         <li>Añade Producer Pal a tu app</li>
-        <li>Abre Live y di "connect to ableton"</li>
+        <li>Abre Live y di "conéctate a Ableton"</li>
         <li>Reinicia Live y configura la superficie de control de Producer Pal</li>
         <li>Dile a la IA que has terminado; te preguntará antes de añadir el dispositivo</li>
       </ol>
     </div>
     <div class="install-path install-path-device">
       <h3 class="install-path-title">Ruta B: primero el dispositivo</h3>
-      <p class="install-path-apps">Interfaz de chat integrada, la Agent Skill, la REST API, otros clientes HTTP</p>
+      <p class="install-path-apps">Interfaz de chat integrada, la Agent Skill, la API REST, otros clientes HTTP</p>
       <ol class="install-path-steps">
         <li>Descarga el dispositivo</li>
         <li>Guárdalo en tu Librería de usuario</li>
         <li>Arrástralo a una pista MIDI</li>
         <li>Haz clic en "Finish installation…" e instala el Remote Script</li>
         <li>Reinicia Live y configura la superficie de control de Producer Pal</li>
-        <li>Sigue la guía de tu app para conectarla y luego di "connect to ableton"</li>
+        <li>Sigue la guía de tu app para conectarla y luego di "conéctate a Ableton"</li>
       </ol>
     </div>
   </div>
@@ -155,7 +155,7 @@ usa la Ruta B.
 
 ### Ruta B: primero el dispositivo {#path-b-device-first}
 
-Para la Agent Skill, las apps web, la REST API y otros clientes HTTP.
+Para la Agent Skill, las apps web, la API REST y otros clientes HTTP.
 
 ¿Usas la interfaz de chat integrada? Sáltate esta sección: las guías de
 [IA local](./installation/local-ai), [Routers de IA](./installation/ai-routers)
@@ -180,8 +180,8 @@ y [Claves de API](./installation/api-keys) incluyen estos pasos.
 
 5. Haz clic en **Install** junto a Control Surface remote script.
 6. <!--@include: ./_partials/control-surface.md-->
-7. Sigue la guía de tu app del Paso 1 para conectarla y luego di **"connect to
-   ableton"**.
+7. Sigue la guía de tu app del Paso 1 para conectarla y luego di **"conéctate a
+   Ableton"**.
 
 El Remote Script añade automatización de clips, deshacer y rehacer, y la carga
 de plug-ins y dispositivos Max for Live. La copia en la Librería de usuario

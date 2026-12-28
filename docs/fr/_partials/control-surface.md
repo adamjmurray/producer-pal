@@ -1,5 +1,5 @@
 ---
-sourceHash: "d396da34426e0f34"
+sourceHash: "de9b286337090213"
 ---
 
 **Redémarrez Live**, puis choisissez **Producer Pal** comme Surface de contrôle

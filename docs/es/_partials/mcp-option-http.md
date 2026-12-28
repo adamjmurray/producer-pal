@@ -1,5 +1,5 @@
 ---
-sourceHash: "e6835624af20ebaa"
+sourceHash: "95400cd713a0ffb4"
 ---
 
 **Opción B: HTTP directo.** Requiere que el dispositivo ya esté funcionando en

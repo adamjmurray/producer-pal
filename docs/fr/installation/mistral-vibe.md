@@ -3,7 +3,7 @@ description:
   Connectez l'application de bureau Mistral Vibe (anciennement Le Chat) à
   Ableton Live. Ajoutez Producer Pal à son fichier de configuration, puis
   discutez dans l'onglet Code.
-sourceHash: "012517d630318657"
+sourceHash: "c67d45d43b8fd976"
 ---
 
 # Mistral Vibe {#mistral-vibe}
@@ -71,7 +71,7 @@ Producer Pal en une seule commande.
 ### 2. Commencer à utiliser Producer Pal {#_2-start-using-producer-pal}
 
 1. Ouvrez l'onglet **Code** et démarrez une nouvelle conversation
-2. Avec Live ouvert, dites « connect to ableton »
+2. Avec Live ouvert, dites « connecte-toi à Ableton »
 3. Autorisez l'utilisation des outils de Producer Pal quand on vous le demande
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->

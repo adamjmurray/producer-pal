@@ -11,4 +11,4 @@ speaker.** A change makes every Spanish page due for a new translation.
 - Ableton IA
 - producción musical con IA
 - controlar Ableton Live con IA
-- Ableton REST API
+- API REST para Ableton

@@ -1,5 +1,5 @@
 ---
-sourceHash: "e551041e782f0078"
+sourceHash: "a92880cc0ddac3bc"
 ---
 
 - **Stell die Kontextlänge** in den Einstellungen des Modells ein. So viel kann
@@ -17,7 +17,7 @@ sourceHash: "e551041e782f0078"
   zu löschen und neu anzufangen, statt Änderungen vorzunehmen (außer einfachen
   Ergänzungen).
 - **Wenn etwas schiefgeht, geh zurück.** Lösche die letzten Nachrichten oder
-  bearbeite deine letzte Nachricht und versuche es noch einmal, statt die KI zu
-  korrigieren.
+  bearbeite deine letzte Nachricht und versuche es noch einmal, statt zu
+  versuchen, die KI zu korrigieren.
 - **Schließ Apps, die du nicht brauchst**, damit das Modell mehr von deinem
   Computer bekommt.

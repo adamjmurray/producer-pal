@@ -4,7 +4,7 @@ description:
   Remote Script, à la main ou via votre IA. Résolvez les problèmes de mise à
   jour."
 outline: [2, 3]
-sourceHash: "d7316412d967b143"
+sourceHash: "63974d20b0c6fc53"
 ---
 
 # Mettre à jour Producer Pal {#upgrading-producer-pal}
@@ -18,7 +18,7 @@ section.
 ## Mettre à jour à la main {#update-by-hand}
 
 Suivez cette section si vous êtes en 2.4 ou avant, si vous utilisez l'interface
-de chat, une application web, la REST API ou l'Agent Skill, ou si la section
+de chat, une application web, l'API REST ou l'Agent Skill, ou si la section
 suivante ne correspond pas à votre configuration. Votre IA ne peut pas mettre à
 jour un périphérique 2.4 : faites-le donc à la main. Cela prend quelques
 minutes.
@@ -110,7 +110,7 @@ actuelle. Voir
 
 ### Appeler Producer Pal depuis vos propres scripts {#calling-producer-pal-from-your-own-scripts}
 
-Via [MCP](/guide/npx-cli), la [REST API](/guide/rest-api) ou un
+Via [MCP](/guide/npx-cli), l'[API REST](/guide/rest-api) ou un
 [agent skill](/guide/skills), les formats d'entrée et de sortie peuvent changer
 légèrement à chaque version. Consultez le [guide de migration](/guide/migration)
 pour voir ce qui a changé depuis votre version.

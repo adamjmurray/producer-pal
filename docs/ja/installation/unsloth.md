@@ -1,9 +1,9 @@
 ---
 description:
-  "Unslothのチャット画面から、オフラインでAbleton
+  "UnslothのチャットウィンドウからオフラインでAbleton
   Liveを操作。ローカルモデルをダウンロードし、Producer
   PalをMCPサーバーとして追加して、小さなモデル向けに調整します。"
-sourceHash: "6b3efaef34440788"
+sourceHash: "5db742a284bf4229"
 ---
 
 # Unsloth {#unsloth}
@@ -89,7 +89,7 @@ PalのSkillsが読み込まれますが、これはそれより長いため、AI
 
 <!--@include: ../_partials/unsloth-context.md-->
 
-Liveを開いた状態で会話を始め、「connect to ableton」と入力します。
+Liveを開いた状態で会話を始め、「Abletonに接続して」と入力します。
 
 Unslothはツールを呼び出すたびに確認を求めます。**Always
 allow**をクリックすると、そのツールについては確認されなくなります：

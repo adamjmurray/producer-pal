@@ -42,7 +42,7 @@ Labels in Live's own windows, as Ableton's French manual gives them:
 | browser            | navigateur               |
 | Places             | Places                   |
 | User Library       | Bibliothèque utilisateur |
-| redo               | réappliquer              |
+| redo               | rétablir                 |
 
 Producer Pal's own terms:
 
@@ -52,6 +52,7 @@ Producer Pal's own terms:
 | Producer Pal device | périphérique Producer Pal           |
 | remote script       | Remote Script                       |
 | API key             | clé API                             |
+| REST API            | API REST                            |
 | chat UI             | interface de chat                   |
 | coding agent        | agent de code                       |
 | CLI coding agents   | agents de code en ligne de commande |
@@ -62,6 +63,7 @@ Producer Pal's own terms:
 
 Style:
 
+- For "connect to ableton", always write "connecte-toi à Ableton".
 - For a label in Live's windows that isn't listed above, keep the English label.
   The Input, Output and None choices beside a control surface are not listed,
   because their French labels are unconfirmed.
@@ -69,6 +71,9 @@ Style:
   Tempo & MIDI", which is the tab's full name.
 - "Navigateur" alone means Live's browser. Call a web browser "navigateur web".
 - Address the reader as "vous", as Ableton's manual does.
+- Write "application", not "app".
+- For "an Ableton MCP server", write "un serveur MCP pour Ableton". "Ableton
+  MCP" in that order is for the page title only.
 - Use French quotation marks (« ») in prose, but keep straight quotes in HTML
   attributes and frontmatter.
 - Put a space before a colon, semicolon, question mark and exclamation mark, as

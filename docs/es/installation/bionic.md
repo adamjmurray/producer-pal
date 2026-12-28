@@ -1,8 +1,8 @@
 ---
 description:
   Controla Ableton Live con IA sin conexión desde el chat de Bionic / LM Studio.
-  Elige un modelo local con herramientas, añade Producer Pal y ajústalo.
-sourceHash: "e394babdbd804609"
+  Elige un modelo local que admita herramientas, añade Producer Pal y ajústalo.
+sourceHash: "548291e774771bb9"
 ---
 
 # Bionic / LM Studio {#bionic-lm-studio}
@@ -82,7 +82,7 @@ vacía para las sesiones de Producer Pal. Puedes poner en ella documentos de
 referencia, como instrucciones de flujo de trabajo habituales o detalles de tu
 estilo musical y tus técnicas de producción preferidas.
 
-Con Live abierto, empieza una conversación y di "connect to ableton".
+Con Live abierto, empieza una conversación y di "conéctate a Ableton".
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->
 

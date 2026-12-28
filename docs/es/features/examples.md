@@ -3,7 +3,7 @@ title: "Ejemplos de uso: IA para Ableton Live"
 description:
   Qué decirle a Producer Pal. Ejemplos de prompts para explorar tu Live Set,
   crear pistas, editar MIDI, hacer arreglos y trabajar con samples.
-sourceHash: "eeeb2ecbc68db0df"
+sourceHash: "2032d867a530d319"
 ---
 
 # Ejemplos de uso {#usage-examples}
@@ -18,38 +18,38 @@ Cosas que puedes decir, una vez que hayas
 
 ## Empieza aquí {#start-here}
 
-### Conectar con Ableton {#connect-to-ableton}
+### Conéctate a Ableton {#connect-to-ableton}
 
 Empieza un chat así:
 
-> connect to ableton
+> conéctate a Ableton
 
-Si Ableton Live o el dispositivo Max for Live de Producer Pal no están en
-marcha, la IA te lo dirá. Cuando estén en marcha, di "try again" o empieza una
+Si Ableton Live o el dispositivo Max for Live Producer Pal no están en marcha,
+la IA te lo dirá. Cuando estén en marcha, di "inténtalo de nuevo" o empieza una
 conversación nueva.
 
 ### Descubre lo que puede hacer {#see-what-it-can-do}
 
 Deja que la IA te lo cuente ella misma:
 
-> what are all the things you can do with your Ableton Live tools?
+> ¿qué cosas puedes hacer con tus herramientas de Ableton Live?
 
 ### Explora tu Set {#look-around-your-set}
 
 Aquí no se genera nada. Producer Pal solo lee:
 
-> what's in my Live Set?
+> ¿qué hay en mi Live Set?
 
-> what devices are on the bass track, and how are they set?
+> ¿qué dispositivos hay en la pista de bajo y cómo están configurados?
 
-> which clips are in scene 3?
+> ¿qué clips hay en la escena 3?
 
 ### Deja que la IA configure Producer Pal {#let-the-ai-set-up-producer-pal}
 
 Si te conectas con `npx producer-pal` o con la extensión de Claude Desktop, la
 IA puede instalar el [Remote Script](/guide/remote-script) por ti:
 
-> connect to ableton and set up Producer Pal for me
+> conéctate a Ableton y configura Producer Pal por mí
 
 Te pregunta antes de añadir el dispositivo a tu Live Set, y tendrás que
 reiniciar Live y elegir **Producer Pal** como Superficie de control. Consulta
@@ -68,11 +68,11 @@ Puedes escribirlos a mano en el
 [editor de contexto](/guide/context#the-context-editor), o simplemente decírselo
 a la IA:
 
-> save this to the project context: this track is a 140bpm neurofunk tune in F
-> minor. "Reese" is the main bass track and its patch should never be
-> retriggered mid-phrase. Keep the intro sparse.
+> guarda esto en el contexto del proyecto: este tema es un neurofunk a 140 bpm
+> en fa menor. "Reese" es la pista principal de bajo y su patch nunca debe
+> redispararse a mitad de frase. Mantén la intro despejada.
 
-> add to the project context: the arrangement is intro (1-16), drop (17-48),
+> añade al contexto del proyecto: el arreglo es intro (1-16), drop (17-48),
 > breakdown (49-64)
 
 El contexto del proyecto viaja con el Live Set. Se guarda en el dispositivo, así
@@ -80,12 +80,12 @@ que sigue ahí cuando vuelvas a abrir el proyecto mañana.
 
 Para lo que vale para todo lo que haces, usa el contexto global:
 
-> remember globally: I work in 4-bar loops, I hate hard-quantized hi-hats, and I
-> never want you to touch my master chain
+> recuerda de forma global: trabajo en loops de 4 compases, odio los hi-hats con
+> cuantización estricta y nunca quiero que toques mi cadena master
 
 Luego, en una conversación nueva, días después:
 
-> what do you know about this project?
+> ¿qué sabes de este proyecto?
 
 ::: tip Proyecto vs. global
 
@@ -98,19 +98,19 @@ Set, es global.
 La IA también escribe entradas de [memoria](/guide/context#memory) por su cuenta
 a medida que capta tus preferencias, y puedes pedírselo:
 
-> remember that I like my snares layered with a clap about 10ms late
+> recuerda que me gustan las cajas con un clap superpuesto unos 10 ms más tarde
 
 ## Crea pistas y dispositivos {#build-tracks-and-devices}
 
 Monta una cadena de señal conversando:
 
-> create a MIDI track called "Synth Lead"
+> crea una pista MIDI llamada "Lead de sintetizador"
 
-> add a Wavetable instrument to it
+> añádele un instrumento Wavetable
 
-> set the filter cutoff to 800 Hz and add an Echo after it
+> pon el corte del filtro en 800 Hz y añade un Echo después
 
-> mute that track and set its color to purple
+> silencia esa pista y ponle color morado
 
 Producer Pal conoce los dispositivos nativos de Live, incluidos los
 [controles específicos de cada dispositivo](/features/tools#ppal-update-device)
@@ -121,13 +121,13 @@ y Spectral Resonator.
 
 Explora y usa audio de tu librería:
 
-> show me available drum samples
+> muéstrame los samples de batería disponibles
 
-> find me a rhodes loop
+> búscame un loop de rhodes
 
-> create an audio clip using that kick sample on the Drums track
+> crea un clip de audio con ese sample de bombo en la pista Batería
 
-> pitch shift it up 5 semitones and loop it
+> súbele el tono 5 semitonos y ponlo en loop
 
 ## Edita lo que ya tienes {#edit-what-you-already-have}
 
@@ -137,25 +137,25 @@ Todo esto actúa sobre MIDI existente, usando
 
 **Groove y timing:**
 
-> add swing to the closed hats
+> añade swing a los hi-hats cerrados
 
-> that's a little too much, lower the amount of swing
+> es un poco demasiado, baja la cantidad de swing
 
-> quantize the hats to the 16th note grid, but leave the kick alone
+> cuantiza los hi-hats a la cuadrícula de semicorcheas, pero no toques el bombo
 
 **Dinámica:**
 
-> add a crescendo to the hats in the last two beats of the last bar
+> añade un crescendo a los hi-hats en los dos últimos tiempos del último compás
 
-> slightly randomize the snare velocities
+> aleatoriza un poco las velocidades de la caja
 
-> apply a velocity LFO to the hats
+> aplica un LFO de velocidad a los hi-hats
 
 **Articulación:**
 
-> cut all the note durations in half
+> reduce a la mitad la duración de todas las notas
 
-> apply legato to the melody
+> aplica legato a la melodía
 
 Funcionan en cualquier clip MIDI (batería, melodías, acordes) y pueden afectar a
 notas según su altura o un rango de tiempo.
@@ -166,11 +166,13 @@ Necesita el [Remote Script](/guide/remote-script). Escribir automatización
 requiere Live 12.4 o posterior. Más en
 [Automatización de clips](/guide/automation).
 
-> fade the volume of the pad clip in over the first four bars
+> haz un fade in del volumen del clip de pad durante los cuatro primeros
+> compases
 
-> sweep the Auto Filter's frequency on the bass clip up across all eight bars
+> haz un barrido ascendente de la frecuencia del Auto Filter en el clip de bajo
+> a lo largo de los ocho compases
 
-> read the automation on the clip in track 2, scene 1
+> lee la automatización del clip de la pista 2, escena 1
 
 ## Deshacer y rehacer {#undo-and-redo}
 
@@ -178,11 +180,11 @@ Necesita el [Remote Script](/guide/remote-script). Casi cada petición es un sol
 paso de deshacer en Live
 ([algunas son dos](/support/known-issues#undo-redo-behavior)):
 
-> undo that
+> deshaz eso
 
-> undo the last three things you did
+> deshaz las tres últimas cosas que hiciste
 
-> actually, redo it
+> pensándolo bien, rehazlo
 
 El historial de Live incluye tus propias ediciones, así que deshacer puede
 revertir algo que hiciste tú.
@@ -192,24 +194,24 @@ revertir algo que hiciste tú.
 Necesita el [Remote Script](/guide/remote-script). Live detecta las notas y las
 pone en una pista MIDI nueva:
 
-> convert the drum loop to MIDI
+> convierte el loop de batería a MIDI
 
-> turn the vocal clip into a melody on a new MIDI track
+> convierte el clip de voz en una melodía en una pista MIDI nueva
 
-> convert the chord sample on track 3 to harmony
+> convierte el sample de acordes de la pista 3 en armonía
 
 ## Haz arreglos {#arrange}
 
 Construye la estructura del tema en la vista Arrangement:
 
-> copy the session drum loop to the arrangement at bar 17 and repeat it to bar
-> 48
+> copia el loop de batería de la vista Session al arreglo en el compás 17 y
+> repítelo hasta el compás 48
 
-> duplicate that clip to bar 13
+> duplica ese clip en el compás 13
 
-> split the clip at bar 9
+> divide el clip en el compás 9
 
-> add a locator called "drop" at bar 17
+> añade un locator llamado "drop" en el compás 17
 
 Producer Pal funciona tanto en la vista Session como en la vista Arrangement.
 Usa Session para improvisar y probar ideas, y luego pasa a Arrangement para la
@@ -220,13 +222,14 @@ estructura del tema, o empieza directamente en Arrangement si lo prefieres.
 Cuando sí quieras que la IA escriba MIDI, sé específico. Cuanto mejor describas
 lo que quieres, mejor será el resultado:
 
-> in the chords track, generate a 4-chord progression of whole notes
+> en la pista de acordes, genera una progresión de 4 acordes en redondas
 
-> generate a bassline to go along with that chord progression
+> genera una línea de bajo que acompañe esa progresión de acordes
 
-> I like that, make some variations
+> me gusta, haz algunas variaciones
 
-> it's pretty repetitive, can you add some drum fills on the last few beats?
+> es bastante repetitivo, ¿puedes añadir algunos fills de batería en los últimos
+> tiempos?
 
 Configura una escala y una tonalidad en tu Live Set y Producer Pal las respeta
 al generar acordes, bajos y melodías, o simplemente dile qué escala usar.
@@ -236,12 +239,11 @@ al generar acordes, bajos y melodías, o simplemente dile qué escala usar.
 Crea variaciones a partir de una idea simple con transposición dentro de la
 escala:
 
-> extend the 2-bar melody into an 8-bar melody by copying the bars so each
-> repetition can be edited independently
+> amplía la melodía de 2 compases a una de 8 compases copiando los compases,
+> para que cada repetición se pueda editar por separado
 
-> in the 3rd and 4th bar, raise the pitches by one scale step. In the 5th and
-> 6th, raise by three scale steps, and raise the final repetition by four scale
-> steps
+> en los compases 3 y 4, sube las notas un grado de la escala. En el 5 y el 6,
+> súbelas tres grados, y sube la última repetición cuatro grados
 
 Así se construye una melodía que sube por la escala a lo largo de las
 repeticiones, una forma habitual de crear tensión y arco en una frase.
@@ -251,8 +253,8 @@ repeticiones, una forma habitual de crear tensión y arco en una frase.
 Puedes enrutar varias pistas MIDI al mismo instrumento, para patrones complejos
 o polirrítmicos:
 
-- **Batería en capas**: crea un patrón de bombo, di "layer another track onto
-  the drums", añade ahí las cajas y luego otra capa para los hi-hats. Lanza
+- **Batería en capas**: crea un patrón de bombo, di "superpón otra pista a la
+  batería", añade ahí las cajas y luego otra capa para los hi-hats. Lanza
   distintas combinaciones de clips para arreglos dinámicos.
 - **Polirritmos**: crea un patrón de 3 compases, superpón otra pista y pide un
   clip de 4 compases en la nueva pista. Los dos se desfasan entre sí y vuelven a
@@ -267,8 +269,8 @@ hay que tocar.
 
 Primero pon los stems del tema en sus propias pistas de audio:
 
-> build a new version of the chorus around the vocal stem. put new drums and
-> bass under it, on new tracks
+> crea una nueva versión del estribillo alrededor del stem de voz. pon batería y
+> bajo nuevos debajo, en pistas nuevas
 
 La IA puede copiar secciones de los stems a otros lugares, transponerlas y
 escribir MIDI alrededor de ellas. Producer Pal no separa un tema en stems ni
@@ -277,7 +279,7 @@ y dale ambos datos, o configúralos en tu Set.
 
 ### Añade una parte dentro de un grupo {#add-a-part-inside-a-group}
 
-> add a new MIDI track for a sub bass inside my bass group
+> añade una pista MIDI nueva para un sub bajo dentro de mi grupo de bajo
 
 La pista nueva se inserta antes de una pista que ya está en el grupo, así que no
 puede ser la última del grupo. Producer Pal
@@ -285,8 +287,8 @@ puede ser la última del grupo. Producer Pal
 
 ### Prueba dos versiones en paralelo {#try-two-versions-side-by-side}
 
-> make a copy of my vocal track without its clips, put a chopped version on it,
-> and mute the copy
+> haz una copia de mi pista de voz sin sus clips, pon en ella una versión
+> troceada y silencia la copia
 
 La original conserva la voz completa. La copia conserva los dispositivos de la
 pista, y la copia de una pista agrupada se queda en el grupo. Cambia entre ellas
@@ -296,8 +298,8 @@ con los botones de activar/desactivar de las pistas.
 
 Añade un locator donde deba empezar la transición y luego usa su nombre:
 
-> starting at the locator called "transition", build an 8-bar transition into
-> the next section on new tracks, using pieces of the vocal
+> a partir del locator llamado "transición", crea una transición de 8 compases
+> hacia la siguiente sección en pistas nuevas, usando fragmentos de la voz
 
 El nombre de un locator sirve en lugar de un número de compás. Di cuánto quieres
 que dure, o puede que salga más larga de lo que esperabas. En un Set con cambios
@@ -306,8 +308,8 @@ de compás,
 
 ### Reparte el trabajo entre agentes {#split-the-work-between-agents}
 
-> we need a second version of this song. give drums, music and vocals each to a
-> separate agent, each on its own tracks
+> necesitamos una segunda versión de este tema. dale la batería, la música y las
+> voces a un agente distinto cada una, cada uno en sus propias pistas
 
 Esto requiere una app de IA que pueda ejecutar varios agentes a la vez, como un
 agente de programación, o los [Subagents](/features#subagents) experimentales de
@@ -324,7 +326,7 @@ Producer Pal puede sobrescribir y borrar cosas. Si avanzas bien, guárdalo antes
 de perderlo.
 
 **Mantén pequeña la ventana de contexto.** Empieza conversaciones nuevas cuando
-un chat se alargue (basta con decir "connect to ableton" otra vez), y guarda lo
+un chat se alargue (basta con decir "conéctate a Ableton" otra vez), y guarda lo
 que valga la pena en el [contexto del proyecto o la memoria](/guide/context)
 para que una conversación nueva empiece informada en lugar de tener que
 explicarlo todo de nuevo.

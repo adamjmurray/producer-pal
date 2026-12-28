@@ -2,7 +2,7 @@
 description:
   "Steuere Ableton Live vom Handy oder einem anderen Computer aus: mit Remote
   Control von Producer Pal im Netzwerk oder per Web-Tunnel für Chat-Websites."
-sourceHash: "e22f34e6f56df350"
+sourceHash: "fadd8d8a0da01c00"
 ---
 
 # Remote-Zugriff {#remote-access}
@@ -118,7 +118,7 @@ Live auf deinem Computer nicht erreichen, deshalb braucht jede zuerst einen
 Die KI ist dieselbe wie in den Desktop-Apps. Der Nachteil ist der Tunnel: mehr
 Einrichtung, und jeder mit dem Link kann Live erreichen.
 
-## Web-Tunnels {#web-tunnels}
+## Web-Tunnel {#web-tunnels}
 
 Ein Tunnel gibt deinem Producer Pal eine öffentliche Webadresse. Ein Tunnel, der
 auf dem Live-Computer läuft und auf `localhost` zeigt, funktioniert auch mit
@@ -128,7 +128,7 @@ läuft oder auf die Netzwerkadresse des Computers zeigt, braucht die Einstellung
 Die Chat-Oberfläche funktioniert über die unten genannten Tunnel. Mit deiner
 eigenen Domain (ein benannter Cloudflare-Tunnel, eine eigene ngrok-Domain)
 lassen sich claude.ai, ChatGPT oder Mistral Vibe verbinden, die Chat-Oberfläche
-und die REST API aber noch nicht.
+und die REST-API aber noch nicht.
 
 ::: danger Sicherheitswarnung
 

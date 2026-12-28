@@ -52,6 +52,7 @@ Producer Pal's own terms:
 | Producer Pal device | dispositivo Producer Pal                     |
 | remote script       | Remote Script                                |
 | API key             | clave de API                                 |
+| REST API            | API REST                                     |
 | chat UI             | interfaz de chat                             |
 | coding agent        | agente de programación                       |
 | CLI coding agents   | agentes de programación de línea de comandos |
@@ -62,6 +63,7 @@ Producer Pal's own terms:
 
 Style:
 
+- For "connect to ableton", always write "conéctate a Ableton".
 - For a label in Live's windows that isn't listed above, keep the English label.
   The Input, Output and None choices beside a control surface are not listed,
   because their Spanish labels are unconfirmed.

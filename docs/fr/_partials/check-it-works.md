@@ -1,5 +1,5 @@
 ---
-sourceHash: "81227542f5fe56d4"
+sourceHash: "9dd83297a42834ae"
 ---
 
 ## Vérifier que ça fonctionne {#check-it-works}
@@ -7,7 +7,7 @@ sourceHash: "81227542f5fe56d4"
 Une fois connectée, l'IA confirme qu'elle voit votre Set Live. Essayez une
 première demande qui ne modifie rien :
 
-> What tracks are in my Live Set?
+> Quelles pistes y a-t-il dans mon Set Live ?
 
 Elle devrait lister vos pistes. Si elle ne parvient pas à se connecter ou se
 trompe, consultez la section [Dépannage](#troubleshooting) ci-dessous.

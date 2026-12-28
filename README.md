@@ -127,9 +127,10 @@ Thanks to everyone who has contributed to Producer Pal:
 - Roman ([@romanr](https://github.com/romanr))
 - Bart Saunders ([@Trabz2020](https://github.com/Trabz2020))
 - Serhii ([@joyshmitz](https://github.com/joyshmitz))
+- [@sytham](https://github.com/sytham)
+- Thomas Winckell ([@thomaswinckell](https://github.com/thomaswinckell))
 - Dominik Zeman
   ([@dominikzeman56-cloud](https://github.com/dominikzeman56-cloud))
-- [@sytham](https://github.com/sytham)
 
 ## Open Source
 

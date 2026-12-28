@@ -3,7 +3,7 @@ layout: home
 title: "Producer Pal: Ableton MCP para producción musical con IA"
 titleTemplate: false
 description:
-  El servidor MCP para Ableton y la REST API abiertos. Lleva cualquier IA a
+  El servidor MCP para Ableton y la API REST abiertos. Lleva cualquier IA a
   Ableton Live (Claude, Gemini, ChatGPT, Ollama) o programa Live sin ninguna IA.
   Gratis y de código abierto.
 
@@ -11,7 +11,7 @@ hero:
   name: Producer Pal™
   text: Controla Ableton Live con palabras
   tagline:
-    El servidor MCP para Ableton y la REST API abiertos. Usa cualquier IA
+    El servidor MCP para Ableton y la API REST abiertos. Usa cualquier IA
     (Claude, Gemini, ChatGPT, Ollama) o programa Live sin ninguna IA. Gratis y
     de código abierto.
   image:
@@ -38,7 +38,7 @@ features:
     details: >
       Usa IA en la nube (Claude, Gemini, ChatGPT), trabaja gratis y en privado
       con modelos locales (Unsloth, Ollama, Bionic) o prescinde por completo de
-      la IA y programa Live con la REST API abierta. Sin ataduras.
+      la IA y programa Live con la API REST abierta. Sin ataduras.
     link: /installation
     linkText: Guía de configuración
 
@@ -49,12 +49,12 @@ features:
       licencia MIT y desarrollado completamente en abierto.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Ver en GitHub
-sourceHash: "6813954e5a2b54b2"
+sourceHash: "f16e0a3f16968b8a"
 ---
 
 <div class="quick-install">
 <h2 class="quick-install-title" id="install">Instala en un solo paso</h2>
-<p class="quick-install-subtitle">Añade Producer Pal a tu app de IA, abre Ableton Live y di <strong>"connect to ableton"</strong>. La IA se encarga del resto.</p>
+<p class="quick-install-subtitle">Añade Producer Pal a tu app de IA, abre Ableton Live y di <strong>"conéctate a Ableton"</strong>. La IA se encarga del resto.</p>
 <p class="quick-install-cost">Producer Pal es gratis. La IA no lo es, salvo que uses un modelo local: tu proveedor de IA cobra por el uso, incluidos los errores y los resultados que no conserves.</p>
 <div class="quick-install-grid">
 <div class="quick-install-card">
@@ -108,7 +108,7 @@ del servidor MCP</a>
 </a>
 </div>
 <div class="quick-install-card quick-install-api">
-<h3 class="quick-install-name">¿Nada de IA? Programa Live con la REST API</h3>
+<h3 class="quick-install-name">¿Nada de IA? Programa Live con la API REST</h3>
 <p class="quick-install-api-text"><a href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">Descarga el dispositivo</a> y suéltalo en una pista MIDI. Así, cualquier cosa capaz de hacer una petición HTTP puede leer y editar tu Live Set.</p>
 
 ```bash
@@ -116,7 +116,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
   -H 'Content-Type: application/json' -d '{}'
 ```
 
-<a class="quick-install-more" href="/guide/rest-api">Guía de la REST API</a>
+<a class="quick-install-more" href="/guide/rest-api">Guía de la API REST</a>
 </div>
 <p class="quick-install-footnote">Requiere Ableton Live 12.3+ con Max for Live. Los comandos requieren Node.js 20+. ChatGPT, Antigravity, Mistral Vibe y todas las demás opciones están en la <a href="/installation">Guía de instalación</a>.</p>
 <p class="quick-install-footnote">Los resultados varían según el modelo y la tarea, y no están garantizados. Consulta <a href="/support#ai-costs-and-results">Costes y resultados de la IA</a>.</p>
@@ -199,7 +199,7 @@ audio, ajustar instrumentos y efectos, construir arreglos.
 
 Funciona con cualquier IA compatible con MCP: Claude, Gemini, ChatGPT, Mistral y
 modelos locales vía Unsloth, Ollama o Bionic / LM Studio. La IA es opcional. El
-mismo dispositivo expone una [REST API](/guide/rest-api) abierta, así que
+mismo dispositivo expone una [API REST](/guide/rest-api) abierta, así que
 cualquier cosa capaz de hacer una petición HTTP (scripts, agentes de
 programación, tus propias herramientas) puede leer y editar un Live Set sin
 ninguna IA de por medio. También hay una [skill de agente](/guide/skills)
@@ -214,8 +214,8 @@ Pequeños dispositivos complementarios dan
 [expresión por nota (MPE)](/guide/automation#mpe) y escuchan una pista para
 medir su nivel, su imagen estéreo y su espectro y darte consejos de mezcla.
 
-Producer Pal es gratis, de código abierto (MIT) y se desarrolla en abierto, con
-actualizaciones para las nuevas funciones de Ableton Live.
+Producer Pal es gratis, de código abierto (MIT) y se desarrolla en abierto. Se
+actualiza con regularidad para admitir las nuevas funciones de Ableton Live.
 
 ## Soporte {#support}
 

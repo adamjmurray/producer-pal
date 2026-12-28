@@ -1,5 +1,5 @@
 ---
-sourceHash: "aabac514e2ac487a"
+sourceHash: "8760e324c8269ce5"
 ---
 
 - `--small-model-mode`: una interfaz más pequeña y sencilla, pensada para

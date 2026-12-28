@@ -3,7 +3,7 @@ description:
   "Claude DesktopをAbleton Liveに接続します。Producer
   Palの拡張機能をダウンロードしてインストールすれば、ClaudeがMax for
   Liveデバイスをセットアップしてくれます。"
-sourceHash: "f7c1a883cdcd06d8"
+sourceHash: "a3e718fc5cdf9e71"
 ---
 
 # Claude Desktopのインストール {#claude-desktop-installation}
@@ -80,8 +80,7 @@ Palが表示されるはずです（会話を始めるときに有効になっ�
 
 ### 5. Producer Palを使い始める {#_5-start-using-producer-pal}
 
-Liveを開いた状態で、「connect to
-ableton」と入力して会話を始めます。ClaudeがProducer
+Liveを開いた状態で、「Abletonに接続して」と入力して会話を始めます。ClaudeがProducer
 Palのツールを使おうとしたら許可してください：
 
 ![Producer Palのツールを許可](/img/producer-pal-permission.png)
@@ -130,7 +129,7 @@ Configure**）の上部に、いくつかのオプション設定があります
 - **JSON
   output**：ツールの結果を、デフォルトのコンパクトな形式ではなくJSONで返します。通常の使用にはおすすめしません（トークン使用量が増えます）が、Claudeに結果を使ってコードを実行させたいときに便利です。
 - **Tools** / **Disable tools**：Claude
-  Desktopに見せる[ツール](/features#toolset)を絞り込みます。カンマ区切りのツール名（`read-clip`または`ppal-read-clip`）やグループ（`core`、`session`、`actions`、`live-set`、`track`、`scene`、`clip`、`device`、`advanced`、`read-only`）を指定します。ツールを外すと、そのツールの使い方を教える[スキル](/features#skills)も外れるため、すべての会話が小さくなります。`ppal-connect`は常に残ります。
+  Desktopに見せる[ツールセット](/features#toolset)を絞り込みます。カンマ区切りのツール名（`read-clip`または`ppal-read-clip`）やグループ（`core`、`session`、`actions`、`live-set`、`track`、`scene`、`clip`、`device`、`advanced`、`read-only`）を指定します。ツールを外すと、そのツールの使い方を教える[スキル](/features#skills)も外れるため、すべての会話が小さくなります。`ppal-connect`は常に残ります。
 
 ::: info これらは拡張機能独自の設定
 

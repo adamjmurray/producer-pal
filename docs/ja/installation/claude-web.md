@@ -3,7 +3,7 @@ description:
   ウェブブラウザのClaudeでAbleton
   Liveを操作できます。ウェブトンネル経由でclaude.aiにProducer
   Palを追加します。この方法ではLiveがパブリックなインターネットに公開されます。
-sourceHash: "ab9be653f1eae982"
+sourceHash: "35566375969c58cd"
 ---
 
 # Claudeウェブアプリ {#claude-web-app}
@@ -59,7 +59,7 @@ Palのツールが表示されます（会話を始めるときに有効にな�
 
 ### 5. Producer Palを使い始める {#_5-start-using-producer-pal}
 
-1. 「connect to ableton」と入力して会話を始めます
+1. 「Abletonに接続して」と入力して会話を始めます
 2. ClaudeがProducer Palのツールを使おうとしたら、使用を許可します：
 
 ![Claudeウェブのツール使用許可の確認](/img/claude-web-permissions.png)

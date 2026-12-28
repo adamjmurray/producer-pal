@@ -52,6 +52,7 @@ Producer Pal's own terms:
 | Producer Pal device | Producer Palデバイス                     |
 | remote script       | Remote Script                            |
 | API key             | APIキー                                  |
+| REST API            | REST API                                 |
 | chat UI             | チャットUI                               |
 | coding agent        | コーディングエージェント                 |
 | CLI coding agents   | コマンドラインのコーディングエージェント |
@@ -62,6 +63,7 @@ Producer Pal's own terms:
 
 Style:
 
+- For "connect to ableton", always write "Abletonに接続して".
 - For a label in Live's windows that isn't listed above, keep the English label.
   The Input, Output and None choices beside a control surface are not listed,
   because their Japanese labels are unconfirmed.

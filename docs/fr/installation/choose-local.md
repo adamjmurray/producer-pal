@@ -2,7 +2,7 @@
 description:
   IA pour Ableton Live sur votre propre ordinateur, gratuite et hors ligne. Le
   matériel nécessaire, et quand choisir Unsloth, Ollama ou Bionic / LM Studio.
-sourceHash: "a7e44f3b4733e960"
+sourceHash: "a46aa420052f18ab"
 ---
 
 # Utiliser Producer Pal en local / hors ligne {#running-producer-pal-locally-offline}
@@ -16,9 +16,9 @@ ligne, et il vous faut un ordinateur puissant.
 - **Mac :** un Mac Apple Silicon (M1 ou plus récent) avec beaucoup de mémoire.
   Plus il y a de mémoire, plus vous pouvez faire tourner des modèles gros et
   intelligents.
-- **PC Windows :** une carte graphique Nvidia puissante. 8 Go de mémoire vidéo
-  est le minimum et ne fait tourner que de petits modèles. 16 Go ou plus, c'est
-  mieux, et 24 Go ou plus font tourner les plus gros modèles locaux.
+- **PC Windows :** une carte graphique Nvidia puissante. 8 Go de mémoire vidéo,
+  c'est le minimum, et cela ne fait tourner que de petits modèles. 16 Go ou
+  plus, c'est mieux, et 24 Go ou plus font tourner les plus gros modèles locaux.
 - **Vous n'êtes pas sûr, ou vous avez un portable ordinaire ?** Utilisez
   [votre abonnement IA](/installation#option-1-use-your-subscription) si vous en
   avez un, ou un [routeur IA](./ai-routers#openrouter).

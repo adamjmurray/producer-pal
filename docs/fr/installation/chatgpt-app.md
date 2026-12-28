@@ -1,8 +1,9 @@
 ---
 description:
-  Connectez l'app de bureau ChatGPT (ex-app Codex) à Ableton Live. Installez le
-  plugin Producer Pal en mode Codex et lancez une conversation.
-sourceHash: "006c64a2f9ce9a76"
+  Connectez l'application de bureau ChatGPT (ex-application Codex) à Ableton
+  Live. Installez le plugin Producer Pal en mode Codex et lancez une
+  conversation.
+sourceHash: "d20c081b69ca7c9f"
 ---
 
 # Application ChatGPT {#chatgpt-app}
@@ -114,7 +115,7 @@ zone de saisie. Un dossier vide est recommandé pour les sessions Producer Pal
 placer des documents de référence, comme des instructions de workflow courantes
 ou des détails sur votre style musical et vos techniques de production préférés.
 
-Avec Live ouvert, lancez une conversation avec « connect to ableton » :
+Avec Live ouvert, lancez une conversation avec « connecte-toi à Ableton » :
 
 <img src="/img/chatgpt-app-conversation-start.png" alt="Lancement d'une conversation dans l'application ChatGPT" width="600"/>
 

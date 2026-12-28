@@ -1,5 +1,5 @@
 ---
-sourceHash: "61d82695f2179723"
+sourceHash: "af9935ffa1b3914f"
 ---
 
 Téléchargez
@@ -12,8 +12,8 @@ le périphérique Max for Live Producer Pal.
 
 Terminez ensuite l'installation : cliquez sur **Finish installation…** sur le
 périphérique (ou sur **Open Chat UI**, puis **Settings → Installation**), puis
-cliquez sur **Install** pour ajouter le Remote Script (automation de clip,
-annuler, plug-ins).
+cliquez à cet endroit sur **Install** pour ajouter le Remote Script (automation
+de clip, annuler, plug-ins).
 
 <!--@include: ./control-surface.md-->
 

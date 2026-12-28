@@ -4,12 +4,12 @@ description:
   Erste Schritte mit Producer Pal, dem Ableton MCP-Server für Musikproduktion
   mit KI in Ableton Live. Kurzanleitung zum Installieren und Verbinden deiner
   KI.
-sourceHash: "49229618b64dcc8e"
+sourceHash: "26da8168224a4f2d"
 ---
 
 # Erste Schritte {#getting-started}
 
-Producer Pal ist ein Ableton MCP-Server, eine [REST API](/guide/rest-api) und
+Producer Pal ist ein Ableton MCP-Server, eine [REST-API](/guide/rest-api) und
 ein portabler [Agent Skill](/guide/skills). Drei Wege zum selben
 Max-for-Live-Gerät.
 
@@ -35,7 +35,7 @@ Hierfür brauchst du keine KI:
 
 - **[Agent Skill](/guide/skills)** - Leg einen Ordner in Claude Code, Codex CLI
   oder Antigravity CLI ab, ganz ohne MCP-Konfiguration
-- **[REST API](/guide/rest-api)** - Steuere Live per Skript über einfaches HTTP,
+- **[REST-API](/guide/rest-api)** - Steuere Live per Skript über einfaches HTTP,
   ohne KI
 
 Du hast schon einen MCP-kompatiblen Client? Verbinde dich mit `npx producer-pal`
@@ -55,14 +55,14 @@ Nach der Installation:
    **Producer Pal**. Das empfehlen wir allen. Es bringt Clip-Automation,
    Rückgängig und Wiederholen sowie das Laden von Plug-ins.
 4. Verbinde dich in deiner KI-Oberfläche mit Producer Pal
-5. Sag „connect to ableton“
+5. Sag „verbinde dich mit Ableton“
 6. Probiere einen einfachen Befehl:
-   - „What's in my project?“
-   - „Create a new MIDI track called Bass“
-   - „Change the tempo to 108 BPM“
+   - „Was ist in meinem Projekt?“
+   - „Erstelle eine neue MIDI-Spur namens Bass“
+   - „Ändere das Tempo auf 108 BPM“
 
 Du nutzt stattdessen den [Agent Skill](/guide/skills)? Die Schritte 4 und 5
-übernimmt sein Bootstrap. Du nutzt die [REST API](/guide/rest-api) direkt? Dann
+übernimmt sein Bootstrap. Du nutzt die [REST-API](/guide/rest-api) direkt? Dann
 verbindet nichts für dich, also rufe zuerst `ppal-connect` auf, wenn ein Modell
 beteiligt ist, denn das liefert die Skills und den [Kontext](/guide/context).
 Ein einfaches Skript kann die anderen Tools sofort aufrufen.

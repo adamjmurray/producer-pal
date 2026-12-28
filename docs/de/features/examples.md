@@ -3,7 +3,7 @@ title: "Anwendungsbeispiele: Ableton Live mit KI steuern"
 description:
   "Was du Producer Pal sagen kannst: Beispiel-Prompts zum Erkunden deines
   Live-Sets, für Spuren, MIDI-Bearbeitung, Arrangement und Samples."
-sourceHash: "d033dcd785ec853d"
+sourceHash: "a45c07ae29c61a98"
 ---
 
 # Anwendungsbeispiele {#usage-examples}
@@ -21,27 +21,27 @@ Was du sagen kannst, sobald du [Producer Pal installiert](/installation) hast:
 
 Beginne einen Chat zum Beispiel so:
 
-> connect to ableton
+> verbinde dich mit Ableton
 
 Wenn Ableton Live oder das Max-for-Live-Gerät von Producer Pal nicht laufen,
-sagt dir die KI das. Sobald es läuft, sag „try again“ oder starte eine neue
-Unterhaltung.
+sagt dir die KI das. Sobald es läuft, sag „versuch es noch mal“ oder starte eine
+neue Unterhaltung.
 
 ### Sieh dir an, was es kann {#see-what-it-can-do}
 
 Lass es dir von der KI selbst erzählen:
 
-> what are all the things you can do with your Ableton Live tools?
+> was kannst du mit deinen Ableton-Live-Tools alles machen?
 
 ### Schau dich in deinem Set um {#look-around-your-set}
 
 Hier wird nichts generiert. Producer Pal liest nur:
 
-> what's in my Live Set?
+> was ist in meinem Live-Set?
 
-> what devices are on the bass track, and how are they set?
+> welche Geräte sind auf der Bass-Spur, und wie sind sie eingestellt?
 
-> which clips are in scene 3?
+> welche Clips sind in Szene 3?
 
 ### Lass die KI Producer Pal einrichten {#let-the-ai-set-up-producer-pal}
 
@@ -49,7 +49,7 @@ Wenn du dich mit `npx producer-pal` oder der Claude-Desktop-Erweiterung
 verbindest, kann die KI das [Remote Script](/guide/remote-script) für dich
 installieren:
 
-> connect to ableton and set up Producer Pal for me
+> verbinde dich mit Ableton und richte Producer Pal für mich ein
 
 Sie fragt nach, bevor sie das Gerät zu deinem Live-Set hinzufügt, und du musst
 Live neu starten und **Producer Pal** als Bedienoberfläche auswählen. Siehe
@@ -68,12 +68,12 @@ kennt die KI dein Projekt von Anfang an, statt nachzufragen.
 Du kannst sie im [Kontext-Editor](/guide/context#the-context-editor) von Hand
 schreiben oder es der KI einfach sagen:
 
-> save this to the project context: this track is a 140bpm neurofunk tune in F
-> minor. "Reese" is the main bass track and its patch should never be
-> retriggered mid-phrase. Keep the intro sparse.
+> speichere das im Projektkontext: dieser Track ist ein Neurofunk-Stück mit 140
+> BPM in f-Moll. „Reese“ ist die Haupt-Bass-Spur, und ihr Patch darf nie mitten
+> in einer Phrase neu getriggert werden. Halte das Intro sparsam.
 
-> add to the project context: the arrangement is intro (1-16), drop (17-48),
-> breakdown (49-64)
+> füge zum Projektkontext hinzu: das Arrangement ist Intro (1-16), Drop (17-48),
+> Breakdown (49-64)
 
 Der Projektkontext reist mit dem Live-Set. Er wird im Gerät gespeichert, also
 ist er da, wenn du das Projekt morgen wieder öffnest.
@@ -81,12 +81,12 @@ ist er da, wenn du das Projekt morgen wieder öffnest.
 Für Dinge, die für alles gelten, was du machst, nimm stattdessen den globalen
 Kontext:
 
-> remember globally: I work in 4-bar loops, I hate hard-quantized hi-hats, and I
-> never want you to touch my master chain
+> merk dir global: ich arbeite in 4-Takt-Loops, ich hasse hart quantisierte
+> Hi-Hats, und du sollst nie meine Master-Kette anfassen
 
 Dann, Tage später, in einer neuen Unterhaltung:
 
-> what do you know about this project?
+> was weißt du über dieses Projekt?
 
 ::: tip Projekt vs. global
 
@@ -99,19 +99,20 @@ haben willst, ist es global.
 Die KI schreibt auch von sich aus [Gedächtniseinträge](/guide/context#memory),
 wenn sie deine Vorlieben erkennt, und du kannst sie darum bitten:
 
-> remember that I like my snares layered with a clap about 10ms late
+> merk dir, dass ich meine Snares gern mit einem Clap schichte, der etwa 10 ms
+> später kommt
 
 ## Spuren und Geräte aufbauen {#build-tracks-and-devices}
 
 Bau eine Signalkette im Gespräch auf:
 
-> create a MIDI track called "Synth Lead"
+> erstelle eine MIDI-Spur namens „Synth-Lead“
 
-> add a Wavetable instrument to it
+> füge ihr ein Wavetable-Instrument hinzu
 
-> set the filter cutoff to 800 Hz and add an Echo after it
+> stell den Filter-Cutoff auf 800 Hz und füge danach ein Echo hinzu
 
-> mute that track and set its color to purple
+> schalte die Spur stumm und färbe sie lila
 
 Producer Pal kennt die nativen Geräte von Live, einschließlich
 [gerätespezifischer Steuerungen](/features/tools#ppal-update-device) für Drift,
@@ -122,13 +123,13 @@ Resonator.
 
 Durchsuche Audio aus deiner Bibliothek und nutze es:
 
-> show me available drum samples
+> zeig mir verfügbare Drum-Samples
 
-> find me a rhodes loop
+> such mir einen Rhodes-Loop
 
-> create an audio clip using that kick sample on the Drums track
+> erstelle auf der Drums-Spur einen Audio-Clip mit diesem Kick-Sample
 
-> pitch shift it up 5 semitones and loop it
+> transponiere ihn um 5 Halbtöne nach oben und loope ihn
 
 ## Bearbeite, was schon da ist {#edit-what-you-already-have}
 
@@ -138,25 +139,26 @@ All das arbeitet mit vorhandenem MIDI und nutzt
 
 **Groove und Timing:**
 
-> add swing to the closed hats
+> füge den geschlossenen Hi-Hats Swing hinzu
 
-> that's a little too much, lower the amount of swing
+> das ist etwas zu viel, nimm den Swing etwas zurück
 
-> quantize the hats to the 16th note grid, but leave the kick alone
+> quantisiere die Hats auf das 16tel-Raster, aber lass die Kick in Ruhe
 
 **Dynamik:**
 
-> add a crescendo to the hats in the last two beats of the last bar
+> füge den Hats in den letzten zwei Schlägen des letzten Takts ein Crescendo
+> hinzu
 
-> slightly randomize the snare velocities
+> randomisiere die Velocitys der Snare leicht
 
-> apply a velocity LFO to the hats
+> wende ein Velocity-LFO auf die Hats an
 
 **Artikulation:**
 
-> cut all the note durations in half
+> halbiere alle Notenlängen
 
-> apply legato to the melody
+> spiel die Melodie legato
 
 Das funktioniert mit jedem MIDI-Clip (Drums, Melodien, Akkorde) und kann Noten
 gezielt nach Tonhöhe oder Zeitbereich auswählen.
@@ -167,11 +169,11 @@ Braucht das [Remote Script](/guide/remote-script). Um Automation zu schreiben,
 brauchst du Live 12.4 oder neuer. Mehr unter
 [Clip-Automation](/guide/automation).
 
-> fade the volume of the pad clip in over the first four bars
+> blende die Lautstärke des Pad-Clips über die ersten vier Takte ein
 
-> sweep the Auto Filter's frequency on the bass clip up across all eight bars
+> fahr die Frequenz des Auto Filter im Bass-Clip über alle acht Takte nach oben
 
-> read the automation on the clip in track 2, scene 1
+> lies die Automation des Clips in Spur 2, Szene 1
 
 ## Rückgängig und Wiederholen {#undo-and-redo}
 
@@ -179,11 +181,11 @@ Braucht das [Remote Script](/guide/remote-script). Fast jede Anfrage ist in Live
 ein einziger Rückgängig-Schritt
 ([einige sind zwei](/support/known-issues#undo-redo-behavior)):
 
-> undo that
+> mach das rückgängig
 
-> undo the last three things you did
+> mach die letzten drei Dinge rückgängig, die du getan hast
 
-> actually, redo it
+> ach, stell es doch wieder her
 
 Der Verlauf von Live enthält auch deine eigenen Bearbeitungen, daher kann ein
 Rückgängig etwas zurücknehmen, das du selbst gemacht hast.
@@ -193,24 +195,24 @@ Rückgängig etwas zurücknehmen, das du selbst gemacht hast.
 Braucht das [Remote Script](/guide/remote-script). Live erkennt die Noten und
 legt sie auf eine neue MIDI-Spur:
 
-> convert the drum loop to MIDI
+> wandle den Drum-Loop in MIDI um
 
-> turn the vocal clip into a melody on a new MIDI track
+> mach aus dem Vocal-Clip eine Melodie auf einer neuen MIDI-Spur
 
-> convert the chord sample on track 3 to harmony
+> wandle das Akkord-Sample auf Spur 3 in Harmonie um
 
 ## Arrangieren {#arrange}
 
 Bau die Songstruktur in der Arrangement-Ansicht auf:
 
-> copy the session drum loop to the arrangement at bar 17 and repeat it to bar
-> 48
+> kopiere den Drum-Loop aus der Session bei Takt 17 ins Arrangement und
+> wiederhole ihn bis Takt 48
 
-> duplicate that clip to bar 13
+> dupliziere den Clip auf Takt 13
 
-> split the clip at bar 9
+> teile den Clip bei Takt 9
 
-> add a locator called "drop" at bar 17
+> füge bei Takt 17 einen Locator namens „Drop“ hinzu
 
 Producer Pal arbeitet sowohl in der Session-Ansicht als auch in der
 Arrangement-Ansicht. Nutze die Session für Jams und Ideen und wechsle dann für
@@ -222,13 +224,14 @@ das lieber ist.
 Wenn die KI doch MIDI schreiben soll, sei konkret. Je besser du beschreibst, was
 du willst, desto besser das Ergebnis:
 
-> in the chords track, generate a 4-chord progression of whole notes
+> generiere in der Akkord-Spur eine Folge aus 4 Akkorden in ganzen Noten
 
-> generate a bassline to go along with that chord progression
+> generiere eine Bassline, die zu dieser Akkordfolge passt
 
-> I like that, make some variations
+> gefällt mir, mach ein paar Variationen
 
-> it's pretty repetitive, can you add some drum fills on the last few beats?
+> das ist ziemlich repetitiv, kannst du auf den letzten paar Schlägen ein paar
+> Drum-Fills einbauen?
 
 Stell in deinem Live-Set eine Skala und Tonart ein, dann hält sich Producer Pal
 beim Generieren von Akkorden, Bass und Melodien daran, oder sag ihm einfach,
@@ -238,12 +241,11 @@ welche Skala es verwenden soll.
 
 Bau aus einer einfachen Idee Variationen mit skalenbewusster Transposition:
 
-> extend the 2-bar melody into an 8-bar melody by copying the bars so each
-> repetition can be edited independently
+> erweitere die Melodie von 2 Takten auf 8 Takte, indem du die Takte kopierst,
+> damit jede Wiederholung einzeln bearbeitet werden kann
 
-> in the 3rd and 4th bar, raise the pitches by one scale step. In the 5th and
-> 6th, raise by three scale steps, and raise the final repetition by four scale
-> steps
+> hebe im 3. und 4. Takt die Tonhöhen um eine Skalenstufe an. Im 5. und 6. um
+> drei Skalenstufen, und die letzte Wiederholung um vier Skalenstufen
 
 Das ergibt eine Melodie, die über die Wiederholungen hinweg durch die Skala
 steigt, ein gängiger Weg, Spannung und einen Bogen in einer Phrase zu erzeugen.
@@ -253,8 +255,8 @@ steigt, ein gängiger Weg, Spannung und einen Bogen in einer Phrase zu erzeugen.
 Du kannst mehrere MIDI-Spuren auf dasselbe Instrument routen, für komplexe oder
 polyrhythmische Patterns:
 
-- **Geschichtete Drums**: Erstelle ein Kick-Pattern, sag „layer another track
-  onto the drums“, füge dort Snares hinzu und dann eine weitere Ebene für
+- **Geschichtete Drums**: Erstelle ein Kick-Pattern, sag „lege eine weitere Spur
+  auf die Drums“, füge dort Snares hinzu und dann eine weitere Ebene für
   Hi-Hats. Starte verschiedene Clip-Kombinationen für dynamische Arrangements.
 - **Polyrhythmen**: Mach ein Pattern mit 3 Takten, schichte eine weitere Spur
   darauf und bitte um einen Clip mit 4 Takten in der neuen Spur. Die beiden
@@ -269,8 +271,8 @@ unangetastet bleiben soll.
 
 Leg die Stems des Songs zuerst auf eigene Audio-Spuren:
 
-> build a new version of the chorus around the vocal stem. put new drums and
-> bass under it, on new tracks
+> bau eine neue Version des Refrains um den Vocal-Stem herum. Leg neue Drums und
+> einen neuen Bass darunter, auf neuen Spuren
 
 Die KI kann Abschnitte der Stems an neue Stellen kopieren, ihre Tonhöhe
 verschieben und MIDI um sie herum schreiben. Producer Pal zerlegt keinen Song in
@@ -279,7 +281,7 @@ mit und nenne ihm beides, oder stell beides in deinem Set ein.
 
 ### Einen Part in einer Gruppe hinzufügen {#add-a-part-inside-a-group}
 
-> add a new MIDI track for a sub bass inside my bass group
+> füge in meiner Bass-Gruppe eine neue MIDI-Spur für einen Sub-Bass hinzu
 
 Die neue Spur kommt vor eine Spur, die schon in der Gruppe ist, deshalb kann sie
 nicht die letzte Spur der Gruppe sein. Producer Pal
@@ -287,8 +289,8 @@ nicht die letzte Spur der Gruppe sein. Producer Pal
 
 ### Zwei Versionen nebeneinander ausprobieren {#try-two-versions-side-by-side}
 
-> make a copy of my vocal track without its clips, put a chopped version on it,
-> and mute the copy
+> mach eine Kopie meiner Vocal-Spur ohne ihre Clips, leg eine gechoppte Version
+> darauf und schalte die Kopie stumm
 
 Das Original behält die vollständigen Vocals. Die Kopie behält die Geräte der
 Spur, und die Kopie einer gruppierten Spur bleibt in der Gruppe. Wechsle mit den
@@ -299,8 +301,8 @@ An/Aus-Schaltern der Spuren zwischen ihnen.
 Setz einen Locator dort, wo der Übergang beginnen soll, und nutze dann seinen
 Namen:
 
-> starting at the locator called "transition", build an 8-bar transition into
-> the next section on new tracks, using pieces of the vocal
+> bau ab dem Locator namens „Übergang“ auf neuen Spuren einen Übergang von 8
+> Takten in den nächsten Abschnitt, mit Stücken aus den Vocals
 
 Ein Locator-Name funktioniert anstelle einer Taktnummer. Sag, wie lang der
 Übergang werden soll, sonst wird er womöglich länger als erwartet. In einem Set,
@@ -309,8 +311,8 @@ in dem die Taktart wechselt,
 
 ### Die Arbeit auf Agents aufteilen {#split-the-work-between-agents}
 
-> we need a second version of this song. give drums, music and vocals each to a
-> separate agent, each on its own tracks
+> wir brauchen eine zweite Version dieses Songs. Gib Drums, Musik und Vocals
+> jeweils einem eigenen Agent, jeden auf eigenen Spuren
 
 Dafür brauchst du eine KI-App, die mehrere Agents gleichzeitig ausführen kann,
 zum Beispiel einen Coding-Agent, oder die experimentellen
@@ -327,10 +329,10 @@ gespeichert zu haben. Producer Pal kann Dinge überschreiben und löschen. Wenn 
 gut vorankommst, speichere, bevor du es verlierst.
 
 **Halte das Kontextfenster klein.** Starte neue Unterhaltungen, wenn ein Chat
-lang wird (sag einfach wieder „connect to ableton“), und leg alles, was es wert
-ist, behalten zu werden, im [Projektkontext oder Gedächtnis](/guide/context) ab,
-damit eine neue Unterhaltung informiert startet, statt dass du alles neu
-erklären musst.
+lang wird (sag einfach wieder „verbinde dich mit Ableton“), und leg alles, was
+es wert ist, behalten zu werden, im
+[Projektkontext oder Gedächtnis](/guide/context) ab, damit eine neue
+Unterhaltung informiert startet, statt dass du alles neu erklären musst.
 
 **Setz Reasoning sparsam ein.** Bei besonders komplexen Aufgaben können
 „extended thinking“ oder „high reasoning effort“ helfen, meist ist das aber

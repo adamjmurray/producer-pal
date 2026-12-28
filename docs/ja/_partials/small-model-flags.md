@@ -1,5 +1,5 @@
 ---
-sourceHash: "306e8d2c3eb6a540"
+sourceHash: "bd81f10809f3ae00"
 ---
 
 - `--small-model-mode`：ローカルモデル向けに作られた、より小さくシンプルなインターフェース

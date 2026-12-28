@@ -3,7 +3,7 @@ description:
   Quelle configuration de Claude choisir pour Ableton Live ? Comparez Claude
   Desktop, Claude Code, l'interface de chat intégrée et Claude Web avec Producer
   Pal.
-sourceHash: "2acc6e4a91d25ced"
+sourceHash: "d2ab261aca2622ba"
 ---
 
 # Utiliser Claude avec Producer Pal {#using-claude-with-producer-pal}

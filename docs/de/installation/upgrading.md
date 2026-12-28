@@ -4,7 +4,7 @@ description:
   Max-for-Live-Gerät und das Remote Script von Hand oder per KI und behebe
   Update-Probleme.
 outline: [2, 3]
-sourceHash: "b13437f164479e70"
+sourceHash: "4010aa491b416ba9"
 ---
 
 # Producer Pal aktualisieren {#upgrading-producer-pal}
@@ -17,7 +17,7 @@ Sieh nach, welche Version dein Gerät anzeigt, und wähle dann einen Abschnitt.
 ## Von Hand aktualisieren {#update-by-hand}
 
 Nimm diesen Weg, wenn du 2.4 oder älter hast, die Chat-Oberfläche, eine Web-App,
-die REST API oder den Agent Skill nutzt oder der nächste Abschnitt nicht zu
+die REST-API oder den Agent Skill nutzt oder der nächste Abschnitt nicht zu
 deinem Setup passt. Deine KI kann ein Gerät mit 2.4 nicht aktualisieren, also
 mach das von Hand. Es dauert ein paar Minuten.
 
@@ -66,7 +66,7 @@ Für 2.5 oder neuer, mit `npx producer-pal` oder der Claude-Desktop-Erweiterung
    [Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb).
    `npx -y producer-pal@latest`: Nichts zu tun. Starte dann deine KI-App neu und
    beginne eine neue Unterhaltung.
-2. Bitte die KI: **update Producer Pal and its remote script**.
+2. Bitte die KI, **Producer Pal und sein Remote Script zu aktualisieren**.
 3. Starte Live neu. Deine Einstellung für die Bedienoberfläche bleibt erhalten.
    Die KI bittet dich vielleicht zwischendurch um einen Neustart. Mach ihn und
    lass sie dann weitermachen.
@@ -109,7 +109,7 @@ geladen wird. Siehe
 
 ### Producer Pal aus eigenen Skripten aufrufen {#calling-producer-pal-from-your-own-scripts}
 
-Über [MCP](/guide/npx-cli), die [REST API](/guide/rest-api) oder einen
+Über [MCP](/guide/npx-cli), die [REST-API](/guide/rest-api) oder einen
 [Agent Skill](/guide/skills) können sich die Ein- und Ausgabeformate mit jedem
 Release ein wenig ändern. Im [Migrationsleitfaden](/guide/migration) steht, was
 sich seit deiner Version geändert hat.
@@ -118,8 +118,8 @@ sich seit deiner Version geändert hat.
 
 - Stell sicher, dass du die `.amxd`-Datei ersetzt und keine zweite Kopie
   hinzugefügt hast
-- Lösche das Producer-Pal-Gerät aus deinem Set und füge es erneut aus dem Ordner
-  Max MIDI Effect hinzu
+- Versuch, das Producer-Pal-Gerät aus deinem Set zu löschen und es erneut aus
+  dem Ordner Max MIDI Effect hinzuzufügen
 - Claude Desktop: Stell sicher, dass du die alte Erweiterung zuerst
   deinstalliert hast
 - Das Remote Script meldet, dass es veraltet ist: **Settings → Installation →
