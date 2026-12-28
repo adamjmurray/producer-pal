@@ -21,7 +21,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { findTaggedPages } from "../tagged-pages.ts";
+import { findTaggedPages } from "../schedule/tagged-pages.ts";
 import { type AskModel, translatePage } from "../translate-page.ts";
 import { parseTranslationReply } from "../translation-prompt.ts";
 

@@ -10,7 +10,7 @@ import { ROOT_LOCALE } from "../../../../docs/.vitepress/localization/locales.ts
 import { pinHeadingIds } from "./pin-heading-ids.ts";
 import { readPageStructure } from "./page-structure.ts";
 import { computeSourceHash, readSourceHash } from "./source-hash.ts";
-import { includeTargets } from "./included-partials.ts";
+import { includeTargets } from "./schedule/included-partials.ts";
 import {
   joinPage,
   type PageParts,

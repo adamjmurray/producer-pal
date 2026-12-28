@@ -12,17 +12,18 @@ const GENERATED = /^_generated\//;
  * directly or through another partial.
  * @param docsDir - The `docs/` folder
  * @param pages - English pages, like `guide/chat-ui` or `index`
- * @returns Partials like `_partials/save-device`, each after the partials it
- *   includes, so they can be translated in this order
+ * @returns Partials like `_partials/save-device`, in stages: each is in a later
+ *   stage than the partials it includes, so a stage can be translated at once
  */
 export function findIncludedPartials(
   docsDir: string,
   pages: string[],
-): string[] {
-  const seen = new Set<string>();
-  const ordered: string[] = [];
+): string[][] {
+  const stageOf = new Map<string, number>();
 
-  const visit = (name: string): void => {
+  // Returns the first stage that comes after everything `name` includes.
+  const visit = (name: string): number => {
+    let stage = 0;
     const file = path.join(docsDir, `${name}.md`);
 
     for (const target of includeTargets(readFileSync(file, "utf8"))) {
@@ -34,23 +35,37 @@ export function findIncludedPartials(
       if (
         !partial.endsWith(".md") ||
         partial.startsWith("../") ||
-        GENERATED.test(partial) ||
-        seen.has(partial)
+        GENERATED.test(partial)
       ) {
         continue;
       }
 
-      seen.add(partial);
-      visit(partial.replace(/\.md$/, ""));
-      ordered.push(partial.replace(/\.md$/, ""));
+      const included = partial.replace(/\.md$/, "");
+
+      let includedStage = stageOf.get(included);
+
+      if (includedStage == null) {
+        // Set before visiting, so partials that include each other don't loop.
+        stageOf.set(included, 0);
+        includedStage = visit(included);
+        stageOf.set(included, includedStage);
+      }
+
+      stage = Math.max(stage, includedStage + 1);
     }
+
+    return stage;
   };
 
   for (const page of pages) {
     visit(page);
   }
 
-  return ordered;
+  const stages = [...new Set(stageOf.values())].toSorted((a, b) => a - b);
+
+  return stages.map((stage) =>
+    [...stageOf.keys()].filter((partial) => stageOf.get(partial) === stage),
+  );
 }
 
 /**

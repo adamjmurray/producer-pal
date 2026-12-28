@@ -55,14 +55,15 @@ so add new labels when you add a page to the nav.
 3. Read the diff, then commit it.
 
 Run the script again before each release; the release checklist has the step. It
-skips pages that are up to date. If `docs:dev` is running, restart it to see a
-new page in the nav.
+skips pages that are up to date and translates four at a time; `--concurrency`
+changes that. If `docs:dev` is running, restart it to see a new page in the nav.
 
 ```bash
 npm run docs:translate                                    # everything that's due
 npm run docs:translate -- guide/chat-ui --lang de         # one page, one language
 npm run docs:translate -- index --force                   # even if up to date
 npm run docs:translate -- --model codex-code/sol          # another CLI or model
+npm run docs:translate -- --concurrency 1                 # one at a time
 ```
 
 The default is `claude-code/opus`. `--model` takes the agent CLIs the evals

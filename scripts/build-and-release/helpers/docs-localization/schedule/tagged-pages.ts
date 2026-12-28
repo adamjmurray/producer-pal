@@ -7,8 +7,8 @@ import { parse } from "yaml";
 import {
   pageFile,
   parsePagePath,
-} from "../../../../docs/.vitepress/localization/localized-pages.ts";
-import { ROOT_LOCALE } from "../../../../docs/.vitepress/localization/locales.ts";
+} from "../../../../../docs/.vitepress/localization/localized-pages.ts";
+import { ROOT_LOCALE } from "../../../../../docs/.vitepress/localization/locales.ts";
 
 /** Folders in `docs/` that hold no pages of their own. */
 const NOT_PAGES = /^(?:\.vitepress|_generated|_partials|public)\//;

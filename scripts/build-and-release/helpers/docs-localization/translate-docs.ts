@@ -9,25 +9,32 @@
 
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { Command } from "commander";
+import { Command, InvalidArgumentError } from "commander";
 import { createMarkdownRenderer } from "vitepress";
 import { runAgentCliOneShot } from "#evals/chat/agent-cli/agent-cli-one-shot.ts";
 import { requireAgentCliTransport } from "#evals/chat/agent-cli/agent-cli-registry.ts";
 import { parseModelArg } from "#evals/shared/parse-model-arg.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { TRANSLATED_LOCALES } from "../../../../docs/.vitepress/localization/locales.ts";
-import { findIncludedPartials } from "./included-partials.ts";
-import { findTaggedPages } from "./tagged-pages.ts";
-import { type AskModel, translatePage } from "./translate-page.ts";
+import { findIncludedPartials } from "./schedule/included-partials.ts";
+import { runInStages } from "./schedule/run-in-stages.ts";
+import { findTaggedPages } from "./schedule/tagged-pages.ts";
+import {
+  type AskModel,
+  translatePage,
+  type TranslatePageOptions,
+} from "./translate-page.ts";
 import { README_PAGE, translateReadme } from "./translate-readme.ts";
 
 const PROJECT_ROOT = path.join(import.meta.dirname, "../../../..");
 const DOCS_DIR = path.join(PROJECT_ROOT, "docs");
 const DEFAULT_MODEL = "claude-code/opus";
+const DEFAULT_CONCURRENCY = 4;
 
 interface TranslateOptions {
   lang?: string;
   model: string;
+  concurrency: number;
   force?: boolean;
 }
 
@@ -44,6 +51,12 @@ program
     "-m, --model <provider/model>",
     "Agent CLI and model, like claude-code/sonnet or codex-code/sol",
     DEFAULT_MODEL,
+  )
+  .option(
+    "-c, --concurrency <n>",
+    "How many translations to run at once",
+    parseConcurrency,
+    DEFAULT_CONCURRENCY,
   )
   .option("-f, --force", "Translate even when nothing changed")
   .action(translateDocs);
@@ -74,38 +87,70 @@ async function translateDocs(
   const ask = createAsk(options.model);
   const md = await createMarkdownRenderer(DOCS_DIR);
 
-  // Partials first: a page is refused until the ones it includes exist.
-  const units = [...findIncludedPartials(DOCS_DIR, docsPages), ...pages];
+  // A page is refused until the partials it includes exist. The README goes
+  // last, since its links lead to the translated pages that exist by then.
+  const stages = [
+    ...findIncludedPartials(DOCS_DIR, docsPages),
+    docsPages,
+    pages.filter((page) => page === README_PAGE),
+  ].map((stage) =>
+    locales.flatMap((locale) => stage.map((page) => ({ locale, page }))),
+  );
 
-  for (const locale of locales) {
-    for (const page of units) {
-      const name = `${locale}/${page}`;
+  await runInStages(
+    stages,
+    options.concurrency,
+    ({ locale, page }) =>
+      translateOne(page, locale, {
+        docsDir: DOCS_DIR,
+        md,
+        ask,
+        format: formatFile,
+        force: options.force === true,
+        onStart: () => console.log(`${locale}/${page}: translating...`),
+      }),
+    ({ locale, page }, error) => {
+      console.error(`${locale}/${page}: FAILED: ${errorMessage(error)}`);
+      process.exitCode = 1;
+    },
+  );
+}
 
-      try {
-        const translate =
-          page === README_PAGE
-            ? translateReadme.bind(null, locale, PROJECT_ROOT)
-            : translatePage.bind(null, page, locale);
-        const file = await translate({
-          docsDir: DOCS_DIR,
-          md,
-          ask,
-          format: formatFile,
-          force: options.force === true,
-          onStart: () => console.log(`${name}: translating...`),
-        });
+/**
+ * Translate one page, partial or the README into one language, and say how it
+ * went.
+ * @param page - Page name
+ * @param locale - Locale key
+ * @param options - Docs folder, renderer, and how to reach the model
+ */
+async function translateOne(
+  page: string,
+  locale: string,
+  options: TranslatePageOptions,
+): Promise<void> {
+  const file =
+    page === README_PAGE
+      ? await translateReadme(locale, PROJECT_ROOT, options)
+      : await translatePage(page, locale, options);
+  const result =
+    file == null ? "up to date" : `wrote ${path.relative(PROJECT_ROOT, file)}`;
 
-        if (file == null) {
-          console.log(`${name}: up to date`);
-        } else {
-          console.log(`${name}: wrote ${path.relative(PROJECT_ROOT, file)}`);
-        }
-      } catch (error) {
-        console.error(`${name}: FAILED: ${errorMessage(error)}`);
-        process.exitCode = 1;
-      }
-    }
+  console.log(`${locale}/${page}: ${result}`);
+}
+
+/**
+ * @param value - The `--concurrency` text
+ * @returns How many translations to run at once
+ * @throws InvalidArgumentError when it isn't a positive whole number
+ */
+function parseConcurrency(value: string): number {
+  const concurrency = Number(value);
+
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
+    throw new InvalidArgumentError("must be a positive whole number");
   }
+
+  return concurrency;
 }
 
 /**
@@ -128,7 +173,8 @@ function selectFrom(
     );
   }
 
-  return requested.length > 0 ? requested : available;
+  // Without repeats, so two runs never write the same file at once.
+  return requested.length > 0 ? [...new Set(requested)] : available;
 }
 
 /**

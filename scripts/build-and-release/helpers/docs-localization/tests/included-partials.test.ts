@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { findIncludedPartials } from "../included-partials.ts";
+import { findIncludedPartials } from "../schedule/included-partials.ts";
 
 let docsDir: string;
 
@@ -30,7 +30,7 @@ function writeDocs(files: Record<string, string>): void {
 }
 
 describe("findIncludedPartials", () => {
-  it("lists each partial once, after the partials it includes", () => {
+  it("lists each partial once, in a later stage than the partials it includes", () => {
     writeDocs({
       "index.md": "<!--@include: ./_partials/steps.md-->",
       "guide/start.md":
@@ -43,11 +43,26 @@ describe("findIncludedPartials", () => {
 
     expect(
       findIncludedPartials(docsDir, ["index", "guide/start"]),
-    ).toStrictEqual(["_partials/save", "_partials/add", "_partials/steps"]);
+    ).toStrictEqual([["_partials/save", "_partials/add"], ["_partials/steps"]]);
     expect(findIncludedPartials(docsDir, ["guide/start"])).toStrictEqual([
-      "_partials/save",
-      "_partials/add",
-      "_partials/steps",
+      ["_partials/save", "_partials/add"],
+      ["_partials/steps"],
+    ]);
+  });
+
+  it("uses the deepest include to pick the stage", () => {
+    writeDocs({
+      "index.md": "<!--@include: ./_partials/install.md-->",
+      "_partials/install.md":
+        "<!--@include: ./steps.md-->\n<!--@include: ./save.md-->",
+      "_partials/steps.md": "<!--@include: ./save.md-->",
+      "_partials/save.md": "Save it.",
+    });
+
+    expect(findIncludedPartials(docsDir, ["index"])).toStrictEqual([
+      ["_partials/save"],
+      ["_partials/steps"],
+      ["_partials/install"],
     ]);
   });
 
@@ -68,8 +83,8 @@ describe("findIncludedPartials", () => {
     });
 
     expect(findIncludedPartials(docsDir, ["index"])).toStrictEqual([
-      "_partials/b",
-      "_partials/a",
+      ["_partials/b"],
+      ["_partials/a"],
     ]);
   });
 });
