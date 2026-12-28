@@ -725,7 +725,9 @@ tokens: INPUT (NEW new) (CACHED cached) → OUTPUT (REASONING reasoning) · SPEE
   red at 90%. A local server may quietly drop older messages when the window
   fills, which can make the model lose track. When that seems to have happened,
   or the window is almost full, a warning suggests compacting the conversation
-  (🗜)
+  (🗜). To get an error instead of dropped messages in Bionic / LM Studio, set
+  **Context Overflow** to **Stop at Limit** (see
+  [local model tips](/installation/local-ai#tips))
 
 On wider screens, the conversation history sidebar also shows per-conversation
 token totals in the format `tokens: INPUT (CACHED cached) → OUTPUT`,

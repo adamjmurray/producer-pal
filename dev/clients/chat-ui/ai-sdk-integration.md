@@ -143,15 +143,33 @@ so a model with a size is chatted with as its `<model>-ctx<N>` copy
 the server, so its model id doesn't change. The context meter's 70% and 90%
 marks (`step-usage.ts`) are guesses, not measured.
 
-**When the context fills (LM Studio):** a chat that grows past the window still
-gets a normal 200 reply. The server keeps the system prompt, the first exchange
-and the newest messages and drops the rest, down to about half the window (a
-4,530-token chat at a 4,096 context was sent as 2,030), and `prompt_tokens`
-counts what was left. That fall is what `looksTruncated` watches for. One
-message bigger than the window is refused with a 400. Probed on the server alone
-(LM Studio 0.4.31, Gemma, no tools). Not tried: the app's Context Overflow
-options (Rolling Window, Truncate Middle, Stop at Limit) and whether they reach
-server requests, or a request with tool definitions.
+**When the context fills (LM Studio, Bionic):** the per-model **Context
+Overflow** setting decides, and it applies to server requests, without a reload.
+The two apps store it separately. Nothing is dropped before the window is full.
+
+- **Truncate Middle** (the default in both): a normal 200 reply. The server
+  keeps the system prompt, the first user message and the newest messages, and
+  drops the rest, down to about half the window. That includes the connect
+  result, and the Skills in it.
+- **Rolling Window**: also a 200, but it drops the oldest messages, the system
+  prompt included.
+- **Stop at Limit**: a 400 naming the context size, or the same error inside a
+  200 stream. Nothing is lost. The docs recommend this one.
+
+Tool definitions survive both cuts. `prompt_tokens` counts what was left, and
+that fall is what `looksTruncated` watches for. The cut runs on every step, so
+it can drop the user's request partway through a turn. In the chat UI at a 12K
+context, the model called connect again, lost the request, and then asked what
+to make (Truncate Middle) or answered a message nobody sent (Rolling Window).
+
+Under all three, a reply that reaches the limit while being written ends with
+`length`, so the chat UI says it "hit the output limit". One message bigger than
+the window is refused with a 400, except under Rolling Window, which drops it.
+
+Probed with a GGUF Qwen 4 on LM Studio 0.4.32 (all three) and Bionic 1.1.9
+(server only, not Rolling Window). An MLX Gemma was tried only on the default,
+in LM Studio 0.4.31 without tools: the same, except that the first reply was
+kept too.
 
 LM Studio's `/api/v1/models` can call a loaded model unloaded: with two
 quantizations downloaded and the one that isn't selected loaded, it answers
