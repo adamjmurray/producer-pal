@@ -16,12 +16,7 @@ const DOCS_DIR = path.join(PROJECT_ROOT, "docs");
  * Terms no translated page uses yet, so changing them makes nothing due. Remove
  * one when a page starts using it.
  */
-const UNUSED_TERMS = [
-  "return track",
-  "Session View",
-  "audio effect",
-  "envelope",
-];
+const UNUSED_TERMS = ["audio effect"];
 
 const pages = findTaggedPages(DOCS_DIR);
 const englishTexts = [

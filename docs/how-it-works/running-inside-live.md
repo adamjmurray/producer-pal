@@ -1,4 +1,5 @@
 ---
+translate: true
 title: How Producer Pal Runs Inside Ableton Live
 description:
   How Producer Pal runs a full Node.js server inside Ableton Live through Max

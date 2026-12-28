@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Vision
 description:
   Why Producer Pal exists. A creative assistant that helps people make music

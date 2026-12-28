@@ -25,6 +25,9 @@ export const JAPANESE: LocaleStrings = {
   navLabels: {
     // Top nav and section titles
     Installation: "インストール",
+    Vision: "ビジョン",
+    Support: "サポート",
+    Roadmap: "ロードマップ",
     Guide: "ガイド",
     Features: "機能",
     Integrations: "連携",

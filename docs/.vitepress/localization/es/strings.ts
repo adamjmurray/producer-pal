@@ -26,6 +26,9 @@ export const SPANISH: LocaleStrings = {
   navLabels: {
     // Top nav and section titles
     Installation: "Instalación",
+    Vision: "Visión",
+    Support: "Soporte",
+    Roadmap: "Hoja de ruta",
     Guide: "Guía",
     Features: "Funciones",
     Integrations: "Integraciones",

@@ -1,4 +1,5 @@
 ---
+translate: true
 title: How It Works
 description:
   How Producer Pal runs a Node.js server and Live API control inside a single
