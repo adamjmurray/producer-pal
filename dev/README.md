@@ -34,6 +34,9 @@ part is a file beside it.
   read tools return, and their `include` param.
 - [tools/memory-system/](tools/memory-system/README.md) — the LLM-managed memory
   and the `ppal-context` tool.
+- [tools/encrypted-aiff-sample-audio.md](tools/encrypted-aiff-sample-audio.md) —
+  proposal, not built: sending Ableton's encrypted factory samples from
+  `ppal-read-clip`.
 
 ## Live API
 
