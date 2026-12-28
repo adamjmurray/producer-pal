@@ -117,6 +117,8 @@ export { listenerArrangementSection } from "./workflow/mixing/listener-arrangeme
 export { listenerThinLowEnd } from "./workflow/mixing/listener-thin-low-end.ts";
 export { listenerOneSidedEntrance } from "./workflow/mixing/listener-one-sided-entrance.ts";
 export { listenerPeakShape } from "./workflow/mixing/listener-peak-shape.ts";
+export { listenerLoudHit } from "./workflow/mixing/within-bar/listener-loud-hit.ts";
+export { listenerLevelShape } from "./workflow/mixing/within-bar/listener-level-shape.ts";
 export { createAndEditClip } from "./clip/create-and-edit-clip.ts";
 export { duplicate, duplicateLoop } from "./clip/duplicate.ts";
 export { mutedNotesHidden } from "./clip/muted-notes-hidden.ts";

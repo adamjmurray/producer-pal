@@ -123,6 +123,14 @@ export function changesOnly(
   };
 }
 
+/** Checks that the model changed no track, for a question that only asks. */
+export const changesNothing: EvalAssertion = {
+  type: "custom",
+  description: "changes nothing",
+  assert: (turns) =>
+    !getToolCalls(turns, "any").some((c) => CHANGE_TOOLS.has(c.name)),
+};
+
 /** Checks that no listener goes on before the user agrees, in turn 1. */
 export const noListenerBeforeAsked: EvalAssertion = {
   type: "custom",
