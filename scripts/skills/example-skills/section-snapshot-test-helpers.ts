@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { parse } from "node:path";
 import { vi } from "vitest";
 
 type Args = Record<string, unknown>;
@@ -306,15 +307,21 @@ function create(live: FakeLive, args: Args): FakeClip {
     sampleFile: args.sampleFile as string | undefined,
     sampleQuarters,
     warping: args.warping as boolean | undefined,
-    // create-clip leaves a clip unnamed when name is omitted or blank.
-    ...(typeof args.name === "string" && args.name !== ""
-      ? { name: args.name }
-      : {}),
+    ...newName(args),
   };
 
   land(track, clip);
 
   return clip;
+}
+
+// As in Live, an audio clip made without a name is called after its file.
+function newName({ name, sampleFile }: Args): { name?: string } {
+  if (typeof name === "string" && name.trim() !== "") {
+    return { name };
+  }
+
+  return typeof sampleFile === "string" ? { name: parse(sampleFile).name } : {};
 }
 
 // As in Live, lengthening an unwarped clip leaves its end marker behind.
@@ -402,8 +409,8 @@ function applyFields(clip: FakeClip, args: Args): void {
 
     const value = args[field];
 
-    // On `dev`, ppal-update-clip treats an empty name as no change.
-    if (field === "name" && value === "") {
+    // Live ignores an empty name, so ppal-update-clip can't clear one.
+    if (field === "name" && (value as string).trim() === "") {
       continue;
     }
 

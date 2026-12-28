@@ -45,7 +45,8 @@ take a few seconds, or longer while Live is busy.
    change. Its `same` only covers the saved clips, so read `mixer` and
    `newTracks` too. Then `restore`.
 4. Read the `restore` result. `ok: false` (exit code 1) means something is still
-   different: `stillDifferent` and `problems` say what.
+   different or was left behind: `stillDifferent`, `leftPastTheEnd` and
+   `problems` say what.
 
 **Ask before using `--mixer` or `--clear-new-tracks`.** The first reaches
 outside the section. The second deletes clips the user may want. Without them,
@@ -63,7 +64,8 @@ folder in `undo`.
 - A clip that is still there is corrected, not made again. If that can change
   its length, it is fixed past the end of the song and moved back, so it can't
   overwrite what follows it. If that fails it stays where it was.
-- A clip that is gone is made again. `recreated` lists these.
+- A clip that is gone is made again. `recreated` lists these. So is one that
+  can't be corrected, and the old one is deleted only once the new one is ready.
 - A clip that wasn't there is deleted. One that crosses the edge of the section
   is split there, and the part outside stays.
 - A saved clip that crosses the edge is put back whole, so that one can reach
@@ -101,7 +103,8 @@ keeps all of it.
 - **Automated mute.** Producer Pal doesn't say whether mute is automated, so
   `--mixer` writes it anyway, which overrides that automation.
 - **On a recreated clip**: fades, warp markers set by hand, per-note expression
-  (MPE) and muted notes. Check a recreated vocal or loop by ear.
+  (MPE) and muted notes. Check a recreated vocal or loop by ear. A clip that was
+  moved inside the section is usually recreated too, not moved back.
 - **Fades, warp markers and MPE on a resized clip** are not confirmed safe. A
   corrected clip whose length may change is moved past the end of the song and
   back, and nobody has checked in Live that these survive the trip. Check such a
@@ -110,6 +113,9 @@ keeps all of it.
   reset the clip, the marker comes back where the clip ends.
 - **Muted clips that were deleted.** Nothing can mute a clip again, so it would
   play. They are left out and reported.
+- **Having no name.** Producer Pal can't clear a clip's name. A clip saved
+  without one keeps any name it was given since, and a recreated audio clip is
+  named after its file. `stillDifferent` lists both, so `ok` is false.
 - **Take lanes and Session clips.** Only the main arrangement lane is saved.
 
 Don't use it in a Set whose time signature changes partway: Producer Pal can't
@@ -124,10 +130,13 @@ see the change, so bar numbers after it are wrong.
 - **`tempo` in the result** means the song's tempo changed since the save.
   Unwarped audio clips then cover a different number of bars and may stay
   different.
-- **`PPAL-SNAPSHOT-TEMP` is a reserved clip name.** A named clip being rebuilt
-  has it, past the end of the song. A restore deletes leftovers with that name
-  on the tracks it works on, unless it just rebuilt that clip. An unnamed clip
-  is rebuilt without a name.
+- **`leftPastTheEnd`** lists clips a failed step left past the end of the song.
+  Tell the user, and ask before deleting one: it is usually a spare copy, but it
+  can be the original.
+- **`PPAL-SNAPSHOT-TEMP` is a reserved clip name.** A clip being rebuilt has it,
+  past the end of the song. A restore deletes any it finds on the tracks it
+  works on, clearing leftovers from a run that was killed. A clip saved without
+  a name never gets it, so after a killed run, look there for one.
 
 ## Prerequisites
 

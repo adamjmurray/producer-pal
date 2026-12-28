@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   lengthInQuarters,
@@ -54,13 +54,6 @@ function clip(name: string): FakeClip {
   return live.tracks
     .flatMap((t) => t.clips)
     .find((c) => c.name === name) as FakeClip;
-}
-
-/**
- * @returns The Keys clip that starts the saved section
- */
-function chords(): FakeClip {
-  return track("Keys").clips.find((c) => c.id === "11") as FakeClip;
 }
 
 /**
@@ -172,44 +165,6 @@ describe("section-snapshot restore", () => {
     expect(clip("Chords")).toStrictEqual(
       having({ id: "11", notes: "E3 1|1", handEdited: true }),
     );
-  });
-
-  it.each([
-    [
-      "renamed",
-      () => {
-        chords().name = "Renamed";
-      },
-    ],
-    [
-      "deleted",
-      () => {
-        track("Keys").clips = track("Keys").clips.filter((c) => c.id !== "11");
-      },
-    ],
-    [
-      "moved",
-      () => {
-        Object.assign(chords(), { from: 60, to: 68 });
-      },
-    ],
-  ])("restores an unnamed clip that was since %s", async (_, change) => {
-    delete chords().name;
-    const unnamed = join(dir, "unnamed");
-
-    await save({ start: "5|1", end: "9|1", out: unnamed });
-    change();
-
-    const report = await restore({ folder: unnamed });
-    const back = track("Keys").clips.find((c) => c.from === 16 && c.to === 24);
-
-    expect(report).toStrictEqual(OK);
-    expect(back).toStrictEqual(having({ notes: "E3 1|1" }));
-    expect(back?.name ?? "").toBe("");
-    expect(layout(track("Keys"))).toContain(" 16-24");
-    expect(
-      track("Keys").clips.some((c) => c.name === "PPAL-SNAPSHOT-TEMP"),
-    ).toBe(false);
   });
 
   it("rebuilds a deleted clip without touching the ones after it", async () => {
@@ -489,6 +444,33 @@ describe("section-snapshot restore safety", () => {
     expect(layout(track("Keys"))).toContain("Chords 24-26");
   });
 
+  it("keeps a clip it can't make again", async () => {
+    clip("Chords").muted = true;
+    live.fail = (tool) =>
+      tool === "ppal-create-clip" ? "Live said no" : undefined;
+
+    expect(await restore({ folder })).toStrictEqual(
+      having({
+        ok: false,
+        stillDifferent: [having({ fields: { muted: [null, true] } })],
+      }),
+    );
+    expect(clip("Chords").id).toBe("11");
+  });
+
+  it("keeps the new clip when it can't take the old one's place", async () => {
+    clip("Chords").muted = true;
+    live.refuse = (_, args) =>
+      args.toPath === "[5|1]" ? "not moved: refused" : undefined;
+
+    await expect(restore({ folder })).rejects.toThrow(
+      /"Chords" was left past the end of the song, at bar 17/,
+    );
+    expect(track("Keys").clips.find((c) => c.from === 64)).toStrictEqual(
+      having({ notes: "E3 1|1" }),
+    );
+  });
+
   it("leaves scales alone on a Live whose clips have none", async () => {
     live.version = "12.4.6";
     live.scale = "C Major";
@@ -749,6 +731,16 @@ describe("section-snapshot times and arguments", () => {
     [["save", "--start", "--end"], "Missing value for --start"],
   ])("refuses %j", (argv, message) => {
     expect(() => parseArgs(argv)).toThrow(message);
+  });
+
+  it("names the folder of an unnamed Set", async () => {
+    live.name = undefined;
+
+    const { snapshot } = (await save({ start: "5|1", end: "9|1" })) as {
+      snapshot: string;
+    };
+
+    expect(basename(snapshot)).toMatch(/^Untitled 5_1-9_1 /);
   });
 
   it("won't write over a snapshot", async () => {

@@ -6,6 +6,16 @@ const PPAL_API = `http://localhost:${process.env.PPAL_PORT ?? 3350}/api/tools`;
 // A call waits its turn while Live is busy, so a few big reads beat many small.
 const TRACKS_PER_READ = 12;
 const CLIPS_PER_READ = 40;
+
+// The mixer code matches these exact words in ppal-read-live-set. The tests use
+// a fake Live, so they still pass if Producer Pal rewords one:
+// - automation: "gainDb", "pan" and "send <return>", each with " (overridden)"
+//   after it when overridden
+// - detail: "automation unknown", on a track playing from Session
+// - state: the three in MUTED. "muted-via-solo" is left out: the track's own
+//   mute is off
+// - panningMode: "split"
+// - gainDb: "-inf" at the bottom of a fader or send
 const MUTED = new Set(["muted", "muted-also-via-solo", "muted-and-soloed"]);
 
 /** Producer Pal can't be reached, so no later call would work either. */

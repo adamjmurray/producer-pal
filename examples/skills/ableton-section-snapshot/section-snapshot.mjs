@@ -170,7 +170,7 @@ export async function save(opts) {
 
 function newFolder({ out, start, end }, set) {
   const stamp = new Date().toISOString().slice(0, 19).replaceAll(/[:T]/g, "-");
-  const label = `${set.name} ${start}-${end} ${stamp}`;
+  const label = `${set.name || "Untitled"} ${start}-${end} ${stamp}`;
   const wanted = resolve(
     out ??
       join("section-snapshots", label.replaceAll(/[^\p{L}\p{N} ._-]/gu, "_")),
@@ -366,9 +366,9 @@ export async function restore(opts, { signal } = {}) {
     stageBar: stageBar(plan),
     samples: refuseIfBlocked(plan),
     kept: new Set(),
-    placed: new Set(),
     recreated: [],
     problems: [],
+    leftBehind: [],
   };
   run.sampleFor = (clip) => run.samples.get(clip);
 
@@ -401,11 +401,15 @@ export async function restore(opts, { signal } = {}) {
   const left = after.clips.length;
   const unfinished = new Set(after.clips.map(place));
   return {
-    ok: left === 0 && (!opts.mixer || after.mixer.length === 0),
+    ok:
+      left === 0 &&
+      run.leftBehind.length === 0 &&
+      (!opts.mixer || after.mixer.length === 0),
     undo: backup.snapshot,
     restored: before.clips.filter((c) => !unfinished.has(place(c))).length,
     ...(run.recreated.length > 0 && { recreated: run.recreated }),
     ...(left > 0 && { stillDifferent: after.clips }),
+    ...(run.leftBehind.length > 0 && { leftPastTheEnd: run.leftBehind }),
     ...(run.problems.length > 0 && { problems: run.problems }),
     ...leftovers(after, opts),
   };
