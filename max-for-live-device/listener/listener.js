@@ -421,60 +421,61 @@ function onTime(args) {
   barSlot = slot;
 }
 
-// File the bar just heard, unless the device changed chains during it: that bar
-// is part one track, part another.
+// File the bar just heard.
 function closeBar(parent) {
-  snapshot(...endBar(parent));
+  snapshot(endBar(parent));
 }
 
-// What to file the bar that just ended under, as snapshot() takes it.
+// The bar that just ended, as store() files it, or null when the device changed
+// chains during it: that bar is part one track, part another. All of it is read
+// now, not when the sums arrive: a change made meanwhile would then look older
+// than the bar, and a new tempo would misjudge its length.
 function endBar(parent) {
   watchDevices(parent);
 
-  const filed = [
-    barMoved ? null : currentBar,
-    barSlot,
-    transportRun,
-    devicesParent,
-  ];
+  const tempo = Number(songApi.get("tempo")[0]) || 120;
+  const ended = {
+    bar: currentBar,
+    slot: barSlot,
+    run: transportRun,
+    chain: devicesParent,
+    heardAt: Date.now(),
+    seconds: (beatsPerBar() * 60) / tempo,
+    minShare: minShare(),
+  };
+  const moved = barMoved;
 
   barMoved = false;
 
-  return filed;
+  return moved ? null : ended;
 }
 
-// Close the bar a stop ended, once the last of the late audio is measured. What
-// to file it under is read now: a start or a move could change it meanwhile.
+// Close the bar a stop ended, once the last of the late audio is measured.
 function closeStoppedBar() {
-  const filed = endBar();
+  const ended = endBar();
   const task = new Task(finishStop);
 
-  pendingStop = { filed, task };
+  pendingStop = { ended, task };
   task.schedule(MEASURE_LATE_MS);
 }
 
 function finishStop() {
-  const { filed, task } = pendingStop;
+  const { ended, task } = pendingStop;
 
   pendingStop = null;
   task.cancel();
-  snapshot(...filed);
+  snapshot(ended);
 }
 
-// Close the running sums. A null bar discards them (audio from before the
-// transport started, or from no known bar).
+// Close the running sums and file them under the bar endBar() gave. Null
+// discards them (audio from before the transport started, or from no known bar).
 //
 // gen~ has one stats buffer, so a snap waits until the last one is read: a
 // second snap would overwrite its sums first. A stop at endTime snaps a few ms
 // after the bar line's snap, and that lost the last bar.
-function snapshot(
-  bar,
-  barSlotNow = NO_SLOT,
-  run = transportRun,
-  chain = devicesParent,
-) {
+function snapshot(ended) {
   if (pendingStore != null) {
-    queuedSnaps.push([bar, barSlotNow, run, chain]);
+    queuedSnaps.push(ended);
     return;
   }
 
@@ -496,11 +497,8 @@ function snapshot(
     }
 
     pendingStore = null;
-    if (taken && sound) store(bar, barSlotNow, run, chain);
-
-    const next = queuedSnaps.shift();
-
-    if (next != null) snapshot(...next);
+    if (taken && sound && ended != null) store(ended);
+    if (queuedSnaps.length > 0) snapshot(queuedSnaps.shift());
   });
   pendingStore.schedule(READ_DELAY_MS);
 }
@@ -518,37 +516,36 @@ function peek(start, count) {
 }
 
 // A bar heard for less than this share of it (a stop, start or jump just past
-// a bar line) isn't filed, and a replay this short doesn't replace one heard on
-// the same chain. Half a beat of 4/4: a play of one beat loses some at each end.
-const MIN_SHARE = 0.125;
+// a bar line) isn't filed, so it doesn't replace what the bar held either. It is
+// half a beat, or an eighth of the bar if that is less: a play of one beat loses
+// some at its end.
+function minShare() {
+  const beats = Number(songApi.get("signature_numerator")[0]) || 4;
 
-function store(bar, heardSlot, run, chain) {
-  if (bar == null) return;
+  return Math.min(0.125, 0.5 / beats);
+}
 
+function store({ bar, slot: heardSlot, run, chain, heardAt, ...length }) {
   const sums = peek(0, STATS);
-  const tempo = Number(songApi.get("tempo")[0]) || 120;
-  const barSamples = ((beatsPerBar() * 60) / tempo) * sums[SAMPLE_RATE];
-  const old = buckets.get(bar);
-  const replaces = old == null || old[CHAIN] !== chain;
+  const barSamples = length.seconds * sums[SAMPLE_RATE];
 
-  if (!(sums[0] >= barSamples * MIN_SHARE)) return;
+  if (!(sums[0] >= barSamples * length.minShare)) return;
+
+  const count = Math.min(sums[SLICE_COUNT], MAX_SLICES);
+  const slicesAt = (start) => (count > 0 ? peek(start, count) : []);
+
   // The bar's full length and when it was heard ride along, so a read can
   // tell a partial bar and one heard before the mix changed.
-  if (replaces || sums[0] > old[0] * MIN_SHARE) {
-    const count = Math.min(sums[SLICE_COUNT], MAX_SLICES);
-    const slicesAt = (start) => (count > 0 ? peek(start, count) : []);
-
-    buckets.set(bar, [
-      ...sums,
-      barSamples,
-      Date.now(),
-      heardSlot,
-      slicesAt(STATS),
-      run,
-      chain,
-      slicesAt(STATS + MAX_SLICES),
-    ]);
-  }
+  buckets.set(bar, [
+    ...sums,
+    barSamples,
+    heardAt,
+    heardSlot,
+    slicesAt(STATS),
+    run,
+    chain,
+    slicesAt(STATS + MAX_SLICES),
+  ]);
 }
 
 function request(id, json) {

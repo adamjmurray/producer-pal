@@ -51,6 +51,9 @@ committed.
   buffers weren't tried; one could report lines later than the 60 ms covers.
   `listener.genexpr` and `listener.js` each hold the number, and a test keeps
   them equal.
+- **`listener-timing.test.ts`** runs the script on a made-up clock with Live's
+  delays, over many tempos, meters, audio blocks and restarts. Extend it before
+  adding or changing any wait.
 - **A start reported over 60 ms late** still loses the play's first moments. It
   is rare: 0 of 44 plays on a quiet computer, 4 of 32 on one busy starting up.
 - **v8** (`listener.js`) watches the song time and snaps at the first update
@@ -61,13 +64,16 @@ committed.
   counted in the Set's current time signature, like every other tool's song
   bars, so a signature change in the arrangement shifts the numbering. Fixing it
   here alone would put the listener's bars out of step with the rest. Audio
-  before the transport starts is dropped, and so is a bar heard for under an
-  eighth of its length (so one beat of 4/4 counts, less the 40 ms or so an
-  `endTime` stop comes early). Replaying a bar replaces it, unless the replay is
-  that short. Each bar keeps its full length too, so a read can say when bars
-  were heard only in part. gen~ has one stats buffer, so a snap waits until the
-  last one is read: a stop at `endTime` snaps a few ms after the bar line does,
-  and used to overwrite the last bar's sums.
+  before the transport starts is dropped, and so is a bar heard for under half a
+  beat, or an eighth of the bar if that is less. So one beat counts in any
+  meter, less the 40 ms or so an `endTime` stop comes early. Replaying a bar
+  replaces it, unless the replay is that short. When a bar ended, and the tempo
+  and meter then, are noted as it ends: its sums arrive a little later, and a
+  change made in between must not look older than the bar. Each bar keeps its
+  full length too, so a read can say when bars were heard only in part. gen~ has
+  one stats buffer, so a snap waits until the last one is read: a stop at
+  `endTime` snaps a few ms after the bar line does, and used to overwrite the
+  last bar's sums.
 - **gen~ numbers its answer.** It takes a snap only on its next audio block, up
   to 46 ms later with a 2048 buffer, and never while the device is off. So it
   writes the snap's number last, and the script files a bar only once it sees

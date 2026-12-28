@@ -128,6 +128,8 @@ export interface Rig {
   playing: (on: boolean) => void;
   /** Moves the playhead to a song time in beats. */
   at: (beats: number) => void;
+  /** Changes the Set's tempo. */
+  tempo: (bpm: number) => void;
   /** Sets the clock Date.now() reads, in ms. */
   clock: (ms: number) => void;
   /** The track's playing Session clip slot changes; -1 for none. */
@@ -255,6 +257,9 @@ export function loadListener(
     at: (beats) => {
       world.state.current_song_time = beats;
       world.observers.get("current_song_time")?.(["current_song_time", beats]);
+    },
+    tempo: (bpm) => {
+      world.state.tempo = bpm;
     },
     clock: (ms) => {
       world.now = ms;

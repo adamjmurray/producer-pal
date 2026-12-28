@@ -298,6 +298,46 @@ describe("listener.js", () => {
     expect(read(rig).allBars).toBe("1");
   });
 
+  it("dates a bar when it ended, and by the tempo then, not when its sums arrive", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.holdReads();
+    rig.clock(5000);
+    rig.playing(false);
+    // Before the sums arrive, a change lands and the tempo doubles.
+    rig.clock(5080);
+    rig.tempo(240);
+    rig.elapse();
+
+    expect(read(rig)).toStrictEqual(
+      expect.objectContaining({ lastHeardAt: 5000, fullSeconds: 2 }),
+    );
+  });
+
+  it.each([
+    [12, 8, 0.2],
+    [9, 8, 0.2],
+    [7, 8, 0.2],
+    [4, 4, 0.45],
+  ])(
+    "lets one beat of %i/%i at 120 BPM replace a whole bar",
+    (signature_numerator, signature_denominator, seconds) => {
+      const rig = loadListener({ signature_numerator, signature_denominator });
+      const bar = (signature_numerator * 2) / signature_denominator;
+
+      rig.playing(true);
+      rig.setSums(oneSecond(0.01, 0.5).with(0, 48_000 * bar));
+      rig.playing(false);
+      rig.playing(true);
+      rig.setSums(oneSecond(0.04, 0.8).with(0, 48_000 * seconds));
+      rig.playing(false);
+
+      expect(read(rig).peak).toBe(-1.9);
+    },
+  );
+
   it("files nothing while the device is off, nor the bar that spans the gap", () => {
     const rig = loadListener();
 
