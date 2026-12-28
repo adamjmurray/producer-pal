@@ -35,8 +35,8 @@ Aucune IA nécessaire pour ceux-ci :
 
 - **[Agent Skill](/guide/skills)** - Déposez un dossier dans Claude Code, Codex
   CLI ou Antigravity CLI, sans configuration MCP
-- **[REST API](/guide/rest-api)** - Pilotez Live par scripts simplement via HTTP,
-  sans IA
+- **[REST API](/guide/rest-api)** - Pilotez Live par scripts simplement via
+  HTTP, sans IA
 
 Vous avez déjà un client compatible MCP ? Connectez-vous avec `npx producer-pal`
 ([configuration](/installation/other-mcp), [référence CLI](/guide/npx-cli))
@@ -61,11 +61,12 @@ Après l'installation :
    - « Crée une nouvelle piste MIDI appelée Basse »
    - « Passe le tempo à 108 BPM »
 
-Vous utilisez plutôt l'[Agent Skill](/guide/skills) ? Sa procédure de démarrage se charge 
-des étapes 4 et 5. Vous utilisez directement l'[API REST](/guide/rest-api) ? La connexion 
-n'est pas automatique : si un modèle est impliqué, appelez d'abord 
-`ppal-connect`, qui renvoie les skills et le [contexte](/guide/context). Un simple script 
-peut appeler les autres outils directement.
+Vous utilisez plutôt l'[Agent Skill](/guide/skills) ? Sa procédure de démarrage
+se charge des étapes 4 et 5. Vous utilisez directement
+l'[API REST](/guide/rest-api) ? La connexion n'est pas automatique : si un
+modèle est impliqué, appelez d'abord `ppal-connect`, qui renvoie les skills et
+le [contexte](/guide/context). Un simple script peut appeler les autres outils
+directement.
 
 ## Interface utilisateur {#user-interface}
 

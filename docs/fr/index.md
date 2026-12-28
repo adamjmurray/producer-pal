@@ -11,9 +11,9 @@ hero:
   name: Producer Pal™
   text: Contrôlez Ableton Live avec des mots
   tagline:
-    Le serveur MCP ouvert pour Ableton et son API REST. Utilisez n'importe quelle
-    IA (Claude, Gemini, ChatGPT, Ollama), ou scriptez Live sans aucune IA.
-    Gratuit et open source.
+    Le serveur MCP ouvert pour Ableton et son API REST. Utilisez n'importe
+    quelle IA (Claude, Gemini, ChatGPT, Ollama), ou scriptez Live sans aucune
+    IA. Gratuit et open source.
   image:
     src: /producer-pal-logo-animated.svg
     alt: Producer Pal
@@ -215,8 +215,8 @@ l'[expression par note (MPE)](/guide/automation#mpe), et écoutent une piste pou
 mesurer son niveau, son image stéréo et son spectre afin de donner des conseils
 de mixage.
 
-Producer Pal est gratuit, open source (MIT) et développé de façon ouverte. Il 
-est régulièrement mis à jour pour prendre en charge les nouvelles 
+Producer Pal est gratuit, open source (MIT) et développé de façon ouverte. Il
+est régulièrement mis à jour pour prendre en charge les nouvelles
 fonctionnalités d'Ableton Live.
 
 ## Assistance {#support}
