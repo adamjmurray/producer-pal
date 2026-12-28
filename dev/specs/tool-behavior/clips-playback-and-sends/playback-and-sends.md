@@ -89,7 +89,9 @@ there, so a caller can play bars for a listener without the user. How:
   else unless it has to put the start position back.
 - **The hold goes through the write queue**, like a synced launch's wait: reads
   and writes that arrive meanwhile wait behind it. Between calls the watch runs
-  beside other requests; a slow one can delay the stop by its own length.
+  beside other requests; a slow one can delay the stop by its own length. A
+  `stop` waits its turn too, so another client can't cut a hold short: it lands
+  once the hold ends, up to 30 s later. Stopping in Live works at once.
 - **Reloading the device drops an armed stop** without a word, and playback runs
   on.
 

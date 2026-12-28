@@ -136,9 +136,11 @@ function gatherReport(
     scene: checked.state.scene,
     sync: syncReport(checked),
     autoStop: stop?.line ?? noStopLine(checked),
-    listeners: measured
-      ? undefined
-      : "still measuring: the last bar can read as an earlier play",
+    // Playing again, by hand, a listener is busy with that play, not this one.
+    listeners:
+      measured || (liveSet.getProperty("is_playing") as number) > 0
+        ? undefined
+        : "still measuring: the last bar can read as an earlier play",
     loop: reportArrangementLoop(
       liveSet,
       action,

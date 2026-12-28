@@ -145,6 +145,28 @@ describe("playback - waiting for listeners after a stop", () => {
     expect(result.listeners).toMatch(/^still measuring/);
   });
 
+  it("says nothing of listeners when the user has pressed play again", async () => {
+    const world = setupTransport();
+
+    setupListeners(world, [PLAYING]);
+
+    let stopped = false;
+
+    world.onTick(() => {
+      if (stopped && !world.isPlaying()) {
+        world.start();
+      }
+
+      stopped ||= world.songTime() > 0 && !world.isPlaying();
+    });
+
+    const result = await playback(SECTION);
+
+    expect(world.isPlaying()).toBe(true);
+    expect(result.autoStop).toBe("stopped at 2|1");
+    expect(result).not.toHaveProperty("listeners");
+  });
+
   it("doesn't wait with no listener, nor when nothing stopped", async () => {
     setupTransport({ playing: true });
     expect(playback({ action: "stop" })).not.toBeInstanceOf(Promise);
