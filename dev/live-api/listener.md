@@ -54,6 +54,11 @@ committed.
   heard only in part. gen~ has one stats buffer, read 30 ms after a snap, so a
   snap waits until the last one is read: a stop at `endTime` snaps a few ms
   after the bar line does, and used to overwrite the last bar's sums.
+- **After a stop** the listener stores its last bar up to 100 ms late (measured
+  on 12.4.17: 24-98 ms). A read sent sooner got the bar's previous pass, or no
+  last bar, with nothing to say so. So a `ppal-read-track` with `audio` waits
+  until 300 ms after Producer Pal last stopped the transport
+  (`listener-settling.ts`). A stop made by hand in Live isn't seen.
 - **Reads** go over the plug-in host bus (op `listener_read`, see
   [plugin-hosting.md](plugin-hosting.md)): Producer Pal asks every Max audio
   effect on the track, and only a listener answers. It sums the asked bars and

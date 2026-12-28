@@ -16,6 +16,7 @@ import { waitUntil } from "#src/shared/max/v8-wait-until.ts";
 import { detachWarningCapture } from "#src/shared/max/v8-warning-capture.ts";
 import { type MaybePromise } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
+import { noteTransportStop } from "#src/tools/track/read/helpers/audio/listener-settling.ts";
 import { type ArrangementEnd } from "./arrangement-end.ts";
 import {
   countPlayed,
@@ -332,6 +333,7 @@ function stopKeepingStartTime(liveSet: LiveAPI): void {
   const startBeats = liveSet.getProperty("start_time") as number;
 
   liveSet.call("stop_playing");
+  noteTransportStop();
 
   if (liveSet.getProperty("start_time") !== startBeats) {
     liveSet.set("start_time", startBeats);

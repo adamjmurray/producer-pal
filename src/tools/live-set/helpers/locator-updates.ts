@@ -16,6 +16,7 @@ import {
   type SongMeter,
 } from "./locator-targets.ts";
 import { type Step } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
+import { noteTransportStop } from "#src/tools/track/read/helpers/audio/listener-settling.ts";
 import { cleanupTempClip, extendSongIfNeeded } from "./song-extension.ts";
 
 /**
@@ -28,6 +29,7 @@ export function stopPlaybackIfNeeded(liveSet: LiveAPI): boolean {
 
   if (isPlaying) {
     liveSet.call("stop_playing");
+    noteTransportStop();
     emitWarning("Playback stopped to modify locators");
 
     return true;

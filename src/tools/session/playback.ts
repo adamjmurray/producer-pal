@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { noteTransportStop } from "#src/tools/track/read/helpers/audio/listener-settling.ts";
 import { focusSelect } from "#src/tools/session/helpers/focus-select.ts";
 import { idOrPathRequired } from "#src/tools/shared/validation/id-validation.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -577,6 +578,7 @@ function stopTransport(
   const startTimeBeats = liveSet.getProperty("start_time") as number;
 
   liveSet.call("stop_playing");
+  noteTransportStop();
   landed("transport stopped");
   liveSet.set("start_time", startTimeBeats);
 
