@@ -18,7 +18,7 @@ des agents de code et vos propres outils peuvent lire et modifier un Set Live si
 ## Installation en une étape
 
 Ajoutez Producer Pal à votre application d'IA, ouvrez Ableton Live et dites **«
-connexion à ableton »**. L'IA s'occupe du reste.
+connecte-toi à ableton »**. L'IA s'occupe du reste.
 
 ### Claude Code
 
