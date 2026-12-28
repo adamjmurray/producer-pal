@@ -6,11 +6,11 @@
 
 **Contrôlez Ableton Live avec des mots**
 
-Producer Pal est un serveur **Ableton MCP** qui apporte **l'IA à Ableton Live**.
-Il fonctionne avec Claude, Gemini, ChatGPT, Ollama et d'autres. C'est aussi une
-**REST API ouverte pour Ableton Live** : l'IA est facultative, donc des scripts,
-des agents de code et vos propres outils peuvent lire et modifier un Set Live en
-simple HTTP.
+Producer Pal est un serveur **MCP pour Ableton** qui apporte **l'IA à Ableton
+Live**. Il fonctionne avec Claude, Gemini, ChatGPT, Ollama et d'autres. C'est
+aussi une **API REST ouverte pour Ableton Live** : l'IA est facultative, donc
+des scripts, des agents de code et vos propres outils peuvent lire et modifier
+un Set Live simplement via HTTP.
 
 <p align="center"><b>📖 <a href="https://producer-pal.org/fr/">producer-pal.org</a></b></p>
 
@@ -19,7 +19,7 @@ simple HTTP.
 ## Installation en une étape
 
 Ajoutez Producer Pal à votre application d'IA, ouvrez Ableton Live et dites **«
-connect to ableton »**. L'IA s'occupe du reste.
+connecte-toi à ableton »**. L'IA s'occupe du reste.
 
 ### Claude Code
 
