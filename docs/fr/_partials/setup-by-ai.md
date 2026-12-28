@@ -1,5 +1,5 @@
 ---
-sourceHash: "bd34170248d0164f"
+sourceHash: "c73f405c0e769201"
 ---
 
 Inutile d'installer vous-même le périphérique Producer Pal : à la dernière

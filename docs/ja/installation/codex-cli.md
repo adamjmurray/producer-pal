@@ -2,7 +2,7 @@
 description:
   OpenAIのCodex CLIをAbleton Liveに接続します。Producer PalをAbleton
   MCPサーバーとしてconfig.tomlに追加します。ChatGPTアプリも同じ設定を共有します。
-sourceHash: "dae25a0ea27c72e6"
+sourceHash: "9209bdaa0fe9d09b"
 ---
 
 # Codex CLI {#codex-cli}

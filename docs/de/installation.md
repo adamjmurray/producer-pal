@@ -3,7 +3,7 @@ title: Installationsanleitung
 description:
   So installierst du Producer Pal, den Ableton MCP-Server, der KI in Ableton
   Live bringt. Anleitungen für Claude, Gemini, ChatGPT, Ollama und mehr.
-sourceHash: "5881335218ef450a"
+sourceHash: "fad8d359483b9838"
 ---
 
 # Installationsanleitung {#installation-guide}

@@ -132,6 +132,21 @@ describe("translateReadme", () => {
     expect(prompt).not.toContain("sourceHash");
   });
 
+  it("is due after a glossary term changes only if the README uses it", async () => {
+    const glossary = "docs/.vitepress/localization/glossary.md";
+    const terms =
+      "| English | Other |\n| --- | --- |\n| install | A |\n| scene | B |\n";
+
+    write(glossary, terms);
+    await translate();
+
+    write(glossary, terms.replace("B", "C"));
+    expect(await translate()).toBeNull();
+
+    write(glossary, terms.replace("A", "C"));
+    expect(await translate()).not.toBeNull();
+  });
+
   it("refuses a reply that lost the language list", async () => {
     ask.mockResolvedValue(
       REPLY.replace("<!-- languages --><!-- /languages -->\n\n", ""),

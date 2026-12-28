@@ -3,7 +3,7 @@ description:
   Ein Konto für Claude, Gemini, GPT und mehr in Ableton Live. Richte OpenRouter
   oder Vercel AI Gateway in der integrierten Chat-Oberfläche von Producer Pal
   ein.
-sourceHash: "bfbec91e79a0df81"
+sourceHash: "1915aa9f392d61b5"
 ---
 
 # KI-Router {#ai-routers}

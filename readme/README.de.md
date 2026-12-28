@@ -148,4 +148,4 @@ bedeutet:
 - Der Name Producer Pal ist eine Marke, daher braucht ein Fork einen eigenen
   Namen (siehe [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: 5c425c0a94a81a1e -->
+<!-- sourceHash: a1ec676a7c1f2df8 -->

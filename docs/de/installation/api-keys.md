@@ -3,7 +3,7 @@ description:
   Nutze einen API-Schlüssel von Gemini, OpenAI, Anthropic oder Mistral mit
   Ableton Live. Hol ihn dir, trag ihn in Producer Pals eingebaute
   Chat-Oberfläche ein und zahl nach Verbrauch.
-sourceHash: "f98eeabe97058040"
+sourceHash: "1d5427f2c45099e4"
 ---
 
 # API-Schlüssel {#api-keys}

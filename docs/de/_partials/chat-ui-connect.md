@@ -1,5 +1,5 @@
 ---
-sourceHash: "54a6f9efff4240fa"
+sourceHash: "35d3b2b23cff9d5b"
 ---
 
 1. Klicke im Gerät auf „Open Chat UI“. Der Chat öffnet sich in deinem Browser,

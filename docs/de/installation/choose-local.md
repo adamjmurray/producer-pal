@@ -3,7 +3,7 @@ description:
   "KI für Ableton Live auf deinem eigenen Computer, kostenlos und offline.
   Welche Hardware du brauchst und welche App passt: Unsloth, Ollama oder Bionic
   / LM Studio."
-sourceHash: "69385b706209ded1"
+sourceHash: "dcddc4b2fe971485"
 ---
 
 # Producer Pal lokal / offline ausführen {#running-producer-pal-locally-offline}

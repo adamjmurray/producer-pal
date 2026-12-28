@@ -3,7 +3,7 @@ title: 使用例：AIでAbleton Liveを操作するプロンプト
 description:
   Producer
   Palへの話しかけ方。Liveセットの確認、トラックの作成、MIDIの編集、アレンジ、サンプルの活用のためのプロンプト例です。
-sourceHash: "9a392d482a8e3de1"
+sourceHash: "d097acb847450d29"
 ---
 
 # 使用例 {#usage-examples}

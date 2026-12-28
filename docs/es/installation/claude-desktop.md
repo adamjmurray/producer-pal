@@ -2,7 +2,7 @@
 description:
   Conecta Claude Desktop a Ableton Live. Descarga e instala la extensión de
   Producer Pal, y Claude puede configurar el dispositivo Max for Live por ti.
-sourceHash: "70d920027a569fc5"
+sourceHash: "3909ac4e26e14284"
 ---
 
 # Instalación en Claude Desktop {#claude-desktop-installation}

@@ -1,5 +1,5 @@
 ---
-sourceHash: "58a5ad0ab1d15ad9"
+sourceHash: "5ffeb704ab4b6e82"
 ---
 
 **オプションA：npxを使う**（推奨）。起動順序を問わず、自動で再接続されます：

@@ -3,7 +3,7 @@ title: "Anwendungsbeispiele: Ableton Live mit KI steuern"
 description:
   "Was du Producer Pal sagen kannst: Beispiel-Prompts zum Erkunden deines
   Live-Sets, für Spuren, MIDI-Bearbeitung, Arrangement und Samples."
-sourceHash: "a45c07ae29c61a98"
+sourceHash: "f35767a14ac4966e"
 ---
 
 # Anwendungsbeispiele {#usage-examples}

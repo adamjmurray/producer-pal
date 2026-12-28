@@ -50,7 +50,7 @@ features:
       développé de façon entièrement ouverte.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Voir sur GitHub
-sourceHash: "f430a37c5540b47b"
+sourceHash: "e5aa2cd84c8dc0b3"
 ---
 
 <div class="quick-install">

@@ -3,7 +3,7 @@ description:
   Connectez Claude Code à Ableton Live. Ajoutez Producer Pal avec une seule
   commande claude mcp add, vérifiez que ses outils sont chargés et faites de la
   musique.
-sourceHash: "585bc0adcd45e2e2"
+sourceHash: "e5151e0aab2b8ad8"
 ---
 
 # Claude Code {#claude-code}

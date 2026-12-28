@@ -2,7 +2,7 @@
 description:
   "Claude CodeをAbleton Liveに接続します。claude mcp addコマンド1つでProducer
   Palを追加し、ツールが読み込まれたことを確認して、AI音楽制作を始めましょう。"
-sourceHash: "c589f1786daabde2"
+sourceHash: "d81b50c479496639"
 ---
 
 # Claude Code {#claude-code}

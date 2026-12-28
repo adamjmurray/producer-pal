@@ -73,6 +73,18 @@ A page is due when its English text, a glossary, the keywords or the script's
 instructions change. The script stores a hash of these in the translated page as
 `sourceHash`.
 
+Changing a row in a glossary's term tables makes only the pages that use the
+English term due. Any other glossary change, such as a style rule, makes every
+page in that language due, or in all of them for the shared glossary.
+
+A page uses a term when its English contains it, in any case, with hyphens or
+spaces. So word the English side as the pages do: "Tempo & MIDI", not "Link,
+Tempo & MIDI". Prefer the singular, which also matches the plural. A test fails
+when no page uses a term, apart from a short list in
+`glossary-terms-in-use.test.ts`. Other forms of a word aren't matched: a page
+that says "quantize" isn't due when "quantization" changes. Use `--force` on
+that page.
+
 Before writing a page, the script checks that only text changed:
 
 - the same paragraphs, list items, table cells, containers and headings, in the
@@ -144,7 +156,7 @@ to keep the wording wherever the English still says the same. That is an
 instruction, not a guarantee, so check the diff for lost corrections.
 
 If a correction applies to every page, such as the word for a Live feature, put
-it in the glossary too. That makes every page in that language due.
+it in the glossary too. That makes the pages that use the term due.
 
 ## Add a language
 

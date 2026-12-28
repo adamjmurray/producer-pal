@@ -2,7 +2,7 @@
 description:
   Ableton Live mit KI steuern, direkt aus dem Terminal per Coding-Agent. Claude
   Code, Codex CLI, Antigravity CLI und Mistral Vibe CLI im Vergleich.
-sourceHash: "30b2808a6ae84088"
+sourceHash: "e666c5dece8b486e"
 ---
 
 # Coding-Agents für die Kommandozeile {#cli-coding-agents}

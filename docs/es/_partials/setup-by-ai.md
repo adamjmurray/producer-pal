@@ -1,5 +1,5 @@
 ---
-sourceHash: "ed03681ee50f6c6a"
+sourceHash: "55660d1ad0ac5284"
 ---
 
 No hace falta que instales tú mismo el dispositivo Producer Pal: en el último

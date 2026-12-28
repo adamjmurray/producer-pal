@@ -3,7 +3,7 @@ description:
   Contrôlez Ableton Live hors ligne depuis le chat de Bionic / LM Studio.
   Choisissez un modèle local qui gère les outils, ajoutez Producer Pal,
   réglez-le.
-sourceHash: "516f6a6dfcf80d97"
+sourceHash: "e327e5f10c5ea904"
 ---
 
 # Bionic / LM Studio {#bionic-lm-studio}

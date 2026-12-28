@@ -3,7 +3,7 @@ description:
   Welches Claude-Setup ist das beste für Ableton Live? Vergleiche Claude
   Desktop, Claude Code, die integrierte Chat-Oberfläche und Claude Web mit
   Producer Pal.
-sourceHash: "b0f2c5372636d9d5"
+sourceHash: "b448997448e97a9e"
 ---
 
 # Claude mit Producer Pal nutzen {#using-claude-with-producer-pal}

@@ -1,5 +1,5 @@
 ---
-sourceHash: "61a96ee836d65c95"
+sourceHash: "d425768dee02c9f6"
 ---
 
 `--tools`は指定したものだけを残し、`--disable-tools`は指定したものを外します。どちらもツール名（`read-clip`または`ppal-read-clip`）とグループ名を受け付けます。グループ名は`core`、`session`、`actions`、`live-set`、`track`、`scene`、`clip`、`device`、`advanced`、`read-only`です。`npx producer-pal@latest --list-tools`を実行すると、グループと、実行中のデバイスが現在提供しているツールが表示されます。

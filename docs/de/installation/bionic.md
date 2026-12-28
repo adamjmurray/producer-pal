@@ -3,7 +3,7 @@ description:
   Steuere Ableton Live offline im Chatfenster von Bionic / LM Studio. Wähle ein
   lokales Modell mit Tool-Unterstützung, füge Producer Pal hinzu und stimm es
   ab.
-sourceHash: "7aff82b739820a2c"
+sourceHash: "bdac9e8e1808cc78"
 ---
 
 # Bionic / LM Studio {#bionic-lm-studio}

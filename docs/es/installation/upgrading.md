@@ -3,7 +3,7 @@ description:
   "Actualiza Producer Pal a la última versión: el dispositivo Max for Live y el
   Remote Script, a mano o con tu IA, y resuelve problemas de actualización."
 outline: [2, 3]
-sourceHash: "3db02f30ef85eea9"
+sourceHash: "8890fde42f767796"
 ---
 
 # Actualizar Producer Pal {#upgrading-producer-pal}

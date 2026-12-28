@@ -1,5 +1,5 @@
 ---
-sourceHash: "8358366940b81c86"
+sourceHash: "482cfc553c001f8a"
 ---
 
 `--format json` devuelve JSON estándar en lugar de la forma compacta optimizada

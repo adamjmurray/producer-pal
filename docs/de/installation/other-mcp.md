@@ -2,7 +2,7 @@
 description:
   Verbinde jeden MCP-Client mit Ableton Live über Producer Pal. Nutze npx
   producer-pal, lokales HTTP oder einen Web-Tunnel. Mit Cline-Beispiel.
-sourceHash: "aaaa7891c8aa100d"
+sourceHash: "a50d775e49655653"
 ---
 
 # Andere MCP-Clients {#other-mcp-clients}

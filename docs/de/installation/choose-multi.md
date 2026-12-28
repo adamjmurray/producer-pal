@@ -3,7 +3,7 @@ description:
   Warum einen KI-Router mit Producer Pal nutzen? Wechsle in Ableton Live
   zwischen Claude, Gemini, GPT und Mistral mit einer Rechnung. Mit
   Modellempfehlungen.
-sourceHash: "c8be82100feee914"
+sourceHash: "65c6474e14d65cad"
 ---
 
 # Einen KI-Router nutzen {#using-an-ai-router}

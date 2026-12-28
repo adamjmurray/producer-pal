@@ -4,7 +4,7 @@ description:
   ¿Ya sabes qué IA usas? Ve directo a la guía de configuración de Producer Pal
   para Claude, ChatGPT, Gemini, Mistral, un modelo local o una mezcla de
   proveedores.
-sourceHash: "7f7daf8f9d26f5b0"
+sourceHash: "9aad5ac90c5af211"
 ---
 
 # Elegir por proveedor {#choose-by-provider}

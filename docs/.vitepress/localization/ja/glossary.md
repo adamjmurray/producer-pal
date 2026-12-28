@@ -4,8 +4,9 @@ Goes into the prompt for Japanese pages. The reference is Ableton Live's own
 Japanese user interface and manual.
 
 **Not yet reviewed by a native speaker.** Live's own terms were checked against
-Ableton's Japanese manual for Live 12. Correct it freely: a change makes every
-Japanese page due for a new translation.
+Ableton's Japanese manual for Live 12. Correct it freely: changing a row in a
+table makes the pages whose English uses that term due for a new translation.
+Any other change makes every Japanese page due.
 
 | English          | Japanese             |
 | ---------------- | -------------------- |
@@ -34,15 +35,15 @@ Japanese page due for a new translation.
 
 Labels in Live's own windows, as Ableton's Japanese manual gives them:
 
-| English            | Japanese               |
-| ------------------ | ---------------------- |
-| Settings           | 環境設定               |
-| Link, Tempo & MIDI | Link, Tempo & MIDI     |
-| Control Surface    | コントロールサーフェス |
-| browser            | ブラウザー             |
-| Places             | 場所                   |
-| User Library       | ユーザーライブラリ     |
-| redo               | やり直し               |
+| English         | Japanese               |
+| --------------- | ---------------------- |
+| Settings        | 環境設定               |
+| Tempo & MIDI    | Link, Tempo & MIDI     |
+| Control Surface | コントロールサーフェス |
+| browser         | ブラウザー             |
+| Places          | 場所                   |
+| User Library    | ユーザーライブラリ     |
+| redo            | やり直し               |
 
 Producer Pal's own terms:
 
@@ -55,7 +56,7 @@ Producer Pal's own terms:
 | REST API            | REST API                                 |
 | chat UI             | チャットUI                               |
 | coding agent        | コーディングエージェント                 |
-| CLI coding agents   | コマンドラインのコーディングエージェント |
+| CLI coding agent    | コマンドラインのコーディングエージェント |
 | AI router           | AIルーター                               |
 | subscription        | サブスクリプション                       |
 | local model         | ローカルモデル                           |

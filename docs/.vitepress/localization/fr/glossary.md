@@ -4,8 +4,9 @@ Goes into the prompt for French pages. The reference is Ableton Live's own
 French user interface and manual.
 
 **Not yet reviewed by a native speaker.** Live's own terms were checked against
-Ableton's French manual for Live 12. Correct it freely: a change makes every
-French page due for a new translation.
+Ableton's French manual for Live 12. Correct it freely: changing a row in a
+table makes the pages whose English uses that term due for a new translation.
+Any other change makes every French page due.
 
 | English          | French            |
 | ---------------- | ----------------- |
@@ -34,32 +35,32 @@ French page due for a new translation.
 
 Labels in Live's own windows, as Ableton's French manual gives them:
 
-| English            | French                   |
-| ------------------ | ------------------------ |
-| Settings           | Réglages                 |
-| Link, Tempo & MIDI | Link, Tempo & MIDI       |
-| Control Surface    | Surface de contrôle      |
-| browser            | navigateur               |
-| Places             | Places                   |
-| User Library       | Bibliothèque utilisateur |
-| redo               | rétablir                 |
+| English         | French                   |
+| --------------- | ------------------------ |
+| Settings        | Réglages                 |
+| Tempo & MIDI    | Link, Tempo & MIDI       |
+| Control Surface | Surface de contrôle      |
+| browser         | navigateur               |
+| Places          | Places                   |
+| User Library    | Bibliothèque utilisateur |
+| redo            | rétablir                 |
 
 Producer Pal's own terms:
 
-| English             | French                              |
-| ------------------- | ----------------------------------- |
-| Max for Live device | périphérique Max for Live           |
-| Producer Pal device | périphérique Producer Pal           |
-| remote script       | Remote Script                       |
-| API key             | clé API                             |
-| REST API            | API REST                            |
-| chat UI             | interface de chat                   |
-| coding agent        | agent de code                       |
-| CLI coding agents   | agents de code en ligne de commande |
-| AI router           | routeur IA                          |
-| subscription        | abonnement                          |
-| local model         | modèle local                        |
-| troubleshooting     | dépannage                           |
+| English             | French                             |
+| ------------------- | ---------------------------------- |
+| Max for Live device | périphérique Max for Live          |
+| Producer Pal device | périphérique Producer Pal          |
+| remote script       | Remote Script                      |
+| API key             | clé API                            |
+| REST API            | API REST                           |
+| chat UI             | interface de chat                  |
+| coding agent        | agent de code                      |
+| CLI coding agent    | agent de code en ligne de commande |
+| AI router           | routeur IA                         |
+| subscription        | abonnement                         |
+| local model         | modèle local                       |
+| troubleshooting     | dépannage                          |
 
 Style:
 

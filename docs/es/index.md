@@ -49,7 +49,7 @@ features:
       licencia MIT y desarrollado completamente en abierto.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Ver en GitHub
-sourceHash: "f16e0a3f16968b8a"
+sourceHash: "7337f288dd1b0105"
 ---
 
 <div class="quick-install">

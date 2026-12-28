@@ -1,5 +1,5 @@
 ---
-sourceHash: "9c6adf5d866da281"
+sourceHash: "529c25cb3c4bf1fd"
 ---
 
 Si vous utilisez MCP et que l'agent doit **écrire du code qui génère ou

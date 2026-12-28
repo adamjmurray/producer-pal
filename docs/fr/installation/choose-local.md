@@ -2,7 +2,7 @@
 description:
   IA pour Ableton Live sur votre propre ordinateur, gratuite et hors ligne. Le
   matériel nécessaire, et quand choisir Unsloth, Ollama ou Bionic / LM Studio.
-sourceHash: "a46aa420052f18ab"
+sourceHash: "acb22892653025e7"
 ---
 
 # Utiliser Producer Pal en local / hors ligne {#running-producer-pal-locally-offline}

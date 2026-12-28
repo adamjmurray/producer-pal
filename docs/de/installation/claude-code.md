@@ -2,7 +2,7 @@
 description:
   Verbinde Claude Code mit Ableton Live. Füge Producer Pal mit einem einzigen
   claude mcp add-Befehl hinzu, prüfe, ob die Tools geladen sind, und mach Musik.
-sourceHash: "ced83044c039193c"
+sourceHash: "2d4375a87ed4a065"
 ---
 
 # Claude Code {#claude-code}

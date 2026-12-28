@@ -3,7 +3,7 @@ description:
   "Claude DesktopをAbleton Liveに接続します。Producer
   Palの拡張機能をダウンロードしてインストールすれば、ClaudeがMax for
   Liveデバイスをセットアップしてくれます。"
-sourceHash: "a3e718fc5cdf9e71"
+sourceHash: "54b40242e970dc20"
 ---
 
 # Claude Desktopのインストール {#claude-desktop-installation}

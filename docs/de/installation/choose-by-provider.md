@@ -4,7 +4,7 @@ description:
   Du weißt schon, welche KI du nutzt? Spring direkt zur Producer-Pal-Anleitung
   für Claude, ChatGPT, Gemini, Mistral, ein lokales Modell oder mehrere
   Anbieter.
-sourceHash: "98860a4592ce68fa"
+sourceHash: "642b5dd50c0f3025"
 ---
 
 # Nach Anbieter wählen {#choose-by-provider}

@@ -1,5 +1,5 @@
 ---
-sourceHash: "7e78ac5a131d1890"
+sourceHash: "97f3042fcdec9027"
 ---
 
 `--format json` gibt Standard-JSON statt der token-optimierten kompakten Form

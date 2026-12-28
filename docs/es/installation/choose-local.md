@@ -2,7 +2,7 @@
 description:
   Usa IA para Ableton Live en tu propio ordenador, gratis y sin conexión. Mira
   qué hardware necesitas y si usar Unsloth, Ollama o Bionic / LM Studio.
-sourceHash: "129ace413ef1137e"
+sourceHash: "d5852d78c0f110c9"
 ---
 
 # Producer Pal en local / sin conexión {#running-producer-pal-locally-offline}

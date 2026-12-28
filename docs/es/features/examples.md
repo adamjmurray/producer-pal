@@ -3,7 +3,7 @@ title: "Ejemplos de uso: IA para Ableton Live"
 description:
   Qué decirle a Producer Pal. Ejemplos de prompts para explorar tu Live Set,
   crear pistas, editar MIDI, hacer arreglos y trabajar con samples.
-sourceHash: "2032d867a530d319"
+sourceHash: "8ebc01a4bd2d0899"
 ---
 
 # Ejemplos de uso {#usage-examples}

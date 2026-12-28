@@ -7,6 +7,7 @@ import path from "node:path";
 import { type MarkdownRenderer } from "vitepress";
 import { pageFile } from "../../../../docs/.vitepress/localization/localized-pages.ts";
 import { ROOT_LOCALE } from "../../../../docs/.vitepress/localization/locales.ts";
+import { glossaryForHash } from "./glossary-for-hash.ts";
 import { pinHeadingIds } from "./pin-heading-ids.ts";
 import { readPageStructure } from "./page-structure.ts";
 import { computeSourceHash, readSourceHash } from "./source-hash.ts";
@@ -113,10 +114,11 @@ export async function translateUnit(
   ]);
   const language = languageName(locale);
   const instructions = translatorInstructions(language);
+  const english = joinPage(source);
   const hash = computeSourceHash([
-    joinPage(source),
-    shared,
-    glossary,
+    english,
+    glossaryForHash(shared, english),
+    glossaryForHash(glossary, english),
     keywords,
     instructions,
     ...(unit.hashExtras ?? []),

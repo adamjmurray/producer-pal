@@ -2,7 +2,7 @@
 description:
   Verbinde Googles Antigravity CLI mit Ableton Live. Füge Producer Pal mit einem
   Befehl als MCP-Server hinzu und arbeite im Terminal an deinem Live-Set.
-sourceHash: "42cbe19a19391798"
+sourceHash: "7de1f550a8eae94b"
 ---
 
 # Antigravity CLI {#antigravity-cli}

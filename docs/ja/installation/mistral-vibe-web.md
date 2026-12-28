@@ -2,7 +2,7 @@
 description:
   "Mistral Vibeのウェブアプリ（旧Le Chat）でAbleton Liveを操作します。Producer
   Palはウェブトンネル経由で追加するため、Liveが公開インターネット上に公開されます。"
-sourceHash: "8c8050ae178f7c84"
+sourceHash: "f7426e9bd550a5ef"
 ---
 
 # Mistral Vibeウェブアプリ {#mistral-vibe-web-app}

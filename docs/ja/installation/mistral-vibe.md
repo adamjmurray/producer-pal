@@ -3,7 +3,7 @@ description:
   Mistral Vibeデスクトップアプリ（旧Le Chat）をAbleton
   Liveに接続します。設定ファイルにProducer
   Palを追加し、Codeタブでチャットします。
-sourceHash: "33a8c1e2cb408276"
+sourceHash: "98099f8d9da9f796"
 ---
 
 # Mistral Vibe {#mistral-vibe}

@@ -1,5 +1,5 @@
 ---
-sourceHash: "de742f8edd25d595"
+sourceHash: "09a2aefda83cdf70"
 ---
 
 Le contexte **Auto** d'Unsloth adapte le modèle à la mémoire libre dont vous

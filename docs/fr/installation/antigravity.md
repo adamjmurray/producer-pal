@@ -2,7 +2,7 @@
 description:
   Connectez Google Antigravity, l'application d'agent de bureau pour les modèles
   Gemini, à Ableton Live en ajoutant Producer Pal à son fichier de config MCP.
-sourceHash: "0ffd95af373c19cf"
+sourceHash: "8a46694e4129c198"
 ---
 
 # Google Antigravity {#google-antigravity}

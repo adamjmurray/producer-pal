@@ -4,8 +4,9 @@ Goes into the prompt for German pages. The reference is Ableton Live's own
 German user interface and manual.
 
 **Not yet reviewed by a native speaker.** Live's own terms were checked against
-Ableton's German manual for Live 12. Correct it freely: a change makes every
-German page due for a new translation.
+Ableton's German manual for Live 12. Correct it freely: changing a row in a
+table makes the pages whose English uses that term due for a new translation.
+Any other change makes every German page due.
 
 | English          | German              |
 | ---------------- | ------------------- |
@@ -34,15 +35,15 @@ German page due for a new translation.
 
 Labels in Live's own windows, as Live's German interface shows them:
 
-| English            | German             |
-| ------------------ | ------------------ |
-| Settings           | Einstellungen      |
-| Link, Tempo & MIDI | Link, Tempo & MIDI |
-| Control Surface    | Bedienoberfläche   |
-| browser            | Browser            |
-| Places             | Orte               |
-| User Library       | User Library       |
-| redo               | Wiederholen        |
+| English         | German             |
+| --------------- | ------------------ |
+| Settings        | Einstellungen      |
+| Tempo & MIDI    | Link, Tempo & MIDI |
+| Control Surface | Bedienoberfläche   |
+| browser         | Browser            |
+| Places          | Orte               |
+| User Library    | User Library       |
+| redo            | Wiederholen        |
 
 Producer Pal's own terms:
 
@@ -55,7 +56,7 @@ Producer Pal's own terms:
 | REST API            | REST-API                            |
 | chat UI             | Chat-Oberfläche                     |
 | coding agent        | Coding-Agent (plural Coding-Agents) |
-| CLI coding agents   | Coding-Agents für die Kommandozeile |
+| CLI coding agent    | Coding-Agent für die Kommandozeile  |
 | AI router           | KI-Router                           |
 | subscription        | Abo                                 |
 | local model         | lokales Modell                      |

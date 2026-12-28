@@ -1,5 +1,5 @@
 ---
-sourceHash: "71c892bcee907813"
+sourceHash: "7eba6f9a4d566faf"
 ---
 
 1. En el dispositivo, haz clic en "Open Chat UI". El chat se abre en tu

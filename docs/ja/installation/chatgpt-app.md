@@ -3,7 +3,7 @@ description:
   ChatGPTデスクトップアプリ（旧Codexアプリ）をAbleton
   Liveに接続します。CodexモードでProducer
   Palプラグインをインストールして、会話を始めます。
-sourceHash: "8cbcdcb51f1b2e48"
+sourceHash: "bfda4de09842421a"
 ---
 
 # ChatGPTアプリ {#chatgpt-app}

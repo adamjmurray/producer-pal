@@ -138,6 +138,23 @@ describe("translatePage", () => {
     await expect(translate()).resolves.not.toBeNull();
   });
 
+  it("is due after a glossary term changes only if the page uses it", async () => {
+    const glossary = ".vitepress/localization/de/glossary.md";
+    const terms =
+      "| English | German |\n| --- | --- |\n| Hello | Hallo |\n| scene | Szene |\n";
+
+    writeDoc(glossary, terms);
+    await translate();
+
+    writeDoc(glossary, terms.replace("Szene", "Bild"));
+    await expect(translate()).resolves.toBeNull();
+
+    writeDoc(glossary, terms.replace("Hallo", "Servus"));
+    await expect(translate()).resolves.not.toBeNull();
+    // The model gets the terms the page doesn't use too
+    expect(ask.mock.lastCall?.[1]).toContain("| scene | Szene |");
+  });
+
   it("doesn't write a page that fails validation", async () => {
     ask.mockResolvedValue(REPLY.replace("## Los", "Los"));
 

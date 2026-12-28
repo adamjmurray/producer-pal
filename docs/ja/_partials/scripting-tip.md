@@ -1,5 +1,5 @@
 ---
-sourceHash: "7a94a8b14f4ad1e2"
+sourceHash: "a6fa95b815776a11"
 ---
 
 `--format json`を指定すると、トークン消費を抑えたコンパクト形式ではなく標準のJSONが返されます。`midi-json`はノートをJSON配列で表し、エージェントがそのまま生成して読み取れます。

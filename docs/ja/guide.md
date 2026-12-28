@@ -3,7 +3,7 @@ title: はじめに
 description:
   Ableton LiveでAI音楽制作を行うAbleton MCPサーバー、Producer
   Palを始めましょう。インストールしてAIと接続するためのクイックガイドです。
-sourceHash: "b76621c3fdd8c072"
+sourceHash: "85a7f95d2bcbe790"
 ---
 
 # はじめに {#getting-started}

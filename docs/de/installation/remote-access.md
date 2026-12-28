@@ -2,7 +2,7 @@
 description:
   "Steuere Ableton Live vom Handy oder einem anderen Computer aus: mit Remote
   Control von Producer Pal im Netzwerk oder per Web-Tunnel für Chat-Websites."
-sourceHash: "fadd8d8a0da01c00"
+sourceHash: "4a144fe28ea39c75"
 ---
 
 # Remote-Zugriff {#remote-access}

@@ -3,7 +3,7 @@ description:
   Connectez l'application de bureau Mistral Vibe (anciennement Le Chat) à
   Ableton Live. Ajoutez Producer Pal à son fichier de configuration, puis
   discutez dans l'onglet Code.
-sourceHash: "c67d45d43b8fd976"
+sourceHash: "c70f066aa1e4c3d0"
 ---
 
 # Mistral Vibe {#mistral-vibe}

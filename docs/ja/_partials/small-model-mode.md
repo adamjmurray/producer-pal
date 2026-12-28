@@ -1,5 +1,5 @@
 ---
-sourceHash: "d1405576e675df36"
+sourceHash: "e92b25e7df3efdc2"
 ---
 
 デバイスの[Setupタブ](/guide/device#setup-tab)で**Small Model

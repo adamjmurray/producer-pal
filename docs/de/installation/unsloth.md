@@ -3,7 +3,7 @@ description:
   Steuere Ableton Live offline im Chatfenster von Unsloth. Lade ein lokales
   Modell, füge Producer Pal als MCP-Server hinzu und passe es für kleine Modelle
   an.
-sourceHash: "b1430a731cb08084"
+sourceHash: "c82e468e7fa7cd18"
 ---
 
 # Unsloth {#unsloth}

@@ -4,7 +4,7 @@ description:
   Erste Schritte mit Producer Pal, dem Ableton MCP-Server für Musikproduktion
   mit KI in Ableton Live. Kurzanleitung zum Installieren und Verbinden deiner
   KI.
-sourceHash: "26da8168224a4f2d"
+sourceHash: "eed0f74d2cb54ef0"
 ---
 
 # Erste Schritte {#getting-started}

@@ -4,7 +4,7 @@ description:
   Max-for-Live-Gerät und das Remote Script von Hand oder per KI und behebe
   Update-Probleme.
 outline: [2, 3]
-sourceHash: "4010aa491b416ba9"
+sourceHash: "4753a1f51862b4c1"
 ---
 
 # Producer Pal aktualisieren {#upgrading-producer-pal}

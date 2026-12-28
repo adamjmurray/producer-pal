@@ -3,7 +3,7 @@ title: Premiers pas
 description:
   Premiers pas avec Producer Pal, le serveur MCP pour Ableton et la production
   musicale avec l'IA. Guide rapide pour installer et connecter votre IA.
-sourceHash: "39f3d178a031606f"
+sourceHash: "9081d20b0dc35a72"
 ---
 
 # Premiers pas {#getting-started}

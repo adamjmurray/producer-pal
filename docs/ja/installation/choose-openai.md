@@ -2,7 +2,7 @@
 description:
   "OpenAIのGPTモデルをAbleton LiveとProducer Palで使う方法。ChatGPTアプリ、Codex
   CLI、内蔵チャットUIでのAPIキー、ChatGPT Webを比較します。"
-sourceHash: "90d6059f76b83b06"
+sourceHash: "0be2273cff4dbdd9"
 ---
 
 # Producer PalでOpenAIを使う {#using-openai-with-producer-pal}

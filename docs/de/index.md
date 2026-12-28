@@ -50,7 +50,7 @@ features:
       entwickelt.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Auf GitHub ansehen
-sourceHash: "72366c202f9cbb77"
+sourceHash: "24ae02cb63645508"
 ---
 
 <div class="quick-install">

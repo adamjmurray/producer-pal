@@ -4,7 +4,7 @@ description:
   LiveデバイスとRemote
   Scriptを手動で、またはAIに任せて更新し、アップグレード時の問題を解決します。"
 outline: [2, 3]
-sourceHash: "596f80a021af33eb"
+sourceHash: "46c1121981b17a1a"
 ---
 
 # Producer Palのアップグレード {#upgrading-producer-pal}

@@ -1,5 +1,5 @@
 ---
-sourceHash: "2762d1f00341d6c8"
+sourceHash: "a6930cd2fcbd7853"
 ---
 
 **Option B: Direktes HTTP.** Das Gerät muss bereits in Live laufen (installiere

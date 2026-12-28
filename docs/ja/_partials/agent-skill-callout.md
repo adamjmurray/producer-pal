@@ -1,5 +1,5 @@
 ---
-sourceHash: "36d62c6e273977cc"
+sourceHash: "05a9d6772afe7dba"
 ---
 
 ::: tip 2つの方法

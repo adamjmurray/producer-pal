@@ -3,7 +3,7 @@ description:
   "いま使っているAIのサブスクリプションをAbleton Liveで活用できます。Claude
   Desktop、ChatGPT App、Google Antigravity、Mistral VibeにProducer
   Palを追加して、AIでAbleton Liveを操作しましょう。"
-sourceHash: "62c6b538c9e37ae1"
+sourceHash: "669eaf2d70dde7a3"
 ---
 
 # デスクトップアプリ {#desktop-apps}

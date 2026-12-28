@@ -43,7 +43,7 @@ features:
       共有された知識の上に作られ、みんなに還元されています。サブスクリプションも、ペイウォールも、プレミアムプランもありません。MITライセンスで、開発はすべてオープンに行われています。
     link: https://github.com/adamjmurray/producer-pal
     linkText: GitHubで見る
-sourceHash: "138d1eb5b56b6c22"
+sourceHash: "a005919347cf1cdd"
 ---
 
 <div class="quick-install">

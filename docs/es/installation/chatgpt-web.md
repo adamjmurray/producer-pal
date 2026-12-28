@@ -2,7 +2,7 @@
 description:
   Usa ChatGPT en tu navegador con Ableton Live. Añade Producer Pal en
   chatgpt.com mediante un túnel web, lo que expone Live a la internet pública.
-sourceHash: "510497b602ec07d6"
+sourceHash: "891f6f3b00deb879"
 ---
 
 # Aplicación web de ChatGPT {#chatgpt-web-app}

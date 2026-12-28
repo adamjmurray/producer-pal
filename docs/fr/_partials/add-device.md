@@ -1,5 +1,5 @@
 ---
-sourceHash: "d741819611f4ad2c"
+sourceHash: "cf920b4da3a60ea1"
 ---
 
 Faites-le glisser depuis le dossier Max MIDI Effect sur une piste MIDI :

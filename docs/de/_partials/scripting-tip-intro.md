@@ -1,5 +1,5 @@
 ---
-sourceHash: "7f9f18383338ef11"
+sourceHash: "0a052558f2c17c89"
 ---
 
 Wenn du MCP verwendest und den Agent **Code schreiben lässt, der

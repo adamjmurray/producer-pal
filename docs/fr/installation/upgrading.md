@@ -4,7 +4,7 @@ description:
   Remote Script, à la main ou via votre IA. Résolvez les problèmes de mise à
   jour."
 outline: [2, 3]
-sourceHash: "63974d20b0c6fc53"
+sourceHash: "cb4f4d67bdc2a11b"
 ---
 
 # Mettre à jour Producer Pal {#upgrading-producer-pal}

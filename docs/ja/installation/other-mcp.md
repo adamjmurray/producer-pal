@@ -3,7 +3,7 @@ description:
   "Producer PalでどのMCPクライアントもAbleton Liveに接続できます（Ableton
   MCP）。npx
   producer-pal、ローカルHTTP、ウェブトンネルの3つの方法があります。Clineの設定例付き。"
-sourceHash: "c391c56e25886f44"
+sourceHash: "722bb96280939f8f"
 ---
 
 # その他のMCPクライアント {#other-mcp-clients}

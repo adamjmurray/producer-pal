@@ -2,7 +2,7 @@
 description:
   Producer PalでAIルーターを使う理由とは？Ableton
   LiveでClaude、Gemini、GPT、Mistralを切り替えられ、支払いは1つにまとまります。おすすめのモデルも紹介します。
-sourceHash: "b647be2357b3c373"
+sourceHash: "0e8409ebc5e1980d"
 ---
 
 # AIルーターを使う {#using-an-ai-router}

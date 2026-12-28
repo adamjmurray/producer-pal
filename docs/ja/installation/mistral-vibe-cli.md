@@ -3,7 +3,7 @@ description:
   "Mistralのオープンソースのコーディングアシスタント、Mistral Vibe CLIをAbleton
   Liveに接続。vibe mcp addコマンド1つでProducer Pal（Ableton
   MCPサーバー）を追加できます。"
-sourceHash: "700136e3b4fd77ce"
+sourceHash: "2d43523e1209e7e7"
 ---
 
 # Mistral Vibe CLI {#mistral-vibe-cli}

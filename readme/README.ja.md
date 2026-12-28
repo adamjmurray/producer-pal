@@ -130,4 +130,4 @@ Palは、[MIT License](../LICENSE)のもとで提供されるオープンソー�
 - Producer
   Palという名前は商標なので、フォークには独自の名前が必要です（[TRADEMARK.md](../TRADEMARK.md)を参照）
 
-<!-- sourceHash: e882796989b4c6ff -->
+<!-- sourceHash: 98b714724b92c41f -->

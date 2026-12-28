@@ -4,7 +4,7 @@ description:
   "Autres façons de connecter Producer Pal : tout client compatible MCP avec npx
   producer-pal, ou un accès à distance depuis un autre ordinateur ou un site de
   chat."
-sourceHash: "d4df2562a77cfea3"
+sourceHash: "e448d2a37a7dbafc"
 ---
 
 # Autres options {#other-options}

@@ -3,7 +3,7 @@ description:
   Gemini、OpenAI、Anthropic、MistralのAPIキーをAbleton
   Liveで使えます。キーを取得してProducer
   Pal内蔵のチャットUIに追加し、使った分だけ支払います。
-sourceHash: "0c36e9203225e255"
+sourceHash: "2ae6e487377079cb"
 ---
 
 # APIキー {#api-keys}

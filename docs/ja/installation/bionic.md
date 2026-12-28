@@ -3,7 +3,7 @@ description:
   Bionic / LM StudioのチャットウィンドウからオフラインでAbleton
   Liveを操作。ツール対応のローカルモデルを選び、Producer
   Palを追加して調整します。
-sourceHash: "69529bdf3acd9076"
+sourceHash: "2e1517185cba02f4"
 ---
 
 # Bionic / LM Studio {#bionic-lm-studio}
