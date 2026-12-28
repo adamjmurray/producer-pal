@@ -380,7 +380,7 @@ export const SKILL_SLOTS: Record<SkillSlotName, SkillSlotDef> = {
   "working-with-live": {
     title: "Working with Ableton Live",
     description:
-      "Session vs. Arrangement habits, playback behavior, and general music-making guidance.",
+      "Session vs. Arrangement habits, playback behavior, the order of dependent calls, and general music-making guidance.",
     builtIn: workingWithLive,
   },
 

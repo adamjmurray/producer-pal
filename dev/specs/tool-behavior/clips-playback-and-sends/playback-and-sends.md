@@ -52,8 +52,9 @@ there, so a caller can play bars for a listener without the user. How:
 
 - **The stop is armed, and lands whether or not a call is waiting for it.** A
   watch that outlives the request stops the transport up to about 40 ms before
-  `endTime`, so nothing that starts there is heard. While recording it stops
-  just after instead, so a take is never cut short.
+  `endTime`, so nothing that starts there is heard. While recording into the
+  Arrangement it stops just after instead, so a take is never cut short. A play
+  under about 0.2 s can run past its end.
 - **The call holds for the stop**, up to the request deadline less 5 s and never
   more than 30 s, then answers `autoStop`: `"stopped at 9|1"`, or
   `"playing, about 12s left; wait-for-stop holds until it stops"`. The time left

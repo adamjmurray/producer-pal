@@ -67,6 +67,13 @@ answers: `dev/specs/tool-behavior/clips-playback-and-sends/`.
 
 ## Not done
 
+- **Plays under about 0.2 s.** The watch reads nothing for its first 200 ms, so
+  such a play runs up to about 75 ms past its end. One beat is longer than that
+  except for eighth notes above about 140 BPM.
+- **Knowing that a Session slot is recording.** Only Arrangement record is
+  checked, so a take running in a slot during an `endTime` play can lose its
+  last 20 to 40 ms. Reasoned from the code, not seen in Live.
+
 - **Stopping when the arrangement loop wraps.** The playhead has already wrapped
   when a poll sees it, so the loop's first few ms would play twice. A caller
   plays a section with the loop off instead, and the tool refuses an `endTime`

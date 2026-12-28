@@ -47,10 +47,10 @@ committed.
   bar lines at 60, 120 and 180 BPM did, with six more listeners and a busy CPU
   in the last run. The cost is a bar's last 13 to 62 ms, which count toward the
   next bar, so a hit just before the line can land there. That was the better
-  side to err on: far more hits sit on a line than just before it. Large audio
-  buffers weren't tried; one could report lines later than the 60 ms covers.
-  `listener.genexpr` and `listener.js` each hold the number, and a test keeps
-  them equal.
+  side to err on: far more hits sit on a line than just before it. With a 2048
+  audio buffer a snap can also land up to 46 ms late, so there a downbeat's
+  attack can still land in the bar before. `listener.genexpr` and `listener.js`
+  each hold the number, and a test keeps them equal.
 - **`listener-timing.test.ts`** runs the script on a made-up clock with Live's
   delays, over many tempos, meters, audio blocks and restarts. Extend it before
   adding or changing any wait.
