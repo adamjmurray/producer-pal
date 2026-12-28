@@ -740,6 +740,39 @@ describe("MessageList", () => {
       ).toHaveLength(1);
     });
 
+    it.each([
+      ["hides the compact button when nothing follows the summary", false],
+      ["shows it again after a new reply", true],
+    ])("%s", (_name, hasNewReply) => {
+      const summary: UIMessage = {
+        ...createUserMessage("", 2),
+        parts: [{ type: "compaction", content: "sum" }],
+      };
+
+      render(
+        <MessageList
+          {...messageListProps({
+            messages: [
+              createUserMessage("hi", 0),
+              createModelMessage("yo", 1),
+              summary,
+              ...(hasNewReply
+                ? [createUserMessage("more", 3), createModelMessage("ok", 4)]
+                : []),
+            ],
+            handleCompact: vi.fn(),
+            showTimestamps: false,
+          })}
+        />,
+      );
+
+      expect(
+        screen.queryAllByRole("button", {
+          name: /compact the conversation up to here/i,
+        }),
+      ).toHaveLength(hasNewReply ? 1 : 0);
+    });
+
     it("renders a divider for a compaction summary message", () => {
       const summaryMsg: UIMessage = {
         role: "user",

@@ -33,7 +33,8 @@ const SUMMARIZE_INSTRUCTION =
  * on a tool result).
  * @param model - The conversation's language model
  * @param history - Chat messages to compact (oldest first)
- * @returns The compaction summary text
+ * @returns The compaction summary text, never empty
+ * @throws Error when the model returns no summary text
  */
 export async function summarizeHistory(
   model: LanguageModel,
@@ -48,7 +49,18 @@ export async function summarizeHistory(
     ],
   });
 
-  return text.trim();
+  const summary = text.trim();
+
+  // The model only sees the summary from here on, so an empty one would lose
+  // the whole conversation. A thinking model can run out of room before it
+  // writes any.
+  if (!summary) {
+    throw new Error(
+      "The model returned an empty summary, so nothing was compacted. Try again, raise the model's context size, or start a new chat.",
+    );
+  }
+
+  return summary;
 }
 
 /**

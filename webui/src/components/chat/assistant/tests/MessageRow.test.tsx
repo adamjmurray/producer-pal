@@ -6,6 +6,7 @@
  */
 import { act, fireEvent, render, screen } from "@testing-library/preact";
 import { describe, expect, it, vi } from "vitest";
+import { formatChatMessages } from "#webui/chat/sdk/formatter";
 import { type StepTiming, type TokenUsage } from "#webui/chat/sdk/types";
 import { type UIMessage } from "#webui/types/messages";
 
@@ -413,6 +414,22 @@ describe("MessageRow retry target", () => {
     const handleRetry = vi.fn();
 
     renderRow([user, assistant(1), assistant(2)], { handleRetry });
+
+    fireEvent.click(screen.getByLabelText("Retry from your last message"));
+
+    expect(handleRetry).toHaveBeenCalledWith(0);
+  });
+
+  it("skips a compaction summary, which the user didn't write", () => {
+    const handleRetry = vi.fn();
+    const messages = formatChatMessages([
+      { role: "user", content: "make a beat" },
+      { role: "assistant", content: "done" },
+      { role: "user", content: "Summary", isCompactionSummary: true },
+      { role: "assistant", content: "Compacting failed", isError: true },
+    ]);
+
+    renderRow(messages, { handleRetry });
 
     fireEvent.click(screen.getByLabelText("Retry from your last message"));
 

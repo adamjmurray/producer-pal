@@ -99,6 +99,14 @@ describe("summarizeHistory", () => {
     expect(call.messages[0].content).toContain("USER: hi");
     expect(call.messages[0].content).toContain("Summarize the conversation");
   });
+
+  it.each(["", " \n "])("fails on the empty summary %j", async (text) => {
+    (generateText as ReturnType<typeof vi.fn>).mockResolvedValue({ text });
+
+    await expect(
+      summarizeHistory(model, [{ role: "user", content: "hi" }]),
+    ).rejects.toThrow("so nothing was compacted");
+  });
 });
 
 describe("compacting a conversation that was compacted before", () => {

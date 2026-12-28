@@ -9,9 +9,9 @@
 - **Bionic / LM Studio: set Context Overflow to Stop at Limit** if you chat in
   Producer Pal's chat UI. By default, a full context quietly drops the middle of
   the conversation, sometimes your latest request too, and the AI loses track or
-  starts over. With Stop at Limit you get an error instead: click 🗜 to compact
-  the conversation and carry on, or raise the context length and retry. It's set
-  per model:
+  starts over. With Stop at Limit you get an error instead: click 🗜 next to the
+  error to compact the conversation and carry on, or raise the context length
+  and retry. It's set per model:
   - **Bionic**: Settings &rarr; Library, point at the model, click its gear, and
     look under **Generation**.
   - **LM Studio**: Library, select the model, then the **Inference** tab.

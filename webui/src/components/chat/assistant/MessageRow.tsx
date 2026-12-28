@@ -3,7 +3,10 @@
 
 import { type VNode } from "preact";
 import { useState } from "preact/hooks";
-import { formatUserContent } from "#webui/chat/helpers/message-formatting";
+import {
+  formatUserContent,
+  isCompactionMessage,
+} from "#webui/chat/helpers/message-formatting";
 import { isModelMismatch } from "#webui/chat/helpers/model-identity";
 import { type StepTiming, type TokenUsage } from "#webui/chat/sdk/types";
 import { CompactButton } from "#webui/components/chat/controls/CompactButton";
@@ -163,9 +166,11 @@ function AssistantRow({
   // ever means "compact everything." Compacting from an earlier message (the
   // small-model recovery flow that also discards the tail) is deferred, because
   // keeping prior turns visible (the current behavior) conflicts with discarding
-  // the tail.
-  const isLastAssistantMessage =
-    messages.findLastIndex((m) => m.role === "model") === originalIdx;
+  // the tail. Right after a compaction there is nothing new to compact.
+  const canCompact =
+    messages.findLastIndex(
+      (m) => m.role === "model" || isCompactionMessage(m),
+    ) === originalIdx;
   const timestamp = renderTimestamp(message.timestamp, showTimestamps);
   const prevTurn = getPrevTurn(messages, originalIdx);
 
@@ -191,7 +196,7 @@ function AssistantRow({
         showRetry={canRetry && previousUserMessageIdx >= 0}
         onRetry={() => void handleRetry(previousUserMessageIdx)}
         onCompact={
-          canRetry && handleCompact != null && isLastAssistantMessage
+          canRetry && handleCompact != null && canCompact
             ? () => void handleCompact(originalIdx)
             : undefined
         }
@@ -364,7 +369,7 @@ function renderTimestamp(timestamp: number | undefined, visible: boolean) {
 }
 
 /**
- * Finds previous user message index for retry.
+ * Finds previous user message index for retry, skipping compaction summaries.
  * @param {UIMessage[]} messages - Messages array
  * @param {number} currentIdx - Current message index
  * @returns {number} Previous user message index or -1
@@ -374,7 +379,9 @@ function findPreviousUserMessageIndex(
   currentIdx: number,
 ): number {
   for (let i = currentIdx - 1; i >= 0; i--) {
-    if (messages[i]?.role === "user") {
+    const msg = messages[i];
+
+    if (msg?.role === "user" && !isCompactionMessage(msg)) {
       return i;
     }
   }
@@ -396,7 +403,7 @@ function getPrevTurn(
   for (let i = currentIdx - 1; i >= 0; i--) {
     const msg = messages[i];
 
-    if (msg?.parts.some((p) => p.type === "compaction")) {
+    if (msg && isCompactionMessage(msg)) {
       return undefined;
     }
 
