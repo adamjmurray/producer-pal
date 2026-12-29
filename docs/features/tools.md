@@ -110,7 +110,9 @@ gives you this shape.
   plays; `wait-for-stop` waits for the rest
 - Play the arrangement, a scene or Session clips for a set time and stop
   (`endAfter`, such as `4bar`), counting each pass of a loop
-- Cut a play like that short at any time with `stop`, from any connected client
+- Cut a play like that short with `stop`, from any connected client. If another
+  change is already waiting for its turn, or it is a synced launch, the stop
+  waits too
 - Record armed tracks into the arrangement over an exact range (`record` with
   `startTime` and `endTime`), for example to bounce a track to audio
 - Record into empty Session slots on armed tracks, each for its own length

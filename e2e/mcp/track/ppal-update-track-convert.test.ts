@@ -44,6 +44,7 @@ interface PathRead {
 }
 
 interface MixRead extends PathRead {
+  deviceCount?: number;
   sends?: Array<{ gainDb: number }>;
   state?: string;
   monitoringState?: string;
@@ -137,6 +138,31 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("update-track convert", () => {
     await sleep(150);
 
     return track;
+  }
+
+  /**
+   * Remove what the user's default track preset puts on a new track: an audio
+   * effect gives a MIDI track an audio output, which can't go to a MIDI track.
+   * @param track - The track
+   */
+  async function clearDevices({ id, path }: PathRead): Promise<void> {
+    const { deviceCount = 0 } = await readMix({ id });
+
+    if (deviceCount === 0) {
+      return;
+    }
+
+    await ctx.client!.callTool({
+      name: "ppal-delete",
+      arguments: {
+        type: "device",
+        path: Array.from(
+          { length: deviceCount },
+          (_, i) => `${path}/d${i}`,
+        ).join(","),
+      },
+    });
+    await sleep(150);
   }
 
   /**
@@ -384,6 +410,9 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("update-track convert", () => {
 
     const listener = await createNamedTrack("audio", "Kit Listener");
     const feeder = await createNamedTrack("midi", "Kit Feeder");
+
+    await clearDevices(feeder);
+
     const compressor = await createTestDevice(
       ctx.client!,
       "Compressor",
