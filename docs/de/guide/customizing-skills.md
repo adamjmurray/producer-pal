@@ -4,7 +4,7 @@ description:
   Überschreibe oder kürze die eingebauten Skills von Producer Pal, die der KI
   Musikmachen in Ableton Live beibringen. Spar Tokens oder pass sie an deinen
   Workflow an.
-sourceHash: "2d6986f8bf011e04"
+sourceHash: "282bfa284820c1f0"
 ---
 
 # Skills anpassen {#customizing-skills}
@@ -76,7 +76,7 @@ ganzen Bereich weglassen kannst, den du nie nutzt:
 | `automation`                                     | Automations-Hüllkurven von Clips lesen; wird nur gesendet, solange das [Remote Script](/guide/remote-script) von Producer Pal läuft                                          |
 | `automation-write`                               | Automations-Hüllkurven von Clips schreiben und Audio-Clips in eine neue Spur umwandeln, mit derselben Bedingung für das Remote Script                                        |
 | `object-paths` / `object-paths-basic`            | Spuren und Szenen per Pfad ansprechen: `t0`, `s0`, `rt0`, `mt`, die `+`-Schreibweisen, die etwas erzeugen, und wie eine Zahl, die du nennst, einem davon zugeordnet wird     |
-| `working-with-live`                              | Gewohnheiten für Session und Arrangement, Wiedergabe und allgemeine Tipps zum Musikmachen                                                                                    |
+| `working-with-live`                              | Gewohnheiten für Session und Arrangement, Wiedergabe, die Reihenfolge voneinander abhängiger Aufrufe und allgemeine Tipps zum Musikmachen                                    |
 | `context-standard` / `context-basic`             | [Kontext & Gedächtnis](/guide/context): die Projekt-, die globale und die Gedächtnis-Ebene                                                                                   |
 | `history`                                        | Rückgängig und Wiederholen mit dem Manage-Tool: was ein Schritt ist, und dass die KI sagt, was sie rückgängig macht, und vorher fragt, falls du selbst etwas bearbeitet hast |
 | `getting-help`                                   | Was die KI dir sagt, wenn eine Anfrage außerhalb der Möglichkeiten von Producer Pal liegt                                                                                    |
@@ -202,7 +202,7 @@ dafür geschrieben hast. Setz den Haken wieder, und es ist zurück.
 | Lives Library mit der KI durchsuchst                                    | `library`                                                                                                                                                                       |
 | Drift, Wavetable, EQ Eight… mit der KI bearbeitest                      | `specialized-devices`                                                                                                                                                           |
 | Simpler- oder Drum-Rack-Instrumente mit der KI baust                    | `devices-write`                                                                                                                                                                 |
-| Geräte mit der KI anfasst                                               | `devices`, `devices-write`, `plugins-and-max-devices` **und** `specialized-devices`                                                                                             |
+| Geräte überhaupt mit der KI anfasst                                     | `devices`, `devices-write`, `plugins-and-max-devices` **und** `specialized-devices`                                                                                             |
 | die KI Clips verschieben oder Takes im Arrangement aufnehmen lässt      | `arrangement-write`                                                                                                                                                             |
 | mit der KI in der Arrangement-Ansicht arbeitest                         | `arrangement` **und** `arrangement-write`                                                                                                                                       |
 | Projekt-/globalen Kontext oder Gedächtnis nutzt                         | `context-standard`                                                                                                                                                              |

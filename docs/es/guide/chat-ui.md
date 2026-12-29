@@ -3,7 +3,7 @@ description:
   "Guía de la interfaz de chat integrada de Producer Pal: IA para Ableton Live
   en el navegador. Historial, modo de voz, subagentes, presets y configuración."
 outline: [2, 3]
-sourceHash: "ef9e5d9598f6b91e"
+sourceHash: "ac85510a93747f1b"
 ---
 
 # Interfaz de chat {#chat-ui}
@@ -797,7 +797,10 @@ tokens: INPUT (NEW new) (CACHED cached) → OUTPUT (REASONING reasoning) · SPEE
   vuelve ámbar al 70% y roja al 90%. Un servidor local puede descartar en
   silencio los mensajes más antiguos cuando la ventana se llena, lo que puede
   hacer que el modelo pierda el hilo. Cuando parece que ha pasado eso, o la
-  ventana está casi llena, un aviso sugiere compactar la conversación (🗜)
+  ventana está casi llena, un aviso sugiere compactar la conversación (🗜). Para
+  obtener un error en vez de mensajes descartados en Bionic / LM Studio,
+  configura **Context Overflow** como **Stop at Limit** (consulta los
+  [consejos sobre modelos locales](/installation/local-ai#tips))
 
 En pantallas más anchas, la barra lateral del historial de conversaciones
 también muestra el total de tokens de cada conversación con el formato

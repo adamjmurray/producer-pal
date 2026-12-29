@@ -3,7 +3,7 @@ title: スキルのカスタマイズ
 description:
   Producer Palの組み込みスキル（AIにAbleton
   Liveでの音楽制作を教える指示）を上書きしたり削ったりできます。トークンを節約したり、ワークフローに合わせたりできます。
-sourceHash: "f1fab31dc75a8452"
+sourceHash: "eef43fceb099d504"
 ---
 
 # スキルのカスタマイズ {#customizing-skills}
@@ -64,7 +64,7 @@ Palの組み込み版に追従し続けます。
 | `automation`                                     | クリップのオートメーションエンベロープの読み取り。Producer Palの[Remote Script](/guide/remote-script)の実行中のみ送信                 |
 | `automation-write`                               | クリップのオートメーションエンベロープの書き込みと、オーディオクリップの新規トラックへの変換。Remote Scriptについての条件は同じ       |
 | `object-paths` / `object-paths-basic`            | パスによるトラックとシーンの指定：`t0`、`s0`、`rt0`、`mt`、作成のための`+`表記、口にした番号がどれに対応するか                        |
-| `working-with-live`                              | セッションとアレンジメントの使い分け、再生、音楽制作全般のアドバイス                                                                  |
+| `working-with-live`                              | セッションとアレンジメントの使い分け、再生、互いに依存する呼び出しの順序、音楽制作全般のアドバイス                                    |
 | `context-standard` / `context-basic`             | [コンテキストとメモリー](/guide/context)：プロジェクト、グローバル、メモリーの各レイヤー                                              |
 | `history`                                        | Manageツールでの取り消しとやり直し：1ステップとは何か、取り消す内容を伝えること、ユーザーが編集した可能性があれば先に確認すること     |
 | `getting-help`                                   | リクエストがProducer Palの対応範囲外のときに伝える内容                                                                                |

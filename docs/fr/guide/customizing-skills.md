@@ -4,7 +4,7 @@ description:
   Remplacez ou allégez les skills de Producer Pal, qui apprennent à l'IA à faire
   de la musique dans Ableton Live, pour économiser des tokens ou suivre votre
   méthode.
-sourceHash: "4ff53ec13d65d10f"
+sourceHash: "2143d8281c44bc18"
 ---
 
 # Personnaliser les skills {#customizing-skills}
@@ -78,7 +78,7 @@ permet de retirer tout un domaine que vous n'utilisez jamais :
 | `automation`                                     | Lire les enveloppes d'automation des clips, envoyé uniquement quand le [Remote Script](/guide/remote-script) de Producer Pal est actif                                                |
 | `automation-write`                               | Écrire des enveloppes d'automation de clip et convertir des clips audio vers une nouvelle piste, avec la même condition de Remote Script                                              |
 | `object-paths` / `object-paths-basic`            | Désigner les pistes et les scènes par chemin : `t0`, `s0`, `rt0`, `mt`, les formes avec `+` qui créent, et comment un numéro que vous dites correspond à l'un d'eux                   |
-| `working-with-live`                              | Habitudes en Session ou en Arrangement, lecture, et conseils généraux de création musicale                                                                                            |
+| `working-with-live`                              | Habitudes en Session ou en Arrangement, lecture, l'ordre des appels qui dépendent les uns des autres, et conseils généraux de création musicale                                       |
 | `context-standard` / `context-basic`             | [Contexte et mémoire](/guide/context) : les couches projet, global et mémoire                                                                                                         |
 | `history`                                        | Annuler et rétablir avec l'outil Manage : ce qu'est une étape, et dire ce qu'elle annule et demander d'abord si vous avez peut-être fait des modifications                            |
 | `getting-help`                                   | Ce qu'il faut vous dire quand une demande dépasse ce que Producer Pal peut faire                                                                                                      |

@@ -3,7 +3,7 @@ description:
   "Anleitung zur Chat-Oberfläche von Producer Pal: KI-Chat im Browser für
   Ableton Live. Verlauf, Sprachmodus, Subagenten, Presets und Einstellungen."
 outline: [2, 3]
-sourceHash: "b3f5c1c2db98d634"
+sourceHash: "206185a3a3663b0d"
 ---
 
 # Chat-Oberfläche {#chat-ui}
@@ -806,7 +806,10 @@ tokens: INPUT (NEW new) (CACHED cached) → OUTPUT (REASONING reasoning) · SPEE
   70 % bernsteinfarben und bei 90 % rot. Ein lokaler Server kann ältere
   Nachrichten stillschweigend verwerfen, wenn das Fenster voll wird, wodurch das
   Modell den Faden verlieren kann. Scheint das passiert zu sein oder ist das
-  Fenster fast voll, schlägt eine Warnung vor, das Gespräch zu verdichten (🗜)
+  Fenster fast voll, schlägt eine Warnung vor, das Gespräch zu verdichten (🗜).
+  Wenn du in Bionic / LM Studio lieber eine Fehlermeldung statt verworfener
+  Nachrichten bekommen willst, stelle **Context Overflow** auf **Stop at Limit**
+  (siehe [Tipps zu lokalen Modellen](/installation/local-ai#tips))
 
 Auf breiteren Bildschirmen zeigt die Seitenleiste mit dem Gesprächsverlauf auch
 die Token-Summen pro Gespräch im Format

@@ -1,5 +1,5 @@
 ---
-sourceHash: "8e4d8d1d352e2d9b"
+sourceHash: "3821e029e63cb774"
 ---
 
 - **Stell die Kontextlänge** in den Einstellungen des Modells ein. So viel kann
@@ -12,6 +12,17 @@ sourceHash: "8e4d8d1d352e2d9b"
     dem es funktioniert.
   - **Ohne Small model mode**, für einen leistungsstarken Computer: **48k oder
     mehr**. Allein das Verbinden braucht etwa 31k.
+- **Bionic / LM Studio: Stell Context Overflow auf Stop at Limit**, wenn du in
+  der Chat-Oberfläche von Producer Pal chattest. Standardmäßig verwirft ein
+  voller Kontext stillschweigend die Mitte der Unterhaltung, manchmal auch deine
+  letzte Anfrage, und die KI verliert den Faden oder fängt von vorn an. Mit Stop
+  at Limit bekommst du stattdessen eine Fehlermeldung: Klick auf 🗜 neben der
+  Fehlermeldung, um die Unterhaltung zu verdichten und weiterzumachen, oder
+  erhöhe die Kontextlänge und versuch es noch einmal. Das wird pro Modell
+  eingestellt:
+  - **Bionic**: Settings &rarr; Library, zeig auf das Modell, klick auf sein
+    Zahnrad und schau unter **Generation** nach.
+  - **LM Studio**: Library, wähle das Modell aus, dann den Tab **Inference**.
 - **Halte es einfach:** Beginne mit einem leeren Live-Set und kurzem Material,
   etwa MIDI-Clips von 4 Takten oder weniger. Kleine Modelle werden angewiesen,
   zu löschen und neu anzufangen, statt Änderungen vorzunehmen (außer einfachen

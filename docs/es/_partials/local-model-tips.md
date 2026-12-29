@@ -1,5 +1,5 @@
 ---
-sourceHash: "899cc0888c145140"
+sourceHash: "93186bb4ac672237"
 ---
 
 - **Configura la longitud de contexto** en los ajustes del modelo. Es la
@@ -12,6 +12,17 @@ sourceHash: "899cc0888c145140"
     que funciona.
   - **Sin el modo de modelo pequeño**, para un ordenador potente: **48k o más**.
     Solo conectarse ya usa unos 31k.
+- **Bionic / LM Studio: pon Context Overflow en Stop at Limit** si chateas en la
+  interfaz de chat de Producer Pal. Por defecto, cuando el contexto se llena, se
+  descarta sin avisar la parte central de la conversación, a veces también tu
+  última petición, y la IA se pierde o vuelve a empezar. Con Stop at Limit
+  obtienes un error en su lugar: haz clic en 🗜 junto al error para compactar la
+  conversación y seguir, o aumenta la longitud de contexto y vuelve a
+  intentarlo. Se configura para cada modelo:
+  - **Bionic**: Settings &rarr; Library, pasa el cursor sobre el modelo, haz
+    clic en su engranaje y busca en **Generation**.
+  - **LM Studio**: Library, selecciona el modelo y luego la pestaña
+    **Inference**.
 - **Mantenlo simple:** empieza con un Live Set vacío y material corto, como
   clips MIDI de 4 compases o menos. A los modelos pequeños se les indica que
   borren y empiecen de nuevo en lugar de hacer ediciones (salvo adiciones

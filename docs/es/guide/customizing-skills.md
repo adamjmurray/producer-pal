@@ -4,7 +4,7 @@ description:
   Sobrescribe o recorta las skills de Producer Pal, las instrucciones que
   enseñan a la IA a hacer música en Ableton Live. Ahorra tokens o adáptalas a tu
   flujo.
-sourceHash: "8bc3b919b6b90d6e"
+sourceHash: "e9a99e9e09a02b82"
 ---
 
 # Personalizar las skills {#customizing-skills}
@@ -76,7 +76,7 @@ quitar un área entera que nunca usas:
 | `automation`                                     | Leer envolventes de automatización de clips; solo se envía mientras el [Remote Script](/guide/remote-script) de Producer Pal está en marcha                            |
 | `automation-write`                               | Escribir envolventes de automatización de clips y convertir clips de audio a una pista nueva, con la misma condición del Remote Script                                 |
 | `object-paths` / `object-paths-basic`            | Referirse a pistas y escenas por ruta: `t0`, `s0`, `rt0`, `mt`, las formas con `+` que crean, y cómo un número que dices se corresponde con una                        |
-| `working-with-live`                              | Hábitos de Session frente a Arrangement, reproducción y consejos generales para hacer música                                                                           |
+| `working-with-live`                              | Hábitos de Session frente a Arrangement, reproducción, el orden de las llamadas que dependen unas de otras y consejos generales para hacer música                      |
 | `context-standard` / `context-basic`             | [Contexto y memoria](/guide/context): las capas de proyecto, global y memoria                                                                                          |
 | `history`                                        | Deshacer y rehacer con la herramienta Manage: qué es un paso, y decir qué se deshace y preguntar antes si puede que hayas editado tú                                   |
 | `getting-help`                                   | Qué decirte cuando una petición está fuera del alcance de Producer Pal                                                                                                 |

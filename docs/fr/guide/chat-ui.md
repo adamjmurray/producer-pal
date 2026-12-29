@@ -4,7 +4,7 @@ description:
   Ableton Live dans le navigateur web : historique, mode vocal, sous-agents,
   presets, réglages."
 outline: [2, 3]
-sourceHash: "ba5e581341ed00df"
+sourceHash: "6b6cc8afec14ef09"
 ---
 
 # Interface de chat {#chat-ui}
@@ -817,7 +817,9 @@ tokens: INPUT (NEW new) (CACHED cached) → OUTPUT (REASONING reasoning) · SPEE
   abandonner discrètement les messages plus anciens quand la fenêtre est pleine,
   ce qui peut faire perdre le fil au modèle. Quand cela semble s'être produit,
   ou que la fenêtre est presque pleine, un avertissement suggère de compacter la
-  conversation (🗜)
+  conversation (🗜). Pour obtenir une erreur au lieu de messages abandonnés dans
+  Bionic / LM Studio, réglez **Context Overflow** sur **Stop at Limit** (voir
+  les [conseils sur les modèles locaux](/installation/local-ai#tips))
 
 Sur les écrans plus larges, la barre latérale de l'historique affiche aussi les
 totaux de tokens par conversation au format
