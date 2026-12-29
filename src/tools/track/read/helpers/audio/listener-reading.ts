@@ -312,14 +312,14 @@ function slotsHeard(
 
 /**
  * How bars get played for a listener: by the caller when it has ppal-playback,
- * which stops at the end of a section by itself.
+ * which stops by itself.
  * @param canPlay - Whether the caller can use ppal-playback
  * @param what - The bars, as the object of "play"
  * @returns e.g. "ask the user to play them"
  */
 export function playBars(canPlay: boolean, what = "them"): string {
   return canPlay
-    ? `play ${what} (ppal-playback play-arrangement with endTime; Session clips: ask the user)`
+    ? `play ${what} (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter)`
     : `ask the user to play ${what}`;
 }
 
@@ -328,17 +328,33 @@ export function playBars(canPlay: boolean, what = "them"): string {
  * clip's own bars, so when other bars were measured, point at those.
  * @param reading - A reading with no metrics
  * @param canPlay - Whether the caller can use ppal-playback
+ * @param hasSlots - Whether the track has clip slots: a regular track
  * @returns e.g. "bars 1-2: nothing measured (measured: 12-16). Bars count…"
  */
-export function unheard(reading: ListenerReading, canPlay: boolean): string {
-  return `${barsHeard(reading)}. ${unheardNext(reading, canPlay)}`;
+export function unheard(
+  reading: ListenerReading,
+  canPlay: boolean,
+  hasSlots = true,
+): string {
+  return `${barsHeard(reading)}. ${unheardNext(reading, canPlay, hasSlots)}`;
 }
 
-function unheardNext(reading: ListenerReading, canPlay: boolean): string {
+function unheardNext(
+  reading: ListenerReading,
+  canPlay: boolean,
+  hasSlots: boolean,
+): string {
   const first = reading.slots?.[0];
 
+  // Playing the clip would never fill a slot read on the main or a return track.
+  if (reading.slot != null && !hasSlots) {
+    return "This track has no clip slots: read bars instead.";
+  }
+
   if (reading.slot != null) {
-    return "Ask the user to launch it and let it play, then read again.";
+    return canPlay
+      ? "Play it (ppal-playback play-session-clips with endAfter), then read again."
+      : "Ask the user to launch it and let it play, then read again.";
   }
 
   if (first != null) {

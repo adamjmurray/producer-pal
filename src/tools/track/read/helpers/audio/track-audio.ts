@@ -129,7 +129,7 @@ function measuredReport(
   }
 
   if (mine.metrics == null) {
-    return unheard(mine, canPlay);
+    return unheard(mine, canPlay, category === "regular");
   }
 
   const compareRange = parseAudioTarget(args.audioCompare);
@@ -150,7 +150,7 @@ function measuredReport(
       `${span(mine)} → ${span(other)} (each change shown as first value → second value): ${diff(mine.metrics, other.metrics, mix)}`,
     );
   } else if (other != null) {
-    lines.push(unheard(other, canPlay));
+    lines.push(unheard(other, canPlay, category === "regular"));
   } else if (heardBefore(mine)) {
     lines.push(`${REPLAY}: ${playBars(canPlay, "them again")}, then read.`);
   }

@@ -76,7 +76,7 @@ describe("readOneTrack include audio", () => {
     setupListenerTracks([{ path: T0, id: "t0", otherMaxEffect: true }]);
 
     expect(audioOf()).toBe(
-      'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+". Then play the bars to measure (ppal-playback play-arrangement with endTime; Session clips: ask the user).',
+      'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+". Then play the bars to measure (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter).',
     );
   });
 
@@ -484,7 +484,7 @@ describe("readOneTrack include audio", () => {
 
     expect(String(audioOf({ audioCompare: "9" })).split("\n")).toStrictEqual([
       LINE,
-      "bar 9: nothing measured. Play them (ppal-playback play-arrangement with endTime; Session clips: ask the user), then read again.",
+      "bar 9: nothing measured. Play them (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter), then read again.",
       FADER_AFTER,
       CLEAN_UP,
     ]);
