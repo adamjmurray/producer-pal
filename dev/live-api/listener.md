@@ -155,6 +155,12 @@ sixteenth-note line, but not on it, is taken to be on it, so that much can count
 toward the wrong side. The same goes for a jump that lands in another tempo,
 either way across it.
 
+Also not covered: a loop whole beats long with its edges between beats (4.5 to
+6.5) wraps without a jump in the ramp, so the piece it wraps in holds both sides
+and is left out. Each pass is filed from its other beats, so the bar reads as
+heard in part. A bar with no whole beat inside the loop isn't filed again while
+it loops, and keeps its older reading.
+
 **Latency ahead of the listener.** A device that delays the audio by 4410
 samples puts it 4410 samples behind both signals, and Live corrects for nothing.
 So gen~ delays the signals by the latency of the devices before it

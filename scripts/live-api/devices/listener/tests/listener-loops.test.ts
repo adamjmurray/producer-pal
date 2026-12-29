@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { clockedListener } from "./helpers/listener-clock-test-helpers.ts";
+import {
+  type ClockedListener,
+  clockedListener,
+} from "./helpers/listener-clock-test-helpers.ts";
 import {
   SONG,
   barOf,
@@ -50,6 +53,68 @@ describe("listener timing in loops and jumps", { timeout: 20_000 }, () => {
       for (const bar of filed) {
         expect(wrongLevel(bar, levelOf(bar.bar))).toBeNull();
       }
+    },
+  );
+
+  // The ramp carries on over such a wrap, so one piece holds both sides of it and
+  // is left out. The bar it ends must still be filed, from its other beats.
+  describe.each([64, 32])(
+    "in a loop whole beats long, between beats, vectors of %i",
+    (vector) => {
+      // Three passes, then into the fourth: nothing has stopped yet.
+      function looped(from: number, to: number): ClockedListener {
+        const listener = clockedListener({ ...SONG, vector });
+        const passMs = (to - from) * 500;
+
+        for (let pass = 0; pass < 4; pass++) {
+          listener.play({
+            startMs: 1000 + pass * passMs,
+            endMs: 1000 + (pass + 1) * passMs,
+            fromBeats: from,
+            carriesOn: pass > 0,
+          });
+        }
+
+        listener.runTo(1000 + 3 * passMs + 100);
+
+        return listener;
+      }
+
+      it("files the bar the loop ends in", () => {
+        const listener = looped(4.5, 11.5);
+
+        // Beats 5 to 8, and 8 to 11.
+        for (const bar of [2, 3]) {
+          const filed = barOf(listener, bar);
+
+          expect(wrongLevel(filed, levelOf(bar - 1))).toBeNull();
+          expect(filed?.seconds).toBeCloseTo(1.5, 1);
+        }
+      });
+
+      it("files each pass of a loop inside one bar", () => {
+        const listener = clockedListener({ ...SONG, vector });
+
+        // All of bar 2, then beats 4.5 to 6.5 of it over and over.
+        listener.play({ startMs: 1000, endMs: 3000, fromBeats: 4 });
+
+        for (let pass = 0; pass < 4; pass++) {
+          listener.play({
+            startMs: 3000 + pass * 1000,
+            endMs: 4000 + pass * 1000,
+            fromBeats: 4.5,
+            carriesOn: true,
+          });
+        }
+
+        listener.runTo(3900);
+        expect(barOf(listener, 2)?.seconds).toBeCloseTo(2, 1);
+
+        // Beat 5 to 6 of the latest pass.
+        listener.runTo(6100);
+        expect(wrongLevel(barOf(listener, 2), levelOf(1))).toBeNull();
+        expect(barOf(listener, 2)?.seconds).toBeCloseTo(0.5, 1);
+      });
     },
   );
 
@@ -113,9 +178,14 @@ describe("listener timing in loops and jumps", { timeout: 20_000 }, () => {
       const loudTo = (Math.floor(from / bar) + 1) * bar;
       const heard = peaks((at) => (at < loudTo ? 0.5 : 0.0001), last);
 
-      // It may also not be filed at all.
+      // All this loop plays of its last bar is in the piece that holds both
+      // sides of the wrap, so that bar is never filed.
+      const unheard =
+        from % 1 !== 0 && (to - from) % 1 === 0 && to % bar < 4 / denominator;
+
       for (const peak of heard.slice(1)) {
         expect(peak).toBeLessThan(0.00011);
+        expect(peak > 0).toBe(!unheard);
       }
     });
   });

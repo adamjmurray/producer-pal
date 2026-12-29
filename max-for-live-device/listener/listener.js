@@ -796,7 +796,7 @@ function readPieces(stopped = false) {
   // Too far behind, the oldest are overwritten.
   piecesRead = Math.max(piecesRead, written - PIECES + 1);
 
-  for (; piecesRead < written; piecesRead++) {
+  while (piecesRead < written) {
     const at = PIECES_AT + (piecesRead % PIECES) * PIECE_SIZE;
     const piece = peek(at, PIECE_SIZE);
 
@@ -805,6 +805,9 @@ function readPieces(stopped = false) {
       return;
     }
 
+    // Count it first: filing a bar can find the device moved, which skips to the
+    // last piece written. One more would look like gen~ had started over.
+    piecesRead++;
     addPiece(piece);
   }
 }
@@ -837,9 +840,11 @@ function addPiece(piece) {
   const crosses = barAt(start + 0.01) !== barAt(end - 0.01);
 
   if (skip || crosses || piece[CERTAIN] !== 1) {
-    // Too short to have a position, it is a sliver next to a jump. Anything
-    // longer leaves a hole in its bar.
-    if (!scrap || skip) open = null;
+    // A piece cut by another meter leaves a hole in its bar, unless it is a
+    // sliver next to a jump. One with no certain position ends the bar like a
+    // jump: a loop whole beats long, between beats, wraps inside such a piece,
+    // and the beats before it were heard right.
+    if (skip || (crosses && !scrap)) open = null;
     fileBar(true);
     return;
   }

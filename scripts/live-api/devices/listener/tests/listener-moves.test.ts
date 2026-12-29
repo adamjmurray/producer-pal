@@ -43,6 +43,22 @@ describe("listener.js moved to another track", () => {
     expect(read(rig, { from: 1, to: 2 }).measuredBars).toBe("");
   });
 
+  it("doesn't read the old track's pieces again once it finds out", () => {
+    const rig = heardTwoBars();
+
+    rig.at(10);
+    rig.move(OTHER, -1);
+    // gen~ ends bar 3 before Live says so. The script finds out as it files the
+    // bar, then looks again before gen~ has another piece.
+    rig.hear(12);
+    rig.say(11.9);
+    rig.say(11.95);
+    rig.at(16);
+    rig.at(20);
+
+    expect(read(rig).allBars).toBe("5");
+  });
+
   it("leaves out the bar it moved in and what gen~ was hearing, and reads on after it", () => {
     const rig = heardTwoBars();
 

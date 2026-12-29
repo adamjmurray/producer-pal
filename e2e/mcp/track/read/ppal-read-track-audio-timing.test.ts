@@ -158,6 +158,29 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio timing", () => {
     expect(await peakOf(5)).toBeCloseTo(BARS[4] as number, 0);
   });
 
+  // The ramp shows no jump at such a wrap: only the beat inside the loop is sure.
+  it("reads each pass of a loop whole beats long, between beats", async () => {
+    await play(`${BEATS_BAR}|1`, `${BEATS_BAR}|2`);
+    expect(await peakOf(BEATS_BAR)).toBeCloseTo(BEATS[0] as number, 0);
+
+    await call("ppal-playback", {
+      action: "play-arrangement",
+      startTime: `${BEATS_BAR}|1.5`,
+      loopStart: `${BEATS_BAR}|1.5`,
+      loopEnd: `${BEATS_BAR}|3.5`,
+      loop: true,
+    });
+    // Three passes and a bit: read while it still loops.
+    await sleep(6.5 * BEAT * 1000);
+
+    const peak = await peakOf(BEATS_BAR);
+
+    await call("ppal-playback", { action: "stop" });
+    await call("ppal-playback", { action: "update-arrangement", loop: false });
+
+    expect(peak).toBeCloseTo(BEATS[1] as number, 0);
+  });
+
   it("reads one beat at a time", async () => {
     for (const round of [1, 2, 3]) {
       for (const [i, level] of BEATS.entries()) {
