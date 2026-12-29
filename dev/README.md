@@ -85,6 +85,8 @@ part is a file beside it.
   Desktop bundle.
 - [clients/long-tool-results.md](clients/long-tool-results.md) — which clients
   cut the connect result, and how to test one.
+- [clients/audio-tool-results.md](clients/audio-tool-results.md) — which clients
+  pass an audio block to the model, and how to test one.
 
 ## Quality
 

@@ -514,3 +514,6 @@ Known gaps:
   state lives in `Data` rows, one per biquad.
 - gen~ drops a statement whose result goes unused, `poke` included. The filter
   setup only runs because its result feeds `inited`.
+- gen~ takes a message only at its next audio block, so the script can't time
+  anything inside one. Having it work out the bar line and tell gen~ how long to
+  wait before splitting was tried: 0 of 24 silent bars read silent.
