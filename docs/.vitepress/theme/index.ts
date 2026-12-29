@@ -5,9 +5,11 @@ import { inBrowser, useRoute } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { defineComponent, h, nextTick, onMounted, watch } from "vue";
 import DownloadMarkdown from "./DownloadMarkdown.vue";
+import PromptToMusic from "./PromptToMusic.vue";
 import "./demo.css";
 import "./footer.css";
 import "./get-started.css";
+import "./hero.css";
 import "./install-paths.css";
 import "./screenshots.css";
 import "./sidebar.css";
@@ -28,6 +30,7 @@ export default {
       return () =>
         h(DefaultTheme.Layout, null, {
           "doc-before": () => h(DownloadMarkdown),
+          "home-hero-image": () => h(PromptToMusic),
         });
     },
   }),
