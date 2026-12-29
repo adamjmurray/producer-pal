@@ -198,6 +198,7 @@ export const SIDEBAR: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "Troubleshooting", link: "/support/troubleshooting" },
       { text: "Known Issues", link: "/support/known-issues" },
+      { text: "Translations", link: "/support/translations" },
     ],
   },
 ];

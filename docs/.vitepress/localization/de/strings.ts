@@ -22,6 +22,7 @@ export const GERMAN: LocaleStrings = {
   translationNote: "Diese Seite wurde maschinell übersetzt.",
   translationNoteLink:
     "Fehler entdeckt? Hilf mit, die Übersetzung zu verbessern.",
+  editPage: "Diese Seite bearbeiten",
   englishOnly: "Nur auf Englisch verfügbar",
   downloadMarkdown: "Als Markdown herunterladen",
   navLabels: {
@@ -68,6 +69,7 @@ export const GERMAN: LocaleStrings = {
     // Support
     Troubleshooting: "Fehlerbehebung",
     "Known Issues": "Bekannte Probleme",
+    Translations: "Übersetzungen",
   },
   theme: {
     outline: { label: "Auf dieser Seite" },

@@ -78,7 +78,7 @@ Producer Pal ist kostenlos. Die KI nicht, außer du nutzt ein lokales Modell:
 Dein KI-Anbieter berechnet die Nutzung, auch für Fehler und Ergebnisse, die du
 nicht behältst. Die Ergebnisse hängen von Modell und Aufgabe ab und sind nicht
 garantiert. Siehe
-[KI-Kosten und Ergebnisse](https://producer-pal.org/support#ai-costs-and-results).
+[KI-Kosten und Ergebnisse](https://producer-pal.org/de/support#ai-costs-and-results).
 
 **→ [Installationsanleitung](https://producer-pal.org/de/installation)** für
 ChatGPT, Antigravity, Mistral Vibe und alle anderen Optionen
@@ -94,7 +94,7 @@ Producer Pal soll Menschen helfen, selbst Musik zu machen, statt sich von KI
 Musik machen zu lassen. Es funktioniert mit jedem KI-Anbieter, in der Cloud oder
 lokal, oder ganz ohne KI, und es ist Open Source.
 
-**→ [Die ganze Vision lesen](https://producer-pal.org/vision)**
+**→ [Die ganze Vision lesen](https://producer-pal.org/de/vision)**
 
 ## Ressourcen
 
@@ -118,7 +118,7 @@ Quellcode baust und weitere technische Details findest du in
 
 Die deutschen, spanischen, französischen und japanischen Seiten sind maschinell
 übersetzt. Wenn sich eine falsch liest, siehe
-[Eine Übersetzung verbessern](../CONTRIBUTING.md#improving-a-translation).
+[Eine Übersetzung verbessern](https://producer-pal.org/de/support/translations).
 
 ### Mitwirkende
 
@@ -152,4 +152,4 @@ bedeutet:
 - Der Name Producer Pal ist eine Marke, daher braucht ein Fork einen eigenen
   Namen (siehe [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: 93d848e5745e142e -->
+<!-- sourceHash: 5916cd6db85583c1 -->

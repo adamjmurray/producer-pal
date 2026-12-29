@@ -22,6 +22,7 @@ import {
   TRANSLATED_LOCALES,
 } from "./localization/locales.ts";
 import {
+  localizeHref,
   pageUrl,
   pageVersions,
   parsePagePath,
@@ -36,12 +37,16 @@ interface ThemeConfig extends DefaultTheme.Config {
   languageNote?: string;
   translationNote?: string;
   translationNoteLink?: string;
+  translationHelpUrl?: string;
   downloadMarkdown?: string;
 }
 
 const DOCS_DIR = path.join(import.meta.dirname, "..");
 
 const SITE_URL = "https://producer-pal.org";
+// Pull requests go to `dev`
+const EDIT_URL =
+  "https://github.com/adamjmurray/producer-pal/edit/dev/docs/:path";
 const SITE_TITLE = "Producer Pal — Ableton MCP for AI music production";
 const SITE_DESCRIPTION =
   "The most actively developed Ableton MCP server — AI for Ableton Live, updated for the latest Live features. Works with Claude, Gemini, ChatGPT, and local models.";
@@ -295,6 +300,12 @@ function translatedLocales(): Record<
           languageNote: strings.languageNote,
           translationNote: strings.translationNote,
           translationNoteLink: strings.translationNoteLink,
+          translationHelpUrl: localizeHref(
+            DOCS_DIR,
+            locale,
+            "/support/translations",
+          ),
+          editLink: { pattern: EDIT_URL, text: strings.editPage },
           downloadMarkdown: strings.downloadMarkdown,
         },
       },

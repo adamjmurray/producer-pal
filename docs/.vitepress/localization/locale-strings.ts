@@ -33,6 +33,11 @@ export interface LocaleStrings extends LocaleIdentity {
   translationNote: string;
   /** Link text after that note, inviting the reader to help improve the page. */
   translationNoteLink: string;
+  /**
+   * Link to edit the page on GitHub. Keep it the same as in the glossary, which
+   * the help page takes it from.
+   */
+  editPage: string;
   /** Tooltip on the "EN" badge, which screen readers say instead of "EN". */
   englishOnly: string;
   downloadMarkdown: string;

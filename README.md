@@ -114,7 +114,7 @@ source and other technical details are in [DEVELOPERS.md](./DEVELOPERS.md).
 
 The German, Spanish, French and Japanese pages are machine-translated. If one
 reads wrong, see
-[Improving a translation](./CONTRIBUTING.md#improving-a-translation).
+[Improve a Translation](https://producer-pal.org/support/translations).
 
 ### Contributors
 

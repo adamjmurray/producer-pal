@@ -20,6 +20,7 @@ export const JAPANESE: LocaleStrings = {
     "Producer Palとは、いますぐ日本語でチャットできます。AIは日本語を理解し、日本語で答えます。デバイスとチャットUIの表示は、いまのところ英語のみです。",
   translationNote: "このページは機械翻訳です。",
   translationNoteLink: "誤りを見つけたら、改善にご協力ください。",
+  editPage: "このページを編集",
   englishOnly: "英語のみ",
   downloadMarkdown: "Markdownでダウンロード",
   navLabels: {
@@ -70,6 +71,7 @@ export const JAPANESE: LocaleStrings = {
     // Support
     Troubleshooting: "トラブルシューティング",
     "Known Issues": "既知の問題",
+    Translations: "翻訳",
   },
   theme: {
     outline: { label: "このページの内容" },

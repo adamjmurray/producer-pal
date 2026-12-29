@@ -61,6 +61,7 @@ Producer Pal's own terms:
 | subscription        | Abo                                 |
 | local model         | lokales Modell                      |
 | troubleshooting     | Fehlerbehebung                      |
+| Edit this page      | Diese Seite bearbeiten              |
 
 Style:
 

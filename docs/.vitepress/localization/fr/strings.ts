@@ -21,6 +21,7 @@ export const FRENCH: LocaleStrings = {
     "Vous pouvez déjà discuter avec Producer Pal en français : l'IA vous comprend et répond en français. Le périphérique et l'interface de chat, eux, n'existent pour l'instant qu'en anglais.",
   translationNote: "Cette page a été traduite automatiquement.",
   translationNoteLink: "Une erreur ? Aidez-nous à l'améliorer.",
+  editPage: "Modifier cette page",
   englishOnly: "Disponible uniquement en anglais",
   downloadMarkdown: "Télécharger en Markdown",
   navLabels: {
@@ -67,6 +68,7 @@ export const FRENCH: LocaleStrings = {
     // Support
     Troubleshooting: "Dépannage",
     "Known Issues": "Problèmes connus",
+    Translations: "Traductions",
   },
   theme: {
     outline: { label: "Sur cette page" },

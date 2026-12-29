@@ -32,8 +32,14 @@ calls a model and people can correct the files by hand.
   swaps `VPHomeContent` too, for the note below.
 
 - Every translated page ends with a note that it is machine-translated, linking
-  to "Improving a translation" in `CONTRIBUTING.md`. The homepage has no theme
-  slot there, so `theme/VPHomeContent.vue` adds it.
+  to `/support/translations` in the same language. That page tells readers how
+  to correct a translation. The homepage has no theme slot there, so
+  `theme/VPHomeContent.vue` adds the note.
+- Below the note, an "Edit this page" link opens the translated file in GitHub's
+  editor, on `dev`, since pull requests go there. English pages and the homepage
+  don't have it. The help page names the link, so its text is both in
+  `strings.ts` and in the glossary. A test fails when the translated help page
+  and `strings.ts` differ.
 
 - Search covers one language at a time. On the German site it finds only
   translated pages. Japanese has no spaces between words, so
@@ -167,7 +173,9 @@ it in the glossary too. That makes the pages that use the term due.
 
 ### A translation fix from a contributor
 
-`CONTRIBUTING.md` tells a native speaker how to send one. When it arrives:
+`docs/support/translations.md` tells a native speaker how to send one, as a pull
+request or a message. For a message, make the edit yourself and start at step 3.
+When a pull request arrives:
 
 1. If the format check fails, run `npm run fix` on their branch and push it.
    Their commits come from GitHub's web editor, so the pre-push hook can't
@@ -188,7 +196,8 @@ it in the glossary too. That makes the pages that use the term due.
 2. Add it to `TRANSLATED_LOCALES` in `locales.ts`, and its `docs/` folder to the
    `ignore` list in `config/.jscpd-docs.json`: markup that must be the same in
    every language counts as duplicate text.
-3. Add the language to the list near the top of `README.md`.
+3. Add the language to the list near the top of `README.md`, and to its
+   "Contributing" section, `CONTRIBUTING.md` and `docs/support/translations.md`.
 4. Run `npm run docs:translate -- --lang <code>`.
 
 The homepage must be among the translated pages, since the site title links to

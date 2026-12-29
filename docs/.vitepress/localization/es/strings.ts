@@ -21,6 +21,7 @@ export const SPANISH: LocaleStrings = {
     "Ya puedes chatear con Producer Pal en español: la IA te entiende y responde en español. El dispositivo y la interfaz de chat, por ahora, solo están en inglés.",
   translationNote: "Esta página se tradujo automáticamente.",
   translationNoteLink: "¿Has visto un error? Ayuda a mejorarla.",
+  editPage: "Editar esta página",
   englishOnly: "Solo disponible en inglés",
   downloadMarkdown: "Descargar como Markdown",
   navLabels: {
@@ -71,6 +72,7 @@ export const SPANISH: LocaleStrings = {
     // Support
     Troubleshooting: "Solución de problemas",
     "Known Issues": "Problemas conocidos",
+    Translations: "Traducciones",
   },
   theme: {
     outline: { label: "En esta página" },

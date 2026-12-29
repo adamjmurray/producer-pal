@@ -435,8 +435,9 @@ test.describe("Machine translation note", () => {
         await expect(note).toContainText(strings.translationNote);
         await expect(link).toHaveAttribute(
           "href",
-          "https://github.com/adamjmurray/producer-pal/blob/main/CONTRIBUTING.md#improving-a-translation",
+          `/${locale}/support/translations`,
         );
+        await expect(link).not.toHaveAttribute("target");
 
         const contentBox = await page.locator(content).boundingBox();
         const noteBox = await note.boundingBox();
@@ -453,6 +454,54 @@ test.describe("Machine translation note", () => {
       await page.goto(path);
       await expect(page.locator(".VPFooter")).toBeVisible();
       await expect(page.locator(NOTE)).toHaveCount(0);
+    }
+  });
+});
+
+test.describe("Correcting a translation", () => {
+  const EDIT_LINK = ".VPDocFooter .edit-link-button";
+  const HELP_PAGE = "support/translations";
+
+  for (const [locale, strings] of Object.entries(TRANSLATED_LOCALES)) {
+    test(`the help page exists in ${locale} and names the edit link`, async ({
+      page,
+    }) => {
+      expect(parseSitemap()).toContain(`${SITE_URL}/${locale}/${HELP_PAGE}`);
+      await page.goto(`/${locale}/installation`);
+      await page.locator(".translation-note a").click();
+      await expect(page).toHaveURL(`/${locale}/${HELP_PAGE}`);
+      await expect(page.locator("html")).toHaveAttribute("lang", strings.lang);
+      await expect(page.locator(".vp-doc")).toContainText(strings.editPage);
+    });
+
+    // The first page includes partials; the link still edits the page itself
+    for (const path of ["installation", "support/known-issues"]) {
+      test(`the edit link opens /${locale}/${path} on GitHub`, async ({
+        page,
+      }) => {
+        const file = `docs/${locale}/${path}.md`;
+
+        await page.goto(`/${locale}/${path}`);
+
+        const link = page.locator(EDIT_LINK);
+
+        await expect(link).toHaveText(strings.editPage);
+        await expect(link).toHaveAttribute(
+          "href",
+          `https://github.com/adamjmurray/producer-pal/edit/dev/${file}`,
+        );
+        expect(existsSync(file), file).toBe(true);
+      });
+    }
+  }
+
+  test("English pages have no edit link", async ({ page }) => {
+    expect(parseSitemap()).toContain(`${SITE_URL}/${HELP_PAGE}`);
+
+    for (const path of ["/installation", `/${HELP_PAGE}`]) {
+      await page.goto(path);
+      await expect(page.locator(".VPDocFooter")).toBeVisible();
+      await expect(page.locator(EDIT_LINK)).toHaveCount(0);
     }
   });
 });

@@ -63,7 +63,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 12.4以降を推奨します。コマンドの実行には[Node.js 20以降](https://nodejs.org/en/download)が必要です。
 
 Producer
-Palは無料です。ただしAIは、ローカルモデルを使う場合を除いて無料ではありません。AIプロバイダーは、間違いや採用しなかった結果も含めて、使用量に応じて料金を請求します。結果はモデルやタスクによって異なり、保証されません。[AIのコストと結果](https://producer-pal.org/support#ai-costs-and-results)を参照してください。
+Palは無料です。ただしAIは、ローカルモデルを使う場合を除いて無料ではありません。AIプロバイダーは、間違いや採用しなかった結果も含めて、使用量に応じて料金を請求します。結果はモデルやタスクによって異なり、保証されません。[AIのコストと結果](https://producer-pal.org/ja/support#ai-costs-and-results)を参照してください。
 
 **→
 [インストールガイド](https://producer-pal.org/ja/installation)**（ChatGPT、Antigravity、Mistral
@@ -79,7 +79,7 @@ Vibeほか、その他すべての選択肢）
 Producer
 Palは、AIに音楽を作らせるのではなく、人が音楽を作るのを助けるために存在します。クラウドでもローカルでも、どのAIプロバイダーでも、あるいはAIなしでも動作し、オープンソースです。
 
-**→ [ビジョンの全文を読む](https://producer-pal.org/vision)**
+**→ [ビジョンの全文を読む](https://producer-pal.org/ja/vision)**
 
 ## リソース
 
@@ -99,7 +99,7 @@ Palがより多くの人に見つかるよう手伝ってください！
 
 コントリビュートしたい方は[CONTRIBUTING.md](../CONTRIBUTING.md)を参照してください。ソースからのビルドなどの技術的な詳細は[DEVELOPERS.md](../DEVELOPERS.md)にあります。
 
-ドイツ語、スペイン語、フランス語、日本語のページは機械翻訳です。不自然な箇所があれば、[翻訳の改善](../CONTRIBUTING.md#improving-a-translation)を参照してください。
+ドイツ語、スペイン語、フランス語、日本語のページは機械翻訳です。不自然な箇所があれば、[翻訳の改善](https://producer-pal.org/ja/support/translations)を参照してください。
 
 ### コントリビューター
 
@@ -132,4 +132,4 @@ Palは、[MIT License](../LICENSE)のもとで提供されるオープンソー�
 - Producer
   Palという名前は商標なので、フォークには独自の名前が必要です（[TRADEMARK.md](../TRADEMARK.md)を参照）
 
-<!-- sourceHash: 9a5cd4f798d5d111 -->
+<!-- sourceHash: f4821e9d1f6d6ecc -->

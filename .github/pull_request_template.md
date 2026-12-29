@@ -1,3 +1,6 @@
+<!-- Fixing a translation? Delete everything in this box and just say what you
+changed. None of the questions below apply. -->
+
 ## What does this PR do?
 
 <!-- Brief description -->

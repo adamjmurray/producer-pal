@@ -77,7 +77,7 @@ Producer Pal est gratuit. L'IA ne l'est pas, sauf si vous utilisez un modèle
 local : votre fournisseur d'IA facture l'utilisation, y compris les erreurs et
 les résultats que vous ne gardez pas. Les résultats varient selon le modèle et
 la tâche, et ne sont pas garantis. Voir
-[Coûts et résultats de l'IA](https://producer-pal.org/support#ai-costs-and-results).
+[Coûts et résultats de l'IA](https://producer-pal.org/fr/support#ai-costs-and-results).
 
 **→ [Guide d'installation](https://producer-pal.org/fr/installation)** pour
 ChatGPT, Antigravity, Mistral Vibe et toutes les autres options
@@ -94,7 +94,7 @@ d'utiliser l'IA pour faire la musique à leur place. Il fonctionne avec n'import
 quel fournisseur d'IA, dans le cloud ou en local, ou sans IA du tout, et il est
 open source.
 
-**→ [Lire la Vision complète](https://producer-pal.org/vision)**
+**→ [Lire la Vision complète](https://producer-pal.org/fr/vision)**
 
 ## Ressources
 
@@ -119,7 +119,7 @@ compilation depuis les sources et les autres détails techniques se trouvent dan
 
 Les pages en allemand, espagnol, français et japonais sont traduites
 automatiquement. Si l'une d'elles vous semble incorrecte, consultez
-[Améliorer une traduction](../CONTRIBUTING.md#improving-a-translation).
+[Améliorer une traduction](https://producer-pal.org/fr/support/translations).
 
 ### Contributeurs
 
@@ -153,4 +153,4 @@ signifie :
 - Le nom Producer Pal est une marque déposée, donc un fork doit porter son
   propre nom (voir [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: baeb0adb949b5de6 -->
+<!-- sourceHash: 6aff4cd8ada6d97f -->

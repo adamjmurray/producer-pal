@@ -26,7 +26,8 @@ There's room to get involved at every level of experience and commitment:
 - **Improve the documentation.** Typo fixes to full guides, all welcome.
 - **Improve a translation.** The site and README are machine-translated into
   German, Spanish, French and Japanese, and a native speaker's corrections are
-  very welcome. See [Improving a translation](#improving-a-translation).
+  very welcome. See
+  [Improve a Translation](https://producer-pal.org/support/translations).
 - **Make the LLMs behave better.** Skills, tool descriptions, system
   instructions, and [evals](evals/README.md) that demonstrate improvements —
   including small language model optimization (making Ollama/LM Studio work
@@ -102,39 +103,16 @@ change.
 
 ## Improving a translation
 
-The German, Spanish, French and Japanese pages are translated by an AI model and
-then corrected by people. If something reads wrong, fix it. No discussion is
-needed first, and you don't need to set anything up or run the checks: GitHub's
-web editor is enough, and a maintainer fixes the formatting.
+[Improve a Translation](https://producer-pal.org/support/translations) explains
+how, in each language. For developers:
 
-The files:
-
-- Site pages: `docs/de/`, `docs/es/`, `docs/fr/`, `docs/ja/`
-- READMEs: `readme/README.<language>.md`
-- Each language's terms and style rules:
-  `docs/.vitepress/localization/<language>/glossary.md`
-
-Which one to edit:
-
-- **A sentence that reads badly on one page:** edit the page. Your wording is
-  kept when the page is next translated, as long as the English hasn't changed.
-- **A word that is wrong everywhere**, such as the name of a Live feature or a
-  term like "REST API": change its row in the glossary, or add one. Every page
-  that uses the term is then translated again with it. Not sure? Fix the pages
-  you saw and say in the pull request that it applies everywhere.
-- **A rule of style**, such as how to address the reader: add it to the "Style"
-  list in the glossary, or just describe it in the pull request.
-
-Three things to know:
-
-- **Say what the English says.** A translation that adds a claim or leaves one
-  out is put back the next time the page is translated. If the English itself
-  should say something different, say so in the pull request.
-- **Leave the machinery alone:** the `sourceHash` line, code, link targets, HTML
-  tags and the `{#...}` after a heading.
-- **Live's own labels follow Live.** A menu or setting should be named as Live
-  shows it in your language. If you have Live set to that language and a label
-  is wrong, that is a very useful fix.
+- No discussion is needed first, and you don't need to run the checks. A
+  maintainer fixes the formatting.
+- Site pages are in `docs/<language>/`, READMEs in
+  `readme/README.<language>.md`, and terms and style rules in
+  `docs/.vitepress/localization/<language>/glossary.md`.
+- Don't change `sourceHash` or run `npm run docs:translate`. A maintainer does
+  that.
 
 ## Working with the strict checks
 
