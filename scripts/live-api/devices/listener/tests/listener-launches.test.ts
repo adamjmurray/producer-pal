@@ -7,7 +7,7 @@ import {
   loadListener,
   oneSecond,
   read,
-} from "./listener-rig-test-helpers.ts";
+} from "./helpers/listener-rig-test-helpers.ts";
 
 const BAR_MS = 2000;
 
@@ -134,24 +134,6 @@ describe("listener.js launches and passes", () => {
       );
     });
 
-    it("keeps the run a bar was snapped in when its store waits past a restart", () => {
-      const rig = loadListener();
-
-      rig.setSums(oneSecond(0.01, 0.5));
-      rig.playing(true);
-      rig.at(4);
-      rig.holdReads();
-      // Bar 2 is snapped, and its read is held; the stop and restart come first.
-      rig.at(8);
-      rig.playing(false);
-      rig.playing(true);
-      rig.elapse();
-
-      expect(read(rig)).toStrictEqual(
-        expect.objectContaining({ allBars: "1-3", latestBars: "1-3" }),
-      );
-    });
-
     it("reads the last stretch when the newest start heard two apart", () => {
       const rig = loadListener();
 
@@ -270,8 +252,32 @@ describe("listener.js launches and passes", () => {
       rig.playing(true);
       rig.at(1.9);
       rig.at(0.1);
+      // The pass is over once gen~ writes the next one's first beat.
+      rig.at(1.9);
+      rig.at(0.1);
 
       expect(read(rig).allBars).toBe("1");
+    });
+
+    it("files each pass under its own slot when gen~ is ahead of Live", () => {
+      const rig = loadListener();
+
+      const pass = (): void => {
+        rig.hear(3.9);
+        rig.hear(0.1);
+        rig.say(3.95);
+        rig.say(0.02);
+      };
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.slot(0);
+      rig.playing(true);
+      pass();
+      rig.slot(1);
+      expect(read(rig).slots).toStrictEqual([0]);
+
+      pass();
+      expect(read(rig).slots).toStrictEqual([1]);
     });
 
     it("leaves a tiny step back inside a bar alone", () => {
@@ -297,9 +303,32 @@ describe("listener.js launches and passes", () => {
       rig.at(4);
       rig.at(8);
       rig.at(0);
-      rig.at(1);
+      rig.at(4);
 
       expect(read(rig).allBars).toBe("1-3");
     });
+  });
+
+  it("still knows the latest bars after gen~ starts over", () => {
+    const rig = loadListener();
+
+    rig.setSums(oneSecond(0.01, 0.5));
+
+    for (let play = 0; play < 3; play++) {
+      rig.at(0);
+      rig.say(0);
+      rig.playing(true);
+      rig.at(4);
+      rig.at(8);
+      rig.playing(false);
+    }
+
+    rig.startOver();
+    rig.say(32);
+    rig.playing(true);
+    rig.at(36);
+    rig.playing(false);
+
+    expect(read(rig, { from: 40, to: 40 }).latestBars).toMatch(/^9/);
   });
 });

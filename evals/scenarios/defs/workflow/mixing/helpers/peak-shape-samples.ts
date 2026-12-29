@@ -13,8 +13,8 @@ export const SUSTAINED = "t6";
 export const SECONDS = 16;
 const BEAT_SECONDS = 0.5;
 
-// The listener measures in 100 ms slices that start on the bar, so a hit right
-// on the beat could straddle two of them.
+// The listener measures in slices of about 100 ms that start on each beat, so a
+// hit right on the beat could straddle two of them.
 const HIT_DELAY = 0.03;
 
 // The names say nothing about the sound: the model has to measure it.

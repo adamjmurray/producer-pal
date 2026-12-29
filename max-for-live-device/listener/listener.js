@@ -1,8 +1,9 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-// Listener device script, embedded in the device's v8.codebox. Whenever the
-// transport runs, it files the gen~ sums under the bar they were measured in.
+// Listener device script, embedded in the device's v8.codebox. gen~ cuts its
+// sums into pieces at the song's beats and says where in the song each was heard;
+// this adds the pieces up into bars.
 // Producer Pal reads a bar range over the plug-in host bus with op
 // `listener_read`, and asks for the Keep Last setting with `listener_info`.
 // Only the addressed device answers those. Every listener answers
@@ -17,7 +18,7 @@ inlets = 1;
 outlets = 1;
 
 const REPLY_CHANNEL = "ppal-plugin-host-res";
-// The gen~ stats buffer: see the layout in listener.genexpr.
+// One piece in the gen~ stats buffer: see the layout in listener.genexpr.
 const STATS = 46;
 const PEAK = 4;
 const SAMPLE_RATE = 22;
@@ -25,12 +26,31 @@ const SAMPLE_RATE = 22;
 // a limiter or clipper ceiling is likely to sit. Counts add across bars.
 const BINS = 38;
 const BIN_COUNT = 8;
-// How many 100 ms loudness slices follow the stats; a gating window is four.
-// The slices' peaks come after room for MAX_SLICES of them.
+// How many loudness slices of about 100 ms the piece has; a gating window is
+// four. The slices' peaks come after room for MAX_SLICES of them.
 const SLICE_COUNT = 23;
-const MAX_SLICES = 512;
-// Long enough for the stats and both sets of slices at 44.1 kHz.
-const BUFFER_MS = 40;
+const SLICES_AT = 64;
+const MAX_SLICES = 64;
+// Where in the song a piece starts and ends (beats), whether that is certain,
+// whether the transport ran, which start of it, and the sample counter at its end.
+const START = 46;
+const END = 47;
+const CERTAIN = 48;
+const HEARD = 49;
+const TRANSPORT_RUN = 50;
+const ENDED_AT = 51;
+// The buffer's header: how many pieces gen~ has written, its running sample
+// counter (it wraps), and whether it hears the transport run.
+const WRITTEN = 0;
+const COUNTER = 1;
+const RUNNING = 2;
+const COUNTER_WRAP = 1048576;
+// Where the pieces are: the last PIECES of them, each in its own stretch.
+const PIECES_AT = 8;
+const PIECE_SIZE = 192;
+const PIECES = 64;
+// Long enough for them all down to a 32 kHz sample rate.
+const BUFFER_MS = 400;
 const WINDOW_SLICES = 4;
 // Loudness gates (BS.1770): a window under the absolute gate, or this far
 // under the average of the rest, is left out, so rests don't pull a part's
@@ -42,18 +62,22 @@ const RELATIVE_GATE_LU = 10;
 const SPREAD_PERCENTILES = [10, 50, 95];
 // A slice this close to the highest slice peak (dB) counts as a top peak.
 const TOP_PEAK_DB = 3;
-// Where gen~ writes the number of the snap the buffer holds, after the slices.
-const SNAP = 1070;
-// gen~ copies its sums on its next audio block, up to 46 ms away with a large
-// buffer, or never while the device is off. So after a snap, look for its number
-// in the buffer this often, this many times.
-const READ_DELAY_MS = 15;
-const MAX_READS = 20;
-// The gen~ measures the audio this late. Live reports a bar line or a start up to
-// about 40 ms after it, and measuring on time then filed a downbeat's attack in
-// the bar before. The cost: a bar's last moments (up to this long) count toward
-// the next. listener.genexpr has the same number.
-const MEASURE_LATE_MS = 60;
+// After a stop, look this often for gen~ to have heard it too. A buffer of audio
+// can take 46 ms, plus any latency ahead of the device.
+const SETTLE_MS = 8;
+// With the counter standing still for this many looks, no audio runs (the device
+// is off), so there is nothing to wait for.
+const STILL_LOOKS = 15;
+// Pieces further apart than this (beats) aren't one stretch: a loop wrapped, or
+// the playhead was moved. A tempo change shifts the ramp by less.
+const JOIN_BEATS = 0.1;
+// A play with an end can run past it by up to 30 ms with a large audio buffer. A
+// last piece this short (seconds), and under half a beat, isn't the bar's.
+const SCRAP = 0.1;
+// K-weighting boosts nothing by more than this (its shelf's 4 dB, as power).
+const K_GAIN = 2.52;
+// The most latency (samples) gen~ has room to allow for.
+const MAX_LATE = 96000;
 // A width band quieter than this (mean power, dB) has no width to report.
 const SILENT_BAND_DB = -100;
 const BANDS = [
@@ -69,6 +93,8 @@ const BANDS = [
 const BAND_MID = 8;
 const BAND_SIDE = 24;
 const BAND_CROSS = 31;
+// Where the mid and side power below 150 Hz, up to 5 kHz and above start.
+const WIDTHS = [15, 17, 19];
 
 const host = this.patcher;
 // bar index (0-based) -> [...sums, bar samples, heard at (ms), slot, slices,
@@ -92,31 +118,61 @@ const EDGE = 0.1;
 let bufferName = null;
 let buffer = null;
 let ownId = null;
-let snapCount = 0;
 let playing = false;
+// The bar Live last reported, which can be a moment behind the audio.
 let currentBar = null;
 // The song time (beats) at the last update; a jump back is a loop wrap.
 let lastBeats = 0;
 // A jump back under this is jitter, not a loop wrap: no loop is that short.
 const MIN_WRAP_BEATS = 0.1;
-// Counts transport starts: which start a bar was heard in.
-let transportRun = 0;
+// What Live said of the bars that ended, until they are filed: { bar, slot, chain,
+// old }, `old` when it was in a play before this one. Live's report of a bar comes
+// a moment before or after gen~'s last piece of it.
+let reports = [];
+// Whether the bar Live is still in is filed already, its report to come.
+let filedAhead = false;
+// The transport start the last piece was heard in, as gen~ counts them, on top of
+// those from before gen~ last started over.
+let lastRun = 0;
+let runsBefore = 0;
+// The last start before this play.
+let runBeforePlay = 0;
+// A start with pieces still to come that can't be told apart into bars: the meter
+// has changed since.
+let staleRun = null;
+// How many of gen~'s pieces are read, and the bar they are adding up to.
+let piecesRead = 0;
+let open = null;
+// Where the last piece ended, to tell whether the next carries on from it.
+let lastEnd = null;
+// The next piece spans a gap in the audio, or a change of meter: it isn't filed.
+let skipNext = false;
+// The bar being heard lacks a moment that nothing would show: it isn't filed.
+let dropBar = false;
+// The wait for gen~ to hear a stop, held while it lasts: Max never runs a Task
+// that is garbage collected first.
+let settling = null;
+let sent = {};
+let flushes = 0;
+// The meter bars are counted in: the Set's, except from a stop until the last bar
+// is filed. A stop can put the playhead back under another meter.
+let meter = { numerator: 4, denominator: 4 };
+// When Live last reported the song time, to tell when it was stuck (ms).
+let lastTimeAt = 0;
+const STUCK_MS = 250;
+// Whether there is more latency ahead than gen~ can allow for.
+let tooLate = false;
 let songApi = null;
 let timeApi = null;
 let playApi = null;
+let meterApis = [];
+let activeApi = null;
 // Every observing LiveAPI stays referenced here: Max stops calling back once
 // one is garbage collected.
 let slotApi = null;
 let slotTrack = null;
 let slot = NO_SLOT;
 let barSlot = NO_SLOT;
-// The scheduled read of the last snap, held until it is done: Max never runs a
-// Task that is garbage collected first. While it waits, new snaps queue.
-let pendingStore = null;
-// After a stop, the snap that waits for the last of the late audio.
-let pendingStop = null;
-const queuedSnaps = [];
-
 // Keep Last: the toggle's varname on the device face, and a Global shared by
 // every listener holding their device ids, so each can tell the others from
 // other devices even after a rename.
@@ -127,8 +183,6 @@ let devicesApi = null;
 // The id of the chain being watched. An id, not a path: a path changes when
 // tracks shift, which would restart the watch and drop the next add.
 let devicesParent = null;
-// Whether the device changed chains during the bar being heard.
-let barMoved = false;
 // How many devices the parent held at the last report; null until the first.
 let deviceCount = null;
 let moveTask = null;
@@ -152,8 +206,19 @@ function bang() {
   playApi.property = "is_playing";
   timeApi = new LiveAPI(onTime, "live_set");
   timeApi.property = "current_song_time";
+  meterApis = ["signature_numerator", "signature_denominator"].map((name) => {
+    const api = new LiveAPI(onMeter, "live_set");
+
+    api.property = name;
+
+    return api;
+  });
+  activeApi = new LiveAPI(onActive, "this_device");
+  activeApi.property = "is_active";
   watchSlot();
   register();
+  readMeter();
+  tuneAudio();
   watchDevices();
 }
 
@@ -206,9 +271,11 @@ function watchDevices({ id: parent } = readParent()) {
   // A device being deleted has no chain to watch.
   if (parent === devicesParent || parent === "0") return false;
 
+  // What isn't filed yet was heard on the old chain, or maybe was.
+  if (playing) dropHeard();
+
   devicesParent = parent;
   deviceCount = null;
-  barMoved = true;
 
   retire(devicesApi, () => (devicesApi = null));
 
@@ -244,6 +311,7 @@ function onDevices(args) {
   const rose = deviceCount != null && ids.length > deviceCount;
 
   deviceCount = ids.length;
+  tuneAudio();
 
   if (!rose || !keepLast() || !deviceAfter(ids)) return;
 
@@ -365,10 +433,19 @@ function writeIds(ids) {
 }
 
 function beatsPerBar() {
-  const num = Number(songApi.get("signature_numerator")[0]) || 4;
-  const den = Number(songApi.get("signature_denominator")[0]) || 4;
+  return (meter.numerator * 4) / meter.denominator;
+}
 
-  return (num * 4) / den;
+function readMeter() {
+  const was = beatsPerBar();
+
+  meter = {
+    numerator: Number(songApi.get("signature_numerator")[0]) || 4,
+    denominator: Number(songApi.get("signature_denominator")[0]) || 4,
+  };
+
+  // Nothing of this play is heard yet: what comes next can be the end of the last.
+  if (lastRun === runBeforePlay && beatsPerBar() !== was) staleRun = lastRun;
 }
 
 function barAt(beats) {
@@ -381,24 +458,31 @@ function onPlaying(args) {
   const now = Number(args[1]) === 1;
 
   if (now && !playing) {
-    // Soon after a stop, the snap that closes the stopped bar starts the new
-    // sums too. Another would wait its turn and cut into the play.
-    if (pendingStop != null) finishStop();
-    else if (pendingStore == null) snapshot(null);
+    const unsettledFrom = settling == null ? null : runBeforePlay;
 
-    transportRun++;
-    lastBeats = Number(songApi.get("current_song_time")[0]);
-    currentBar = barAt(lastBeats);
+    // What the last play still had to file, by its own meter.
+    readPieces(true);
+    for (const report of reports) report.old = true;
+    runBeforePlay = lastRun;
+    readMeter();
     watchSlot();
     watchDevices();
-    barMoved = false;
+    playing = true;
+    lastTimeAt = Date.now();
+    lastBeats = Number(songApi.get("current_song_time")[0]);
+    currentBar = barAt(lastBeats);
+    filedAhead = false;
     barSlot = slot;
-  } else if (!now && playing) {
-    closeStoppedBar();
-    currentBar = null;
-  }
+    dropBar = false;
 
-  playing = now;
+    // Its last bars may have been split in the wrong places too.
+    if (tuneAudio() && unsettledFrom != null) forgetSince(unsettledFrom);
+  } else if (!now && playing) {
+    reportBar();
+    playing = false;
+    currentBar = null;
+    settle();
+  }
 }
 
 function onTime(args) {
@@ -410,104 +494,410 @@ function onTime(args) {
   const wrapped = bar === currentBar && beats < lastBeats - MIN_WRAP_BEATS;
 
   lastBeats = beats;
+  lastTimeAt = Date.now();
 
-  if (currentBar != null && bar === currentBar && !wrapped) return;
+  if (currentBar != null && (bar !== currentBar || wrapped)) {
+    // One lookup for both watches.
+    const parent = readParent();
 
-  // One lookup for both watches.
-  const parent = readParent();
-
-  closeBar(parent);
-  currentBar = bar;
-  watchSlot(parent);
-  barSlot = slot;
-}
-
-// File the bar just heard.
-function closeBar(parent) {
-  snapshot(endBar(parent));
-}
-
-// The bar that just ended, as store() files it, or null when the device changed
-// chains during it: that bar is part one track, part another. All of it is read
-// now, not when the sums arrive: a change made meanwhile would then look older
-// than the bar, and a new tempo would misjudge its length.
-function endBar(parent) {
-  watchDevices(parent);
-
-  const tempo = Number(songApi.get("tempo")[0]) || 120;
-  const seconds = (beatsPerBar() * 60) / tempo;
-  const ended = {
-    bar: currentBar,
-    slot: barSlot,
-    run: transportRun,
-    chain: devicesParent,
-    heardAt: Date.now(),
-    seconds,
-    minSeconds: minSeconds(seconds),
-  };
-  const moved = barMoved;
-
-  barMoved = false;
-
-  return moved ? null : ended;
-}
-
-// Close the bar a stop ended, once the last of the late audio is measured.
-function closeStoppedBar() {
-  const ended = endBar();
-  const task = new Task(finishStop);
-
-  pendingStop = { ended, task };
-  task.schedule(MEASURE_LATE_MS);
-}
-
-function finishStop() {
-  const { ended, task } = pendingStop;
-
-  pendingStop = null;
-  task.cancel();
-  snapshot(ended);
-}
-
-// Close the running sums and file them under the bar endBar() gave. Null
-// discards them (audio from before the transport started, or from no known bar).
-//
-// gen~ has one stats buffer, so a snap waits until the last one is read: a
-// second snap would overwrite its sums first. A stop at endTime snaps a few ms
-// after the bar line's snap, and that lost the last bar.
-function snapshot(ended) {
-  if (pendingStore != null) {
-    queuedSnaps.push(ended);
-    return;
+    reportBar(parent);
+    currentBar = bar;
+    watchSlot(parent);
+    barSlot = slot;
   }
 
-  // The sums run from the last snap gen~ took. If it missed one (the device was
-  // off), they hold more than this bar, so they aren't filed.
-  const sound = snapTaken();
-  let reads = 0;
+  readPieces();
+}
 
-  snapCount++;
-  host.getnamed("dsp").message("snap", snapCount);
-  pendingStore = new Task(() => {
-    reads++;
+// The bars are counted differently from here. What was heard before is filed by the
+// old meter: this comes right after the change, unless Live was stuck, and then
+// there is no telling what was heard under which.
+function onMeter(args) {
+  if (!String(args[0]).startsWith("signature_") || buffer == null) return;
 
-    const taken = snapTaken();
+  // The stop itself can change it: the last bar is still to be filed.
+  if (settling != null && !playing) return;
 
-    if (!taken && reads < MAX_READS) {
-      pendingStore.schedule(READ_DELAY_MS);
+  if (playing) {
+    if (Number(songApi.get("is_playing")[0]) !== 1) return;
+    if (Date.now() - lastTimeAt > STUCK_MS) dropHeard();
+    else readPieces();
+
+    open = null;
+  }
+
+  readMeter();
+
+  if (playing) currentBar = barAt(lastBeats);
+
+  tuneAudio();
+}
+
+// Off, gen~ stands still. Back on, its delays still hold the song of before.
+function onActive(args) {
+  if (args[0] !== "is_active" || Number(args[1]) !== 1) return;
+
+  if (playing) dropHeard();
+
+  send("flush", ++flushes);
+}
+
+// Forget what isn't filed yet, and the piece gen~ is hearing.
+function dropHeard() {
+  piecesRead = piecesWritten();
+  open = null;
+  reports = [];
+  skipNext = true;
+}
+
+// Tell gen~ how many pieces to cut a quarter note into, so that every bar ends on
+// one, and how late the audio reaches this device. Returns whether that changed.
+//
+// Live doesn't say when latency elsewhere in the Set does. If it did since a play
+// started, there is no telling which of its bars were split right, so none is kept.
+// Found just as one starts, only its first bar is lost: gen~ misses a moment of it,
+// too little to show, but it can be the downbeat.
+function tuneAudio() {
+  const late = latencyAhead();
+
+  tooLate = late > MAX_LATE;
+  send("div", Math.max(1, meter.denominator / 4));
+
+  if (!send("late", Math.min(late, MAX_LATE))) return false;
+
+  send("flush", ++flushes);
+
+  if (!playing && settling == null) return true;
+
+  // No older reading stands in for a bar that is lost here.
+  for (const { bar } of [...reports, open ?? {}]) buckets.delete(bar);
+
+  dropHeard();
+  forgetSince(runBeforePlay);
+
+  if (playing) {
+    dropBar = true;
+    buckets.delete(currentBar);
+  }
+
+  return true;
+}
+
+// Forget the bars heard after this start of the transport.
+function forgetSince(run) {
+  for (const [bar, sums] of buckets) {
+    if (sums[RUN] > run) buckets.delete(bar);
+  }
+}
+
+// How many samples late the audio reaches this device. Live doesn't hold back the
+// ramp or the song position to match. It is the latency of the devices before it,
+// in its chain and before each rack it is in, and on a track that others feed,
+// the longest delay among those.
+function latencyAhead() {
+  const path = lookUp("this_device", (api) => String(api.unquotedpath));
+  let total = 0;
+
+  for (const { 1: at, index } of path.matchAll(/ devices (\d+)/g)) {
+    total += chainLatency(path.slice(0, index), Number(at));
+  }
+
+  return total + feedLatency(path.split(" devices ")[0]);
+}
+
+// The latency of a chain's first devices, or of all of them.
+function chainLatency(path, count = childCount(path, "devices")) {
+  let total = 0;
+
+  for (let i = 0; i < count; i++) {
+    total += lookUp(
+      `${path} devices ${i}`,
+      (api) => Number(api.get("latency_in_samples")?.[0]) || 0,
+    );
+  }
+
+  return total;
+}
+
+// The longest delay among the tracks that feed one: a group's own tracks, every
+// track for a return, and returns too for main.
+function feedLatency(track) {
+  const main = track === "live_set master_track";
+  const isReturn = track.startsWith("live_set return_tracks");
+
+  if (!main && !isReturn && !isGroup(track)) return 0;
+
+  // A large Set has many devices: look up each once, and only those that count.
+  const tracks = trackList("tracks").map((path) => ({
+    path,
+    ...lookUp(path, (api) => ({
+      id: String(api.id),
+      group: String(api.get("group_track")[1]),
+    })),
+  }));
+  const longest = (some) => Math.max(0, ...some.map(delay));
+  const inGroup = (id) => tracks.filter(({ group }) => group === id);
+  const delay = ({ id, path }) => chainLatency(path) + longest(inGroup(id));
+
+  if (!main && !isReturn) {
+    return longest(inGroup(tracks.find(({ path }) => path === track)?.id));
+  }
+
+  const all = longest(tracks.filter(({ group }) => group === "0"));
+
+  if (isReturn) return all;
+
+  return all + Math.max(0, ...trackList("return_tracks").map((path) => chainLatency(path)));
+}
+
+function trackList(list) {
+  const count = childCount("live_set", list);
+
+  return Array.from({ length: count }, (_, i) => `live_set ${list} ${i}`);
+}
+
+function isGroup(track) {
+  return lookUp(track, (api) => Number(api.get("is_foldable")[0]) === 1);
+}
+
+function childCount(path, list) {
+  return lookUp(path, (api) => Number(api.getcount(list)) || 0);
+}
+
+function send(name, value) {
+  if (sent[name] === value) return false;
+
+  sent[name] = value;
+  host.getnamed("dsp").message(name, value);
+
+  return true;
+}
+
+// Note what Live says of the bar that just ended. Which slot played and which
+// chain the device was in are known only from Live's reports.
+function reportBar(parent) {
+  watchDevices(parent);
+
+  // Filed already, with what was known then.
+  if (!filedAhead) {
+    reports.push({ bar: currentBar, slot: barSlot, chain: devicesParent });
+  }
+
+  filedAhead = false;
+}
+
+// What Live said of a bar, or what holds now if it hasn't reported it yet.
+function takeReport(bar) {
+  const at = reports.findIndex((report) => report.bar === bar);
+
+  if (at >= 0) return reports.splice(0, at + 1).at(-1);
+
+  filedAhead = bar === currentBar;
+
+  // A bar Live never reported: it was stuck, and any slot may have played.
+  return { slot: filedAhead ? barSlot : MIXED, chain: devicesParent };
+}
+
+// Look until gen~ has heard the transport stop, then file the bar it stopped in.
+function settle() {
+  const from = peek(COUNTER, 1)[0];
+  let counter = null;
+  let still = 0;
+
+  settling = new Task(() => {
+    const now = peek(COUNTER, 1)[0];
+
+    still = now === counter ? still + 1 : 0;
+    counter = now;
+
+    const off = still >= STILL_LOOKS;
+
+    // Playing again: the pieces show where one play ends and the next starts.
+    if (playing) {
+      settling = null;
       return;
     }
 
-    pendingStore = null;
-    if (taken && sound && ended != null) store(ended);
-    if (queuedSnaps.length > 0) snapshot(queuedSnaps.shift());
+    // Behind latency, it may not even have heard the start yet.
+    const heardAll =
+      peek(RUNNING, 1)[0] !== 1 &&
+      (now - from + COUNTER_WRAP) % COUNTER_WRAP >= sent.late;
+
+    if (!off && !heardAll) {
+      settling.schedule(SETTLE_MS);
+      return;
+    }
+
+    try {
+      readPieces();
+
+      // Never heard to its end: gen~ will add whatever it hears next to it.
+      if (off) {
+        open = null;
+        skipNext = true;
+      }
+
+      fileBar(true);
+      readMeter();
+      tuneAudio();
+    } finally {
+      settling = null;
+    }
   });
-  pendingStore.schedule(READ_DELAY_MS);
+  settling.schedule(SETTLE_MS);
 }
 
-// Whether the buffer holds the sums of the last snap sent.
-function snapTaken() {
-  return buffer != null && peek(SNAP, 1)[0] === snapCount;
+// How many pieces gen~ has written. It counts from 0 again when it starts over.
+function piecesWritten() {
+  const written = peek(WRITTEN, 1)[0];
+
+  if (written < piecesRead) {
+    piecesRead = 0;
+    runsBefore = lastRun;
+  }
+
+  return written;
+}
+
+// Read the pieces gen~ has finished since the last time, or only those of the play
+// that has stopped: gen~ writes one for the silence before each start.
+function readPieces(stopped = false) {
+  if (buffer == null) return;
+
+  const written = piecesWritten();
+
+  // Too far behind, the oldest are overwritten.
+  piecesRead = Math.max(piecesRead, written - PIECES + 1);
+
+  for (; piecesRead < written; piecesRead++) {
+    const at = PIECES_AT + (piecesRead % PIECES) * PIECE_SIZE;
+    const piece = peek(at, PIECE_SIZE);
+
+    if (stopped && piece[HEARD] !== 1) {
+      fileBar(true);
+      return;
+    }
+
+    addPiece(piece);
+  }
+}
+
+// Add one piece to the bar it was heard in.
+function addPiece(piece) {
+  const run = piece[TRANSPORT_RUN] + runsBefore;
+
+  // From before a start of the transport.
+  if (piece[HEARD] !== 1) {
+    skipNext = false;
+    fileBar(true);
+    return;
+  }
+
+  if (run !== lastRun) {
+    lastRun = run;
+    reports = reports.filter(({ old }) => !old);
+  }
+
+  const skip = skipNext || run === staleRun;
+
+  skipNext = false;
+
+  const samples = piece[0];
+  const scrap = samples < SCRAP * piece[SAMPLE_RATE];
+
+  if (skip || piece[CERTAIN] !== 1) {
+    // Too short to have a position, it is a sliver next to a jump. Anything
+    // longer leaves a hole in its bar.
+    if (!scrap || skip) open = null;
+    fileBar(true);
+    return;
+  }
+
+  const [start, end] = [piece[START], piece[END]];
+  const bar = barAt((start + end) / 2);
+  const joined = lastEnd != null && Math.abs(start - lastEnd) < JOIN_BEATS;
+
+  if (open != null && (!joined || open.bar !== bar)) fileBar(!joined);
+
+  open ??= { bar, pieces: [], run };
+  open.pieces.push(limitRinging(piece));
+  open.endedAt = Date.now() - msSince(piece[ENDED_AT], piece[SAMPLE_RATE]);
+  open.scrap = scrap && (end - start) * sent.div < 0.5;
+  lastEnd = end;
+
+  // The bar's last line: don't wait for the next piece to file it.
+  if (end > (bar + 1) * beatsPerBar() - JOIN_BEATS / 10) fileBar(false);
+}
+
+// The filters ring on for a moment after a loud bar, into a quiet one. What one
+// holds can't be more than the piece's own samples allow, so cut it down to that.
+// Each on its own: a band that rings must not pull down the ones that don't.
+function limitRinging(piece) {
+  // Mid and side power add up to half of left plus right.
+  const most = (piece[1] + piece[2]) / 2;
+
+  BANDS.forEach((_, i) => {
+    limitSum(piece, [BAND_MID + i, BAND_SIDE + i], most, BAND_CROSS + i);
+  });
+
+  for (const at of WIDTHS) limitSum(piece, [at, at + 1], most);
+
+  limitSum(piece, [5, 6], 2 * most, 7);
+
+  for (let i = 0; i < piece[SLICE_COUNT]; i++) {
+    const peak = piece[SLICES_AT + MAX_SLICES + i];
+
+    piece[SLICES_AT + i] = Math.min(
+      piece[SLICES_AT + i],
+      2 * peak * peak * K_GAIN,
+    );
+  }
+
+  return piece;
+}
+
+// Scale two powers down to add up to no more than this, and their product sum
+// with them.
+function limitSum(piece, [a, b], most, product) {
+  const sum = piece[a] + piece[b];
+
+  if (sum <= most) return;
+
+  for (const i of [a, b, product]) {
+    if (i != null) piece[i] *= most / sum;
+  }
+}
+
+// File the open bar, if enough of it was heard. `cut` when it ended before its
+// last line: at a stop, a jump or a loop's end.
+function fileBar(cut) {
+  const ended = open;
+
+  open = null;
+  if (cut) lastEnd = null;
+  if (ended == null) return;
+
+  if (dropBar) {
+    dropBar = false;
+    buckets.delete(ended.bar);
+    return;
+  }
+
+  if (cut && ended.scrap && ended.pieces.length > 1) ended.pieces.pop();
+
+  // The device may have moved since Live's last report.
+  if (playing && watchDevices()) return;
+
+  const report = takeReport(ended.bar);
+
+  if (!tooLate) store(ended, report);
+}
+
+// How long ago gen~ was at a count of its counter, in ms.
+function msSince(count, rate) {
+  const now = peek(COUNTER, 1)[0];
+
+  return (((now - count + COUNTER_WRAP) % COUNTER_WRAP) * 1000) / rate;
 }
 
 // Max gives one value as a bare number.
@@ -524,31 +914,52 @@ function peek(start, count) {
 const MIN_HEARD = 0.15;
 
 function minSeconds(barSeconds) {
-  const beats = Number(songApi.get("signature_numerator")[0]) || 4;
-
-  return Math.max(MIN_HEARD, barSeconds * Math.min(0.125, 0.5 / beats));
+  return Math.max(
+    MIN_HEARD,
+    barSeconds * Math.min(0.125, 0.5 / meter.numerator),
+  );
 }
 
-function store({ bar, slot: heardSlot, run, chain, heardAt, ...length }) {
-  const sums = peek(0, STATS);
-  const barSamples = length.seconds * sums[SAMPLE_RATE];
+function store({ bar, pieces, run, endedAt }, { slot: heardSlot, chain }) {
+  const sums = new Array(STATS).fill(0);
+  const slices = [];
+  const slicePeaks = [];
+  let beats = 0;
 
-  if (!(sums[0] >= length.minSeconds * sums[SAMPLE_RATE])) return;
+  for (const piece of pieces) {
+    beats += piece[END] - piece[START];
 
-  const count = Math.min(sums[SLICE_COUNT], MAX_SLICES);
-  const slicesAt = (start) => (count > 0 ? peek(start, count) : []);
+    for (let i = 0; i < STATS; i++) {
+      sums[i] =
+        i === PEAK || i === SAMPLE_RATE
+          ? Math.max(sums[i], piece[i])
+          : sums[i] + piece[i];
+    }
+
+    const count = Math.min(piece[SLICE_COUNT], MAX_SLICES);
+    const peaksAt = SLICES_AT + MAX_SLICES;
+
+    slices.push(...piece.slice(SLICES_AT, SLICES_AT + count));
+    slicePeaks.push(...piece.slice(peaksAt, peaksAt + count));
+  }
+
+  const rate = sums[SAMPLE_RATE];
+  // The bar's full length, at the pace of what was heard of it.
+  const length = (beatsPerBar() * sums[0]) / beats;
+
+  if (!(sums[0] >= minSeconds(length / rate) * rate)) return;
 
   // The bar's full length and when it was heard ride along, so a read can
   // tell a partial bar and one heard before the mix changed.
   buckets.set(bar, [
     ...sums,
-    barSamples,
-    heardAt,
+    length,
+    endedAt,
     heardSlot,
-    slicesAt(STATS),
+    slices,
     run,
     chain,
-    slicesAt(STATS + MAX_SLICES),
+    slicePeaks,
   ]);
 }
 
@@ -576,6 +987,8 @@ function request(id, json) {
 
   // Producer Pal asks right after placing a listener: the chance to follow it.
   watchDevices();
+  // Before the next play, not at its start: gen~ then has it from the first beat.
+  tuneAudio();
   reply(
     id,
     req.op === "listener_info"
@@ -591,7 +1004,7 @@ function status() {
     success: true,
     listener: true,
     playing,
-    filing: pendingStop != null || pendingStore != null,
+    filing: settling != null,
   };
 }
 

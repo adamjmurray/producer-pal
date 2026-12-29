@@ -7,7 +7,7 @@ import { type MaybePromise } from "#src/tools/shared/write-pipeline/write-pipeli
 
 const POLL_MS = 20;
 
-// About a second. A listener usually takes 100 to 200 ms. Counted in polls, not
+// About a second. A listener usually takes under 100 ms. Counted in polls, not
 // by the clock: while Max is busy neither the listener nor this makes progress.
 const MAX_POLLS = 50;
 

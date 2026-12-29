@@ -9,7 +9,7 @@ import {
   oneSecond,
   read,
   withSlices,
-} from "./listener-rig-test-helpers.ts";
+} from "./helpers/listener-rig-test-helpers.ts";
 
 const everyBand = (value: number): Record<string, number> =>
   Object.fromEntries(
@@ -20,6 +20,61 @@ const everyBand = (value: number): Record<string, number> =>
   );
 
 describe("listener.js", () => {
+  describe("filters still ringing from a loud bar", () => {
+    function silentAfterLoud(peak: number): Record<string, unknown> {
+      const rig = loadListener();
+      // What the filters and slices hold on to; the samples themselves are 0.
+      const sums = oneSecond(0.01, 0.5);
+
+      sums.splice(1, 3, ...[2, 2, 2].map((x) => x * peak ** 2 * 48_000));
+      sums.splice(4, 1, peak);
+      sums.splice(128, 10, ...Array.from({ length: 10 }, () => peak));
+      rig.playing(true);
+      rig.setSums(sums);
+      rig.at(4);
+
+      return read(rig);
+    }
+
+    it("reads a silent bar as silent in every figure", () => {
+      const heard = silentAfterLoud(0);
+
+      expect(heard).toStrictEqual(
+        expect.objectContaining({
+          peak: -200,
+          lufs: -200,
+          absBands: everyBand(-200),
+          width: { lo: "silent", mid: "silent", hi: "silent" },
+        }),
+      );
+    });
+
+    it("leaves the bands that don't ring as they are", () => {
+      const rig = loadListener();
+      const sums = oneSecond(0.0001, 0.05);
+
+      // Sub rings from the bar before, far over what this bar holds; air is all
+      // there is in it.
+      sums.splice(8, 7, 480, 0, 0, 0, 0, 0, 4.7);
+      rig.playing(true);
+      rig.setSums(sums);
+      rig.at(4);
+
+      const bands = read(rig).absBands as Record<string, number>;
+
+      expect(bands.air).toBe(-40.1);
+      expect(bands.sub).toBe(-40);
+    });
+
+    it("reads a quiet bar no louder than its own samples allow", () => {
+      const heard = silentAfterLoud(0.001);
+      const bands = heard.absBands as Record<string, number>;
+
+      expect(heard.lufs as number).toBeLessThan(-52);
+      expect(Math.max(...Object.values(bands))).toBeLessThan(-55);
+    });
+  });
+
   it("reads a band whose L and R cancel far above any real side/mid", () => {
     const rig = loadListener();
     const sums = oneSecond(0.01, 0.5);
@@ -71,7 +126,8 @@ describe("listener.js", () => {
 
     function bandsOf(mid: number[], side: number[]): Record<string, unknown> {
       const rig = loadListener();
-      const sums = oneSecond(0.01, 0.5);
+      // Loud enough to hold those bands.
+      const sums = oneSecond(0.03, 0.5);
 
       sums.splice(8, 7, ...mid);
       sums.splice(24, 7, ...side);
@@ -239,63 +295,38 @@ describe("listener.js", () => {
     expect(read(rig).allBars).toBe("3");
   });
 
-  it("waits for the last of the late audio before it closes a stopped bar", () => {
+  it("files a stopped bar only once gen~ has heard the stop", () => {
     const rig = loadListener();
 
     rig.playing(true);
-    rig.holdReads();
-    rig.setSums(oneSecond(0.01, 0.5).with(0, 40_000));
-    rig.playing(false);
-    // The rest of the bar's audio comes through after the stop.
     rig.setSums(oneSecond(0.01, 0.5));
-    rig.elapse();
-
-    expect(read(rig)).toStrictEqual(
-      expect.objectContaining({ allBars: "1", seconds: 1 }),
+    rig.holdReads();
+    rig.playing(false);
+    rig.elapseOnce();
+    expect(rig.ask({ op: "listener_status" })).toStrictEqual(
+      expect.objectContaining({ playing: false, filing: true }),
     );
+
+    rig.elapse();
+    expect(read(rig).allBars).toBe("1");
   });
 
-  it("closes a stopped bar at once when the transport starts again, with one snap", () => {
+  it("keeps two plays apart when the second starts before the first is filed", () => {
     const rig = loadListener();
 
     rig.playing(true);
     rig.holdReads();
     rig.setSums(oneSecond(0.01, 0.5));
     rig.playing(false);
-
-    const before = rig.snaps();
-
     rig.at(8);
     rig.playing(true);
-    expect(rig.snaps()).toBe(before + 1);
-
+    rig.elapse();
     rig.setSums(oneSecond(0.04, 0.8));
-    rig.elapse();
     rig.at(12);
-    rig.elapse();
 
     expect(read(rig).allBars).toBe("1, 3");
     expect(read(rig, { from: 1, to: 1 }).peak).toBe(-6);
     expect(read(rig, { from: 3, to: 3 }).peak).toBe(-1.9);
-  });
-
-  it("doesn't snap for a start while the stopped bar is being stored", () => {
-    const rig = loadListener();
-
-    rig.playing(true);
-    rig.setSums(oneSecond(0.01, 0.5));
-    rig.holdReads();
-    rig.playing(false);
-    // The hold ends and the snap goes out; its store is still to come.
-    rig.elapseOnce();
-
-    const before = rig.snaps();
-
-    rig.playing(true);
-    expect(rig.snaps()).toBe(before);
-    rig.elapse();
-    expect(rig.snaps()).toBe(before);
-    expect(read(rig).allBars).toBe("1");
   });
 
   it("dates a bar when it ended, and by the tempo then, not when its sums arrive", () => {
@@ -305,6 +336,7 @@ describe("listener.js", () => {
     rig.setSums(oneSecond(0.01, 0.5));
     rig.holdReads();
     rig.clock(5000);
+    rig.at(2);
     rig.playing(false);
     // Before the sums arrive, a change lands and the tempo doubles.
     rig.clock(5080);
@@ -356,7 +388,7 @@ describe("listener.js", () => {
     rig.holdReads();
     rig.playing(false);
     expect(status()).toStrictEqual({ ...idle, filing: true });
-    // The hold is over and the snap is out: its store is still to come.
+    // It has looked once, and gen~ was still running.
     rig.elapseOnce();
     expect(status()).toStrictEqual({ ...idle, filing: true });
     rig.elapse();
@@ -381,50 +413,7 @@ describe("listener.js", () => {
     expect(read(rig).peak).toBe(-6);
   });
 
-  it("files nothing while the device is off, nor the bar that spans the gap", () => {
-    const rig = loadListener();
-
-    rig.playing(true);
-    rig.setSums(oneSecond(0.01, 0.5));
-    rig.at(4);
-    rig.deviceOn(false);
-    rig.at(8);
-    rig.at(12);
-    expect(read(rig).allBars).toBe("1");
-
-    // Bar 4's snap goes out while it is off, and is taken once it is back on.
-    rig.holdReads();
-    rig.at(16);
-    rig.deviceOn(true);
-    rig.elapse();
-    expect(read(rig).allBars).toBe("1");
-
-    rig.at(20);
-    rig.elapse();
-    expect(read(rig).allBars).toBe("1, 5");
-  });
-
-  it("waits for gen~ to take the snap before it reads the sums", () => {
-    const rig = loadListener();
-
-    rig.playing(true);
-    rig.setSums(oneSecond(0.01, 0.5));
-    rig.at(4);
-    rig.setSums(oneSecond(0.04, 0.8));
-    rig.holdReads();
-    // The next audio block is still to come.
-    rig.deviceOn(false);
-    rig.at(8);
-    rig.elapseOnce();
-    rig.elapseOnce();
-    expect(read(rig).allBars).toBe("1");
-
-    rig.deviceOn(true);
-    rig.elapse();
-    expect(read(rig, { from: 2, to: 2 }).peak).toBe(-1.9);
-  });
-
-  it("files a bar whose stop snaps before the bar line's snap is read", () => {
+  it("files a bar whose stop lands a little past its end", () => {
     const rig = loadListener();
 
     rig.holdReads();
@@ -546,13 +535,54 @@ describe("listener.js", () => {
       rig.move("live_set tracks 3", 2);
       rig.at(4);
       rig.at(8);
+      rig.at(12);
 
       expect(read(rig, { slot: 1 })).toStrictEqual(
         expect.objectContaining({ measuredBars: "", slots: [2] }),
       );
       expect(read(rig, { slot: 2 })).toStrictEqual(
-        expect.objectContaining({ measuredBars: "2" }),
+        expect.objectContaining({ measuredBars: "3" }),
       );
+    });
+
+    it("gives a bar the slot of its own play, not of one that stopped as it began", () => {
+      const rig = loadListener();
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.slot(0);
+      rig.playing(true);
+      rig.at(4);
+      rig.at(8);
+      // Live says bar 3 began and ended, and gen~ heard none of it.
+      rig.say(12);
+      rig.say(8);
+      rig.playing(false);
+
+      rig.slot(1);
+      rig.playing(true);
+      rig.at(12);
+
+      expect(read(rig, { slot: 1 }).measuredBars).toBe("3");
+      expect(read(rig, { slot: 0 }).measuredBars).toBe("1-2");
+    });
+
+    it("gives a bar it played while Live was stuck to no slot", () => {
+      const rig = loadListener();
+
+      rig.setSums(oneSecond(0.01, 0.5));
+      rig.slot(0);
+      rig.playing(true);
+      // Slot 1 starts at bar 2 or 3: Live says so only after bar 3.
+      rig.hear(4);
+      rig.hear(8);
+      rig.hear(12);
+      rig.slot(1);
+      rig.say(12.1);
+      rig.at(16);
+
+      expect(read(rig, { slot: 0 }).measuredBars).toBe("1");
+      expect(read(rig, { slot: 1 }).measuredBars).toBe("4");
+      expect(read(rig).allBars).toBe("1-4");
     });
 
     it("watches slots only on a regular track", () => {

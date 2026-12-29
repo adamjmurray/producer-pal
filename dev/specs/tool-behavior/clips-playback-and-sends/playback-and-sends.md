@@ -61,9 +61,10 @@ there, so a caller can play bars for a listener without the user. How:
   is beats left at the current tempo, so a tempo change makes it wrong.
 - **A call that stopped the transport waits for the PPal Listeners to save their
   last bar**, so a read sent after it, or along with it, finds this play. It
-  takes 100 to 200 ms, and nothing in a Set with no listener. After about a
-  second it answers anyway, with `listeners` saying the last bar can read as an
-  earlier play. `stop` waits the same way.
+  takes a moment (a buffer of audio, plus any latency ahead of the listener),
+  and nothing in a Set with no listener. After about a second it answers anyway,
+  with `listeners` saying the last bar can read as an earlier play. `stop` waits
+  the same way.
 - **`wait-for-stop` holds the same way on a stop already armed** and gives the
   same answer. With none armed it answers at once: `"no stop armed"`, with
   `playing` read off the transport. Once a stop has ended it repeats how, until

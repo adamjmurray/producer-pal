@@ -72,6 +72,20 @@ describe("buildListenerDevice", () => {
     );
   });
 
+  it("tells the gen~ where the song is without going through the script", () => {
+    expect(box(patcher, "ramp").text).toBe("plugphasor~");
+    expect(box(patcher, "sync").text).toBe("plugsync~");
+    expect(box(patcher, "beats").text).toBe("prepend beats");
+    expect(cords(patcher)).toStrictEqual(
+      expect.arrayContaining([
+        "ramp:0->dsp:2",
+        "sync:6->beats:0",
+        "beats:0->dsp:0",
+      ]),
+    );
+    expect(cords(patcher)).not.toContain("beats:0->code:0");
+  });
+
   it("embeds the DSP in the gen~ and the script in the v8.codebox", () => {
     const gen = box(patcher, "dsp").patcher;
 
@@ -80,6 +94,7 @@ describe("buildListenerDevice", () => {
     expect(gen && cords(gen)).toStrictEqual([
       "gin1:0->gcode:0",
       "gin2:0->gcode:1",
+      "gin3:0->gcode:2",
       "gcode:0->gout1:0",
       "gcode:1->gout2:0",
     ]);

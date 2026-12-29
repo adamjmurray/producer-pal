@@ -35,67 +35,61 @@ committed.
   running sums: power per channel, L/R correlation, the same below 150 Hz, peak,
   clipped samples, mid power in 7 bands (sub 20-60 Hz up to air 6-20 kHz), side
   power and mid x side in the same 7 (with mid, each band's left and right
-  power), mid/side power in 3 bands, and K-weighted power per 100 ms slice (the
-  BS.1770 shelf and high-pass, computed for the sample rate), the peak of each
-  of those slices (the louder channel), and eight counts of samples whose peak
-  (the louder channel) is above -3, -6, ... -24 dBFS. When its `snap` param
-  changes it copies the sums into a buffer and restarts, in the same sample.
-- **The audio is measured 60 ms late** (it passes through on time). Live reports
-  a bar line up to about 32 ms after it and a transport start 10 to 40 ms after
-  (12.4.17), so measuring on time filed the attack of a hit on beat 1 in the bar
-  before (54 of 58 bar lines) and lost the start of every play. Late, 0 of 109
-  bar lines at 60, 120 and 180 BPM did, with six more listeners and a busy CPU
-  in the last run. The cost is a bar's last 13 to 62 ms, which count toward the
-  next bar, so a hit just before the line can land there. That was the better
-  side to err on: far more hits sit on a line than just before it. It still
-  shows: a silent bar straight after a loud one reads the loud one's peak, and
-  isn't called silent. Played by itself it reads right (12 of 12), so the Skill
-  says to do that. Working out from Live's reports where the line was, and
-  having gen~ wait that long before the split, cut the overlap to 0 to 15 ms,
-  but a few ms carry the peak just the same (0 of 24 silent bars read silent).
-  gen~ takes a message only at its next audio block, so a clean split needs a
-  transport signal in the audio itself. With a 2048 audio buffer a snap can also
-  land up to 46 ms late, so there a downbeat's attack can still land in the bar
-  before. `listener.genexpr` and `listener.js` each hold the number, and a test
-  keeps them equal.
+  power), mid/side power in 3 bands, and K-weighted power per slice of about 100
+  ms (the BS.1770 shelf and high-pass, computed for the sample rate), the peak
+  of each of those slices (the louder channel), and eight counts of samples
+  whose peak (the louder channel) is above -3, -6, ... -24 dBFS.
+- **gen~ cuts the sums at the song's beats, in the audio itself.** Each piece (a
+  quarter note, or less in x/8 and x/16 so that every bar ends on a cut) goes to
+  a buffer with the song position it starts and ends at. So nothing depends on
+  when Live reports a bar line, on the audio buffer size, or on how busy Live
+  is. See [Where the song is](#where-the-song-is).
 - **`listener-timing.test.ts`** runs the script on a made-up clock with Live's
-  delays, over many tempos, meters, audio blocks and restarts. Extend it before
-  adding or changing any wait.
+  delays, over many tempos, meters, audio blocks and restarts. It runs the real
+  `listener.genexpr`, turned into JavaScript (`listener-genexpr.ts`), fed by a
+  model of Live's signals (`listener-audio-model.ts`). Only Live shows that gen~
+  agrees: `ppal-read-track-audio-timing` checks that.
 - **Live itself can skip the first hit of a play.** An audio clip played from
   disk sometimes starts silent for up to 150 ms, so the hit isn't in the audio
   and the reading is right to miss it. One-beat plays at 180 BPM: 7 of 96 from
   disk, 0 of 96 with the clip in RAM (`ram_mode`); none of 224 at 120 and 150
   BPM. Put clips in RAM before testing the listener's timing.
-- **v8** (`listener.js`) watches the song time and snaps at the first update
-  after each bar line, so each bar gets its own sums. A jump back of 0.1 beats
-  or more inside the same bar (a loop of one bar or less) ends that pass too: it
-  is filed like a replayed bar and the next one starts, so such a loop is
-  readable while it plays and each pass is stamped when it ended. Bars are
-  counted in the Set's current time signature, like every other tool's song
-  bars, so a signature change in the arrangement shifts the numbering. Fixing it
-  here alone would put the listener's bars out of step with the rest. Audio
-  before the transport starts is dropped, and so is a bar heard for under half a
-  beat, or an eighth of the bar if that is less, and never under 0.15 s, since
-  an `endAfter` stop can land that far into the next bar. So one beat counts in
-  any meter, less the 40 ms or so an `endTime` stop comes early. Replaying a bar
-  replaces it, unless the replay is that short. When a bar ended, and the tempo
-  and meter then, are noted as it ends: its sums arrive a little later, and a
-  change made in between must not look older than the bar. Each bar keeps its
-  full length too, so a read can say when bars were heard only in part. gen~ has
-  one stats buffer, so a snap waits until the last one is read: a stop at
-  `endTime` snaps a few ms after the bar line does, and used to overwrite the
-  last bar's sums.
-- **gen~ numbers its answer.** It takes a snap only on its next audio block, up
-  to 46 ms later with a 2048 buffer, and never while the device is off. So it
-  writes the snap's number last, and the script files a bar only once it sees
-  that number. With none in about 300 ms, it files nothing, and it leaves out
-  the next bar too when that one's sums would span the gap. A fixed wait instead
-  filed the bar before's numbers.
-- **After a stop** the listener hears of it, waits 60 ms for the last of the
-  late audio, and then saves the bar: 100 to 200 ms after the stop. A start
-  within the 60 ms closes the bar at once, and one just after it doesn't reset
-  the sums again: a second snap would queue and cut into the new play. Such a
-  start counts up to 46 ms of the old play in the new one.
+- **v8** (`listener.js`) adds the pieces up into bars and files a bar at its
+  last line. A piece that doesn't carry on from the one before (a loop's end, a
+  jump) files what there is and starts over, so a loop of one bar or less is
+  readable while it plays. Bars are counted in the Set's current time signature,
+  like every other tool's song bars, so a signature change in the arrangement
+  shifts the numbering. Fixing it here alone would put the listener's bars out
+  of step with the rest. When the signature changes during a play, what was
+  heard up to then is filed by the old one, and the new one's first bar reads as
+  heard in part. A stop can change it too, by moving the playhead back: the last
+  bar still counts by the signature it played in. A bar heard for under half a
+  beat, or an eighth of the bar if that is less, isn't either, and never one
+  under 0.15 s. So one beat counts in any meter. Replaying a bar replaces it,
+  unless the replay is that short. Each bar keeps its full length, at the pace
+  of what was heard, so a read can say when it was heard only in part, and when
+  its audio ended, so a change made after it never makes it look new.
+- **A stop can land up to 30 ms past the end of a play** with a 2048 audio
+  buffer. So at a stop or a jump, a last piece under 0.1 s and under half its
+  length is left out: it is the start of the next beat, not part of what was
+  asked for.
+- **Live's reports** still say which Session slot played and which chain the
+  device was in, since the audio can't. They come a moment before or after
+  gen~'s last piece of the bar, so the script keeps them until the bar is filed.
+  A bar Live never reported (it was stuck) counts for no slot. On a move, all
+  that isn't filed yet is dropped.
+- **After a stop** the script looks every 8 ms for gen~ to have heard it, then
+  files the last bar. If gen~'s sample counter stands still the device is off:
+  after about 0.1 s it gives up, and leaves out the piece that spans the gap.
+  Back on, gen~'s delays still hold the song of before, so it waits until they
+  have run out. That counts as a new start of the transport, so after an off and
+  on, a clip read gives only the bars since.
+- **Filters ring on** for a moment after a loud bar, into a quiet one. A piece's
+  bands can't hold more power than its samples do, nor a slice more than its
+  peak allows, so the script cuts each down to that. Each on its own: scaling
+  them together would pull down the bands that don't ring. A silent bar reads
+  silent. A quiet one right after loud bass can still read some of it in its low
+  bands, up to the level of the bar itself; peak and loudness are right.
 - **The call that stopped the transport waits for that**
   (`listener-settling.ts`): a play with `endTime` or `endAfter`, `stop`,
   `wait-for-stop`, and a locator edit that stops playback. It asks every
@@ -105,8 +99,7 @@ committed.
   could have moved its track or started the next play. The wait is counted in
   polls, about a second of them, since a busy Max holds up the listener and the
   polls alike. If it runs out, the result says so in `listeners`. A listener
-  switched off takes about half a second to give up on its last bar, and the bar
-  keeps its older reading.
+  switched off gives up on its last bar, which keeps its older reading.
 - **Not covered:** a read sent while Live still plays, or right after a stop
   made by hand with no call waiting for it.
 - **Reads** go over the plug-in host bus (op `listener_read`, see
@@ -128,6 +121,62 @@ read shows a band 25+ dB below the loudest as a ceiling (`≤-52`). Steeper
 filters don't fix it (8th order gains 3 dB, since most of the leak sits just
 past the band edge), and undoing the leak at read time made other bands worse.
 An FFT would cut the typical error to 2-4 dB, at the cost of a gen~ rewrite.
+
+### Where the song is
+
+Max has two transport signals, and each does something its docs don't say
+(measured in Live 12.4):
+
+- **`plugphasor~`** ramps from 0 to 1 per quarter note in any meter, right to
+  within one sample of the audio, loop wraps included. A start, jump or stop
+  shows at the next 64-sample vector. It holds its value while stopped (the docs
+  say it goes to zero). When a beat falls on the start of a vector it holds 0
+  for that whole vector, which at 120 BPM and 48 kHz is every beat. With an
+  audio buffer of 32 samples a vector is 32 too, and on a jump the ramp holds
+  its value for one before it shows the new place. gen~ must take neither for a
+  stop, so only a ramp that stands still for more than 64 samples has stopped.
+  Those small vectors also run a sample ahead.
+- **`plugsync~`** gives the song position once per vector, one vector late, also
+  while Live's main thread is stuck (0.7 s tried). Wired straight to gen~ it
+  says which beat the ramp is in. Going through the script would lose that. A
+  loop that wraps on a beat looks like any other beat in the ramp, so only this
+  tells its passes apart. Its tempo outlet is in BPM (the docs say samples per
+  beat).
+
+gen~ runs the audio 64 samples late, so it can start a piece where the audio
+started, before the ramp shows it. The ramp and the audio can round a line to
+samples one apart, so three are left out there. A jump to a place off the grid
+could be anywhere in its vector, so that vector is left out. Both only from the
+peak, the level counts and the power: a gap in what the filters hear is a click,
+which put `air` 70 dB too high under a held bass note.
+
+Not covered: a start or a loop's edge under 2 ms before or after a
+sixteenth-note line, but not on it, is taken to be on it, so that much can count
+toward the wrong side. The same goes for a jump that lands in another tempo,
+either way across it.
+
+**Latency ahead of the listener.** A device that delays the audio by 4410
+samples puts it 4410 samples behind both signals, and Live corrects for nothing.
+So gen~ delays the signals by the latency of the devices before it
+(`latency_in_samples`), in its chain and before each rack it is in. On a track
+that others feed, add the longest delay among them: a group hears its own
+tracks' delays, a return or the main track every track's, even while only an
+undelayed track plays. The script looks it up when a play starts, at a read, and
+when the chain's devices change. Live says nothing when latency changes on
+another track, so the script can find out late. Then it files nothing that could
+be split wrong: found at the start of a play, that play's first bar is left out
+(gen~ misses its first moment, which can be the downbeat); found at a read, at
+the stop, or when the listener's own chain changes, all bars of that play so far
+are dropped. Playing again reads them. Latency that changes and changes back
+within a play goes unseen. Behind more than 96000 samples nothing is filed. Not
+covered: a track fed by "Audio From" or another track's "Audio To", and track
+delays.
+
+An earlier design cut the sums when the script saw Live's song time pass a bar
+line. That is 10 to 40 ms late, so the audio was measured 60 ms late to be safe.
+A bar's last 13 to 62 ms then counted toward the next, a quiet bar after a loud
+one read the loud one's peak, and with a 2048 buffer 13 of 48 one-beat plays
+read right.
 
 ## What a read returns
 
@@ -164,15 +213,16 @@ brightest track in the Set because its RMS was among the lowest. So a reading
 gives `lufs`, K-weighted loudness, as its only level besides peak. RMS is still
 measured, for crest.
 
-It is gated as BS.1770 has it. gen~ keeps the K-weighted power of each 100 ms
-slice, and a read forms 400 ms windows stepped by a slice over the range's bars,
-leaves out those under -70 LUFS, then those 10 LU under the average of the rest.
-So rests don't pull a part's loudness down. With every window under the first
-gate, it is the loudness of all of them.
+It is gated as BS.1770 has it. gen~ keeps the K-weighted power of slices of
+about 100 ms (each piece is cut into equal ones), and a read forms 400 ms
+windows stepped by a slice over the range's bars, leaves out those under -70
+LUFS, then those 10 LU under the average of the rest. So rests don't pull a
+part's loudness down. With every window under the first gate, it is the loudness
+of all of them.
 
-A slice cut short by a bar line counts when half of it was heard, and windows
-run across the bars of a range as if they were played in a row. Left and right
-count equally, so a mono track reads 3 dB over its RMS at 1 kHz.
+A slice cut short by a stop counts when half of it was heard, and windows run
+across the bars of a range as if they were played in a row. Left and right count
+equally, so a mono track reads 3 dB over its RMS at 1 kHz.
 
 ### Level spread
 
@@ -200,32 +250,28 @@ dynamics settings; the Skill says to put the listener right before the device):
   little higher than the figures show.
 - **`spike`**: whether the highest peaks are brief spikes or sustained, for
   choosing a clipper or a limiter, and an attack time. It is the median crest of
-  the 100 ms slices whose peak is within 3 dB of the highest slice peak in the
-  range (all its bars pooled). A slice's crest is its sample peak minus its
-  K-weighted level, `20*log10(peak) - 10*log10(power / 2)`: the power is left
-  plus right, so half of it is the mean of the two channels. That is each
-  channel's level only when they match: audio hard-panned before the listener
-  reads 3 dB higher. Over 241 loops, the highest slice crest and the median of
-  all slices tracked peak length poorly, and the top-peak slices tracked it
-  best. K-weighted power did as well as plain RMS, so gen~ keeps no second level
-  per slice. 100 ms is coarse: it tells a spike from a sustained peak and
-  nothing finer, and says nothing about release. The Skill's thresholds (about
-  16 and 13 dB) are rough and come from already-processed loops. One bar can
-  read several dB off: slices restart at each snap, so at a tempo whose beats
-  fall on multiples of 100 ms (120 BPM) every hit lands at the same place in its
-  slice. Pooling 4 or more bars settles it. A last slice under 50 ms is dropped
-  at the snap with its peak, so the range's highest peak (`pk`) can be missing
-  from the slices when the loudest hits all sit right at the bar line. With no
-  slices, or only digital silence, the field is absent.
+  the slices whose peak is within 3 dB of the highest slice peak in the range
+  (all its bars pooled). A slice's crest is its sample peak minus its K-weighted
+  level, `20*log10(peak) - 10*log10(power / 2)`: the power is left plus right,
+  so half of it is the mean of the two channels. That is each channel's level
+  only when they match: audio hard-panned before the listener reads 3 dB higher.
+  Over 241 loops, the highest slice crest and the median of all slices tracked
+  peak length poorly, and the top-peak slices tracked it best. K-weighted power
+  did as well as plain RMS, so gen~ keeps no second level per slice. 100 ms is
+  coarse: it tells a spike from a sustained peak and nothing finer, and says
+  nothing about release. The Skill's thresholds (about 16 and 13 dB) are rough
+  and come from already-processed loops. One bar can read several dB off: slices
+  restart at each beat, so every hit on one lands at the same place in its
+  slice. Pooling 4 or more bars settles it. With no slices, or only digital
+  silence, the field is absent.
 
-The counts sit at stats 38-45, the loudness slices at 46 on, and the slice peaks
-at 558 on, after room for 512 slices (`STATS`, `BINS` and `MAX_SLICES` in
-`listener.js`, the layout comment in `listener.genexpr`: change them together).
-`BUFFER_MS` must hold all of it at 44.1 kHz. A device is one file with its gen~
-and script together, so an older device in a Set has the old script and doesn't
-send the newer fields; a read leaves them out and the rest is unchanged. They
-are not part of the `audioCompare` differences, but the second range's line of
-an `audioCompare` shows its own.
+The layout of a piece in the buffer is in the comment at the top of
+`listener.genexpr`, and `listener.js` has the same numbers: change them
+together. `BUFFER_MS` must hold all the pieces at 32 kHz. A device is one file
+with its gen~ and script together, so an older device in a Set has the old
+script and doesn't send the newer fields; a read leaves them out and the rest is
+unchanged. They are not part of the `audioCompare` differences, but the second
+range's line of an `audioCompare` shows its own.
 
 ### Session clips
 

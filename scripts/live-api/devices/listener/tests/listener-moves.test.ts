@@ -7,7 +7,7 @@ import {
   loadListener,
   oneSecond,
   read,
-} from "./listener-rig-test-helpers.ts";
+} from "./helpers/listener-rig-test-helpers.ts";
 
 const HOME = "live_set tracks 0";
 const OTHER = "live_set tracks 3";
@@ -43,16 +43,19 @@ describe("listener.js moved to another track", () => {
     expect(read(rig, { from: 1, to: 2 }).measuredBars).toBe("");
   });
 
-  it("leaves out the bar it moved in, and reads the bars after it", () => {
+  it("leaves out the bar it moved in and what gen~ was hearing, and reads on after it", () => {
     const rig = heardTwoBars();
 
     rig.at(10);
     rig.move(OTHER, -1);
+    // Only now does the script find out: the rig's one piece per bar makes that
+    // cost it all of bar 4, where a real one is a beat.
     rig.at(12);
     rig.at(16);
+    rig.at(20);
 
     expect(read(rig)).toStrictEqual(
-      expect.objectContaining({ allBars: "4", measuredBars: "4", moved: true }),
+      expect.objectContaining({ allBars: "5", measuredBars: "5", moved: true }),
     );
 
     // Nor does the bar it moved in count for the old track.
@@ -70,8 +73,9 @@ describe("listener.js moved to another track", () => {
     rig.move(HOME, -1);
     rig.at(12);
     rig.at(16);
+    rig.at(20);
 
-    expect(read(rig).allBars).toBe("1-2, 4");
+    expect(read(rig).allBars).toBe("1-2, 5");
   });
 
   it("leaves out the bar it moved in when the transport stops in it", () => {
@@ -84,20 +88,47 @@ describe("listener.js moved to another track", () => {
     expect(read(rig).allBars).toBe("");
   });
 
-  it("files a bar under the track it was heard on when its store waits past a move", () => {
+  it("files a stopped bar under the track it was heard on when gen~ hears the stop after a move", () => {
     const rig = heardTwoBars();
 
+    rig.at(11);
     rig.holdReads();
-    rig.at(12);
+    rig.playing(false);
     rig.move(OTHER, -1);
     expect(read(rig).allBars).toBe("");
     rig.elapse();
-
     expect(read(rig).allBars).toBe("");
 
     rig.move(HOME, -1);
 
     expect(read(rig).allBars).toBe("1-3");
+  });
+
+  it("leaves out the bar it moved in when gen~ ends it before Live does", () => {
+    const rig = heardTwoBars();
+
+    rig.at(10);
+    rig.move(OTHER, -1);
+    rig.hear(12);
+    rig.say(11.9);
+    rig.playing(false);
+    rig.move(HOME, -1);
+
+    expect(read(rig).allBars).toBe("1-2");
+  });
+
+  it("files none of the old track's bars it had yet to read under the new one", () => {
+    const rig = heardTwoBars();
+
+    // Live is stuck for two bars, and the move is what it was busy with.
+    rig.hear(12);
+    rig.hear(16);
+    rig.move(OTHER, -1);
+    rig.at(17);
+    rig.at(20);
+    rig.at(24);
+
+    expect(read(rig).allBars).toBe("6");
   });
 
   it("replaces another track's bar however little of it was heard here", () => {
