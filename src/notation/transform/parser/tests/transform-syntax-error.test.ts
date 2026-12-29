@@ -47,7 +47,7 @@ describe("transform syntax errors name the mistake", () => {
     [
       "wildcard mixed with a beat",
       "3|*-4|1: velocity = 1",
-      'a range can\'t mix a whole bar (N|*) with a beat — write "3|*-4|*" for whole bars or "3|1-4|1" for beats.',
+      'it\'s unclear where 3|*-4|1 ends — write "3|*-<4|1" to stop before 4|1 or "3|*-4|*" to include all of bar 4.',
     ],
     [
       "zero denominator in a range",
@@ -159,7 +159,7 @@ describe("transform syntax error details", () => {
       'use && and || inside where(), not "and".',
     ],
     ["note.pitch == 36: delete", 'write "where(note.pitch == 36): delete"'],
-    ["3|1-4|*: v1", 'write "3|*-4|*" for whole bars or "3|1-4|1" for beats'],
+    ["3|1-<4|*: v1", 'write "3|1-<4|1" to stop before 4|1 or "3|1-4|*"'],
     [
       "velocity = note.velocty",
       "note.velocty doesn't exist — note.* has velocity, pitch, start, duration, probability, deviation, index, count. Did you mean note.velocity?",
@@ -443,6 +443,9 @@ describe("hints that aren't sure fall back to the generic error", () => {
     ["a spaced-out comparison", `v <${" ".repeat(10_000)}5 x`],
     ["a spaced-out comparison with a colon", `v <${" ".repeat(10_000)}5 x: v1`],
     ["a long digit run", `${"1".repeat(10_000)}|x`],
+    ["a long beat after a whole bar", `1|*-2|${"1".repeat(10_000)}`],
+    ["a long offset beat", `1|1+n${"1/".repeat(5000)}`],
+    ["many mixed ranges", "1|1-<1|".repeat(2000)],
     ["a long word", `${"a".repeat(10_000)} b`],
     ["many block-comment openers", "/*".repeat(5000)],
     ["many where( openers", "where(".repeat(2000)],

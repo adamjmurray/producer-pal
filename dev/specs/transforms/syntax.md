@@ -84,8 +84,13 @@
     bars A through B. Each desugars to the half-open range `[first|1, after|1)`
     (end bar = the bar _after_ the last selected bar, end exclusive), so `3|*`
     is exactly bar 3 with no spill onto `4|1`. This is the foolproof "measure N"
-    selector — meter-safe and off-by-one-proof. A mixed `3|*-4|1` (wildcard with
-    a beat bound) is rejected.
+    selector — meter-safe and off-by-one-proof.
+  - **Whole bar mixed with a beat:** accepted where the end is unambiguous, and
+    half-open. `1|*-<2|3` runs from the start of bar 1 up to but not including
+    `2|3` (same as `1|1-<2|3`); `1|3-2|*` runs from `1|3` through the end of
+    bar 2. The other two mixes are rejected with a hint naming both readings:
+    `1|*-2|3` (an inclusive end would catch a note on `2|3`) and `1|3-<2|*` or
+    `1|*-<2|*` (before bar 2, or through it?).
   - **Exclusive-end marker:** `-<` on an ordinary range makes only its end bound
     exclusive — `3|1-<4|1` covers up to but not including `4|1`, and `1|2-<1|4`
     is a sub-bar half-open span (beats 2-3, excluding beat 4). Without the `<`
@@ -109,9 +114,10 @@
   pickup before it, offset from beat 1 — `1|1-n/4`). A **0-indexed bar** (`0|1`,
   `0|*`, `1|1-0|3`, and `split(0|1)`) is rejected with a "bars are 1-indexed"
   steer. A **descending range** (end before start) is rejected for both ordinary
-  ranges (`2|1-1|1`) and whole-bar spans (`3|*-1|*`), mirroring the pitch-range
-  guard; equal bounds (a point range or single-bar span like `3|*-3|*`) stay
-  valid.
+  ranges (`2|1-1|1`) and spans with a whole-bar bound (`3|*-1|*`, `3|*-<2|3`),
+  mirroring the pitch-range guard; equal bounds (a point range or single-bar
+  span like `3|*-3|*`) stay valid. A start at or past the end of a whole-bar end
+  (`3|5-3|*` in 4/4) is rejected too.
 
 - **`where(...)` predicate filter** (optional): a boolean test on note
   properties that further narrows which notes a line touches, **AND-combined**

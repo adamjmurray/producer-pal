@@ -8,6 +8,7 @@ import {
 } from "#src/notation/peggy-error-formatter.ts";
 import { type PeggySyntaxError } from "#src/notation/peggy-parser-types.ts";
 import { diagnoseTransformMistake } from "./helpers/transform-mistakes.ts";
+import { type ParseOptions } from "./transform-parser.ts";
 
 // Whitespace and comment openers are allowed almost everywhere, so listing
 // them as "expected" only buries the real alternatives.
@@ -18,11 +19,13 @@ const NOISE_LITERALS = new Set(["//", "#", "/*"]);
  * likely fix when the mistake is a common one.
  * @param error - The Peggy SyntaxError
  * @param source - The full transform string that failed
+ * @param options - The options the failed parse ran with
  * @returns A message naming the position and the fix
  */
 export function formatTransformSyntaxError(
   error: PeggySyntaxError,
   source: string,
+  options?: ParseOptions,
 ): string {
   return formatSyntaxError(
     "transform syntax error",
@@ -30,7 +33,7 @@ export function formatTransformSyntaxError(
     source,
     (failure) =>
       invisibleCharHint(failure.line.slice(failure.column)) ??
-      diagnoseTransformMistake(failure) ??
+      diagnoseTransformMistake(failure, options) ??
       describeExpected(failure.expected),
   );
 }

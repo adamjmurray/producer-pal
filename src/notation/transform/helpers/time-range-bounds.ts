@@ -50,8 +50,8 @@ export function timeRangeBoundsInMusicalBeats(
 
 /**
  * Test whether a note's absolute musical-beats position falls within a parser
- * time range. End bound is inclusive by default; half-open (`N|*` whole-bar
- * selectors and the `-<` marker) drops a note that lands exactly on the end
+ * time range. End bound is inclusive by default; half-open (a `N|*`
+ * whole-bar end and the `-<` marker) drops a note that lands exactly on the end
  * downbeat. Comparing in the same absolute beats as the bounds keeps the
  * membership gate and the ramp/curve normalization in lockstep.
  *
