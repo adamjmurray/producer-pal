@@ -25,6 +25,7 @@ import {
   updateNonDeviceProperties,
 } from "./update-device-properties.ts";
 import {
+  REPLACED_DEVICE,
   type TargetNotes,
   newTargetNotes,
   noteLanded,
@@ -191,10 +192,7 @@ function notePresetOutcome(
   }
 
   if (outcome.replaced) {
-    noteTarget(
-      notes,
-      "the preset replaced the device with a new one (new id); any automation on the old device is gone",
-    );
+    noteTarget(notes, `the preset ${REPLACED_DEVICE}`);
   }
 
   if (outcome.removedProducerPal === true) {

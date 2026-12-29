@@ -20,6 +20,7 @@ import {
   type SimplerSettingsEntry,
   type SimplerToDrumRackResult,
   type SimplerWriteRequest,
+  type SimplerWriteResult,
 } from "#src/tools/shared/remote-script/simpler-settings/simpler-settings-contract.ts";
 
 /** A Simpler's pitch bend ranges, in semitones. */
@@ -29,6 +30,13 @@ export interface SimplerSettings {
   /** MPE per-note pitch bend, 0-48 */
   notePitchBendRange: number;
 }
+
+/** What each setting came to in a write: its value read back, null when Live
+ * took it but couldn't read it back, or "refused" when Live didn't take it. */
+export type WrittenSimplerSettings = Record<
+  keyof SimplerSettings,
+  number | null | "refused"
+>;
 
 /** The settings a write changes: one or both. */
 export type SimplerSettingsChange = Partial<SimplerSettings>;
@@ -77,25 +85,39 @@ export function lookUpSimplerSettings(
  * @param change - The settings to change, one or both
  * @param deadline - The request deadline from ToolContext, if any
  * @param manage - Whether the caller can use ppal-manage
- * @returns Both settings as the remote script read them back, or why not
+ * @returns What each setting came to, or why none was written
  */
 export async function writeSimplerSettings(
   simpler: LiveAPI,
   change: SimplerSettingsChange,
   deadline: number | null | undefined,
   manage: boolean,
-): Promise<RouteOutcome<SimplerSettings>> {
+): Promise<RouteOutcome<WrittenSimplerSettings>> {
   const request: SimplerWriteRequest = { devicePath: simpler.path, ...change };
-  const outcome = await changeSimpler<SimplerSettingsEntry>(
+  const outcome = await changeSimpler<SimplerWriteResult>(
     SIMPLER_SETTINGS_ROUTES.write,
     request,
     deadline,
     manage,
   );
 
-  return outcome.ok
-    ? { ok: true, result: settingsOf(outcome.result) }
-    : outcome;
+  if (!outcome.ok) {
+    return { ...outcome, reason: withParamNames(outcome.reason) };
+  }
+
+  const { refused = [], ...settings } = outcome.result;
+  const cameTo = (
+    name: keyof SimplerSettingsEntry,
+  ): number | null | "refused" =>
+    refused.includes(name) ? "refused" : settings[name];
+
+  return {
+    ok: true,
+    result: {
+      pitchBendRange: cameTo("pitch_bend_range"),
+      notePitchBendRange: cameTo("note_pitch_bend_range"),
+    },
+  };
 }
 
 /**
@@ -105,7 +127,7 @@ export async function writeSimplerSettings(
  * @param simpler - The Simpler, in slicing mode
  * @param deadline - The request deadline from ToolContext, if any
  * @param manage - Whether the caller can use ppal-manage
- * @returns The new rack's pad count, or why not
+ * @returns The new rack's pad count (null when it couldn't be read), or why not
  */
 export function convertSimplerToDrumRack(
   simpler: LiveAPI,
@@ -155,4 +177,15 @@ function settingsOf(entry: SimplerSettingsEntry): SimplerSettings {
     pitchBendRange: entry.pitch_bend_range,
     notePitchBendRange: entry.note_pitch_bend_range,
   };
+}
+
+/**
+ * Name the settings in the remote script's words as this tool's params do.
+ * @param reason - Why the remote script wrote nothing
+ * @returns The reason, in the params' names
+ */
+function withParamNames(reason: string): string {
+  return reason
+    .replaceAll("note_pitch_bend_range", "notePitchBendRange")
+    .replaceAll("pitch_bend_range", "pitchBendRange");
 }

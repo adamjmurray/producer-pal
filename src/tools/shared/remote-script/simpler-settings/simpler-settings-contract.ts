@@ -40,12 +40,21 @@ export interface SimplerSettingsEntry {
   note_pitch_bend_range: number;
 }
 
+/** What a write answers: each setting read back, null when Live couldn't, and
+ * the settings Live refused when it took the other one. */
+export interface SimplerWriteResult {
+  pitch_bend_range: number | null;
+  note_pitch_bend_range: number | null;
+  refused?: Array<keyof SimplerSettingsEntry>;
+}
+
 export interface SimplerReadResult {
   /** One per path asked, in order */
   simplers: Array<SimplerSettingsEntry | { error: string }>;
 }
 
-/** What converting a sliced Simpler answers: the new Drum Rack's pad count. */
+/** What converting a sliced Simpler answers: the new Drum Rack's pad count, or
+ * null when Live couldn't read the rack back. */
 export interface SimplerToDrumRackResult {
-  pads: number;
+  pads: number | null;
 }

@@ -175,8 +175,14 @@ async function settle(
   if (write.ok) {
     call.landed("pitch bend range");
 
-    for (const { entry, setting } of asked) {
-      settled.set(entry, [landedParam(setting, change, write.result)]);
+    for (const { entry, setting, key } of asked) {
+      const now = write.result[setting];
+
+      settled.set(entry, [
+        now === "refused"
+          ? skippedParam(key, "not set: Live refused it")
+          : landedParam(setting, change[setting] as number, now),
+      ]);
     }
 
     return settled;
@@ -232,22 +238,25 @@ function refuseValue(item: PitchBendEntry): string | null {
 /**
  * The outcome for a setting that was written: its name, and what it reads back.
  * @param setting - The setting
- * @param asked - What the write asked for
- * @param landed - Both settings as the remote script read them back
+ * @param asked - The value the write asked for
+ * @param now - The value read back, or null when Live couldn't read it
  * @returns The outcome
  */
 function landedParam(
   setting: keyof SimplerSettings,
-  asked: SimplerSettingsChange,
-  landed: SimplerSettings,
+  asked: number,
+  now: number | null,
 ): ParamOutcome {
   return {
     name: setting,
-    read: () => landed[setting],
-    writeFailed: (readBack) =>
-      readBack === asked[setting]
-        ? undefined
-        : `landed at ${String(readBack)}, not ${String(asked[setting])}`,
+    read: () => now,
+    writeFailed: () => {
+      if (now == null) {
+        return { detail: `set to ${asked}, but Live couldn't read it back` };
+      }
+
+      return now === asked ? undefined : `landed at ${now}, not ${asked}`;
+    },
   };
 }
 

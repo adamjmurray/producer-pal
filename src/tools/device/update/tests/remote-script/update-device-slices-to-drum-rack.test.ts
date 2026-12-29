@@ -3,14 +3,27 @@
 
 // A Simpler's `sliceToDrumRack` action converts through the remote script once
 // the rest of the target's update is done. Its entry reads like any action's:
-// the action alone when it ran, `ok: false` and why when it didn't.
+// what the new device cost when it ran, `ok: false` and why when it didn't.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
-import { clearMockRegistry } from "#src/test/mocks/mock-registry.ts";
+import {
+  beginWarningCapture,
+  changedNothing,
+} from "#src/shared/max/v8-warning-capture.ts";
+import {
+  type RegisteredMockObject,
+  clearMockRegistry,
+  deleteMockObject,
+} from "#src/test/mocks/mock-registry.ts";
 import { remoteScriptSetup } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 import { SIMPLER_SETTINGS_ROUTES } from "#src/tools/shared/remote-script/simpler-settings/simpler-settings-contract.ts";
-import { livePath, registerMockObject } from "../update-device-test-helpers.ts";
+import {
+  children,
+  livePath,
+  registerMockObject,
+} from "../update-device-test-helpers.ts";
+import { registerPadRack } from "../params/pad-sample/pad-sample-fixtures.ts";
 import { updateAsync } from "./helpers/update-device-async-test-helpers.ts";
 
 vi.mock(
@@ -23,15 +36,18 @@ vi.mock(
 
 const PATH = livePath.track(0).device(0);
 const ACTION = "sliceToDrumRack";
+const REPLACED =
+  "replaced the device with a new one (new id); any automation on the old device is gone";
 const NO_ANSWER = "the Producer Pal remote script did not answer in time";
 
 /**
- * Register a Simpler at t0/d0.
+ * Register a Simpler.
  * @param playbackMode - Live's playback mode; 2 is slicing
+ * @param path - Where it is
  */
-function registerSimpler(playbackMode = 2): void {
+function registerSimpler(playbackMode = 2, path = String(PATH)): void {
   registerMockObject("simpler-1", {
-    path: PATH,
+    path,
     type: "SimplerDevice",
     properties: {
       class_display_name: "Simpler",
@@ -42,30 +58,61 @@ function registerSimpler(playbackMode = 2): void {
   });
 }
 
+/** What is where the Simpler was once the conversion has been asked for. */
+type Left = "rack" | "simpler" | "nothing" | "eq";
+
 /**
- * Answer the conversion, putting a Drum Rack where the Simpler was when it
- * succeeds, as Live does.
+ * Answer the conversion, leaving something where the Simpler was.
  * @param reply - What `requestNode` resolves with
  * @param reply.success - Whether Node answered
  * @param reply.result - What the route said
+ * @param left - What is there afterwards; by default a Drum Rack when the route
+ *   answered with a result, as Live does. "eq" is another device, which
+ *   pushed the Simpler along. The Simpler only dies for "nothing": in Live a
+ *   held one doesn't read as gone after the conversion.
+ * @param path - Where the Simpler was
  */
-function conversionAnswers(reply: {
-  success: boolean;
-  result?: unknown;
-}): void {
+function conversionAnswers(
+  reply: { success: boolean; result?: unknown },
+  left?: Left,
+  path = String(PATH),
+): void {
   vi.mocked(requestNode).mockImplementation(async () => {
     const result = reply.result as { result?: unknown } | undefined;
+    const there = left ?? (result?.result == null ? "simpler" : "rack");
 
-    if (reply.success && result?.result != null) {
+    if (there === "nothing") {
+      deleteMockObject("simpler-1");
+    }
+
+    if (there === "eq") {
+      registerSimpler(2, String(livePath.track(0).device(1)));
+      registerMockObject("eq-5", {
+        path,
+        type: "Eq8Device",
+        properties: { class_display_name: "EQ Eight", can_have_drum_pads: 0 },
+      });
+    }
+
+    if (there === "rack") {
       registerMockObject("rack-9", {
-        path: PATH,
+        path,
         type: "RackDevice",
-        properties: { class_display_name: "Drum Rack" },
+        properties: { class_display_name: "Drum Rack", can_have_drum_pads: 1 },
       });
     }
 
     return reply as Awaited<ReturnType<typeof requestNode>>;
   });
+}
+
+/**
+ * The route's answer when it ran the conversion.
+ * @param pads - The pad count it read, or null when it couldn't
+ * @returns What `requestNode` resolves with
+ */
+function converted(pads: number | null): { success: true; result: unknown } {
+  return { success: true, result: { available: true, result: { pads } } };
 }
 
 describe("updateDevice sliceToDrumRack", () => {
@@ -76,17 +123,14 @@ describe("updateDevice sliceToDrumRack", () => {
   });
 
   it("converts through the remote script and answers with the rack's id", async () => {
-    conversionAnswers({
-      success: true,
-      result: { available: true, result: { pads: 8 } },
-    });
+    conversionAnswers(converted(8));
 
     expect(
       await updateAsync({ id: "simpler-1", actions: [ACTION] }),
     ).toStrictEqual({
       id: "rack-9",
       path: "t0/d0",
-      actions: [{ action: ACTION }],
+      actions: [{ action: ACTION, detail: REPLACED }],
     });
 
     const [route, args] = vi.mocked(requestNode).mock.calls[0] ?? [];
@@ -98,19 +142,141 @@ describe("updateDevice sliceToDrumRack", () => {
   });
 
   it("converts after the call's other actions, whatever the order", async () => {
-    conversionAnswers({
-      success: true,
-      result: { available: true, result: { pads: 8 } },
-    });
+    conversionAnswers(converted(8));
 
     expect(
       await updateAsync({ id: "simpler-1", actions: [ACTION, "reverse"] }),
     ).toStrictEqual(
       expect.objectContaining({
         id: "rack-9",
-        actions: [{ action: ACTION }, { action: "reverse" }],
+        actions: [{ action: ACTION, detail: REPLACED }, { action: "reverse" }],
       }),
     );
+  });
+
+  it("says it converted when only reading the rack back failed", async () => {
+    conversionAnswers(converted(null));
+
+    const capture = beginWarningCapture();
+
+    expect(
+      await updateAsync({ id: "simpler-1", actions: [ACTION] }),
+    ).toStrictEqual({
+      id: "rack-9",
+      path: "t0/d0",
+      actions: [
+        {
+          action: ACTION,
+          detail: `${REPLACED}; Live couldn't read the new Drum Rack back, so read the device to check`,
+        },
+      ],
+    });
+    expect(changedNothing(capture)).toBe(false);
+  });
+
+  it.each([null, 8])(
+    "says it didn't convert when the Simpler is still there (%s pads)",
+    async (pads) => {
+      conversionAnswers(converted(pads), "simpler");
+
+      const capture = beginWarningCapture();
+
+      await expect(
+        updateAsync({ id: "simpler-1", actions: [ACTION] }),
+      ).rejects.toThrow(
+        `no action landed — "${ACTION}": not converted: Live left the Simpler in place`,
+      );
+      expect(changedNothing(capture)).toBe(true);
+    },
+  );
+
+  it.each<[string, string, Parameters<typeof conversionAnswers>[0], Left]>([
+    ["the route answered", "", converted(null), "nothing"],
+    ["nothing answered", `${NO_ANSWER}; `, { success: false }, "nothing"],
+    ["the route couldn't read what is there", "", converted(null), "eq"],
+    [
+      "nothing answered and another device is there",
+      `${NO_ANSWER}; `,
+      { success: false },
+      "eq",
+    ],
+  ])(
+    "names the target by path when neither the Simpler nor a rack is there, and %s",
+    async (_when, why, reply, left) => {
+      const detail = `may have converted: ${why}no Drum Rack can be read there now; read the track to check`;
+
+      conversionAnswers(reply, left);
+
+      const capture = beginWarningCapture();
+
+      expect(
+        await updateAsync({ id: "simpler-1", actions: [ACTION] }),
+      ).toStrictEqual({
+        path: "t0/d0",
+        detail: `no action landed — "${ACTION}": ${detail}; already changed: may have been converted to a Drum Rack`,
+      });
+      expect(changedNothing(capture)).toBe(false);
+    },
+  );
+
+  it("keeps the rest of the entry, without an id, when no device is there", async () => {
+    conversionAnswers(converted(8), "nothing");
+
+    expect(
+      await updateAsync({ id: "simpler-1", name: "Loop", actions: [ACTION] }),
+    ).toStrictEqual({
+      path: "t0/d0",
+      actions: [
+        {
+          action: ACTION,
+          ok: false,
+          detail:
+            "may have converted: no Drum Rack can be read there now; read the track to check",
+        },
+      ],
+    });
+  });
+
+  it.each<[string, Left, object]>([
+    ["when it converted", "rack", { id: "rack-9" }],
+    ["when no rack is there", "nothing", {}],
+  ])(
+    "spells a pad's Simpler the way the call did %s",
+    async (_when, left, address) => {
+      const nested = String(PATH.chain(0).device(0));
+      const path = "t0/d0/pC1/d0";
+
+      const [chain] = registerPadRack();
+
+      (chain as RegisteredMockObject).properties.devices =
+        children("simpler-1");
+      registerSimpler(2, nested);
+      conversionAnswers(converted(8), left, nested);
+
+      const result = await updateAsync({
+        path,
+        name: "Loop",
+        actions: [ACTION],
+      });
+
+      expect(result).toStrictEqual({
+        ...address,
+        path,
+        actions: [expect.objectContaining({ action: ACTION })],
+      });
+    },
+  );
+
+  it("says it converted when nothing answers but the rack is there", async () => {
+    conversionAnswers({ success: false }, "rack");
+
+    expect(
+      await updateAsync({ id: "simpler-1", actions: [ACTION] }),
+    ).toStrictEqual({
+      id: "rack-9",
+      path: "t0/d0",
+      actions: [{ action: ACTION, detail: REPLACED }],
+    });
   });
 
   it("refuses a Simpler that isn't slicing, without asking the remote script", async () => {

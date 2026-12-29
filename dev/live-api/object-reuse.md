@@ -86,6 +86,12 @@ reads the list that held the object instead of looking up the dead id, which
 prints `set id: invalid id` in the Max Console. Do not substitute `exists()` on
 a held object for it.
 
+**A device converted in place doesn't read as gone.** Right after the remote
+script turns a Simpler into a Drum Rack (`sliced_simpler_to_drum_rack`), the
+held Simpler's `path` has not cleared (measured on Live 12.4). So `objectIsGone`
+says nothing there: look up the place again and compare ids. A device replaced
+by a preset (`/hotswap`) has not been measured.
+
 **An id-built object is not different.** Built from `id N`, an object resolves
 to a path immediately and then behaves exactly like a path-built one in every
 case above — including clearing its path on delete while keeping the stale id.

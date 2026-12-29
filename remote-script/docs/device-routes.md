@@ -152,7 +152,9 @@ nothing or a device that isn't a Simpler. One bad path doesn't fail the rest.
 `note_pitch_bend_range` or both, and answers both values read back. Live clamps
 an out-of-range write without saying so and raises on a float, so a value that
 isn't a whole number in range, a call that sets neither, or a device that isn't
-a Simpler is a 400 and nothing is written.
+a Simpler is a 400 and nothing is written. A value Live can't read back is null.
+When Live refuses one of two settings the answer names it in `refused`; when it
+refuses everything asked, that is a 500.
 
 ```sh
 curl -s -X POST localhost:3349/device/simpler/write -d '{"device_path": "live_set tracks 0 devices 0", "pitch_bend_range": 12}'
@@ -162,9 +164,11 @@ curl -s -X POST localhost:3349/device/simpler/write -d '{"device_path": "live_se
 
 Replaces a sliced Simpler with a Drum Rack, one pad per slice, using
 `Live.Conversions.sliced_simpler_to_drum_rack`. Takes one `device_path` and
-answers `{pads}`, the new rack's pad count. Live converts in place before the
-route answers. A device that isn't a Simpler is a 400; a Simpler that isn't in
-slicing mode, a Live without the conversion, or a refusal from Live is a 409.
+answers `{pads}`, the new rack's pad count, or null when Live couldn't read the
+rack back. Live converts in place before the route answers. A device that isn't
+a Simpler is a 400; a Simpler that isn't in slicing mode, a Live without the
+conversion, a refusal from Live, or a Simpler still in place afterwards is
+a 409.
 
 The route must never load a sample: Live crashes when a Simpler's sample is
 replaced and converted in the same main-thread call. See

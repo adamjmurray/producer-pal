@@ -416,7 +416,8 @@ describe("updateDevice - a sample addressed by the pad's own path", () => {
       params: [{ name: "sample", value: KICK }],
       detail:
         "force:true — replaced a Drum Sampler on pad t0/d0/pC1 with a " +
-        "Simpler to load the sample. Its settings are gone.",
+        "Simpler to load the sample. Its settings are gone; any automation " +
+        "on the old device is gone.",
     });
     expect(capturedWarnings()).toStrictEqual([]);
   });

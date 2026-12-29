@@ -14,6 +14,14 @@ import {
   joinDetails,
 } from "#src/tools/shared/helpers/entry-details.ts";
 
+/** What became of a device a new one took the place of. Said every time: Live
+ * can't always tell whether it had any (not while its track plays from
+ * Session). */
+export const OLD_AUTOMATION_GONE = "any automation on the old device is gone";
+
+/** That the target is a new device now, and what that cost. */
+export const REPLACED_DEVICE = `replaced the device with a new one (new id); ${OLD_AUTOMATION_GONE}`;
+
 /** What one target's update has to say beyond its own result. */
 export interface TargetNotes {
   /** What the entry should say, in the order it was found out */

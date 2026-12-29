@@ -48,17 +48,20 @@ class FakeTrack:
 class FakeConversions:
     """Swaps the Simpler for a rack in place, as Live does."""
 
-    def __init__(self, track, pads=8, refuses=None, leaves=False):
+    def __init__(self, track, pads=8, refuses=None, leaves=False, ignores=False):
         self.track = track
         self.pads = pads
         self.refuses = refuses
         self.leaves = leaves
+        self.ignores = ignores
         self.calls = []
 
     def sliced_simpler_to_drum_rack(self, song, simpler):
         if self.refuses is not None:
             raise RuntimeError(self.refuses)
         self.calls.append(simpler)
+        if self.ignores:
+            return
         self.track.devices = [] if self.leaves else [FakeRack(self.pads)]
 
 
@@ -115,12 +118,17 @@ class ToDrumRackTest(unittest.TestCase):
             self.refused(409), "Live refused the conversion: Can only convert if sliced"
         )
 
-    def test_says_so_when_the_rack_cant_be_read_back(self):
+    def test_a_rack_that_cant_be_read_back_still_counts_as_converted(self):
         self.install(FakeConversions(self.track, leaves=True))
 
-        self.assertEqual(
-            self.refused(500), "converted, but Live couldn't read the Drum Rack back"
-        )
+        self.assertEqual(self.convert(), {"pads": None})
+        self.assertEqual(self.conversions.calls, [self.simpler])
+
+    def test_a_simpler_still_in_place_is_a_409(self):
+        self.install(FakeConversions(self.track, ignores=True))
+
+        self.assertEqual(self.refused(409), "Live left the Simpler in place")
+        self.assertEqual(self.conversions.calls, [self.simpler])
 
 
 if __name__ == "__main__":

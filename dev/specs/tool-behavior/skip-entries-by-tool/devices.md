@@ -32,12 +32,23 @@ Part of [Skip entries, tool by tool](README.md).
   note, which no move changes, so it gets no clause.
 - **update-device's `sliceToDrumRack` action runs last, through the remote
   script.** It converts once the target's other writes are done and read back,
-  wherever it sits in `actions`. When it converts, its entry is the action alone
-  and the target's `id` is the new Drum Rack's; the path is unchanged. It is
-  `ok: false` with the reason when the Simpler isn't in slicing mode (nothing is
-  sent), the remote script isn't running or is out of date, or Live refused
-  (`not converted: …`). With no answer the entry says it _may have converted_.
-  If that leaves the target with nothing landed, the target is a skip.
+  wherever it sits in `actions`. When it converts, the target's `id` is the new
+  Drum Rack's, the path is unchanged, and the action's `detail` is
+  `replaced the device with a new one (new id); any automation on the old device is gone`,
+  plus
+  `; Live couldn't read the new Drum Rack back, so read the device to check`
+  when that failed. It only says so when the device in the Simpler's place has a
+  new id and is a Drum Rack, and then it does even with no answer from the
+  remote script. It is `ok: false` with the reason when the Simpler isn't in
+  slicing mode (nothing is sent), the remote script isn't running or is out of
+  date, or Live refused or left the Simpler in place (`not converted: …`). With
+  no answer and the Simpler still in place, the entry keeps its `id` and says it
+  _may have converted_. It says that too when the place is empty or holds some
+  other device, and the target is then named by `path` alone, in the call's
+  spelling. If Live surely changed nothing and nothing else landed, the target
+  is a skip.
+- **A forced pad sample swap says what it cost.** The target's `detail` is
+  `force:true — replaced a Drum Sampler on pad t0/d0/pC1 with a Simpler to load the sample. Its settings are gone; any automation on the old device is gone.`
 - **update-device's `copyParamsFrom` copies one device's settings onto each
   target.** It takes an id or a path, resolved before anything is written; a
   source that doesn't exist, or is a chain or drum pad, refuses the call
@@ -91,13 +102,16 @@ Part of [Skip entries, tool by tool](README.md).
   reason otherwise: not a whole number in range (nothing is sent for it), the
   remote script isn't running ("needs the Producer Pal remote script") or is out
   of date (which says so and how to update it), the remote script refused, or it
-  read back different (`landed at 11, not 12`). The entries are written ahead of
-  the target's other writes, one call per Simpler, the last of each name. A
-  route that doesn't answer, or whose connection is lost after the request went
-  out, may still have written: the entry says the value _may have changed_ and
-  keeps its place (never a lone throw), and the Simplers after it in the call
-  say they weren't tried and to re-run. A write whose expiry ran out before Live
-  started it changed nothing: the entry says
+  read back different (`landed at 11, not 12`). When Live takes one and refuses
+  the other, only the refused entry is `ok: false` (`not set: Live refused it`).
+  One Live took but couldn't read back is `value: null` with the `detail`
+  `set to 12, but Live couldn't read it back`, and no `ok`. The entries are
+  written ahead of the target's other writes, one call per Simpler, the last of
+  each name. A route that doesn't answer, or whose connection is lost after the
+  request went out, may still have written: the entry says the value _may have
+  changed_ and keeps its place (never a lone throw), and the Simplers after it
+  in the call say they weren't tried and to re-run. A write whose expiry ran out
+  before Live started it changed nothing: the entry says
   `not set: ... nothing changed, re-run it`, and the Simplers after it are still
   tried. A call with no time left says the value wasn't set and names the target
   to re-run. Where the sync param write is all there is (create-device, a rack's

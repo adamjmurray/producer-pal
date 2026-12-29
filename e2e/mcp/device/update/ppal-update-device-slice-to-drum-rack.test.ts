@@ -26,6 +26,15 @@ import {
 } from "../helpers/remote-script-test-helpers.ts";
 import { LIVE_12_3 } from "../../e2e-test-set.ts";
 
+/** The conversion's entry: the rack is a new device. */
+const CONVERTED = [
+  {
+    action: "sliceToDrumRack",
+    detail:
+      "replaced the device with a new one (new id); any automation on the old device is gone",
+  },
+];
+
 interface Param {
   name: string;
   value?: unknown;
@@ -213,7 +222,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || LIVE_12_3)(
         actions: ["sliceToDrumRack"],
       });
 
-      expect(entry.actions).toStrictEqual([{ action: "sliceToDrumRack" }]);
+      expect(entry.actions).toStrictEqual(CONVERTED);
       expect(entry.id).not.toBe(id);
 
       const rack = await read(entry.id, ["drum-pads"]);
@@ -236,7 +245,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || LIVE_12_3)(
         actions: ["sliceToDrumRack"],
       });
 
-      expect(entry.actions).toStrictEqual([{ action: "sliceToDrumRack" }]);
+      expect(entry.actions).toStrictEqual(CONVERTED);
 
       const rack = await read(entry.id, ["drum-pads"]);
 
