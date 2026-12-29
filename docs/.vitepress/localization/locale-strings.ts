@@ -17,6 +17,20 @@ export interface LocaleIdentity {
   extraMenuLabel: string;
 }
 
+/**
+ * The homepage animation's text. Each prompt is split into the lines it is
+ * shown on: at most two, each up to 56 Latin or 33 Japanese characters.
+ */
+export interface HeroAnimationStrings {
+  /** What a screen reader says for the whole animation. */
+  label: string;
+  mixPrompt: string[];
+  copyPrompt: string[];
+  serumPrompt: string[];
+  /** Four prompts, typed one after another. */
+  writePrompts: string[][];
+}
+
 /** The text of a translated site that isn't part of any page. */
 export interface LocaleStrings extends LocaleIdentity {
   /** Social title for pages with no title of their own; also the social image's alt text. */
@@ -27,6 +41,7 @@ export interface LocaleStrings extends LocaleIdentity {
   description: string;
   /** The keywords meta tag. */
   keywords: string;
+  heroAnimation: HeroAnimationStrings;
   /** Homepage note that you can chat in this language. Shown in no English page. */
   languageNote: string;
   /** Link on the English homepage to this language's homepage, for visitors whose browser prefers it. */

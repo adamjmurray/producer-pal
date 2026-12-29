@@ -82,6 +82,9 @@ the nav, and that the language picker only offers pages that exist.
 it in another language, and that closing it stores one fixed flag and nothing
 else.
 
+`hero-animation.spec.ts` checks that the homepage animation's prompts are in the
+page's language, fit beside the send button, and finish typing in time.
+
 ## Adding New External Domains
 
 If you add links to new external domains in the documentation, update the

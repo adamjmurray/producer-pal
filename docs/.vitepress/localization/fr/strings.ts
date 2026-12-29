@@ -17,6 +17,25 @@ export const FRENCH: LocaleStrings = {
     "Le serveur MCP ouvert pour Ableton : l'IA pour Ableton Live, à jour avec les dernières fonctions de Live. Fonctionne avec Claude, Gemini, ChatGPT et les modèles locaux.",
   keywords:
     "Ableton MCP, IA pour Ableton, Ableton Live IA, production musicale avec l'IA, serveur MCP Max for Live, Claude Ableton, Gemini Ableton, ChatGPT Ableton, Ableton REST API",
+  heroAnimation: {
+    label:
+      "Animation : des prompts saisis ajoutent un EQ à chaque piste, copient un clip dans tout l'arrangement, ajoutent un synthé avec une automation de filtre, puis créent des clips de notes dans Ableton Live",
+    mixPrompt: [
+      "mets un EQ sur chaque piste, passe-haut partout",
+      "sauf batterie et basse",
+    ],
+    copyPrompt: [
+      "copie le clip de synthé partout sauf dans le build-up",
+      "et le breakdown, ajoute un filtre avec un LFO lent",
+    ],
+    serumPrompt: ["ajoute une piste avec Serum et automatise le filtre"],
+    writePrompts: [
+      ["fais un beat four-on-the-floor"],
+      ["ajoute une ligne de basse en la mineur"],
+      ["maintenant des accords doux"],
+      ["fais-moi écouter ça"],
+    ],
+  },
   languageNote:
     "Vous pouvez déjà discuter avec Producer Pal en français : l'IA vous comprend et répond en français. Le périphérique et l'interface de chat, eux, n'existent pour l'instant qu'en anglais.",
   languageSuggestion: "Cette page existe aussi en français.",

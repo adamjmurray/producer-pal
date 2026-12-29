@@ -16,6 +16,24 @@ export const JAPANESE: LocaleStrings = {
     "オープンなAbleton MCPサーバー。Ableton Liveの最新機能に対応したAIです。Claude、Gemini、ChatGPT、ローカルモデルで使えます。",
   keywords:
     "Ableton MCP, Ableton AI, Ableton Live AI, AI音楽制作, Max for Live MCPサーバー, Claude Ableton, Gemini Ableton, ChatGPT Ableton, Ableton REST API",
+  heroAnimation: {
+    label:
+      "アニメーション：入力したプロンプトで、Ableton Liveの全トラックにEQを追加し、クリップをアレンジメント全体にコピーし、フィルターのオートメーション付きのシンセを追加し、最後にノートの入ったクリップを作成します",
+    mixPrompt: ["全トラックにEQをかけて、ドラムとベース以外はハイパスを入れて"],
+    copyPrompt: [
+      "シンセのクリップをBuild-upとBreakdown以外の全部にコピーして、",
+      "ゆっくり動くLFOフィルターを追加して",
+    ],
+    serumPrompt: [
+      "Serumのトラックを追加して、フィルターにオートメーションを書いて",
+    ],
+    writePrompts: [
+      ["4つ打ちのビートを作って"],
+      ["Aマイナーのベースラインを足して"],
+      ["次はメロウなコードをお願い"],
+      ["聴かせて"],
+    ],
+  },
   languageNote:
     "Producer Palとは、いますぐ日本語でチャットできます。AIは日本語を理解し、日本語で答えます。デバイスとチャットUIの表示は、いまのところ英語のみです。",
   languageSuggestion: "このページは日本語でもご覧いただけます。",

@@ -17,6 +17,22 @@ export const GERMAN: LocaleStrings = {
     "Der offene Ableton-MCP-Server: KI für Ableton Live, passend zu den neuesten Live-Funktionen. Funktioniert mit Claude, Gemini, ChatGPT und lokalen Modellen.",
   keywords:
     "Ableton MCP, KI für Ableton, Ableton Live KI, Musikproduktion mit KI, KI-Musikproduktion, Max for Live MCP-Server, Claude Ableton, Gemini Ableton, ChatGPT Ableton, Ableton REST API",
+  heroAnimation: {
+    label:
+      "Animation: Eingetippte Prompts setzen einen EQ auf jede Spur, kopieren einen Clip durchs ganze Arrangement, fügen einen Synthesizer mit Filter-Automation hinzu und schreiben dann Clips mit Noten in Ableton Live",
+    mixPrompt: ["EQ auf jede Spur, Hochpass auf alles", "außer Drums und Bass"],
+    copyPrompt: [
+      "kopier den Synth-Clip überallhin, außer in Build-up",
+      "und Breakdown, dazu einen Filter mit langsamem LFO",
+    ],
+    serumPrompt: ["leg eine Spur mit Serum an und automatisier den Filter"],
+    writePrompts: [
+      ["mach einen Four-on-the-Floor-Beat"],
+      ["dazu eine Bassline in a-Moll"],
+      ["jetzt ein paar weiche Akkorde"],
+      ["lass mal hören"],
+    ],
+  },
   languageNote:
     "Du kannst mit Producer Pal schon jetzt auf Deutsch chatten: Die KI versteht dich und antwortet auf Deutsch. Das Gerät und die Chat-Oberfläche selbst gibt es bisher nur auf Englisch.",
   languageSuggestion: "Diese Seite gibt es auch auf Deutsch.",

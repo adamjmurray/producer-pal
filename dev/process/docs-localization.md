@@ -62,13 +62,18 @@ The site's code is in `docs/.vitepress/localization/`, and the script is in
 `scripts/build-and-release/helpers/docs-localization/`. Each language has a
 folder in `docs/.vitepress/localization/` with three files:
 
-| File          | What it holds                                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `strings.ts`  | Nav labels, footer, search labels, site title, "chat in German" and "machine-translated" notes, homepage suggestion |
-| `glossary.md` | How to translate music and Ableton Live terms, and style rules                                                      |
-| `keywords.md` | Search keywords for titles, descriptions and headings                                                               |
+| File          | What it holds                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `strings.ts`  | Nav labels, footer, search labels, site title, "chat in German" and "machine-translated" notes, homepage suggestion and animation |
+| `glossary.md` | How to translate music and Ableton Live terms, and style rules                                                                    |
+| `keywords.md` | Search keywords for titles, descriptions and headings                                                                             |
 
 `glossary.md` one level up lists what stays in English in every language.
+
+The prompts in the homepage animation (`theme/PromptToMusic.vue`) are in
+`strings.ts` too, split by hand into the lines they are shown on. The Live Set
+drawn below them stays in English. When the English prompts change, update the
+translations by hand.
 
 `strings.ts` is written by hand. A nav label that isn't in it shows in English,
 so add new labels when you add a page to the nav.

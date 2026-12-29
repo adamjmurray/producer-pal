@@ -17,6 +17,7 @@ import {
 import { localizeSitemap } from "./localization/localize-sitemap.ts";
 import { splitSearchWords } from "./localization/split-search-words.ts";
 import { localizeNavigation } from "./localization/localize-navigation.ts";
+import { type HeroAnimationStrings } from "./localization/locale-strings.ts";
 import {
   ENGLISH,
   ROOT_LOCALE,
@@ -197,11 +198,13 @@ export default defineConfig<ThemeConfig>({
     pageData.frontmatter.version = VERSION;
 
     // Read by the language picker (theme/use-languages.ts) and the homepage's
-    // suggestion (theme/use-language-suggestion.ts). Not in themeConfig, which
-    // VitePress writes into every page's HTML, where search engines see it.
+    // suggestion (theme/use-language-suggestion.ts) and animation
+    // (theme/PromptToMusic.vue). Not in themeConfig, which VitePress writes
+    // into every page's HTML, where search engines see it.
     Object.assign(pageData, {
       versions,
       languageSuggestions: languageSuggestions(locale, page, versions),
+      heroAnimation: heroAnimation(locale, page),
     });
   },
 
@@ -279,6 +282,21 @@ function socialTitle(title: string | undefined, fallback = SITE_TITLE): string {
   }
 
   return title.includes("Producer Pal") ? title : `${title} — Producer Pal`;
+}
+
+/**
+ * Pick the text of the homepage animation, which holds its own English.
+ * @param locale the page's locale key
+ * @param page page, like `guide/chat-ui` or `index`
+ * @returns the text, or nothing for an English page or any but the homepage
+ */
+function heroAnimation(
+  locale: string,
+  page: string,
+): HeroAnimationStrings | undefined {
+  return page === "index"
+    ? TRANSLATED_LOCALES[locale]?.heroAnimation
+    : undefined;
 }
 
 /**
