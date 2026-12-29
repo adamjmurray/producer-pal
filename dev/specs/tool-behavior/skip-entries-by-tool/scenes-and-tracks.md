@@ -34,18 +34,39 @@ Part of [Skip entries, tool by tool](README.md).
   channel isn't told about the old type's channel. The `detail` says
   `its mixer automation is gone` when there was any, and
   `mixer automation, if it had any, is gone` when Live can't say (the track
-  wasn't following the arrangement). A remote script too old to carry them gets
-  a `detail` saying they aren't on the new track. The values the call wrote are
-  written again on the new track, over the carried ones, and the entry reports
-  what that track kept. A value the new track won't take is a `detail` that
-  names it and what landed before it (`; already changed: …`); the conversion
-  still reports as landed. A kept source keeps its values. A conversion that
-  didn't happen is a `detail` (`not converted: …`): a return or main track, a
-  track holding the Producer Pal device (directly or inside a rack or pad: it
-  would move or be deleted), a group track, a track with no devices, a clip-less
-  track that is its group's only child (Live crashes on it), or no remote
-  script. With nothing else asked of the track it is a skip. With no answer the
-  entry says it _may have converted_.
+  wasn't following the arrangement). Live also drops the routing of other tracks
+  whose input or output led to the removed track, and of Compressors whose
+  sidechain did. They aren't put back: that would take an undo step of its own.
+  The `detail` ends with what a follow-up call can set again, by track or
+  device, param and value:
+  `; routing lost on other tracks, to set again: t5 (id 7) inputRoutingType "Kit" and inputRoutingChannel "Pre FX"`.
+  The type is the new track's name, or for a Compressor its id
+  (`sidechainSourceTrackId "12" and sidechainChannel "Pre FX"`). The channel is
+  left out when there was none, and named alone when only it changed. A type the
+  new track isn't offered for (audio into it, since it takes MIDI) has no value
+  to set:
+  `; routing lost on other tracks, which the new track can't take: t7 (id 11) outputRoutingType`.
+  Each list names 8 and counts the rest (`, and 32 more`), which a read of the
+  tracks finds. It is written once every target is done, so it names each track
+  where it sits then, and a track the same call replaced by the new one in its
+  place; a Compressor gone with its track is `a Compressor on t6 (id 14)`. A
+  routing Live kept isn't named, nor a type a later target of the call set
+  itself. When the other tracks can't be read, it says they
+  `may have lost that routing`. This is part of the target's entry, not a
+  warning: it is what converting that track cost. A remote script too old to
+  carry the settings gets a `detail` saying they aren't on the new track, and
+  one too old to look for the other tracks' routings gets nothing about them.
+  The values the call wrote are written again on the new track, over the carried
+  ones, and the entry reports what that track kept. A value the new track won't
+  take is a `detail` that names it and what landed before it
+  (`; already changed: …`); the conversion still reports as landed. A kept
+  source keeps its values. A conversion that didn't happen is a `detail`
+  (`not converted: …`): a return or main track, a track holding the Producer Pal
+  device (directly or inside a rack or pad: it would move or be deleted), a
+  group track, a track with no devices, a clip-less track that is its group's
+  only child (Live crashes on it), or no remote script. With nothing else asked
+  of the track it is a skip. With no answer the entry says it _may have
+  converted_.
 - **update-track names every track where it sits when the call ends.** Each
   conversion shifts the tracks after it, so once every target is done each
   written entry's `path` (a take lane's too) and each `converted.track.path` is

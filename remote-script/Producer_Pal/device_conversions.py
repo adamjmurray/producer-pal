@@ -15,6 +15,7 @@ import Live
 
 from . import hotswap
 from .clip_address import regular_track
+from .dependent_routings import find_dependent_routings, locate_routings
 from .errors import RouteError
 from .params import parse_whole
 from .producer_pal_device import holds_producer_pal
@@ -26,13 +27,16 @@ def track_to_drum_rack(bridge, params):
 
     Live keeps a source track that has clips, and deletes one that has none. The
     new track then takes its name and color but not its mixer, routing or
-    monitoring, so those are carried over here.
+    monitoring, so those are carried over here. Live also drops other tracks'
+    routings to the source.
     Answers `{track_index, source_removed}`: where the new track is now. When the
     source is gone, `not_carried` lists the settings the new track didn't take,
     `lost_routing_types` names the routing types among them,
     `routing_channels` names the channels the caller has to check (see
-    track_mix_settings.py), and `automation_lost` says whether the source's
-    mixer had automation, or is None when Live can't say.
+    track_mix_settings.py), `dependent_routings` lists the other tracks'
+    routings that led to the source (see dependent_routings.py), and
+    `automation_lost` says whether the source's mixer had automation, or is None
+    when Live can't say.
     """
     song = bridge.song
     track = regular_track(song, params.get("track"))
@@ -44,7 +48,8 @@ def track_to_drum_rack(bridge, params):
     if any(holds_producer_pal(device) for device in track.devices):
         raise RouteError(409, "the track holds the Producer Pal device")
     # Live crashes when it deletes a group's only track here.
-    if not _has_clips(track) and _is_only_child(song, track):
+    has_clips = _has_clips(track)
+    if not has_clips and _is_only_child(song, track):
         raise RouteError(
             409,
             "Live can't convert a track with no clips that is the only track in its group",
@@ -54,6 +59,8 @@ def track_to_drum_rack(bridge, params):
     index = list(song.tracks).index(track)
     before = _keys(song)
     settings = read_mix_settings(track)
+    # Live keeps a track that has clips, and what is routed to it.
+    dependents = [] if has_clips else find_dependent_routings(song, track)
     _select(song, track)
     try:
         convert(song, index)
@@ -67,6 +74,7 @@ def track_to_drum_rack(bridge, params):
         carry_mix_settings(settings, song.tracks[new_index]),
         track_index=new_index,
         source_removed=True,
+        dependent_routings=locate_routings(dependents, song),
         automation_lost=settings["automated"],
     )
 

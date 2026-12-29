@@ -55,6 +55,7 @@ interface MixRead extends PathRead {
 
 interface DeviceRead {
   type: string;
+  parameters?: Array<{ name: string; value: unknown }>;
 }
 
 interface TrackRead {
@@ -114,6 +115,67 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("update-track convert", () => {
         arguments: { ...target, include: ["mixer", "routings"] },
       }),
     );
+  }
+
+  /**
+   * Make a track after the others.
+   * @param type - Its type
+   * @param name - Its name
+   * @returns Its id and path
+   */
+  async function createNamedTrack(
+    type: "audio" | "midi",
+    name: string,
+  ): Promise<PathRead> {
+    const track = parseToolResult<PathRead>(
+      await ctx.client!.callTool({
+        name: "ppal-create-track",
+        arguments: { type, name },
+      }),
+    );
+
+    await sleep(150);
+
+    return track;
+  }
+
+  /**
+   * What a Compressor's sidechain listens to.
+   * @param id - The Compressor's id
+   * @returns The source track's id and the channel
+   */
+  async function readSidechain(id: string): Promise<unknown[]> {
+    const device = parseToolResult<DeviceRead>(
+      await ctx.client!.callTool({
+        name: "ppal-read-device",
+        arguments: { id, include: ["params"], paramSearch: "sidechain" },
+      }),
+    );
+
+    return ["sidechainSourceTrackId", "sidechainChannel"].map(
+      (param) => device.parameters?.find(({ name }) => name === param)?.value,
+    );
+  }
+
+  /**
+   * Set device params in one call.
+   * @param id - The device's id
+   * @param params - Their values, by name, in order
+   */
+  async function setParams(
+    id: string,
+    params: Record<string, string>,
+  ): Promise<void> {
+    await ctx.client!.callTool({
+      name: "ppal-update-device",
+      arguments: {
+        id,
+        params: Object.entries(params).map(([name, value]) => ({
+          name,
+          value,
+        })),
+      },
+    });
   }
 
   it("refuses the track Live would crash on, and Live keeps running", async () => {
@@ -311,6 +373,130 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("update-track convert", () => {
       source.outputRoutingChannel?.name,
     );
     expect(kit.inputRoutingType?.name).toBe("Computer Keyboard");
+  });
+
+  it("names the routings other tracks lost with a removed source, and they can be set again", async () => {
+    const name = "Routed Kit";
+    const index = await createMidiTrack(ctx.client!);
+
+    await createTestDevice(ctx.client!, "Operator", `t${index}`);
+    await update({ path: `t${index}`, name });
+
+    const listener = await createNamedTrack("audio", "Kit Listener");
+    const feeder = await createNamedTrack("midi", "Kit Feeder");
+    const compressor = await createTestDevice(
+      ctx.client!,
+      "Compressor",
+      listener.path,
+    );
+
+    const routings = async (): Promise<unknown[]> => {
+      const input = await readMix({ id: listener.id });
+      const output = await readMix({ id: feeder.id });
+
+      return [
+        input.inputRoutingType?.name,
+        input.inputRoutingChannel?.name,
+        output.outputRoutingType?.name,
+        ...(await readSidechain(compressor)),
+      ];
+    };
+
+    const source = await readMix({ path: `t${index}` });
+
+    await update({ id: listener.id, inputRoutingType: name });
+    await update({ id: feeder.id, outputRoutingType: name });
+    await setParams(compressor, { sidechainSourceTrackId: source.id });
+    // Live offers a new type's channels a tick after the type.
+    await sleep(150);
+    await update({ id: listener.id, inputRoutingChannel: "Pre FX" });
+    await setParams(compressor, { sidechainChannel: "Pre FX" });
+    await sleep(150);
+
+    const feederChannel = (await readMix({ id: feeder.id }))
+      .outputRoutingChannel?.name;
+
+    expect(await routings()).toStrictEqual([
+      name,
+      "Pre FX",
+      name,
+      source.id,
+      "Pre FX",
+    ]);
+
+    const entry = parseToolResult<Entry>(
+      await update({ path: `t${index}`, convert: "drum-rack" }),
+    );
+
+    expect(entry.converted?.sourceRemoved).toBe(true);
+    await sleep(150);
+
+    const made = entry.converted!.track.id;
+    const [inputType, , outputType, sidechain] = await routings();
+
+    expect(inputType).toBe("No Input");
+    expect(entry.detail).toContain(
+      "; routing lost on other tracks, to set again: ",
+    );
+    expect(entry.detail).toContain(
+      `${listener.path} (id ${listener.id}) inputRoutingType "${name}" and inputRoutingChannel "Pre FX"`,
+    );
+    // Whatever Live did to the others, the entry says so.
+    expect(
+      entry.detail?.includes(`(id ${feeder.id}) outputRoutingType "${name}"`),
+    ).toBe(outputType !== name);
+    expect(
+      entry.detail?.includes(
+        `(id ${compressor}) sidechainSourceTrackId "${made}" and sidechainChannel "Pre FX"`,
+      ),
+    ).toBe(sidechain !== made);
+
+    // As the entry suggests: each type and its channel in one call.
+    await update({
+      id: listener.id,
+      inputRoutingType: name,
+      inputRoutingChannel: "Pre FX",
+    });
+    await update({
+      id: feeder.id,
+      outputRoutingType: name,
+      outputRoutingChannel: feederChannel,
+    });
+    await setParams(compressor, {
+      sidechainSourceTrackId: made,
+      sidechainChannel: "Pre FX",
+    });
+    await sleep(300);
+    expect(await routings()).toStrictEqual([
+      name,
+      "Pre FX",
+      name,
+      made,
+      "Pre FX",
+    ]);
+  });
+
+  it("doesn't ask to route audio into the new track, which takes MIDI", async () => {
+    const name = "Audio Source";
+    const source = await createNamedTrack("audio", name);
+    const feeder = await createNamedTrack("audio", "Audio Feeder");
+
+    await createTestDevice(ctx.client!, "Reverb", source.path);
+    await update({ id: feeder.id, outputRoutingType: name });
+    await sleep(150);
+    expect((await readMix({ id: feeder.id })).outputRoutingType?.name).toBe(
+      name,
+    );
+
+    const entry = parseToolResult<Entry>(
+      await update({ id: source.id, convert: "drum-rack" }),
+    );
+
+    expect(entry.converted?.sourceRemoved).toBe(true);
+    expect(entry.detail).toContain(
+      `; routing lost on other tracks, which the new track can't take: ${feeder.path} (id ${feeder.id}) outputRoutingType`,
+    );
+    expect(entry.detail).not.toContain("to set again");
   });
 
   it("writes a take lane named after a converting track on the lane's own track", async () => {

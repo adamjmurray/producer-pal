@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { type TrackToDrumRackResult } from "#src/tools/shared/remote-script/device-conversions/device-conversions-contract.ts";
-import { lostRoutingChannels } from "./lost-routing-channels.ts";
+import { lostRoutings } from "./lost-routings.ts";
+import { paramFor } from "./setting-params.ts";
 
 /**
  * Say that Live removed a converted track, and what of it isn't on the new one.
@@ -32,11 +33,18 @@ export async function removedSourceDetail(
     // The call may have written only some of the sends.
     (setting) => setting === "sends" || own[paramFor(setting)] == null,
   );
+  const lostChannels = await lostRoutings(
+    Object.entries(channels).map(([property, name]) => ({
+      on: made,
+      property,
+      name,
+    })),
+  );
   // Routings go with their value: the source is gone, so nothing else has it.
   const values = { ...result.lost_routing_types, ...channels };
   const lost = [
     ...settings,
-    ...(await lostRoutingChannels(made, channels)),
+    ...lostChannels.map(({ property }) => property),
   ].map((setting) =>
     values[setting] == null
       ? paramFor(setting)
@@ -48,30 +56,6 @@ export async function removedSourceDetail(
 }
 
 // --- Helpers below main export ---
-
-/** What the call names each setting the remote script carries. */
-const SETTING_PARAMS: Record<string, string> = {
-  volume: "gainDb",
-  panning: "pan",
-  panning_mode: "panningMode",
-  left_split_stereo: "leftPan",
-  right_split_stereo: "rightPan",
-  crossfade_assign: "crossfader assignment",
-  current_monitoring_state: "monitoringState",
-  input_routing_type: "inputRoutingType",
-  input_routing_channel: "inputRoutingChannel",
-  output_routing_type: "outputRoutingType",
-  output_routing_channel: "outputRoutingChannel",
-};
-
-/**
- * What the call names a setting.
- * @param setting - Its Live API name
- * @returns The param, or the setting's own name when they are the same
- */
-function paramFor(setting: string): string {
-  return SETTING_PARAMS[setting] ?? setting;
-}
 
 /**
  * The channels the new track should end up on: the source's, but the call's own

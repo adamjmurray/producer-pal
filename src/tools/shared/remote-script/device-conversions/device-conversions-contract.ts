@@ -20,6 +20,15 @@ export interface TrackToDrumRackRequest {
   track: string;
 }
 
+/** Another track's routing, or its device's, that led to a removed track. */
+export interface DependentRouting {
+  /** The Live path of the track or device */
+  path: string;
+  routing: "input_routing" | "output_routing";
+  /** The channel it was on, or null when its type had none */
+  channel: string | null;
+}
+
 /** What that conversion answers. */
 export interface TrackToDrumRackResult {
   /** Where the new track is now */
@@ -41,6 +50,11 @@ export interface TrackToDrumRackResult {
    * has no channels, and when the type itself wasn't carried.
    */
   routing_channels?: Record<string, string>;
+  /**
+   * Other tracks' routings that led to the removed source, for V8 to check:
+   * Live drops them within a tick or so. Absent from an older script.
+   */
+  dependent_routings?: DependentRouting[];
   /**
    * Whether the removed source's mixer had automation, which isn't carried.
    * Null when Live can't say: the track wasn't following the arrangement.

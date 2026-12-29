@@ -33,7 +33,8 @@ import {
   type TrackMixerApplied,
   applyMixerProperties,
 } from "../track-mixer-updates.ts";
-import { removedSourceDetail } from "../removed-source-detail.ts";
+import { replacedTrack } from "../convert/dependent-routings.ts";
+import { removedSourceDetail } from "../convert/removed-source-detail.ts";
 import { noteListenerCantHear } from "../listener-cant-hear.ts";
 import { applyMonitoringState } from "../track-monitoring-updates.ts";
 import {
@@ -46,7 +47,10 @@ import {
   type UpdateTakeLaneResult,
   updateTakeLane,
 } from "../track-take-lanes.ts";
-import { type TrackConverted, trackToDrumRack } from "../track-to-drum-rack.ts";
+import {
+  type TrackConverted,
+  trackToDrumRack,
+} from "../convert/track-to-drum-rack.ts";
 import { type TrackChecked } from "./check-track-call.ts";
 import { type UpdateTrackArgs } from "./parse-track-call.ts";
 import { type TrackPayload } from "./resolve-track-targets.ts";
@@ -216,7 +220,16 @@ async function reportRemovedSource(
   },
 ): Promise<UpdateTrackResult> {
   const { step, ask, asked, notes } = again;
-  const made = LiveAPI.from(converted.track.id);
+  const madeId = converted.track.id;
+
+  step.checked.replaced.push(
+    replacedTrack(
+      { index: step.index, source: id, made: madeId },
+      removed.dependent_routings,
+    ),
+  );
+
+  const made = LiveAPI.from(madeId);
   const landed: string[] = [];
   const movedNotes = newTargetNotes((phrase) => {
     landed.push(phrase);

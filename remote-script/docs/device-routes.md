@@ -197,6 +197,13 @@ the source's type. A channel is left out when the new track had that type and
 channel all along, when the type has no channels, and when the type itself
 wasn't carried.
 
+Live also drops every routing that led to the deleted source: the input or
+output of any other track, and the sidechain input of a Compressor on one. The
+route doesn't put them back. `dependent_routings` lists them (empty when there
+were none): the `path` of the track or device (`live_set tracks 5 devices 0`),
+the `routing` (`input_routing` or `output_routing`), and the `channel` it was on
+(`null` when it had none).
+
 A group track, a track with no devices, a track holding the Producer Pal device
 (directly or inside a rack, found by name), or a refusal from Live is a 409. So
 is a track with no clips that is the only track in its group: Live crashes on

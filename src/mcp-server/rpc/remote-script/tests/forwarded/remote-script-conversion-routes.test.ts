@@ -18,6 +18,13 @@ describe("remoteScript.track.toDrumRack", () => {
       track_index: 3,
       source_removed: true,
       not_carried: ["volume"],
+      dependent_routings: [
+        {
+          path: "live_set tracks 1",
+          routing: "input_routing",
+          channel: "Pre FX",
+        },
+      ],
       automation_lost: true,
     };
     const remote = await answerWith({ body });

@@ -30,6 +30,14 @@ class FakeSlot:
         self.has_clip = has_clip
 
 
+class FakeRouting:
+    """A routing type that leads to a track."""
+
+    def __init__(self, track):
+        self.display_name = "Kit"
+        self.attached_object = track
+
+
 class FakeEffect:
     name = "EQ"
     class_name = "Eq8"
@@ -86,6 +94,7 @@ class FakeView:
 class FakeSong:
     def __init__(self, tracks):
         self.tracks = tracks
+        self.return_tracks = []
         self.master_track = FakeTrack(devices=[])
         self.view = FakeView()
 
@@ -198,6 +207,7 @@ class TrackToDrumRackTest(ConversionTest):
                 "not_carried": [],
                 "lost_routing_types": {},
                 "routing_channels": {},
+                "dependent_routings": [],
                 "automation_lost": False,
             },
         )
@@ -215,6 +225,42 @@ class TrackToDrumRackTest(ConversionTest):
 
         self.assertIs(self.song.tracks[1], self.conversions.made)
         self.assertTrue(self.conversions.made.mute)
+
+    def route_to(self, listener, source):
+        """Route a track's input from another."""
+        # The new track is made during the conversion, so they all get one.
+        FakeTrack._live_ptr = property(id)
+        self.addCleanup(lambda: delattr(FakeTrack, "_live_ptr"))
+        listener.input_routing_type = FakeRouting(source)
+        listener.available_input_routing_channels = [object()]
+        listener.input_routing_channel = types.SimpleNamespace(display_name="Pre FX")
+
+    def test_names_the_tracks_that_were_routed_to_a_deleted_source(self):
+        listener = FakeTrack()
+        source = FakeTrack()
+        self.start([source, listener])
+        self.route_to(listener, source)
+
+        answer = self.convert()
+
+        self.assertEqual(
+            answer["dependent_routings"],
+            [
+                {
+                    "path": "live_set tracks 1",
+                    "routing": "input_routing",
+                    "channel": "Pre FX",
+                }
+            ],
+        )
+
+    def test_names_no_track_routed_to_a_kept_source(self):
+        listener = FakeTrack()
+        source = FakeTrack(clips=True)
+        self.start([source, listener])
+        self.route_to(listener, source)
+
+        self.assertEqual(self.convert(), {"track_index": 1, "source_removed": False})
 
     def test_leaves_the_new_track_alone_when_live_kept_the_source(self):
         source = FakeTrack(clips=True)

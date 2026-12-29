@@ -320,8 +320,9 @@ be copied when the Producer Pal remote script is running.
 - Put a track's devices on a pad of a new Drum Rack (`convert: "drum-rack"`), on
   a new track right after it. A track with clips is kept; one with none is
   replaced by the new track, which keeps its mixer, routing and monitoring
-  settings but not its automation. It may not keep the input or output channel;
-  the result says which one to set again. Needs the
+  settings but not its automation. It may not keep the input or output channel,
+  and other tracks and Compressor sidechains that were routed to it lose that
+  routing; the result says what to set again. Needs the
   [remote script](/guide/remote-script)
 - Update multiple tracks at once
 

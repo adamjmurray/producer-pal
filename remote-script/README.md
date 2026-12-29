@@ -290,6 +290,8 @@ has already counted.
   drum pad's chain onto a new track
 - `track_mix_settings.py`: carrying a track's mixer, routing and monitoring to
   another track
+- `dependent_routings.py`: finding the other tracks routed to a track that Live
+  is about to delete
 - `undo.py`: Live's undo history: closing the pending step, undo and redo
 - `gen_ui_routes.py`, `watches.py`, `ui_widgets.py`: the generative UI (see
   below)

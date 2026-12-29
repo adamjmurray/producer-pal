@@ -11,13 +11,13 @@ import {
   clearMockRegistry,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import { lostRoutingChannels } from "../../helpers/lost-routing-channels.ts";
+import { lostRoutings } from "../../helpers/convert/lost-routings.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 
 const INPUT = "input_routing_channel";
 const OUTPUT = "output_routing_channel";
 
-describe("lostRoutingChannels", () => {
+describe("lostRoutings", () => {
   let track: RegisteredMockObject;
   let now: number;
   /** What Live does once this much time has passed, in order. */
@@ -68,9 +68,17 @@ describe("lostRoutingChannels", () => {
     later.push({ at, run: () => select(property, name) });
   }
 
-  /** Look for lost channels, on the track the tests share. */
-  function lost(wanted: Record<string, string>): Promise<string[]> {
-    return lostRoutingChannels(LiveAPI.from("kit"), wanted);
+  /** Look for lost routings, on the track the tests share. */
+  async function lost(wanted: Record<string, string>): Promise<string[]> {
+    const routings = await lostRoutings(
+      Object.entries(wanted).map(([property, name]) => ({
+        on: LiveAPI.from("kit"),
+        property,
+        name,
+      })),
+    );
+
+    return routings.map(({ property }) => property);
   }
 
   it.each([10, 60, 110, 190])(

@@ -17,7 +17,8 @@ import {
 } from "../track-routing-updates.ts";
 import { type TrackSends, trackSendsAt } from "../track-send-updates.ts";
 import { paramsTakeLanesIgnore } from "../track-take-lanes.ts";
-import { type TrackConversionCall } from "../track-to-drum-rack.ts";
+import { type ReplacedTrack } from "../convert/dependent-routings.ts";
+import { type TrackConversionCall } from "../convert/track-to-drum-rack.ts";
 import { type UpdateTrackArgs, type TrackCall } from "./parse-track-call.ts";
 import { type TrackPayload } from "./resolve-track-targets.ts";
 
@@ -38,6 +39,8 @@ export interface TrackChecked extends PairedLabels {
   named: number;
   /** The request deadline and the manage flag, for `convert` */
   conversion: TrackConversionCall;
+  /** The tracks Live removed, added to as `convert` replaces each */
+  replaced: ReplacedTrack[];
 }
 
 /**
@@ -89,5 +92,6 @@ export function checkTrackCall(
     sent,
     named: targets.length,
     conversion: { deadline: ctx.deadline, manage: manageOffered(ctx) },
+    replaced: [],
   };
 }

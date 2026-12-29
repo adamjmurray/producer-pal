@@ -58,7 +58,7 @@ def read_mix_settings(track):
     return {
         "values": values,
         "routings": {
-            prop: (_read_routing(track, prop + "_type"), _read_channel(track, prop))
+            prop: (_read_routing(track, prop + "_type"), read_channel(track, prop))
             for prop in _routings(track)
         },
         "automated": _has_automation(track, len(sends)),
@@ -85,7 +85,7 @@ def carry_mix_settings(settings, track):
         if not in_place and not _carry_routing(track, prop + "_type", kind):
             lost.append(prop + "_type")
             types[prop + "_type"] = kind[0]
-        elif channel is not None and not (in_place and _read_channel(track, prop) == channel):
+        elif channel is not None and not (in_place and read_channel(track, prop) == channel):
             if in_place:
                 _carry_routing(track, prop + "_channel", (channel, None))
             channels[prop + "_channel"] = channel
@@ -111,7 +111,7 @@ def _routings(track):
     return routings
 
 
-def _read_channel(track, prop):
+def read_channel(track, prop):
     """The channel's name, or None when the routing type has no channels."""
     try:
         if len(getattr(track, "available_%s_channels" % prop)) == 0:
@@ -123,7 +123,7 @@ def _read_channel(track, prop):
 
 def _read_routing(track, prop):
     try:
-        return _routing_key(getattr(track, prop))
+        return routing_key(getattr(track, prop))
     except Exception:
         return None
 
@@ -138,14 +138,14 @@ def _carry_routing(track, prop, wanted):
         if not named:
             return False
         # Two tracks can share a name: prefer the one it was routed to.
-        exact = [option for option in named if _routing_key(option) == wanted]
+        exact = [option for option in named if routing_key(option) == wanted]
         setattr(track, prop, (exact or named)[0])
         return True
     except Exception:
         return False
 
 
-def _routing_key(option):
+def routing_key(option):
     """A routing's name, and the track or device it leads to, if any."""
     try:
         pointer = getattr(option.attached_object, "_live_ptr", None)

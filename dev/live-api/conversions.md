@@ -130,6 +130,28 @@ the remote script's `/track/to-drum-rack`. Measured on Live 12.4.16.
   Otherwise Live picks one, and `update-track` names the source's channel in the
   result when it isn't that one. It reads until the channels have held for 200
   ms, since the old type's can have the same names.
+- **Other tracks routed to a deleted source lose that routing** (12.4.17): a
+  track that took its input from one reads "No Input" with an empty channel
+  afterwards, though the new track has the same name. Pointing it at the new
+  track in the conversion's tick doesn't stick (tried; whether Live doesn't
+  offer the new track yet or resets the routing after wasn't separated), and a
+  later write would be an undo step of its own. So nothing is put back, and
+  `update-track` names what to set again
+  (`; routing lost on other tracks, to set again: …`). One undo brings back the
+  source and those routings with it, channel included.
+  - The route finds them before converting (`dependent_routings.py`): the input
+    and output of every other track, returns and the main track too, and the
+    sidechain of every Compressor on one, at any depth. It goes by the track a
+    routing leads to (`attached_object`), never by name: another track or a
+    hardware port can share it. `update-track` then reads each once Live has
+    settled, and leaves out any that Live kept. It doesn't ask for a type the
+    track or device isn't offered: the new track takes MIDI even when the source
+    was an audio track.
+  - **Not covered, and not reported:** a sidechain on any device but a
+    Compressor (Gate, Glue Compressor, Auto Filter, …: Live's API has no routing
+    for them), a plug-in's or Max device's own inputs and outputs (Python has a
+    Max device's; the route doesn't look), and a Compressor on the source itself
+    that listened to the source.
 - **A frozen track with clips converts fine** (12.4.17): the source is kept and
   stays frozen.
 - **Live crashes when the deleted source is its group's only child** (null

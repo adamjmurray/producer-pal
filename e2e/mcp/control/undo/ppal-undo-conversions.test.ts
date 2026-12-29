@@ -34,10 +34,17 @@ import {
 import { readTrackCount } from "../../device/helpers/track-count-test-helpers.ts";
 
 const LEAD = "t3";
+/** Long enough for Live to settle a routing it changed. */
+const SETTLE_MS = 300;
 
 interface DeviceRead {
   id: string;
   type: string;
+}
+
+interface InputRead {
+  inputRoutingType?: { name: string };
+  inputRoutingChannel?: { name: string };
 }
 
 describe.skipIf(!REMOTE_SCRIPT_E2E)("undo of a conversion", () => {
@@ -138,6 +145,53 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("undo of a conversion", () => {
 
     await undo();
     expect((await readDevice(instrument)).type).toBe(type);
+  });
+
+  it("brings back a removed source and the routing of a track that listened to it, in one step", async () => {
+    const path = `t${await createMidiTrack(ctx.client!)}`;
+    const instrument = await createTestDeviceAt(ctx.client!, "Operator", path);
+    const { type } = await readDevice(instrument);
+    const name = "Undo Source";
+
+    await call("ppal-update-track", { path, name });
+
+    const listener = await call<{ id: string }>("ppal-create-track", {
+      type: "audio",
+      name: "Undo Listener",
+    });
+
+    const input = async (): Promise<Array<string | undefined>> => {
+      const track = await call<InputRead>("ppal-read-track", {
+        id: listener.id,
+        include: ["routings"],
+      });
+
+      return [track.inputRoutingType?.name, track.inputRoutingChannel?.name];
+    };
+
+    await call("ppal-update-track", {
+      id: listener.id,
+      inputRoutingType: name,
+    });
+    // Live picks the channel a tick after the type.
+    await sleep(SETTLE_MS);
+
+    const routed = await input();
+
+    expect(routed[0]).toBe(name);
+
+    const before = await trackCount();
+
+    await call("ppal-update-track", { path, convert: "drum-rack" });
+    expect((await readDevice(`${path}/d0`)).type).toContain("drum-rack");
+    // Live drops the routing with the source.
+    expect((await input())[0]).not.toBe(name);
+
+    await undo();
+    await sleep(SETTLE_MS);
+    expect(await trackCount()).toBe(before);
+    expect((await readDevice(instrument)).type).toBe(type);
+    expect(await input()).toStrictEqual(routed);
   });
 
   it("takes back the conversion first, then the rename sent with it", async () => {
