@@ -95,11 +95,12 @@ committed.
   `wait-for-stop`, and a locator edit that stops playback. It asks every
   listener with `listener_status` until all are done, then answers. These calls
   hold the write queue, so a read, change or play sent along with them runs only
-  once the bar is saved. The read itself doesn't wait: by then a later call
-  could have moved its track or started the next play. The wait is counted in
-  polls, about a second of them, since a busy Max holds up the listener and the
-  polls alike. If it runs out, the result says so in `listeners`. A listener
-  switched off gives up on its last bar, which keeps its older reading.
+  once the bar is saved. A `stop` can end another call's play; both then wait.
+  The read itself doesn't wait: by then a later call could have moved its track
+  or started the next play. The wait is counted in polls, about a second of
+  them, since a busy Max holds up the listener and the polls alike. If it runs
+  out, the result says so in `listeners`. A listener switched off gives up on
+  its last bar, which keeps its older reading.
 - **Not covered:** a read sent while Live still plays, or right after a stop
   made by hand with no call waiting for it.
 - **Reads** go over the plug-in host bus (op `listener_read`, see

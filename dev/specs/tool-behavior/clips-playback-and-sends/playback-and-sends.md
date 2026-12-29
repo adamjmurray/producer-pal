@@ -80,8 +80,11 @@ there, so a caller can play bars for a listener without the user. How:
   transport at some later pass nobody asked for.
 - **`play-arrangement` and `stop` drop an armed stop**; a `play-arrangement`
   with `endTime` arms a new one. Every other action leaves it armed, since it
-  leaves the arrangement playing. A call still holding when that happens answers
-  `"cancelled by another playback call"`.
+  leaves the arrangement playing. A call still holding when that happens,
+  `wait-for-stop` included, answers `"cancelled by another playback call"`.
+- **A watch that fails** (Live throws when it is read or stopped) answers
+  `"cancelled by an error in Producer Pal"`, and the error goes to the Max
+  console. `playing` says how the transport was left.
 - **Refused up front**: an `endTime` not after the start position, and one at or
   past the end of a loop that is on (or that the call turns on) with playback
   starting inside it, since the playhead would wrap first. The refusal says to
@@ -92,9 +95,15 @@ there, so a caller can play bars for a listener without the user. How:
   else unless it has to put the start position back.
 - **The hold goes through the write queue**, like a synced launch's wait: reads
   and writes that arrive meanwhile wait behind it. Between calls the watch runs
-  beside other requests; a slow one can delay the stop by its own length. A
-  `stop` waits its turn too, so another client can't cut a hold short: it lands
-  once the hold ends, up to 30 s later. Stopping in Live works at once.
+  beside other requests; a slow one can delay the stop by its own length.
+- **`stop` doesn't wait for a hold**, from any client: it stops the transport at
+  once, and the held call answers `"cancelled by another playback call"` with
+  the start position and loop it played with, not any the `stop` wrote. So a
+  `stop` sent along with a timed play cuts that play right after it starts. A
+  `stop` still waits for writes and plays sent before it that haven't started,
+  and for a `play-session-clips-synced` with `endAfter`, whose clips may not
+  have fired yet. `stop-all-session-clips` waits for the hold. Why:
+  [write-queue.md](../../../architecture/write-queue.md).
 - **Reloading the device drops an armed stop** without a word, and playback runs
   on.
 

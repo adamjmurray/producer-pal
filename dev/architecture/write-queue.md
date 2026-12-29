@@ -1,6 +1,7 @@
 # Write Queue
 
 Write calls run one at a time, and reads wait for the writes ahead of them. The
+one exception is a `stop` behind a call that waits for playback to end. The
 decision and its rejected alternatives are in
 [ADR-0059](../decisions/0059-write-calls-run-one-at-a-time.md).
 
@@ -38,10 +39,31 @@ half done: two of the three envelopes it was writing.
   `ppal-manage` counts: undo and redo change the Set. Ending the undo step
   (`endUndoStep`, the queue's `afterWrite`) uses the same check, minus
   `ppal-manage`.
-- **Some calls hold the queue without writing** (the def's `holdsQueue`):
-  playback's `wait-for-stop`, and any play with `endAfter`. They answer once the
-  transport has stopped, and a read sent along with one is of what it played.
-  They end no undo step.
+- **Playback holds** (the def's `holdsQueue`): `wait-for-stop`, and a play with
+  `endTime` or `endAfter`. They answer once the transport has stopped, up to 30
+  s later, and a read sent along with one is of what it played. They take a turn
+  even when they write nothing, and then end no undo step.
+- **A `stop` doesn't wait for a playback hold to answer** (the def's
+  `skipsHold`). V8 runs it beside the hold, which ends the hold.
+  - It never overtakes a queued write: it goes only once the hold is in V8 and
+    nothing else is ahead of it. With a second timed play queued ahead, it waits
+    for that play to start, then ends it. Sent sooner, it would end the first
+    play and the second would start after it. A plain `play-session-clips` ahead
+    of it (the def's `startsPlayback`) holds it back too, though the queue holds
+    that call like a read. Real reads ahead of it don't.
+  - It joins the hold's turn: the turn passes once both have answered and their
+    undo steps are closed. Reads sent after the stop wait for both, reads sent
+    before it only for the hold.
+  - One at a time: a second stop waits for the first, since each can write the
+    start position. If the first was refused, the next one goes.
+  - A hold that timed out but still runs in V8 is skipped the same way.
+  - `play-session-clips-synced` with `endAfter` is not skipped. It may still be
+    waiting to fire, a stop ends that wait, and the clips would then fire.
+  - `stop-all-session-clips` still waits. It leaves the transport running, so
+    the hold would go on and then claim a full play of silenced clips.
+  - If the play and the stop both wrote the start position or loop, Live can
+    merge the two into one undo step: the stop may write before the play's step
+    is closed.
 - **The timeout counts from arrival.** A call that waited (in the queue, or on
   the link check ahead of it) is sent with what is left of its timeout, so its
   V8 deadline shrinks too, and the caller always hears back within its timeout,

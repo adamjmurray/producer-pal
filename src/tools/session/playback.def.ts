@@ -8,6 +8,8 @@ import { deprecatedParam } from "#src/tools/shared/tool-framework/hidden-param.t
 import { actionReadsTimeline } from "./helpers/playback/playback-action-params.ts";
 import { scenePathFromIndex } from "#src/tools/shared/validation/helpers/path-from-index.ts";
 
+const PLAY_SYNCED = "play-session-clips-synced";
+
 export const toolDefPlayback = defineTool("ppal-playback", {
   title: "Playback",
   description: "Control playback of the arrangement and session scenes/clips.",
@@ -25,14 +27,24 @@ export const toolDefPlayback = defineTool("ppal-playback", {
   changesSet: ({ action, record }) =>
     typeof action !== "string" ||
     action === "play-scene" ||
-    action === "play-session-clips-synced" ||
+    action === PLAY_SYNCED ||
     (action === "play-session-clips" && record === true) ||
     actionReadsTimeline(action),
 
   // These answer once the transport has stopped. A read sent along with one is
-  // of what it played, so it has to wait.
-  holdsQueue: ({ action, endAfter }) =>
-    action === "wait-for-stop" || endAfter != null,
+  // of what it played, so it has to wait. Not a synced launch, which is queued as
+  // a write: a stop sent before its clips fire would end its wait for the loop
+  // start, and the clips would then fire and play.
+  holdsQueue: ({ action, endTime, endAfter }) =>
+    action === "wait-for-stop" ||
+    ((endTime != null || endAfter != null) && action !== PLAY_SYNCED),
+
+  // Not stop-all-session-clips: the transport would run on to the end of the
+  // hold, and its result would claim a full play of clips that were silenced.
+  skipsHold: ({ action }) => action === "stop",
+
+  startsPlayback: ({ action }) =>
+    typeof action === "string" && action.startsWith("play-"),
 
   inputSchema: {
     action: z
@@ -41,7 +53,7 @@ export const toolDefPlayback = defineTool("ppal-playback", {
         "update-arrangement",
         "play-scene",
         "play-session-clips",
-        "play-session-clips-synced",
+        PLAY_SYNCED,
         "stop-session-clips",
         "stop-all-session-clips",
         "stop",

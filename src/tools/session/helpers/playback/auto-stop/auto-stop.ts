@@ -54,8 +54,12 @@ type StopPlan =
   | { at: ArrangementEnd; after?: undefined }
   | { at?: undefined; after: { end: PlayedEnd; count: PlayedCount } };
 
-/** A stop waiting for the playhead. Holds numbers only, never a LiveAPI. */
-type ArmedStop = StopPlan & {
+/**
+ * A stop armed for the playhead, and how it ended. A call that holds for it keeps
+ * it, so what runs next can't change what that call answers. Holds numbers only,
+ * never a LiveAPI.
+ */
+export type ArmedStop = StopPlan & {
   armedAt: number;
   /** The call started the transport, which Live answers late on */
   started: boolean;
@@ -63,11 +67,14 @@ type ArmedStop = StopPlan & {
   lastBeats: number | null;
   /** When lastBeats was first read */
   lastMovedAt: number;
+  ended: EndedStop | null;
+  /** When a stop action stopped the transport first, as Date.now() answers */
+  cutAt: number | null;
 };
 
 /** How the last armed stop ended. */
 interface EndedStop {
-  how: "stopped" | "stopped-early" | "moved-back";
+  how: "stopped" | "stopped-early" | "moved-back" | "failed";
   atBeats: number;
   /** When, as Date.now() answers */
   endedAt: number;
@@ -79,6 +86,7 @@ const ENDED_LINES: Record<EndedStop["how"], string> = {
   stopped: "stopped at {at}",
   "stopped-early": "stopped early at {at}",
   "moved-back": "cancelled: the playhead was moved back to {at}",
+  failed: "cancelled by an error in Producer Pal",
 };
 
 // An endAfter stop never ends moved back.
@@ -97,8 +105,9 @@ let ended: EndedStop | null = null;
  * when the transport stops first, or, for a position, when the playhead is
  * moved back. Arming replaces any stop already armed.
  * @param stop - Where to stop, or how long to play
+ * @returns The armed stop
  */
-export function armAutoStop(stop: ArrangementEnd | PlayedEnd): void {
+export function armAutoStop(stop: ArrangementEnd | PlayedEnd): ArmedStop {
   const armedAt = Date.now();
   const plan: StopPlan =
     "lengthBeats" in stop
@@ -111,6 +120,8 @@ export function armAutoStop(stop: ArrangementEnd | PlayedEnd): void {
     sawPlaying: false,
     lastBeats: null,
     lastMovedAt: armedAt,
+    ended: null,
+    cutAt: null,
   };
 
   armed = mine;
@@ -124,6 +135,8 @@ export function armAutoStop(stop: ArrangementEnd | PlayedEnd): void {
       maxRetries: Infinity,
     }),
   );
+
+  return mine;
 }
 
 /**
@@ -153,9 +166,14 @@ export function awaitAutoStop(deadline?: number | null): MaybePromise<void> {
 
 /**
  * Drop the armed stop and what the last one did: a new play or a stop replaces
- * both.
+ * both. A call holding for the armed stop then answers.
+ * @param stopping - Whether the caller stops the transport now
  */
-export function clearAutoStop(): void {
+export function clearAutoStop(stopping = false): void {
+  if (armed != null && stopping) {
+    armed.cutAt = Date.now();
+  }
+
   armed = null;
   ended = null;
 }
@@ -165,37 +183,51 @@ export function forgetEndedAutoStop(): void {
   ended = null;
 }
 
-/** @returns Whether a stop is still to come */
-export function autoStopArmed(): boolean {
-  return armed != null;
+/** @returns The stop still to come, or null when there is none */
+export function armedAutoStop(): ArmedStop | null {
+  return armed;
 }
 
 /**
- * @returns When the last armed stop ended with the transport stopped, as
- *   Date.now() answers, or null when it hasn't
+ * @param held - The stop the call held for, or nothing for the last one armed
+ * @returns When it ended with the transport stopped, or a stop action stopped
+ *   the transport first, as Date.now() answers, or null when neither has
  */
-export function autoStopLandedAt(): number | null {
-  return ended == null || ended.how === "moved-back" ? null : ended.endedAt;
+export function autoStopLandedAt(held?: ArmedStop): number | null {
+  const end = held == null ? ended : held.ended;
+
+  if (end == null) {
+    return held?.cutAt ?? null;
+  }
+
+  return end.how === "moved-back" || end.how === "failed" ? null : end.endedAt;
 }
 
 /**
- * What to say of the armed stop, or of the last one once it has ended.
+ * What to say of a stop: how it stands, or how it ended.
  * @param liveSet - The live_set object
- * @returns The line for the result, or null when no stop was armed
+ * @param held - The stop the call held for, or nothing for the last one armed
+ * @returns The line for the result, or null when there was none, or another
+ *   call dropped it
  */
-export function autoStopLine(liveSet: LiveAPI): string | null {
-  if (armed != null) {
+export function autoStopLine(
+  liveSet: LiveAPI,
+  held?: ArmedStop,
+): string | null {
+  if (held != null && held === armed) {
     const beatsLeft =
-      armed.after == null
-        ? armed.at.endBeats - (armed.lastBeats ?? armed.at.fromBeats)
-        : armed.after.end.lengthBeats - armed.after.count.playedBeats;
+      held.after == null
+        ? held.at.endBeats - (held.lastBeats ?? held.at.fromBeats)
+        : held.after.end.lengthBeats - held.after.count.playedBeats;
     const tempo = liveSet.getProperty("tempo") as number;
     const secondsLeft = Math.max(1, Math.ceil((beatsLeft * 60) / tempo));
 
     return `playing, about ${secondsLeft}s left; wait-for-stop holds until it stops`;
   }
 
-  return ended == null ? null : endedLine(ended);
+  const end = held == null ? ended : held.ended;
+
+  return end == null ? null : endedLine(end);
 }
 
 // --- Helpers below main exports ---
@@ -258,9 +290,9 @@ function watchPlayhead(mine: ArmedStop): boolean {
     return endWatch(mine, "stopped", mine.at?.endBeats ?? beats);
   } catch (error) {
     maxError(`Producer Pal couldn't stop playback: ${errorMessage(error)}`);
-    armed = null;
 
-    return true;
+    // Its line gives no position.
+    return endWatch(mine, "failed", 0);
   } finally {
     endLiveApiScope();
   }
@@ -319,6 +351,7 @@ function endWatch(
       },
     }),
   };
+  mine.ended = ended;
 
   return true;
 }

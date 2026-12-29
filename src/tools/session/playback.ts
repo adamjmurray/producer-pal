@@ -16,12 +16,14 @@ import {
 } from "./helpers/playback/playback-call.ts";
 import {
   type PlaybackChecked,
+  readTimeline,
   reportPlayback,
 } from "./helpers/playback/playback-report.ts";
 import { awaitLaunchWindow } from "./helpers/playback/synced-launch.ts";
 import { planArrangementEnd } from "./helpers/playback/auto-stop/arrangement-end.ts";
 import {
   armAutoStop,
+  armedAutoStop,
   awaitAutoStop,
   clearAutoStop,
   forgetEndedAutoStop,
@@ -340,11 +342,13 @@ function beforeTargets(
       // The start position outlives the transport, so stopping puts it back
       // where the caller left it. A startTime this call carries is written
       // after this, and wins.
-      clearAutoStop();
+      clearAutoStop(true);
       checked.state = stopTransport(liveSet, call.landed);
       break;
 
     case WAIT_FOR_STOP:
+      checked.heldStop = armedAutoStop() ?? undefined;
+
       return awaitAutoStop(call.ctx.deadline);
 
     case PLAY_SYNCED:
@@ -425,16 +429,16 @@ function holdForStop(
   const { end, endAfter, liveSet, plan } = checked;
 
   if (end != null) {
-    armAutoStop(end);
+    checked.heldStop = armAutoStop(end);
   } else if (endAfter != null) {
-    armAutoStop(
+    checked.heldStop = armAutoStop(
       planPlayedEnd(liveSet, endAfter, plan.startTimeBeats, launches),
     );
   } else {
     return;
   }
 
-  checked.stopArmed = true;
+  checked.timelineReport = readTimeline(checked);
 
   return awaitAutoStop(call.ctx.deadline);
 }

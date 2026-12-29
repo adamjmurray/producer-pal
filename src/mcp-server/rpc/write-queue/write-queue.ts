@@ -7,7 +7,12 @@ import { type McpResponse } from "../../max-api-adapter.ts";
 import { nodeError, nodeInfo } from "../../node-for-max-logger.ts";
 import { markChangedNothing } from "../remote-script/forwarded/changed-nothing.ts";
 import { type RequestOverrides } from "../../helpers/request-overrides/request-overrides.ts";
-import { isQueuedCall } from "./write-calls.ts";
+import {
+  isPlaybackHold,
+  isQueuedCall,
+  skipsPlaybackHold,
+  startsPlayback,
+} from "./write-calls.ts";
 import { whenFinished } from "./still-running.ts";
 
 /** `usedMs` is how much of its timeout the call used before the queue. */
@@ -46,11 +51,21 @@ type Budget = { leftMs: number; minRunMs: number };
 /** Least time a queued write needs left to be worth starting. */
 export const MIN_RUN_BUDGET_MS = 5_000;
 
-/** A write is running in V8. Stays true while the turn passes down the queue. */
-let busy = false;
+/**
+ * Who has the turn. `calls` is how many calls V8 runs in it: one, or two while a
+ * stop runs beside the playback hold it ends. `holding` is true from when V8 has
+ * a playback hold until it answers.
+ */
+const turn = { calls: 0, holding: false };
 
-/** Queued writes, oldest first. Each starts when called. */
-const waiting: (() => void)[] = [];
+/**
+ * A queued write. `start` gives it the turn; `canSkip` says whether it can run
+ * now, beside the playback hold that has the turn.
+ */
+type QueuedWrite = { start: () => void; canSkip: () => boolean };
+
+/** Queued writes, oldest first. */
+const waiting: QueuedWrite[] = [];
 
 /** A write that has arrived, with the reads held until it answers. */
 type TrackedWrite = { readers: Set<HeldRead> };
@@ -61,17 +76,20 @@ type HeldRead = { remaining: number; release: () => void };
 /** Writes that have arrived and V8 hasn't finished, oldest first. */
 const unanswered = new Set<TrackedWrite>();
 
+/** The held reads that start playback once sent, oldest first. */
+const heldStarts = new Set<HeldRead>();
+
 /**
- * Run write calls one at a time, in arrival order, along with the calls that hold
- * the queue without writing (wait-for-stop). V8 runs other requests
- * while one waits on the remote script, so a parallel write could shift the
- * tracks or clips a waiting write already looked up.
+ * Run write calls, and playback holds, one at a time in arrival order. V8 runs
+ * other requests while one waits on the remote script, so a parallel write could
+ * shift the tracks or clips a waiting write already looked up.
  *
- * A read waits for the writes that arrived before it, then runs alongside
- * whatever comes next; reads never wait for each other. Otherwise a read sent
- * in parallel with a write sees it half done (two of its three envelopes).
- * When a write answers, the reads it was holding are sent before the next
- * write starts, so V8 sees them in arrival order.
+ * A read waits for the writes that arrived before it, or it could see one half
+ * done; reads never wait for each other. When a write answers, the reads it was
+ * holding are sent before the next write starts, so V8 sees them in arrival order.
+ *
+ * A stop is sent beside a playback hold, once every write or clip launch that
+ * arrived before it has been sent. The turn passes when both are done.
  *
  * Waiting counts toward the call's own timeout, as does any time it used
  * before it got here, so the caller still hears back within it. A call that
@@ -120,18 +138,31 @@ export function withWriteQueue(
         : await holdRead(sendAfter, tool, args, rest, budget, signal);
     }
 
+    const isHold = isPlaybackHold(tool, args);
     const markAnswered = trackWrite();
     // takeTurn marks the write answered itself when it won't run.
-    const turn = await takeTurn(tool, budget, signal, markAnswered);
+    const taken = await takeTurn(tool, budget, signal, {
+      markAnswered,
+      skipsHold: skipsPlaybackHold(tool, args),
+    });
 
-    if ("notRun" in turn) {
-      return notRunResponse(turn.notRun);
+    if ("notRun" in taken) {
+      return notRunResponse(taken.notRun);
     }
+
+    // V8 is done with the call.
+    const endInV8 = (): void => {
+      if (isHold) {
+        turn.holding = false;
+      }
+
+      markAnswered();
+    };
 
     // Send the held reads now; the next write also waits for afterWrite.
     // Never throws, so the turn always passes.
     const finish = (answer: McpResponse | undefined): void => {
-      markAnswered();
+      endInV8();
 
       let after: Promise<void> | undefined;
 
@@ -151,7 +182,16 @@ export function withWriteQueue(
     let response: McpResponse;
 
     try {
-      response = await sendAfter(tool, args, rest, turn.waitedMs);
+      const answer = sendAfter(tool, args, rest, taken.waitedMs);
+
+      // Only now: a stop V8 got first would end nothing, and the play would
+      // then start after it.
+      if (isHold) {
+        turn.holding = true;
+        startSkipping();
+      }
+
+      response = await answer;
     } catch (error) {
       finish(undefined);
       throw error;
@@ -165,7 +205,7 @@ export function withWriteQueue(
       nodeInfo(`${tool} timed out; holding later calls until V8 finishes it`);
       void finished.then((late) => {
         if (late == null) {
-          markAnswered();
+          endInV8();
           passTurn();
         } else {
           finish(late);
@@ -205,15 +245,17 @@ function trackWrite(): () => void {
  * @param tool - Tool name, for the log
  * @param budget - What is left of the call's timeout, and the least it needs
  * @param signal - Aborts when the caller goes away
- * @param markAnswered - Marks the write answered; called as soon as it is
- *   known the write won't run
+ * @param write - The write
+ * @param write.markAnswered - Marks it answered; called as soon as it is known
+ *   it won't run
+ * @param write.skipsHold - Whether it runs beside a playback hold
  * @returns How long it waited, or why it won't run
  */
 function takeTurn(
   tool: string,
   budget: Budget,
   signal: AbortSignal | undefined,
-  markAnswered: () => void,
+  { markAnswered, skipsHold }: { markAnswered: () => void; skipsHold: boolean },
 ): Promise<Turn> {
   if (signal?.aborted === true) {
     markAnswered();
@@ -221,8 +263,16 @@ function takeTurn(
     return Promise.resolve({ notRun: disconnectedText() });
   }
 
-  if (!busy) {
-    busy = true;
+  // Sent before a clip launch that arrived first, a stop would end the hold and
+  // the clips would then start playback again.
+  const startsAhead = [...heldStarts];
+  const canSkip = (): boolean =>
+    skipsHold &&
+    isHoldAlone() &&
+    !startsAhead.some((read) => heldStarts.has(read));
+
+  if (turn.calls === 0 || (waiting.length === 0 && canSkip())) {
+    turn.calls++;
 
     return Promise.resolve({ waitedMs: 0 });
   }
@@ -233,21 +283,23 @@ function takeTurn(
   const { leftMs, minRunMs } = budget;
 
   return new Promise((resolve) => {
-    const leave = (turn: Turn): void => {
+    const leave = (result: Turn): void => {
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
 
-      const index = waiting.indexOf(start);
+      const index = waiting.indexOf(queued);
 
-      if (index >= 0) {
-        waiting.splice(index, 1);
-      }
-
-      if ("notRun" in turn) {
+      if ("notRun" in result) {
         markAnswered();
       }
 
-      resolve(turn);
+      resolve(result);
+
+      if (index >= 0) {
+        waiting.splice(index, 1);
+        // It may have been all that kept a stop from the hold.
+        startSkipping();
+      }
     };
 
     // The previous write can answer after the give-up point but before the
@@ -263,6 +315,7 @@ function takeTurn(
       }
     };
 
+    const queued: QueuedWrite = { start, canSkip };
     const onAbort = (): void => leave({ notRun: disconnectedText() });
     const timer = setTimeout(
       () => leave({ notRun: outOfTimeText(Date.now() - queuedAt) }),
@@ -270,7 +323,7 @@ function takeTurn(
     );
 
     signal?.addEventListener("abort", onAbort);
-    waiting.push(start);
+    waiting.push(queued);
   });
 }
 
@@ -313,6 +366,7 @@ function holdRead(
       }
 
       settled = true;
+      heldStarts.delete(held);
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
 
@@ -343,11 +397,14 @@ function holdRead(
     const onAbort = (): void => {
       leave();
       resolve(disconnectedResponse());
+      // It may have been all that kept a stop from the hold.
+      startSkipping();
     };
 
     const timer = setTimeout(() => {
       leave();
       resolve(notRunResponse(outOfTimeText(Date.now() - since)));
+      startSkipping();
     }, leftMs - minRunMs);
 
     signal?.addEventListener("abort", onAbort);
@@ -357,18 +414,52 @@ function holdRead(
     for (const write of unanswered) {
       write.readers.add(held);
     }
+
+    if (startsPlayback(tool, args)) {
+      heldStarts.add(held);
+    }
   });
 }
 
-/** Hand the turn to the oldest queued write, or free it. */
+/**
+ * End one call's part in the turn. The last to end hands it to the oldest queued
+ * write, or frees it.
+ */
 function passTurn(): void {
+  turn.calls--;
+
+  if (turn.calls === 0) {
+    startNext();
+  } else {
+    // A stop that was refused leaves the hold running, for the next stop to end.
+    startSkipping();
+  }
+}
+
+/** Start the oldest queued write if it can run beside the playback hold. */
+function startSkipping(): void {
+  if (waiting[0]?.canSkip() === true) {
+    startNext();
+  }
+}
+
+/** Start the oldest queued write, if any. */
+function startNext(): void {
   const next = waiting.shift();
 
   if (next) {
-    next();
-  } else {
-    busy = false;
+    turn.calls++;
+    next.start();
   }
+}
+
+/**
+ * Whether a playback hold has the turn with no stop beside it yet. One at a
+ * time: a stop can write the timeline, and the last one sent has to win.
+ * @returns True when the turn is a playback hold's alone
+ */
+function isHoldAlone(): boolean {
+  return turn.holding && turn.calls === 1;
 }
 
 /**
