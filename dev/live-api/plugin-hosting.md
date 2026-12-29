@@ -349,8 +349,10 @@ fall (a pan `50L`…`50R` has no lowest end, so it goes unmatched; the result sa
 `floor`; a `dB` after it must be a unit the param shows). Otherwise, given a
 number, it bisects between the two samples that bracket it, comparing the
 leading number of the text (`kHz` scaled to Hz; `µs`, `s` and `min` to ms), and
-keeps the closest. An end that shows no number (`-inf dB`) brackets everything
-past the number beside it. A number past every value a param shows is set to the
+keeps the closest. The number's minus can be a hyphen, U+2212 or an en dash, and
+spaces can follow the sign (`- 6.0 dB`); Node reads displays and written values
+the same way. An end that shows no number (`-inf dB`) brackets everything past
+the number beside it. A number past every value a param shows is set to the
 nearest end: a find says `outside`, and a write gives the `range` the param
 shows (left out within half the last digit of that end's own text, which counts
 as the end). A word at an end (`Max`) is past the numbers too: the write finds

@@ -9,7 +9,7 @@ import {
   pan,
   plainThenPercent,
   writeTo,
-} from "./param-rig-test-helpers.ts";
+} from "../param-rig-test-helpers.ts";
 
 // 0-1 shown as a bare number, like Valhalla Supermassive's Mix in its AU build.
 const mix = (v: number): string => v.toFixed(2);

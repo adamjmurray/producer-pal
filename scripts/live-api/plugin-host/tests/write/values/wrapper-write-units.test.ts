@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { type Rig } from "../wrapper-test-helpers.ts";
+import { type Rig } from "../../wrapper-test-helpers.ts";
 import {
   type Landed,
   decibels,
@@ -12,7 +12,7 @@ import {
   plainThenPercent,
   type ParamRig,
   writeTo,
-} from "./param-rig-test-helpers.ts";
+} from "../param-rig-test-helpers.ts";
 
 const fixed = (n: number): string => n.toFixed(2);
 

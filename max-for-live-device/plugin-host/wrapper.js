@@ -3769,12 +3769,17 @@ function searchValue(index, { text, number, bare }, before, samples = samplePara
   return { error: noMatch(samples, text ?? String(number)) };
 }
 
+// A minus before a number, at the start or right after "[", becomes a hyphen, so
+// "-6 dB" matches "−6 dB" and "[−6 dB]".
 function looseText(text) {
-  return String(text).replace(/\s+/g, "").toLowerCase();
+  return String(text)
+    .replace(/\s+/g, "")
+    .replace(/(^|\[)[\u2212\u2013](?=\.?\d)/g, "$1-")
+    .toLowerCase();
 }
 
 // "-inf" lands on the sample that shows "-inf dB" (or "-Inf", "-∞").
-const INFINITE = /^\s*([-+−]?)\s*(inf|∞)/i;
+const INFINITE = /^\s*([-+\u2212\u2013]?)\s*(inf|∞)/i;
 
 function infiniteEnd(samples, text) {
   const asked = INFINITE.exec(String(text ?? ""));
@@ -3790,9 +3795,9 @@ function infiniteEnd(samples, text) {
   });
 }
 
-// A hyphen or the Unicode minus.
+// A hyphen, the Unicode minus (U+2212) or an en dash (U+2013).
 function isMinus(sign) {
-  return sign === "-" || sign === "−";
+  return sign === "-" || sign === "\u2212" || sign === "\u2013";
 }
 
 // "-inf" with no sample showing it means the lowest number the param shows,
@@ -3827,7 +3832,9 @@ function matchesText(display, wanted) {
   return shown === wanted || shown.includes(`[${wanted}]`);
 }
 
-const LEADING_NUMBER = /^\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*/;
+// The sign (every one isMinus knows, or a plus) and the digits. Some plug-ins
+// put a space between them. TS reads the sign the same way (hosted-landed-number.ts).
+const LEADING_NUMBER = /^\s*([-+\u2212\u2013]?)\s*(\d+\.?\d*|\.\d+)\s*/;
 
 // A display's leading number and the unit after it, or null if it has no number.
 function splitDisplay(display) {
@@ -3835,8 +3842,10 @@ function splitDisplay(display) {
 
   if (!number) return null;
 
+  const size = Number(number[2]);
+
   return {
-    number: Number(number[1]),
+    number: isMinus(number[1]) ? -size : size,
     unit: /^\S*/.exec(display.slice(number[0].length))[0],
   };
 }
@@ -4118,7 +4127,7 @@ function scaleOf(display) {
 // 5 for "3.00 kHz". A number no further than this from an end is that end, so
 // 1.004 on a param ending at "1.00" is still 1. The hair more is float noise.
 function halfLastDigit(display) {
-  const decimals = /^\s*[-+]?\d*\.(\d+)/.exec(display)?.[1].length ?? 0;
+  const decimals = LEADING_NUMBER.exec(display)?.[2].split(".")[1]?.length ?? 0;
   const digit = 10 ** -decimals * unitScale(splitDisplay(display)?.unit ?? "");
 
   return digit / 2 + digit * 1e-9;

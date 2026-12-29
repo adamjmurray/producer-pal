@@ -33,7 +33,11 @@ import {
   noPluginDetail,
   parseHostedParamId,
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
-import { isBareNumber, landedElsewhere } from "./hosted-landed-number.ts";
+import {
+  isBareNumber,
+  landedElsewhere,
+  withPlainSign,
+} from "./hosted-landed-number.ts";
 import { type SettledParams } from "./simpler-pitch-bend.ts";
 import { AUTOMATION_OVERRIDDEN } from "#src/tools/shared/arrangement/tracks/automation-override.ts";
 import {
@@ -152,7 +156,7 @@ export function hostedValueRequest(
   key: string,
 ): { text: string; number?: number; bare?: true } {
   const text = written.trim();
-  const value = normalizeParamValue(text, undefined, key);
+  const value = normalizeParamValue(withPlainSign(text), undefined, key);
   const bare = isBareNumber(text);
 
   return {

@@ -205,25 +205,26 @@ Part of [Skip entries, tool by tool](README.md).
   The wrapper finds the value that displays as asked, so a number or the
   plug-in's text works. A bare number is in the unit the param shows when the
   write starts (3 is 3 kHz on a param reading `2.50 kHz`, 0.8 is 0.8 s on
-  `0.50 s`); a number with a unit (`3000 Hz`, `800 ms`) is as written. Names the
-  plug-in repeats are numbered in its order ("Attack", "Attack (2)"), so every
-  name is distinct and the plain name is the first; Live's own devices still
-  refuse a name two params share. Entries answer as any param's do:
-  `{ id, name }` for a bare number that displays as asked, otherwise the display
-  text as `value`, and always the text when text or a number with a unit was
-  sent. A number past the param's range takes the nearest end, by the rule
-  above; within half the last digit of an end's text isn't past it. Any other
-  number that doesn't show as that number gets the `detail`
-  `value read back as shown, not as sent`. A bare number is compared exactly, so
-  `1.004` landing on `1.00` gets it. A number with a unit is compared in its
-  unit family (`3000 Hz` on `3.00 kHz`, `800 ms` on `0.80 s`) and to within half
-  the display's last digit; one that can't be compared (an unknown unit, another
-  family, a display with no number) gets none. `ok: false` says why: a Live
-  param id (not an `h` id) is refused unsent; no such param
-  (`not found on <target>`); a name that reaches more than one param only once
-  case is ignored lists the ids and asks for an `id`; no value displays as asked
-  (`not set:` plus what it does show), or a number has a unit the param doesn't
-  show (`800 ms` on a Hz param:
+  `0.50 s`); a number with a unit (`3000 Hz`, `800 ms`) is as written. A minus
+  can be a hyphen, a Unicode minus or an en dash, and spaces can follow the
+  sign, in the value or the display (`-6 dB` on `- 6.0 dB`). Names the plug-in
+  repeats are numbered in its order ("Attack", "Attack (2)"), so every name is
+  distinct and the plain name is the first; Live's own devices still refuse a
+  name two params share. Entries answer as any param's do: `{ id, name }` for a
+  bare number that displays as asked, otherwise the display text as `value`, and
+  always the text when text or a number with a unit was sent. A number past the
+  param's range takes the nearest end, by the rule above; within half the last
+  digit of an end's text isn't past it. Any other number that doesn't show as
+  that number gets the `detail` `value read back as shown, not as sent`. A bare
+  number is compared exactly, so `1.004` landing on `1.00` gets it. A number
+  with a unit is compared in its unit family (`3000 Hz` on `3.00 kHz`, `800 ms`
+  on `0.80 s`) and to within half the display's last digit; one that can't be
+  compared (an unknown unit, another family, a display with no number) gets
+  none. `ok: false` says why: a Live param id (not an `h` id) is refused unsent;
+  no such param (`not found on <target>`); a name that reaches more than one
+  param only once case is ignored lists the ids and asks for an `id`; no value
+  displays as asked (`not set:` plus what it does show), or a number has a unit
+  the param doesn't show (`800 ms` on a Hz param:
   `not set: wrong unit: the param shows Hz/kHz, not ms`; bare numbers and note
   fractions like `1/16` in the param's display don't count as a unit; a param
   that shows only plain numbers goes by the rule above), and the param is left

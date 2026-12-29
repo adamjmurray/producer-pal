@@ -22,9 +22,12 @@ export function landedElsewhere(
   shown: string,
   scale = 1,
 ): boolean {
-  return isBareNumber(asked)
-    ? bareMoved(scaled(Number(asked), scale), shown)
-    : unitMoved(asked, shown);
+  const sent = withPlainSign(asked);
+  const read = withPlainSign(shown);
+
+  return isBareNumber(sent)
+    ? bareMoved(scaled(Number(sent), scale), read)
+    : unitMoved(sent, read);
 }
 
 /**
@@ -32,7 +35,22 @@ export function landedElsewhere(
  * @returns Whether it is a number with no unit
  */
 export function isBareNumber(text: string): boolean {
-  return text !== "" && Number.isFinite(Number(text));
+  return text !== "" && Number.isFinite(Number(withPlainSign(text)));
+}
+
+/**
+ * Text with the sign of the number it starts with as code reads it, for a
+ * plug-in that shows "−6 dB" or "- 6 dB". A Unicode minus (U+2212) or an en
+ * dash (U+2013) becomes a hyphen, a plus is dropped, and so are spaces after
+ * the sign. The wrapper reads a sign the same way (LEADING_NUMBER in
+ * wrapper.js).
+ * @param text - A written value or a display
+ * @returns The text, unchanged when it doesn't start with a signed number
+ */
+export function withPlainSign(text: string): string {
+  return text.replace(/^\s*([-+\u2212\u2013])\s*(?=\.?\d)/, (_, sign: string) =>
+    sign === "+" ? "" : "-",
+  );
 }
 
 // --- Helpers below main exports ---
@@ -62,13 +80,13 @@ function scaled(value: number, scale: number): number {
 
 /**
  * The time a display in µs or min shows, which parseLabel doesn't read. As the
- * wrapper reads it: a sign counts, and words after the unit don't.
- * @param shown - What the plug-in shows
+ * wrapper reads it: words after the unit don't count.
+ * @param shown - What the plug-in shows, with a plain sign
  * @returns The time in ms, or null for any other display
  */
 function shownMs(shown: string): number | null {
   const time =
-    /^\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*(?:([\u00B5\u03BCu]s)|mins?|minutes?)(?!\S)/i.exec(
+    /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(?:([\u00B5\u03BCu]s)|mins?|minutes?)(?!\S)/i.exec(
       shown,
     );
 
