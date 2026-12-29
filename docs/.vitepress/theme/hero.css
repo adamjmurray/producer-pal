@@ -1,0 +1,38 @@
+/* Home hero: the logo sits inline before the name, and the image slot holds
+   the prompt-to-music animation instead of a fixed square image. */
+.VPHero .name::before {
+  content: "";
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.2em;
+  vertical-align: -0.25em;
+  background: url("/producer-pal-logo-animated.svg") center / contain no-repeat;
+}
+
+.VPHero .image-container {
+  width: 100%;
+  height: auto;
+  transform: none;
+}
+
+.VPHero .image-bg {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .VPHero .image {
+    display: flex;
+    align-items: center;
+    min-height: 0;
+  }
+}
+
+/* Narrow screens: the animation goes below the text, without the default
+   theme's negative margins (sized for a square image). */
+@media (max-width: 959px) {
+  .VPHero .image {
+    order: 3;
+    margin: 32px 0 0;
+  }
+}
