@@ -74,6 +74,10 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     ["3", { name: "Freq", text: "3", number: 3, bare: true }],
     ["0.8", { name: "Freq", text: "0.8", number: 0.8, bare: true }],
     ["-6", { name: "Freq", text: "-6", number: -6, bare: true }],
+    ["\u22126", { name: "Freq", text: "\u22126", number: -6, bare: true }],
+    ["\u20136", { name: "Freq", text: "\u20136", number: -6, bare: true }],
+    ["- 6", { name: "Freq", text: "- 6", number: -6, bare: true }],
+    ["+ 6", { name: "Freq", text: "+ 6", number: 6, bare: true }],
   ])("flags the bare number %s", async (value, expected) => {
     expect(await sentFor(value, ok)).toStrictEqual(expected);
   });
@@ -85,17 +89,22 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     ["0.8 sec", { name: "Freq", text: "0.8 sec", number: 800 }],
     ["800 ms", { name: "Freq", text: "800 ms", number: 800 }],
     ["-6 dB", { name: "Freq", text: "-6 dB", number: -6 }],
+    ["\u22126 dB", { name: "Freq", text: "\u22126 dB", number: -6 }],
+    ["- 6.0 dB", { name: "Freq", text: "- 6.0 dB", number: -6 }],
     ["0.8k", { name: "Freq", text: "0.8k", number: 800 }],
   ])("sends %s as written, with no flag", async (value, expected) => {
     expect(await sentFor(value, ok)).toStrictEqual(expected);
   });
 
-  it("sends text that isn't a number without a number", async () => {
-    expect(await sentFor("1/16", ok)).toStrictEqual({
-      name: "Freq",
-      text: "1/16",
-    });
-  });
+  it.each(["1/16", "1 - 2", "A-B", "Osc 1 - Saw", "-", "--", "- dB", "\u2212"])(
+    "sends %s, which isn't a number, without a number",
+    async (value) => {
+      expect(await sentFor(value, ok)).toStrictEqual({
+        name: "Freq",
+        text: value,
+      });
+    },
+  );
 
   it("reports only identity when a bare kHz number landed on it", async () => {
     wrapperAnswers({ ...ok, display: "3.00 kHz", scale: 1000 });
@@ -114,6 +123,35 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
       params: [{ id: "h3", name: "Freq" }],
     });
   });
+
+  it.each([
+    ["57", "57 µs", 0.001],
+    ["57", "57 \u03BCs", 0.001],
+    ["1500", "1.5 ms", 0.001],
+    ["-20", "-20 µs", 0.001],
+    ["20", "+20 µs", 0.001],
+    ["20", "20 µs (fast)", 0.001],
+    ["0.5", ".5 min", 60000],
+    ["3", "3.00 min", 60000],
+    ["0.5", "30.0 s", 60000],
+    ["-20", "\u2212 20 µs", 0.001],
+    ["-6", "\u22126.0 dB", undefined],
+    ["-6", "- 6.0 dB", undefined],
+    ["-6", "\u20136.0", undefined],
+    ["\u22126", "-6.0 dB", undefined],
+    ["3", "+3.0", undefined],
+    ["3", "+ 3.0 st", undefined],
+  ])(
+    "reports only identity when a bare %s landed on %s",
+    async (value, display, scale) => {
+      wrapperAnswers({ ...ok, display, scale });
+
+      expect(await setFreq(value)).toStrictEqual({
+        ...HIT,
+        params: [{ id: "h3", name: "Freq" }],
+      });
+    },
+  );
 
   it("still says so when a scaled bare number landed elsewhere", async () => {
     wrapperAnswers({ ...ok, display: "20.0 kHz", scale: 1000 });
@@ -199,6 +237,11 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     ["12.6 Hz", "12.55 Hz"],
     ["13 Hz", "12 Hz"],
     ["3000.6 Hz", "3000 Hz"],
+    ["-6 dB", "\u22125.0 dB"],
+    ["-6 dB", "- 5.0 dB"],
+    ["-6 dB", "\u20135.0 dB"],
+    ["\u22126 dB", "6.0 dB"],
+    ["-6", "\u22125.0 dB"],
   ])("says so when %s landed on %s", async (value, display) => {
     wrapperAnswers({ ...ok, display });
 
@@ -241,6 +284,10 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     ["-6 dB", "-6.0 dB"],
     ["-6.25 dB", "-6.3 dB"],
     ["+3 dB", "3.00 dB"],
+    ["-6 dB", "\u22126.0 dB"],
+    ["-6.25 dB", "- 6.3 dB"],
+    ["\u22126 dB", "\u20136.0 dB"],
+    ["3 dB", "+ 3.0 dB"],
     ["50 %", "50.0 %"],
     // Text, or a number that starts text
     ["Ladder", "Ladder"],

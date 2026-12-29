@@ -22,7 +22,10 @@ import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import { setupMidiClipMock } from "#src/tools/clip/update/helpers/update-clip-test-helpers.ts";
 import { updateClip } from "#src/tools/clip/update/update-clip.ts";
 import { createDevice } from "#src/tools/device/create/create-device.ts";
-import { mockWorkingDeviceMoves } from "#src/tools/device/update/tests/update-device-test-helpers.ts";
+import {
+  MOVED_OFF_TRACK,
+  mockWorkingDeviceMoves,
+} from "#src/tools/device/update/tests/update-device-test-helpers.ts";
 import { updateDevice } from "#src/tools/device/update/update-device.ts";
 import { updateTrack } from "#src/tools/track/update/update-track.ts";
 
@@ -245,7 +248,7 @@ describe("a write on a frozen track says it isn't heard", () => {
     [
       "update-device, moved onto it",
       () => updateDevice({ path: "t1/d0", toPath: "t2/d+" }),
-      { id: "t1-first", path: "t2/d3" },
+      { id: "t1-first", path: "t2/d3", detail: `${MOVED_OFF_TRACK}; ${NOTE}` },
     ],
     [
       "update-device wrapping it",
@@ -267,7 +270,7 @@ describe("a write on a frozen track says it isn't heard", () => {
       { id: "t2-first", deletedPath: "t2/d0" },
     ],
   ])("%s", async (_tool, run, entry) => {
-    expect(await run()).toStrictEqual({ ...entry, detail: NOTE });
+    expect(await run()).toStrictEqual({ detail: NOTE, ...entry });
   });
 
   it.each<[string, object]>([

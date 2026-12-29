@@ -12,7 +12,9 @@ import {
   type ResolvedDevice,
   type WrapResult,
   RACK_TYPE_INSTRUMENT,
+  automationLost,
   firstChain,
+  fromOtherTracks,
   getDeviceInsertionPoint,
   holdsDevice,
   insertRack,
@@ -88,6 +90,11 @@ export function wrapInstrumentInRack(
     position: devicePosition,
   };
 
+  const visitors = fromOtherTracks(
+    devices.filter((wrapped) => wrapped.device.id !== device.id),
+    container,
+  );
+
   // 3. Create temp MIDI track (appended)
   const tempTrackId = liveSet.call("create_midi_track", -1) as string;
   const tempTrack = LiveAPI.from(tempTrackId);
@@ -144,7 +151,7 @@ export function wrapInstrumentInRack(
       rack,
       RACK_TYPE_INSTRUMENT,
       chain,
-      [...reasons, ...kept],
+      [...reasons, ...automationLost(chain, visitors, true), ...kept],
       destination?.created,
     );
   } catch (error) {

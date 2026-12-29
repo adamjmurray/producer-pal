@@ -24,6 +24,7 @@ import {
   LIVE_API_DEVICE_TYPE_INSTRUMENT,
 } from "#src/tools/constants.ts";
 import {
+  MOVED_OFF_TRACK,
   mockWorkingDeviceMoves,
   updateDevice,
 } from "../update-device-test-helpers.ts";
@@ -41,16 +42,18 @@ describe("updateDevice - a toPath that makes chains", () => {
       id: "src-0",
       path: "t1/d0/c2/d0",
       created: "c1-c2",
+      detail: MOVED_OFF_TRACK,
     });
     expect(capturedWarnings()).toStrictEqual([]);
   });
 
-  it("says nothing when the chain the move names is already there", () => {
+  it("names no chains when the one the move names is already there", () => {
     registerGrowingRack({ track: 1, existing: 2 });
 
     expect(updateDevice({ id: "src-0", toPath: "t1/d0/c1/d+" })).toStrictEqual({
       id: "src-0",
       path: "t1/d0/c1/d0",
+      detail: MOVED_OFF_TRACK,
     });
   });
 });
@@ -89,6 +92,7 @@ describe("updateDevice — a toPath into a rack with fixed chains", () => {
     expect(updateDevice({ id: "src-0", toPath: "t1/d0/c0/d+" })).toStrictEqual({
       id: "src-0",
       path: "t1/d0/c0/d0",
+      detail: MOVED_OFF_TRACK,
     });
   });
 
@@ -98,6 +102,7 @@ describe("updateDevice — a toPath into a rack with fixed chains", () => {
     expect(updateDevice({ id: "src-0", toPath: "t1/d0/c+" })).toStrictEqual({
       id: "src-0",
       path: "t1/d0/c2/d0",
+      detail: MOVED_OFF_TRACK,
     });
     expect(rack.call).toHaveBeenCalledWith("insert_chain");
   });

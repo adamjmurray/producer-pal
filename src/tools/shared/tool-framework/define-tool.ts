@@ -44,9 +44,14 @@ export interface ToolOptions {
   // queue (write-queue.ts) and gets no undo step closed after it
   // (end-undo-step.ts).
   changesSet?: (args: Record<string, unknown>) => boolean;
-  // Whether a call that leaves the Set alone still takes a turn in the write
-  // queue, so calls sent after it wait for its answer.
+  // Whether a call, once it has done its work, only waits for playback to stop.
+  // It takes a turn in the write queue even if it leaves the Set alone, so calls
+  // sent after it wait for its answer, except one that skipsHold.
   holdsQueue?: (args: Record<string, unknown>) => boolean;
+  // Whether a call goes to V8 while a holdsQueue call has the turn, to end it.
+  skipsHold?: (args: Record<string, unknown>) => boolean;
+  // Whether a call starts playback. A skipsHold call sent after one waits for it.
+  startsPlayback?: (args: Record<string, unknown>) => boolean;
   // Param descriptions/exclusions/enum-trims are co-located on each param via
   // param() (see modal-config.ts) — there is no separate override config.
   inputSchema: Record<string, ZodType>;
@@ -111,6 +116,8 @@ export function defineTool(
       omitInSmallModel: _omitInSmallModel,
       changesSet: _changesSet,
       holdsQueue: _holdsQueue,
+      skipsHold: _skipsHold,
+      startsPlayback: _startsPlayback,
       ...toolConfig
     } = options;
 

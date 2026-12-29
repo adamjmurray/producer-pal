@@ -19,6 +19,7 @@ import {
   type SendResult,
   withSupersededSends,
 } from "#src/tools/shared/sends/send-list.ts";
+import { type TrackToDrumRackResult } from "#src/tools/shared/remote-script/device-conversions/device-conversions-contract.ts";
 import { getColorForIndex } from "#src/tools/shared/validation/color-parsing.ts";
 import { getNameForIndex } from "#src/tools/shared/validation/name-parsing.ts";
 import { pathField } from "#src/tools/shared/validation/object-path-for-api.ts";
@@ -32,6 +33,8 @@ import {
   type TrackMixerApplied,
   applyMixerProperties,
 } from "../track-mixer-updates.ts";
+import { replacedTrack } from "../convert/dependent-routings.ts";
+import { removedSourceDetail } from "../convert/removed-source-detail.ts";
 import { noteListenerCantHear } from "../listener-cant-hear.ts";
 import { applyMonitoringState } from "../track-monitoring-updates.ts";
 import {
@@ -44,7 +47,10 @@ import {
   type UpdateTakeLaneResult,
   updateTakeLane,
 } from "../track-take-lanes.ts";
-import { type TrackConverted, trackToDrumRack } from "../track-to-drum-rack.ts";
+import {
+  type TrackConverted,
+  trackToDrumRack,
+} from "../convert/track-to-drum-rack.ts";
 import { type TrackChecked } from "./check-track-call.ts";
 import { type UpdateTrackArgs } from "./parse-track-call.ts";
 import { type TrackPayload } from "./resolve-track-targets.ts";
@@ -158,9 +164,11 @@ function writeTrackProperties(
   const conversionNotes = newTargetNotes(landed);
 
   return trackToDrumRack(track, conversionNotes, checked.conversion).then(
-    (converted) => {
-      if (converted?.sourceRemoved === true) {
-        return reportRemovedSource(address.id, converted, {
+    (conversion) => {
+      const { converted, removed } = conversion ?? {};
+
+      if (converted != null && removed != null) {
+        return reportRemovedSource(address.id, converted, removed, {
           step,
           ask,
           asked,
@@ -188,9 +196,11 @@ function writeTrackProperties(
 
 /**
  * The entry for a conversion after which Live deleted the source, and with it
- * what the call wrote there: write the values again, on the new track.
+ * what the call wrote there: write the values again, on the new track, over
+ * the settings the remote script carried to it.
  * @param id - The source track's id
  * @param converted - What the conversion made
+ * @param removed - What the remote script answered about the source
  * @param again - What the second write needs
  * @param again.step - The call's state for this target
  * @param again.ask - What the call asked of this target
@@ -198,27 +208,39 @@ function writeTrackProperties(
  * @param again.notes - What the conversion had to say
  * @returns The entry, which describes the new track
  */
-function reportRemovedSource(
+async function reportRemovedSource(
   id: string,
   converted: TrackConverted,
+  removed: TrackToDrumRackResult,
   again: {
     step: Step<TrackChecked>;
     ask: TrackAsk;
-    asked: object;
+    asked: Record<string, unknown>;
     notes: TargetNotes;
   },
-): UpdateTrackResult {
+): Promise<UpdateTrackResult> {
   const { step, ask, asked, notes } = again;
-  const made = LiveAPI.from(converted.track.id);
+  const madeId = converted.track.id;
+
+  step.checked.replaced.push(
+    replacedTrack(
+      { index: step.index, source: id, made: madeId },
+      removed.dependent_routings,
+    ),
+  );
+
+  const made = LiveAPI.from(madeId);
   const landed: string[] = [];
   const movedNotes = newTargetNotes((phrase) => {
     landed.push(phrase);
     step.landed(phrase, { id });
   });
   let fields: Omit<UpdateTrackResult, "id" | "path"> = {};
+  let own = asked;
 
-  // The conversion already landed: a value the new track won't take is a
-  // detail, not a failed target.
+  // Before any wait, so these join the conversion's undo step. The conversion
+  // already landed: a value the new track won't take is a detail, not a failed
+  // target.
   try {
     fields = writeTrackValues(made, step, ask, movedNotes);
   } catch (error) {
@@ -226,17 +248,37 @@ function reportRemovedSource(
     const done =
       landed.length === 0 ? "" : `; already changed: ${landed.join(", ")}`;
 
+    // The write stopped there, so the values after it weren't written.
+    own = pickParams(asked, (param) => landed.includes(param));
     noteTarget(
       movedNotes,
       `the new track didn't take ${failed ?? "all of the values"}: ${errorMessage(error)}${done}`,
     );
   }
 
+  own = pickParams(own, (param) => !movedNotes.refused.includes(param));
+  notes.said.push(await removedSourceDetail(made, removed, own));
+
   // The source's path names another track now.
   return reportTargetNotes(
     { id, ...fields, converted },
     joinNotes(movedNotes, notes),
     asked,
+  );
+}
+
+/**
+ * Some of the params a call sent.
+ * @param asked - What the call asked of the track
+ * @param keep - Whether to keep a param, by name
+ * @returns The ones kept, with their values
+ */
+function pickParams(
+  asked: Record<string, unknown>,
+  keep: (param: string) => boolean,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(asked).filter(([param]) => keep(param)),
   );
 }
 
@@ -407,7 +449,10 @@ function writeSends(
  * @param ask - The name, color and routing this target takes from the lists
  * @returns The work asked, keyed by param name
  */
-function trackWorkAsked(args: UpdateTrackArgs, ask: TrackAsk): object {
+function trackWorkAsked(
+  args: UpdateTrackArgs,
+  ask: TrackAsk,
+): Record<string, unknown> {
   const work = Object.entries(args).filter(([key]) => !NOT_TRACK_WORK.has(key));
 
   return {

@@ -27,6 +27,9 @@ export {
 } from "#src/test/mocks/mock-registry.ts";
 export { updateDevice } from "../update-device.ts";
 
+/** What an entry says of a device that moved to another track. */
+export const MOVED_OFF_TRACK = "any automation on the device is gone";
+
 /** The collection segment a device sits in, so the rest names its container. */
 const OWN_DEVICE_SEGMENT = / devices \d+$/;
 

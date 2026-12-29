@@ -109,7 +109,10 @@ mixer target in clip envelopes, for a top-level pad and for every spelling of a
 nested one. On a stacked pad the path leaves a choice open, so that target is
 skipped and its entry lists the layers:
 `path "t0/d0/pC1" names a drum pad holding 2 layers; name one: "t0/d0/pC1/c0", "t0/d0/pC1/c1"`.
-A pad with no layers has no chain there, as an empty place.
+A pad with no layers has no chain there, as an empty place. `ppal-select` is the
+exception for a pad with no DrumPad object (one in a nested Drum Rack, or the
+catch-all): it selects the pad's first layer even when stacked, and its result
+names that chain.
 
 **A pad move's entry names the pad the chains landed on**, as a pad copy's does:
 its `id` and `path`, plus `chainIds`, the chains the move brought. So each entry

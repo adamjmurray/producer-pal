@@ -86,8 +86,8 @@ Part of [Skip entries, tool by tool](README.md).
   of samples whose peak (either channel) is over -3, -6, ... -24 dBFS, with two
   significant digits, listing only levels at 0.01% or more; with none it reads
   `above none`. `spike` is the crest at the highest peaks in whole dB: the
-  median peak minus K-weighted level of the 100 ms slices whose peak is within 3
-  dB of the range's highest. All always show on a reading from a listener that
+  median peak minus K-weighted level of the ~100 ms slices whose peak is within
+  3 dB of the range's highest. All always show on a reading from a listener that
   sends them: there is no opt-in, and each range of an `audioCompare` shows its
   own. A field is left out, and nothing else changes, only when the listener
   didn't send a valid one: it is older, it sent the wrong shape, (`spread`)

@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  MOVED_OFF_TRACK,
   type RegisteredMockObject,
   children,
   livePath,
@@ -615,7 +616,11 @@ describe("updateDevice", () => {
         "id track1",
         2,
       );
-      expect(result).toStrictEqual({ id: "123", path: "t1/d2" });
+      expect(result).toStrictEqual({
+        id: "123",
+        path: "t1/d2",
+        detail: MOVED_OFF_TRACK,
+      });
     });
 
     it("should move device to a specific position", () => {
@@ -630,7 +635,11 @@ describe("updateDevice", () => {
         "id track1",
         2,
       );
-      expect(result).toStrictEqual({ id: "123", path: "t1/d2" });
+      expect(result).toStrictEqual({
+        id: "123",
+        path: "t1/d2",
+        detail: MOVED_OFF_TRACK,
+      });
     });
 
     it("should move device into a rack chain", () => {
@@ -708,7 +717,11 @@ describe("updateDevice", () => {
       // Should also set name
       expect(device123.set).toHaveBeenCalledWith("name", "Moved Device");
 
-      expect(result).toStrictEqual({ id: "123", path: "t1/d2" });
+      expect(result).toStrictEqual({
+        id: "123",
+        path: "t1/d2",
+        detail: MOVED_OFF_TRACK,
+      });
     });
   });
 

@@ -78,7 +78,7 @@ test.describe("Language suggestion", () => {
             (await edges(".VPNavBar")).bottom,
           );
 
-          for (const below of [HERO, ".VPHero .image-src"]) {
+          for (const below of [HERO, ".VPHero .prompt-to-music"]) {
             expect(line.bottom, below).toBeLessThanOrEqual(
               (await edges(below)).top,
             );

@@ -11,6 +11,7 @@ import {
   type ListenerAnswer,
   reading,
   setupListenerTracks,
+  MAIN,
   T0,
 } from "./listener-fixtures.ts";
 
@@ -75,8 +76,37 @@ describe("readOneTrack include audio, Session clips", () => {
     setupListenerTracks([{ path: T0, id: "t0", listener: sessionListener }]);
 
     expect(audioLines({ audioRange: "s5" })).toStrictEqual([
-      "clip s5: nothing measured (heard: s2, s3). Ask the user to launch it and let it play, then read again.",
+      "clip s5: nothing measured (heard: s2, s3). Play it (ppal-playback play-session-clips with endAfter), then read again.",
     ]);
+  });
+
+  it("says the main track has no clip slots, where playing the clip can't help", () => {
+    setupListenerTracks([
+      { path: MAIN, id: "main", listener: sessionListener },
+    ]);
+
+    const { audio } = readOneTrack({
+      path: "mt",
+      include: ["audio"],
+      audioRange: "s5",
+    });
+
+    expect(audio).toMatch(
+      /^clip s5: nothing measured \(heard: s2, s3\)\. This track has no clip slots: read bars instead\.$/m,
+    );
+  });
+
+  it("asks the user to launch the clip for a caller without ppal-playback", () => {
+    setupListenerTracks([{ path: T0, id: "t0", listener: sessionListener }]);
+
+    const { audio } = readOneTrack(
+      { path: "t0", include: ["audio"], audioRange: "s5" },
+      { playbackAvailable: false },
+    );
+
+    expect(audio).toMatch(
+      /^clip s5: nothing measured \(heard: s2, s3\)\. Ask the user to launch it and let it play, then read again\.$/m,
+    );
   });
 
   it("says nothing was measured for a clip when the listener stops answering", () => {
@@ -90,7 +120,7 @@ describe("readOneTrack include audio, Session clips", () => {
     ]);
 
     expect(audioLines({ audioRange: "s2", audioCompare: "s3" })[1]).toBe(
-      "clip s3: nothing measured. Ask the user to launch it and let it play, then read again.",
+      "clip s3: nothing measured. Play it (ppal-playback play-session-clips with endAfter), then read again.",
     );
   });
 

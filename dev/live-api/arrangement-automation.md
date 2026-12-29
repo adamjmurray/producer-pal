@@ -168,6 +168,28 @@ keyed by the parameter's `AutomationTarget` id, with timed events and curve
 controls. Not checked here. It reflects the last save only, and Producer Pal
 can't trigger a save.
 
+## Moving a device
+
+`Song.move_device` keeps or drops the device's automation by where it goes. The
+device keeps its id and its parameters' ids either way. Measured on Live 12.4.17
+with native devices, for clip envelopes and arrangement lanes alike unless it
+says otherwise:
+
+- **To another track**: dropped, with no error.
+- **To another slot on its own track**: kept.
+- **Into a new Instrument Rack** (`ppal-update-device` `wrapInRack`): dropped.
+  The instrument waits on a temp track while the rack is made, so it changes
+  tracks twice.
+- **Into a rack chain on its own track**, which is also how `wrapInRack` moves
+  an effect: clip envelopes kept. Arrangement lanes weren't measured.
+
+Not measured: a move between two chains, and moves to or from return and main
+tracks. The tools claim no loss for a move that stays on the track, and treat
+return and main tracks like any other (`changes-track.ts`).
+
+Converting a track to a Drum Rack doesn't go through `move_device` and keeps it:
+see [conversions.md](conversions.md#track-devices-to-a-drum-rack-pad).
+
 ## Dead ends
 
 - **Ableton's own remote scripts** read and write session clip envelopes only.

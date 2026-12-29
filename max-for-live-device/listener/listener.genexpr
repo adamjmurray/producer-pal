@@ -2,20 +2,29 @@
 // SPDX-License-Identifier: MIT
 
 // Listener DSP. Passes audio through and adds each sample into running sums.
-// When `snap` changes it copies the sums into the `stats` buffer and starts
-// over in the same sample, so no sample is lost or counted twice.
 //
-// stats layout: 0 n, 1 LL, 2 RR, 3 LR, 4 peak, 5-7 low (<150 Hz) LL RR LR,
+// The sums are cut into pieces at the beat lines of the song, in the audio
+// itself: in3 is plugphasor~, a ramp from 0 to 1 per quarter note that is right
+// to the sample, and `beats` is plugsync~'s song position. So each piece knows
+// where in the song it was heard, however late Live or the script is.
+//
+// `stats` holds a header and the last 64 pieces.
+// Header: 0 how many pieces were written, 1 a running sample counter, 2 whether
+// the transport runs.
+// Piece k is at 8 + (k % 64) * 192:
+// 0 n, 1 LL, 2 RR, 3 LR, 4 peak, 5-7 low (<150 Hz) LL RR LR,
 // 8-14 mid-channel power in sub bass lmid mid pres bril air,
 // 15-20 mid/side power: lo M S, mid M S, hi M S, 21 clipped samples,
 // 22 sample rate, 23 how many loudness slices follow, 24-30 side-channel power
 // in the same 7 bands, 31-37 mid x side in them (with mid and side, that gives
 // each band's left and right power), 38-45 samples whose peak (the louder
 // channel) is above -3, -6, ... -24 dBFS (each counts every sample above its
-// level, so the counts nest), 46 on: K-weighted mean power (L + R) of each
-// 100 ms slice, 558 on: each slice's peak (the louder channel), in the same
-// order, 1070 the number of the snap all of this came from. listener.js has the
-// same numbers (STATS, BINS, MAX_SLICES, SNAP): keep them in step.
+// level, so the counts nest), 46-47 the song position (beats) it starts and ends
+// at, 48 whether that position is certain, 49 whether the transport ran,
+// 50 which start of the transport it was heard in, 51 the sample counter at its
+// end, 64 on: K-weighted mean power (L + R) of each slice of about 100 ms,
+// 128 on: each slice's peak (the louder channel), in the same order.
+// listener.js has the same numbers: keep them in step.
 
 // Filter state lives in Data, one row per biquad: a History inside a gen
 // function is shared by every call to it, so it can't hold per-filter state.
@@ -86,19 +95,39 @@ setk(i, co) {
 
 Data co(80, 5);
 Data st(80, 4);
-// The running bar's loudness slices and their peaks. They are copied to `stats`
-// at a snap, so a late read never sees the next bar's. Write both together, so
+// The running piece's loudness slices and their peaks. Write both together, so
 // one index is one slice.
-Data kslices(512);
-Data pslices(512);
+Data kslices(64);
+Data pslices(64);
 History inited(0);
 
-// The audio is measured 60 ms late, so a snap sent just after a bar line still
-// catches the line. Room for that at 192 kHz.
-Delay dl(19200), dr(19200);
-Param snap(0);
+// The ramp shows a start or a jump only at the next 64-sample vector, so the
+// audio is measured 64 samples late, and a start is taken from the ramp before
+// that delay. One sample more centers the ones left out at a line (see `guard`).
+Delay dl(128), dr(128);
+// Room for half a second of latency ahead of the device, at 192 kHz.
+Delay ph(96100), bt(96100);
+Param beats(0);
+// How many pieces to cut a quarter note into, so a 7/8 bar ends on a line.
+Param div(1);
+// Samples of latency ahead of the device: how late the audio reaches it.
+Param late(0);
+// When it changes, what the delays below hold of the song is out of date (`late`
+// changed, or the device was off): wait until it has run out.
+Param flush(0);
 Buffer stats("ppal-listener-unbound");
-History lastsnap(0);
+History pieces(0), counter(0), runs(0), heard(0);
+// The ramp as it comes (u) and as late as the audio (p), one sample back.
+History lastu(0), lastrunu(0), lastp(0), lastrun(0), lastq(0), perSample(0);
+// Samples since each last went back to 0.
+History sinceu(1000), stillu(1000), stillp(1000);
+// A start or jump on its way: samples until it, where it lands, how far back, and
+// how many samples to leave out after it.
+History wait(0), landing(0), back(0), settling(0), unsure(0);
+// The running piece: the ramp at its start, samples of it before the ramp showed
+// it, its whole beats, and whether they are known, or two that differ.
+History from(0), before(0), whole(0), known(0), mixed(0), lastwhole(-1000000), lastb(-1);
+History guard(0), lastflush(0), hush(0);
 History n(0), ll(0), rr(0), lr(0), pk(0), lll(0), lrr(0), llr(0);
 History e1(0), e2(0), e3(0), e4(0), e5(0), e6(0), e7(0);
 History mlo(0), slo(0), mmid(0), smid(0), mhi(0), shi(0), clip(0);
@@ -137,48 +166,137 @@ out1 = in1;
 out2 = in2;
 dl.write(in1);
 dr.write(in2);
-// listener.js has the same number (MEASURE_LATE_MS).
-lateby = samplerate * 0.06;
-l = dl.read(lateby);
-r = dr.read(lateby);
+l = dl.read(65);
+r = dr.read(65);
 
-if (snap != lastsnap) {
-	// A slice cut short by the snap counts if half of it was heard.
-	if (kc >= samplerate * 0.05 && si < 512) {
+ph.write(in3);
+bt.write(beats);
+hush = flush != lastflush ? late + 66 : max(0, hush - 1);
+lastflush = flush;
+u = ph.read(late);
+u = u >= 1 ? u - 1 : u;
+u = hush > 0 ? lastu : u;
+du = u - lastu;
+sinceu = (du <= -0.99 || (du != 0 && u == 0)) ? 0 : sinceu + 1;
+onbeat = sinceu <= 64;
+// Stopped, the ramp holds its value. It also does for up to 64 samples while the
+// song plays: at 0 when a beat falls on the start of a vector (every beat, at 120
+// BPM and 48 kHz), and before a jump shows when the audio buffer is under 64.
+stillu = du != 0 ? 0 : stillu + 1;
+runu = stillu <= 64;
+start = runu && !lastrunu;
+if (start || (du < 0 && du > -0.99) || du > (onbeat ? 0.05 : 0.01)) {
+	// A jump was made somewhere in the last vector. If it lands on the grid, that
+	// says where; if not, that vector is left out, since it holds some of both
+	// sides. A start takes the whole vector: before it there is only silence.
+	past = (u - floor(u * 4) / 4) / max(perSample, 0.0000001);
+	back = (!start && past < 64.5) ? floor(past + 0.5) : 64;
+	unsure = start ? 0 : (past < 64.5 ? 3 : 66);
+	wait = 65 - back;
+	landing = u;
+} else if (du > 0 && !onbeat) {
+	// Into another tempo, `past` was worked out from the old one.
+	unsure = abs(du - perSample) > perSample * 0.01 ? 66 : unsure;
+	perSample = du;
+}
+begin = wait == 1;
+wait = max(0, wait - 1);
+
+p = ph.read(late + 64);
+p = p >= 1 ? p - 1 : p;
+p = hush > 0 ? lastp : p;
+dp = p - lastp;
+stillp = dp != 0 ? 0 : stillp + 1;
+run = stillp <= 64;
+q = floor(p * div);
+// Just after a start or jump the late ramp hasn't made it yet.
+settling = begin ? back + 1 : max(0, settling - 1);
+steady = !begin && settling == 0;
+line = steady && run && lastrun && (dp <= -0.99 || (dp > 0 && dp <= 0.01 && q != lastq));
+stop = steady && !run && lastrun;
+
+// The ramp and the audio can round a line to samples one apart, so three are
+// left out there: one loud sample would be the next piece's peak. Only of what is
+// read off the samples: a gap would be a click in every filter.
+guard = line ? 3 : (begin ? unsure : max(0, guard - 1));
+
+// Slices of about 100 ms, as many as fit the piece exactly.
+piecelen = 1 / max(perSample * div, 0.0000001);
+slicelen = piecelen / max(1, floor(piecelen / (samplerate * 0.1) + 0.5));
+slicelen = perSample > 0 ? slicelen : samplerate * 0.1;
+
+if (begin || line || stop) {
+	base = 8 + (pieces % 64) * 192;
+	// A slice cut short counts if half of it was heard, or if it is the only one.
+	if ((kc >= slicelen * 0.5 || (si == 0 && kc > 0)) && si < 64) {
 		poke(kslices, ks / kc, si);
 		poke(pslices, sp, si);
 		si = si + 1;
 	}
-	poke(stats, si, 23);
+	poke(stats, si, base + 23);
 	for (i = 0; i < si; i += 1) {
-		poke(stats, peek(kslices, i), 46 + i);
-		poke(stats, peek(pslices, i), 558 + i);
+		poke(stats, peek(kslices, i), base + 64 + i);
+		poke(stats, peek(pslices, i), base + 128 + i);
 	}
 	ks = 0; kc = 0; sp = 0; si = 0;
-	poke(stats, n, 0); poke(stats, ll, 1); poke(stats, rr, 2); poke(stats, lr, 3);
-	poke(stats, pk, 4); poke(stats, lll, 5); poke(stats, lrr, 6); poke(stats, llr, 7);
-	poke(stats, e1, 8); poke(stats, e2, 9); poke(stats, e3, 10); poke(stats, e4, 11);
-	poke(stats, e5, 12); poke(stats, e6, 13); poke(stats, e7, 14);
-	poke(stats, mlo, 15); poke(stats, slo, 16); poke(stats, mmid, 17);
-	poke(stats, smid, 18); poke(stats, mhi, 19); poke(stats, shi, 20);
-	poke(stats, clip, 21);
-	poke(stats, samplerate, 22);
-	poke(stats, q1, 24); poke(stats, q2, 25); poke(stats, q3, 26); poke(stats, q4, 27);
-	poke(stats, q5, 28); poke(stats, q6, 29); poke(stats, q7, 30);
-	poke(stats, c1, 31); poke(stats, c2, 32); poke(stats, c3, 33); poke(stats, c4, 34);
-	poke(stats, c5, 35); poke(stats, c6, 36); poke(stats, c7, 37);
-	poke(stats, ab1, 38); poke(stats, ab2, 39); poke(stats, ab3, 40); poke(stats, ab4, 41);
-	poke(stats, ab5, 42); poke(stats, ab6, 43); poke(stats, ab7, 44); poke(stats, ab8, 45);
+	poke(stats, n, base + 0); poke(stats, ll, base + 1); poke(stats, rr, base + 2); poke(stats, lr, base + 3);
+	poke(stats, pk, base + 4); poke(stats, lll, base + 5); poke(stats, lrr, base + 6); poke(stats, llr, base + 7);
+	poke(stats, e1, base + 8); poke(stats, e2, base + 9); poke(stats, e3, base + 10); poke(stats, e4, base + 11);
+	poke(stats, e5, base + 12); poke(stats, e6, base + 13); poke(stats, e7, base + 14);
+	poke(stats, mlo, base + 15); poke(stats, slo, base + 16); poke(stats, mmid, base + 17);
+	poke(stats, smid, base + 18); poke(stats, mhi, base + 19); poke(stats, shi, base + 20);
+	poke(stats, clip, base + 21);
+	poke(stats, samplerate, base + 22);
+	poke(stats, q1, base + 24); poke(stats, q2, base + 25); poke(stats, q3, base + 26); poke(stats, q4, base + 27);
+	poke(stats, q5, base + 28); poke(stats, q6, base + 29); poke(stats, q7, base + 30);
+	poke(stats, c1, base + 31); poke(stats, c2, base + 32); poke(stats, c3, base + 33); poke(stats, c4, base + 34);
+	poke(stats, c5, base + 35); poke(stats, c6, base + 36); poke(stats, c7, base + 37);
+	poke(stats, ab1, base + 38); poke(stats, ab2, base + 39); poke(stats, ab3, base + 40); poke(stats, ab4, base + 41);
+	poke(stats, ab5, base + 42); poke(stats, ab6, base + 43); poke(stats, ab7, base + 44); poke(stats, ab8, base + 45);
+	poke(stats, whole + from - before * perSample, base + 46);
+	poke(stats, whole + lastp + perSample, base + 47);
+	poke(stats, known && !mixed, base + 48);
+	poke(stats, heard, base + 49);
+	poke(stats, runs, base + 50);
+	poke(stats, counter, base + 51);
 	n = 0; ll = 0; rr = 0; lr = 0; pk = 0; lll = 0; lrr = 0; llr = 0;
 	e1 = 0; e2 = 0; e3 = 0; e4 = 0; e5 = 0; e6 = 0; e7 = 0;
 	mlo = 0; slo = 0; mmid = 0; smid = 0; mhi = 0; shi = 0; clip = 0;
 	q1 = 0; q2 = 0; q3 = 0; q4 = 0; q5 = 0; q6 = 0; q7 = 0;
 	c1 = 0; c2 = 0; c3 = 0; c4 = 0; c5 = 0; c6 = 0; c7 = 0;
 	ab1 = 0; ab2 = 0; ab3 = 0; ab4 = 0; ab5 = 0; ab6 = 0; ab7 = 0; ab8 = 0;
+	runs = (begin && !heard) ? runs + 1 : runs;
+	heard = stop ? 0 : 1;
+	from = begin ? landing : p;
+	before = begin ? back : 0;
+	known = 0; mixed = 0;
+	pieces = pieces + 1;
 	// Last, so the script sees it only once the rest is in place.
-	poke(stats, snap, 1070);
-	lastsnap = snap;
+	poke(stats, pieces, 0);
 }
+
+// plugsync~ updates its position every vector, one vector late, so it is as late
+// as p: the two differ by the whole beats. Two updates have to agree, since one
+// at a loop's end can be from the other side of it. A piece that sees two
+// different answers was heard in two places (the device was off in between).
+b = bt.read(late);
+if (b != lastb) {
+	if (run && steady) {
+		w = floor(b - p + 0.5);
+		if (w == lastwhole && abs(b - p - w) < 0.25) {
+			mixed = (known && w != whole) ? 1 : mixed;
+			whole = w;
+			known = 1;
+		}
+		lastwhole = w;
+	}
+	lastb = b;
+}
+lastu = u; lastrunu = runu;
+lastp = p; lastrun = run; lastq = q;
+counter = (counter + 1) % 1048576;
+poke(stats, counter, 1);
+poke(stats, heard, 2);
 
 m = (l + r) * 0.5;
 s = (l - r) * 0.5;
@@ -186,10 +304,12 @@ lowl = f4(l, 0, co, st);
 lowr = f4(r, 2, co, st);
 
 n = n + 1;
-ll = ll + l * l;
-rr = rr + r * r;
-lr = lr + l * r;
-ap = max(abs(l), abs(r));
+hl = guard > 0 ? 0 : l;
+hr = guard > 0 ? 0 : r;
+ll = ll + hl * hl;
+rr = rr + hr * hr;
+lr = lr + hl * hr;
+ap = max(abs(hl), abs(hr));
 pk = max(pk, ap);
 // 10 ^ (-3 k / 20) for k = 1 to 8.
 ab1 = ab1 + (ap > 0.7079457843841379);
@@ -200,7 +320,7 @@ ab5 = ab5 + (ap > 0.1778279410038923);
 ab6 = ab6 + (ap > 0.12589254117941673);
 ab7 = ab7 + (ap > 0.08912509381337455);
 ab8 = ab8 + (ap > 0.06309573444801933);
-clip = clip + (abs(l) >= 0.999) + (abs(r) >= 0.999);
+clip = clip + (abs(hl) >= 0.999) + (abs(hr) >= 0.999);
 lll = lll + lowl * lowl;
 lrr = lrr + lowr * lowr;
 llr = llr + lowl * lowr;
@@ -262,8 +382,8 @@ kr = bq(bq(r, 50, co, st), 51, co, st);
 ks = ks + kl * kl + kr * kr;
 kc = kc + 1;
 sp = max(sp, ap);
-if (kc >= samplerate * 0.1) {
-	if (si < 512) {
+if (kc >= slicelen) {
+	if (si < 64) {
 		poke(kslices, ks / kc, si);
 		poke(pslices, sp, si);
 		si = si + 1;

@@ -7,6 +7,10 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
+import {
+  beginWarningCapture,
+  changedNothing,
+} from "#src/shared/max/v8-warning-capture.ts";
 import { clearMockRegistry } from "#src/test/mocks/mock-registry.ts";
 import { remoteScriptSetup } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 import { REMOTE_SCRIPT_ROUTES } from "#src/tools/device/create/helpers/remote-script-contract.ts";
@@ -309,6 +313,69 @@ describe("updateDevice pitch bend params without a good answer", () => {
     ).rejects.toThrow(
       `"notePitchBendRange": not set: 'Reverb' is not a Simpler`,
     );
+  });
+
+  it("names the params, not the remote script's fields, in a refusal", async () => {
+    remoteScriptAnswers({
+      success: true,
+      result: {
+        available: true,
+        error: "Live refused to set pitch_bend_range and note_pitch_bend_range",
+      },
+    });
+
+    const capture = beginWarningCapture();
+
+    await expect(
+      updateAsync({ id: "simpler-1", params: [PITCH, NOTE] }),
+    ).rejects.toThrow(
+      "not set: Live refused to set pitchBendRange and notePitchBendRange",
+    );
+    expect(changedNothing(capture)).toBe(true);
+  });
+
+  it("reports the one that landed when Live refused the other", async () => {
+    remoteScriptWrites({
+      ...bend(12, 48),
+      refused: ["note_pitch_bend_range"],
+    });
+
+    const capture = beginWarningCapture();
+
+    expect(
+      await updateAsync({ id: "simpler-1", params: [PITCH, NOTE] }),
+    ).toStrictEqual({
+      ...HIT,
+      params: [
+        { name: "pitchBendRange", value: 12 },
+        {
+          name: "notePitchBendRange",
+          ok: false,
+          detail: "not set: Live refused it",
+        },
+      ],
+    });
+    expect(changedNothing(capture)).toBe(false);
+  });
+
+  it("says a value landed when only reading it back failed", async () => {
+    remoteScriptWrites({ ...bend(12, 48), pitch_bend_range: null });
+
+    const capture = beginWarningCapture();
+
+    expect(
+      await updateAsync({ id: "simpler-1", params: [PITCH] }),
+    ).toStrictEqual({
+      ...HIT,
+      params: [
+        {
+          name: "pitchBendRange",
+          value: null,
+          detail: "set to 12, but Live couldn't read it back",
+        },
+      ],
+    });
+    expect(changedNothing(capture)).toBe(false);
   });
 
   it("keeps the entry and says the write may have landed when it times out", async () => {

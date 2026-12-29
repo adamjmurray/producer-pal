@@ -16,12 +16,49 @@ Part of [Skip entries, tool by tool](README.md).
 - **update-track's `convert` runs last, through the remote script.** The track's
   other writes land first. When it converts, the entry carries `converted.track`
   (the new track's `id`, `path` and `name`). Live deletes a source track that
-  has no clips: the entry then says so in `detail`, has
+  has no clips (take-lane clips count): the entry then says so in `detail`, has
   `converted.sourceRemoved: true`, and drops its own `path`, which names another
-  track by then. The values the call wrote to the source went with it, so they
-  are written again on the new track (name, color, mixer, sends, routing, mute,
-  solo, arm, monitoring) and the entry reports what that track kept. A value the
-  new track won't take is a `detail` that names it and what landed before it
+  track by then. The remote script carries the source's mixer, sends, routing,
+  mute, solo and monitoring to the new track, but not arm, automation, an audio
+  track's input routing or the output routing of a track with only MIDI effects
+  (the new track takes MIDI in and puts audio out). The `detail` names a setting
+  the new track didn't take (`, except pan`), unless it took the call's own
+  value for it: one it refused is still named. `sends` is always named, since
+  the call may set only some of them. A routing type is named with its value
+  (`, except outputRoutingType "FX Bus"`), and its channel is lost with it,
+  unsaid. A routing channel is carried only where the new track already has the
+  source's routing type. Otherwise Live picks the channel, and the `detail`
+  names the source's when it isn't that one
+  (`, except inputRoutingChannel "Ch. 3"`), for a follow-up call to set: writing
+  it here would take an undo step of its own. A call that sets the type but no
+  channel isn't told about the old type's channel. The `detail` says
+  `its mixer automation is gone` when there was any, and
+  `mixer automation, if it had any, is gone` when Live can't say (the track
+  wasn't following the arrangement). Live also drops the routing of other tracks
+  whose input or output led to the removed track, and of Compressors whose
+  sidechain did. They aren't put back: that would take an undo step of its own.
+  The `detail` ends with what a follow-up call can set again, by track or
+  device, param and value:
+  `; routing lost on other tracks, to set again: t5 (id 7) inputRoutingType "Kit" and inputRoutingChannel "Pre FX"`.
+  The type is the new track's name, or for a Compressor its id
+  (`sidechainSourceTrackId "12" and sidechainChannel "Pre FX"`). The channel is
+  left out when there was none, and named alone when only it changed. A type the
+  new track isn't offered for (audio into it, since it takes MIDI) has no value
+  to set:
+  `; routing lost on other tracks, which the new track can't take: t7 (id 11) outputRoutingType`.
+  Each list names 8 and counts the rest (`, and 32 more`), which a read of the
+  tracks finds. It is written once every target is done, so it names each track
+  where it sits then, and a track the same call replaced by the new one in its
+  place; a Compressor gone with its track is `a Compressor on t6 (id 14)`. A
+  routing Live kept isn't named, nor a type a later target of the call set
+  itself. When the other tracks can't be read, it says they
+  `may have lost that routing`. This is part of the target's entry, not a
+  warning: it is what converting that track cost. A remote script too old to
+  carry the settings gets a `detail` saying they aren't on the new track, and
+  one too old to look for the other tracks' routings gets nothing about them.
+  The values the call wrote are written again on the new track, over the carried
+  ones, and the entry reports what that track kept. A value the new track won't
+  take is a `detail` that names it and what landed before it
   (`; already changed: …`); the conversion still reports as landed. A kept
   source keeps its values. A conversion that didn't happen is a `detail`
   (`not converted: …`): a return or main track, a track holding the Producer Pal

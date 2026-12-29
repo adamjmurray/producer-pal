@@ -213,21 +213,28 @@ class WriteSimplerSettingsTest(unittest.TestCase):
 
             self.assertEqual(simpler.pitch_bend_range, 5)
 
-    def test_a_failure_reading_back_is_a_plain_500(self):
-        simpler = FailingSimpler(read_fails={"note_pitch_bend_range"})
+    def test_a_setting_that_cant_be_read_back_is_none_and_no_error(self):
+        simpler = FailingSimpler(read_fails={"pitch_bend_range"})
 
-        with self.assertRaises(routes.RouteError) as caught:
-            write([FakeTrack([simpler])], pitch_bend_range=3)
-
-        self.assertEqual(caught.exception.status, 500)
         self.assertEqual(
-            str(caught.exception),
-            "Live couldn't read the settings back, after pitch_bend_range to 3 was set",
+            write([FakeTrack([simpler])], pitch_bend_range=3),
+            {"pitch_bend_range": None, "note_pitch_bend_range": 48},
         )
-        self.assertNotIn("Boost", str(caught.exception))
 
-    def test_a_failure_after_one_setting_landed_says_which(self):
-        simpler = FailingSimpler(set_fails={"note_pitch_bend_range"})
+    def test_names_the_setting_live_refused_after_taking_the_other(self):
+        for refused_name, landed in (
+            ("note_pitch_bend_range", {"pitch_bend_range": 3, "note_pitch_bend_range": 48}),
+            ("pitch_bend_range", {"pitch_bend_range": 5, "note_pitch_bend_range": 9}),
+        ):
+            simpler = FailingSimpler(set_fails={refused_name})
+            answer = write(
+                [FakeTrack([simpler])], pitch_bend_range=3, note_pitch_bend_range=9
+            )
+
+            self.assertEqual(answer, dict(landed, refused=[refused_name]))
+
+    def test_refusing_both_settings_is_a_500_that_names_both(self):
+        simpler = FailingSimpler(set_fails={"pitch_bend_range", "note_pitch_bend_range"})
 
         with self.assertRaises(routes.RouteError) as caught:
             write([FakeTrack([simpler])], pitch_bend_range=3, note_pitch_bend_range=9)
@@ -235,9 +242,9 @@ class WriteSimplerSettingsTest(unittest.TestCase):
         self.assertEqual(caught.exception.status, 500)
         self.assertEqual(
             str(caught.exception),
-            "Live refused to set note_pitch_bend_range, after pitch_bend_range to 3 was set",
+            "Live refused to set pitch_bend_range and note_pitch_bend_range",
         )
-        self.assertEqual(simpler.pitch_bend_range, 3)
+        self.assertNotIn("Boost", str(caught.exception))
 
     def test_a_failure_with_nothing_landed_says_so_plainly(self):
         simpler = FailingSimpler(set_fails={"pitch_bend_range"})

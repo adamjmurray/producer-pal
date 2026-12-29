@@ -32,12 +32,41 @@ Part of [Skip entries, tool by tool](README.md).
   note, which no move changes, so it gets no clause.
 - **update-device's `sliceToDrumRack` action runs last, through the remote
   script.** It converts once the target's other writes are done and read back,
-  wherever it sits in `actions`. When it converts, its entry is the action alone
-  and the target's `id` is the new Drum Rack's; the path is unchanged. It is
-  `ok: false` with the reason when the Simpler isn't in slicing mode (nothing is
-  sent), the remote script isn't running or is out of date, or Live refused
-  (`not converted: …`). With no answer the entry says it _may have converted_.
-  If that leaves the target with nothing landed, the target is a skip.
+  wherever it sits in `actions`. When it converts, the target's `id` is the new
+  Drum Rack's, the path is unchanged, and the action's `detail` is
+  `replaced the device with a new one (new id); any automation on the old device is gone`,
+  plus
+  `; Live couldn't read the new Drum Rack back, so read the device to check`
+  when that failed. It only says so when the device in the Simpler's place has a
+  new id and is a Drum Rack, and then it does even with no answer from the
+  remote script. It is `ok: false` with the reason when the Simpler isn't in
+  slicing mode (nothing is sent), the remote script isn't running or is out of
+  date, or Live refused or left the Simpler in place (`not converted: …`). With
+  no answer and the Simpler still in place, the entry keeps its `id` and says it
+  _may have converted_. It says that too when the place is empty or holds some
+  other device, and the target is then named by `path` alone, in the call's
+  spelling. If Live surely changed nothing and nothing else landed, the target
+  is a skip.
+- **A forced pad sample swap says what it cost.** The target's `detail` is
+  `force:true — replaced a Drum Sampler on pad t0/d0/pC1 with a Simpler to load the sample. Its settings are gone; any automation on the old device is gone.`
+- **update-device says when a device changing tracks costs its automation.**
+  Live drops a device's clip envelopes and arrangement lanes when it moves to
+  another track. A `toPath` to another track (regular, return or main, or a rack
+  chain there) gets the `detail` `any automation on the device is gone`. With
+  `wrapInRack` the new rack's entry says it once:
+  `any automation on the instrument is gone` for any wrap holding an instrument,
+  which goes by way of a temp track, and
+  `any automation on devices from other tracks is gone` when a device came from
+  another track than the rack's. With both, it is
+  `any automation on the instrument and devices from other tracks is gone`. It
+  is said whether or not the device had any, since Live can't always tell. It
+  isn't said after a preset that already replaced the device, or for a move that
+  stays on the track: a reorder keeps the automation, and an effect wrapped in
+  place or a device moved into a chain there keeps its clip envelopes. Not
+  measured: arrangement lanes in those two cases, a move between two chains, and
+  moves to or from return and main tracks, which the rule treats like any other
+  track. A drum pad move says nothing either. `ppal-duplicate` and
+  `copyParamsFrom` say nothing: the original keeps its automation.
 - **update-device's `copyParamsFrom` copies one device's settings onto each
   target.** It takes an id or a path, resolved before anything is written; a
   source that doesn't exist, or is a chain or drum pad, refuses the call
@@ -91,13 +120,16 @@ Part of [Skip entries, tool by tool](README.md).
   reason otherwise: not a whole number in range (nothing is sent for it), the
   remote script isn't running ("needs the Producer Pal remote script") or is out
   of date (which says so and how to update it), the remote script refused, or it
-  read back different (`landed at 11, not 12`). The entries are written ahead of
-  the target's other writes, one call per Simpler, the last of each name. A
-  route that doesn't answer, or whose connection is lost after the request went
-  out, may still have written: the entry says the value _may have changed_ and
-  keeps its place (never a lone throw), and the Simplers after it in the call
-  say they weren't tried and to re-run. A write whose expiry ran out before Live
-  started it changed nothing: the entry says
+  read back different (`landed at 11, not 12`). When Live takes one and refuses
+  the other, only the refused entry is `ok: false` (`not set: Live refused it`).
+  One Live took but couldn't read back is `value: null` with the `detail`
+  `set to 12, but Live couldn't read it back`, and no `ok`. The entries are
+  written ahead of the target's other writes, one call per Simpler, the last of
+  each name. A route that doesn't answer, or whose connection is lost after the
+  request went out, may still have written: the entry says the value _may have
+  changed_ and keeps its place (never a lone throw), and the Simplers after it
+  in the call say they weren't tried and to re-run. A write whose expiry ran out
+  before Live started it changed nothing: the entry says
   `not set: ... nothing changed, re-run it`, and the Simplers after it are still
   tried. A call with no time left says the value wasn't set and names the target
   to re-run. Where the sync param write is all there is (create-device, a rack's
@@ -173,25 +205,26 @@ Part of [Skip entries, tool by tool](README.md).
   The wrapper finds the value that displays as asked, so a number or the
   plug-in's text works. A bare number is in the unit the param shows when the
   write starts (3 is 3 kHz on a param reading `2.50 kHz`, 0.8 is 0.8 s on
-  `0.50 s`); a number with a unit (`3000 Hz`, `800 ms`) is as written. Names the
-  plug-in repeats are numbered in its order ("Attack", "Attack (2)"), so every
-  name is distinct and the plain name is the first; Live's own devices still
-  refuse a name two params share. Entries answer as any param's do:
-  `{ id, name }` for a bare number that displays as asked, otherwise the display
-  text as `value`, and always the text when text or a number with a unit was
-  sent. A number past the param's range takes the nearest end, by the rule
-  above; within half the last digit of an end's text isn't past it. Any other
-  number that doesn't show as that number gets the `detail`
-  `value read back as shown, not as sent`. A bare number is compared exactly, so
-  `1.004` landing on `1.00` gets it. A number with a unit is compared in its
-  unit family (`3000 Hz` on `3.00 kHz`, `800 ms` on `0.80 s`) and to within half
-  the display's last digit; one that can't be compared (an unknown unit, another
-  family, a display with no number) gets none. `ok: false` says why: a Live
-  param id (not an `h` id) is refused unsent; no such param
-  (`not found on <target>`); a name that reaches more than one param only once
-  case is ignored lists the ids and asks for an `id`; no value displays as asked
-  (`not set:` plus what it does show), or a number has a unit the param doesn't
-  show (`800 ms` on a Hz param:
+  `0.50 s`); a number with a unit (`3000 Hz`, `800 ms`) is as written. A minus
+  can be a hyphen, a Unicode minus or an en dash, and spaces can follow the
+  sign, in the value or the display (`-6 dB` on `- 6.0 dB`). Names the plug-in
+  repeats are numbered in its order ("Attack", "Attack (2)"), so every name is
+  distinct and the plain name is the first; Live's own devices still refuse a
+  name two params share. Entries answer as any param's do: `{ id, name }` for a
+  bare number that displays as asked, otherwise the display text as `value`, and
+  always the text when text or a number with a unit was sent. A number past the
+  param's range takes the nearest end, by the rule above; within half the last
+  digit of an end's text isn't past it. Any other number that doesn't show as
+  that number gets the `detail` `value read back as shown, not as sent`. A bare
+  number is compared exactly, so `1.004` landing on `1.00` gets it. A number
+  with a unit is compared in its unit family (`3000 Hz` on `3.00 kHz`, `800 ms`
+  on `0.80 s`) and to within half the display's last digit; one that can't be
+  compared (an unknown unit, another family, a display with no number) gets
+  none. `ok: false` says why: a Live param id (not an `h` id) is refused unsent;
+  no such param (`not found on <target>`); a name that reaches more than one
+  param only once case is ignored lists the ids and asks for an `id`; no value
+  displays as asked (`not set:` plus what it does show), or a number has a unit
+  the param doesn't show (`800 ms` on a Hz param:
   `not set: wrong unit: the param shows Hz/kHz, not ms`; bare numbers and note
   fractions like `1/16` in the param's display don't count as a unit; a param
   that shows only plain numbers goes by the rule above), and the param is left

@@ -13,8 +13,10 @@ import {
 } from "#src/tools/device/placement/keep-last-listener.ts";
 import { nativeDeviceKind } from "#src/tools/shared/device/helpers/path/device-fit.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
+import { automationGone } from "#src/tools/shared/helpers/target-notes.ts";
 import { type NamedTarget } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { pathField } from "#src/tools/shared/validation/object-path-for-api.ts";
+import { changesTrack } from "#src/tools/device/placement/changes-track.ts";
 
 // What both kinds of wrap build: one rack, one chain, the devices moved in.
 
@@ -167,6 +169,43 @@ export function moveDevicesIntoChain(
       );
     }
   }
+}
+
+/**
+ * The devices to wrap that sit on another track than the rack will. Ask before
+ * anything moves.
+ * @param devices - The devices to wrap
+ * @param container - Where the rack goes
+ * @returns The ones that will change tracks
+ */
+export function fromOtherTracks(
+  devices: ResolvedDevice[],
+  container: LiveAPI,
+): ResolvedDevice[] {
+  return devices.filter(({ device }) =>
+    changesTrack(device.path, container.path),
+  );
+}
+
+/**
+ * Say whose automation the wrap cost, in one phrase for the whole rack.
+ * @param chain - The rack's chain, after the moves
+ * @param visitors - The devices that came from another track
+ * @param staged - Whether an instrument went by way of the temp track
+ * @returns The note, or nothing when no device changed tracks
+ */
+export function automationLost(
+  chain: LiveAPI,
+  visitors: ResolvedDevice[],
+  staged = false,
+): string[] {
+  const lost = staged ? ["the instrument"] : [];
+
+  if (visitors.some(({ device }) => holdsDevice(chain, device))) {
+    lost.push("devices from other tracks");
+  }
+
+  return lost.length === 0 ? [] : [automationGone(lost.join(" and "))];
 }
 
 /**

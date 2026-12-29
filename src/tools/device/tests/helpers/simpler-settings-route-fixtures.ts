@@ -10,6 +10,7 @@ import {
   SIMPLER_SETTINGS_ROUTES,
   type SimplerSettingsEntry,
   type SimplerWriteRequest,
+  type SimplerWriteResult,
 } from "#src/tools/shared/remote-script/simpler-settings/simpler-settings-contract.ts";
 
 /** What the remote script says for one Simpler it was asked to read. */
@@ -28,9 +29,9 @@ export function remoteScriptReads(...simplers: SimplerReadEntry[]): void {
 
 /**
  * Have the remote script take a write and read back these settings.
- * @param settings - What Live reads back after the write
+ * @param settings - What it answers after the write
  */
-export function remoteScriptWrites(settings: SimplerSettingsEntry): void {
+export function remoteScriptWrites(settings: SimplerWriteResult): void {
   vi.mocked(requestNode).mockResolvedValue({
     success: true,
     result: { available: true, result: settings },

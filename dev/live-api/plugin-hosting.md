@@ -348,28 +348,36 @@ none does, the sample with the lowest number, if the numbers only rise or only
 fall (a pan `50L`…`50R` has no lowest end, so it goes unmatched; the result says
 `floor`; a `dB` after it must be a unit the param shows). Otherwise, given a
 number, it bisects between the two samples that bracket it, comparing the
-leading number of the text (`kHz` and `s` scaled to Hz and ms), and keeps the
-closest. An end that shows no number (`-inf dB`) brackets everything past the
-number beside it. A number past every value a param shows is set to the nearest
-end: a find says `outside`, and a write gives the `range` the param shows (left
-out within half the last digit of that end's own text, which counts as the end).
-A word at an end (`Max`) is past the numbers too: the write finds the last
-number beside it and lists the word in `range.words`. An infinite end isn't:
-`-80 dB` lies between `-inf dB` and `-60.0 dB`. No `range` is given when the
-numbers aren't on one scale (`1/16`, `1 : 4`, `50L` and `50R`). One with a unit,
-past a param whose every number is bare, is refused, naming the range: `30%` on
-a 0.00–1.00 param means another scale. `number` is already in Hz or ms; with
-`bare` (the text had no unit) it is in the unit the param showed before the
-search, so the wrapper scales it by that (1000 for kHz or s) and answers with
-the `scale` it used. A number whose unit is a different kind from every unit the
-param shows (`ms` on Hz, `%` on dB) is refused, naming the units it shows. A
-sample that is a bare number or a note fraction (`1/16`, `1/8T`, `1/4D`) is
-skipped, so `ms` on a param showing `1/16` to `20 Hz` is refused as Hz. An
-unknown unit on either side isn't compared. `sec`, `secs` and `second(s)` count
-as `s`. If nothing matches, it puts the param back and says what the param does
-show. One request covers a whole `params` list. It resolves names exactly, then
-ignoring case and padding; a name that matches more than one param is refused;
-two entries reaching one param write the last.
+leading number of the text (`kHz` scaled to Hz; `µs`, `s` and `min` to ms), and
+keeps the closest. The number's minus can be a hyphen, U+2212 or an en dash, and
+spaces can follow the sign (`- 6.0 dB`); Node reads displays and written values
+the same way. An end that shows no number (`-inf dB`) brackets everything past
+the number beside it. A number past every value a param shows is set to the
+nearest end: a find says `outside`, and a write gives the `range` the param
+shows (left out within half the last digit of that end's own text, which counts
+as the end). A word at an end (`Max`) is past the numbers too: the write finds
+the last number beside it and lists the word in `range.words`. An infinite end
+isn't: `-80 dB` lies between `-inf dB` and `-60.0 dB`. No `range` is given when
+the numbers aren't on one scale (`1/16`, `1 : 4`, `50L` and `50R`). One with a
+unit, past a param whose every number is bare, is refused, naming the range:
+`30%` on a 0.00–1.00 param means another scale. `number` is already in Hz or ms;
+with `bare` (the text had no unit) it is in the unit the param showed before the
+search, so the wrapper scales it by that (1000 for kHz or s, 0.001 for µs, 60000
+for min) and answers with the `scale` it used. A number whose unit is a
+different kind from every unit the param shows (`ms` on Hz, `%` on dB) is
+refused, naming the units it shows. A sample that is a bare number or a note
+fraction (`1/16`, `1/8T`, `1/4D`) is skipped, so `ms` on a param showing `1/16`
+to `20 Hz` is refused as Hz. An unknown unit on either side isn't compared.
+`sec`, `secs` and `second(s)` count as `s`, `mins` and `minute(s)` as `min`, and
+`us` as `µs` with either mu (U+00B5 or U+03BC). If nothing matches, it puts the
+param back and says what the param does show. One request covers a whole
+`params` list. It resolves names exactly, then ignoring case and padding; a name
+that matches more than one param is refused; two entries reaching one param
+write the last. A plug-in can rename or reorder its params at any time, so every
+request that takes a name (`write`, `set`, `find`, `lookup`, `map`) lists the
+names again first, once, as a read does. The listing is one `params` message;
+its own time wasn't measured, but listing and reading all of Serum 2 is well
+under a second.
 
 Every search sweeps the param. Checked by ear on Diva (VST3) under a held note,
 setting the filter frequency, an oscillator's tune and the chorus mix: not
@@ -934,8 +942,19 @@ together.
 - **The mapping** is `vstslots`, a stored-only blob like `vststate`: JSON
   `{"<slot>": {index, name, file}}`, where `file` is the plug-in file the entry
   was made for. Entries for another file are ignored, and dropped the next time
-  the mapping is saved. `ppal-plugin-host` has `map`, `unmap` and `slots` (which
-  also gives the slot count). The panel's knobs show it (see Device panel).
+  the mapping is saved. A Set reload that loads the plug-in by path reads as the
+  bundle's file name (`Serum2`, `Diva(x64)`), not the name the slots were mapped
+  under (`Serum 2`, `Diva`), so entries with `vstname`'s `file` count too when
+  the wrapper picked it by id, or by the bare path of a file stored without a
+  `sub`, unless the stored state has another plug-in's id (0 says nothing). When
+  it may be another plug-in, those entries aren't used but stay stored, except
+  that mapping slot N replaces the stored slot N for good (there is one entry
+  per slot number). That holds only while the two names differ: entries under
+  the file name the loaded plug-in reads as are used whichever plug-in it is, so
+  mapping or unmapping one replaces or erases it. A `load` drops all this. A
+  save gives entries the `file` the next reload tries first. `ppal-plugin-host`
+  has `map`, `unmap` and `slots` (which also gives the slot count). The panel's
+  knobs show it (see Device panel).
 - **Running**: each dial goes through its `speedlim 20`, its `prepend` and one
   shared `route ignore` straight to `vst~`, never through the code box, so
   automation doesn't wait on the script. The script sets each `prepend` to its

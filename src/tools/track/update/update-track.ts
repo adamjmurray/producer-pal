@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { appendDetail } from "#src/tools/shared/helpers/entry-details.ts";
 import { refreshPath } from "#src/tools/shared/validation/object-path-for-api.ts";
 import { trackIdAtPath } from "#src/tools/shared/validation/path-target-lookup.ts";
 import { idIsGone } from "#src/tools/shared/write-pipeline/object-is-gone.ts";
@@ -35,6 +36,8 @@ import {
   type UpdateTrackResult,
   writeTrack,
 } from "./helpers/call/write-track.ts";
+import { lostDependentsDetails } from "./helpers/convert/dependent-routings.ts";
+import { type RoutingParams } from "./helpers/track-routing-updates.ts";
 
 /** What update-track answers: the lone entry, or one entry per target. */
 export type UpdateTrackAnswer = PipelineResult<TrackEntry>;
@@ -130,15 +133,16 @@ const TRACK_WRITE: WriteSpec<
 
 /**
  * Once every target has had its turn: name each track by where it sits now, and
- * say what the call dropped.
+ * say what the call dropped and what other tracks lost.
  * @param done - What the call did
  * @param call - The call's shared state
+ * @returns A promise only when there are other tracks to look at
  */
 function settleTrackUpdate(
   done: Done<TrackPayload, TrackChecked, TrackEntry>,
   call: Call,
-): void {
-  const { sent, named, args } = done.checked;
+): MaybePromise<void> {
+  const { sent, named, args, replaced } = done.checked;
 
   // A conversion adds a track after its source, so every path written before it
   // can be stale by now. Ids don't shift: read the paths again.
@@ -149,6 +153,36 @@ function settleTrackUpdate(
   // Said once the writes are done: it claims what the call did.
   for (const { param, why } of blankTargetIgnores(sent, "tracks", named)) {
     call.ignored(param, why);
+  }
+
+  return replaced.some(({ dependents }) => dependents?.length !== 0)
+    ? sayLostRoutings(done)
+    : undefined;
+}
+
+/**
+ * Add to each removed track's entry the routings other tracks lost with it.
+ * @param done - What the call did
+ */
+async function sayLostRoutings(
+  done: Done<TrackPayload, TrackChecked, TrackEntry>,
+): Promise<void> {
+  const { targets, checked, entries, outcomes } = done;
+  const details = await lostDependentsDetails(
+    checked.replaced,
+    (track, param, after) =>
+      targets.some(
+        ({ data }, index) =>
+          index > after &&
+          outcomes[index] === "written" &&
+          data?.kind === "track" &&
+          data.track.id === track &&
+          checked.routingAt(index)[param as keyof RoutingParams] != null,
+      ),
+  );
+
+  for (const [index, detail] of details) {
+    appendDetail(entries[index] as TrackEntry, detail);
   }
 }
 

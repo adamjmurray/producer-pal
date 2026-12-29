@@ -12,6 +12,7 @@ import {
 } from "../update-device-test-helpers.ts";
 import {
   INSERT_DEVICE_FAILURE,
+  INSTRUMENT_AUTOMATION_GONE,
   followMoves,
   registerAudioEffectDevice,
   registerGrowingChainRack,
@@ -182,6 +183,7 @@ describe("updateDevice - wrapInRack", () => {
         id: "new-rack",
         type: "instrument-rack",
         deviceCount: 1,
+        detail: INSTRUMENT_AUTOMATION_GONE,
       });
     });
 

@@ -1062,6 +1062,7 @@ function load({ format, file, path, sub, name, siblings, ids, synth }) {
 
   state.plugin = null;
   state.names = [];
+  pathLoad = null;
   replaceStored();
 
   let result = null;
@@ -1271,6 +1272,8 @@ function syncLatency() {
   }
 }
 
+// A plug-in can rename or reorder its params at any time, so a request that
+// takes names reads them again first, once.
 function loadNames() {
   state.names = [];
   outlet(0, "params");
@@ -1580,7 +1583,10 @@ function loadbang() {
 let restoreTried = false;
 let storedReplaced = false; // a load replaced the Set's stored state
 let replugged = false;
-let replugRead = null; // what currentplug read after a load by path and id
+// The plug-in replugStored() loaded by path, which reads under its bundle's name
+// and not always the "file" its name and slots were saved with: {read: what
+// currentplug read, file, picked: by id, same: it is the plug-in saved}.
+let pathLoad = null;
 const restoreSoon = new Task(() => restoreStored());
 
 // A plug-in load replaces the stored state on purpose, even one that failed: a
@@ -1619,6 +1625,8 @@ function replugStored() {
   // A Set saved before the format was stored has none: leave it alone.
   if (!kind) return false;
 
+  pathLoad = null;
+  slotCache = null; // read with nothing loaded, so it holds no slots
   send(kind.message, stored.get("file"));
   if (loadedPlugin() == null && stored.get("path")) {
     // A shared file loaded by path is picked by id, not subname. One loaded
@@ -1626,12 +1634,33 @@ function replugStored() {
     const id = stored.get("id") ?? (stored.get("sub") ? storedId() : null);
 
     if (id != null) outlet(0, "plug", String(stored.get("path")), Number(id));
-    // Picked by id, so it is the plug-in the name was stored for.
-    replugRead = id == null ? null : loadedPlugin();
-    if (loadedPlugin() == null) send("plug", stored.get("path"));
+    const picked = loadedPlugin() != null;
+
+    if (!picked) send("plug", stored.get("path"));
+    pathLoad = {
+      read: loadedPlugin(),
+      file: String(stored.get("file")),
+      picked,
+      // A bare path loads a shared file's first plug-in, maybe not the one saved.
+      same: picked || (!stored.get("sub") && !loadedAnother()),
+    };
   }
 
   return loadedPlugin() != null;
+}
+
+// Whether the stored state is known to be for another plug-in than the one
+// loaded. Some plug-ins report id 0, which says nothing.
+function loadedAnother() {
+  const now = snapshotOf(readState())?.pluginsaveduniqueid;
+  const saved = storedId();
+
+  return !!now && !!saved && now !== saved;
+}
+
+// pathLoad, while the plug-in it loaded is still the one loaded.
+function currentPathLoad() {
+  return pathLoad?.read != null && pathLoad.read === loadedPlugin() ? pathLoad : null;
 }
 
 function storedId() {
@@ -2812,10 +2841,9 @@ function mapSlot({ slot: slotArg, name, index }) {
   if (!slotsReady) throw new Error("the device is still loading");
 
   const n = slotNumber(slotArg);
-  const file = loadedFile();
 
-  if (file == null) throw new Error("no plug-in loaded");
-  if (state.names.length === 0) loadNames();
+  if (loadedFile() == null) throw new Error("no plug-in loaded");
+  loadNames();
 
   const target = resolveEntry(index != null ? { index } : { name });
 
@@ -2825,13 +2853,13 @@ function mapSlot({ slot: slotArg, name, index }) {
   const old = map[n];
 
   if (old?.index === target.index) {
-    return { ...slotEntry(n, old), dialSet: false, unchanged: true };
+    return { slot: Number(n), ...identity(target), dialSet: false, unchanged: true };
   }
 
   const read = readParam(target.index);
   const dialSet = !dialHasAutomation(n);
 
-  map[n] = { index: target.index, name: read.name, file };
+  map[n] = { index: target.index, name: read.name };
   if (dialSet) setDial(n, read.value);
   saveSlots(map);
   inactiveSlots.delete(Number(n));
@@ -2893,6 +2921,16 @@ function readSlots() {
 function storedSlots() {
   if (BAKED) return BAKED.slots;
 
+  const files = [loadedFile()];
+  const reload = currentPathLoad();
+
+  if (reload?.same) files.push(reload.file);
+
+  return pickSlots((file) => files.includes(file));
+}
+
+// Every stored slot whose "file" passes the test.
+function pickSlots(test) {
   try {
     const stored = this.patcher.getnamed("vstslots")?.getvalueof();
 
@@ -2900,11 +2938,10 @@ function storedSlots() {
     if (stored == null || typeof stored.get !== "function") return {};
 
     const all = JSON.parse(String(stored.get("json") ?? "{}"));
-    const file = loadedFile();
     const map = {};
 
     for (const n of Object.keys(all)) {
-      if (all[n]?.file != null && all[n].file === file) map[n] = all[n];
+      if (all[n]?.file != null && test(all[n].file)) map[n] = all[n];
     }
 
     return map;
@@ -2915,11 +2952,24 @@ function storedSlots() {
   }
 }
 
-// Saves what readSlots returned, so entries for another plug-in file go.
+// Saves what readSlots returned, so entries for another plug-in file go. Not
+// after a reload by path that may have loaded another plug-in: the saved
+// plug-in's slots stay stored for when it is back.
 function saveSlots(map) {
   const dict = new Dict();
+  const reload = currentPathLoad();
+  const loaded = loadedFile();
+  // Under the loaded file's own name they are already in the map, less any just
+  // unmapped.
+  const keeps = reload != null && !reload.same && reload.file !== loaded;
+  const kept = keeps ? pickSlots((file) => file === reload.file) : {};
+  // The name the next reload tries first, not the one this load reads as.
+  const file = (reload?.same && storedNameDict()?.get("file")) || loaded;
+  const saved = { ...kept };
 
-  dict.set("json", JSON.stringify(map));
+  for (const n of Object.keys(map)) saved[n] = { ...map[n], file };
+
+  dict.set("json", JSON.stringify(saved));
   this.patcher.getnamed("vstslots").message("dictionary", dict.name);
   slotCache = { at: Date.now(), map };
   routeSlots(map);
@@ -3305,7 +3355,7 @@ function noteShown(index, before, after) {
 }
 
 function setParams(changes) {
-  if (state.names.length === 0) loadNames();
+  loadNames();
 
   const results = changes.map((change) => {
     const index =
@@ -3360,7 +3410,7 @@ const BISECT_STEPS = 30;
 const HINT_TEXTS = 8;
 
 function writeParams(entries) {
-  if (state.names.length === 0) loadNames();
+  loadNames();
 
   const targets = entries.map((entry) => resolveEntry(entry));
   const results = targets.map((target, i) => {
@@ -3421,7 +3471,7 @@ function resolveEntry(entry) {
 // Which params a name reaches, as {matches: [{index, name}]}.
 function lookupName({ name }) {
   if (loadedFile() == null) throw new Error("no plug-in loaded");
-  if (state.names.length === 0) loadNames();
+  loadNames();
 
   return {
     matches: namedIndexes(String(name ?? "")).map((index) => identity({ index })),
@@ -3634,7 +3684,7 @@ function searching(index, original, run) {
 // `value` is the nearest end (for "-inf" with no such value: the lowest).
 function findValues({ index, name, values = [] }) {
   if (loadedFile() == null) throw new Error("no plug-in loaded");
-  if (state.names.length === 0) loadNames();
+  loadNames();
 
   const target = resolveEntry(index != null ? { index } : { name });
 
@@ -3704,7 +3754,7 @@ function searchValue(index, { text, number, bare }, before, samples = samplePara
 
   // The unit the param showed before the search, not at the sample it lands on.
   const scale = bare ? bareScale(String(before ?? "")) : 1;
-  const target = Number(number) * scale;
+  const target = scaled(Number(number), scale);
   const found = bisect(index, samples, target);
 
   if (found) {
@@ -3719,12 +3769,17 @@ function searchValue(index, { text, number, bare }, before, samples = samplePara
   return { error: noMatch(samples, text ?? String(number)) };
 }
 
+// A minus before a number, at the start or right after "[", becomes a hyphen, so
+// "-6 dB" matches "−6 dB" and "[−6 dB]".
 function looseText(text) {
-  return String(text).replace(/\s+/g, "").toLowerCase();
+  return String(text)
+    .replace(/\s+/g, "")
+    .replace(/(^|\[)[\u2212\u2013](?=\.?\d)/g, "$1-")
+    .toLowerCase();
 }
 
 // "-inf" lands on the sample that shows "-inf dB" (or "-Inf", "-∞").
-const INFINITE = /^\s*([-+−]?)\s*(inf|∞)/i;
+const INFINITE = /^\s*([-+\u2212\u2013]?)\s*(inf|∞)/i;
 
 function infiniteEnd(samples, text) {
   const asked = INFINITE.exec(String(text ?? ""));
@@ -3740,9 +3795,9 @@ function infiniteEnd(samples, text) {
   });
 }
 
-// A hyphen or the Unicode minus.
+// A hyphen, the Unicode minus (U+2212) or an en dash (U+2013).
 function isMinus(sign) {
-  return sign === "-" || sign === "−";
+  return sign === "-" || sign === "\u2212" || sign === "\u2013";
 }
 
 // "-inf" with no sample showing it means the lowest number the param shows,
@@ -3777,7 +3832,9 @@ function matchesText(display, wanted) {
   return shown === wanted || shown.includes(`[${wanted}]`);
 }
 
-const LEADING_NUMBER = /^\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*/;
+// The sign (every one isMinus knows, or a plus) and the digits. Some plug-ins
+// put a space between them. TS reads the sign the same way (hosted-landed-number.ts).
+const LEADING_NUMBER = /^\s*([-+\u2212\u2013]?)\s*(\d+\.?\d*|\.\d+)\s*/;
 
 // A display's leading number and the unit after it, or null if it has no number.
 function splitDisplay(display) {
@@ -3785,30 +3842,42 @@ function splitDisplay(display) {
 
   if (!number) return null;
 
+  const size = Number(number[2]);
+
   return {
-    number: Number(number[1]),
+    number: isMinus(number[1]) ? -size : size,
     unit: /^\S*/.exec(display.slice(number[0].length))[0],
   };
 }
 
 // The number a display starts with, in the units Producer Pal compares in:
-// Hz (kHz scaled) and ms (s scaled). Null for a display that isn't a number.
+// Hz (kHz scaled) and ms (µs, s and min scaled). Null for a display that isn't a number.
 function displayNumber(display) {
   const parts = splitDisplay(display);
 
   if (!parts) return null;
 
-  return parts.number * unitScale(parts.unit);
+  return scaled(parts.number, unitScale(parts.unit));
 }
 
-// 1000 for a unit shown in thousands of the compare unit (kHz, k, s, sec), else
-// 1.
-function unitScale(unit) {
-  return /^(k(hz)?|s|secs?|seconds?)$/i.test(unit) ? 1000 : 1;
+// Divides by 1000 for 0.001, so 57 µs is exactly the 0.057 that "0.057 ms" is.
+function scaled(number, scale) {
+  return scale < 1 ? number / Math.round(1 / scale) : number * scale;
 }
+
+// How many of the compare unit (Hz, ms) one of this unit is; 1 for any other.
+function unitScale(unit) {
+  if (/^(k(hz)?|s|secs?|seconds?)$/i.test(unit)) return 1000;
+  if (/^(mins?|minutes?)$/i.test(unit)) return 60000;
+
+  return MICROSECONDS.test(unit) ? 0.001 : 1;
+}
+
+// With the micro sign (U+00B5), the Greek mu (U+03BC) or a plain u.
+const MICROSECONDS = /^[\u00b5\u03bcu]s$/i;
 
 // What a number with no unit is multiplied by to reach the compare units: it
-// means the unit the param shows, so 1000 for kHz, k and s, else 1. TS reads a
+// means the unit the param shows, so 1000 for kHz, k and s. TS reads a
 // written "3 kHz", "0.8 s" or "0.8 sec" the same way (param-label-parsing.ts).
 function bareScale(display) {
   return unitScale(splitDisplay(display)?.unit ?? "");
@@ -3817,7 +3886,7 @@ function bareScale(display) {
 // Units that are one kind once scaled; any other unit counts as unknown.
 const UNIT_KINDS = [
   ["Hz", /^k?hz$/i],
-  ["ms", /^(m?s|secs?|seconds?)$/i],
+  ["ms", /^([m\u00b5\u03bcu]?s|secs?|seconds?|mins?|minutes?)$/i],
   ["dB", /^db$/i],
   ["%", /^(%|percent)$/i],
   ["st", /^(st|semis?|semitones?)$/i],
@@ -4058,7 +4127,7 @@ function scaleOf(display) {
 // 5 for "3.00 kHz". A number no further than this from an end is that end, so
 // 1.004 on a param ending at "1.00" is still 1. The hair more is float noise.
 function halfLastDigit(display) {
-  const decimals = /^\s*[-+]?\d*\.(\d+)/.exec(display)?.[1].length ?? 0;
+  const decimals = LEADING_NUMBER.exec(display)?.[2].split(".")[1]?.length ?? 0;
   const digit = 10 ** -decimals * unitScale(splitDisplay(display)?.unit ?? "");
 
   return digit / 2 + digit * 1e-9;
@@ -4159,7 +4228,7 @@ function storedName() {
   const name = stored?.get("name");
   const known =
     stored?.get("file") === loadedFile() ||
-    (replugRead != null && replugRead === loadedPlugin());
+    currentPathLoad()?.picked === true;
 
   return name && known ? String(name) : null;
 }

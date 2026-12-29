@@ -20,10 +20,10 @@ export const KEEP_LAST_VARNAME = "keeplast";
 export const LISTENER_FILE = "PPal Listener.amxd";
 
 /**
- * Build the listener audio effect: gen~ measures the audio, and the v8 code
- * files it by bar, answers Producer Pal's requests and, with the Keep Last
- * toggle on, keeps the device last in its chain. Audio passes through
- * unchanged.
+ * Build the listener audio effect: gen~ measures the audio beat by beat, told
+ * where the song is by plugphasor~ and plugsync~, and the v8 code files it by
+ * bar, answers Producer Pal's requests and, with the Keep Last toggle on, keeps
+ * the device last in its chain. Audio passes through unchanged.
  *
  * @param genCode - listener.genexpr, the gen~ codebox's DSP
  * @param code - listener.js, embedded in the device's v8.codebox
@@ -35,11 +35,14 @@ export function buildListenerDevice(genCode: string, code: string): Buffer {
     boxes: [
       newObject("in", "plugin~", 2, 2, [20, 20], ["signal", "signal"]),
       {
-        ...newObject("dsp", "gen~", 2, 2, [20, 80], ["signal", "signal"]),
+        ...newObject("dsp", "gen~", 3, 2, [20, 80], ["signal", "signal"]),
         varname: "dsp",
         patcher: genPatcher(genCode),
       },
       newObject("out", "plugout~", 2, 0, [20, 140]),
+      newObject("ramp", "plugphasor~", 1, 1, [160, 20], ["signal"]),
+      newObject("sync", "plugsync~", 1, 9, [20, 180]),
+      newObject("beats", "prepend beats", 1, 1, [20, 210]),
       newObject(
         "thisdevice",
         "live.thisdevice",
@@ -64,6 +67,12 @@ export function buildListenerDevice(genCode: string, code: string): Buffer {
     lines: [
       patchCord("in", "dsp"),
       patchCord("in", "dsp", 1, 1),
+      patchCord("ramp", "dsp", 0, 2),
+      // Its seventh outlet: the song position in quarter notes.
+      patchCord("sync", "beats", 6),
+      // Straight to gen~, not through the script: this keeps time even while
+      // Live's main thread is busy.
+      patchCord("beats", "dsp"),
       patchCord("dsp", "out"),
       patchCord("dsp", "out", 1, 1),
       patchCord("thisdevice", "code"),
@@ -76,6 +85,7 @@ function genPatcher(code: string): Box {
   const boxes: Box[] = [
     newObject("gin1", "in 1", 0, 1, [20, 20]),
     newObject("gin2", "in 2", 0, 1, [240, 20]),
+    newObject("gin3", "in 3", 0, 1, [460, 20]),
     {
       id: "gcode",
       maxclass: "codebox",
@@ -83,7 +93,7 @@ function genPatcher(code: string): Box {
       fontface: 0,
       fontname: "<Monospaced>",
       fontsize: 11,
-      numinlets: 2,
+      numinlets: 3,
       numoutlets: 2,
       outlettype: ["", ""],
       patching_rect: [20, 60, 500, 300],
@@ -101,6 +111,7 @@ function genPatcher(code: string): Box {
     lines: [
       patchCord("gin1", "gcode"),
       patchCord("gin2", "gcode", 0, 1),
+      patchCord("gin3", "gcode", 0, 2),
       patchCord("gcode", "gout1"),
       patchCord("gcode", "gout2", 1, 0),
     ],

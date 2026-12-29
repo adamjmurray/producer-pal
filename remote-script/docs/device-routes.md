@@ -152,7 +152,9 @@ nothing or a device that isn't a Simpler. One bad path doesn't fail the rest.
 `note_pitch_bend_range` or both, and answers both values read back. Live clamps
 an out-of-range write without saying so and raises on a float, so a value that
 isn't a whole number in range, a call that sets neither, or a device that isn't
-a Simpler is a 400 and nothing is written.
+a Simpler is a 400 and nothing is written. A value Live can't read back is null.
+When Live refuses one of two settings the answer names it in `refused`; when it
+refuses everything asked, that is a 500.
 
 ```sh
 curl -s -X POST localhost:3349/device/simpler/write -d '{"device_path": "live_set tracks 0 devices 0", "pitch_bend_range": 12}'
@@ -162,9 +164,11 @@ curl -s -X POST localhost:3349/device/simpler/write -d '{"device_path": "live_se
 
 Replaces a sliced Simpler with a Drum Rack, one pad per slice, using
 `Live.Conversions.sliced_simpler_to_drum_rack`. Takes one `device_path` and
-answers `{pads}`, the new rack's pad count. Live converts in place before the
-route answers. A device that isn't a Simpler is a 400; a Simpler that isn't in
-slicing mode, a Live without the conversion, or a refusal from Live is a 409.
+answers `{pads}`, the new rack's pad count, or null when Live couldn't read the
+rack back. Live converts in place before the route answers. A device that isn't
+a Simpler is a 400; a Simpler that isn't in slicing mode, a Live without the
+conversion, a refusal from Live, or a Simpler still in place afterwards is
+a 409.
 
 The route must never load a sample: Live crashes when a Simpler's sample is
 replaced and converted in the same main-thread call. See
@@ -180,7 +184,29 @@ Puts a track's devices on pad C1 of a new Drum Rack, on a new track right after
 it, using `Live.Conversions.move_devices_on_track_to_new_drum_rack_pad`. Takes
 `track` (`t0`, `t1`...) and answers `{track_index, source_removed}`: where the
 new track is now, and whether Live deleted the source, which it does when the
-source has no clips. Live selects and arms the new track.
+source has no clips (take-lane clips count). Live selects and arms the new
+track.
+
+A deleted source's mixer, sends, mute, solo, routing and monitoring are written
+to the new track; arm, automation, an audio track's input routing and the output
+routing of a track with only MIDI effects aren't. The answer then also has
+`not_carried`, the settings the new track didn't take by Live API name (an empty
+list when it took them all), `lost_routing_types`, the names of the routing
+types among those, `automation_lost`, whether the source's mixer had automation
+(`null` when the track wasn't following the arrangement, so Live can't say), and
+`routing_channels`, the source's routing channels by Live API name. Live settles
+which channel a new routing type is on only on a later tick, so the caller
+checks them then. The route writes a channel only when the new track already has
+the source's type. A channel is left out when the new track had that type and
+channel all along, when the type has no channels, and when the type itself
+wasn't carried.
+
+Live also drops every routing that led to the deleted source: the input or
+output of any other track, and the sidechain input of a Compressor on one. The
+route doesn't put them back. `dependent_routings` lists them (empty when there
+were none): the `path` of the track or device (`live_set tracks 5 devices 0`),
+the `routing` (`input_routing` or `output_routing`), and the `channel` it was on
+(`null` when it had none).
 
 A group track, a track with no devices, a track holding the Producer Pal device
 (directly or inside a rack, found by name), or a refusal from Live is a 409. So

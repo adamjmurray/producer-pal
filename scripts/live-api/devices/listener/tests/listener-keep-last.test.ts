@@ -6,9 +6,9 @@ import { KEEP_LAST_VARNAME } from "../listener-device.ts";
 import {
   DEVICE_ID,
   type Rig,
-  code,
   loadListener,
-} from "./listener-rig-test-helpers.ts";
+} from "./helpers/listener-rig-test-helpers.ts";
+import { code } from "./helpers/listener-script-test-helpers.ts";
 
 describe("listener.js Keep Last", () => {
   // The device is 42; 50 is a native device, 60 and 61 other listeners.

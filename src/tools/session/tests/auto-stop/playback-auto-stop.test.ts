@@ -302,6 +302,14 @@ describe("playback - a stop that doesn't land", () => {
       autoStop: "cancelled: the playhead was moved back to 1|3",
     });
     expect(world.liveSet.call).not.toHaveBeenCalledWith("stop_playing");
+
+    // Asked again once the user has stopped it.
+    world.userStops();
+
+    expect(await playback({ action: WAIT })).toStrictEqual({
+      playing: false,
+      autoStop: "cancelled: the playhead was moved back to 1|3",
+    });
   });
 
   it("says so when another playback call drops the stop mid-hold", async () => {
@@ -325,7 +333,10 @@ describe("playback - a stop that doesn't land", () => {
     });
   });
 
-  it("drops the stop, with a line in the Max console, when the playhead can't be read", async () => {
+  it.each([
+    ["a play", undefined],
+    ["wait-for-stop", 0],
+  ])("tells %s of a stop dropped by an error", async (_name, holdMs) => {
     const world = setupTransport();
     const maxError = vi.spyOn(maxConsole, "maxError").mockReturnValue();
 
@@ -338,20 +349,23 @@ describe("playback - a stop that doesn't land", () => {
       }
     });
 
-    const result = await playback({
-      action: PLAY,
-      startTime: "1|1",
-      endTime: "9|1",
-    });
+    const played = await playback(
+      { action: PLAY, startTime: "1|1", endTime: "9|1" },
+      { deadline: holdMs == null ? null : world.now() + holdMs },
+    );
+    const result = holdMs == null ? played : await playback({ action: WAIT });
 
     expect(maxError).toHaveBeenCalledWith(
       "Producer Pal couldn't stop playback: playhead unreadable",
     );
-    expect(result.autoStop).toBe("cancelled by another playback call");
-    expect(await playback({ action: WAIT })).toStrictEqual({
+
+    const failed = {
       playing: true,
-      autoStop: "no stop armed",
-    });
+      autoStop: "cancelled by an error in Producer Pal",
+    };
+
+    expect(said(result)).toStrictEqual(failed);
+    expect(await playback({ action: WAIT })).toStrictEqual(failed);
   });
 });
 

@@ -19,6 +19,7 @@ import {
   updateDevice,
 } from "../update-device-test-helpers.ts";
 import {
+  VISITOR_AUTOMATION_GONE,
   followMoves,
   registerAudioEffectDevice,
   registerGrowingChainRack,
@@ -96,6 +97,7 @@ describe("updateDevice - wrapInRack with chains made by toPath", () => {
       type: "audio-effect-rack",
       deviceCount: 1,
       created: "c0-c2",
+      detail: VISITOR_AUTOMATION_GONE,
     });
   });
 
@@ -186,6 +188,7 @@ describe("updateDevice - wrapInRack with chains made by toPath", () => {
       id: "new-rack",
       type: "audio-effect-rack",
       deviceCount: 1,
+      detail: VISITOR_AUTOMATION_GONE,
     });
     expect(rack.call).toHaveBeenCalledWith("insert_chain");
   });

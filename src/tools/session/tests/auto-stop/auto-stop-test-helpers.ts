@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { vi } from "vitest";
+import { beginLiveApiScope } from "#src/live-api-adapter/live-api-release.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { children } from "#src/test/mocks/mock-live-api-property-helpers.ts";
 import {
@@ -21,6 +22,8 @@ export interface TransportOptions {
   loopLength?: number;
   /** How long Live keeps answering with the old playhead and play state */
   startLagMs?: number;
+  /** The same, after stop_playing */
+  stopLagMs?: number;
   /** start_playing does nothing */
   neverStarts?: boolean;
   /** Where Live sends the start position when the transport stops */
@@ -66,13 +69,13 @@ export interface Transport {
  * @returns Handles on it
  */
 export function setupTransport(options: TransportOptions = {}): Transport {
-  const { tempo = 120, startLagMs = 0 } = options;
+  const { tempo = 120, startLagMs = 0, stopLagMs = 0 } = options;
   const stepBeats = ((options.playheadStepMs ?? 0) / 60_000) * tempo;
   const realNow = Date.now();
   let skewMs = 0;
   let playing = options.playing === true;
   let { songTime = 0, startTime = 0 } = options;
-  // What Live answers until a start has settled
+  // What Live answers until a start or stop has settled
   let stale: { until: number; playing: boolean; songTime: number } | null =
     null;
   let broken = false;
@@ -130,6 +133,7 @@ export function setupTransport(options: TransportOptions = {}): Transport {
     methods: {
       start_playing: start,
       stop_playing: () => {
+        stale = { until: skewMs + stopLagMs, playing, songTime };
         playing = false;
         startTime = options.startTimeAfterStop ?? startTime;
       },
@@ -210,9 +214,12 @@ function inSteps(beats: number, stepBeats: number): number {
 
 /**
  * Install a global `Task` whose schedule runs at once, after `onSchedule`.
+ * Also opens a request's scope, or the watch's own would release the objects of
+ * the call that waits on it. The test setup closes it.
  * @param onSchedule - What a wait of `ms` does to the world first
  */
 function stubTask(onSchedule: (ms: number) => void): void {
+  beginLiveApiScope();
   vi.stubGlobal(
     "Task",
     class {

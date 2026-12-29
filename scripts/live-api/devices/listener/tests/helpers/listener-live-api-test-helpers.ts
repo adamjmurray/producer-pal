@@ -3,7 +3,7 @@
 
 // The LiveAPI stand-in the listener rig gives listener.js.
 
-import { type LiveObjectCount } from "../../tests/live-object-count.ts";
+import { type LiveObjectCount } from "../../../tests/live-object-count.ts";
 
 export const DEVICE_ID = "42";
 
@@ -16,16 +16,24 @@ export interface World {
   trackPath: string;
   playingSlot: number;
   sums: number[];
-  /** What the last snap copied: the stats buffer */
+  /** The stats buffer */
   buffer: number[];
+  /** How many pieces gen~ has written, and the transport starts it heard */
+  written: number;
+  runs: number;
+  /** The stretch of the bar gen~ is in, in beats; null while stopped */
+  hearing: { from: number; to: number } | null;
+  /** Whether gen~ has heard the last stop */
+  stopHeard: boolean;
+  sent: Record<string, number>;
+  /** The latency (samples) of the devices on each chain, by the chain's path */
+  latencies: Record<string, number[]>;
+  /** The path of the group each track is in, by the track's path */
+  groups: Record<string, string>;
+  /** Where the device itself is, for a Set that says so */
+  devicePath: string;
   /** Delayed Tasks waiting for elapse(); null runs them at once */
   held: (() => void)[] | null;
-  /** How many snaps gen~ has been sent */
-  snaps: number;
-  /** Whether the device is on: off, gen~ runs no audio and takes no snap */
-  deviceOn: boolean;
-  /** The number of the last snap sent */
-  lastSnap: number;
   now: number;
   keepLastOn: boolean;
   /** The ids of the devices in the chain the device is in */
@@ -74,6 +82,43 @@ export function chainIdOf(world: World, path: string): string {
 
 function chainReport(world: World): unknown[] {
   return world.chain.flatMap((id) => ["id", id]);
+}
+
+// What Live says of a property of the object at a path.
+function propertyOf(world: World, path: string, name: string): unknown[] {
+  if (name === "devices") {
+    return chainReport(world);
+  }
+
+  if (name === "class_name") {
+    return ["MxDeviceAudioEffect"];
+  }
+
+  if (name === "latency_in_samples") {
+    const [, chain, at] = /^(.*) devices (\d+)$/.exec(path) ?? [];
+
+    return [world.latencies[chain ?? ""]?.[Number(at)]];
+  }
+
+  if (name === "can_have_chains") {
+    return [chainsIn(world, path) > 0 ? 1 : 0];
+  }
+
+  const group = world.groups[path];
+
+  if (name === "group_track") {
+    return ["id", group == null ? "0" : chainIdOf(world, group)];
+  }
+
+  if (name === "is_foldable") {
+    return [Object.values(world.groups).includes(path) ? 1 : 0];
+  }
+
+  return [
+    name === "playing_slot_index"
+      ? world.playingSlot
+      : (world.state[name] ?? 0),
+  ];
 }
 
 /**
@@ -134,6 +179,12 @@ export function liveApiFor(world: World): unknown {
       this.#id = this.#idOf(path, path.match(/^id (\d+)$/)?.[1]);
       this.unquotedpath =
         path === "this_device canonical_parent" ? world.trackPath : path;
+
+      if (path === "this_device") {
+        this.unquotedpath = world.devicePath;
+      } else if (path in world.latencies) {
+        this.#id = chainIdOf(world, path);
+      }
     }
 
     #idOf(path: string, asked: string | undefined): string {
@@ -171,19 +222,19 @@ export function liveApiFor(world: World): unknown {
     }
 
     get(name: string): unknown[] {
-      if (name === "devices") {
-        return chainReport(world);
+      return propertyOf(world, this.unquotedpath, name);
+    }
+
+    getcount(list: string): number {
+      if (list === "chains") {
+        return chainsIn(world, this.unquotedpath);
       }
 
-      if (name === "class_name") {
-        return ["MxDeviceAudioEffect"];
-      }
-
-      return [
-        name === "playing_slot_index"
-          ? world.playingSlot
-          : (world.state[name] ?? 0),
-      ];
+      return list === "devices"
+        ? (world.latencies[this.unquotedpath]?.length ?? 0)
+        : Object.keys(world.latencies).filter((path) =>
+            new RegExp(`^live_set ${list} \\d+$`).test(path),
+          ).length;
     }
 
     call(method: string, ...args: unknown[]): void {
@@ -199,4 +250,11 @@ export function liveApiFor(world: World): unknown {
       reportDevices(world, chainIdOf(world, world.trackPath));
     }
   };
+}
+
+// How many chains the rack at a path has: those the test gave latencies.
+function chainsIn(world: World, path: string): number {
+  return Object.keys(world.latencies).filter(
+    (chain) => chain.replace(/ chains \d+$/, "") === path && chain !== path,
+  ).length;
 }

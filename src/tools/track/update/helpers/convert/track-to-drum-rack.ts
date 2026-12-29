@@ -10,6 +10,7 @@ import {
   refuseTargetWork,
 } from "#src/tools/shared/helpers/target-notes.ts";
 import { convertTrackToDrumRack } from "#src/tools/shared/remote-script/device-conversions/convert-devices.ts";
+import { type TrackToDrumRackResult } from "#src/tools/shared/remote-script/device-conversions/device-conversions-contract.ts";
 import { pathField } from "#src/tools/shared/validation/object-path-for-api.ts";
 
 /** What the conversion needs from the call. */
@@ -26,8 +27,13 @@ export interface TrackConverted {
   sourceRemoved?: true;
 }
 
-const REMOVED_DETAIL =
-  "the track had no clips, so Live removed it: its devices and name are on the new track";
+/** A conversion that happened. */
+export interface TrackConversion {
+  /** What the entry says it made */
+  converted: TrackConverted;
+  /** What the remote script answered, when Live deleted the source */
+  removed?: TrackToDrumRackResult;
+}
 
 /**
  * Put a track's devices on pad C1 of a new Drum Rack, on a new track right
@@ -36,13 +42,13 @@ const REMOVED_DETAIL =
  * @param track - The source track
  * @param notes - What the track's entry has to say, added to
  * @param call - The request deadline, and whether ppal-manage is offered
- * @returns The new track, or undefined when there isn't one to report
+ * @returns The new track, and what became of a removed source, or undefined when there isn't one to report
  */
 export async function trackToDrumRack(
   track: LiveAPI,
   notes: TargetNotes,
   call: TrackConversionCall,
-): Promise<TrackConverted | undefined> {
+): Promise<TrackConversion | undefined> {
   const index = track.trackIndex;
 
   // Return and main tracks aren't among the tracks Live converts.
@@ -72,13 +78,12 @@ export async function trackToDrumRack(
     const made = LiveAPI.from(livePath.track(outcome.result.track_index));
     const sourceRemoved = outcome.result.source_removed;
 
-    if (sourceRemoved) {
-      notes.said.push(REMOVED_DETAIL);
-    }
-
     return {
-      track: { id: made.id, ...pathField(made), name: made.getName() },
-      ...(sourceRemoved && { sourceRemoved: true }),
+      converted: {
+        track: { id: made.id, ...pathField(made), name: made.getName() },
+        ...(sourceRemoved && { sourceRemoved: true }),
+      },
+      ...(sourceRemoved && { removed: outcome.result }),
     };
   }
 

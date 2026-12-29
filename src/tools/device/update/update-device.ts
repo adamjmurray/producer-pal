@@ -432,8 +432,8 @@ function updateResolved(
   }
 
   const { target } = resolved;
-  const landed = (phrase: string): void =>
-    step.landed(phrase, { id: target.id });
+  const landed = (phrase: string, address?: Partial<DeviceEntry>): void =>
+    step.landed(phrase, address ?? { id: target.id });
 
   // The copy runs before a hosted write is sent, so a param the call names
   // wins over it. A Simpler's pitch bend isn't copied, so it needn't wait.
@@ -454,7 +454,7 @@ function updateResolved(
     step.checked.written.set(update.entry, update.written);
 
     // Last: a Simpler's sliceToDrumRack replaces the device just written.
-    return slicesToDrumRack(target, update.entry, options, call);
+    return slicesToDrumRack(target, update, options, call);
   };
 
   // A Simpler's pitch bend params go through the remote script, and a hosted

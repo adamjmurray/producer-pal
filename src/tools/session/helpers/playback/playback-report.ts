@@ -19,13 +19,19 @@ import {
   writeArrangementTimeline,
 } from "./arrangement-playback.ts";
 import { type ArrangementEnd } from "./auto-stop/arrangement-end.ts";
-import { autoStopLanded, autoStopReport } from "./auto-stop/auto-stop.ts";
+import {
+  type ArmedStop,
+  armedAutoStop,
+  autoStopLandedAt,
+  autoStopLine,
+} from "./auto-stop/auto-stop.ts";
 import {
   PLAY_SCENE,
   type PlaybackCall,
   STOP,
   WAIT_FOR_STOP,
 } from "./playback-call.ts";
+import { playingAgain } from "./playing-again.ts";
 import { type PlaybackState } from "./scene-playback.ts";
 import {
   type ClipSlotEntry,
@@ -46,18 +52,49 @@ export interface PlaybackChecked extends PlaybackCall, ClipWriteState {
   plan: TimelinePlan;
   /** Where a play-arrangement stops by itself, when it says */
   end?: ArrangementEnd;
-  /** Whether the call armed its endTime or endAfter stop */
-  stopArmed?: boolean;
+  /**
+   * The armed stop the call holds for: its own endTime or endAfter, or the one
+   * wait-for-stop found
+   */
+  heldStop?: ArmedStop;
+  /** The timeline as a call that holds left it, read before the hold */
+  timelineReport?: TimelineReport;
   /** play-arrangement: what it records, or that it ended a recording */
   recording?: RecordReport;
   writes: TimelineWrites;
   state: PlaybackState;
 }
 
+/** What the result says of the arrangement timeline. */
+interface TimelineReport {
+  startTime?: string;
+  loop: ReturnType<typeof reportArrangementLoop>;
+}
+
+/**
+ * Read back what the call left the arrangement timeline at. A call that holds
+ * reads it first: a stop that ends the hold can move the start position or loop.
+ * @param checked - The checked call
+ * @returns The start position and loop to report
+ */
+export function readTimeline(checked: PlaybackChecked): TimelineReport {
+  const { action, liveSet, timeline, writes } = checked;
+
+  return {
+    // Where the next play begins. Not the playhead: writing this leaves the
+    // playhead where it was, and starting playback jumps it here.
+    startTime: readStartTime(liveSet, action, {
+      ...writes,
+      startTime: timeline.startTime,
+    }),
+    loop: reportArrangementLoop(liveSet, action, timeline, writes.wroteLoop),
+  };
+}
+
 /**
  * Report the call. One that stopped the transport first waits for the PPal
  * Listeners to save their last bar, so whatever the queue holds behind it finds
- * the bars of this play.
+ * the bars of this play. Live playing again ends the wait.
  * @param done - What the call did
  * @param call - The call's shared state
  * @param isPlaying - Whether the transport plays, as the action left it
@@ -68,13 +105,31 @@ export function reportPlayback(
   call: Call,
   isPlaying: boolean,
 ): MaybePromise<void> {
-  const { action, stopArmed } = done.checked;
-  const stopped =
-    action === STOP ||
-    ((stopArmed === true || action === WAIT_FOR_STOP) && autoStopLanded());
-  const waited = stopped ? awaitListeners() : true;
+  const { checked } = done;
+  const { action, heldStop, liveSet } = checked;
+  const forStop = waitsForStop(checked);
+  const landedAt = forStop ? autoStopLandedAt(heldStop) : null;
+  // Before the listener wait: a stop that runs during it clears how the last
+  // armed stop ended, which wait-for-stop repeats.
+  const stopLine =
+    (forStop ? autoStopLine(liveSet, heldStop) : null) ?? noStopLine(checked);
+  const stoppedAt = action === STOP ? Date.now() : landedAt;
+  const replayed = stoppedAt == null ? null : playingAgain(liveSet, stoppedAt);
+  const waited = replayed == null || awaitListeners(replayed);
+
+  // A hold outlasts Live's lag in is_playing, so it is read, not predicted. A
+  // stop still armed can be moments from its start, which Live answers late on.
+  const playingNow = (): boolean =>
+    forStop
+      ? (heldStop != null && heldStop === armedAutoStop()) ||
+        (liveSet.getProperty("is_playing") as number) > 0
+      : isPlaying;
   const report = (measured: boolean): void =>
-    gatherReport(done, call, isPlaying, measured);
+    gatherReport(done, call, {
+      playing: replayed?.() ?? playingNow(),
+      measured,
+      stopLine,
+    });
 
   return waited instanceof Promise ? waited.then(report) : report(waited);
 }
@@ -82,20 +137,36 @@ export function reportPlayback(
 // --- Helpers below main export ---
 
 /**
+ * @param checked - The checked call
+ * @param checked.action - Its action
+ * @param checked.heldStop - The armed stop it held for
+ * @returns Whether the call answers for an armed stop. A play only for its own:
+ *   one that armed nothing must not report an earlier call's.
+ */
+function waitsForStop({ action, heldStop }: PlaybackChecked): boolean {
+  return heldStop != null || action === WAIT_FOR_STOP;
+}
+
+/**
  * Gather what the result reports, once the action and any hold are over.
  * @param done - What the call did
  * @param call - The call's shared state
- * @param isPlaying - Whether the transport plays, as the action left it
- * @param measured - Whether the PPal Listeners are done with what they heard
+ * @param now - How things stand
+ * @param now.playing - Whether the transport plays
+ * @param now.measured - Whether the PPal Listeners are done with what they heard
+ * @param now.stopLine - What to say of the armed stop, if anything
  */
 function gatherReport(
   done: Done<SlotPayload, PlaybackChecked, ClipSlotEntry>,
   call: Call,
-  isPlaying: boolean,
-  measured: boolean,
+  {
+    playing,
+    measured,
+    stopLine,
+  }: { playing: boolean; measured: boolean; stopLine: string | undefined },
 ): void {
   const { checked } = done;
-  const { action, liveSet, plan, timeline, sceneIndex } = checked;
+  const { action, liveSet, plan, sceneIndex } = checked;
 
   if (action === STOP) {
     checked.writes = writeArrangementTimeline(liveSet, plan, call.landed);
@@ -110,43 +181,23 @@ function gatherReport(
     call.ignored(param, why);
   }
 
-  // Where the next play begins. Not the playhead: writing this leaves the
-  // playhead where it was, and starting playback jumps it here.
-  const startTime = readStartTime(liveSet, action, {
-    ...checked.writes,
-    startTime: timeline.startTime,
-  });
+  const { startTime, loop } = checked.timelineReport ?? readTimeline(checked);
 
   handleFocus(action, checked.focus);
 
-  // Read after any hold, so it says how the stop stands now. Only this call's
-  // own stop: one that armed nothing must not report an earlier call's.
-  const waitsForStop = checked.stopArmed === true || action === WAIT_FOR_STOP;
-  const stop = waitsForStop ? autoStopReport(liveSet) : null;
-
   checked.run.outcome = {
-    // A hold outlasts Live's lag in is_playing, so it is read, not predicted.
-    playing:
-      stop?.playing ??
-      (waitsForStop
-        ? (liveSet.getProperty("is_playing") as number) > 0
-        : isPlaying),
+    playing,
     startTime,
     recording: checked.recording,
     scene: checked.state.scene,
     sync: syncReport(checked),
-    autoStop: stop?.line ?? noStopLine(checked),
+    autoStop: stopLine,
     // Playing again, by hand, a listener is busy with that play, not this one.
     listeners:
-      measured || (liveSet.getProperty("is_playing") as number) > 0
+      measured || playing
         ? undefined
         : "still measuring: the last bar can read as an earlier play",
-    loop: reportArrangementLoop(
-      liveSet,
-      action,
-      timeline,
-      checked.writes.wroteLoop,
-    ),
+    loop,
   };
 }
 
@@ -155,26 +206,26 @@ function gatherReport(
  * @param checked.action - Its action
  * @param checked.end - Where it stops by itself, when it says
  * @param checked.endAfter - How long it plays, when it says
- * @param checked.stopArmed - Whether it armed its stop
+ * @param checked.heldStop - The armed stop it held for
  * @returns What to say when no stop is armed or has ended, if anything
  */
 function noStopLine({
   action,
   end,
   endAfter,
-  stopArmed,
+  heldStop,
 }: PlaybackChecked): string | undefined {
+  // A stop that ended says how, so one that didn't was dropped by another call.
+  if (heldStop != null) {
+    return "cancelled by another playback call";
+  }
+
   if (action === WAIT_FOR_STOP) {
     return "no stop armed";
   }
 
-  if (end == null && endAfter == null) {
-    return undefined;
-  }
-
-  // Only another playback call drops a stop while this one holds for it.
-  return stopArmed
-    ? "cancelled by another playback call"
+  return end == null && endAfter == null
+    ? undefined
     : "no stop armed: nothing fired";
 }
 

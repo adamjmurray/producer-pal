@@ -256,7 +256,7 @@ describe("wrapper write that keeps what it sent", () => {
       }
     });
 
-    rig.run('pname("A", "B")');
+    rig.nameParams("A", "B");
     rig.run(
       `writeParams([{ name: "B", text: "-6 dB", number: -6 }]); globalThis.kept = [...sentParams.values()];`,
     );

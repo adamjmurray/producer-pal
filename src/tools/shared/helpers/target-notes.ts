@@ -14,6 +14,21 @@ import {
   joinDetails,
 } from "#src/tools/shared/helpers/entry-details.ts";
 
+/**
+ * That a write cost something its automation. Said every time: Live can't
+ * always tell whether it had any (not while its track plays from Session).
+ * @param what - What lost it, as the entry's reader knows it ("the device")
+ * @returns The phrase
+ */
+export const automationGone = (what: string): string =>
+  `any automation on ${what} is gone`;
+
+/** What became of a device a new one took the place of. */
+export const OLD_AUTOMATION_GONE = automationGone("the old device");
+
+/** That the target is a new device now, and what that cost. */
+export const REPLACED_DEVICE = `replaced the device with a new one (new id); ${OLD_AUTOMATION_GONE}`;
+
 /** What one target's update has to say beyond its own result. */
 export interface TargetNotes {
   /** What the entry should say, in the order it was found out */

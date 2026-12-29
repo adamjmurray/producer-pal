@@ -85,7 +85,7 @@ export interface ParsedAction {
 
 /** What an action handler answers with, like `PseudoParam.write`: `null` ran, a
  * string is why it refused (`ok: false` on its entry), `{ detail }` ran
- * but found nothing to change. Handlers never warn. */
+ * and has something to say, such as nothing to change. Handlers never warn. */
 export type ActionOutcome = string | { detail: string } | null;
 
 /** Handler for a single named action. */
@@ -96,9 +96,10 @@ export type ActionHandler = (
 
 /** One entry of the `actions` an update-device result reports, addressed by the
  * action string as written: the action alone when it ran, plus a `detail` when
- * it found nothing to change or a later mention of the same action runs
- * instead, and `ok: false` with one when nothing was done. `ok` never appears
- * without a detail. */
+ * it found nothing to change, a later mention of the same action runs instead,
+ * or what it did needs saying (`sliceToDrumRack` makes a new device), and
+ * `ok: false` with one when nothing was done. `ok` never appears without a
+ * detail. */
 export type ActionResult =
   | { action: string }
   | { action: string; detail: string }

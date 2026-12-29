@@ -110,6 +110,9 @@ gives you this shape.
   plays; `wait-for-stop` waits for the rest
 - Play the arrangement, a scene or Session clips for a set time and stop
   (`endAfter`, such as `4bar`), counting each pass of a loop
+- Cut a play like that short with `stop`, from any connected client. If another
+  change is already waiting for its turn, or it is a synced launch, the stop
+  waits too
 - Record armed tracks into the arrangement over an exact range (`record` with
   `startTime` and `endTime`), for example to bounce a track to audio
 - Record into empty Session slots on armed tracks, each for its own length
@@ -318,7 +321,11 @@ be copied when the Producer Pal remote script is running.
   lane until you press **Re-Enable Automation**
 - Put a track's devices on a pad of a new Drum Rack (`convert: "drum-rack"`), on
   a new track right after it. A track with clips is kept; one with none is
-  replaced by the new track. Needs the [remote script](/guide/remote-script)
+  replaced by the new track, which keeps its mixer, routing and monitoring
+  settings but not its automation. It may not keep the input or output channel,
+  and other tracks and Compressor sidechains that were routed to it lose that
+  routing; the result says what to set again. Needs the
+  [remote script](/guide/remote-script)
 - Update multiple tracks at once
 
 <!--@include: ../_generated/ppal-update-track-schema.md-->

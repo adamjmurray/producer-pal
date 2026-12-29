@@ -39,7 +39,9 @@ import {
   type ResolvedDevice,
   type WrapResult,
   RACK_TYPE_INSTRUMENT,
+  automationLost,
   firstChain,
+  fromOtherTracks,
   getDeviceInsertionPoint,
   insertRack,
   moveDevicesIntoChain,
@@ -112,6 +114,7 @@ function wrapEffectsInRack(
   const { container, position } =
     destination ??
     getDeviceInsertionPoint(assertDefined(devices[0], "first device").device);
+  const visitors = fromOtherTracks(devices, container);
   const rack = insertRack(
     container,
     position,
@@ -130,6 +133,7 @@ function wrapEffectsInRack(
     }
   } else {
     moveDevicesIntoChain(chain, devices, reasons);
+    reasons.push(...automationLost(chain, visitors));
   }
 
   // The rack stays even with nothing in it: the call already changed the Set.

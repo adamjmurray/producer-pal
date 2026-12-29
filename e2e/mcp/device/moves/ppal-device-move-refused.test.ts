@@ -23,7 +23,7 @@
  * the index with the device still in place, so only real Live says whether the
  * device ends up where `toPath` names.
  *
- * Run with: npm run e2e:mcp -- ppal-device-move-refused
+ * Run with: npm run e2e:mcp -- device/moves/ppal-device-move-refused
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -36,8 +36,8 @@ import {
   readDeviceCount,
   setupMcpTestContext,
   sleep,
-} from "../mcp-test-helpers";
-import { PARENT_TRACK } from "../e2e-test-set.ts";
+} from "../../mcp-test-helpers";
+import { PARENT_TRACK } from "../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext();
 
@@ -300,7 +300,11 @@ async function expectAppendedLast(
 interface MovedDevice {
   id: string;
   path: string;
+  detail?: string;
 }
+
+/** What the entry says of a device that moved to another track. */
+const MOVED_OFF_TRACK = "any automation on the device is gone";
 
 /**
  * A fresh track holding two audio effects, for a batch to move.
@@ -332,8 +336,12 @@ describe("toPath paired with the devices a move names", () => {
     });
 
     expect(parseToolResult<MovedDevice[]>(result)).toStrictEqual([
-      { id: ids[0], path: `t${left}/d${leftBefore}` },
-      { id: ids[1], path: `t${right}/d${rightBefore}` },
+      { id: ids[0], path: `t${left}/d${leftBefore}`, detail: MOVED_OFF_TRACK },
+      {
+        id: ids[1],
+        path: `t${right}/d${rightBefore}`,
+        detail: MOVED_OFF_TRACK,
+      },
     ]);
 
     await sleep(200);
@@ -355,8 +363,8 @@ describe("toPath paired with the devices a move names", () => {
     });
 
     expect(parseToolResult<MovedDevice[]>(result)).toStrictEqual([
-      { id: ids[0], path: `t${to}/d${before}` },
-      { id: ids[1], path: `t${to}/d${before + 1}` },
+      { id: ids[0], path: `t${to}/d${before}`, detail: MOVED_OFF_TRACK },
+      { id: ids[1], path: `t${to}/d${before + 1}`, detail: MOVED_OFF_TRACK },
     ]);
 
     await sleep(200);
@@ -581,7 +589,10 @@ describe("ppal-update-device: a later slot in the same track", () => {
 
     const oneLater = await moveTo(track, pitch!, first + 1);
 
-    expect(oneLater.entry.path).toBe(`t${track}/d${first + 1}`);
+    expect(oneLater.entry).toStrictEqual({
+      id: pitch,
+      path: `t${track}/d${first + 1}`,
+    });
     expect(oneLater.ids.slice(first, first + 3)).toStrictEqual([
       velocity,
       pitch,

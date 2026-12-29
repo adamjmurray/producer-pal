@@ -21,7 +21,7 @@ import {
 } from "./listener-fixtures.ts";
 
 const REPLAY =
-  "Bars heard before your last change don't include it: play them again (ppal-playback play-arrangement with endTime; Session clips: ask the user), then read.";
+  "Bars heard before your last change don't include it: play them again (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter), then read.";
 
 // The last change lands at 5000 ms.
 const CHANGE_AT = 5000;

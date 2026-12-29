@@ -10,39 +10,18 @@ import {
   WRITE,
   setup,
   settle,
+  timedOutAnswer,
 } from "./write-queue-test-helpers.ts";
 import { isQueuedCall, isWriteCall } from "./write-calls.ts";
 import { MIN_RUN_BUDGET_MS, type withWriteQueue } from "./write-queue.ts";
 import { type McpResponse } from "#src/mcp-server/max-api-adapter.ts";
 import { isChangedNothing } from "#src/mcp-server/rpc/remote-script/forwarded/changed-nothing.ts";
-import { markStillRunning } from "./still-running.ts";
 import { nodeError } from "../../node-for-max-logger.ts";
 
 vi.mock(import("../../node-for-max-logger.ts"), () => ({
   nodeInfo: vi.fn(),
   nodeError: vi.fn(),
 }));
-
-/**
- * A timed-out answer that V8 finishes later.
- * @returns The answer, and a function that delivers V8's late answer
- */
-function timedOutAnswer(): {
-  timedOut: McpResponse;
-  finishLate: (late: McpResponse | null) => void;
-} {
-  let finishLate = (_late: McpResponse | null): void => {};
-  const timedOut: McpResponse = { content: [], isError: true };
-
-  markStillRunning(
-    timedOut,
-    new Promise((resolve) => {
-      finishLate = resolve;
-    }),
-  );
-
-  return { timedOut, finishLate };
-}
 
 /**
  * Two writes, the second queued behind the first.

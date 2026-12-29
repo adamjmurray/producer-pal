@@ -17,6 +17,7 @@ import {
   keepsParamValue,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
+import { type TrackToDrumRackResult } from "#src/tools/shared/remote-script/device-conversions/device-conversions-contract.ts";
 import { registerReturnTracks } from "../sends/send-return-fixtures.ts";
 import { installListeners } from "#src/tools/device/tests/helpers/keep-last-listener-fixtures.ts";
 import { registerWrapperDevice } from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
@@ -102,12 +103,14 @@ describe("updateTrack - convert, values the call set", () => {
    * @param which.from - The source's id
    * @param which.kit - The new track's id
    * @param which.index - The new track's index
+   * @param carried - What the remote script says about the source's settings
    * @returns The new track's mocks, filled in once the conversion has run
    */
   function liveConverts(
     sourceRemoved: boolean,
     setup?: (made: TrackMocks) => void,
     which?: { from: string; kit: string; index: number },
+    carried: Partial<TrackToDrumRackResult> = {},
   ): TrackMocks {
     const made = {} as TrackMocks;
     const ids = which ?? {
@@ -130,7 +133,15 @@ describe("updateTrack - convert, values the call set", () => {
         success: true,
         result: {
           available: true,
-          result: { track_index: ids.index, source_removed: sourceRemoved },
+          result: {
+            track_index: ids.index,
+            source_removed: sourceRemoved,
+            ...(sourceRemoved && {
+              not_carried: [],
+              automation_lost: false,
+              ...carried,
+            }),
+          },
         },
       };
     }) as unknown as typeof requestNode);
@@ -160,6 +171,199 @@ describe("updateTrack - convert, values the call set", () => {
       },
       detail: expect.stringContaining("Live removed it"),
     });
+  });
+
+  it("writes the call's values over the ones the remote script carried", async () => {
+    // The remote script has written the source's settings by the time it answers.
+    const made = liveConverts(true, (kit) => {
+      kit.volume.set("display_value", -12);
+      kit.track.set("mute", false);
+    });
+
+    await updateTrack({
+      id: "src",
+      gainDb: -6,
+      mute: true,
+      convert: "drum-rack",
+    });
+
+    expect(made.volume.set.mock.calls).toStrictEqual([
+      ["display_value", -12],
+      ["display_value", -6],
+    ]);
+    expect(made.track.set.mock.calls).toStrictEqual([
+      ["mute", false],
+      ["mute", true],
+    ]);
+    expect(made.panning.set).not.toHaveBeenCalled();
+  });
+
+  describe("a routing channel", () => {
+    const CHANNEL = "input_routing_channel";
+    const channelIs = (name: string, identifier: number): string[] => [
+      JSON.stringify({ [CHANNEL]: { display_name: name, identifier } }),
+    ];
+    const available = (property: string, names: string[]): string[] => [
+      JSON.stringify({
+        [`available_${property}s`]: names.map((name, index) => ({
+          display_name: name,
+          identifier: index + 1,
+        })),
+      }),
+    ];
+    const OPTIONS = {
+      available_input_routing_types: available("input_routing_type", [
+        "All Ins",
+        "Computer Keyboard",
+      ]),
+      [`available_${CHANNEL}s`]: available(CHANNEL, ["All Channels", "Ch. 2"]),
+      [CHANNEL]: channelIs("All Channels", 1),
+    };
+
+    /**
+     * Convert a track, with routing of the call's own. The new track stays on
+     * "All Channels" unless `write` says otherwise.
+     * @param asked - The call's routing
+     * @param sourceChannel - The channel the source was on by the time the
+     *   remote script read it
+     * @param write - What Live does with a write to the new track
+     * @returns The entry's detail
+     */
+    async function convertWith(
+      asked: { inputRoutingType?: string; inputRoutingChannel?: string },
+      sourceChannel: string,
+      write: (kit: TrackMocks) => void = () => {},
+    ): Promise<string> {
+      liveConverts(
+        true,
+        (kit) => {
+          Object.assign(kit.track.properties, OPTIONS);
+          kit.track.set.mockImplementation(() => {
+            write(kit);
+          });
+        },
+        undefined,
+        { routing_channels: { [CHANNEL]: sourceChannel } },
+      );
+      Object.assign(source.track.properties, OPTIONS);
+
+      const entry = await updateTrack({
+        id: "src",
+        ...asked,
+        convert: "drum-rack",
+      });
+
+      return (entry as { detail: string }).detail;
+    }
+
+    it("is the call's own when it names one", async () => {
+      expect(
+        await convertWith({ inputRoutingChannel: "ch. 2" }, "Ch. 2", (kit) => {
+          kit.track.properties[CHANNEL] = channelIs("Ch. 2", 2);
+        }),
+      ).not.toContain("except");
+    });
+
+    it.each([
+      ["a name", "Ch. 2"],
+      ["an identifier", "2"],
+    ])(
+      "is named as lost when Live dropped the call's own, sent as %s",
+      async (_name, inputRoutingChannel) => {
+        expect(await convertWith({ inputRoutingChannel }, "Ch. 2")).toContain(
+          ', except inputRoutingChannel "Ch. 2"',
+        );
+      },
+    );
+
+    it("is the source's when the new track refused the call's own", async () => {
+      const detail = await convertWith(
+        { inputRoutingChannel: "Ch. 99" },
+        "Ch. 3",
+      );
+
+      expect(detail).toContain('no inputRoutingChannel named "Ch. 99"');
+      expect(detail).toContain(', except inputRoutingChannel "Ch. 3"');
+    });
+
+    it("isn't looked for when the call set the type but no channel", async () => {
+      // The remote script may still have read the old type's channel.
+      expect(
+        await convertWith({ inputRoutingType: "Computer Keyboard" }, "Ch. 3"),
+      ).not.toContain("except");
+    });
+
+    it("is still looked for when the new track refused the call's type", async () => {
+      expect(
+        await convertWith({ inputRoutingType: "Nope" }, "Ch. 3"),
+      ).toContain(', except inputRoutingChannel "Ch. 3"');
+    });
+  });
+
+  it("names a carried setting that was lost when the call's own was refused", async () => {
+    liveConverts(true, undefined, undefined, {
+      not_carried: ["left_split_stereo"],
+    });
+
+    const entry = await updateTrack({
+      id: "src",
+      leftPan: -0.5,
+      convert: "drum-rack",
+    });
+
+    expect((entry as { detail: string }).detail).toMatch(
+      /^leftPan\/rightPan had no effect.*, except leftPan$/u,
+    );
+  });
+
+  it("names a carried setting that was lost when an earlier value stopped the call's own", async () => {
+    liveConverts(
+      true,
+      (kit) => {
+        kit.volume.set.mockImplementation(() => {
+          throw new Error(LIVE_FAILURE);
+        });
+      },
+      undefined,
+      { not_carried: ["panning", "mute"] },
+    );
+
+    const entry = await updateTrack({
+      id: "src",
+      mute: true,
+      gainDb: -6,
+      pan: -0.5,
+      convert: "drum-rack",
+    });
+
+    expect((entry as { detail: string }).detail).toMatch(/, except pan$/u);
+  });
+
+  it("writes the call's values before it waits on the routing channels", async () => {
+    // A write after the wait would be an undo step of its own.
+    const order: string[] = [];
+
+    liveConverts(
+      true,
+      (kit) => {
+        kit.volume.set.mockImplementation(() => order.push("write"));
+        kit.track.get.mockImplementation((property: string) => {
+          if (property === "input_routing_channel") {
+            order.push("look");
+          }
+
+          return [];
+        });
+      },
+      undefined,
+      { routing_channels: { input_routing_channel: "Ch. 3" } },
+    );
+
+    await updateTrack({ id: "src", gainDb: -6, convert: "drum-rack" });
+
+    expect(order.filter((step) => step === "write")).toHaveLength(1);
+    expect(order[0]).toBe("write");
+    expect(order).toContain("look");
   });
 
   it("reports the values the new track kept, not the ones asked for", async () => {
@@ -198,7 +402,7 @@ describe("updateTrack - convert, values the call set", () => {
     expect(entry).toStrictEqual({
       id: "src",
       converted: expect.objectContaining({ sourceRemoved: true }),
-      detail: `the new track didn't take pan: ${LIVE_FAILURE}; already changed: name, gainDb; the track had no clips, so Live removed it: its devices and name are on the new track`,
+      detail: `the new track didn't take pan: ${LIVE_FAILURE}; already changed: name, gainDb; the track had no clips, so Live removed it: its devices, name, mixer, routing and monitoring are on the new track`,
     });
   });
 

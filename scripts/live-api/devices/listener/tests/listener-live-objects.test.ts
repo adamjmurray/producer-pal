@@ -8,13 +8,14 @@ import {
   loadListener,
   oneSecond,
   read,
-} from "./listener-rig-test-helpers.ts";
+} from "./helpers/listener-rig-test-helpers.ts";
 
 // Every Live API object left pointing somewhere keeps a Live listener armed,
 // and every one built costs Live until the device reloads.
 describe("listener.js Live API objects", () => {
-  // The song, transport and time watches, plus the slot and devices watches.
-  const HELD = 5;
+  // The song, transport, time, on/off and two meter watches, plus the slot and
+  // devices watches.
+  const HELD = 8;
 
   function playBars(rig: Rig, from: number, count: number): void {
     for (let bar = from; bar < from + count; bar++) {

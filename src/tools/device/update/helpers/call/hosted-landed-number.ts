@@ -14,7 +14,7 @@ import { differsAtPublishedResolution } from "#src/tools/shared/helpers/read-bac
  * Whether the plug-in shows another number than the one sent.
  * @param asked - What was sent, trimmed
  * @param shown - What the plug-in shows
- * @param scale - What the wrapper multiplied a bare number by (kHz, s)
+ * @param scale - What the wrapper multiplied a bare number by (kHz, s, µs, min)
  * @returns True when it landed on a different number
  */
 export function landedElsewhere(
@@ -22,9 +22,12 @@ export function landedElsewhere(
   shown: string,
   scale = 1,
 ): boolean {
-  return isBareNumber(asked)
-    ? bareMoved(Number(asked) * scale, shown)
-    : unitMoved(asked, shown);
+  const sent = withPlainSign(asked);
+  const read = withPlainSign(shown);
+
+  return isBareNumber(sent)
+    ? bareMoved(scaled(Number(sent), scale), read)
+    : unitMoved(sent, read);
 }
 
 /**
@@ -32,7 +35,22 @@ export function landedElsewhere(
  * @returns Whether it is a number with no unit
  */
 export function isBareNumber(text: string): boolean {
-  return text !== "" && Number.isFinite(Number(text));
+  return text !== "" && Number.isFinite(Number(withPlainSign(text)));
+}
+
+/**
+ * Text with the sign of the number it starts with as code reads it, for a
+ * plug-in that shows "−6 dB" or "- 6 dB". A Unicode minus (U+2212) or an en
+ * dash (U+2013) becomes a hyphen, a plus is dropped, and so are spaces after
+ * the sign. The wrapper reads a sign the same way (LEADING_NUMBER in
+ * wrapper.js).
+ * @param text - A written value or a display
+ * @returns The text, unchanged when it doesn't start with a signed number
+ */
+export function withPlainSign(text: string): string {
+  return text.replace(/^\s*([-+\u2212\u2013])\s*(?=\.?\d)/, (_, sign: string) =>
+    sign === "+" ? "" : "-",
+  );
 }
 
 // --- Helpers below main exports ---
@@ -43,7 +61,38 @@ export function isBareNumber(text: string): boolean {
  * @returns Whether it shows another number, or none
  */
 function bareMoved(requested: number, shown: string): boolean {
-  return differsAtPublishedResolution(requested, parseLabel(shown).value);
+  return differsAtPublishedResolution(
+    requested,
+    shownMs(shown) ?? parseLabel(shown).value,
+  );
+}
+
+/**
+ * Multiply as the wrapper does, so equal times compare equal: 57 µs is 0.057
+ * ms, where 57 * 0.001 is a hair off.
+ * @param value - The number
+ * @param scale - What to multiply it by
+ * @returns The scaled number
+ */
+function scaled(value: number, scale: number): number {
+  return scale < 1 ? value / Math.round(1 / scale) : value * scale;
+}
+
+/**
+ * The time a display in µs or min shows, which parseLabel doesn't read. As the
+ * wrapper reads it: words after the unit don't count.
+ * @param shown - What the plug-in shows, with a plain sign
+ * @returns The time in ms, or null for any other display
+ */
+function shownMs(shown: string): number | null {
+  const time =
+    /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(?:([\u00B5\u03BCu]s)|mins?|minutes?)(?!\S)/i.exec(
+      shown,
+    );
+
+  return time == null
+    ? null
+    : scaled(Number(time[1]), time[2] == null ? 60_000 : 0.001);
 }
 
 /**

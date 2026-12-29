@@ -120,7 +120,7 @@ export const toolDefUpdateTrack = defineTool("ppal-update-track", {
     convert: param(z.enum(TRACK_CONVERT_TYPES).optional(), {
       default:
         "drum-rack = put the track's devices on pad C1 of a Drum Rack on a new track right after it (shifting later tracks), after the other edits. " +
-        "A track with clips is kept; one with none is removed, the new track taking its name. Clips aren't copied. Live selects and arms the new track. " +
+        "A track with clips is kept; one with none is removed, the new track taking its name, mixer, routing and monitoring. Clips aren't copied. Live selects and arms the new track. " +
         "Regular tracks only. Needs the remote script",
       smallModel: null,
     }),

@@ -44,7 +44,7 @@ function writeThree(throwAt?: number): {
     }
   });
 
-  rig.run('pname("A", "B", "C")');
+  rig.nameParams("A", "B", "C");
 
   const entries = ["A", "B", "C"].map((name) => ({
     name,

@@ -275,7 +275,7 @@ describe("wrapper find", () => {
   it("refuses a param the plug-in doesn't have", () => {
     const rig = loadWrapper("Plug");
 
-    rig.run('pname("P")');
+    rig.nameParams("P");
 
     expect(() => rig.run("findValues({ index: 2, values: [] })")).toThrow(
       "no param 2",

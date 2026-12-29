@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { code, constant } from "./listener-rig-test-helpers.ts";
+import { code, constant } from "./helpers/listener-script-test-helpers.ts";
 
 // listener.genexpr and listener.js share the stats buffer's layout by hand:
 // this holds the two in step.
@@ -16,12 +16,12 @@ const genexpr = readFileSync(
   "utf8",
 );
 
-// Every `poke(stats, <value>, <index>)` with a literal index: index -> value.
+// Every `poke(stats, <value>, base + <index>)`: index in the piece -> value.
 function pokes(): Map<number, string> {
   const out = new Map<number, string>();
 
   for (const [, value, index] of genexpr.matchAll(
-    /poke\(stats,\s*([^,()]+),\s*(\d+)\)/g,
+    /poke\(stats,\s*([^,()]+),\s*base \+ (\d+)\)/g,
   )) {
     expect(out.has(Number(index))).toBe(false);
     out.set(Number(index), value!.trim());
@@ -34,19 +34,52 @@ describe("listener.genexpr and listener.js stats layout", () => {
   const stats = constant("STATS");
   const written = pokes();
 
-  it("writes every slot below STATS once, and past it only the snap's number", () => {
-    expect([...written.keys()].toSorted((a, b) => a - b)).toStrictEqual([
-      ...Array.from({ length: stats }, (_, i) => i),
-      constant("SNAP"),
+  it("writes every number of a piece once", () => {
+    expect([...written.keys()].toSorted((a, b) => a - b)).toStrictEqual(
+      Array.from({ length: constant("ENDED_AT") + 1 }, (_, i) => i),
+    );
+    expect(constant("START")).toBe(stats);
+  });
+
+  it("writes where a piece was heard where listener.js looks for it", () => {
+    expect(
+      ["START", "END", "CERTAIN", "HEARD", "TRANSPORT_RUN", "ENDED_AT"].map(
+        (name) => written.get(constant(name)),
+      ),
+    ).toStrictEqual([
+      "whole + from - before * perSample",
+      "whole + lastp + perSample",
+      "known && !mixed",
+      "heard",
+      "runs",
+      "counter",
     ]);
   });
 
-  it("writes the snap's number last, after the slices", () => {
-    expect(constant("SNAP")).toBe(stats + 2 * constant("MAX_SLICES"));
-    expect(written.get(constant("SNAP"))).toBe("snap");
-    expect(genexpr.lastIndexOf("poke(stats,")).toBe(
-      genexpr.indexOf(`poke(stats, snap, ${constant("SNAP")});`),
+  it("writes the header where listener.js looks for it, the piece count last", () => {
+    expect(genexpr).toContain(`poke(stats, counter, ${constant("COUNTER")});`);
+    expect(genexpr).toContain(`poke(stats, heard, ${constant("RUNNING")});`);
+    expect(genexpr).toContain(`% ${constant("COUNTER_WRAP")};`);
+
+    const count = genexpr.indexOf(
+      `poke(stats, pieces, ${constant("WRITTEN")});`,
     );
+
+    expect(count).toBeGreaterThan(genexpr.lastIndexOf("base + "));
+  });
+
+  it("puts the pieces where listener.js looks for them, and leaves room for all", () => {
+    const [at, pieces, size] = ["PIECES_AT", "PIECES", "PIECE_SIZE"].map(
+      constant,
+    ) as [number, number, number];
+
+    expect(genexpr).toContain(`base = ${at} + (pieces % ${pieces}) * ${size};`);
+    expect(code).toContain('"buffer~", bufferName, BUFFER_MS, 1)');
+    expect(at + pieces * size).toBeLessThan(
+      (constant("BUFFER_MS") / 1000) * 32_000,
+    );
+    expect(constant("SLICES_AT")).toBeGreaterThan(constant("ENDED_AT"));
+    expect(constant("SLICES_AT") + 2 * constant("MAX_SLICES")).toBe(size);
   });
 
   it("writes the slots listener.js reads by name where it expects them", () => {
@@ -77,26 +110,14 @@ describe("listener.genexpr and listener.js stats layout", () => {
     ).toStrictEqual(Array.from({ length: 7 }, (_, i) => `${sum}${i + 1}`));
   });
 
-  it("writes the loudness slices right after STATS", () => {
-    const offset = /poke\(stats, peek\(kslices, i\), (\d+) \+ i\)/.exec(
-      genexpr,
+  it("writes the loudness slices, then their peaks", () => {
+    const at = constant("SLICES_AT");
+
+    expect(genexpr).toContain(
+      `poke(stats, peek(kslices, i), base + ${at} + i)`,
     );
-
-    expect(Number(offset?.[1])).toBe(stats);
-  });
-
-  it("writes the slice peaks after room for the most loudness slices", () => {
-    const offset = /poke\(stats, peek\(pslices, i\), (\d+) \+ i\)/.exec(
-      genexpr,
-    );
-
-    expect(Number(offset?.[1])).toBe(stats + constant("MAX_SLICES"));
-  });
-
-  it("fits the stats and the most slices and peaks in the buffer at 44.1 kHz", () => {
-    expect(code).toContain('"buffer~", bufferName, BUFFER_MS, 1)');
-    expect(constant("SNAP")).toBeLessThan(
-      (constant("BUFFER_MS") / 1000) * 44100,
+    expect(genexpr).toContain(
+      `poke(stats, peek(pslices, i), base + ${at + constant("MAX_SLICES")} + i)`,
     );
   });
 
@@ -111,24 +132,24 @@ describe("listener.genexpr and listener.js stats layout", () => {
     ).toBe(2);
     // Every sample counts toward the peak, before its slice can close.
     expect(genexpr).toMatch(
-      /^kc = kc \+ 1;\nsp = max\(sp, ap\);\nif \(kc >= samplerate \* 0\.1\)/m,
+      /^kc = kc \+ 1;\nsp = max\(sp, ap\);\nif \(kc >= slicelen\)/m,
     );
     expect(count(/\bks = 0;/g)).toBe(2);
     expect(count(/\bks = 0; kc = 0; sp = 0;/g)).toBe(2);
   });
 
-  it("measures the audio as late as listener.js allows for, and passes it on time", () => {
-    const seconds = Number(
-      /^lateby = samplerate \* ([\d.]+);/m.exec(genexpr)?.[1],
-    );
+  it("measures the audio a vector late, and passes it on time", () => {
     const room = Number(/^Delay dl\((\d+)\), dr\(\1\);/m.exec(genexpr)?.[1]);
 
-    expect(seconds * 1000).toBe(constant("MEASURE_LATE_MS"));
-    expect(room).toBeGreaterThan(seconds * 192_000);
-    expect(genexpr).toMatch(
-      /^l = dl\.read\(lateby\);\nr = dr\.read\(lateby\);/m,
-    );
+    expect(room).toBeGreaterThan(65);
+    expect(genexpr).toMatch(/^l = dl\.read\(65\);\nr = dr\.read\(65\);/m);
     expect(genexpr).toMatch(/^out1 = in1;\nout2 = in2;/m);
+  });
+
+  it("has room for all the latency listener.js may ask it to allow for", () => {
+    const room = Number(/^Delay ph\((\d+)\), bt\(\1\);/m.exec(genexpr)?.[1]);
+
+    expect(room).toBeGreaterThan(constant("MAX_LATE") + 64);
   });
 
   it("keeps as many slices as listener.js reads", () => {

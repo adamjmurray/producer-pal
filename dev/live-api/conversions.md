@@ -88,7 +88,8 @@ drum loops.
   `update-device` loads the sample through Max before it asks for the
   conversion; an e2e test does both in one tool call.
 
-Not probed: Live 12.3. Undo is under [Undo](#undo).
+Not probed: Live 12.3, and a Simpler on a frozen track. Undo is under
+[Undo](#undo).
 
 ## Track devices to a Drum Rack pad
 
@@ -108,7 +109,53 @@ the remote script's `/track/to-drum-rack`. Measured on Live 12.4.16.
 - **A source with clips is kept; a source with none is deleted.** With a session
   or arrangement clip, the source keeps its devices and the new track is named
   "N-Drum Rack". With no clips at all, the source track is gone and the new
-  track takes its name.
+  track takes its name and color.
+- **The devices keep their arrangement automation** on the new track (12.4.17, a
+  source with no clips), so the result has no note about it.
+- **Take-lane clips count as clips** (12.4.17): a track whose only clip is in a
+  take lane is kept.
+- **A deleted source's mix settings are lost** (12.4.17): the new track starts
+  with default volume, pan, sends, mute, output routing and monitoring. So the
+  route copies them before converting and writes them to the new track
+  (`track_mix_settings.py`), along with solo, the panning mode, the crossfader
+  assignment and the input routing. Routings are matched by display name. An
+  audio track's input isn't carried or reported, since the new track is a MIDI
+  track with other inputs. Neither is the output of a track with only MIDI
+  effects: it puts out MIDI (`has_audio_output` is false, output "No Output"
+  with an empty channel name), and the new track audio. Arm isn't carried, and
+  automation can't be. Whether the mixer had any is unknown while the track
+  isn't following the arrangement ([why](arrangement-automation.md)).
+- **A new routing type's channels arrive a tick later** (12.4.17): right after
+  `output_routing_type` is set, the track still has the old type's channels, and
+  a write that late would be an undo step of its own (see [Undo](#undo)). So a
+  channel is only written where the new track already has the source's type.
+  Otherwise Live picks one, and `update-track` names the source's channel in the
+  result when it isn't that one. It reads until the channels have held for 200
+  ms, since the old type's can have the same names.
+- **Other tracks routed to a deleted source lose that routing** (12.4.17): a
+  track that took its input from one reads "No Input" with an empty channel
+  afterwards, though the new track has the same name. Pointing it at the new
+  track in the conversion's tick doesn't stick (tried; whether Live doesn't
+  offer the new track yet or resets the routing after wasn't separated), and a
+  later write would be an undo step of its own. So nothing is put back, and
+  `update-track` names what to set again
+  (`; routing lost on other tracks, to set again: …`). One undo brings back the
+  source and those routings with it, channel included.
+  - The route finds them before converting (`dependent_routings.py`): the input
+    and output of every other track, returns and the main track too, and the
+    sidechain of every Compressor on one, at any depth. It goes by the track a
+    routing leads to (`attached_object`), never by name: another track or a
+    hardware port can share it. `update-track` then reads each once Live has
+    settled, and leaves out any that Live kept. It doesn't ask for a type the
+    track or device isn't offered: the new track takes MIDI even when the source
+    was an audio track.
+  - **Not covered, and not reported:** a sidechain on any device but a
+    Compressor (Gate, Glue Compressor, Auto Filter, …: Live's API has no routing
+    for them), a plug-in's or Max device's own inputs and outputs (Python has a
+    Max device's; the route doesn't look), and a Compressor on the source itself
+    that listened to the source.
+- **A frozen track with clips converts fine** (12.4.17): the source is kept and
+  stays frozen.
 - **Live crashes when the deleted source is its group's only child** (null
   pointer, three out of three tries). A clip-less grouped track with siblings is
   fine, and so is an only child that has a clip. The route refuses that case
@@ -141,7 +188,7 @@ pad with `toPath: "t+"`, through the remote script's
   with the inner pad's devices, not the inner rack.
 
 Not probed for either call: a pad with several chains, return tracks and Live
-12.3.
+12.3. Nor is copying a pad of a frozen track.
 
 Both routes refuse, before asking Live, a track or pad that holds the Producer
 Pal device (found by name, inside racks too): the first would move it or delete
@@ -169,9 +216,12 @@ Probed on Live 12.4.16 through the tools, for all three device conversions:
   before, so the only way to one step is to make the call's other writes from
   the remote script too.
 - A track conversion that makes Live remove the source (it had no clips) gets
-  one more write after it: `update-track` writes the call's values again on the
-  new track. Live puts that write in the conversion's step: such a call is still
-  two steps (probed on Live 12.4.17).
+  more writes on the new track after it. The settings the route carries, written
+  in the same tick, join the conversion's step, and so do the call's own values,
+  which `update-track` writes from Max as soon as the route answers: such a call
+  is still two steps. A write from Max a few ticks after the conversion is a
+  step of its own, so nothing may be written after a wait. All probed on Live
+  12.4.17.
 - Undo doesn't restore which track was selected or armed.
 
 Live 12.3 (the minimum) may lack `Live.Conversions` or some of its functions;

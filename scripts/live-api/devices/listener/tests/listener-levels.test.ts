@@ -7,7 +7,7 @@ import {
   oneSecond,
   read,
   withSlices,
-} from "./listener-rig-test-helpers.ts";
+} from "./helpers/listener-rig-test-helpers.ts";
 
 const repeat = (power: number, times: number): number[] =>
   Array.from({ length: times }, () => power);

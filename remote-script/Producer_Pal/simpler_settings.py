@@ -42,8 +42,10 @@ def read(bridge, params):
 def write(bridge, params):
     """Set one Simpler's `pitch_bend_range`, `note_pitch_bend_range` or both.
 
-    Answers both values as Live reads them back. A value outside its range, or
-    one that isn't a whole number, is a 400 and nothing is written.
+    Answers both values as Live reads them back, None for one it can't read. A
+    value outside its range, or one that isn't a whole number, is a 400 and
+    nothing is written. When Live refuses one setting and takes the other, that's
+    no error: the answer names the refused one in `refused`.
     """
     wanted = {}
     for name, (low, high) in RANGES.items():
@@ -53,26 +55,29 @@ def write(bridge, params):
         raise RouteError(400, "pass pitch_bend_range, note_pitch_bend_range or both")
 
     device = _simpler_at(bridge.song, params.get("device_path"))
-    done = {}
+    refused = []
     for name, value in wanted.items():
         try:
             setattr(device, name, value)
         except Exception:
-            # Not the exception's own text: it names Python classes.
-            raise RouteError(500, _failed(name, done))
-        done[name] = value
+            refused.append(name)
+    if len(refused) == len(wanted):
+        # Not the exception's own text: it names Python classes.
+        raise RouteError(500, "Live refused to set %s" % " and ".join(refused))
 
-    try:
-        return _settings(device)
-    except Exception:
-        raise RouteError(500, _failed("read-back", done))
+    answer = {name: _read_back(device, name) for name in RANGES}
+    if refused:
+        answer["refused"] = refused
+    return answer
 
 
 def to_drum_rack(bridge, params):
     """Replace a sliced Simpler with a Drum Rack, one pad per slice.
 
     Live does it before the call returns, in the Simpler's place. Answers how
-    many pads the rack has.
+    many pads the rack has, or None when Live can't read the rack back: it has
+    most likely converted by then, so that's no error. A Simpler still in place
+    is a 409.
 
     Never load a sample here: Live crashes when a Simpler's sample is replaced
     and converted in the same main-thread call.
@@ -91,22 +96,22 @@ def to_drum_rack(bridge, params):
         raise RouteError(409, "Live refused the conversion: %s" % err)
 
     try:
-        return {"pads": len(hotswap.device_at(bridge.song, device_path).chains)}
+        after = hotswap.device_at(bridge.song, device_path)
+        kept = after == device
+        pads = None if kept else len(after.chains)
     except Exception:
-        raise RouteError(500, "converted, but Live couldn't read the Drum Rack back")
+        return {"pads": None}
+    if kept:
+        raise RouteError(409, "Live left the Simpler in place")
+    return {"pads": pads}
 
 
-def _failed(name, done):
-    """What went wrong, and which settings were already written."""
-    what = (
-        "Live couldn't read the settings back"
-        if name == "read-back"
-        else "Live refused to set %s" % name
-    )
-    if not done:
-        return what
-    landed = ", ".join("%s to %s" % item for item in done.items())
-    return "%s, after %s was set" % (what, landed)
+def _read_back(device, name):
+    """A setting's value, or None when Live can't read it."""
+    try:
+        return getattr(device, name)
+    except Exception:
+        return None
 
 
 def _read_one(song, device_path):

@@ -20,6 +20,9 @@ clips.
   Other bit depths go as stored, with no caution. Any other AIFF-C but `able`,
   and a malformed file, also goes as stored. The entry doesn't mention the
   change.
+- **Files aren't shrunk or cropped.** Converting to 16-bit mono WAV or to MP3
+  was rejected, to keep stereo and bit depth. Only the size limit holds a file
+  back.
 - **AIFF-C of type `able` isn't sent.** It is Ableton's own encoding, used by
   many factory samples, and models can't read it. It doesn't count toward the
   limit.

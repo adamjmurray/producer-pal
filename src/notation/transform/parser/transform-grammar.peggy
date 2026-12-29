@@ -83,6 +83,28 @@
     return { bar: bar - bars, beat: beat + bars * beatsPerBar };
   }
 
+  // Resolve a range's two bounds (see barBound and beatBound). A `N|*` end means
+  // the end of that bar: the next downbeat, exclusive.
+  // Rejects a range that ends before it starts, which would silently select
+  // nothing. Compares absolute beats so an offset or borrow counts. Equal bounds
+  // stay valid (a point range), except that a start on the far side of a `N|*`
+  // end is already past that bar.
+  function rangeBetween(start, end, endExclusive, beatsPerBar) {
+    const from = borrowBars(start.bar, start.beat, beatsPerBar);
+    const to = end.wholeBar
+      ? { bar: end.bar + 1, beat: 1 }
+      : borrowBars(end.bar, end.beat, beatsPerBar);
+    const startAbs = (from.bar - 1) * beatsPerBar + (from.beat - 1);
+    const endAbs = (to.bar - 1) * beatsPerBar + (to.beat - 1);
+    if (endAbs < startAbs || (end.wholeBar && endAbs === startAbs)) {
+      throw new Error(`Invalid time range: end ${end.written} is before start ${start.written}`);
+    }
+    const range = { startBar: from.bar, startBeat: from.beat, endBar: to.bar, endBeat: to.beat };
+    // Left absent on an inclusive range, so it keeps its historical shape.
+    if (endExclusive) range.endExclusive = true;
+    return range;
+  }
+
   // Targeted error for the removed synced-period syntax (Nt, N:Nt).
   function oldPeriodError(matched) {
     return `Period syntax "${matched}" is no longer supported. Use a note-value period with the "sync" keyword, e.g. sin(n/4, sync) for a quarter-note cycle, or cos(1bar, sync) for a bar-length cycle.`;
@@ -515,45 +537,30 @@ pitchAccidental
 // note that lands exactly on that downbeat, so `3|*` is precisely "all of bar 3"
 // with no spill onto 4|1. The `<` marker on a normal range (`3|1-<4|1`) makes
 // only its end bound exclusive; without it ranges stay inclusive on both ends.
-// Wildcard forms come first so the `*` branches win before the beatValue branch.
-// A bare bar|beat point (`4|3.5`) comes LAST so the range branch claims a real
-// `start-end` first; only a point with no `-` separator falls through to it.
+//
+// A wildcard mixes with a beat only where the end is unambiguous: `1|*-<2|3`
+// (from the start of bar 1, stopping before 2|3) and `1|3-2|*` (from 1|3 through
+// the end of bar 2). `1|*-2|3` (would catch a note on 2|3) and `1|3-<2|*`
+// (before bar 2, or through it?) fail the parse, and mixedWildcardRange in
+// transform-mistakes.ts names the fix.
+//
+// A bare `N|*` or bar|beat point comes after the ranges, so a range claims a real
+// `start-end` first.
 timeRange "time range"
-  = startBar:barNumber "|" "*" "-" endBar:barNumber "|" "*" {
-    // Reject a descending span, mirroring the beatValue range guard below: an
-    // end bar before the start bar silently selected nothing (a warn-free no-op).
-    // Equal bars stay valid (`3|*-3|*` == `3|*`).
-    if (endBar < startBar) {
-      throw new Error(`Invalid time range: end ${endBar}|* is before start ${startBar}|*`);
-    }
-    return { startBar, startBeat: 1, endBar: endBar + 1, endBeat: 1, endExclusive: true };
+  = start:barBound "-" end:barBound {
+    return rangeBetween(start, end, true, options.beatsPerBar ?? 4);
   }
-  / bar:barNumber "|" "*" {
-    return { startBar: bar, startBeat: 1, endBar: bar + 1, endBeat: 1, endExclusive: true };
+  / start:barBound "-<" end:beatBound {
+    return rangeBetween(start, end, true, options.beatsPerBar ?? 4);
   }
-  / startBar:barNumber "|" startBeat:beatValue "-" excl:"<"? endBar:barNumber "|" endBeat:beatValue {
-    const beatsPerBar = options.beatsPerBar ?? 4;
-    const start = borrowBars(startBar, startBeat, beatsPerBar);
-    const end = borrowBars(endBar, endBeat, beatsPerBar);
-    // Reject a descending/inverted range at parse, mirroring pitchRange's
-    // "end is lower than start" guard. Without this, end-before-start silently
-    // selects no notes (a warn-free no-op). Equal bounds stay allowed (a point
-    // range). Compare absolute musical beats so an offset/borrow is respected.
-    const startAbs = (start.bar - 1) * beatsPerBar + (start.beat - 1);
-    const endAbs = (end.bar - 1) * beatsPerBar + (end.beat - 1);
-    if (endAbs < startAbs) {
-      throw new Error(`Invalid time range: end ${endBar}|${endBeat} is before start ${startBar}|${startBeat}`);
-    }
-    const range = {
-      startBar: start.bar,
-      startBeat: start.beat,
-      endBar: end.bar,
-      endBeat: end.beat
-    };
-    // Only the `<` marker makes the end exclusive; otherwise leave the field
-    // absent so a default range serializes to the legacy inclusive shape.
-    if (excl != null) range.endExclusive = true;
-    return range;
+  / bar:barBound {
+    return rangeBetween(bar, bar, true, options.beatsPerBar ?? 4);
+  }
+  / start:beatBound "-" end:barBound {
+    return rangeBetween(start, end, true, options.beatsPerBar ?? 4);
+  }
+  / start:beatBound "-" excl:"<"? end:beatBound {
+    return rangeBetween(start, end, excl != null, options.beatsPerBar ?? 4);
   }
   / bar:barNumber "|" beat:beatValue {
     // Bare bar|beat point (`4|3.5`, or `Gb1 4|3.5` paired with a pitch): target
@@ -568,6 +575,13 @@ timeRange "time range"
     const point = borrowBars(bar, beat, beatsPerBar);
     return { startBar: point.bar, startBeat: point.beat, endBar: point.bar, endBeat: point.beat };
   }
+
+// The two kinds of range bound. `written` is the source text, for errors.
+barBound
+  = bar:barNumber "|" "*" { return { bar, beat: 1, wholeBar: true, written: text() }; }
+
+beatBound
+  = bar:barNumber "|" beat:beatValue { return { bar, beat, wholeBar: false, written: text() }; }
 
 // A range-bound beat position. Same dialect as bar|beat note positions
 // (`beatValue` in barbeat-grammar.peggy): a 1-based grid beat optionally

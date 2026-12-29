@@ -51,7 +51,8 @@ function mapping(baked?: unknown): MapRig {
     name === "vstslots"
       ? { message: () => saved.push(JSON.parse(json) as MapRig["saved"][0]) }
       : getnamed(name);
-  rig.run('state.names = ["Cutoff", "Res", "Drive"]; slotsReady = true');
+  rig.nameParams("Cutoff", "Res", "Drive");
+  rig.run("slotsReady = true");
   rig.run(`slotCache = { at: Date.now(), map: ${MAP} }`);
   rig.run("routeSlots(slotCache.map)");
   rig.run("mapmode(1)");

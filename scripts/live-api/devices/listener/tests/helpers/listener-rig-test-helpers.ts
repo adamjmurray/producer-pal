@@ -1,11 +1,19 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import vm from "node:vm";
-import { KEEP_LAST_VARNAME } from "../listener-device.ts";
-import { LiveObjectCount } from "../../tests/live-object-count.ts";
+import { KEEP_LAST_VARNAME } from "../../listener-device.ts";
+import { LiveObjectCount } from "../../../tests/live-object-count.ts";
+import {
+  counterOf,
+  emptyBuffer,
+  endStretch,
+  hearStart,
+  hearStop,
+  moveTo,
+  startOver,
+} from "./listener-fake-gen-test-helpers.ts";
+import { code, constant } from "./listener-script-test-helpers.ts";
 import {
   DEVICE_ID,
   type World,
@@ -16,34 +24,12 @@ import {
 
 export { DEVICE_ID };
 
-export const code = readFileSync(
-  join(
-    import.meta.dirname,
-    "../../../../../max-for-live-device/listener/listener.js",
-  ),
-  "utf8",
-);
-
-/**
- * @param name - A numeric constant declared in listener.js
- * @returns Its value
- */
-export function constant(name: string): number {
-  const match = new RegExp(`^const ${name} = (\\d+);`, "m").exec(code);
-
-  if (match == null) {
-    throw new Error(`listener.js has no const ${name}`);
-  }
-
-  return Number(match[1]);
-}
-
 /** How many numbers gen~ copies before the loudness slices. */
 export const STATS = constant("STATS");
 
+const SLICES_AT = constant("SLICES_AT");
 const MAX_SLICES = constant("MAX_SLICES");
-
-const SNAP = constant("SNAP");
+const PIECE_SIZE = constant("PIECE_SIZE");
 
 /** Where the eight level counts start in the stats buffer. */
 export const BINS = constant("BINS");
@@ -53,7 +39,7 @@ export const BINS = constant("BINS");
  * @param power - Mean square of each channel
  * @param peak - The biggest sample
  * @param above - Samples above -3, -6, ... -24 dBFS (eight counts)
- * @returns The stats buffer
+ * @returns One piece of the stats buffer
  */
 export function oneSecond(
   power: number,
@@ -68,7 +54,11 @@ export function oneSecond(
   sums[4] = peak;
   sums.splice(5, 3, power * n, power * n, power * n);
   sums.splice(8, 7, ...Array.from({ length: 7 }, () => (power * n) / 7));
-  sums.splice(15, 6, power * n, 0, power * n, 0, power * n, (power * n) / 100);
+  sums.splice(
+    15,
+    6,
+    ...[1, 0, 1, 0, 1, 0.01].map((x) => (x * power * n) / 3.01),
+  );
   sums[22] = 48000;
   sums.splice(BINS, above.length, ...above);
 
@@ -80,24 +70,23 @@ export function oneSecond(
 }
 
 /**
- * @param sums - A stats buffer
+ * @param sums - One piece of the stats buffer
  * @param slices - K-weighted mean power of each 100 ms slice
  * @param peaks - Peak of each slice; every one the bar's peak by default
- * @returns The buffer with those slices after the stats
+ * @returns The piece with those slices after the stats
  */
 export function withSlices(
   sums: number[],
   slices: number[],
   peaks: number[] = slices.map(() => sums[4] ?? 0),
 ): number[] {
-  const unused = Array.from({ length: MAX_SLICES - slices.length }, () => 0);
+  const piece = Array.from({ length: PIECE_SIZE }, () => 0);
 
-  return [
-    ...sums.slice(0, STATS).with(23, slices.length),
-    ...slices,
-    ...unused,
-    ...peaks,
-  ];
+  piece.splice(0, STATS, ...sums.slice(0, STATS).with(23, slices.length));
+  piece.splice(SLICES_AT, slices.length, ...slices);
+  piece.splice(SLICES_AT + MAX_SLICES, peaks.length, ...peaks);
+
+  return piece;
 }
 
 /** Asks the listener for a read. */
@@ -113,21 +102,27 @@ export const read = (
 export interface Rig {
   /** Sends a request over the bus; returns the reply, or null for none. */
   ask: (request: Record<string, unknown>, raw?: string) => unknown;
-  /** What gen~ would copy into the stats buffer at the next snap. */
+  /** What gen~ writes for each stretch from now on: from where the playhead
+   * entered a bar to where it leaves it, or stops. */
   setSums: (sums: number[]) => void;
-  /** From now on, a Task scheduled with a delay waits for elapse(). */
+  /** From now on, gen~ hears a stop, and a Task scheduled with a delay runs, only
+   * at elapse(). */
   holdReads: () => void;
-  /** Switches the device on or off. On again, gen~ takes the last snap sent. */
-  deviceOn: (on: boolean) => void;
-  /** How many times the script has told gen~ to snap. */
-  snaps: () => number;
-  /** Runs the delayed Tasks held so far, and any they schedule. */
+  /** gen~ hears the stop; runs the Tasks held so far, and any they schedule. */
   elapse: () => void;
-  /** Runs only the oldest of them. */
+  /** Runs only the oldest of them, before gen~ hears the stop. */
   elapseOnce: () => void;
   playing: (on: boolean) => void;
-  /** Moves the playhead to a song time in beats. */
+  /** Moves the playhead to a song time in beats: gen~ hears it, Live says it. */
   at: (beats: number) => void;
+  /** gen~ starts over, counting everything from 0. */
+  startOver: () => void;
+  /** Only gen~ hears it. */
+  hear: (beats: number) => void;
+  /** Only Live says it. */
+  say: (beats: number) => void;
+  /** The last values gen~ was sent, by name. */
+  sent: Record<string, number>;
   /** Changes the Set's tempo. */
   tempo: (bpm: number) => void;
   /** Sets the clock Date.now() reads, in ms. */
@@ -166,17 +161,24 @@ export interface Rig {
   chain: () => string[];
 }
 
+/** What the script sees of the latencies in a Set; see World. */
+export type Delays = Pick<World, "latencies" | "devicePath"> &
+  Partial<Pick<World, "groups">>;
+
+const NO_DELAYS: Delays = { latencies: {}, devicePath: "this_device" };
+
 /**
  * Run listener.js against stand-ins for Max's patcher, buffer~, Task and
- * LiveAPI. A snap copies the sums into the stats buffer. A Task scheduled with
- * a delay runs as soon as it is scheduled, until holdReads(); one for the next
- * tick waits for flush(). As in Max, watching a property reports its value at
- * once.
+ * LiveAPI. gen~ writes one piece per stretch of a bar, where the real one writes
+ * one per beat. A Task scheduled with a delay runs as soon as it is scheduled,
+ * until holdReads(); one for the next tick waits for flush(). As in Max, watching
+ * a property reports its value at once.
  * @param song - Song properties that differ from 4/4 at 120 BPM
  * @param firstTrack - The Live path of the track the device starts on
  * @param firstChain - The ids of the devices in the device's chain, its own
  *   included
  * @param start - Whether Max says live.thisdevice's bang right away
+ * @param delays - The latency of the Set's devices, and where this one is
  * @returns The rig that drives it
  */
 export function loadListener(
@@ -184,36 +186,9 @@ export function loadListener(
   firstTrack = "live_set tracks 0",
   firstChain: string[] = [],
   start = true,
+  delays: Delays = NO_DELAYS,
 ): Rig {
-  const world: World = {
-    trackPath: firstTrack,
-    playingSlot: -1,
-    sums: Array.from({ length: STATS }, () => 0),
-    buffer: Array.from({ length: STATS }, () => 0),
-    held: null,
-    now: 1000,
-    keepLastOn: true,
-    chain: firstChain,
-    state: {
-      signature_numerator: 4,
-      signature_denominator: 4,
-      tempo: 120,
-      current_song_time: 0,
-      ...song,
-    },
-    replies: [],
-    observers: new Map(),
-    deviceWatches: [],
-    chainIds: new Map(),
-    objects: new LiveObjectCount(),
-    queued: [],
-    snaps: 0,
-    deviceOn: true,
-    lastSnap: 0,
-    moves: [],
-    shared: new Map(),
-    exists: new Set([DEVICE_ID]),
-  };
+  const world = newWorld(song, firstTrack, firstChain, delays);
   const context = vm.createContext(sandboxFor(world)) as unknown as {
     bang: () => void;
     request: (id: string, json: string) => void;
@@ -236,15 +211,13 @@ export function loadListener(
     setSums: (next) => {
       world.sums = next;
     },
-    deviceOn: (on) => {
-      world.deviceOn = on;
-      takeSnap(world);
-    },
-    snaps: () => world.snaps,
+    sent: world.sent,
     holdReads: () => {
       world.held = [];
     },
     elapse: () => {
+      hearStop(world);
+
       while (world.held != null && world.held.length > 0) {
         world.held.shift()?.();
       }
@@ -252,12 +225,32 @@ export function loadListener(
     elapseOnce: () => {
       world.held?.shift()?.();
     },
-    playing: (on) =>
-      world.observers.get("is_playing")?.(["is_playing", on ? 1 : 0]),
-    at: (beats) => {
-      world.state.current_song_time = beats;
-      world.observers.get("current_song_time")?.(["current_song_time", beats]);
+    playing: (on) => {
+      world.state.is_playing = on ? 1 : 0;
+
+      if (on) {
+        hearStart(world);
+      } else {
+        world.stopHeard = false;
+        endStretch(world);
+
+        if (world.held == null) {
+          hearStop(world);
+        }
+      }
+
+      world.observers.get("is_playing")?.(["is_playing", on ? 1 : 0]);
     },
+    at: (beats) => {
+      moveTo(world, beats);
+      sayTime(world, beats);
+    },
+    hear: (beats) => {
+      moveTo(world, beats);
+      world.state.current_song_time = beats;
+    },
+    startOver: () => startOver(world),
+    say: (beats) => sayTime(world, beats),
     tempo: (bpm) => {
       world.state.tempo = bpm;
     },
@@ -289,6 +282,11 @@ export function loadListener(
     pointing: () => world.objects.pointing(),
     ...chainControls(world),
   };
+}
+
+function sayTime(world: World, beats: number): void {
+  world.state.current_song_time = beats;
+  world.observers.get("current_song_time")?.(["current_song_time", beats]);
 }
 
 // The Rig's calls about the chain the device is in, and Keep Last.
@@ -349,14 +347,6 @@ function chainControls(
 
 const REGISTRY = "ppal-listener-ids";
 
-// What gen~ does with a new snap on its next block, if it is running.
-function takeSnap(world: World): void {
-  if (world.deviceOn && world.buffer[SNAP] !== world.lastSnap) {
-    world.buffer = [...world.sums];
-    world.buffer[SNAP] = world.lastSnap;
-  }
-}
-
 // The globals Max gives a script.
 function sandboxFor(world: World): object {
   return {
@@ -364,10 +354,8 @@ function sandboxFor(world: World): object {
       newdefault: () => ({}),
       getnamed: (name: string) => ({
         message: (selector: string, value: unknown) => {
-          if (name === "dsp" && selector === "snap") {
-            world.lastSnap = Number(value);
-            world.snaps++;
-            takeSnap(world);
+          if (name === "dsp" && selector !== "stats") {
+            world.sent[selector] = Number(value);
           }
         },
         getvalueof: () => (name === KEEP_LAST_VARNAME ? world.keepLastOn : 0),
@@ -375,6 +363,8 @@ function sandboxFor(world: World): object {
     },
     Buffer: class {
       peek(_channel: number, start: number, count: number): unknown {
+        world.buffer[constant("COUNTER")] = counterOf(world);
+
         // As in Max, one value comes bare.
         return count === 1
           ? (world.buffer[start] ?? 0)
@@ -419,5 +409,47 @@ function sandboxFor(world: World): object {
     },
     post: () => {},
     Date: { now: () => world.now },
+  };
+}
+
+function newWorld(
+  song: Record<string, number>,
+  firstTrack: string,
+  firstChain: string[],
+  delays: Delays,
+): World {
+  return {
+    trackPath: firstTrack,
+    playingSlot: -1,
+    sums: Array.from({ length: PIECE_SIZE }, () => 0),
+    buffer: emptyBuffer(),
+    written: 0,
+    runs: 0,
+    hearing: null,
+    stopHeard: true,
+    sent: {},
+    latencies: delays.latencies,
+    groups: delays.groups ?? {},
+    devicePath: delays.devicePath,
+    held: null,
+    now: 1000,
+    keepLastOn: true,
+    chain: firstChain,
+    state: {
+      signature_numerator: 4,
+      signature_denominator: 4,
+      tempo: 120,
+      current_song_time: 0,
+      ...song,
+    },
+    replies: [],
+    observers: new Map(),
+    deviceWatches: [],
+    chainIds: new Map(),
+    objects: new LiveObjectCount(),
+    queued: [],
+    moves: [],
+    shared: new Map(),
+    exists: new Set([DEVICE_ID]),
   };
 }

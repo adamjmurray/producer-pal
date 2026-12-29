@@ -492,7 +492,8 @@ export interface WrittenPseudoParam {
 }
 
 /**
- * A pseudo-param write that emptied the param instead of setting it. Reported
+ * A pseudo-param write that landed with no value to report: it emptied the
+ * param instead of setting it, or Live couldn't read the value back. Reported
  * as landed, with a null value, since the device is no longer as it was.
  */
 export interface ClearedWrite {

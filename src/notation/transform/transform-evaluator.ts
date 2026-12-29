@@ -449,17 +449,19 @@ export function tryParseTransform(
   timeSigNumerator?: number,
   clipType: "midi" | "audio" = "midi",
 ): ReturnType<typeof parseTransform> {
+  const options = { timeSigDenominator, beatsPerBar: timeSigNumerator };
   let ast: TransformStatement[];
 
   try {
-    ast = parseTransform(transformString, {
-      timeSigDenominator,
-      beatsPerBar: timeSigNumerator,
-    });
+    ast = parseTransform(transformString, options);
   } catch (error) {
     if (error instanceof Error && error.name === "SyntaxError") {
       throw new Error(
-        formatTransformSyntaxError(error as PeggySyntaxError, transformString),
+        formatTransformSyntaxError(
+          error as PeggySyntaxError,
+          transformString,
+          options,
+        ),
         { cause: error },
       );
     }
