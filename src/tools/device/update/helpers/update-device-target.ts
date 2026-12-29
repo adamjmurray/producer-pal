@@ -11,6 +11,7 @@ import { type ActionResult } from "#src/tools/shared/device/specialized/speciali
 import { isProducerPalDevice } from "#src/tools/shared/device/is-producer-pal-device.ts";
 import { type WrittenContainer } from "#src/tools/shared/validation/object-path-for-api.ts";
 import { withChainsLeft } from "#src/tools/shared/device/helpers/path/chains-left.ts";
+import { changesTrack } from "#src/tools/device/placement/changes-track.ts";
 import { checkMoveDestination, moveDeviceToPath } from "./move-device.ts";
 import { type PadLanding, moveDrumChainToPath } from "./move-drum-chain.ts";
 import { type PresetOutcome } from "./call/device-presets.ts";
@@ -27,6 +28,7 @@ import {
 import {
   REPLACED_DEVICE,
   type TargetNotes,
+  automationGone,
   newTargetNotes,
   noteLanded,
   noteTarget,
@@ -53,6 +55,8 @@ interface UpdateTargetResult extends ChainMixerReport {
 /** Whether a `toPath` move happened, and what it made getting there. */
 interface TargetMove {
   moved?: boolean;
+  /** It landed on another track */
+  changedTrack?: boolean;
   created?: string;
 }
 
@@ -103,6 +107,16 @@ export function updateDeviceTarget(
     options.toPath == null
       ? {}
       : moveTargetToPath(target, type, options.toPath, notes, onLanding);
+
+  // A device the preset just made had no automation to lose.
+  const isNew =
+    presetOutcome != null &&
+    "replaced" in presetOutcome &&
+    presetOutcome.replaced;
+
+  if (moved.changedTrack === true && !isNew) {
+    noteTarget(notes, automationGone("the device"));
+  }
 
   // A moved device is named where it landed: the call's toPath spelling can
   // name a chain to make ("c+") rather than the one it made.
@@ -259,6 +273,7 @@ function moveDevice(
   toPath: string,
   notes: TargetNotes,
 ): TargetMove {
+  const from = device.path;
   // Checked before the move resolves toPath, which would make chains the
   // refusal then leaves behind.
   const { outcome, reason, created, madeChains } =
@@ -292,6 +307,7 @@ function moveDevice(
 
   return {
     moved: outcome === "moved",
+    changedTrack: outcome === "moved" && changesTrack(from, device.path),
     ...(created == null ? {} : { created }),
   };
 }

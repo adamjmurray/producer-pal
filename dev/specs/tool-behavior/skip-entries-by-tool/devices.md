@@ -49,6 +49,24 @@ Part of [Skip entries, tool by tool](README.md).
   is a skip.
 - **A forced pad sample swap says what it cost.** The target's `detail` is
   `force:true — replaced a Drum Sampler on pad t0/d0/pC1 with a Simpler to load the sample. Its settings are gone; any automation on the old device is gone.`
+- **update-device says when a device changing tracks costs its automation.**
+  Live drops a device's clip envelopes and arrangement lanes when it moves to
+  another track. A `toPath` to another track (regular, return or main, or a rack
+  chain there) gets the `detail` `any automation on the device is gone`. With
+  `wrapInRack` the new rack's entry says it once:
+  `any automation on the instrument is gone` for any wrap holding an instrument,
+  which goes by way of a temp track, and
+  `any automation on devices from other tracks is gone` when a device came from
+  another track than the rack's. With both, it is
+  `any automation on the instrument and devices from other tracks is gone`. It
+  is said whether or not the device had any, since Live can't always tell. It
+  isn't said after a preset that already replaced the device, or for a move that
+  stays on the track: a reorder keeps the automation, and an effect wrapped in
+  place or a device moved into a chain there keeps its clip envelopes. Not
+  measured: arrangement lanes in those two cases, a move between two chains, and
+  moves to or from return and main tracks, which the rule treats like any other
+  track. A drum pad move says nothing either. `ppal-duplicate` and
+  `copyParamsFrom` say nothing: the original keeps its automation.
 - **update-device's `copyParamsFrom` copies one device's settings onto each
   target.** It takes an id or a path, resolved before anything is written; a
   source that doesn't exist, or is a chain or drum pad, refuses the call

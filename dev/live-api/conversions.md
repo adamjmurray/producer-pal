@@ -110,6 +110,8 @@ the remote script's `/track/to-drum-rack`. Measured on Live 12.4.16.
   or arrangement clip, the source keeps its devices and the new track is named
   "N-Drum Rack". With no clips at all, the source track is gone and the new
   track takes its name and color.
+- **The devices keep their arrangement automation** on the new track (12.4.17, a
+  source with no clips), so the result has no note about it.
 - **Take-lane clips count as clips** (12.4.17): a track whose only clip is in a
   take lane is kept.
 - **A deleted source's mix settings are lost** (12.4.17): the new track starts

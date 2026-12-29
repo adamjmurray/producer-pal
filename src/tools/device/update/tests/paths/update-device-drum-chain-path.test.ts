@@ -6,6 +6,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  MOVED_OFF_TRACK,
   children,
   livePath,
   mockNonExistentObjects,
@@ -201,7 +202,11 @@ describe("updateDevice — drum chain path spelling", () => {
 
     expect(
       updateDevice({ path: "t1/d0", toPath: "t0/d0/pC1/c1/d0" }),
-    ).toStrictEqual({ id: "plain-dev", path: "t0/d0/pC1/c1/d0" });
+    ).toStrictEqual({
+      id: "plain-dev",
+      path: "t0/d0/pC1/c1/d0",
+      detail: MOVED_OFF_TRACK,
+    });
 
     // The device it displaced answers with the index it shifted to.
     expect(updateDevice({ id: "dev-2", focus: true })).toStrictEqual({
@@ -233,7 +238,11 @@ describe("updateDevice — drum chain path spelling", () => {
 
     expect(
       updateDevice({ path: "t1/d0", toPath: "t0/d0/pC1/c+" }),
-    ).toStrictEqual({ id: "plain-dev", path: "t0/d0/pC1/c2/d0" });
+    ).toStrictEqual({
+      id: "plain-dev",
+      path: "t0/d0/pC1/c2/d0",
+      detail: MOVED_OFF_TRACK,
+    });
   });
 });
 

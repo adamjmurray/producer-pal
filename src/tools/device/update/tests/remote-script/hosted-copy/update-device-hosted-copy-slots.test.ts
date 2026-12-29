@@ -14,6 +14,7 @@ import {
   valuesOf,
 } from "../../../helpers/params/tests/copy-params-test-helpers.ts";
 import {
+  MOVED_OFF_TRACK,
   children,
   livePath,
   mockWorkingDeviceMoves,
@@ -176,6 +177,7 @@ describe("updateDevice hosted plug-in, copy leaves the slots of named params", (
     ).toStrictEqual({
       id: "102",
       path: "t1/d1",
+      detail: MOVED_OFF_TRACK,
       params: [{ id: "h10", name: "Mix" }],
       copied: COPIED_BUT_MIX_ENTRY,
     });

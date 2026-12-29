@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
 import {
+  MOVED_OFF_TRACK,
   children,
   livePath,
   mockWorkingDeviceMoves,
@@ -49,6 +50,7 @@ describe("updateDevice — d+ as a move destination", () => {
     expect(updateDevice({ id: "device-0", toPath: "t1/d+" })).toStrictEqual({
       id: "device-0",
       path: "t1/d1",
+      detail: MOVED_OFF_TRACK,
     });
     expect(capturedWarnings()).toStrictEqual([]);
   });
@@ -56,7 +58,11 @@ describe("updateDevice — d+ as a move destination", () => {
   it("moves a device to the end of a rack chain", () => {
     expect(
       updateDevice({ id: "device-0", toPath: "t1/d0/c0/d+" }),
-    ).toStrictEqual({ id: "device-0", path: "t1/d0/c0/d1" });
+    ).toStrictEqual({
+      id: "device-0",
+      path: "t1/d0/c0/d1",
+      detail: MOVED_OFF_TRACK,
+    });
     expect(capturedWarnings()).toStrictEqual([]);
   });
 
