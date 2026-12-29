@@ -180,7 +180,22 @@ Puts a track's devices on pad C1 of a new Drum Rack, on a new track right after
 it, using `Live.Conversions.move_devices_on_track_to_new_drum_rack_pad`. Takes
 `track` (`t0`, `t1`...) and answers `{track_index, source_removed}`: where the
 new track is now, and whether Live deleted the source, which it does when the
-source has no clips. Live selects and arms the new track.
+source has no clips (take-lane clips count). Live selects and arms the new
+track.
+
+A deleted source's mixer, sends, mute, solo, routing and monitoring are written
+to the new track; arm, automation, an audio track's input routing and the output
+routing of a track with only MIDI effects aren't. The answer then also has
+`not_carried`, the settings the new track didn't take by Live API name (an empty
+list when it took them all), `lost_routing_types`, the names of the routing
+types among those, `automation_lost`, whether the source's mixer had automation
+(`null` when the track wasn't following the arrangement, so Live can't say), and
+`routing_channels`, the source's routing channels by Live API name. Live settles
+which channel a new routing type is on only on a later tick, so the caller
+checks them then. The route writes a channel only when the new track already has
+the source's type. A channel is left out when the new track had that type and
+channel all along, when the type has no channels, and when the type itself
+wasn't carried.
 
 A group track, a track with no devices, a track holding the Producer Pal device
 (directly or inside a rack, found by name), or a refusal from Live is a 409. So

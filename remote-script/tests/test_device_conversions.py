@@ -59,6 +59,7 @@ class FakeTrack:
         devices=None,
         clips=False,
         arrangement_clips=0,
+        take_lane_clips=None,
         foldable=False,
         group=None,
     ):
@@ -66,8 +67,15 @@ class FakeTrack:
         self.devices = list(devices)
         self.clip_slots = [FakeSlot(False), FakeSlot(clips)]
         self.arrangement_clips = [object()] * arrangement_clips
+        # Clips per take lane; None is a Live without take lanes.
+        if take_lane_clips is not None:
+            self.take_lanes = [
+                types.SimpleNamespace(arrangement_clips=[object()] * count)
+                for count in take_lane_clips
+            ]
         self.is_foldable = foldable
         self.group_track = group
+        self.playing_slot_index = -1
         self.is_grouped = group is not None
 
 
@@ -105,13 +113,17 @@ class FakeConversions:
                 at = tracks.index(selected) + 1
                 while selected.is_foldable and at < len(tracks) and tracks[at].group_track is selected:
                     at += 1
-            tracks.insert(at, FakeTrack(group=getattr(selected, "group_track", None)))
+            self.made = FakeTrack(group=getattr(selected, "group_track", None))
+            tracks.insert(at, self.made)
 
     def move_devices_on_track_to_new_drum_rack_pad(self, song, index):
         source = song.tracks[index]
         self._convert((index,))
-        # Live deletes a source track that has no clips.
-        if not any(s.has_clip for s in source.clip_slots) and not source.arrangement_clips:
+        # Live deletes a source track that has no clips, take lanes included.
+        clips = [s for s in source.clip_slots if s.has_clip] + source.arrangement_clips
+        for lane in getattr(source, "take_lanes", ()):
+            clips += lane.arrangement_clips
+        if not clips:
             song.tracks.remove(source)
 
     def create_midi_track_from_drum_pad(self, song, pad):
@@ -178,8 +190,43 @@ class TrackToDrumRackTest(ConversionTest):
         other = FakeTrack()
         self.start([other, source])
 
-        self.assertEqual(self.convert("t1"), {"track_index": 1, "source_removed": True})
+        self.assertEqual(
+            self.convert("t1"),
+            {
+                "track_index": 1,
+                "source_removed": True,
+                "not_carried": [],
+                "lost_routing_types": {},
+                "routing_channels": {},
+                "automation_lost": False,
+            },
+        )
         self.assertNotIn(source, self.song.tracks)
+
+    def test_carries_the_settings_to_the_new_track_when_live_deleted_the_source(self):
+        source = FakeTrack()
+        source.mute = True
+        self.start([FakeTrack(), source])
+        # The new track is there only once Live has converted.
+        FakeTrack.mute = False
+        self.addCleanup(lambda: delattr(FakeTrack, "mute"))
+
+        self.convert("t1")
+
+        self.assertIs(self.song.tracks[1], self.conversions.made)
+        self.assertTrue(self.conversions.made.mute)
+
+    def test_leaves_the_new_track_alone_when_live_kept_the_source(self):
+        source = FakeTrack(clips=True)
+        source.mute = True
+        self.start([source])
+        FakeTrack.mute = False
+        self.addCleanup(lambda: delattr(FakeTrack, "mute"))
+
+        self.convert()
+
+        self.assertFalse(self.conversions.made.mute)
+        self.assertTrue(source.mute)
 
     def test_selects_the_source_track_first(self):
         first = FakeTrack(clips=True)
@@ -248,7 +295,25 @@ class TrackToDrumRackTest(ConversionTest):
         group = FakeTrack(foldable=True)
         self.start([group, FakeTrack(group=group), FakeTrack(group=group)])
 
-        self.assertEqual(self.convert("t1"), {"track_index": 1, "source_removed": True})
+        answer = self.convert("t1")
+
+        self.assertEqual(answer["track_index"], 1)
+        self.assertTrue(answer["source_removed"])
+
+    def test_allows_an_only_child_that_has_only_a_take_lane_clip(self):
+        group = FakeTrack(foldable=True)
+        self.start([group, FakeTrack(group=group, take_lane_clips=[0, 1])])
+
+        self.assertEqual(
+            self.convert("t1"), {"track_index": 2, "source_removed": False}
+        )
+
+    def test_refuses_an_only_child_whose_take_lanes_are_empty(self):
+        group = FakeTrack(foldable=True)
+        self.start([group, FakeTrack(group=group, take_lane_clips=[0, 0])])
+
+        self.refused(TRACK_ROUTE, {"track": "t1"}, 409)
+        self.assertEqual(self.conversions.calls, [])
 
     def test_allows_an_only_child_that_has_a_session_clip(self):
         group = FakeTrack(foldable=True)

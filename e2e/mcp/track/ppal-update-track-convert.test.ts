@@ -43,6 +43,16 @@ interface PathRead {
   pan?: number;
 }
 
+interface MixRead extends PathRead {
+  sends?: Array<{ gainDb: number }>;
+  state?: string;
+  monitoringState?: string;
+  inputRoutingType?: { name: string };
+  inputRoutingChannel?: { name: string };
+  outputRoutingType?: { name: string };
+  outputRoutingChannel?: { name: string };
+}
+
 interface DeviceRead {
   type: string;
 }
@@ -87,6 +97,23 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("update-track convert", () => {
     );
 
     return device.type;
+  }
+
+  /**
+   * Read a track's mixer, routing and monitoring.
+   * @param target - Its id or path
+   * @returns The read
+   */
+  async function readMix(target: {
+    id?: string;
+    path?: string;
+  }): Promise<MixRead> {
+    return parseToolResult<MixRead>(
+      await ctx.client!.callTool({
+        name: "ppal-read-track",
+        arguments: { ...target, include: ["mixer", "routings"] },
+      }),
+    );
   }
 
   it("refuses the track Live would crash on, and Live keeps running", async () => {
@@ -232,6 +259,58 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("update-track convert", () => {
 
     expect(kit.gainDb).toBeCloseTo(-6, 1);
     expect(kit.pan).toBeCloseTo(-0.5, 2);
+  });
+
+  it("carries the source's own mix settings over when Live removed it", async () => {
+    const index = await createMidiTrack(ctx.client!);
+
+    await createTestDevice(ctx.client!, "Operator", `t${index}`);
+    await update({
+      path: `t${index}`,
+      gainDb: -12,
+      pan: -0.5,
+      mute: true,
+      monitoringState: "in",
+      sends: [{ return: "A", gainDb: -6 }],
+      outputRoutingType: "FX Bus",
+      inputRoutingType: "Computer Keyboard",
+    });
+    // On its own: Live offers a new type's channels a tick after the type.
+    await sleep(150);
+    await update({ path: `t${index}`, inputRoutingChannel: "Ch. 3" });
+    await sleep(150);
+
+    const source = await readMix({ path: `t${index}` });
+
+    expect(source.inputRoutingType?.name).toBe("Computer Keyboard");
+    expect(source.inputRoutingChannel?.name).toBe("Ch. 3");
+
+    const entry = parseToolResult<Entry>(
+      await update({ path: `t${index}`, convert: "drum-rack" }),
+    );
+
+    expect(entry.converted?.sourceRemoved).toBe(true);
+    expect(entry.detail).toContain(
+      'its devices, name, mixer, routing and monitoring are on the new track, except inputRoutingChannel "Ch. 3"',
+    );
+    // Live settles on the bus's only channel by itself.
+    expect(entry.detail).not.toContain("outputRoutingChannel");
+
+    await sleep(150);
+
+    const kit = await readMix({ id: entry.converted!.track.id });
+
+    expect(kit.gainDb).toBeCloseTo(-12, 1);
+    expect(kit.pan).toBeCloseTo(-0.5, 2);
+    expect(kit.sends?.[0]?.gainDb).toBeCloseTo(-6, 1);
+    // Another track of the Set may be soloed.
+    expect(kit.state).toMatch(/^muted/);
+    expect(kit.monitoringState).toBe("in");
+    expect(kit.outputRoutingType?.name).toBe("FX Bus");
+    expect(kit.outputRoutingChannel?.name).toBe(
+      source.outputRoutingChannel?.name,
+    );
+    expect(kit.inputRoutingType?.name).toBe("Computer Keyboard");
   });
 
   it("writes a take lane named after a converting track on the lane's own track", async () => {

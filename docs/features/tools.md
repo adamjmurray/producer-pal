@@ -318,7 +318,10 @@ be copied when the Producer Pal remote script is running.
   lane until you press **Re-Enable Automation**
 - Put a track's devices on a pad of a new Drum Rack (`convert: "drum-rack"`), on
   a new track right after it. A track with clips is kept; one with none is
-  replaced by the new track. Needs the [remote script](/guide/remote-script)
+  replaced by the new track, which keeps its mixer, routing and monitoring
+  settings but not its automation. It may not keep the input or output channel;
+  the result says which one to set again. Needs the
+  [remote script](/guide/remote-script)
 - Update multiple tracks at once
 
 <!--@include: ../_generated/ppal-update-track-schema.md-->

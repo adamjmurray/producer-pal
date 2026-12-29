@@ -14,7 +14,12 @@ const answerWith = useFakeRemoteScriptRoutes(registerRemoteScriptDeviceRoutes);
 
 describe("remoteScript.track.toDrumRack", () => {
   it("sends the track and hands back the new track's place", async () => {
-    const body = { track_index: 3, source_removed: true };
+    const body = {
+      track_index: 3,
+      source_removed: true,
+      not_carried: ["volume"],
+      automation_lost: true,
+    };
     const remote = await answerWith({ body });
 
     expect(

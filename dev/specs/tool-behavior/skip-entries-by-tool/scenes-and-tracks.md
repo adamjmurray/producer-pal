@@ -16,20 +16,36 @@ Part of [Skip entries, tool by tool](README.md).
 - **update-track's `convert` runs last, through the remote script.** The track's
   other writes land first. When it converts, the entry carries `converted.track`
   (the new track's `id`, `path` and `name`). Live deletes a source track that
-  has no clips: the entry then says so in `detail`, has
+  has no clips (take-lane clips count): the entry then says so in `detail`, has
   `converted.sourceRemoved: true`, and drops its own `path`, which names another
-  track by then. The values the call wrote to the source went with it, so they
-  are written again on the new track (name, color, mixer, sends, routing, mute,
-  solo, arm, monitoring) and the entry reports what that track kept. A value the
-  new track won't take is a `detail` that names it and what landed before it
-  (`; already changed: …`); the conversion still reports as landed. A kept
-  source keeps its values. A conversion that didn't happen is a `detail`
-  (`not converted: …`): a return or main track, a track holding the Producer Pal
-  device (directly or inside a rack or pad: it would move or be deleted), a
-  group track, a track with no devices, a clip-less track that is its group's
-  only child (Live crashes on it), or no remote script. With nothing else asked
-  of the track it is a skip. With no answer the entry says it _may have
-  converted_.
+  track by then. The remote script carries the source's mixer, sends, routing,
+  mute, solo and monitoring to the new track, but not arm, automation, an audio
+  track's input routing or the output routing of a track with only MIDI effects
+  (the new track takes MIDI in and puts audio out). The `detail` names a setting
+  the new track didn't take (`, except pan`), unless it took the call's own
+  value for it: one it refused is still named. `sends` is always named, since
+  the call may set only some of them. A routing type is named with its value
+  (`, except outputRoutingType "FX Bus"`), and its channel is lost with it,
+  unsaid. A routing channel is carried only where the new track already has the
+  source's routing type. Otherwise Live picks the channel, and the `detail`
+  names the source's when it isn't that one
+  (`, except inputRoutingChannel "Ch. 3"`), for a follow-up call to set: writing
+  it here would take an undo step of its own. A call that sets the type but no
+  channel isn't told about the old type's channel. The `detail` says
+  `its mixer automation is gone` when there was any, and
+  `mixer automation, if it had any, is gone` when Live can't say (the track
+  wasn't following the arrangement). A remote script too old to carry them gets
+  a `detail` saying they aren't on the new track. The values the call wrote are
+  written again on the new track, over the carried ones, and the entry reports
+  what that track kept. A value the new track won't take is a `detail` that
+  names it and what landed before it (`; already changed: …`); the conversion
+  still reports as landed. A kept source keeps its values. A conversion that
+  didn't happen is a `detail` (`not converted: …`): a return or main track, a
+  track holding the Producer Pal device (directly or inside a rack or pad: it
+  would move or be deleted), a group track, a track with no devices, a clip-less
+  track that is its group's only child (Live crashes on it), or no remote
+  script. With nothing else asked of the track it is a skip. With no answer the
+  entry says it _may have converted_.
 - **update-track names every track where it sits when the call ends.** Each
   conversion shifts the tracks after it, so once every target is done each
   written entry's `path` (a take lane's too) and each `converted.track.path` is

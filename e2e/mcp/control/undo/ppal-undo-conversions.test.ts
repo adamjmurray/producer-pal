@@ -100,6 +100,46 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("undo of a conversion", () => {
     expect((await readDevice(instrument)).type).toBe(type);
   });
 
+  // The settings carried to the new track join the conversion's step. The routing
+  // channel isn't written: it would have to wait, and be a step of its own.
+  it("brings back a removed source with mix settings to carry, in one step", async () => {
+    const path = `t${await createMidiTrack(ctx.client!)}`;
+    const instrument = await createTestDeviceAt(ctx.client!, "Operator", path);
+    const { type } = await readDevice(instrument);
+
+    await call("ppal-update-track", {
+      path,
+      gainDb: -12,
+      inputRoutingType: "Computer Keyboard",
+    });
+    await call("ppal-update-track", { path, inputRoutingChannel: "Ch. 3" });
+    await call("ppal-update-track", { path, convert: "drum-rack" });
+    expect((await readDevice(`${path}/d0`)).type).toContain("drum-rack");
+
+    await undo();
+    expect((await readDevice(instrument)).type).toBe(type);
+  });
+
+  // No type change is pending, so the route writes this channel in the same tick.
+  it("brings back a removed source whose channel was carried, in one step", async () => {
+    const path = `t${await createMidiTrack(ctx.client!)}`;
+    const instrument = await createTestDeviceAt(ctx.client!, "Operator", path);
+    const { type } = await readDevice(instrument);
+
+    await call("ppal-update-track", { path, inputRoutingChannel: "Ch. 3" });
+
+    const result = await call("ppal-update-track", {
+      path,
+      convert: "drum-rack",
+    });
+
+    expect(JSON.stringify(result)).not.toContain("except");
+    expect((await readDevice(`${path}/d0`)).type).toContain("drum-rack");
+
+    await undo();
+    expect((await readDevice(instrument)).type).toBe(type);
+  });
+
   it("takes back the conversion first, then the rename sent with it", async () => {
     const before = await trackCount();
     const name = await trackName(LEAD);

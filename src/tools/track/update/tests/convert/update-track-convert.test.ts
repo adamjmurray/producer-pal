@@ -12,7 +12,10 @@ import {
   clearMockRegistry,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import { DEVICE_CONVERSION_ROUTES } from "#src/tools/shared/remote-script/device-conversions/device-conversions-contract.ts";
+import {
+  DEVICE_CONVERSION_ROUTES,
+  type TrackToDrumRackResult,
+} from "#src/tools/shared/remote-script/device-conversions/device-conversions-contract.ts";
 import { remoteScriptSetup } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 import { updateTrack } from "../../update-track.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
@@ -28,7 +31,7 @@ vi.mock(
 const ONLY_REGULAR = "not converted: only a regular track can be converted";
 const NO_ANSWER = "the Producer Pal remote script did not answer in time";
 const REMOVED =
-  "the track had no clips, so Live removed it: its devices and name are on the new track";
+  "the track had no clips, so Live removed it: its devices, name, mixer, routing and monitoring are on the new track";
 
 /**
  * Answer the conversion, registering the new track it makes at each index it
@@ -57,13 +60,24 @@ function conversionAnswers(...results: unknown[]): void {
 /**
  * What the remote script says for a conversion that worked.
  * @param trackIndex - Where the new track is
- * @param sourceRemoved - Whether Live deleted the source
  * @returns The route's reply
  */
-function converted(trackIndex: number, sourceRemoved = false): unknown {
+function converted(trackIndex: number): unknown {
   return {
     available: true,
-    result: { track_index: trackIndex, source_removed: sourceRemoved },
+    result: { track_index: trackIndex, source_removed: false },
+  };
+}
+
+/**
+ * What the remote script says when Live deleted the source.
+ * @param carried - What it says about the source's settings
+ * @returns The route's reply
+ */
+function removed(carried: Partial<TrackToDrumRackResult>): unknown {
+  return {
+    available: true,
+    result: { track_index: 0, source_removed: true, ...carried },
   };
 }
 
@@ -100,7 +114,7 @@ describe("updateTrack - convert", () => {
   });
 
   it("drops the path and says why when Live removed the source track", async () => {
-    conversionAnswers(converted(0, true));
+    conversionAnswers(removed({ not_carried: [], automation_lost: false }));
 
     expect(
       await updateTrack({ id: "123", convert: "drum-rack" }),
@@ -112,6 +126,126 @@ describe("updateTrack - convert", () => {
       },
       detail: REMOVED,
     });
+  });
+
+  it("names the settings the new track didn't take, as the params call them", async () => {
+    conversionAnswers(
+      removed({
+        not_carried: [
+          "output_routing_type",
+          "volume",
+          "sends",
+          "crossfade_assign",
+        ],
+        lost_routing_types: { output_routing_type: "FX Bus" },
+        automation_lost: false,
+      }),
+    );
+
+    expect(
+      await updateTrack({ id: "123", convert: "drum-rack" }),
+    ).toStrictEqual(
+      expect.objectContaining({
+        detail: `${REMOVED}, except outputRoutingType "FX Bus", gainDb, sends, crossfader assignment`,
+      }),
+    );
+  });
+
+  it("names a routing channel the new track isn't on, with its value", async () => {
+    // The new track these tests register is on no channel.
+    conversionAnswers(
+      removed({
+        not_carried: ["volume"],
+        routing_channels: { input_routing_channel: "Ch. 3" },
+        automation_lost: false,
+      }),
+    );
+
+    expect(
+      await updateTrack({ id: "123", convert: "drum-rack" }),
+    ).toStrictEqual(
+      expect.objectContaining({
+        detail: `${REMOVED}, except gainDb, inputRoutingChannel "Ch. 3"`,
+      }),
+    );
+  });
+
+  it("names a routing type the call set but the new track refused", async () => {
+    conversionAnswers(
+      removed({
+        not_carried: ["output_routing_type"],
+        lost_routing_types: { output_routing_type: "FX Bus" },
+        automation_lost: false,
+      }),
+    );
+
+    expect(
+      await updateTrack({
+        id: "123",
+        outputRoutingType: "Nope",
+        convert: "drum-rack",
+      }),
+    ).toStrictEqual(
+      expect.objectContaining({
+        detail: `the track has no outputRoutingType named "Nope"; available: none; ${REMOVED}, except outputRoutingType "FX Bus"`,
+      }),
+    );
+  });
+
+  it("leaves out a setting the call wrote itself, but not its sends", async () => {
+    conversionAnswers(
+      removed({ not_carried: ["volume", "panning", "mute", "sends"] }),
+    );
+
+    // One send named says nothing about the others.
+    const entry = (await updateTrack({
+      id: "123",
+      gainDb: -6,
+      mute: false,
+      sends: [{ return: "Z", gainDb: -6 }],
+      convert: "drum-rack",
+    })) as { detail: string };
+
+    expect(entry.detail).toContain(`${REMOVED}, except pan, sends`);
+  });
+
+  it("says the mixer automation is gone when the source had any", async () => {
+    conversionAnswers(
+      removed({ not_carried: ["panning"], automation_lost: true }),
+    );
+
+    expect(
+      await updateTrack({ id: "123", convert: "drum-rack" }),
+    ).toStrictEqual(
+      expect.objectContaining({
+        detail: `${REMOVED}, except pan; its mixer automation is gone`,
+      }),
+    );
+  });
+
+  it("says it doesn't know about automation when Live couldn't say", async () => {
+    conversionAnswers(removed({ not_carried: [], automation_lost: null }));
+
+    expect(
+      await updateTrack({ id: "123", convert: "drum-rack" }),
+    ).toStrictEqual(
+      expect.objectContaining({
+        detail: `${REMOVED}; mixer automation, if it had any, is gone`,
+      }),
+    );
+  });
+
+  it("says nothing was carried when an older remote script doesn't answer that", async () => {
+    conversionAnswers(removed({}));
+
+    expect(
+      await updateTrack({ id: "123", convert: "drum-rack" }),
+    ).toStrictEqual(
+      expect.objectContaining({
+        detail:
+          "the track had no clips, so Live removed it: its devices and name are on the new track, but not its mixer, routing or monitoring, apart from what this call set",
+      }),
+    );
   });
 
   it("converts last, so the track's other edits land and report", async () => {
