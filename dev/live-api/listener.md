@@ -158,19 +158,23 @@ either way across it.
 **Latency ahead of the listener.** A device that delays the audio by 4410
 samples puts it 4410 samples behind both signals, and Live corrects for nothing.
 So gen~ delays the signals by the latency of the devices before it
-(`latency_in_samples`), in its chain and before each rack it is in. On a track
-that others feed, add the longest delay among them: a group hears its own
-tracks' delays, a return or the main track every track's, even while only an
-undelayed track plays. The script looks it up when a play starts, at a read, and
-when the chain's devices change. Live says nothing when latency changes on
-another track, so the script can find out late. Then it files nothing that could
-be split wrong: found at the start of a play, that play's first bar is left out
-(gen~ misses its first moment, which can be the downbeat); found at a read, at
-the stop, or when the listener's own chain changes, all bars of that play so far
-are dropped. Playing again reads them. Latency that changes and changes back
-within a play goes unseen. Behind more than 96000 samples nothing is filed. Not
-covered: a track fed by "Audio From" or another track's "Audio To", and track
-delays.
+(`latency_in_samples`), in its chain and before each rack it is in. A rack
+reports 0 whatever is in it, so the script looks inside and takes its slowest
+chain. On a track that others feed, add the longest delay among them: a group
+hears its own tracks' delays, a return or the main track every track's, even
+while only an undelayed track plays. The script looks it up when a play starts
+and stops, at a read while it plays, and when the chain's devices change. Each
+device costs about 0.2 ms and 0.5 KB that Live never gives back, so for a
+listener on main, big drum kits make it slow: ten with 64 pads take about half a
+second. Live says nothing when latency changes on another track, so the script
+can find out late. Then it files nothing that could be split wrong: found at the
+start of a play, that play's first bar is left out (gen~ misses its first
+moment, which can be the downbeat); found at a read, at the stop, or when the
+listener's own chain changes, all bars of that play so far are dropped. Playing
+again reads them. Latency that changes and changes back within a play goes
+unseen. Behind more than 96000 samples nothing is filed. Not covered: a track
+fed by "Audio From" or another track's "Audio To", track delays, and the return
+chains inside a rack.
 
 An earlier design cut the sums when the script saw Live's song time pass a bar
 line. That is 10 to 40 ms late, so the audio was measured 60 ms late to be safe.

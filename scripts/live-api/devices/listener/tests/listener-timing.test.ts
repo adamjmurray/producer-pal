@@ -146,77 +146,74 @@ function beatsPerBar(
 }
 
 const cases = BLOCKS_MS.flatMap((blockMs) =>
-  METERS.map((meter) => ({ blockMs, meter, name: meter.join("/") })),
+  METERS.flatMap((meter) =>
+    Array.from({ length: ROUNDS }, (_, i) => ({
+      blockMs,
+      meter,
+      name: meter.join("/"),
+      seed: i + 1,
+    })),
+  ),
 );
 
-describe("listener timing", () => {
+// These run every sample of the audio, which is slow with coverage on.
+describe("listener timing", { timeout: 20_000 }, () => {
   it.each(cases)(
-    "files each bar with its own audio, all of it: $name, $blockMs ms blocks",
-    ({ blockMs, meter }) => {
-      for (let seed = 1; seed <= ROUNDS; seed++) {
-        const { listener, plays, bar, beatMs } = threePlays(
-          seed,
-          blockMs,
-          meter,
-        );
-        const last = plays.at(-1) as Play;
+    "files each bar with its own audio, all of it: $name, $blockMs ms blocks, seed $seed",
+    ({ blockMs, meter, seed }) => {
+      const { listener, plays, bar, beatMs } = threePlays(seed, blockMs, meter);
+      const last = plays.at(-1) as Play;
 
-        listener.runTo(last.endMs + 1000);
+      listener.runTo(last.endMs + 1000);
 
-        for (const filed of listener.filed()) {
-          expect(
-            wrongLevel(filed, levelOf(filed.bar)),
-            `seed ${seed}`,
-          ).toBeNull();
+      for (const filed of listener.filed()) {
+        expect(wrongLevel(filed, levelOf(filed.bar))).toBeNull();
+      }
+
+      // Each bar of the last play heard long enough holds all of it.
+      const end = last.fromBeats + (last.endMs - last.startMs) / beatMs;
+
+      const barSeconds = (bar * beatMs) / 1000;
+
+      for (const [b, heard] of beatsPerBar(last.fromBeats, end, bar)) {
+        const seconds = (heard * beatMs) / 1000;
+
+        if (seconds <= Math.max(0.2, barSeconds / 8)) {
+          continue;
         }
 
-        // Each bar of the last play heard long enough holds all of it.
-        const end = last.fromBeats + (last.endMs - last.startMs) / beatMs;
+        // A scrap past the last line doesn't count.
+        const got = barOf(listener, b + 1)?.seconds as number;
 
-        const barSeconds = (bar * beatMs) / 1000;
-
-        for (const [b, heard] of beatsPerBar(last.fromBeats, end, bar)) {
-          const seconds = (heard * beatMs) / 1000;
-
-          if (seconds <= Math.max(0.2, barSeconds / 8)) {
-            continue;
-          }
-
-          // A scrap past the last line doesn't count.
-          const got = barOf(listener, b + 1)?.seconds as number;
-
-          expect(got, `seed ${seed}`).toBeGreaterThan(seconds - 0.033);
-          // A vector at the start, one at the stop, and the 64 samples it takes to
-          // tell a stop.
-          expect(got, `seed ${seed}`).toBeLessThan(seconds + 0.0045);
-        }
+        expect(got).toBeGreaterThan(seconds - 0.033);
+        // A vector at the start, one at the stop, and the 64 samples it takes to
+        // tell a stop.
+        expect(got).toBeLessThan(seconds + 0.0045);
       }
     },
   );
 
-  it.each(cases)(
-    "is done only once the last bar is filed, however busy Max is: $name, $blockMs ms blocks",
-    ({ blockMs, meter }) => {
-      for (let seed = 1; seed <= ROUNDS / 2; seed++) {
-        const { listener, plays } = threePlays(seed, blockMs, meter);
-        const { endMs } = plays.at(-1) as Play;
+  it.each(cases.filter(({ seed }) => seed <= ROUNDS / 2))(
+    "is done only once the last bar is filed, however busy Max is: $name, $blockMs ms blocks, seed $seed",
+    ({ blockMs, meter, seed }) => {
+      const { listener, plays } = threePlays(seed, blockMs, meter);
+      const { endMs } = plays.at(-1) as Play;
 
-        // Max stops answering soon after the stop, for up to 400 ms.
-        listener.busy(endMs + 10 * seed, endMs + 140 * seed);
+      // Max stops answering soon after the stop, for up to 400 ms.
+      listener.busy(endMs + 10 * seed, endMs + 140 * seed);
 
-        let now = endMs;
+      let now = endMs;
 
-        do {
-          now += 20;
-          listener.runTo(now);
-        } while (isBusy(listener) && now < endMs + 2000);
+      do {
+        now += 20;
+        listener.runTo(now);
+      } while (isBusy(listener) && now < endMs + 2000);
 
-        const then = listener.filed();
+      const then = listener.filed();
 
-        listener.runTo(now + 2000);
-        expect(listener.filed(), `seed ${seed}`).toStrictEqual(then);
-        expect(now - endMs, `seed ${seed}`).toBeLessThan(1000);
-      }
+      listener.runTo(now + 2000);
+      expect(listener.filed()).toStrictEqual(then);
+      expect(now - endMs).toBeLessThan(1000);
     },
   );
 
@@ -295,8 +292,8 @@ describe("listener timing", () => {
         filters: true,
       });
 
-      listener.play({ startMs: 1000, endMs: 3000, fromBeats: 0 });
-      listener.runTo(3500);
+      listener.play({ startMs: 100, endMs: 2100, fromBeats: 0 });
+      listener.runTo(2400);
 
       return listener.ask({
         deviceId: DEVICE_ID,
@@ -433,6 +430,67 @@ describe("listener timing", () => {
     listener.runTo(2500);
 
     expect(listener.filed().map(({ bar }) => bar)).toStrictEqual([4]);
+  });
+
+  it.each([300, 700])(
+    "files it right when Max was held up for %i ms at the start, too",
+    (ms) => {
+      const listener = clockedListener(SONG);
+
+      // Held-up reports come in the order they were set here.
+      listener.meter(1050, 3, 4);
+      listener.play({ startMs: 1000, endMs: 2500, fromBeats: 12 });
+      listener.runTo(1026);
+      // Looking the latency up in a large Set takes this long.
+      listener.busy(1027, 1027 + ms);
+      listener.runTo(3500);
+
+      expect(listener.filed().map(({ bar }) => bar)).toStrictEqual([4]);
+      expect(barOf(listener, 5)?.seconds).toBeCloseTo(1.5, 2);
+    },
+  );
+
+  it.each([
+    [3, 8, 180, 3, 700],
+    [7, 8, 120, 3, 300],
+    [5, 8, 120, 2, 300],
+    [7, 16, 120, 1, 700],
+  ])(
+    "puts no bar's audio in another when Max is held up starting in %i/%i",
+    (numerator, denominator, tempo, fromBeats, ms) => {
+      const bar = (numerator * 4) / denominator;
+      const listener = clockedListener({
+        ...SONG,
+        tempo,
+        level: levelBy(bar),
+      });
+
+      // Until then gen~ cuts by whole quarter notes, and some cross a bar line.
+      listener.meter(1050, numerator, denominator);
+      listener.play({ startMs: 1000, endMs: 6000, fromBeats });
+      listener.runTo(1026);
+      listener.busy(1027, 1027 + ms);
+      listener.runTo(7000);
+
+      expect(listener.filed().length).toBeGreaterThan(2);
+
+      for (const filed of listener.filed()) {
+        expect(wrongLevel(filed, levelOf(filed.bar))).toBeNull();
+      }
+    },
+  );
+
+  it("cuts between beats once the meter changes to 7/8 while playing", () => {
+    const listener = clockedListener({ ...SONG, level: levelBy(3.5) });
+
+    listener.play({ startMs: 1000, endMs: 11_500, fromBeats: 0 });
+    listener.meter(5100, 7, 8);
+    listener.runTo(12_500);
+
+    // From beat 10.5, bar 4 of 7/8.
+    for (const bar of [3, 4, 5]) {
+      expect(wrongLevel(barOf(listener, bar + 1), levelOf(bar))).toBeNull();
+    }
   });
 
   it("files the last bar by the meter it was heard in when the stop changes it", () => {

@@ -157,8 +157,9 @@ let flushes = 0;
 // The meter bars are counted in: the Set's, except from a stop until the last bar
 // is filed. A stop can put the playhead back under another meter.
 let meter = { numerator: 4, denominator: 4 };
-// When Live last reported the song time, to tell when it was stuck (ms).
-let lastTimeAt = 0;
+// When Live last reported the song time (ms), to tell when it was stuck; null until
+// it does in this play.
+let lastTimeAt = null;
 const STUCK_MS = 250;
 // Whether there is more latency ahead than gen~ can allow for.
 let tooLate = false;
@@ -468,7 +469,7 @@ function onPlaying(args) {
     watchSlot();
     watchDevices();
     playing = true;
-    lastTimeAt = Date.now();
+    lastTimeAt = null;
     lastBeats = Number(songApi.get("current_song_time")[0]);
     currentBar = barAt(lastBeats);
     filedAhead = false;
@@ -520,17 +521,20 @@ function onMeter(args) {
 
   if (playing) {
     if (Number(songApi.get("is_playing")[0]) !== 1) return;
-    if (Date.now() - lastTimeAt > STUCK_MS) dropHeard();
-    else readPieces();
 
-    open = null;
+    // With no song time yet, it is the meter this play started in.
+    if (lastTimeAt != null) {
+      if (Date.now() - lastTimeAt > STUCK_MS) dropHeard();
+      else readPieces();
+
+      open = null;
+    }
   }
 
   readMeter();
+  sendDivision();
 
   if (playing) currentBar = barAt(lastBeats);
-
-  tuneAudio();
 }
 
 // Off, gen~ stands still. Back on, its delays still hold the song of before.
@@ -551,7 +555,13 @@ function dropHeard() {
 }
 
 // Tell gen~ how many pieces to cut a quarter note into, so that every bar ends on
-// one, and how late the audio reaches this device. Returns whether that changed.
+// one.
+function sendDivision() {
+  send("div", Math.max(1, meter.denominator / 4));
+}
+
+// Tell gen~ that, and how late the audio reaches this device. Returns whether that
+// changed.
 //
 // Live doesn't say when latency elsewhere in the Set does. If it did since a play
 // started, there is no telling which of its bars were split right, so none is kept.
@@ -561,7 +571,7 @@ function tuneAudio() {
   const late = latencyAhead();
 
   tooLate = late > MAX_LATE;
-  send("div", Math.max(1, meter.denominator / 4));
+  sendDivision();
 
   if (!send("late", Math.min(late, MAX_LATE))) return false;
 
@@ -610,13 +620,28 @@ function chainLatency(path, count = childCount(path, "devices")) {
   let total = 0;
 
   for (let i = 0; i < count; i++) {
-    total += lookUp(
-      `${path} devices ${i}`,
-      (api) => Number(api.get("latency_in_samples")?.[0]) || 0,
-    );
+    total += deviceLatency(`${path} devices ${i}`);
   }
 
   return total;
+}
+
+// A rack says 0 whatever is in it. Live holds its other chains back to the slowest.
+function deviceLatency(path) {
+  const { own, chains } = lookUp(path, (api) => ({
+    own: Number(api.get("latency_in_samples")?.[0]) || 0,
+    chains:
+      Number(api.get("can_have_chains")?.[0]) === 1
+        ? Number(api.getcount("chains")) || 0
+        : 0,
+  }));
+  let slowest = own;
+
+  for (let i = 0; i < chains; i++) {
+    slowest = Math.max(slowest, chainLatency(`${path} chains ${i}`));
+  }
+
+  return slowest;
 }
 
 // The longest delay among the tracks that feed one: a group's own tracks, every
@@ -633,11 +658,13 @@ function feedLatency(track) {
     ...lookUp(path, (api) => ({
       id: String(api.id),
       group: String(api.get("group_track")[1]),
+      devices: Number(api.getcount("devices")) || 0,
     })),
   }));
   const longest = (some) => Math.max(0, ...some.map(delay));
   const inGroup = (id) => tracks.filter(({ group }) => group === id);
-  const delay = ({ id, path }) => chainLatency(path) + longest(inGroup(id));
+  const delay = ({ id, path, devices }) =>
+    chainLatency(path, devices) + longest(inGroup(id));
 
   if (!main && !isReturn) {
     return longest(inGroup(tracks.find(({ path }) => path === track)?.id));
@@ -805,7 +832,11 @@ function addPiece(piece) {
   const samples = piece[0];
   const scrap = samples < SCRAP * piece[SAMPLE_RATE];
 
-  if (skip || piece[CERTAIN] !== 1) {
+  const [start, end] = [piece[START], piece[END]];
+  // Cut by the division of another meter, before gen~ was told of this one.
+  const crosses = barAt(start + 0.01) !== barAt(end - 0.01);
+
+  if (skip || crosses || piece[CERTAIN] !== 1) {
     // Too short to have a position, it is a sliver next to a jump. Anything
     // longer leaves a hole in its bar.
     if (!scrap || skip) open = null;
@@ -813,7 +844,6 @@ function addPiece(piece) {
     return;
   }
 
-  const [start, end] = [piece[START], piece[END]];
   const bar = barAt((start + end) / 2);
   const joined = lastEnd != null && Math.abs(start - lastEnd) < JOIN_BEATS;
 
@@ -986,9 +1016,14 @@ function request(id, json) {
   if (req.op !== "listener_read" && req.op !== "listener_info") return;
 
   // Producer Pal asks right after placing a listener: the chance to follow it.
-  watchDevices();
+  const moved = watchDevices();
+
   // Before the next play, not at its start: gen~ then has it from the first beat.
-  tuneAudio();
+  // Once a stop is settled a read needs nothing new: that looked it up.
+  if (moved || playing || settling != null || req.op === "listener_info") {
+    tuneAudio();
+  }
+
   reply(
     id,
     req.op === "listener_info"

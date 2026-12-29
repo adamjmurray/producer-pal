@@ -10,7 +10,8 @@ import {
   wrongLevel,
 } from "./helpers/listener-song-test-helpers.ts";
 
-describe("listener timing in loops and jumps", () => {
+// These run every sample of the audio, which is slow with coverage on.
+describe("listener timing in loops and jumps", { timeout: 20_000 }, () => {
   it.each([
     ["on a beat", 8, 16, 0],
     ["on a beat, one bar long", 8, 12, 0],

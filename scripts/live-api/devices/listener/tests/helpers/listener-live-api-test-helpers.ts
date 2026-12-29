@@ -100,6 +100,10 @@ function propertyOf(world: World, path: string, name: string): unknown[] {
     return [world.latencies[chain ?? ""]?.[Number(at)]];
   }
 
+  if (name === "can_have_chains") {
+    return [chainsIn(world, path) > 0 ? 1 : 0];
+  }
+
   const group = world.groups[path];
 
   if (name === "group_track") {
@@ -222,6 +226,10 @@ export function liveApiFor(world: World): unknown {
     }
 
     getcount(list: string): number {
+      if (list === "chains") {
+        return chainsIn(world, this.unquotedpath);
+      }
+
       return list === "devices"
         ? (world.latencies[this.unquotedpath]?.length ?? 0)
         : Object.keys(world.latencies).filter((path) =>
@@ -242,4 +250,11 @@ export function liveApiFor(world: World): unknown {
       reportDevices(world, chainIdOf(world, world.trackPath));
     }
   };
+}
+
+// How many chains the rack at a path has: those the test gave latencies.
+function chainsIn(world: World, path: string): number {
+  return Object.keys(world.latencies).filter(
+    (chain) => chain.replace(/ chains \d+$/, "") === path && chain !== path,
+  ).length;
 }

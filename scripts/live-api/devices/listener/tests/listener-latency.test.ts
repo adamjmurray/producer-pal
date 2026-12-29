@@ -63,6 +63,22 @@ describe("the delay the listener allows for", () => {
     expect(rig.sent.late).toBe(2000 + 300);
   });
 
+  it("counts the slowest chain of a rack, which itself says 0", () => {
+    const drums = "live_set tracks 4";
+    const latencies = {
+      ...SET.latencies,
+      [drums]: [0, 9],
+      [`${drums} devices 0 chains 0`]: [200, 0],
+      // A rack in the rack.
+      [`${drums} devices 0 chains 0 devices 1 chains 0`]: [6000, 64],
+      [`${drums} devices 0 chains 1`]: [100],
+    };
+    const set = { ...SET, latencies };
+
+    expect(placed(`${drums} devices 1`, set).sent.late).toBe(6264);
+    expect(placed(`${RETURN} devices 0`, set).sent.late).toBe(6264 + 9);
+  });
+
   it("is never more than gen~ has room for", () => {
     const latencies = { "live_set tracks 0": [200_000, 0] };
     const rig = placed("live_set tracks 0 devices 1", { ...SET, latencies });
@@ -144,8 +160,8 @@ describe("listener timing behind latency", () => {
     listener.play({ startMs: 1000, endMs: 5000, fromBeats: 0 });
     listener.runTo(5400);
     setup.latency = 48_000;
-    // A read looks the latency up.
-    listener.ask({ deviceId: DEVICE_ID, op: "listener_read" });
+    // This looks the latency up.
+    listener.ask({ deviceId: DEVICE_ID, op: "listener_info" });
     listener.runTo(8000);
 
     expect(wrongLevel(barOf(listener, 2), levelOf(1))).toBeNull();
@@ -242,12 +258,16 @@ describe("listener timing behind latency", () => {
       listener.runTo(3500);
       setup.latency = 4410;
 
+      let answer: Record<string, unknown> | null = null;
+
       if (ask > 0) {
         // Once the stop is reported, before gen~ is seen to have heard it.
         listener.runTo(ask + 18);
-        listener.ask({ deviceId: DEVICE_ID, op: "listener_read" });
+        answer = listener.ask({ deviceId: DEVICE_ID, op: "listener_read" });
       }
 
+      // Nor does the answer have them.
+      expect(answer?.allBars ?? "").toBe("");
       listener.runTo(15_000);
 
       for (const bar of listener.filed()) {
