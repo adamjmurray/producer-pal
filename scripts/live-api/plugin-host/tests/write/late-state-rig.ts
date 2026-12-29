@@ -213,7 +213,6 @@ export function setup(
       repeat() { live.push(this); }
       cancel() { super.cancel(); const i = live.indexOf(this); if (i >= 0) live.splice(i, 1); }
     };
-    ${real ? 'pname("P", "Q");' : ""}
     if (!${real}) handle = (req) => {
       for (const e of req.entries ?? []) {
         outlet(0, e.index, e.value);
@@ -223,6 +222,8 @@ export function setup(
       return { params: (req.entries ?? []).map((e) => ({ ok: true, index: e.index })), sent: (req.entries ?? []).length > 0 ? [1] : (req.sent ?? []) };
     };
   `);
+
+  rig.nameParams(...(real ? ["P", "Q"] : []));
 
   let ids = 0;
 

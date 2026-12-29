@@ -33,7 +33,7 @@ function ignoredRestoreRig(): { rig: Rig; replies: () => unknown[] } {
   rig.run("makeRestorer()");
   rig.restores.take = false;
   rig.run("adoptStored()");
-  rig.run('pname("P")');
+  rig.nameParams("P");
   // The retry ends ignored, and the restore is made at the current time.
   rig.run(
     "makeRestorer(); if (restoreCheck) { restoreCheck.started = 0; restoreCheck.samples = 99; } checkRestore();",

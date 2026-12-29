@@ -48,7 +48,7 @@ export function loadParamRig(
     }
   });
 
-  rig.run('pname("P")');
+  rig.nameParams("P");
 
   return { rig, sent, current: () => current, gets: () => gets };
 }

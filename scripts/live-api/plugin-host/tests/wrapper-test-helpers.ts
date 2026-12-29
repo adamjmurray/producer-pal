@@ -14,6 +14,8 @@ const wrapperCode = readFileSync(wrapperPath, "utf8");
 
 export interface Rig {
   run: (code: string) => unknown;
+  /** Names the plug-in's params, as vst~ then lists them each time it's asked */
+  nameParams: (...names: string[]) => void;
   writes: string[];
   mirror: { state: string };
   stored: { state: string | null };
@@ -134,13 +136,15 @@ export function loadWrapper(
       getvalueof: () => ({ stringify: () => mirror.state }),
     },
   };
+  const run = (code: string): unknown => vm.runInContext(code, context);
+  const params = paramList(run, outlet);
   const context = vm.createContext({
     Task,
     Dict,
     MaxobjListener: listenerStub(listeners),
     LiveAPI: liveApiStub(device, observers, liveObjects),
     post: (text: string) => posts.push(text),
-    outlet,
+    outlet: params.outlet,
     patcher: {
       getnamed: (name: string) =>
         objects[name] ??
@@ -169,7 +173,8 @@ export function loadWrapper(
   vm.runInContext("adopted = true; liveReady = true;", context);
 
   return {
-    run: (code) => vm.runInContext(code, context),
+    run,
+    nameParams: params.name,
     writes,
     mirror,
     stored,
@@ -191,6 +196,33 @@ export function loadWrapper(
     tasks,
     hidden,
     firePlugChange: () => firePlugListeners(listeners),
+  };
+}
+
+/**
+ * The params vst~ lists when asked, on top of what a test's outlet does.
+ * @param run - Runs code in the wrapper's scope
+ * @param outlet - The test's outlet
+ * @returns The wrapper's outlet, and what names the params
+ */
+function paramList(
+  run: Rig["run"],
+  outlet: (...args: unknown[]) => void,
+): { outlet: (...args: unknown[]) => void; name: Rig["nameParams"] } {
+  let listed: string[] = [];
+
+  return {
+    outlet: (...args) => {
+      if (args[1] === "params" && listed.length > 0) {
+        run(`pname(...${JSON.stringify(listed)})`);
+      }
+
+      outlet(...args);
+    },
+    name: (...names) => {
+      listed = names;
+      run("loadNames()");
+    },
   };
 }
 

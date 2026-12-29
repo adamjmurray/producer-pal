@@ -31,7 +31,8 @@ describe("wrapper unmap warning", () => {
       name === "vstslots" ? { message: () => {} } : getnamed(name);
     // The plug-in answers a read of param 1, for a remap.
     b.plugin[1] = { value: 0.3, display: "30 %" };
-    b.rig.run('state.names = ["Cutoff", "Res", "Drive"]; slotsReady = true');
+    b.rig.nameParams("Cutoff", "Res", "Drive");
+    b.rig.run("slotsReady = true");
     b.rig.run(
       'slotCache = { at: Date.now(), map: { "3": { index: 2, name: "Res", file: "Plug" } } }',
     );

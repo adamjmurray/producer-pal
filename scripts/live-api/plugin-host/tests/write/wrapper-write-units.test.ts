@@ -337,6 +337,98 @@ describe("wrapper write on a param that shows sec", () => {
   });
 });
 
+describe("wrapper write on a param that shows µs or min", () => {
+  // The micro sign, the Greek mu and a plain u.
+  const micros = ["\u00B5s", "\u03BCs", "us"];
+
+  // 1 µs to 1000 ms, in µs below 1 ms.
+  const microsOrMs =
+    (unit: string) =>
+    (v: number): string => {
+      const ms = 0.001 * 1e6 ** v;
+
+      return ms < 1
+        ? `${(ms * 1000).toFixed(0)} ${unit}`
+        : `${ms.toFixed(1)} ms`;
+    };
+
+  const secOrMin = (v: number): string =>
+    v < 0.5 ? `${(v * 120).toFixed(1)} s` : `${(v * 10 - 4).toFixed(2)} min`;
+
+  it.each(micros)("lands 300 ms on ms, not on 300 %s", (unit) => {
+    const landed = writeTo(microsOrMs(unit), 0.9, {
+      text: "300 ms",
+      number: 300,
+    });
+
+    expect(landed).toStrictEqual(
+      expect.objectContaining({ ok: true, display: "300.0 ms" }),
+    );
+  });
+
+  it.each(micros)("lands 0.3 ms on 300 %s", (unit) => {
+    const landed = writeTo(microsOrMs(unit), 0.9, {
+      text: "0.3 ms",
+      number: 0.3,
+    });
+
+    expect(landed).toStrictEqual(
+      expect.objectContaining({ ok: true, display: `300 ${unit}` }),
+    );
+  });
+
+  it("reads a bare number in the µs or min shown", () => {
+    const bare = (number: number): object => ({
+      text: `${number}.0`,
+      number,
+      bare: true,
+    });
+
+    expect(writeTo(microsOrMs("µs"), 0.3, bare(300))).toStrictEqual(
+      expect.objectContaining({
+        display: "300 µs",
+        scale: 0.001,
+      }),
+    );
+    expect(writeTo(secOrMin, 0.9, bare(3))).toStrictEqual(
+      expect.objectContaining({
+        display: "3.00 min",
+        scale: 60000,
+      }),
+    );
+  });
+
+  it("lands 90 s on 1.50 min", () => {
+    const landed = writeTo(secOrMin, 0.1, { text: "90 s", number: 90000 });
+
+    expect(landed).toStrictEqual(
+      expect.objectContaining({ ok: true, display: "1.50 min" }),
+    );
+    expect(landed.range).toBeUndefined();
+  });
+
+  it("refuses Hz on µs and min, naming both", () => {
+    const landed = writeTo(
+      (v) => (v < 0.5 ? `${(v * 900).toFixed(0)} µs` : "2 min"),
+      0.1,
+      { text: "20 Hz", number: 20 },
+    );
+
+    expect(landed.error).toBe("wrong unit: the param shows µs/min, not Hz");
+  });
+
+  it("counts the lowest µs shown as in range", () => {
+    const { rig } = loadParamRig((v) => `${(9 + v * 90).toFixed(0)} µs`, 0);
+    const found = JSON.parse(
+      rig.run(
+        'JSON.stringify(findValues({ index: 1, values: [{ text: "0.009 ms", number: 0.009 }] }))',
+      ) as string,
+    ) as { values: object[] };
+
+    expect(found.values).toStrictEqual([{ value: 0, display: "9 µs" }]);
+  });
+});
+
 describe("wrapper write of -inf", () => {
   // -144 dB at 0 up to 6 dB at 1: nothing shows -inf.
   const floorDb = (v: number): string => `${(v * 150 - 144).toFixed(1)} dB`;

@@ -14,8 +14,7 @@ describe("wrapper setParams", () => {
       sent.push(args);
     });
 
-    rig.run('pname("P")');
-    rig.run('pname("Q")');
+    rig.nameParams("P", "Q");
 
     return { run: rig.run, sent };
   }

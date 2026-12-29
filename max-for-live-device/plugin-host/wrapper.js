@@ -1271,6 +1271,8 @@ function syncLatency() {
   }
 }
 
+// A plug-in can rename or reorder its params at any time, so a request that
+// takes names reads them again first, once.
 function loadNames() {
   state.names = [];
   outlet(0, "params");
@@ -2815,7 +2817,7 @@ function mapSlot({ slot: slotArg, name, index }) {
   const file = loadedFile();
 
   if (file == null) throw new Error("no plug-in loaded");
-  if (state.names.length === 0) loadNames();
+  loadNames();
 
   const target = resolveEntry(index != null ? { index } : { name });
 
@@ -2825,7 +2827,7 @@ function mapSlot({ slot: slotArg, name, index }) {
   const old = map[n];
 
   if (old?.index === target.index) {
-    return { ...slotEntry(n, old), dialSet: false, unchanged: true };
+    return { slot: Number(n), ...identity(target), dialSet: false, unchanged: true };
   }
 
   const read = readParam(target.index);
@@ -3305,7 +3307,7 @@ function noteShown(index, before, after) {
 }
 
 function setParams(changes) {
-  if (state.names.length === 0) loadNames();
+  loadNames();
 
   const results = changes.map((change) => {
     const index =
@@ -3360,7 +3362,7 @@ const BISECT_STEPS = 30;
 const HINT_TEXTS = 8;
 
 function writeParams(entries) {
-  if (state.names.length === 0) loadNames();
+  loadNames();
 
   const targets = entries.map((entry) => resolveEntry(entry));
   const results = targets.map((target, i) => {
@@ -3421,7 +3423,7 @@ function resolveEntry(entry) {
 // Which params a name reaches, as {matches: [{index, name}]}.
 function lookupName({ name }) {
   if (loadedFile() == null) throw new Error("no plug-in loaded");
-  if (state.names.length === 0) loadNames();
+  loadNames();
 
   return {
     matches: namedIndexes(String(name ?? "")).map((index) => identity({ index })),
@@ -3634,7 +3636,7 @@ function searching(index, original, run) {
 // `value` is the nearest end (for "-inf" with no such value: the lowest).
 function findValues({ index, name, values = [] }) {
   if (loadedFile() == null) throw new Error("no plug-in loaded");
-  if (state.names.length === 0) loadNames();
+  loadNames();
 
   const target = resolveEntry(index != null ? { index } : { name });
 
@@ -3704,7 +3706,7 @@ function searchValue(index, { text, number, bare }, before, samples = samplePara
 
   // The unit the param showed before the search, not at the sample it lands on.
   const scale = bare ? bareScale(String(before ?? "")) : 1;
-  const target = Number(number) * scale;
+  const target = scaled(Number(number), scale);
   const found = bisect(index, samples, target);
 
   if (found) {
@@ -3792,23 +3794,33 @@ function splitDisplay(display) {
 }
 
 // The number a display starts with, in the units Producer Pal compares in:
-// Hz (kHz scaled) and ms (s scaled). Null for a display that isn't a number.
+// Hz (kHz scaled) and ms (µs, s and min scaled). Null for a display that isn't a number.
 function displayNumber(display) {
   const parts = splitDisplay(display);
 
   if (!parts) return null;
 
-  return parts.number * unitScale(parts.unit);
+  return scaled(parts.number, unitScale(parts.unit));
 }
 
-// 1000 for a unit shown in thousands of the compare unit (kHz, k, s, sec), else
-// 1.
-function unitScale(unit) {
-  return /^(k(hz)?|s|secs?|seconds?)$/i.test(unit) ? 1000 : 1;
+// Divides by 1000 for 0.001, so 57 µs is exactly the 0.057 that "0.057 ms" is.
+function scaled(number, scale) {
+  return scale < 1 ? number / Math.round(1 / scale) : number * scale;
 }
+
+// How many of the compare unit (Hz, ms) one of this unit is; 1 for any other.
+function unitScale(unit) {
+  if (/^(k(hz)?|s|secs?|seconds?)$/i.test(unit)) return 1000;
+  if (/^(mins?|minutes?)$/i.test(unit)) return 60000;
+
+  return MICROSECONDS.test(unit) ? 0.001 : 1;
+}
+
+// With the micro sign (U+00B5), the Greek mu (U+03BC) or a plain u.
+const MICROSECONDS = /^[\u00b5\u03bcu]s$/i;
 
 // What a number with no unit is multiplied by to reach the compare units: it
-// means the unit the param shows, so 1000 for kHz, k and s, else 1. TS reads a
+// means the unit the param shows, so 1000 for kHz, k and s. TS reads a
 // written "3 kHz", "0.8 s" or "0.8 sec" the same way (param-label-parsing.ts).
 function bareScale(display) {
   return unitScale(splitDisplay(display)?.unit ?? "");
@@ -3817,7 +3829,7 @@ function bareScale(display) {
 // Units that are one kind once scaled; any other unit counts as unknown.
 const UNIT_KINDS = [
   ["Hz", /^k?hz$/i],
-  ["ms", /^(m?s|secs?|seconds?)$/i],
+  ["ms", /^([m\u00b5\u03bcu]?s|secs?|seconds?|mins?|minutes?)$/i],
   ["dB", /^db$/i],
   ["%", /^(%|percent)$/i],
   ["st", /^(st|semis?|semitones?)$/i],

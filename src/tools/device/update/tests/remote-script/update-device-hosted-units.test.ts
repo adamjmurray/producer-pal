@@ -115,6 +115,28 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     });
   });
 
+  it.each([
+    ["57", "57 µs", 0.001],
+    ["57", "57 \u03BCs", 0.001],
+    ["1500", "1.5 ms", 0.001],
+    ["-20", "-20 µs", 0.001],
+    ["20", "+20 µs", 0.001],
+    ["20", "20 µs (fast)", 0.001],
+    ["0.5", ".5 min", 60000],
+    ["3", "3.00 min", 60000],
+    ["0.5", "30.0 s", 60000],
+  ])(
+    "reports only identity when a bare %s landed on %s",
+    async (value, display, scale) => {
+      wrapperAnswers({ ...ok, display, scale });
+
+      expect(await setFreq(value)).toStrictEqual({
+        ...HIT,
+        params: [{ id: "h3", name: "Freq" }],
+      });
+    },
+  );
+
   it("still says so when a scaled bare number landed elsewhere", async () => {
     wrapperAnswers({ ...ok, display: "20.0 kHz", scale: 1000 });
 
