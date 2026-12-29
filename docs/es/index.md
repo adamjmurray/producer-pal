@@ -14,9 +14,6 @@ hero:
     El servidor MCP para Ableton y la API REST abiertos. Usa cualquier IA
     (Claude, Gemini, ChatGPT, Ollama) o programa Live sin ninguna IA. Gratis y
     de código abierto.
-  image:
-    src: /producer-pal-logo-animated.svg
-    alt: Producer Pal
   actions:
     - theme: brand
       text: Instalar
@@ -46,10 +43,11 @@ features:
     details: >
       Construido sobre conocimiento compartido, y compartido de vuelta con
       todos. Sin suscripciones, sin muros de pago, sin niveles premium. Con
-      licencia MIT y desarrollado completamente en abierto.
+      licencia MIT y desarrollado completamente en abierto. Las contribuciones
+      son bienvenidas.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Ver en GitHub
-sourceHash: "7337f288dd1b0105"
+sourceHash: "266b1cfba9cf892f"
 ---
 
 <div class="quick-install">

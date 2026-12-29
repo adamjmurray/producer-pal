@@ -13,9 +13,6 @@ hero:
   tagline:
     オープンなAbleton MCPサーバーとREST
     API。好きなAI（Claude、Gemini、ChatGPT、Ollama）を使うことも、AIを使わずにLiveをスクリプトで操作することもできます。無料のオープンソースです。
-  image:
-    src: /producer-pal-logo-animated.svg
-    alt: Producer Pal
   actions:
     - theme: brand
       text: インストール
@@ -40,10 +37,10 @@ features:
 
   - title: オープンソースで永久に無料
     details: >
-      共有された知識の上に作られ、みんなに還元されています。サブスクリプションも、ペイウォールも、プレミアムプランもありません。MITライセンスで、開発はすべてオープンに行われています。
+      共有された知識の上に作られ、みんなに還元されています。サブスクリプションも、ペイウォールも、プレミアムプランもありません。MITライセンスで、開発はすべてオープンに行われています。コントリビューションを歓迎します。
     link: https://github.com/adamjmurray/producer-pal
     linkText: GitHubで見る
-sourceHash: "a005919347cf1cdd"
+sourceHash: "dca792d28df49317"
 ---
 
 <div class="quick-install">
