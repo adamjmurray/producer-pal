@@ -940,8 +940,19 @@ together.
 - **The mapping** is `vstslots`, a stored-only blob like `vststate`: JSON
   `{"<slot>": {index, name, file}}`, where `file` is the plug-in file the entry
   was made for. Entries for another file are ignored, and dropped the next time
-  the mapping is saved. `ppal-plugin-host` has `map`, `unmap` and `slots` (which
-  also gives the slot count). The panel's knobs show it (see Device panel).
+  the mapping is saved. A Set reload that loads the plug-in by path reads as the
+  bundle's file name (`Serum2`, `Diva(x64)`), not the name the slots were mapped
+  under (`Serum 2`, `Diva`), so entries with `vstname`'s `file` count too when
+  the wrapper picked it by id, or by the bare path of a file stored without a
+  `sub`, unless the stored state has another plug-in's id (0 says nothing). When
+  it may be another plug-in, those entries aren't used but stay stored, except
+  that mapping slot N replaces the stored slot N for good (there is one entry
+  per slot number). That holds only while the two names differ: entries under
+  the file name the loaded plug-in reads as are used whichever plug-in it is, so
+  mapping or unmapping one replaces or erases it. A `load` drops all this. A
+  save gives entries the `file` the next reload tries first. `ppal-plugin-host`
+  has `map`, `unmap` and `slots` (which also gives the slot count). The panel's
+  knobs show it (see Device panel).
 - **Running**: each dial goes through its `speedlim 20`, its `prepend` and one
   shared `route ignore` straight to `vst~`, never through the code box, so
   automation doesn't wait on the script. The script sets each `prepend` to its

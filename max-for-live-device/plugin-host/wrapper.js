@@ -1062,6 +1062,7 @@ function load({ format, file, path, sub, name, siblings, ids, synth }) {
 
   state.plugin = null;
   state.names = [];
+  pathLoad = null;
   replaceStored();
 
   let result = null;
@@ -1582,7 +1583,10 @@ function loadbang() {
 let restoreTried = false;
 let storedReplaced = false; // a load replaced the Set's stored state
 let replugged = false;
-let replugRead = null; // what currentplug read after a load by path and id
+// The plug-in replugStored() loaded by path, which reads under its bundle's name
+// and not always the "file" its name and slots were saved with: {read: what
+// currentplug read, file, picked: by id, same: it is the plug-in saved}.
+let pathLoad = null;
 const restoreSoon = new Task(() => restoreStored());
 
 // A plug-in load replaces the stored state on purpose, even one that failed: a
@@ -1621,6 +1625,8 @@ function replugStored() {
   // A Set saved before the format was stored has none: leave it alone.
   if (!kind) return false;
 
+  pathLoad = null;
+  slotCache = null; // read with nothing loaded, so it holds no slots
   send(kind.message, stored.get("file"));
   if (loadedPlugin() == null && stored.get("path")) {
     // A shared file loaded by path is picked by id, not subname. One loaded
@@ -1628,12 +1634,33 @@ function replugStored() {
     const id = stored.get("id") ?? (stored.get("sub") ? storedId() : null);
 
     if (id != null) outlet(0, "plug", String(stored.get("path")), Number(id));
-    // Picked by id, so it is the plug-in the name was stored for.
-    replugRead = id == null ? null : loadedPlugin();
-    if (loadedPlugin() == null) send("plug", stored.get("path"));
+    const picked = loadedPlugin() != null;
+
+    if (!picked) send("plug", stored.get("path"));
+    pathLoad = {
+      read: loadedPlugin(),
+      file: String(stored.get("file")),
+      picked,
+      // A bare path loads a shared file's first plug-in, maybe not the one saved.
+      same: picked || (!stored.get("sub") && !loadedAnother()),
+    };
   }
 
   return loadedPlugin() != null;
+}
+
+// Whether the stored state is known to be for another plug-in than the one
+// loaded. Some plug-ins report id 0, which says nothing.
+function loadedAnother() {
+  const now = snapshotOf(readState())?.pluginsaveduniqueid;
+  const saved = storedId();
+
+  return !!now && !!saved && now !== saved;
+}
+
+// pathLoad, while the plug-in it loaded is still the one loaded.
+function currentPathLoad() {
+  return pathLoad?.read != null && pathLoad.read === loadedPlugin() ? pathLoad : null;
 }
 
 function storedId() {
@@ -2814,9 +2841,8 @@ function mapSlot({ slot: slotArg, name, index }) {
   if (!slotsReady) throw new Error("the device is still loading");
 
   const n = slotNumber(slotArg);
-  const file = loadedFile();
 
-  if (file == null) throw new Error("no plug-in loaded");
+  if (loadedFile() == null) throw new Error("no plug-in loaded");
   loadNames();
 
   const target = resolveEntry(index != null ? { index } : { name });
@@ -2833,7 +2859,7 @@ function mapSlot({ slot: slotArg, name, index }) {
   const read = readParam(target.index);
   const dialSet = !dialHasAutomation(n);
 
-  map[n] = { index: target.index, name: read.name, file };
+  map[n] = { index: target.index, name: read.name };
   if (dialSet) setDial(n, read.value);
   saveSlots(map);
   inactiveSlots.delete(Number(n));
@@ -2895,6 +2921,16 @@ function readSlots() {
 function storedSlots() {
   if (BAKED) return BAKED.slots;
 
+  const files = [loadedFile()];
+  const reload = currentPathLoad();
+
+  if (reload?.same) files.push(reload.file);
+
+  return pickSlots((file) => files.includes(file));
+}
+
+// Every stored slot whose "file" passes the test.
+function pickSlots(test) {
   try {
     const stored = this.patcher.getnamed("vstslots")?.getvalueof();
 
@@ -2902,11 +2938,10 @@ function storedSlots() {
     if (stored == null || typeof stored.get !== "function") return {};
 
     const all = JSON.parse(String(stored.get("json") ?? "{}"));
-    const file = loadedFile();
     const map = {};
 
     for (const n of Object.keys(all)) {
-      if (all[n]?.file != null && all[n].file === file) map[n] = all[n];
+      if (all[n]?.file != null && test(all[n].file)) map[n] = all[n];
     }
 
     return map;
@@ -2917,11 +2952,24 @@ function storedSlots() {
   }
 }
 
-// Saves what readSlots returned, so entries for another plug-in file go.
+// Saves what readSlots returned, so entries for another plug-in file go. Not
+// after a reload by path that may have loaded another plug-in: the saved
+// plug-in's slots stay stored for when it is back.
 function saveSlots(map) {
   const dict = new Dict();
+  const reload = currentPathLoad();
+  const loaded = loadedFile();
+  // Under the loaded file's own name they are already in the map, less any just
+  // unmapped.
+  const keeps = reload != null && !reload.same && reload.file !== loaded;
+  const kept = keeps ? pickSlots((file) => file === reload.file) : {};
+  // The name the next reload tries first, not the one this load reads as.
+  const file = (reload?.same && storedNameDict()?.get("file")) || loaded;
+  const saved = { ...kept };
 
-  dict.set("json", JSON.stringify(map));
+  for (const n of Object.keys(map)) saved[n] = { ...map[n], file };
+
+  dict.set("json", JSON.stringify(saved));
   this.patcher.getnamed("vstslots").message("dictionary", dict.name);
   slotCache = { at: Date.now(), map };
   routeSlots(map);
@@ -4171,7 +4219,7 @@ function storedName() {
   const name = stored?.get("name");
   const known =
     stored?.get("file") === loadedFile() ||
-    (replugRead != null && replugRead === loadedPlugin());
+    currentPathLoad()?.picked === true;
 
   return name && known ? String(name) : null;
 }
