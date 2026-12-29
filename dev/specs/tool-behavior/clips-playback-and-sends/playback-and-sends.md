@@ -11,8 +11,8 @@ and the playhead is moving anyway once playback runs.
 
 - **`ppal-playback` does not report the playhead.** Nothing does; if it is ever
   wanted, it belongs in a pure read like `ppal-read-live-set`, where no
-  transport call makes the value stale. `playing` is predicted rather than read,
-  since it is a certain outcome of the call.
+  transport call makes the value stale. On an action that starts the transport
+  `playing` is predicted rather than read, since Live answers late.
 - **`startTime` is the arrangement start marker**, read back off the Live Set.
   It reads back synchronously and exactly, and answers the question a caller
   has: `start_playing` always jumps to it. It is reported on `play-arrangement`,
@@ -64,13 +64,15 @@ there, so a caller can play bars for a listener without the user. How:
   takes a moment (a buffer of audio, plus any latency ahead of the listener),
   and nothing in a Set with no listener. After about a second it answers anyway,
   with `listeners` saying the last bar can read as an earlier play. `stop` waits
-  the same way.
+  the same way. The wait ends at once when Live plays again.
 - **`wait-for-stop` holds the same way on a stop already armed** and gives the
   same answer. With none armed it answers at once: `"no stop armed"`, with
   `playing` read off the transport. Once a stop has ended it repeats how, until
   another playback action runs.
-- **`playing` is read, not predicted, on these calls**: a hold outlasts Live's
-  lag.
+- **`playing` is read, not predicted, on these calls**, `stop` included, once
+  any wait is over: when the user has pressed play again it is `true`, even
+  beside `"stopped at 9|1"`. Live can still answer "playing" just after a stop,
+  so for 200 ms that counts only once it has read as stopped.
 - **A transport stopped before the end** (by the user, or anything else) ends
   the watch: `"stopped early at 5|3"`, to the beat.
 - **A playhead moved back cancels the stop and leaves the transport playing**:

@@ -163,8 +163,64 @@ describe("playback - waiting for listeners after a stop", () => {
     const result = await playback(SECTION);
 
     expect(world.isPlaying()).toBe(true);
+    expect(result.playing).toBe(true);
     expect(result.autoStop).toBe("stopped at 2|1");
     expect(result).not.toHaveProperty("listeners");
+  });
+
+  it("reads playing, and doesn't wait, when a landed stop is repeated over a new play", async () => {
+    const world = setupTransport();
+
+    setupListeners(world, [DONE]);
+    await playback(SECTION);
+    world.stall(5000);
+    world.start();
+
+    const before = world.now();
+
+    expect(await playback({ action: "wait-for-stop" })).toStrictEqual({
+      playing: true,
+      autoStop: "stopped at 2|1",
+    });
+    expect(world.now()).toBe(before);
+  });
+
+  it("ends the wait after a stop once the user presses play", async () => {
+    // Live still reads as playing for a moment after the stop.
+    const world = setupTransport({ playing: true, stopLagMs: 60 });
+    const stoppedAt = world.now();
+
+    setupListeners(world, [FILING]);
+
+    world.onTick(() => {
+      if (world.now() - stoppedAt === 100) {
+        world.start();
+      }
+    });
+
+    const result = await playback({ action: "stop" });
+
+    expect(result.playing).toBe(true);
+    expect(world.now() - stoppedAt).toBe(100);
+    expect(result).not.toHaveProperty("listeners");
+  });
+
+  it("doesn't take Live's late answer after a stop for a new play", async () => {
+    const world = setupTransport({ playing: true, stopLagMs: 60 });
+    const asks = setupListeners(world, [PLAYING, DONE]);
+
+    const stopped = await playback({ action: "stop" });
+
+    expect(stopped.playing).toBe(false);
+    expect(asks()).toBe(2);
+
+    // The same for a stop at endTime, with no listener to wait for.
+    setupTransport({ stopLagMs: 60 });
+    vi.mocked(globalThis.messnamed).mockReset();
+
+    const section = await playback(SECTION);
+
+    expect(section.playing).toBe(false);
   });
 
   it("doesn't wait with no listener, nor when nothing stopped", async () => {

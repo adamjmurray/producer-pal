@@ -302,6 +302,14 @@ describe("playback - a stop that doesn't land", () => {
       autoStop: "cancelled: the playhead was moved back to 1|3",
     });
     expect(world.liveSet.call).not.toHaveBeenCalledWith("stop_playing");
+
+    // Asked again once the user has stopped it.
+    world.userStops();
+
+    expect(await playback({ action: WAIT })).toStrictEqual({
+      playing: false,
+      autoStop: "cancelled: the playhead was moved back to 1|3",
+    });
   });
 
   it("says so when another playback call drops the stop mid-hold", async () => {

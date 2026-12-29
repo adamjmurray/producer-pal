@@ -301,9 +301,9 @@ function beforeTargets(
       : writeArrangementTimeline(liveSet, plan, call.landed);
 
   // Read before the action: Live updates is_playing asynchronously, so an
-  // action that starts or stops the transport can't read it after, and predicts
-  // the new state instead. The playhead has the same problem, so it isn't
-  // reported at all.
+  // action that starts the transport can't read it after, and predicts the new
+  // state instead. A stop reads it once Live has caught up (reportPlayback). The
+  // playhead has the same problem, so it isn't reported at all.
   checked.isPlayingBefore = (liveSet.getProperty("is_playing") as number) > 0;
   checked.state = { isPlaying: checked.isPlayingBefore };
 

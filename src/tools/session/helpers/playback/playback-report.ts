@@ -19,13 +19,18 @@ import {
   writeArrangementTimeline,
 } from "./arrangement-playback.ts";
 import { type ArrangementEnd } from "./auto-stop/arrangement-end.ts";
-import { autoStopLanded, autoStopReport } from "./auto-stop/auto-stop.ts";
+import {
+  autoStopArmed,
+  autoStopLandedAt,
+  autoStopLine,
+} from "./auto-stop/auto-stop.ts";
 import {
   PLAY_SCENE,
   type PlaybackCall,
   STOP,
   WAIT_FOR_STOP,
 } from "./playback-call.ts";
+import { playingAgain } from "./playing-again.ts";
 import { type PlaybackState } from "./scene-playback.ts";
 import {
   type ClipSlotEntry,
@@ -57,7 +62,7 @@ export interface PlaybackChecked extends PlaybackCall, ClipWriteState {
 /**
  * Report the call. One that stopped the transport first waits for the PPal
  * Listeners to save their last bar, so whatever the queue holds behind it finds
- * the bars of this play.
+ * the bars of this play. Live playing again ends the wait.
  * @param done - What the call did
  * @param call - The call's shared state
  * @param isPlaying - Whether the transport plays, as the action left it
@@ -68,13 +73,22 @@ export function reportPlayback(
   call: Call,
   isPlaying: boolean,
 ): MaybePromise<void> {
-  const { action, stopArmed } = done.checked;
-  const stopped =
-    action === STOP ||
-    ((stopArmed === true || action === WAIT_FOR_STOP) && autoStopLanded());
-  const waited = stopped ? awaitListeners() : true;
+  const { checked } = done;
+  const { action, liveSet } = checked;
+  const forStop = waitsForStop(checked);
+  const landedAt = forStop ? autoStopLandedAt() : null;
+  const stoppedAt = action === STOP ? Date.now() : landedAt;
+  const replayed = stoppedAt == null ? null : playingAgain(liveSet, stoppedAt);
+  const waited = replayed == null || awaitListeners(replayed);
+
+  // A hold outlasts Live's lag in is_playing, so it is read, not predicted. A
+  // stop still armed can be moments from its start, which Live answers late on.
+  const playingNow = (): boolean =>
+    forStop
+      ? autoStopArmed() || (liveSet.getProperty("is_playing") as number) > 0
+      : isPlaying;
   const report = (measured: boolean): void =>
-    gatherReport(done, call, isPlaying, measured);
+    gatherReport(done, call, replayed?.() ?? playingNow(), measured);
 
   return waited instanceof Promise ? waited.then(report) : report(waited);
 }
@@ -82,16 +96,27 @@ export function reportPlayback(
 // --- Helpers below main export ---
 
 /**
+ * @param checked - The checked call
+ * @param checked.action - Its action
+ * @param checked.stopArmed - Whether it armed its stop
+ * @returns Whether the call answers for an armed stop. Only its own: one that
+ *   armed nothing must not report an earlier call's.
+ */
+function waitsForStop({ action, stopArmed }: PlaybackChecked): boolean {
+  return stopArmed === true || action === WAIT_FOR_STOP;
+}
+
+/**
  * Gather what the result reports, once the action and any hold are over.
  * @param done - What the call did
  * @param call - The call's shared state
- * @param isPlaying - Whether the transport plays, as the action left it
+ * @param playing - Whether the transport plays
  * @param measured - Whether the PPal Listeners are done with what they heard
  */
 function gatherReport(
   done: Done<SlotPayload, PlaybackChecked, ClipSlotEntry>,
   call: Call,
-  isPlaying: boolean,
+  playing: boolean,
   measured: boolean,
 ): void {
   const { checked } = done;
@@ -119,26 +144,19 @@ function gatherReport(
 
   handleFocus(action, checked.focus);
 
-  // Read after any hold, so it says how the stop stands now. Only this call's
-  // own stop: one that armed nothing must not report an earlier call's.
-  const waitsForStop = checked.stopArmed === true || action === WAIT_FOR_STOP;
-  const stop = waitsForStop ? autoStopReport(liveSet) : null;
+  // Read after any hold, so it says how the stop stands now.
+  const stopLine = waitsForStop(checked) ? autoStopLine(liveSet) : null;
 
   checked.run.outcome = {
-    // A hold outlasts Live's lag in is_playing, so it is read, not predicted.
-    playing:
-      stop?.playing ??
-      (waitsForStop
-        ? (liveSet.getProperty("is_playing") as number) > 0
-        : isPlaying),
+    playing,
     startTime,
     recording: checked.recording,
     scene: checked.state.scene,
     sync: syncReport(checked),
-    autoStop: stop?.line ?? noStopLine(checked),
+    autoStop: stopLine ?? noStopLine(checked),
     // Playing again, by hand, a listener is busy with that play, not this one.
     listeners:
-      measured || (liveSet.getProperty("is_playing") as number) > 0
+      measured || playing
         ? undefined
         : "still measuring: the last bar can read as an earlier play",
     loop: reportArrangementLoop(

@@ -69,14 +69,10 @@ type ArmedStop = StopPlan & {
 interface EndedStop {
   how: "stopped" | "stopped-early" | "moved-back";
   atBeats: number;
+  /** When, as Date.now() answers */
+  endedAt: number;
   /** endAfter: its length, and how much played */
   after?: { end: PlayedEnd; playedBeats: number };
-}
-
-/** What a playback result says of the stop, and of the transport. */
-export interface AutoStopReport {
-  line: string;
-  playing: boolean;
 }
 
 const ENDED_LINES: Record<EndedStop["how"], string> = {
@@ -169,20 +165,25 @@ export function forgetEndedAutoStop(): void {
   ended = null;
 }
 
+/** @returns Whether a stop is still to come */
+export function autoStopArmed(): boolean {
+  return armed != null;
+}
+
 /**
- * @returns Whether the last armed stop has ended with the transport stopped
+ * @returns When the last armed stop ended with the transport stopped, as
+ *   Date.now() answers, or null when it hasn't
  */
-export function autoStopLanded(): boolean {
-  return ended != null && ended.how !== "moved-back";
+export function autoStopLandedAt(): number | null {
+  return ended == null || ended.how === "moved-back" ? null : ended.endedAt;
 }
 
 /**
  * What to say of the armed stop, or of the last one once it has ended.
  * @param liveSet - The live_set object
- * @returns The line for the result and whether the transport plays, or null
- *   when no stop was armed
+ * @returns The line for the result, or null when no stop was armed
  */
-export function autoStopReport(liveSet: LiveAPI): AutoStopReport | null {
+export function autoStopLine(liveSet: LiveAPI): string | null {
   if (armed != null) {
     const beatsLeft =
       armed.after == null
@@ -191,20 +192,10 @@ export function autoStopReport(liveSet: LiveAPI): AutoStopReport | null {
     const tempo = liveSet.getProperty("tempo") as number;
     const secondsLeft = Math.max(1, Math.ceil((beatsLeft * 60) / tempo));
 
-    return {
-      line: `playing, about ${secondsLeft}s left; wait-for-stop holds until it stops`,
-      playing: true,
-    };
+    return `playing, about ${secondsLeft}s left; wait-for-stop holds until it stops`;
   }
 
-  if (ended == null) {
-    return null;
-  }
-
-  return {
-    line: endedLine(ended),
-    playing: !autoStopLanded(),
-  };
+  return ended == null ? null : endedLine(ended);
 }
 
 // --- Helpers below main exports ---
@@ -320,6 +311,7 @@ function endWatch(
   ended = {
     how,
     atBeats,
+    endedAt: Date.now(),
     ...(mine.after != null && {
       after: {
         end: mine.after.end,
