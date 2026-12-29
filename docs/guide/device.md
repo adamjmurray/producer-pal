@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   What every control does on the Producer Pal Max for Live device in Ableton
   Live, from the Main tab to project context, server, and notation settings.

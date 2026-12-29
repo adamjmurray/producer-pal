@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Guide to Producer Pal's built-in Chat UI, a browser-based AI chat for Ableton
   Live. Conversation history, voice mode, subagents, presets, and settings.

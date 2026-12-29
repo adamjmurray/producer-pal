@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Tool Timeouts
 description:
   How long Producer Pal lets a tool call run, how to change it in

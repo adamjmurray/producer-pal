@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Optimizing Cost & Context
 description:
   Cut what Producer Pal costs per conversation. Narrow the toolset, trim the

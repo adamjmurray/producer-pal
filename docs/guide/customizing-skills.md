@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Customizing Skills
 description:
   Override or trim Producer Pal's built-in skills, the instructions that teach

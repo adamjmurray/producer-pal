@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Remote Script
 description:
   Install, enable, update, and remove the Producer Pal remote script, which adds

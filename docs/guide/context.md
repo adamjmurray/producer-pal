@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Context & Memory
 description:
   Teach Producer Pal about your project and your taste. How project context,
