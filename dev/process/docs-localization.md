@@ -41,6 +41,18 @@ calls a model and people can correct the files by hand.
   `strings.ts` and in the glossary. A test fails when the translated help page
   and `strings.ts` differ.
 
+- The English homepage, and no other page, suggests the translated one in a
+  short line at the top, when the visitor's browser prefers a language the site
+  has. An English entry earlier in the browser's list means no suggestion. It
+  never redirects, and it is added in the browser, so the built HTML has none of
+  it.
+
+  **Privacy rule:** store nothing except one fixed flag, in localStorage, and
+  only when the visitor clicks close: no language, time or ID. Send nothing to
+  any other site. This is what lets the feature do without a cookie banner. The
+  browser may fetch the linked page's own file from our site early, as VitePress
+  does for any visible link.
+
 - Search covers one language at a time. On the German site it finds only
   translated pages. Japanese has no spaces between words, so
   `split-search-words.ts` splits it into words for the search index and for what
@@ -50,11 +62,11 @@ The site's code is in `docs/.vitepress/localization/`, and the script is in
 `scripts/build-and-release/helpers/docs-localization/`. Each language has a
 folder in `docs/.vitepress/localization/` with three files:
 
-| File          | What it holds                                                                                  |
-| ------------- | ---------------------------------------------------------------------------------------------- |
-| `strings.ts`  | Nav labels, footer, search labels, site title, "chat in German" and "machine-translated" notes |
-| `glossary.md` | How to translate music and Ableton Live terms, and style rules                                 |
-| `keywords.md` | Search keywords for titles, descriptions and headings                                          |
+| File          | What it holds                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `strings.ts`  | Nav labels, footer, search labels, site title, "chat in German" and "machine-translated" notes, homepage suggestion |
+| `glossary.md` | How to translate music and Ableton Live terms, and style rules                                                      |
+| `keywords.md` | Search keywords for titles, descriptions and headings                                                               |
 
 `glossary.md` one level up lists what stays in English in every language.
 

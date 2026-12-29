@@ -78,6 +78,10 @@ The zips the skills page links to (`/downloads/*.zip`, generated during
 translation (`lang`, canonical, hreflang, og:locale), the English fallback of
 the nav, and that the language picker only offers pages that exist.
 
+`language-suggestion.spec.ts` checks who sees the homepage's suggestion to read
+it in another language, and that closing it stores one fixed flag and nothing
+else.
+
 ## Adding New External Domains
 
 If you add links to new external domains in the documentation, update the

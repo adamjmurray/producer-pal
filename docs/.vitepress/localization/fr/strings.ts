@@ -19,6 +19,8 @@ export const FRENCH: LocaleStrings = {
     "Ableton MCP, IA pour Ableton, Ableton Live IA, production musicale avec l'IA, serveur MCP Max for Live, Claude Ableton, Gemini Ableton, ChatGPT Ableton, Ableton REST API",
   languageNote:
     "Vous pouvez déjà discuter avec Producer Pal en français : l'IA vous comprend et répond en français. Le périphérique et l'interface de chat, eux, n'existent pour l'instant qu'en anglais.",
+  languageSuggestion: "Cette page existe aussi en français.",
+  closeLanguageSuggestion: "Fermer",
   translationNote: "Cette page a été traduite automatiquement.",
   translationNoteLink: "Une erreur ? Aidez-nous à l'améliorer.",
   editPage: "Modifier cette page",

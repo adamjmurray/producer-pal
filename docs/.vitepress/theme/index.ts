@@ -6,6 +6,7 @@ import DefaultTheme from "vitepress/theme";
 import { defineComponent, h, nextTick, onMounted, watch } from "vue";
 import DownloadMarkdown from "./DownloadMarkdown.vue";
 import LanguageNote from "./LanguageNote.vue";
+import LanguageSuggestion from "./LanguageSuggestion.vue";
 import TranslationNote from "./TranslationNote.vue";
 import "./demo.css";
 import "./footer.css";
@@ -32,6 +33,7 @@ export default {
         h(DefaultTheme.Layout, null, {
           "doc-before": () => h(DownloadMarkdown),
           "doc-footer-before": () => h(TranslationNote),
+          "home-hero-before": () => h(LanguageSuggestion),
           "home-hero-after": () => h(LanguageNote),
         });
     },

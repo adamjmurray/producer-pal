@@ -8,6 +8,7 @@ import {
   type LocaleSpecificConfig,
 } from "vitepress";
 import { VERSION } from "../../src/shared/config.ts";
+import { languageSuggestions } from "./localization/language-suggestions.ts";
 import { languageTags } from "./localization/language-tags.ts";
 import {
   localizeFrontmatterLinks,
@@ -195,8 +196,13 @@ export default defineConfig<ThemeConfig>({
     );
     pageData.frontmatter.version = VERSION;
 
-    // Read by the language picker (theme/use-languages.ts)
-    Object.assign(pageData, { versions });
+    // Read by the language picker (theme/use-languages.ts) and the homepage's
+    // suggestion (theme/use-language-suggestion.ts). Not in themeConfig, which
+    // VitePress writes into every page's HTML, where search engines see it.
+    Object.assign(pageData, {
+      versions,
+      languageSuggestions: languageSuggestions(locale, page, versions),
+    });
   },
 
   head: [

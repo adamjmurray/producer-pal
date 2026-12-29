@@ -29,6 +29,10 @@ export interface LocaleStrings extends LocaleIdentity {
   keywords: string;
   /** Homepage note that you can chat in this language. Shown in no English page. */
   languageNote: string;
+  /** Link on the English homepage to this language's homepage, for visitors whose browser prefers it. */
+  languageSuggestion: string;
+  /** What a screen reader calls the button that closes that line. */
+  closeLanguageSuggestion: string;
   /** Note at the end of every page that it's machine-translated. */
   translationNote: string;
   /** Link text after that note, inviting the reader to help improve the page. */
