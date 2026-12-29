@@ -15,7 +15,8 @@ import {
   BUILT_IN_CLIENT_HEADER,
   CLIENT_TOOL_TIMEOUT_MS,
 } from "#src/shared/config.ts";
-import { parseCompactJSLiteral } from "#src/shared/compact/compact-parser.ts";
+import { inOrderFetch } from "#src/shared/mcp/in-order-fetch.ts";
+import { parseCompactJSLiteral } from "#src/shared/mcp/compact-parser.ts";
 import {
   audioNotPassedNote,
   replaceAudioBlocks,
@@ -69,10 +70,10 @@ export async function connectMcp(
   url: string = MCP_URL,
   { headers }: ConnectMcpOptions = {},
 ): Promise<McpConnection> {
-  const transport = new StreamableHTTPClientTransport(
-    new URL(url),
-    headers ? { requestInit: { headers } } : undefined,
-  );
+  const transport = new StreamableHTTPClientTransport(new URL(url), {
+    ...(headers && { requestInit: { headers } }),
+    fetch: inOrderFetch(),
+  });
   const client = new Client({
     name: MCP_CLIENT_NAME,
     version: MCP_CLIENT_VERSION,
@@ -97,6 +98,7 @@ export async function createMcpTools(url: string = MCP_URL): Promise<McpTools> {
     requestInit: {
       headers: { ...EVAL_MCP_HEADERS, [BUILT_IN_CLIENT_HEADER]: "true" },
     },
+    fetch: inOrderFetch(),
   });
   const mcpClient = new BuiltInClient({
     name: MCP_CLIENT_NAME,

@@ -20,7 +20,7 @@ import {
   CONTINUES,
   VIBE_PART_LIMITS,
 } from "#src/mcp-server/helpers/connect/client-cuts/paged-connect.ts";
-import { toCompactJSLiteral } from "#src/shared/compact/compact-serializer.ts";
+import { toCompactJSLiteral } from "#src/shared/mcp/compact-serializer.ts";
 import { type DeviceInstallStatus } from "#src/shared/max/device-install-status.ts";
 import { UP_TO_DATE_NEW_CHAT } from "#src/shared/version-check.ts";
 import { DEFAULT_NOTATION } from "#src/shared/notation.ts";

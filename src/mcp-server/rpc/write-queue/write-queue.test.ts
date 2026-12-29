@@ -11,7 +11,7 @@ import {
   setup,
   settle,
 } from "./write-queue-test-helpers.ts";
-import { isWriteCall } from "./write-calls.ts";
+import { isQueuedCall, isWriteCall } from "./write-calls.ts";
 import { MIN_RUN_BUDGET_MS, type withWriteQueue } from "./write-queue.ts";
 import { type McpResponse } from "#src/mcp-server/max-api-adapter.ts";
 import { isChangedNothing } from "#src/mcp-server/rpc/remote-script/forwarded/changed-nothing.ts";
@@ -556,6 +556,23 @@ describe("withWriteQueue afterWrite", () => {
     }
 
     expect(afterWrite.mock.calls).toStrictEqual([[WRITE, {}, late]]);
+  });
+});
+
+describe("isQueuedCall", () => {
+  it.each([
+    [{ action: "wait-for-stop" }, true],
+    [{ action: "play-session-clips", path: "t0/s0", endAfter: "4bar" }, true],
+    [{ action: "play-session-clips", path: "t0/s0" }, false],
+  ])("holds later calls for playback %j: %s", (args, held) => {
+    expect(isQueuedCall("ppal-playback", args)).toBe(held);
+    // It leaves the Set alone, so it closes no undo step.
+    expect(isWriteCall("ppal-playback", args)).toBe(false);
+  });
+
+  it("queues every write, and no read", () => {
+    expect(isQueuedCall(WRITE, {})).toBe(true);
+    expect(isQueuedCall(READ, {})).toBe(false);
   });
 });
 

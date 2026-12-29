@@ -40,7 +40,7 @@ export async function deleteLocator(
   const id = found.locator.id;
   const time = found.locator.getProperty("time") as number;
 
-  stopPlaybackIfNeeded(liveSet);
+  await stopPlaybackIfNeeded(liveSet);
   await toggleCueAt(liveSet, time, meter);
 
   return { operation: "delete", id };
@@ -68,7 +68,7 @@ async function deleteByName(
     return nothingToDelete(target);
   }
 
-  stopPlaybackIfNeeded(liveSet);
+  await stopPlaybackIfNeeded(liveSet);
 
   // Latest first, so an earlier locator's index doesn't shift under a delete.
   const latestFirst = matches.toSorted((a, b) => b.time - a.time);

@@ -263,7 +263,7 @@ describe("listener.js launches and passes", () => {
       );
     });
 
-    it("files a loop shorter than a bar that is over a quarter of it", () => {
+    it("files a loop shorter than a bar that is over an eighth of it", () => {
       const rig = loadListener();
 
       rig.setSums(oneSecond(0.01, 0.5));

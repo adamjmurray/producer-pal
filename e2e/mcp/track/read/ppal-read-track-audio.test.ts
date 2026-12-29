@@ -164,10 +164,9 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     await call("ppal-playback", {
       action: "play-arrangement",
       startTime: "1|1",
+      endTime: "5|1",
       loop: false,
     });
-    await sleep(PLAY_MS);
-    await call("ppal-playback", { action: "stop" });
 
     // Every measured bar by default.
     expect(await readAudio(mix)).toMatch(

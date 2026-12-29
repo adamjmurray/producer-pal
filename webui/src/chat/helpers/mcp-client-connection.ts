@@ -12,6 +12,7 @@ import {
   SAMPLE_AUDIO_HEADER,
   SMALL_MODEL_MODE_HEADER,
 } from "#src/shared/config";
+import { inOrderFetch } from "#src/shared/mcp/in-order-fetch";
 import { NOTATION_HEADER, type Notation } from "#src/shared/notation";
 import { disabledToolNames } from "#webui/lib/utils/enabled-tools";
 
@@ -67,6 +68,7 @@ export async function createConnectedMcpClient(
 
   const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
     requestInit: { headers },
+    fetch: inOrderFetch(),
   });
   const client = new Client({
     name: MCP_CLIENT_NAME,

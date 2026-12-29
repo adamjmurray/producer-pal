@@ -4,6 +4,7 @@
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import { setupCall as call } from "../listener-checks.ts";
+import { removeDevices } from "./listened-take.ts";
 import { type Frame, writeWav } from "./wav-file.ts";
 
 // The four recordings land after the Set's four MIDI tracks and the Producer
@@ -88,6 +89,7 @@ export async function addViolinEntrance(client: Client): Promise<void> {
     );
 
     await call(client, TOOLS.createTrack, { type: "audio", name: part.name });
+    await removeDevices(client, part.path);
     await call(client, TOOLS.createClip, {
       path: part.path + part.at,
       sampleFile: file,

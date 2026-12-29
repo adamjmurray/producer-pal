@@ -19,6 +19,8 @@
 // restarts, what overrides what) and drop the mechanism.
 export const workingWithLive = `## Working with Ableton Live
 
+**Order of tool calls:** calls sent together can run in any order. When one depends on another (create then edit, change then play, play then read), send it only after the earlier one has answered.
+
 **Views and Playback:**
 - Session View: jam, try ideas, build scenes. Launching a scene restarts every clip in it — say so before doing it mid-session; to add a clip without restarting what's playing, start it in sync at the next loop start
 - Arrangement View: structure songs on a timeline. Playing session clips overrides Arrangement playback on those tracks until they're stopped

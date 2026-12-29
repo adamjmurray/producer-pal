@@ -26,6 +26,20 @@ function said({
   return { playing, autoStop };
 }
 
+/**
+ * Expect the transport to have stopped within 80 ms before the end (120 BPM),
+ * and never past it.
+ * @param world - The transport
+ * @param endBeats - The end
+ */
+function expectStopJustBefore(
+  world: ReturnType<typeof setupTransport>,
+  endBeats: number,
+): void {
+  expect(world.songTime()).toBeLessThanOrEqual(endBeats);
+  expect(world.songTime()).toBeGreaterThan(endBeats - 0.16);
+}
+
 /** Let a watch that is still running finish: it never leaves the microtask queue. */
 const settle = (): Promise<void> => Promise.resolve();
 
@@ -50,7 +64,40 @@ describe("playback - stop at endTime", () => {
       autoStop: "stopped at 5|1",
     });
     expect(world.liveSet.call).toHaveBeenCalledWith("stop_playing");
-    // 16 beats, and no more than a tick or two past them
+    expectStopJustBefore(world, 16);
+  });
+
+  // Off the beat, so the end falls at different points between two steps.
+  it.each(["1|1", "1|1.03", "1|1.06", "1|1.09"])(
+    "never plays past the end on a playhead that moves in steps, from %s",
+    async (startTime) => {
+      const world = setupTransport({ playheadStepMs: 60 });
+
+      await playback({ action: PLAY, startTime, endTime: "5|1" });
+
+      expectStopJustBefore(world, 16);
+    },
+  );
+
+  it("doesn't guess past a playhead that stopped moving", async () => {
+    const world = setupTransport({ playheadStepMs: 2000 });
+
+    await playback({ action: PLAY, startTime: "1|1", endTime: "5|1" });
+
+    // Read as 12 for the whole last step, which is nowhere near the end.
+    expect(world.songTime()).toBeGreaterThanOrEqual(16);
+  });
+
+  it("lets a recording reach the end, so the take isn't cut short", async () => {
+    const world = setupTransport({ playheadStepMs: 60, recording: true });
+
+    await playback({
+      action: PLAY,
+      startTime: "1|1",
+      endTime: "5|1",
+      record: true,
+    });
+
     expect(world.songTime()).toBeGreaterThanOrEqual(16);
     expect(world.songTime()).toBeLessThan(16.2);
   });
@@ -61,7 +108,7 @@ describe("playback - stop at endTime", () => {
     const result = await playback({ action: PLAY, endTime: "4|1" });
 
     expect(result.autoStop).toBe("stopped at 4|1");
-    expect(world.songTime()).toBeGreaterThanOrEqual(12);
+    expectStopJustBefore(world, 12);
   });
 
   it("ignores the old playhead Live answers with right after a restart", async () => {
@@ -80,7 +127,7 @@ describe("playback - stop at endTime", () => {
     });
 
     expect(result.autoStop).toBe("stopped at 5|1");
-    expect(world.songTime()).toBeGreaterThanOrEqual(16);
+    expectStopJustBefore(world, 16);
   });
 
   it("waits out a transport that reads as stopped right after starting", async () => {
@@ -327,7 +374,7 @@ describe("playback - what replaces an armed stop", () => {
   it("drops it on stop", async () => {
     const world = armed();
 
-    playback({ action: "stop" });
+    void playback({ action: "stop" });
 
     expect(await playback({ action: WAIT })).toStrictEqual({
       playing: false,

@@ -34,9 +34,18 @@ describe("listener.genexpr and listener.js stats layout", () => {
   const stats = constant("STATS");
   const written = pokes();
 
-  it("writes every slot below STATS once, and none past it", () => {
-    expect([...written.keys()].toSorted((a, b) => a - b)).toStrictEqual(
-      Array.from({ length: stats }, (_, i) => i),
+  it("writes every slot below STATS once, and past it only the snap's number", () => {
+    expect([...written.keys()].toSorted((a, b) => a - b)).toStrictEqual([
+      ...Array.from({ length: stats }, (_, i) => i),
+      constant("SNAP"),
+    ]);
+  });
+
+  it("writes the snap's number last, after the slices", () => {
+    expect(constant("SNAP")).toBe(stats + 2 * constant("MAX_SLICES"));
+    expect(written.get(constant("SNAP"))).toBe("snap");
+    expect(genexpr.lastIndexOf("poke(stats,")).toBe(
+      genexpr.indexOf(`poke(stats, snap, ${constant("SNAP")});`),
     );
   });
 
@@ -86,7 +95,7 @@ describe("listener.genexpr and listener.js stats layout", () => {
 
   it("fits the stats and the most slices and peaks in the buffer at 44.1 kHz", () => {
     expect(code).toContain('"buffer~", bufferName, BUFFER_MS, 1)');
-    expect(stats + 2 * constant("MAX_SLICES")).toBeLessThanOrEqual(
+    expect(constant("SNAP")).toBeLessThan(
       (constant("BUFFER_MS") / 1000) * 44100,
     );
   });
@@ -106,6 +115,20 @@ describe("listener.genexpr and listener.js stats layout", () => {
     );
     expect(count(/\bks = 0;/g)).toBe(2);
     expect(count(/\bks = 0; kc = 0; sp = 0;/g)).toBe(2);
+  });
+
+  it("measures the audio as late as listener.js allows for, and passes it on time", () => {
+    const seconds = Number(
+      /^lateby = samplerate \* ([\d.]+);/m.exec(genexpr)?.[1],
+    );
+    const room = Number(/^Delay dl\((\d+)\), dr\(\1\);/m.exec(genexpr)?.[1]);
+
+    expect(seconds * 1000).toBe(constant("MEASURE_LATE_MS"));
+    expect(room).toBeGreaterThan(seconds * 192_000);
+    expect(genexpr).toMatch(
+      /^l = dl\.read\(lateby\);\nr = dr\.read\(lateby\);/m,
+    );
+    expect(genexpr).toMatch(/^out1 = in1;\nout2 = in2;/m);
   });
 
   it("keeps as many slices as listener.js reads", () => {

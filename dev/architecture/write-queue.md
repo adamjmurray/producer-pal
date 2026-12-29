@@ -20,12 +20,28 @@ another held track and slot numbers across a wait, and the rest of the second
 write landed on the wrong track. And a read sent in parallel with a write saw it
 half done: two of the three envelopes it was writing.
 
+- **Arrival order is the client's job.** Calls a model sends together may each
+  open a connection, and then arrive in any order (5 of 9 steps after 6 s idle),
+  which the queue can't see. So our own clients (the portal, the chat UI, voice,
+  the evals) send through `inOrderFetch` (`src/shared/mcp/in-order-fetch.ts`):
+  each request goes once the server has sent headers for the one before, which
+  it does on arrival. Waiting for the whole answer instead would hide the wait
+  from the timeout below, so a late write could land after its caller gave up. A
+  request with no headers after 1 s stops holding the rest, so order can still
+  be lost on a connection that slow. A longer limit would add up over several
+  calls and hide that wait from the timeout too. Other clients can still get it
+  wrong; the Skills tell models to send a call that depends on another after it
+  answers.
 - **What counts as a write:** a call to a tool that isn't `readOnlyHint`, unless
   its def's `changesSet` says these args leave the Set alone (a read action, a
   read-only `ppal-live-api` batch, firing clips except a synced launch).
   `ppal-manage` counts: undo and redo change the Set. Ending the undo step
   (`endUndoStep`, the queue's `afterWrite`) uses the same check, minus
   `ppal-manage`.
+- **Some calls hold the queue without writing** (the def's `holdsQueue`):
+  playback's `wait-for-stop`, and any play with `endAfter`. They answer once the
+  transport has stopped, and a read sent along with one is of what it played.
+  They end no undo step.
 - **The timeout counts from arrival.** A call that waited (in the queue, or on
   the link check ahead of it) is sent with what is left of its timeout, so its
   V8 deadline shrinks too, and the caller always hears back within its timeout,

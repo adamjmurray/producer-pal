@@ -7,7 +7,7 @@ import { type McpResponse } from "../../max-api-adapter.ts";
 import { nodeError, nodeInfo } from "../../node-for-max-logger.ts";
 import { markChangedNothing } from "../remote-script/forwarded/changed-nothing.ts";
 import { type RequestOverrides } from "../../helpers/request-overrides/request-overrides.ts";
-import { isWriteCall } from "./write-calls.ts";
+import { isQueuedCall } from "./write-calls.ts";
 import { whenFinished } from "./still-running.ts";
 
 /** `usedMs` is how much of its timeout the call used before the queue. */
@@ -62,7 +62,8 @@ type HeldRead = { remaining: number; release: () => void };
 const unanswered = new Set<TrackedWrite>();
 
 /**
- * Run write calls one at a time, in arrival order. V8 runs other requests
+ * Run write calls one at a time, in arrival order, along with the calls that hold
+ * the queue without writing (wait-for-stop). V8 runs other requests
  * while one waits on the remote script, so a parallel write could shift the
  * tracks or clips a waiting write already looked up.
  *
@@ -113,7 +114,7 @@ export function withWriteQueue(
       return notRunResponse(deviceOutOfTimeText(usedMs, timeoutMs));
     }
 
-    if (!isWriteCall(tool, args)) {
+    if (!isQueuedCall(tool, args)) {
       return unanswered.size === 0
         ? await sendAfter(tool, args, rest)
         : await holdRead(sendAfter, tool, args, rest, budget, signal);

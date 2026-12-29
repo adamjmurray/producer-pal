@@ -20,7 +20,7 @@ import { type RemoteScriptStatus } from "#src/mcp-server/rpc/remote-script/remot
 import { type RunningDevice } from "#src/portal/update/running-device.ts";
 import { withUpdateHint } from "#src/portal/update/update-connect-hint.ts";
 import { updatedNextSteps } from "#src/portal/update/full-connect-advice.ts";
-import { toCompactJSLiteral } from "#src/shared/compact/compact-serializer.ts";
+import { toCompactJSLiteral } from "#src/shared/mcp/compact-serializer.ts";
 import { VERSION } from "#src/shared/config.ts";
 import { manageToolOffered } from "#src/shared/tool-groups.ts";
 import { UP_TO_DATE_NEW_CHAT } from "#src/shared/version-check.ts";
@@ -146,7 +146,8 @@ export function updateSuccess(fullConnectSeen = true): McpContent {
   return textContent(
     toCompactJSLiteral({
       device: { from: OLD_VERSION, to: VERSION },
-      track: { path: "t1", name: "Producer Pal" },
+      // Where the device sits in basic-midi-4-track, as the real connect lists it.
+      track: { path: "t4", name: "5-MIDI" },
       nextSteps: updatedNextSteps(fullConnectSeen),
     }),
   );

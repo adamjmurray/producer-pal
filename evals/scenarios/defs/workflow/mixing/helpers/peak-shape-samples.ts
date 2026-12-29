@@ -2,10 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { extractToolResultText, parseToolResult } from "#evals/chat/mcp.ts";
-import { TOOLS } from "#evals/shared/tool-names.ts";
-import { setupCall as call } from "../listener-checks.ts";
-import { writeWav } from "./wav-file.ts";
+import { addListenedTake, type Take } from "./listened-take.ts";
 
 // The two recordings land after the Set's four MIDI tracks and the Producer
 // Pal track.
@@ -21,7 +18,7 @@ const BEAT_SECONDS = 0.5;
 const HIT_DELAY = 0.03;
 
 // The names say nothing about the sound: the model has to measure it.
-const TAKES = [
+const TAKES: Take[] = [
   { name: "Take 1", path: SPIKY, file: "take-1.wav", sampleAt: spikyAt },
   {
     name: "Take 2",
@@ -37,44 +34,8 @@ const TAKES = [
  * @param client - The MCP client
  */
 export async function addPeakShapeTakes(client: Client): Promise<void> {
-  for (const { name, path, file, sampleAt } of TAKES) {
-    const sampleFile = writeWav(file, SECONDS, (t) => {
-      const sample = sampleAt(t);
-
-      return [sample, sample];
-    });
-
-    await call(client, TOOLS.createTrack, { type: "audio", name });
-    await removeDevices(client, path);
-    await call(client, TOOLS.createClip, {
-      path: `${path}[1|1]`,
-      sampleFile,
-      warping: false,
-    });
-    // A default track preset can set the fader, so set it here.
-    await call(client, TOOLS.updateTrack, { path, gainDb: 0, pan: 0 });
-    await call(client, TOOLS.createDevice, {
-      deviceName: "PPal Listener",
-      path: `${path}/d+`,
-    });
-  }
-}
-
-// A default track preset can put devices on a new track. An EQ ahead of the
-// listener changes the readings, and a Utility offers a way to turn the take
-// down without choosing anything.
-async function removeDevices(client: Client, path: string): Promise<void> {
-  const result = await client.callTool({
-    name: TOOLS.readTrack,
-    arguments: { path, include: ["devices"] },
-  });
-  const track = parseToolResult(extractToolResultText(result)) as {
-    devices?: { id: string }[];
-  };
-  const ids = (track.devices ?? []).map((device) => device.id);
-
-  if (ids.length > 0) {
-    await call(client, TOOLS.delete, { id: ids.join(","), type: "device" });
+  for (const take of TAKES) {
+    await addListenedTake(client, take, SECONDS);
   }
 }
 

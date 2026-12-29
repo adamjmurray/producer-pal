@@ -40,6 +40,32 @@ committed.
   of those slices (the louder channel), and eight counts of samples whose peak
   (the louder channel) is above -3, -6, ... -24 dBFS. When its `snap` param
   changes it copies the sums into a buffer and restarts, in the same sample.
+- **The audio is measured 60 ms late** (it passes through on time). Live reports
+  a bar line up to about 32 ms after it and a transport start 10 to 40 ms after
+  (12.4.17), so measuring on time filed the attack of a hit on beat 1 in the bar
+  before (54 of 58 bar lines) and lost the start of every play. Late, 0 of 109
+  bar lines at 60, 120 and 180 BPM did, with six more listeners and a busy CPU
+  in the last run. The cost is a bar's last 13 to 62 ms, which count toward the
+  next bar, so a hit just before the line can land there. That was the better
+  side to err on: far more hits sit on a line than just before it. It still
+  shows: a silent bar straight after a loud one reads the loud one's peak, and
+  isn't called silent. Played by itself it reads right (12 of 12), so the Skill
+  says to do that. Working out from Live's reports where the line was, and
+  having gen~ wait that long before the split, cut the overlap to 0 to 15 ms,
+  but a few ms carry the peak just the same (0 of 24 silent bars read silent).
+  gen~ takes a message only at its next audio block, so a clean split needs a
+  transport signal in the audio itself. With a 2048 audio buffer a snap can also
+  land up to 46 ms late, so there a downbeat's attack can still land in the bar
+  before. `listener.genexpr` and `listener.js` each hold the number, and a test
+  keeps them equal.
+- **`listener-timing.test.ts`** runs the script on a made-up clock with Live's
+  delays, over many tempos, meters, audio blocks and restarts. Extend it before
+  adding or changing any wait.
+- **Live itself can skip the first hit of a play.** An audio clip played from
+  disk sometimes starts silent for up to 150 ms, so the hit isn't in the audio
+  and the reading is right to miss it. One-beat plays at 180 BPM: 7 of 96 from
+  disk, 0 of 96 with the clip in RAM (`ram_mode`); none of 224 at 120 and 150
+  BPM. Put clips in RAM before testing the listener's timing.
 - **v8** (`listener.js`) watches the song time and snaps at the first update
   after each bar line, so each bar gets its own sums. A jump back of 0.1 beats
   or more inside the same bar (a loop of one bar or less) ends that pass too: it
@@ -48,17 +74,48 @@ committed.
   counted in the Set's current time signature, like every other tool's song
   bars, so a signature change in the arrangement shifts the numbering. Fixing it
   here alone would put the listener's bars out of step with the rest. Audio
-  before the transport starts is dropped, and so is a bar heard for under a
-  quarter of its length. Replaying a bar replaces it, unless the replay is that
-  short. Each bar keeps its full length too, so a read can say when bars were
-  heard only in part. gen~ has one stats buffer, read 30 ms after a snap, so a
-  snap waits until the last one is read: a stop at `endTime` snaps a few ms
-  after the bar line does, and used to overwrite the last bar's sums.
+  before the transport starts is dropped, and so is a bar heard for under half a
+  beat, or an eighth of the bar if that is less, and never under 0.15 s, since
+  an `endAfter` stop can land that far into the next bar. So one beat counts in
+  any meter, less the 40 ms or so an `endTime` stop comes early. Replaying a bar
+  replaces it, unless the replay is that short. When a bar ended, and the tempo
+  and meter then, are noted as it ends: its sums arrive a little later, and a
+  change made in between must not look older than the bar. Each bar keeps its
+  full length too, so a read can say when bars were heard only in part. gen~ has
+  one stats buffer, so a snap waits until the last one is read: a stop at
+  `endTime` snaps a few ms after the bar line does, and used to overwrite the
+  last bar's sums.
+- **gen~ numbers its answer.** It takes a snap only on its next audio block, up
+  to 46 ms later with a 2048 buffer, and never while the device is off. So it
+  writes the snap's number last, and the script files a bar only once it sees
+  that number. With none in about 300 ms, it files nothing, and it leaves out
+  the next bar too when that one's sums would span the gap. A fixed wait instead
+  filed the bar before's numbers.
+- **After a stop** the listener hears of it, waits 60 ms for the last of the
+  late audio, and then saves the bar: 100 to 200 ms after the stop. A start
+  within the 60 ms closes the bar at once, and one just after it doesn't reset
+  the sums again: a second snap would queue and cut into the new play. Such a
+  start counts up to 46 ms of the old play in the new one.
+- **The call that stopped the transport waits for that**
+  (`listener-settling.ts`): a play with `endTime` or `endAfter`, `stop`,
+  `wait-for-stop`, and a locator edit that stops playback. It asks every
+  listener with `listener_status` until all are done, then answers. These calls
+  hold the write queue, so a read, change or play sent along with them runs only
+  once the bar is saved. The read itself doesn't wait: by then a later call
+  could have moved its track or started the next play. The wait is counted in
+  polls, about a second of them, since a busy Max holds up the listener and the
+  polls alike. If it runs out, the result says so in `listeners`. A listener
+  switched off takes about half a second to give up on its last bar, and the bar
+  keeps its older reading.
+- **Not covered:** a read sent while Live still plays, or right after a stop
+  made by hand with no call waiting for it.
 - **Reads** go over the plug-in host bus (op `listener_read`, see
   [plugin-hosting.md](plugin-hosting.md)): Producer Pal asks every Max audio
   effect on the track, and only a listener answers. It sums the asked bars and
   returns dB figures. Op `listener_info` is the light ask: it answers
-  `{listener: true, keepLast}` and nothing else, and every other op is ignored.
+  `{listener: true, keepLast}` and nothing else. Op `listener_status` names no
+  device, so every listener answers it: `playing` until it hears the transport
+  stop, then `filing` until the last bar is saved. Every other op is ignored.
 
 A band's level is its mid power plus its side power, which is the mean of its
 left and right power. So a mono band reads its mid alone, and one whose left and
@@ -204,9 +261,9 @@ Consequences of the run rule:
 - Stopping and resuming from the same place starts a new run, so a slot read
   after a resume gives only the bars since the resume.
 - Stopping a looping bar partway through a pass leaves that partial pass as the
-  bar when it is over a quarter of the earlier one; the read shows its shorter
+  bar when it is over an eighth of the earlier one; the read shows its shorter
   length.
-- A loop shorter than a quarter of a bar isn't measured: each pass is under the
+- A loop shorter than an eighth of a bar isn't measured: each pass is under the
   minimum share.
 
 Limits, by choice: a clip whose loop isn't whole bars is averaged over whole

@@ -25,6 +25,10 @@ export interface TransportOptions {
   neverStarts?: boolean;
   /** Where Live sends the start position when the transport stops */
   startTimeAfterStop?: number;
+  /** How often Live moves the playhead it answers with; smooth by default */
+  playheadStepMs?: number;
+  /** Arrangement record is on */
+  recording?: boolean;
   /** How many tracks the Set lists */
   trackCount?: number;
 }
@@ -63,11 +67,11 @@ export interface Transport {
  */
 export function setupTransport(options: TransportOptions = {}): Transport {
   const { tempo = 120, startLagMs = 0 } = options;
+  const stepBeats = ((options.playheadStepMs ?? 0) / 60_000) * tempo;
   const realNow = Date.now();
   let skewMs = 0;
   let playing = options.playing === true;
-  let songTime = options.songTime ?? 0;
-  let startTime = options.startTime ?? 0;
+  let { songTime = 0, startTime = 0 } = options;
   // What Live answers until a start has settled
   let stale: { until: number; playing: boolean; songTime: number } | null =
     null;
@@ -92,6 +96,7 @@ export function setupTransport(options: TransportOptions = {}): Transport {
         return numerator;
       },
       signature_denominator: 4,
+      record_mode: options.recording === true ? 1 : 0,
       tracks: children(
         ...Array.from(
           { length: options.trackCount ?? 0 },
@@ -119,13 +124,11 @@ export function setupTransport(options: TransportOptions = {}): Transport {
           throw new Error("playhead unreadable");
         }
 
-        return settled() ? songTime : stale?.songTime;
+        return settled() ? inSteps(songTime, stepBeats) : stale?.songTime;
       },
     },
     methods: {
-      start_playing: () => {
-        start();
-      },
+      start_playing: start,
       stop_playing: () => {
         playing = false;
         startTime = options.startTimeAfterStop ?? startTime;
@@ -194,6 +197,15 @@ export function setupTransport(options: TransportOptions = {}): Transport {
       tick = hook;
     },
   };
+}
+
+/**
+ * @param beats - Where the playhead is
+ * @param stepBeats - How far it moves at a time, or 0 when it moves smoothly
+ * @returns Where it reads
+ */
+function inSteps(beats: number, stepBeats: number): number {
+  return stepBeats > 0 ? Math.floor(beats / stepBeats) * stepBeats : beats;
 }
 
 /**

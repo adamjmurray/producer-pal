@@ -215,14 +215,18 @@ describe("listener.js", () => {
     expect(read(rig).allBars).toBe("");
   });
 
-  it("drops a bar it heard less than a quarter of", () => {
+  // A bar at the rig's 120 BPM is 2 s, or 96000 samples; a beat is 24000.
+  it.each([
+    ["drops a bar it heard less than an eighth of", 11_000, ""],
+    ["files a bar it heard one beat of, less what a play loses", 16_000, "1"],
+  ])("%s", (_, samples, allBars) => {
     const rig = loadListener();
 
     rig.playing(true);
-    rig.setSums(oneSecond(0.01, 0.5).with(0, 20000));
+    rig.setSums(oneSecond(0.01, 0.5).with(0, samples));
     rig.at(4);
 
-    expect(read(rig).allBars).toBe("");
+    expect(read(rig).allBars).toBe(allBars);
   });
 
   it("files the bar it stopped in", () => {
@@ -233,6 +237,191 @@ describe("listener.js", () => {
     rig.playing(false);
 
     expect(read(rig).allBars).toBe("3");
+  });
+
+  it("waits for the last of the late audio before it closes a stopped bar", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.holdReads();
+    rig.setSums(oneSecond(0.01, 0.5).with(0, 40_000));
+    rig.playing(false);
+    // The rest of the bar's audio comes through after the stop.
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.elapse();
+
+    expect(read(rig)).toStrictEqual(
+      expect.objectContaining({ allBars: "1", seconds: 1 }),
+    );
+  });
+
+  it("closes a stopped bar at once when the transport starts again, with one snap", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.holdReads();
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.playing(false);
+
+    const before = rig.snaps();
+
+    rig.at(8);
+    rig.playing(true);
+    expect(rig.snaps()).toBe(before + 1);
+
+    rig.setSums(oneSecond(0.04, 0.8));
+    rig.elapse();
+    rig.at(12);
+    rig.elapse();
+
+    expect(read(rig).allBars).toBe("1, 3");
+    expect(read(rig, { from: 1, to: 1 }).peak).toBe(-6);
+    expect(read(rig, { from: 3, to: 3 }).peak).toBe(-1.9);
+  });
+
+  it("doesn't snap for a start while the stopped bar is being stored", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.holdReads();
+    rig.playing(false);
+    // The hold ends and the snap goes out; its store is still to come.
+    rig.elapseOnce();
+
+    const before = rig.snaps();
+
+    rig.playing(true);
+    expect(rig.snaps()).toBe(before);
+    rig.elapse();
+    expect(rig.snaps()).toBe(before);
+    expect(read(rig).allBars).toBe("1");
+  });
+
+  it("dates a bar when it ended, and by the tempo then, not when its sums arrive", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.holdReads();
+    rig.clock(5000);
+    rig.playing(false);
+    // Before the sums arrive, a change lands and the tempo doubles.
+    rig.clock(5080);
+    rig.tempo(240);
+    rig.elapse();
+
+    expect(read(rig)).toStrictEqual(
+      expect.objectContaining({ lastHeardAt: 5000, fullSeconds: 2 }),
+    );
+  });
+
+  it.each([
+    [12, 8, 0.2],
+    [9, 8, 0.2],
+    [7, 8, 0.2],
+    [4, 4, 0.45],
+  ])(
+    "lets one beat of %i/%i at 120 BPM replace a whole bar",
+    (signature_numerator, signature_denominator, seconds) => {
+      const rig = loadListener({ signature_numerator, signature_denominator });
+      const bar = (signature_numerator * 2) / signature_denominator;
+
+      rig.playing(true);
+      rig.setSums(oneSecond(0.01, 0.5).with(0, 48_000 * bar));
+      rig.playing(false);
+      rig.playing(true);
+      rig.setSums(oneSecond(0.04, 0.8).with(0, 48_000 * seconds));
+      rig.playing(false);
+
+      expect(read(rig).peak).toBe(-1.9);
+    },
+  );
+
+  it("says it is busy from a start until the last bar is filed", () => {
+    const rig = loadListener();
+    const status = (): unknown => rig.ask({ op: "listener_status" });
+    const idle = {
+      success: true,
+      listener: true,
+      playing: false,
+      filing: false,
+    };
+
+    expect(status()).toStrictEqual(idle);
+    rig.playing(true);
+    expect(status()).toStrictEqual({ ...idle, playing: true });
+
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.holdReads();
+    rig.playing(false);
+    expect(status()).toStrictEqual({ ...idle, filing: true });
+    // The hold is over and the snap is out: its store is still to come.
+    rig.elapseOnce();
+    expect(status()).toStrictEqual({ ...idle, filing: true });
+    rig.elapse();
+    expect(status()).toStrictEqual(idle);
+    expect(read(rig).allBars).toBe("1");
+  });
+
+  it("keeps a bar in a fast x/8 meter when a late stop runs a little into it", () => {
+    const rig = loadListener({
+      signature_numerator: 6,
+      signature_denominator: 8,
+      tempo: 180,
+    });
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.playing(false);
+    rig.playing(true);
+    rig.setSums(oneSecond(0.04, 0.8).with(0, 48_000 * 0.14));
+    rig.playing(false);
+
+    expect(read(rig).peak).toBe(-6);
+  });
+
+  it("files nothing while the device is off, nor the bar that spans the gap", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+    rig.deviceOn(false);
+    rig.at(8);
+    rig.at(12);
+    expect(read(rig).allBars).toBe("1");
+
+    // Bar 4's snap goes out while it is off, and is taken once it is back on.
+    rig.holdReads();
+    rig.at(16);
+    rig.deviceOn(true);
+    rig.elapse();
+    expect(read(rig).allBars).toBe("1");
+
+    rig.at(20);
+    rig.elapse();
+    expect(read(rig).allBars).toBe("1, 5");
+  });
+
+  it("waits for gen~ to take the snap before it reads the sums", () => {
+    const rig = loadListener();
+
+    rig.playing(true);
+    rig.setSums(oneSecond(0.01, 0.5));
+    rig.at(4);
+    rig.setSums(oneSecond(0.04, 0.8));
+    rig.holdReads();
+    // The next audio block is still to come.
+    rig.deviceOn(false);
+    rig.at(8);
+    rig.elapseOnce();
+    rig.elapseOnce();
+    expect(read(rig).allBars).toBe("1");
+
+    rig.deviceOn(true);
+    rig.elapse();
+    expect(read(rig, { from: 2, to: 2 }).peak).toBe(-1.9);
   });
 
   it("files a bar whose stop snaps before the bar line's snap is read", () => {

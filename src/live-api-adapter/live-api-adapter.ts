@@ -6,7 +6,7 @@ import "./live-api-extensions.ts";
 import "#src/polyfills/es2023-array.ts";
 
 import { V8_STARTED_ROUTE } from "#src/shared/max/contracts/v8-started-contract.ts";
-import { toCompactJSLiteral } from "#src/shared/compact/compact-serializer.ts";
+import { toCompactJSLiteral } from "#src/shared/mcp/compact-serializer.ts";
 import { MIN_LIVE_VERSION, VERSION } from "#src/shared/config.ts";
 import {
   formatErrorResponse,

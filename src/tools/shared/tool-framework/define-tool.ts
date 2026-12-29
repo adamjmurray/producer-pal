@@ -44,6 +44,9 @@ export interface ToolOptions {
   // queue (write-queue.ts) and gets no undo step closed after it
   // (end-undo-step.ts).
   changesSet?: (args: Record<string, unknown>) => boolean;
+  // Whether a call that leaves the Set alone still takes a turn in the write
+  // queue, so calls sent after it wait for its answer.
+  holdsQueue?: (args: Record<string, unknown>) => boolean;
   // Param descriptions/exclusions/enum-trims are co-located on each param via
   // param() (see modal-config.ts) — there is no separate override config.
   inputSchema: Record<string, ZodType>;
@@ -107,6 +110,7 @@ export function defineTool(
       description,
       omitInSmallModel: _omitInSmallModel,
       changesSet: _changesSet,
+      holdsQueue: _holdsQueue,
       ...toolConfig
     } = options;
 

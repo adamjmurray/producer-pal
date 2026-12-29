@@ -20,6 +20,12 @@ export interface World {
   buffer: number[];
   /** Delayed Tasks waiting for elapse(); null runs them at once */
   held: (() => void)[] | null;
+  /** How many snaps gen~ has been sent */
+  snaps: number;
+  /** Whether the device is on: off, gen~ runs no audio and takes no snap */
+  deviceOn: boolean;
+  /** The number of the last snap sent */
+  lastSnap: number;
   now: number;
   keepLastOn: boolean;
   /** The ids of the devices in the chain the device is in */

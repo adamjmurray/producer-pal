@@ -194,3 +194,19 @@ describe("withWriteQueue send order", () => {
     expect(send).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("a read behind a wait-for-stop", () => {
+  it("goes once the wait answers", async () => {
+    const { sent, call } = setup();
+    const calls = [
+      call("ppal-playback", { action: "wait-for-stop" }),
+      call(READ, {}),
+    ];
+
+    await settle();
+    expect(sent).toHaveLength(1);
+    await answer(sent, 0);
+    expect(sent[1]?.tool).toBe(READ);
+    await finish(sent, calls);
+  });
+});

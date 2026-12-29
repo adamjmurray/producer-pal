@@ -106,7 +106,7 @@ export const standardDriver = `${SKILLS_HEADER}
  * carve exists for, and at this size the authoring half is a third of the
  * document.
  *
- * Three `## Rules` bullets stay inline as a DECISION, not an oversight: their
+ * Four `## Rules` bullets stay inline as a DECISION, not an oversight: their
  * natural gates are the clip writers, the read tools, and everyone, and each is
  * one line, so a fragment apiece is more include line and more permanent slot
  * name than the text it would save.
@@ -138,6 +138,7 @@ export const basicDriver = `${SKILLS_HEADER}
 - Set clip length explicitly: \`4bar\`, \`1bar\`, \`n/4\`.
 @include "./duplicate-basic.md"
 - Read the set/track/clip to get IDs, indices, scale, and drum map — don't ask the user for what you can look up, and never guess a track.
+- Calls sent together can run in any order. When one depends on another, send it after the earlier one has answered.
 - If a tool call errors, read the message, fix the arguments, retry — don't claim it's unsupported.
 
 @include "./getting-help-basic.md"

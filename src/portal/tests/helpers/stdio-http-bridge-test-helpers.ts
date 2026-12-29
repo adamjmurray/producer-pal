@@ -181,6 +181,7 @@ export async function expectRequestHeaders(
     requestInit: {
       headers: { [PORTAL_VERSION_HEADER]: VERSION, ...expectedHeaders },
     },
+    fetch: expect.any(Function),
   });
   expect(fetchSpy).not.toHaveBeenCalled();
 

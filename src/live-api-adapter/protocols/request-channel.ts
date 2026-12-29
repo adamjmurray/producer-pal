@@ -70,6 +70,7 @@ interface RequestChannel {
     timeoutMs?: number,
   ) => Promise<T>;
   probe: (payload: string) => ChannelResult | null;
+  probeAll: (payload: string) => ChannelResult[];
   receive: (requestId: string, responseJson: string) => void;
 }
 
@@ -81,6 +82,26 @@ interface RequestChannel {
 export function requestChannel(spec: ChannelSpec): RequestChannel {
   const pending = new Map<string, Pending>();
   let nextRequestId = 1;
+
+  // Both probes: collects what is answered before the transmit returns.
+  const probeAll = (payload: string): ChannelResult[] => {
+    const requestId = `${spec.idPrefix}${nextRequestId++}`;
+    const answers: ChannelResult[] = [];
+
+    pending.set(requestId, {
+      resolve: (result) => answers.push(result),
+      cancelTimeout: () => {},
+      takesMany: true,
+    });
+
+    try {
+      transmitRequest(requestId, payload);
+    } finally {
+      pending.delete(requestId);
+    }
+
+    return answers;
+  };
 
   const transmitRequest = (requestId: string, payload: string): void => {
     if (spec.transmit) {
@@ -166,24 +187,15 @@ export function requestChannel(spec: ChannelSpec): RequestChannel {
      * @returns The answer, or null when none came during the transmit
      */
     probe(payload: string): ChannelResult | null {
-      const requestId = `${spec.idPrefix}${nextRequestId++}`;
-      let answer: ChannelResult | null = null;
-
-      pending.set(requestId, {
-        resolve: (result) => {
-          answer = result;
-        },
-        cancelTimeout: () => {},
-      });
-
-      try {
-        transmitRequest(requestId, payload);
-      } finally {
-        pending.delete(requestId);
-      }
-
-      return answer;
+      return probeAll(payload)[0] ?? null;
     },
+
+    /**
+     * A probe that several other ends can answer.
+     * @param payload - The request body, already serialized
+     * @returns Every answer that came during the transmit
+     */
+    probeAll,
 
     /**
      * Hand Node's answer to the call that is waiting for it.
@@ -201,7 +213,10 @@ export function requestChannel(spec: ChannelSpec): RequestChannel {
         return;
       }
 
-      pending.delete(requestId);
+      if (waiting.takesMany !== true) {
+        pending.delete(requestId);
+      }
+
       waiting.cancelTimeout();
 
       try {
@@ -220,6 +235,8 @@ export function requestChannel(spec: ChannelSpec): RequestChannel {
 interface Pending {
   resolve: (result: ChannelResult) => void;
   cancelTimeout: () => void;
+  /** Stays open for more answers until its probe ends */
+  takesMany?: true;
 }
 
 /**

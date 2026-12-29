@@ -14,8 +14,8 @@
 // channel) is above -3, -6, ... -24 dBFS (each counts every sample above its
 // level, so the counts nest), 46 on: K-weighted mean power (L + R) of each
 // 100 ms slice, 558 on: each slice's peak (the louder channel), in the same
-// order. listener.js has the same numbers (STATS, BINS, MAX_SLICES): keep them
-// in step.
+// order, 1070 the number of the snap all of this came from. listener.js has the
+// same numbers (STATS, BINS, MAX_SLICES, SNAP): keep them in step.
 
 // Filter state lives in Data, one row per biquad: a History inside a gen
 // function is shared by every call to it, so it can't hold per-filter state.
@@ -93,6 +93,9 @@ Data kslices(512);
 Data pslices(512);
 History inited(0);
 
+// The audio is measured 60 ms late, so a snap sent just after a bar line still
+// catches the line. Room for that at 192 kHz.
+Delay dl(19200), dr(19200);
 Param snap(0);
 Buffer stats("ppal-listener-unbound");
 History lastsnap(0);
@@ -130,10 +133,14 @@ if (inited != samplerate) {
 	inited = samplerate + z * 0;
 }
 
-l = in1;
-r = in2;
-out1 = l;
-out2 = r;
+out1 = in1;
+out2 = in2;
+dl.write(in1);
+dr.write(in2);
+// listener.js has the same number (MEASURE_LATE_MS).
+lateby = samplerate * 0.06;
+l = dl.read(lateby);
+r = dr.read(lateby);
 
 if (snap != lastsnap) {
 	// A slice cut short by the snap counts if half of it was heard.
@@ -168,6 +175,8 @@ if (snap != lastsnap) {
 	q1 = 0; q2 = 0; q3 = 0; q4 = 0; q5 = 0; q6 = 0; q7 = 0;
 	c1 = 0; c2 = 0; c3 = 0; c4 = 0; c5 = 0; c6 = 0; c7 = 0;
 	ab1 = 0; ab2 = 0; ab3 = 0; ab4 = 0; ab5 = 0; ab6 = 0; ab7 = 0; ab8 = 0;
+	// Last, so the script sees it only once the rest is in place.
+	poke(stats, snap, 1070);
 	lastsnap = snap;
 }
 

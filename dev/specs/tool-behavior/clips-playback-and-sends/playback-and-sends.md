@@ -51,12 +51,19 @@ there, so a caller can play bars for a listener without the user. How:
 `dev/live-api/auto-stop.md`.
 
 - **The stop is armed, and lands whether or not a call is waiting for it.** A
-  watch that outlives the request stops the transport once the playhead passes
-  `endTime`, about 10 to 40 ms late.
+  watch that outlives the request stops the transport up to about 40 ms before
+  `endTime`, so nothing that starts there is heard. While recording into the
+  Arrangement it stops just after instead, so a take is never cut short. A play
+  under about 0.2 s can run past its end.
 - **The call holds for the stop**, up to the request deadline less 5 s and never
   more than 30 s, then answers `autoStop`: `"stopped at 9|1"`, or
   `"playing, about 12s left; wait-for-stop holds until it stops"`. The time left
   is beats left at the current tempo, so a tempo change makes it wrong.
+- **A call that stopped the transport waits for the PPal Listeners to save their
+  last bar**, so a read sent after it, or along with it, finds this play. It
+  takes 100 to 200 ms, and nothing in a Set with no listener. After about a
+  second it answers anyway, with `listeners` saying the last bar can read as an
+  earlier play. `stop` waits the same way.
 - **`wait-for-stop` holds the same way on a stop already armed** and gives the
   same answer. With none armed it answers at once: `"no stop armed"`, with
   `playing` read off the transport. Once a stop has ended it repeats how, until
@@ -82,7 +89,9 @@ there, so a caller can play bars for a listener without the user. How:
   else unless it has to put the start position back.
 - **The hold goes through the write queue**, like a synced launch's wait: reads
   and writes that arrive meanwhile wait behind it. Between calls the watch runs
-  beside other requests; a slow one can delay the stop by its own length.
+  beside other requests; a slow one can delay the stop by its own length. A
+  `stop` waits its turn too, so another client can't cut a hold short: it lands
+  once the hold ends, up to 30 s later. Stopping in Live works at once.
 - **Reloading the device drops an armed stop** without a word, and playback runs
   on.
 
@@ -158,7 +167,7 @@ position, so `startTime` and `endTime` record an exact range.
 - **A take replaces what was in its range** on an armed track: an existing
   arrangement clip there is cut.
 - **The `endTime` stop lands about 20 to 80 ms late**, so a take runs that much
-  past the range. Not compensated.
+  past the range. On purpose: a plain play stops just before its end instead.
 - **After the action lands, an error names it**: `arrangement record on`, then
   `recording started` once the transport is started.
 - **Without `record: true`, `play-arrangement` plays without recording.** With

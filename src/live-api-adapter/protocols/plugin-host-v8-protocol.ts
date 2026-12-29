@@ -126,6 +126,31 @@ export function probePluginHost(
   return channel.probe(payload) as PluginHostResponse | null;
 }
 
+/** Where one PPal Listener is in measuring a play. */
+interface ListenerStatus {
+  /** It hasn't heard the transport stop */
+  playing: boolean;
+  /** The last bar is still to be filed */
+  filing: boolean;
+}
+
+/**
+ * Ask every PPal Listener in the Set where it is. The request names no device,
+ * so plug-in host wrappers ignore it, and a Set with no listener answers with
+ * nothing at once.
+ * @returns One status per listener
+ */
+export function askListenerStatus(): ListenerStatus[] {
+  return channel
+    .probeAll(JSON.stringify({ op: "listener_status" }))
+    .filter((reply) => reply.success)
+    .map((reply) => {
+      const { playing, filing } = reply as PluginHostResponse;
+
+      return { playing: playing === true, filing: filing === true };
+    });
+}
+
 /**
  * Handle plugin_host_response message from a wrapper device.
  * @param requestId - Request identifier
