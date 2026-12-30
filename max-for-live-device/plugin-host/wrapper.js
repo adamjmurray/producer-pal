@@ -3397,6 +3397,7 @@ function setParams(changes) {
 // Entry: {index | name, text?, number?, bare?}. `number` is in the units
 // Producer Pal compares in (Hz, ms). `bare` says the text had no unit, so the
 // number is in the unit the param shows now: 3 on "2.50 kHz" means 3 kHz.
+// A ratio ("4:1") comes as text alone and is read here.
 // Result per entry: {ok, index, name, value, display, scale?, floor?, range?}.
 // `scale` is what a bare number was multiplied by to reach the compare units,
 // `floor` says "-inf" landed on the lowest number the param shows because no
@@ -3746,7 +3747,7 @@ function searchValue(index, { text, number, bare }, before, samples = samplePara
   const floor = lowestEnd(samples, text);
 
   if (floor) return floor;
-  if (number == null) return { error: noMatch(samples, text) };
+  if (number == null) return searchRatio(index, samples, text);
 
   const unitError = bare ? null : wrongUnit(samples, text);
 
@@ -3767,6 +3768,28 @@ function searchValue(index, { text, number, bare }, before, samples = samplePara
   }
 
   return { error: noMatch(samples, text ?? String(number)) };
+}
+
+// "4:1" on a param that shows ratios to 1 ("4.00:1", "4.0 : 1"). Any other text
+// or param is refused: 4:1 must not become 4 Hz.
+function searchRatio(index, samples, text) {
+  const ratio = ratioNumber(String(text ?? ""));
+  // "1:1" alone doesn't count: a param showing "1:1" to "1:10" has it too.
+  const showsRatios = samples.some((s) => (ratioNumber(s.display) ?? 1) !== 1);
+  const found =
+    ratio == null || !showsRatios ? null : bisect(index, samples, ratio, ratioNumber);
+
+  return found ?? { error: noMatch(samples, text) };
+}
+
+// TS reads a ratio the same way (isRatio in hosted-landed-number.ts).
+const RATIO = /^\s*\+?\s*(\d+\.?\d*|\.\d+)\s*:\s*1(?:\.0+)?\s*$/;
+
+// The 4 of "4:1", or null for anything else, "1:4" included.
+function ratioNumber(display) {
+  const ratio = RATIO.exec(display);
+
+  return ratio && Number(ratio[1]);
 }
 
 // A minus before a number, at the start or right after "[", becomes a hyphen, so
@@ -3935,8 +3958,9 @@ function unitPastPlainNumbers(samples, text, { from, to }) {
   return `"${text}" is out of range; the param shows plain numbers from ${from} to ${to}, with no unit`;
 }
 
-function bisect(index, samples, target) {
-  const shown = samples.map((s) => displayNumber(s.display));
+// `read` takes the number from a display, or null when it shows none.
+function bisect(index, samples, target, read = displayNumber) {
+  const shown = samples.map((s) => read(s.display));
   const numeric = shown.filter((n) => n != null);
 
   if (numeric.length < 2) return null;
@@ -3961,7 +3985,7 @@ function bisect(index, samples, target) {
     outlet(0, index, mid);
 
     const display = String(readParam(index).display ?? "");
-    const n = displayNumber(display);
+    const n = read(display);
 
     // No number: past the last one, toward the end that shows none. Between
     // two numbers it's a gap ("Off"), and the closest so far stands.
@@ -3979,12 +4003,15 @@ function bisect(index, samples, target) {
 
   // The end shows no number: past the last one, toward a word ("Max").
   const end = shown[from] == null ? from : shown[to] == null ? to : null;
-  const range =
-    end == null || beforeInfinity(samples[end].display, best, target)
-      ? null
-      : rangePassed(index, samples, best, target);
+  const past =
+    end != null &&
+    !beforeInfinity(samples[end].display, best, target) &&
+    isPast(best, target);
+  const range = past ? shownRange(index, samples) : null;
+  // Ratios have no range to name (scaleOf), but one can still be past the last.
+  const outside = range != null || (past && read === ratioNumber);
 
-  return { value: best.value, ...(range ? { outside: true, range } : {}) };
+  return { value: best.value, ...(outside && { outside }), ...(range && { range }) };
 }
 
 // Whether a target past the last number still lies before an infinite end, as
@@ -4000,9 +4027,11 @@ function beforeInfinity(display, best, target) {
 // The param's range when the target is past the closest number it shows, not
 // just within its last digit. Null when it isn't, or there is no range to name.
 function rangePassed(index, samples, best, target) {
-  return Math.abs(best.number - target) > halfLastDigit(best.display)
-    ? shownRange(index, samples)
-    : null;
+  return isPast(best, target) ? shownRange(index, samples) : null;
+}
+
+function isPast(best, target) {
+  return Math.abs(best.number - target) > halfLastDigit(best.display);
 }
 
 // The samples the target lies between, as {from, to, loIsLow}: the first two
