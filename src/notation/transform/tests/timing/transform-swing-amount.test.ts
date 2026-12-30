@@ -130,7 +130,7 @@ describe("a swing() amount at or past its grid", () => {
 
   it("is not judged in an audio transform, which has no swing grid to check", () => {
     expect(() =>
-      tryParseTransform("gain = swing(0.6, n/8)", 4, undefined, "audio"),
+      tryParseTransform("gain = swing(0.6, n/8)", 4, 4, "audio"),
     ).not.toThrow();
   });
 });

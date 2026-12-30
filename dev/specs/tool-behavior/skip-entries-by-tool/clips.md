@@ -95,9 +95,10 @@ Part of [Skip entries, tool by tool](README.md).
 - **update-clip: a clip whose new meter can't read the notes or transforms is a
   skip.** A bar|beat range or constant that is fine in one clip's meter and not
   in another's (`1|5-2|1` is a bar in 4/4, backwards in 3/4) is checked per
-  meter, with the meter each clip will have after `timeSignature`. A clip that
-  can't read it is `{id, ok: false, detail: <the parse error>}`, written nothing
-  (not even its meter or name), and the other clips go on. The call is refused
+  meter, with the meter each clip will have after `timeSignature`. Audio clips
+  are checked the same way, though they then ignore the range. A clip that can't
+  read it is `{id, ok: false, detail: <the parse error>}`, written nothing (not
+  even its meter or name), and the other clips go on. The call is refused
   instead when every meter fails, or a clip the call will split fails: a cut
   can't be undone.
 - **create-clip answers per destination named.** Its `path` list, clip slots and

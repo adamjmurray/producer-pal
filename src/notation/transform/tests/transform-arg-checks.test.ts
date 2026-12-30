@@ -65,7 +65,7 @@ describe("a pitch name used as a number", () => {
   it("is not judged for the other kind of clip, which ignores the line", () => {
     expect(() => tryParseTransform("gain = C3", 4, 4)).not.toThrow();
     expect(() =>
-      tryParseTransform("velocity = C3", 4, undefined, "audio"),
+      tryParseTransform("velocity = C3", 4, 4, "audio"),
     ).not.toThrow();
   });
 });
@@ -172,9 +172,9 @@ describe("a built-in function's argument count", () => {
     expect(() =>
       tryParseTransform("where(note.pitch > round()): velocity = 1", 4, 4),
     ).toThrow("round() needs exactly 1 argument");
-    expect(() =>
-      tryParseTransform("gain = ramp(0)", 4, undefined, "audio"),
-    ).toThrow("ramp() needs exactly 2 arguments");
+    expect(() => tryParseTransform("gain = ramp(0)", 4, 4, "audio")).toThrow(
+      "ramp() needs exactly 2 arguments",
+    );
   });
 
   it("counts positional arguments only, not the sync and raw keywords", () => {

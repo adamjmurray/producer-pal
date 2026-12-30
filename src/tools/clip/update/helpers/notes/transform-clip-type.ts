@@ -24,7 +24,13 @@ export function checkTransformsForClipType(
   }
 
   const isAudioClip = (clip.getProperty("is_audio_clip") as number) > 0;
-  const { timeSigDenominator } = getTimeSignature(params.timeSignature, clip);
+  const { timeSigNumerator, timeSigDenominator } = getTimeSignature(
+    params.timeSignature,
+    clip,
+  );
+  // A MIDI clip's gain/pitchShift line whose range only fits its own meter isn't
+  // dropped here; it is reported as the transform runs.
+  const beatsPerBar = isAudioClip ? timeSigNumerator : 4;
   const checked = { ...params };
 
   // preTransforms on an audio clip are refused whole elsewhere
@@ -37,7 +43,12 @@ export function checkTransformsForClipType(
 
   for (const [param, key, value] of edits) {
     const reason = value
-      ? transformIgnoredForClipType(value, isAudioClip, timeSigDenominator)
+      ? transformIgnoredForClipType(
+          value,
+          isAudioClip,
+          beatsPerBar,
+          timeSigDenominator,
+        )
       : null;
 
     if (reason != null) {

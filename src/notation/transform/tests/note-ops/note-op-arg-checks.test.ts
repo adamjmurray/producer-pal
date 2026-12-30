@@ -190,8 +190,6 @@ describe("note op arguments that are wrong for every clip", () => {
   });
 
   it("leaves note ops alone in an audio transform, which ignores them", () => {
-    expect(() =>
-      tryParseTransform("ratchet(0)", 4, undefined, "audio"),
-    ).not.toThrow();
+    expect(() => tryParseTransform("ratchet(0)", 4, 4, "audio")).not.toThrow();
   });
 });

@@ -46,26 +46,16 @@ describe("a waveform period that uses a note property", () => {
 
   it("is accepted with an audio variable in an audio transform", () => {
     expect(() =>
-      tryParseTransform("gain = sin(audio.gain)", 4, undefined, "audio"),
+      tryParseTransform("gain = sin(audio.gain)", 4, 4, "audio"),
     ).not.toThrow();
     expect(() =>
-      tryParseTransform(
-        "gain = sin(audio.pitchShift + n/4)",
-        4,
-        undefined,
-        "audio",
-      ),
+      tryParseTransform("gain = sin(audio.pitchShift + n/4)", 4, 4, "audio"),
     ).not.toThrow();
   });
 
   it("is refused for an audio transform", () => {
     expect(() =>
-      tryParseTransform(
-        "gain = -6 + 3 * sin(note.start)",
-        4,
-        undefined,
-        "audio",
-      ),
+      tryParseTransform("gain = -6 + 3 * sin(note.start)", 4, 4, "audio"),
     ).toThrow("sin() period is a cycle length");
   });
 

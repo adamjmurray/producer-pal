@@ -437,8 +437,8 @@ export function evaluateTransform(
  * @param transformString - Transform expression string
  * @param timeSigDenominator - Time signature denominator; converts `±n`
  *   beat-position offsets in a `timeRange` to musical beats during the parse
- * @param timeSigNumerator - Time signature numerator (musical beats per bar), or
- *   omitted as audio clips do; lets a `-n` range-bound offset borrow across a bar line during the parse
+ * @param timeSigNumerator - Time signature numerator (musical beats per bar);
+ *   orders `timeRange` bounds and lets a `-n` offset borrow across a bar line
  * @param clipType - The kind of clip the transform will run on
  * @returns Parsed AST
  * @throws Error with formatted message if parsing or the argument checks fail
@@ -446,7 +446,7 @@ export function evaluateTransform(
 export function tryParseTransform(
   transformString: string,
   timeSigDenominator: number,
-  timeSigNumerator?: number,
+  timeSigNumerator: number,
   clipType: "midi" | "audio" = "midi",
 ): ReturnType<typeof parseTransform> {
   const options = { timeSigDenominator, beatsPerBar: timeSigNumerator };
@@ -469,7 +469,7 @@ export function tryParseTransform(
     throw error;
   }
 
-  checkTransformArgs(ast, timeSigNumerator ?? 4, timeSigDenominator, clipType);
+  checkTransformArgs(ast, timeSigNumerator, timeSigDenominator, clipType);
 
   return ast;
 }

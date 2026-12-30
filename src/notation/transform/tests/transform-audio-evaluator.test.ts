@@ -319,6 +319,33 @@ describe("Audio Transform Evaluator", () => {
     });
   });
 
+  describe("timeRange order in the clip's meter", () => {
+    const inMeter = (barDuration: number, timeSigDenominator: number) => ({
+      clipDuration: barDuration,
+      clipIndex: 0,
+      clipCount: 1,
+      barDuration,
+      timeSigDenominator,
+    });
+
+    it("reads a 6/8 range with beats past 4", () => {
+      const result = applyAudioTransform(
+        0,
+        0,
+        "1|5-1|*: velocity += 5\ngain = -6",
+        inMeter(6, 8),
+      );
+
+      expect(result.gain).toBe(-6);
+    });
+
+    it("throws for a range backwards in the clip's meter", () => {
+      expect(() =>
+        applyAudioTransform(0, 0, "1|4-1|*: gain = -6", inMeter(3, 4)),
+      ).toThrow("Invalid time range: end 1|* is before start 1|4");
+    });
+  });
+
   describe("pitch selector handling", () => {
     beforeEach(() => {
       vi.mocked(emitWarning).mockClear();

@@ -13,7 +13,7 @@ import { collectClipResults } from "./overwrites/overwritten-copies.ts";
 /**
  * Refuse transforms the copies can't read, before any copy is made: one onto an
  * arrangement clip replaces it. A copy keeps its source's meter, and a
- * transform's time range depends on it, so each source is read in its own. Audio sources are read as audio clips are.
+ * transform's time range depends on it, so each source is read in its own.
  * @param type - What the call duplicates; only clips take transforms
  * @param sources - The sources, in call order
  * @param transforms - Transform expressions, if sent
