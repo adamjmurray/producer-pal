@@ -11,7 +11,7 @@
 // clip's list is read before the copy, since a move deletes the source. The
 // note is only said once the copy has landed.
 
-import { envelopeIdentity } from "#src/tools/clip/read/helpers/clip-envelopes.ts";
+import { envelopeName } from "#src/tools/clip/read/helpers/clip-envelopes.ts";
 import { envelopeRoute } from "#src/tools/clip/envelopes/envelope-route.ts";
 import {
   type EnvelopeTrack,
@@ -180,11 +180,7 @@ async function listedLoss(
   const wrappers = new Map<string, SlotMap | null>();
   const names = listed.result.envelopes
     .filter((entry) => entry.device != null)
-    .map((entry) => {
-      const { parameter } = envelopeIdentity(track, entry, wrappers);
-
-      return `${parameter} (${trackText(track)}/${entry.device as string})`;
-    });
+    .map((entry) => envelopeName(track, entry, wrappers));
 
   return names.length === 0
     ? null

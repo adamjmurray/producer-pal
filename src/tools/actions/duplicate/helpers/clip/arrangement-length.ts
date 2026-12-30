@@ -121,6 +121,7 @@ export async function createClipForLength(
       sourceClip,
       track,
       await copyFrom(sourceClip),
+      () => arrangementLengthBeats,
       context,
     );
   }

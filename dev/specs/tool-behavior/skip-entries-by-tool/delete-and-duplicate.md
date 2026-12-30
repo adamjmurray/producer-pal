@@ -267,11 +267,18 @@ Part of [Skip entries, tool by tool](README.md).
   `its automation was not written to the track's arrangement lane: Live copied no automation, as it does while Options > Lock Envelopes is on; have the user turn it off, then re-run`.
   The clip is still copied. Checked after the copy: a parameter the clip
   automates has no lane on the destination track (on another track, only its
-  mixer parameters). Not caught when each already had a lane, when the track
-  plays from Session, or when the remote script doesn't answer; the check waits
-  no longer than a detail read does. A clip with no automation, an unwarped
-  audio clip and an arrangement source write nothing, so say nothing. An
-  arrangement source gets no "automation left behind" note either: the lane
+  mixer parameters), though its envelope leaves the parameter's current value
+  somewhere in the content the copy plays. A parameter with no lane for another
+  reason is named with why, as `ppal-update-clip` `envelopes` does (see
+  [clip-envelopes.md](../clips-playback-and-sends/clip-envelopes.md)):
+  `pan: no lane written: it stays at the value it already has`, or
+  `pan: no lane written: the track has no instrument, so its mixer can't be automated on the arrangement; add one first`.
+  That follows the "wrote its automation" note when other lanes were written,
+  and replaces it when none was. Not caught when each already had a lane, when
+  the track plays from Session, or when the remote script doesn't answer; the
+  check waits no longer than a detail read does. A clip with no automation, an
+  unwarped audio clip and an arrangement source write nothing, so say nothing.
+  An arrangement source gets no "automation left behind" note either: the lane
   can't be read, so it can't tell whether anything was left, and checking every
   parameter on the track costs too much. The tool descriptions warn before the
   call instead.

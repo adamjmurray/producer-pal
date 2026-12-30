@@ -50,6 +50,27 @@ export function* contentSegments(
 }
 
 /**
+ * The parts of a clip's content a copy plays, each once however often it loops.
+ * @param markers - The clip's markers
+ * @param lengthBeats - How long the copy plays
+ * @param skipBeats - Beats of playback the copy leaves off its front
+ * @returns The parts, in clip beats
+ */
+export function contentSpans(
+  markers: ClipMarkers,
+  lengthBeats: number,
+  skipBeats?: number,
+): { from: number; to: number }[] {
+  const spans = new Map<string, { from: number; to: number }>();
+
+  for (const { from, to } of contentSegments(markers, lengthBeats, skipBeats)) {
+    spans.set(`${from}:${to}`, { from, to });
+  }
+
+  return [...spans.values()];
+}
+
+/**
  * @param markers - The clip's markers
  * @param lengthBeats - How long playback runs
  * @yields The stretches playback goes through from the clip's start

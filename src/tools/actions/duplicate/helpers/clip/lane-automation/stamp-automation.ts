@@ -15,10 +15,8 @@
 import { errorMessage } from "#src/shared/error-message.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { isDeadlineExceeded } from "#src/shared/max/v8-request-deadline.ts";
-import {
-  laneTookNothing,
-  LOCK_ENVELOPES_CAUSE,
-} from "#src/tools/clip/envelopes/arrangement/check-lane-written.ts";
+import { LOCK_ENVELOPES_CAUSE } from "#src/tools/clip/envelopes/arrangement/check-lane-written.ts";
+import { laneOutcome } from "#src/tools/clip/envelopes/arrangement/lane-outcome.ts";
 import { clipFromDuplicateResult } from "#src/tools/shared/arrangement/helpers/arrangement-duplicate-result.ts";
 import {
   openScratchSlot,
@@ -35,7 +33,12 @@ import {
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { markSetChanged } from "#src/tools/shared/write-pipeline/set-changed.ts";
 import { type MinimalClipInfo } from "../../minimal-clip-info.ts";
-import { contentSegments, type ContentSegment } from "./content-segments.ts";
+import {
+  type ClipMarkers,
+  contentSegments,
+  type ContentSegment,
+  contentSpans,
+} from "./content-segments.ts";
 import { ChangedThenFailedError } from "../overwrites/copy-overwrites.ts";
 
 type StampContext = Partial<ToolContext & ScratchClipContext>;
@@ -91,6 +94,7 @@ export function writesLane(source: LiveAPI): boolean {
  * @param source - The clip that was copied
  * @param track - The track it was copied to
  * @param placed - The copy's entry, if a copy landed
+ * @param lengthBeats - Gives how long a plain copy of the clip plays
  * @param context - The call's deadline and who the caller is
  * @returns The same entry
  */
@@ -98,10 +102,19 @@ export async function withLaneWriteNote(
   source: LiveAPI,
   track: LiveAPI,
   placed: MinimalClipInfo | undefined,
+  lengthBeats: () => number,
   context: StampContext,
 ): Promise<MinimalClipInfo | undefined> {
   if (placed != null && writesLane(source)) {
-    appendDetail(placed, await checkedLaneNote(source, track, context));
+    appendDetail(
+      placed,
+      await checkedLaneNote(
+        source,
+        track,
+        () => contentSpans(markersOf(source), lengthBeats()),
+        context,
+      ),
+    );
   }
 
   return placed;
@@ -171,7 +184,17 @@ export async function stampAutomation(
       placed,
       [
         stamped.problem == null
-          ? await checkedLaneNote(request.source, request.track, context)
+          ? await checkedLaneNote(
+              request.source,
+              request.track,
+              () =>
+                contentSpans(
+                  markersOf(request.source),
+                  lengthBeats,
+                  request.skipBeats,
+                ),
+              context,
+            )
           : problemNote(stamped, stamped.problem, lengthBeats),
         ...notes,
       ].join("; "),
@@ -196,12 +219,15 @@ export async function stampAutomation(
  * What a copy's entry says about the lane, after looking at it.
  * @param source - The session clip that was copied
  * @param track - The track it was copied to
+ * @param copiedSpans - Gives the parts of its content the copy plays
  * @param context - The call's deadline and who the caller is
- * @returns That the lane was written, or that it took nothing
+ * @returns That the lane was written, which parameters got no lane, or that it
+ *   took nothing
  */
 async function checkedLaneNote(
   source: LiveAPI,
   track: LiveAPI,
+  copiedSpans: () => { from: number; to: number }[],
   context: StampContext,
 ): Promise<string> {
   const { trackIndex, sceneIndex } = source;
@@ -211,13 +237,23 @@ async function checkedLaneNote(
     return LANE_WRITE_NOTE;
   }
 
-  return (await laneTookNothing(
-    { trackIndex, slot: sceneIndex },
+  const { locked, missing } = await laneOutcome(
+    { trackIndex, slot: sceneIndex, copiedSpans },
     toTrackIndex,
     context,
-  ))
-    ? LANE_UNWRITTEN_NOTE
-    : LANE_WRITE_NOTE;
+  );
+
+  if (locked === true) {
+    return LANE_UNWRITTEN_NOTE;
+  }
+
+  if (missing == null) {
+    return LANE_WRITE_NOTE;
+  }
+
+  return missing.written === 0
+    ? missing.note
+    : `${LANE_WRITE_NOTE}; ${missing.note}`;
 }
 
 /**
@@ -280,17 +316,8 @@ function stampLane(
   stamped: Stamped,
 ): void {
   const { source, startBeats, lengthBeats, context } = request;
-  const looping = (source.getProperty("looping") as number) > 0;
-  const segments = contentSegments(
-    {
-      looping,
-      loopStart: source.getProperty("loop_start") as number,
-      loopEnd: source.getProperty("loop_end") as number,
-      startMarker: source.getProperty("start_marker") as number,
-    },
-    lengthBeats,
-    request.skipBeats,
-  );
+  const markers = markersOf(source);
+  const segments = contentSegments(markers, lengthBeats, request.skipBeats);
   const region: Region = {
     loop_start: carrier.getProperty("loop_start") as number,
     loop_end: carrier.getProperty("loop_end") as number,
@@ -306,7 +333,7 @@ function stampLane(
     }
 
     try {
-      showContent(carrier, looping, segment, region);
+      showContent(carrier, markers.looping, segment, region);
 
       const copy = copyStamp(
         request.track,
@@ -323,6 +350,19 @@ function stampLane(
       return;
     }
   }
+}
+
+/**
+ * @param clip - A session clip whose markers are beats: MIDI or warped audio
+ * @returns Its markers
+ */
+function markersOf(clip: LiveAPI): ClipMarkers {
+  return {
+    looping: (clip.getProperty("looping") as number) > 0,
+    loopStart: clip.getProperty("loop_start") as number,
+    loopEnd: clip.getProperty("loop_end") as number,
+    startMarker: clip.getProperty("start_marker") as number,
+  };
 }
 
 /** The markers a scratch copy has now, kept up to date as they are written. */

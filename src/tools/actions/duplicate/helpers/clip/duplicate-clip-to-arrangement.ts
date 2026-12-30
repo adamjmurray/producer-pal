@@ -9,6 +9,7 @@ import { finishCopy, type MinimalClipInfo } from "../minimal-clip-info.ts";
 import { type CopyAttempt } from "./duplicate-one-copy.ts";
 import { withLaneWriteNote } from "./lane-automation/stamp-automation.ts";
 import {
+  copyLengthBeats,
   createClipForLength,
   parseArrangementLength,
 } from "./arrangement-length.ts";
@@ -133,6 +134,7 @@ export async function duplicateClipToArrangement(
         clip,
         track,
         finishCopy(newClip, name, color),
+        () => copyLengthBeats(clip),
         context,
       );
     }

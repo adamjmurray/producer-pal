@@ -16,7 +16,6 @@ import {
   appendDetail,
   joinDetails,
 } from "#src/tools/shared/helpers/entry-details.ts";
-import { liveVersionAtLeast } from "#src/tools/shared/helpers/live-api-values.ts";
 import {
   markDeviceEnvelope,
   NOTHING_TO_CLEAR,
@@ -31,6 +30,7 @@ import {
 import { envelopeWritePoints } from "./points/envelope-write-points.ts";
 import { sizeRefusal, tooManyPoints } from "./points/envelope-write-size.ts";
 import { envelopeChange, type RouteOutcome } from "./envelope-route.ts";
+import { lineRefusal } from "./points/line-refusal.ts";
 import { narrowRangeNote } from "./points/narrow-range-note.ts";
 import {
   HOSTED_LIMITS,
@@ -68,32 +68,12 @@ export interface ClipAddress {
    * the track's lane. A lane can't be cleared, so an empty line is refused.
    */
   carrier?: boolean;
+  /** Why the track's own mixer can't be automated here, if it can't */
+  mixerRefusal?: string;
 }
-
-/** Why points aren't written to an unwarped audio clip. */
-const UNWARPED_CLIP_REFUSAL =
-  "not written: an unwarped audio clip can't play envelopes. Set warping: true on the clip, then write it again";
-
-/** The oldest Live whose Python API can write envelope points. */
-const WRITE_POINTS_MIN_VERSION = "12.4";
-
-/** Why points aren't written on an older Live. */
-const OLD_LIVE_REFUSAL = `not written: writing envelope points requires Live ${WRITE_POINTS_MIN_VERSION} or later. An empty line still clears an envelope`;
-
-/** Why an empty line does nothing to an arrangement clip. */
-const LANE_CLEAR_REFUSAL =
-  "not cleared: an arrangement lane can't be cleared; write a flat line instead";
 
 /** The user had moved the parameter, which mutes its automation until re-enabled. */
 const REENABLED_NOTE = "re-enabled its automation, which was overridden";
-
-/**
- * Whether this Live can write envelope points.
- * @returns True on 12.4 or later
- */
-export function canWriteEnvelopePoints(): boolean {
-  return liveVersionAtLeast(WRITE_POINTS_MIN_VERSION);
-}
 
 /**
  * Write the lines one at a time, stopping when the remote script turns out not
@@ -282,11 +262,10 @@ async function writeOneLine(
     return { ok: false, reason: resolved.error, available: true };
   }
 
-  const { line } = resolved;
   // Refuse, parse and size the line before placing: placing a hosted param maps
   // a slot, which changes the Set, so it waits until the line is sure to be
   // written.
-  const refusal = refusalFor(line, address);
+  const refusal = lineRefusal(resolved, address);
 
   if (refusal != null) {
     return { ok: false, reason: refusal, available: true };
@@ -406,29 +385,6 @@ function readPoints(
   } catch (error) {
     return { reason: errorMessage(error) };
   }
-}
-
-/**
- * Why a line can't be written on this clip, before anything is touched.
- * @param line - The line
- * @param address - The clip it writes to
- * @returns The reason, or undefined when it can be written
- */
-function refusalFor(
-  line: EnvelopeLine,
-  address: ClipAddress,
-): string | undefined {
-  if (line.notation === "") {
-    return address.carrier === true ? LANE_CLEAR_REFUSAL : undefined;
-  }
-
-  // A clear still runs on an unwarped clip: removing an envelope that can't
-  // play does no harm.
-  if (address.unwarped) {
-    return UNWARPED_CLIP_REFUSAL;
-  }
-
-  return address.canWritePoints ? undefined : OLD_LIVE_REFUSAL;
 }
 
 /**

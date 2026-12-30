@@ -38,6 +38,8 @@ export interface LaneWorldOptions {
   takeLaneEnd?: number;
   /** Makes the track and its clip audio */
   audio?: boolean;
+  /** Leaves the track with no instrument, so it has no audio output */
+  noInstrument?: boolean;
   /** Whether the track is frozen, so Live copies nothing to it */
   frozen?: boolean;
   /** Leaves the Set with no scenes, so there is no scratch slot to find */
@@ -143,6 +145,7 @@ export function registerLaneWorld(options: LaneWorldOptions = {}): LaneWorld {
     lane: new Map(),
     trackProps: {
       has_midi_input: options.audio === true ? 0 : 1,
+      has_audio_output: options.noInstrument === true ? 0 : 1,
       is_frozen: options.frozen === true ? 1 : 0,
       ...(options.playingSlotIndex != null && {
         playing_slot_index: options.playingSlotIndex,

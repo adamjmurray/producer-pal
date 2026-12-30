@@ -54,8 +54,23 @@ and writes nothing to the lane, without an error (Live 12.4.16). Nothing in the
 Python or Max API reads the setting. What does show it: right after a copy that
 wrote a lane, the parameter's `automation_state` reads 1 in the same tick; with
 the lock on it stays 0. `ppal-update-clip` `envelopes` and `ppal-duplicate`
-check that after copying (`check-lane-written.ts`). A parameter that already had
-a lane reads 1 either way, so that case can't be told apart.
+check that after copying (`lane-outcome.ts`). A parameter that already had a
+lane reads 1 either way, so that case can't be told apart.
+
+**No lane with the lock off** (Live 12.4.17). A missing lane alone doesn't prove
+the lock:
+
+- An envelope that never leaves the parameter's current value makes none: one
+  point at it (volume, pan, a send and a device parameter), or two with the
+  second on the clip's end (pan). With the second point inside the clip, it does
+  make one, so look at the lane rather than predict it from the points. Points
+  past the clip's end don't change this: flat to the end and moving after it
+  still makes none.
+- One point at any other value makes a lane, and so does a ramp. A flat envelope
+  beside it in the same copy doesn't stop it (reported, not measured).
+- On a MIDI track with no instrument (`has_audio_output` 0), no volume, pan or
+  send envelope makes one, whatever its shape. Adding an instrument fixes it. A
+  session clip there takes and keeps them. Device parameters weren't checked.
 
 The setting is Live's, not the Set's: the saved `.als` is the same with it on or
 off, toggling it doesn't mark the Set changed, and it survives a restart. It is
