@@ -8,8 +8,8 @@ import { type ProcessSingleClipUpdateParams } from "../batch/process-single-clip
 
 /**
  * Settle a clip's transforms before anything is written to it: one that does
- * nothing on this kind of clip (gain/pitchShift on
- * MIDI, everything else on audio) is dropped and said so on the clip's entry.
+ * nothing on this kind of clip (gain/pitchShift on MIDI, everything else on
+ * audio) is dropped and said so on the clip's entry.
  * One that only partly applies still runs; what it skips is reported as it runs.
  * @param params - The clip's update params
  * @returns The params, without the transforms that can't apply
@@ -28,9 +28,6 @@ export function checkTransformsForClipType(
     params.timeSignature,
     clip,
   );
-  // A MIDI clip's gain/pitchShift line whose range only fits its own meter isn't
-  // dropped here; it is reported as the transform runs.
-  const beatsPerBar = isAudioClip ? timeSigNumerator : 4;
   const checked = { ...params };
 
   // preTransforms on an audio clip are refused whole elsewhere
@@ -46,7 +43,7 @@ export function checkTransformsForClipType(
       ? transformIgnoredForClipType(
           value,
           isAudioClip,
-          beatsPerBar,
+          timeSigNumerator,
           timeSigDenominator,
         )
       : null;
