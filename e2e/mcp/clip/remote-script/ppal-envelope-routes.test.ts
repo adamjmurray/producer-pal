@@ -5,9 +5,11 @@
  * E2E tests for the remote script's envelope routes called directly: reading a
  * range given in the query string, clearing every envelope on a clip, refusing
  * the main track and a return track with no clip there, and skipping a change
- * whose expiry has run out.
+ * whose expiry has run out. Also reads and clears a clip's envelopes on a track
+ * with a MIDI Effect Rack, whose chains have no volume or pan to look at.
  *
- * Uses: e2e-test-set — t8 is the empty MIDI track.
+ * Uses: e2e-test-set — t8 is the empty MIDI track; t2 has a MIDI Effect Rack
+ * (d0) ahead of a Drift (d1).
  * See: e2e/live-sets/specs/e2e-test-set-spec.md
  *
  * Run with: npm run e2e:mcp -- clip/remote-script/ppal-envelope-routes
@@ -15,7 +17,11 @@
 import { resolveRemoteScriptPort } from "#src/mcp-server/rpc/remote-script/remote-script-client.ts";
 import { describe, expect, it } from "vitest";
 import { EMPTY_MIDI_TRACK } from "../../e2e-test-set.ts";
-import { setupMcpTestContext } from "../../mcp-test-helpers.ts";
+import {
+  type ReadClipResult,
+  setupMcpTestContext,
+  type UpdateClipResult,
+} from "../../mcp-test-helpers.ts";
 import {
   REMOTE_SCRIPT_E2E,
   requireRemoteScript,
@@ -24,7 +30,10 @@ import {
   ENVELOPE_WRITE_NEEDS,
   skipBeforeLive,
 } from "../../workflow/helpers/server-capability-test-helpers.ts";
-import { postEnvelopeRoute } from "../helpers/envelope-route-test-helpers.ts";
+import {
+  postEnvelopeRoute,
+  settledTool,
+} from "../helpers/envelope-route-test-helpers.ts";
 import { createClipInSlot } from "../helpers/ppal-clip-transforms-test-helpers.ts";
 
 const TRACK = `t${String(EMPTY_MIDI_TRACK)}`;
@@ -169,5 +178,87 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("remote script envelope routes", () => {
         /no clip slots|slot 0 is empty|no slot 0/,
       );
     }
+  });
+
+  describe("on a track with a MIDI Effect Rack", () => {
+    const RACK_TRACK = "t2";
+
+    /** After the rack, so a search for its envelope has to pass the chains. */
+    const DRIFT = `${RACK_TRACK}/d1`;
+
+    /**
+     * A clip in the track's empty second slot, with one envelope on the Drift.
+     * @returns The clip's id
+     */
+    async function clipWithDriftEnvelope(): Promise<string> {
+      const id = await createClipInSlot(ctx, `${RACK_TRACK}/s1`, {
+        notes: "C3 1|1",
+        length: "1bar",
+      });
+
+      expect(await updateEnvelopes(id, `${DRIFT}/Device On: 1|1 1`)).toBe(1);
+
+      return id;
+    }
+
+    /**
+     * Write a clip's envelopes with ppal-update-clip.
+     * @param id - The clip to write
+     * @param envelopes - The `envelopes` param
+     * @returns How many envelopes it reports written
+     */
+    async function updateEnvelopes(
+      id: string,
+      envelopes: string,
+    ): Promise<unknown> {
+      return (
+        await settledTool<UpdateClipResult>(ctx.client!, "ppal-update-clip", {
+          id,
+          envelopes,
+        })
+      ).envelopes;
+    }
+
+    /**
+     * Read a clip's envelopes with ppal-read-clip.
+     * @param id - The clip to read
+     * @returns Whatever its `envelopes` came back as
+     */
+    async function readEnvelopes(
+      id: string,
+    ): Promise<ReadClipResult["envelopes"]> {
+      return (
+        await settledTool<ReadClipResult>(ctx.client!, "ppal-read-clip", {
+          id,
+          include: ["envelopes"],
+        })
+      ).envelopes;
+    }
+
+    it("lists an envelope past the rack's chains, and clears it by name", async () => {
+      const id = await clipWithDriftEnvelope();
+
+      expect(await readEnvelopes(id)).toStrictEqual([
+        expect.objectContaining({
+          device: DRIFT,
+          events: expect.stringMatching(/^1\|1 1/) as string,
+        }),
+      ]);
+
+      expect(await updateEnvelopes(id, `${DRIFT}/Device On:`)).toBe(1);
+      expect(await readEnvelopes(id)).toStrictEqual([]);
+    });
+
+    it("clears every envelope at once", async () => {
+      const id = await clipWithDriftEnvelope();
+
+      expect(
+        await postEnvelopeRoute("clear", { track: RACK_TRACK, slot: 1 }),
+      ).toStrictEqual({
+        status: 200,
+        body: { cleared: true, all: true, remaining: false },
+      });
+      expect(await readEnvelopes(id)).toStrictEqual([]);
+    });
   });
 });
