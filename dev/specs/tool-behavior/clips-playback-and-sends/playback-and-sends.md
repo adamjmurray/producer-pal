@@ -119,7 +119,8 @@ the `endTime` stop in every way not listed here.
   arrangement loop counts the time on both sides of it; any other jump of the
   playhead counts nothing and doesn't cancel the stop. A loop that is on is
   fine. A later call's restart (a multi-slot `play-session-clips` without
-  `endAfter`) doesn't cancel it either, and its jump back counts nothing.
+  `endAfter`, and no arrangement take running) doesn't cancel it either, and its
+  jump back counts nothing.
 - **The length stays in beats as read**: a scene that changes the time signature
   changes what a bar is after the fire, not the length.
 - **The count starts when playback does.** From a call that starts the transport
@@ -176,6 +177,11 @@ position, so `startTime` and `endTime` record an exact range.
   can't delete. With the loop on, each pass is its own take lane, all in one
   file, and the main lane shows the latest pass over the earlier ones. Session
   clips launched while recording are written into the arrangement too.
+- **Launching Session clips doesn't end a running take.** Several slots in one
+  `play-session-clips` normally restart a playing transport so the clips start
+  together, but the stop would turn recording off. So while the transport plays
+  with arrangement record on, the call skips the restart, and the clips start on
+  launch quantization like a single one. The result doesn't say so.
 - **A take replaces what was in its range** on an armed track: an existing
   arrangement clip there is cut.
 - **The `endTime` stop lands about 20 to 80 ms late**, so a take runs that much

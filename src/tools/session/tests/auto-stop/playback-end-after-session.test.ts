@@ -182,6 +182,14 @@ describe("playback - session playback with endAfter", () => {
       "t0/s0,t1/s0",
       4,
     ],
+    [
+      "once several clips launch over a running take, with no restart",
+      { ...playingAt(2.6), recording: true },
+      [{}, {}],
+      PLAY,
+      "t0/s0,t1/s0",
+      8,
+    ],
     ["a scene from a stopped transport", {}, [{}], "play-scene", "s0", 4],
     [
       "a scene once its clips launch",

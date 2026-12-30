@@ -353,10 +353,7 @@ export function endArrangementRecording(
   action: string,
   landed: (phrase: string) => void,
 ): RecordReport | undefined {
-  if (
-    action !== PLAY_ARRANGEMENT ||
-    !((liveSet.getProperty("record_mode") as number) > 0)
-  ) {
+  if (action !== PLAY_ARRANGEMENT || !isArrangementRecordOn(liveSet)) {
     return undefined;
   }
 
@@ -364,6 +361,14 @@ export function endArrangementRecording(
   landed("arrangement record off");
 
   return { record: false };
+}
+
+/**
+ * @param liveSet - LiveAPI instance for live_set
+ * @returns Whether Live's arrangement record is on, playing or not
+ */
+export function isArrangementRecordOn(liveSet: LiveAPI): boolean {
+  return (liveSet.getProperty("record_mode") as number) > 0;
 }
 
 /**

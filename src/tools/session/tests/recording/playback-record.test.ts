@@ -15,7 +15,11 @@ import { getMockWrites } from "#src/test/mocks/registry/mock-write-log.ts";
 import { clearAutoStop } from "#src/tools/session/helpers/playback/auto-stop/auto-stop.ts";
 import { playback } from "#src/tools/session/playback.ts";
 import { setupTransport } from "../auto-stop/auto-stop-test-helpers.ts";
-import { setupPlaybackLiveSet } from "../playback/playback-test-helpers.ts";
+import {
+  expectAllClipSlotsFired,
+  registerClipSlot,
+  setupPlaybackLiveSet,
+} from "../playback/playback-test-helpers.ts";
 
 const PLAY = "play-arrangement";
 
@@ -224,6 +228,53 @@ describe("playback - play-arrangement with record", () => {
     );
     expect(liveSetWrites()).toStrictEqual([]);
   });
+});
+
+// The restart that lines several clips up stops the transport, and with it
+// Live's arrangement record.
+describe("playback - several session clips and a running take", () => {
+  it.each([
+    ["recording into the arrangement", { is_playing: 1, record_mode: 1 }, []],
+    [
+      "playing but not recording",
+      { is_playing: 1, record_mode: 0 },
+      ["stop_playing", "start_time", "start_playing"],
+    ],
+    [
+      "stopped with record armed",
+      { is_playing: 0, record_mode: 1 },
+      ["stop_playing", "start_time", "start_playing"],
+    ],
+    [
+      "stopped",
+      { is_playing: 0, record_mode: 0 },
+      ["stop_playing", "start_time", "start_playing"],
+    ],
+  ])(
+    "restarts the transport only with no take to end: %s",
+    (_, state, writes) => {
+      setupPlaybackLiveSet({ start_time: 16, ...state });
+      const slots = [registerClipSlot(0, 0), registerClipSlot(2, 0)];
+
+      registerMockObject("a", { path: livePath.track(0).clipSlot(0).clip() });
+      registerMockObject("b", { path: livePath.track(2).clipSlot(0).clip() });
+
+      const result = playback({
+        action: "play-session-clips",
+        path: "t0/s0,t2/s0",
+      });
+
+      expectAllClipSlotsFired(slots);
+      expect(liveSetWrites().map(([name]) => name)).toStrictEqual(writes);
+      expect(result).toStrictEqual({
+        playing: true,
+        clip: [
+          { id: "a", path: "t0/s0" },
+          { id: "b", path: "t2/s0" },
+        ],
+      });
+    },
+  );
 });
 
 // Live changed before the throw, so the error says what the caller now has.

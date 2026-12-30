@@ -30,7 +30,7 @@ import {
 } from "../../control/helpers/playback-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
-const { callPlayback, playback, isPlaying } = playbackCalls(ctx);
+const { callPlayback, playback, isPlaying, clipPlaying } = playbackCalls(ctx);
 
 type RecordResult = PlaybackResult & {
   record?: boolean;
@@ -100,8 +100,16 @@ async function readTakes(trackPath: string): Promise<Take[]> {
 
 /** @returns Live's arrangement record switch */
 async function readRecordMode(): Promise<number> {
+  return await readSongNumber("record_mode");
+}
+
+/**
+ * @param property - A numeric live_set property
+ * @returns Its value
+ */
+async function readSongNumber(property: string): Promise<number> {
   const read = await liveApi(ctx.client!, "live_set", [
-    { type: "get-property", property: "record_mode" },
+    { type: "get-property", property },
   ]);
 
   return read.results[0] as number;
@@ -229,6 +237,49 @@ describe("ppal-playback play-arrangement with record", () => {
 
       // 2 s at 108 BPM is 3.6 beats; calls in between run it longer.
       expect(take.endBeats - take.startBeats).toBeGreaterThan(2.5);
+    },
+    TEST_MS,
+  );
+
+  it(
+    "keeps the take running when several session clips are launched",
+    async (testCtx) => {
+      await skipWithCountIn(ctx.client!, testCtx);
+      track = await createArmedAudioTrack();
+
+      await playback({
+        action: "play-arrangement",
+        startTime: "3|1",
+        record: true,
+      });
+      await sleep(3000);
+
+      const before = await readSongNumber("current_song_time");
+      const result = await playback({
+        action: "play-session-clips",
+        path: "t0/s0,t1/s0",
+      });
+
+      expect(result.playing).toBe(true);
+      expect(result.clip).toHaveLength(2);
+
+      // A restart would put the playhead back at bar 3, behind `before`.
+      await sleep(1000);
+      const after = await readSongNumber("current_song_time");
+
+      expect(after).toBeGreaterThan(before);
+      expect(await readRecordMode()).toBe(1);
+
+      // Past the next bar, where launch quantization starts the clips.
+      await sleep(2000);
+      expect(await clipPlaying("t0/s0")).toBe(true);
+      expect(await clipPlaying("t1/s0")).toBe(true);
+
+      await playback({ action: "stop" });
+      await sleep(500);
+      const take = await expectOneTakeAtBar3(track.path!);
+
+      expect(take.endBeats).toBeGreaterThan(after);
     },
     TEST_MS,
   );
