@@ -35,7 +35,7 @@ Planned for 2.8:
 - Max for Live instruments and effects generated on demand
 - Reading arrangement automation
 - Moving tracks, scenes and rack chains
-- Full localization into German, French, Spanish and Japanese
+- Full localization into German, French, Spanish, Italian and Japanese
 - Built-in genre references for mix listening
 
 ## Changelog
@@ -43,20 +43,21 @@ Planned for 2.8:
 See [the list of releases](https://github.com/adamjmurray/producer-pal/releases)
 for more detailed information.
 
-### 2.7 - MPE, Mix Listening, Simpler Slicing (December 2026)
+### 2.7 - Mix Listening, Recording, MPE, Simpler Slicing (December 2026)
 
+- **Mix listening:** a companion Max for Live device that listens to a track and
+  measures levels, stereo image and spectrum to help with mixing decisions, or
+  to compare your mix with a reference song. It works in real time, so the song
+  or section has to play through
+- **Recording:** record armed tracks into the Arrangement or into empty Session
+  slots, and stop playback after a set time
 - **Per-note (MPE) expression:** bend, press or slide single notes, for MPE
   instruments
-- **Mix listening:** a companion Max for Live device that listens to a track and
-  measures levels, stereo image and spectrum to help with mixing decisions. It
-  works in real time, so the song or section has to play through
 - **Simpler slicing:** slice a sample and turn the slices into a Drum Rack. Move
   a track's devices onto a Drum Rack pad, or give a drum pad its own track
 - **Better automation:** the AI can name parameters and use the units Live shows
   (dB, Hz), so it gets things right on the first try more often. Repeated and
   random points too. This also works on plug-ins
-- **Recording:** record armed tracks into the Arrangement or into empty Session
-  slots, and stop playback after a set time
 
 Also in this release:
 
@@ -71,7 +72,9 @@ Also in this release:
   the plug-in's window
 - Models that accept audio can listen to an audio clip's source file (off by
   default)
-- One undo step per request, and a clear answer when a request times out or Live
+- Install Producer Pal in the ChatGPT desktop app by uploading a plugin. See
+  [ChatGPT App](/installation/chatgpt-app)
+- One undo step per write call, and a clear answer when a call times out or Live
   quits partway through
 
 ### 2.6.1 - Plug-in fixes (December 2026)
