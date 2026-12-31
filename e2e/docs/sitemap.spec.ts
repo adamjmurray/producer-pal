@@ -247,17 +247,12 @@ function isFromAnotherSite(sourceUrl: string, pageUrl: string): boolean {
   return new URL(sourceUrl).origin !== new URL(pageUrl).origin;
 }
 
-let sitemapUrls: string[] = [];
-let anchorIndex: Map<string, Set<string>> = new Map();
+const sitemapUrls = parseSitemap();
+let anchorIndex: Map<string, Set<string>> | undefined;
 let consoleErrors: string[] = [];
 let consoleWarnings: string[] = [];
 
 test.describe("Docs Site Sitemap Tests", () => {
-  test.beforeAll(() => {
-    sitemapUrls = parseSitemap();
-    anchorIndex = buildAnchorIndex();
-  });
-
   test.beforeEach(({ page }) => {
     consoleErrors = [];
     consoleWarnings = [];
@@ -304,12 +299,16 @@ test.describe("Docs Site Sitemap Tests", () => {
   });
 
   // Test each page in the sitemap
-  for (const absoluteUrl of parseSitemap()) {
+  for (const absoluteUrl of sitemapUrls) {
     const relativePath = toRelativePath(absoluteUrl);
 
     test(`${relativePath} - should load with nav links and valid links`, async ({
       page,
     }) => {
+      // Built once per worker. Not in a beforeAll: Playwright keeps tests that
+      // share one in big groups, and CI's shards come out uneven.
+      anchorIndex ??= buildAnchorIndex();
+
       // Navigate to the page
       await page.goto(relativePath);
 
