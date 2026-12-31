@@ -42,7 +42,8 @@ function run(request: object): {
 const ONE = { text: "1", number: 1, bare: true };
 const REFUSAL =
   '"Next Preset" is blocked: setting it tries many values, and the plug-in ' +
-  "may act on each one (blockedPluginParams in ~/.producer-pal/settings.json)";
+  "may act on each one. Only the user should change the block list " +
+  "(blockedPluginParams in ~/.producer-pal/settings.json)";
 
 describe("wrapper blocked params", () => {
   it.each([{ index: 1 }, { name: "next preset" }])(

@@ -3440,7 +3440,8 @@ function blockedError(index, blocked = []) {
 
   return blocked.some((text) => lower.includes(text.trim().toLowerCase()))
     ? `"${name}" is blocked: setting it tries many values, and the plug-in may act ` +
-        "on each one (blockedPluginParams in ~/.producer-pal/settings.json)"
+        "on each one. Only the user should change the block list " +
+        "(blockedPluginParams in ~/.producer-pal/settings.json)"
     : null;
 }
 

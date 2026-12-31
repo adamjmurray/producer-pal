@@ -234,9 +234,10 @@ Part of [Skip entries, tool by tool](README.md).
   `blockedPluginParams` in `~/.producer-pal/settings.json` (`["preset"]` when
   absent), ignoring case. A blocked param is never touched, since a preset
   button acts on every value the search tries:
-  `not set: "Next Preset" is blocked: setting it tries many values, …`. `-inf` /
-  `-inf dB` is the sample that shows it, else the lowest number the param shows,
-  if its numbers only rise or only fall (`value` is that number, `detail` is
+  `not set: "Next Preset" is blocked: setting it tries many values, …`, and the
+  text says only the user should change the list. `-inf` / `-inf dB` is the
+  sample that shows it, else the lowest number the param shows, if its numbers
+  only rise or only fall (`value` is that number, `detail` is
   `no -inf on this param; set to its lowest value`); a unit it doesn't show is
   refused as above. A param the plug-in gives no value for isn't searched or
   moved
