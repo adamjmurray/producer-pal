@@ -25,7 +25,7 @@ what you use. Producer Pal's Built-in Chat UI works with two:
 ## Recommended Models
 
 - **Gemini 4 Neon** - fast and capable
-- **Claude Opus 5.5** - strong reasoning
+- **Claude Opus 5.6** - strong reasoning
 - **GPT-6.2 Sol** - solid all-rounder
 - **Mistral 5 Flash** - strong for its low price
 
