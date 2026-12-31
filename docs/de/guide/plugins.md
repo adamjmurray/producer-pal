@@ -4,7 +4,7 @@ description:
   Lass Producer Pal jeden Parameter eines VST3-, AU- oder VST2-Plug-ins lesen,
   setzen und automatisieren, ohne Zuweisung von Hand. Voraussetzungen und
   Grenzen.
-sourceHash: "1887386758f1e75c"
+sourceHash: "f0673d17b0689f38"
 ---
 
 # Volle Plug-in-Kontrolle {#full-plug-in-control}
@@ -90,13 +90,43 @@ Siehe [Automation](#automation) unten.
 - **Einen Wert zu setzen, fährt den Parameter durch.** Um einen Wert in den
   Einheiten des Plug-ins zu setzen, bewegt Producer Pal den Parameter kurz durch
   seinen Bereich, um ihn zu finden. Das kann man hören, wenn gerade Sound durch
-  das Plug-in läuft.
+  das Plug-in läuft. Ein Button-Parameter wie „Next Preset“ würde auf jeden
+  Schritt reagieren, deshalb sind [einige gesperrt](#blocked-parameters).
 - **Ein Set teilen:** Die andere Person braucht Max for Live, das Plug-in und
   das Wrapper-Gerät. Lives **Collect All and Save** kopiert die Wrapper, die das
   Set verwendet, in seinen Projektordner, solange dort die Option für die User
   Library eingeschaltet ist (Lives Standard). Diese Kopien verhindern, dass in
   diesem Set neue Plug-ins mit voller Kontrolle hinzugefügt werden: siehe
   [Bekannte Probleme](/support/known-issues#full-control-fails-after-collect-all-and-save).
+
+## Gesperrte Parameter {#blocked-parameters}
+
+Manche Plug-ins, etwa die von Arturia, haben Parameter, die wie Buttons wirken:
+nächstes Preset oder zu den Favoriten hinzufügen. Einen davon zu setzen, würde
+ihn über 100-mal drücken, deshalb weigert sich Producer Pal, einen Parameter zu
+setzen, der „preset“ im Namen hat.
+
+Was gesperrt ist, kannst du in `~/.producer-pal/settings.json` ändern. Öffne die
+Datei in einem Texteditor oder lege sie an, falls es sie noch nicht gibt, und
+behalte alles, was schon darin steht:
+
+```json
+{
+  "blockedPluginParams": ["preset", "randomize"]
+}
+```
+
+- Ein Parameter ist gesperrt, wenn sein Name einen dieser Begriffe enthält, egal
+  ob groß oder klein geschrieben.
+- Deine Liste ersetzt die eingebaute, also lass `"preset"` darin, es sei denn,
+  Preset-Parameter sollen gesetzt werden. Eine leere Liste (`[]`) sperrt nichts.
+- Um eine Änderung zu übernehmen, klicke im Tab **Setup** des Geräts auf
+  **Stop** und dann auf **Start**. Eine Liste, die sich nicht verwenden lässt,
+  wird in der Max-Konsole gemeldet.
+- Das braucht die Wrapper-Geräte aus Producer Pal 2.7.0 oder neuer.
+- [Automation](#automation), die als einfache Werte von 0 bis 1 geschrieben ist,
+  funktioniert weiterhin, weil dabei nicht nach dem Wert gesucht wird. Werte in
+  den Einheiten des Plug-ins sind gesperrt.
 
 ## Automation {#automation}
 

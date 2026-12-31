@@ -3,7 +3,7 @@ title: Contrôle complet des plug-ins
 description:
   Laissez Producer Pal lire, régler et automatiser chaque paramètre d'un plug-in
   VST3, AU ou VST2, sans assignation manuelle. Prérequis, fonctions et limites.
-sourceHash: "7159c383aa1dc635"
+sourceHash: "4641774a28be0aac"
 ---
 
 # Contrôle complet des plug-ins {#full-plug-in-control}
@@ -90,7 +90,8 @@ paramètre. Voir [Automation](#automation) plus bas.
 - **Régler une valeur fait balayer le paramètre.** Pour régler une valeur dans
   les unités du plug-in, Producer Pal fait parcourir sa plage au paramètre un
   court instant pour la trouver, ce que vous pouvez entendre si du son passe par
-  le plug-in.
+  le plug-in. Un paramètre de type bouton, comme « Next Preset », réagirait à
+  chaque étape, donc [certains sont bloqués](#blocked-parameters).
 - **Partager un Set :** l'autre personne a besoin de Max for Live, du plug-in et
   du périphérique conteneur. La commande **Collect All and Save** de Live copie
   les conteneurs utilisés par le Set dans son dossier de projet, tant que son
@@ -98,6 +99,37 @@ paramètre. Voir [Automation](#automation) plus bas.
   copies empêchent d'ajouter de nouveaux plug-ins avec contrôle complet dans ce
   Set : voir
   [Problèmes connus](/support/known-issues#full-control-fails-after-collect-all-and-save).
+
+## Paramètres bloqués {#blocked-parameters}
+
+Certains plug-ins, comme ceux d'Arturia, ont des paramètres qui agissent comme
+des boutons : preset suivant, ou ajout aux favoris. En régler un reviendrait à
+l'actionner plus de 100 fois, donc Producer Pal refuse de régler tout paramètre
+dont le nom contient « preset ».
+
+Vous pouvez changer ce qui est bloqué dans `~/.producer-pal/settings.json`.
+Ouvrez le fichier dans un éditeur de texte, ou créez-le s'il n'existe pas, et
+conservez tout ce qu'il contient déjà :
+
+```json
+{
+  "blockedPluginParams": ["preset", "randomize"]
+}
+```
+
+- Un paramètre est bloqué quand son nom contient l'un de ces termes, en
+  majuscules ou en minuscules.
+- Votre liste remplace la liste intégrée, donc gardez-y `"preset"` sauf si vous
+  voulez que les paramètres de preset puissent être réglés. Une liste vide
+  (`[]`) ne bloque rien.
+- Pour appliquer une modification, cliquez sur **Stop** puis **Start** dans
+  l'onglet **Setup** du périphérique. Une liste inutilisable est signalée dans
+  la console Max.
+- Il faut les périphériques conteneurs de Producer Pal 2.7.0 ou d'une version
+  ultérieure.
+- L'[automation](#automation) écrite en simples valeurs de 0 à 1 fonctionne
+  toujours, car elle ne recherche pas la valeur. Les valeurs dans les unités du
+  plug-in sont bloquées.
 
 ## Automation {#automation}
 
@@ -115,8 +147,8 @@ Dans les deux cas, vous pouvez modifier son couloir à la main.
   (choisissez une page avec les onglets), chacun avec le même nom d'emplacement
   et le paramètre qu'il pilote.
 - **Les potentiomètres du panneau se comportent comme ceux du plug-in.** Un
-  potentiomètre affiche la valeur actuelle du paramètre, quelle que soit ce qui
-  l'a modifiée, et en tourner un change le paramètre et son emplacement. Les
+  potentiomètre affiche la valeur actuelle du paramètre, peu importe ce qui l'a
+  modifiée, et en tourner un change le paramètre et son emplacement. Les
   potentiomètres des emplacements non attribués sont grisés.
 - **Les 128 emplacements sont toujours listés** dans le sélecteur d'automation.
 - **Les couloirs affichent de 0 à 100 %**, pas les unités du plug-in.

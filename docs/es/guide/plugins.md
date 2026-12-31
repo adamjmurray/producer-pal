@@ -4,7 +4,7 @@ description:
   Deja que Producer Pal lea, ajuste y automatice cada parámetro de un plug-in
   VST3, AU o VST2, sin mapear nada a mano. Qué necesita, qué funciona y sus
   límites.
-sourceHash: "6911e7921b9eea88"
+sourceHash: "15913f2185ac16c7"
 ---
 
 # Control total de plug-ins {#full-plug-in-control}
@@ -89,13 +89,45 @@ como "Slot 001" y así sucesivamente en lugar del nombre del parámetro. Consult
 - **Ajustar un valor recorre el parámetro.** Para ajustar un valor en las
   unidades del plug-in, Producer Pal mueve el parámetro por su rango durante un
   momento para encontrarlo, lo que puede oírse si está sonando audio a través
-  del plug-in.
+  del plug-in. Un parámetro que funciona como botón, como "Next Preset",
+  reaccionaría a cada paso, así que
+  [algunos están bloqueados](#blocked-parameters).
 - **Compartir un Set:** la otra persona necesita Max for Live, el plug-in y el
   dispositivo contenedor. **Collect All and Save** de Live copia los
   contenedores que usa el Set en su carpeta de proyecto, siempre que su opción
   de Librería de usuario esté activada (la opción por defecto de Live). Esas
   copias impiden añadir nuevos plug-ins con control total en ese Set: consulta
   [Problemas conocidos](/support/known-issues#full-control-fails-after-collect-all-and-save).
+
+## Parámetros bloqueados {#blocked-parameters}
+
+Algunos plug-ins, como los de Arturia, tienen parámetros que actúan como
+botones: preset siguiente, o añadir a favoritos. Ajustar uno lo pulsaría más de
+100 veces, así que Producer Pal se niega a ajustar cualquier parámetro que lleve
+"preset" en su nombre.
+
+Puedes cambiar lo que se bloquea en `~/.producer-pal/settings.json`. Abre el
+archivo en un editor de texto, o créalo si no existe, y conserva todo lo demás
+que ya tenga:
+
+```json
+{
+  "blockedPluginParams": ["preset", "randomize"]
+}
+```
+
+- Un parámetro se bloquea cuando su nombre contiene cualquiera de estos textos,
+  en mayúsculas o minúsculas.
+- Tu lista sustituye a la integrada, así que mantén `"preset"` en ella salvo que
+  quieras que se ajusten los parámetros de preset. Una lista vacía (`[]`) no
+  bloquea nada.
+- Para aplicar un cambio, haz clic en **Stop** y luego en **Start** en la
+  pestaña **Setup** del dispositivo. Si una lista no se puede usar, se indica en
+  la consola de Max.
+- Necesita los dispositivos contenedores de Producer Pal 2.7.0 o posterior.
+- La [automatización](#automation) escrita como valores simples de 0 a 1 sigue
+  funcionando, porque no busca el valor. Los valores en las propias unidades del
+  plug-in se bloquean.
 
 ## Automatización {#automation}
 
