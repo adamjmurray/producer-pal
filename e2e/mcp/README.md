@@ -44,25 +44,28 @@ A version number can't catch this: two branches can share one. To test a
 different build on purpose, set `E2E_INSTALL_CHECK=false`. It's skipped when
 `MCP_URL` names another machine.
 
-### Before a full run: restart Live
+### Before a full run: quit every other Live
 
-Quit Live completely and reopen it (or leave it closed — the tests open it)
-before running the whole suite. Every Set load leaves about 0.8 MB on Live's V8
-heap that is never freed, and a full run loads a Set about 2,000 times. On a
-Live that has already been through a run, that ends in a V8 out-of-memory crash
-part-way through. See
+A second Live (another version, say) holds the MCP port, so the tests talk to
+the wrong one and every test times out.
+
+The Live under test can be open or closed. It needn't be freshly started, unless
+you opened hundreds of Sets in it yourself: the harness only counts its own.
+
+### The harness restarts Live
+
+Every Set load leaves about 1 MB on Live's V8 heap that is never freed, and Live
+crashes at about 1,350 loads. A full run opens about 1,500 Sets, so the harness
+kills and relaunches Live once it has loaded 1,000, and prints a line saying so.
+See
 [performance.md](../../dev/live-api/performance.md#v8-heap-grows-per-set-load).
 
-On Windows an Analog in the test Set made Live grow about 10 MB per load, and a
-full run crashed Live even from a fresh start. It was swapped for a Drift, which
-leaves about 3 MB per load. A full run still crashes Live about once; the
-harness relaunches it and carries on, with a retry on the test it hit. See
-[performance.md](../../dev/live-api/performance.md#lives-own-memory-per-set-load-windows).
+The count belongs to the running Live, so loads from earlier runs and evals
+count too, and a single-file run can hit the limit. To change the limit:
 
-Quit every other Live too. A second Live (another version, say) holds the MCP
-port, so the tests talk to the wrong one and every test times out.
-
-A single file doesn't need a restart.
+```bash
+E2E_MAX_SET_LOADS=500 npm run e2e:mcp
+```
 
 ### Measuring the leak
 
@@ -146,8 +149,8 @@ Tests automatically:
 
 1. Open a Live Set from `e2e/live-sets/` in Ableton Live
 2. Click away the dialogs that block the swap — "Save changes before closing?"
-   and, after a crash, "recover your work?" (AppleScript on macOS, UI Automation
-   on Windows)
+   and, after a crash or a harness restart, "recover your work?" (AppleScript on
+   macOS, UI Automation on Windows)
 3. Wait for the running MCP server to go away and the new Set's to answer
 4. Run the test suite
 

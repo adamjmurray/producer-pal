@@ -39,8 +39,9 @@ export default defineConfig({
     // would start from the failed attempt's leftovers.
     retry: 1,
     // beforeAll opens Ableton and waits for the Set to serve MCP. Has to clear
-    // open-live-set.ts's own stop+start budget so its error wins over a bare
-    // hook timeout, which says nothing about what Live was doing.
+    // open-live-set.ts's own stop+start budget, plus open-e2e-live-set.ts's
+    // Live restart, so their errors win over a bare hook timeout, which says
+    // nothing about what Live was doing.
     hookTimeout: 120000,
     // Run test files sequentially - they share a single Ableton instance
     fileParallelism: false,

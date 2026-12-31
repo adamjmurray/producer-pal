@@ -120,8 +120,8 @@ Macros: 1 mapped
 | d3       | Compressor       | —                 |
 
 Don't put an Analog in this Set. On Windows each Analog leaks about 9.5 MB per
-Set load, and a full e2e run loads this Set about 2,000 times. d1 was one until
-that crashed Live mid-run.
+Set load, and a full e2e run opens about 1,500 Sets, many of them this one. d1
+was one until that crashed Live mid-run.
 
 **MIDI Effect Rack (d0) Chains:**
 

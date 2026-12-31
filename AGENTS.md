@@ -314,11 +314,10 @@ current one, which can destroy work in progress.
 npm run e2e:mcp -- ppal-update-clip-arrangement-splitting
 ```
 
-**Before a full run, have Live quit and reopened**, and make sure no other Live
-is running. Live leaks V8 heap on every Set load and crashes if one process goes
-through much more than a full run; a second Live takes the MCP port and every
-test times out. Check the first few files pass before leaving it running. See
-`e2e/mcp/README.md`.
+**Before a full run, make sure no other Live is running**: a second Live takes
+the MCP port and every test times out. Live leaks V8 heap on every Set load, so
+the harness restarts it every 1,000 loads; it needn't be fresh. Check the first
+few files pass before leaving it running. See `e2e/mcp/README.md`.
 
 **A new track is not always empty.** Live applies the user's default track
 preset (User Library → `Defaults/Creating Tracks/`) to every track it creates,

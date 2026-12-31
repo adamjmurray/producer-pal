@@ -16,6 +16,10 @@ import {
   serverIsAnswering,
 } from "#evals/scenarios/open-live-set.ts";
 import {
+  remoteScriptAnswers,
+  waitForRemoteScript,
+} from "#evals/shared/e2e-setup/remote-script-answers.ts";
+import {
   LIVE_SET_PATH,
   callToolAndSettle,
   parseToolResult,
@@ -23,7 +27,6 @@ import {
 } from "../../mcp-test-helpers";
 import {
   LIBRARY_NEEDS,
-  remoteScriptAnswers,
   skipTestBeforeLive,
 } from "../../workflow/helpers/server-capability-test-helpers";
 
@@ -55,9 +58,6 @@ export async function appendTracksInOneCall(
   });
   await sleep(END_LANDS_MS);
 }
-
-/** How long a just-opened Live gets for the remote script to answer. */
-const SCRIPT_START_MS = 15_000;
 
 /**
  * Fail the suite, rather than skip it, when the remote script isn't answering.
@@ -446,13 +446,4 @@ function pointFileRef(
       `<Path Value="${file}" />${middle}` +
       `<OriginalFileSize Value="0" />${c}<OriginalCrc Value="0" />`,
   );
-}
-
-/** Poll the remote script until it answers or SCRIPT_START_MS passes. */
-async function waitForRemoteScript(): Promise<void> {
-  const until = Date.now() + SCRIPT_START_MS;
-
-  while (!(await remoteScriptAnswers()) && Date.now() < until) {
-    await sleep(500);
-  }
 }

@@ -6,7 +6,6 @@
  */
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { beforeEach } from "vitest";
-import { resolveRemoteScriptPort } from "#src/mcp-server/rpc/remote-script/remote-script-client.ts";
 import {
   isLiveVersionAtLeast,
   isNewerVersion,
@@ -139,23 +138,4 @@ export async function serverHasCodeExec(client: Client): Promise<boolean> {
   const createClip = tools.find((tool) => tool.name === "ppal-create-clip");
 
   return createClip?.inputSchema.properties?.code != null;
-}
-
-/**
- * Whether the Producer Pal remote script answers its ping. Only then can
- * ppal-create-device load plug-ins and Max devices, and only then do the skills
- * teach it.
- *
- * @returns True when GET /ping answered within a second
- */
-export async function remoteScriptAnswers(): Promise<boolean> {
-  return await fetch(
-    `http://127.0.0.1:${await resolveRemoteScriptPort()}/ping`,
-    {
-      signal: AbortSignal.timeout(1000),
-    },
-  ).then(
-    (response) => response.ok,
-    () => false,
-  );
 }

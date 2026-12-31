@@ -18,9 +18,12 @@ import {
 
 const LIVE_API = toolDefLiveApi.toolName;
 
-vi.mock(import("../helpers/open-live-set/live-app-major-version.ts"), () => ({
-  liveAppMajorVersion: () => 13,
-}));
+vi.mock(
+  import("../helpers/open-live-set/live-app/live-app-major-version.ts"),
+  () => ({
+    liveAppMajorVersion: () => 13,
+  }),
+);
 
 describe("resolveTools", () => {
   it("returns all standard tools when no argument is given", () => {

@@ -45,6 +45,7 @@ import {
 } from "./helpers/open-live-set/open-live-set-dialogs.ts";
 import { nextReadyStreak } from "./helpers/open-live-set/open-live-set-ready.ts";
 import { ABLETON_APP } from "./helpers/open-live-set/ableton-app.ts";
+import { countLiveSetLoad } from "./helpers/open-live-set/live-app/live-set-loads.ts";
 import {
   launchLiveWindows,
   windowsDialogText,
@@ -83,12 +84,14 @@ export async function openLiveSet(projectPath: string): Promise<void> {
   await assertAssistiveAccess();
 
   const watcher = startDialogWatcher();
+  let askedLive = false;
 
   try {
     const wasServing = await serverIsAnswering();
 
     await openAbletonLiveProject(absolutePath);
     liveSetOpens++;
+    askedLive = true;
 
     // Only wait for a teardown there is something to tear down. With Live shut
     // (or its Set device-less) nothing is serving, and the wait would just burn
@@ -103,6 +106,11 @@ export async function openLiveSet(projectPath: string): Promise<void> {
     watcher.assertClean();
   } finally {
     await watcher.stop();
+
+    // Last, so a cold-launched Live is up. A load that failed may leak too.
+    if (askedLive) {
+      await countLiveSetLoad();
+    }
   }
 }
 

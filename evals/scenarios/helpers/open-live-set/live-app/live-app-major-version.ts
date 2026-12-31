@@ -1,8 +1,8 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { readVersion } from "./windows/read-version.ts";
-import { windowsLiveVersion } from "./windows/live-windows-ui.ts";
+import { readVersion } from "../windows/read-version.ts";
+import { windowsLiveVersion } from "../windows/live-windows-ui.ts";
 
 /**
  * The major version of a Live app, read from its bundle.

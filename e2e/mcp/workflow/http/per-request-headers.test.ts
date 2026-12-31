@@ -22,6 +22,7 @@ import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { connectMcp, type McpConnection } from "#evals/chat/mcp.ts";
 import { REST_BASE_URL } from "#evals/shared/config.ts";
+import { remoteScriptAnswers } from "#evals/shared/e2e-setup/remote-script-answers.ts";
 import { MCP_URL } from "#evals/shared/mcp-url.ts";
 import { DISABLED_TOOLS_HEADER } from "#src/shared/config.ts";
 import { NOTATION_HEADER } from "#src/shared/notation.ts";
@@ -38,10 +39,7 @@ import {
   setupMcpTestContext,
   sleep,
 } from "../../mcp-test-helpers.ts";
-import {
-  readConnectSkills,
-  remoteScriptAnswers,
-} from "../helpers/server-capability-test-helpers.ts";
+import { readConnectSkills } from "../helpers/server-capability-test-helpers.ts";
 import { LIVE_12_3, EMPTY_MIDI_TRACK } from "../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext({ once: true });

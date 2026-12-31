@@ -10,6 +10,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connectMcp } from "#evals/chat/mcp.ts";
 import { REST_BASE_URL } from "#evals/shared/config.ts";
+import { remoteScriptAnswers } from "#evals/shared/e2e-setup/remote-script-answers.ts";
 import { MCP_URL } from "#evals/shared/mcp-url.ts";
 import { PORTAL_VERSION_HEADER, VERSION } from "#src/shared/config.ts";
 import { UP_TO_DATE_NEW_CHAT } from "#src/shared/version-check.ts";
@@ -21,10 +22,7 @@ import {
   setConfig,
   setupMcpTestContext,
 } from "../mcp-test-helpers";
-import {
-  remoteScriptAnswers,
-  serverHasCodeExec,
-} from "./helpers/server-capability-test-helpers";
+import { serverHasCodeExec } from "./helpers/server-capability-test-helpers";
 import {
   backupGlobalContext,
   restoreGlobalContext,

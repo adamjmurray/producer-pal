@@ -207,6 +207,32 @@ export function windowsLiveVersion(app: string): string | null {
 }
 
 /**
+ * The process id of the running Live, matched by its .exe path: two installs of
+ * one edition share an image name.
+ *
+ * @param app - App name or .exe path
+ * @returns The id, or null when that Live isn't running
+ */
+export async function windowsLivePid(app: string): Promise<number | null> {
+  const exe = win32.normalize(liveExePath(app));
+  const { output } = await runPowerShell(
+    `Get-Process -Name ${psString(processName(app))} -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq ${psString(exe)} } | Select-Object -First 1 -ExpandProperty Id`,
+  );
+
+  return output == null ? null : Number(output);
+}
+
+/**
+ * The name PowerShell lists Live's process under: the image name without .exe.
+ *
+ * @param app - App name or .exe path
+ * @returns The process name
+ */
+function processName(app: string): string {
+  return liveImageName(app).replace(/\.exe$/i, "");
+}
+
+/**
  * Finds Live's windows and the dialogs in them. Prints "no-process" and stops
  * when Live isn't running.
  *
@@ -214,11 +240,9 @@ export function windowsLiveVersion(app: string): string | null {
  * @returns PowerShell defining $wins, $dialogs and the dialog functions
  */
 function prelude(app: string): string {
-  const name = liveImageName(app).replace(/\.exe$/i, "");
-
   return `
     $ErrorActionPreference = 'Stop'
-    $p = Get-Process -Name ${psString(name)} -ErrorAction SilentlyContinue | Select-Object -First 1
+    $p = Get-Process -Name ${psString(processName(app))} -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -eq $p) { '${NO_PROCESS}'; exit }
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
     $A = [System.Windows.Automation.AutomationElement]
