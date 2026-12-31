@@ -5,17 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import * as maxConsole from "#src/shared/max/v8-max-console.ts";
-import { setupCuePointMocksRegistry } from "#src/test/helpers/cue-point-test-helpers.ts";
-import { children } from "#src/test/mocks/mock-live-api-property-helpers.ts";
 import {
   type RegisteredMockObject,
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import {
-  registerMainLaneClip,
-  registerTakeLaneClip,
-} from "#src/tools/shared/arrangement/tests/helpers/arrangement-lane-clips.ts";
 import { resolvePath } from "#src/tools/session/helpers/select-path-resolution.ts";
 import { toolDefSelect } from "#src/tools/session/select.def.ts";
 import { select } from "#src/tools/session/select.ts";
@@ -26,20 +20,17 @@ import {
   resetSelectTestState,
   setupAppViewMock,
   setupSongViewMock,
-} from "./select-test-helpers.ts";
+} from "../select-test-helpers.ts";
 
 vi.mock(
   import("#src/tools/shared/helpers/live-api-values.ts"),
   async (importOriginal) => {
     const { selectLiveApiValuesMockBody } =
-      await import("./select-test-helpers.ts");
+      await import("../select-test-helpers.ts");
 
     return selectLiveApiValuesMockBody(await importOriginal());
   },
 );
-
-/** Bar 5 in 4/4, the position the arrangement cases below name. */
-const BAR_5 = 16;
 
 // One param covers all three shapes select can act on. Which one a path names
 // is decided by the grammar, not by which param the caller reached for.
@@ -548,195 +539,6 @@ function registerIdConflictObjects(): void {
   });
 }
 
-// A spot on the timeline is a target of its own: the arrangement start marker
-// goes there whether or not a clip is sitting on it.
-describe("select by arrangement position", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    resetSelectTestState();
-  });
-
-  it("selects the clip covering the position, and shows it", () => {
-    const { songView, appView, liveSet } = setupArrangementMocks(BAR_5);
-
-    const result = select({ path: "t0[5|1]" });
-
-    expect(liveSet.set).toHaveBeenCalledWith("start_time", BAR_5);
-    expect(songView.set).toHaveBeenCalledWith("selected_track", "id track_0");
-    expect(songView.set).toHaveBeenCalledWith("detail_clip", "id clip_arr");
-    expect(appView.call).toHaveBeenCalledWith("show_view", "Arranger");
-    expect(appView.call).toHaveBeenCalledWith("focus_view", "Detail/Clip");
-    expect(result).toStrictEqual({
-      view: "arrangement",
-      selectedTrack: { id: "track_0", path: "t0", type: "midi" },
-      selectedClip: { id: "clip_arr", path: "t0[5|1]" },
-    });
-  });
-
-  // The marker is the point of the call, so an empty spot is a success, not a
-  // near miss — there is nothing to warn about.
-  it("moves the marker and selects the track when nothing is there", () => {
-    const warn = vi.spyOn(maxConsole, "emitWarning");
-
-    const { songView, appView, liveSet } = setupArrangementMocks(0);
-
-    const result = select({ path: "t0[5|1]" });
-
-    expect(liveSet.set).toHaveBeenCalledWith("start_time", BAR_5);
-    expect(songView.set).toHaveBeenCalledWith("selected_track", "id track_0");
-    expect(songView.set).not.toHaveBeenCalledWith(
-      "detail_clip",
-      expect.anything(),
-    );
-    expect(appView.call).toHaveBeenCalledWith("show_view", "Arranger");
-    expect(result).toStrictEqual({
-      view: "arrangement",
-      selectedTrack: { id: "track_0", path: "t0", type: "midi" },
-    });
-    expect(warn).not.toHaveBeenCalled();
-  });
-
-  // An explicit view beats the clip's own, the way it does for a clip named by
-  // id — and with nothing to say about it, there is no warning.
-  it("keeps an explicit session view", () => {
-    const warn = vi.spyOn(maxConsole, "emitWarning");
-
-    const { songView, appView, liveSet } = setupArrangementMocks(BAR_5);
-
-    const result = select({ path: "t0[5|1]", view: "session" });
-
-    expect(liveSet.set).toHaveBeenCalledWith("start_time", BAR_5);
-    expect(songView.set).toHaveBeenCalledWith("detail_clip", "id clip_arr");
-    expect(appView.call).toHaveBeenCalledWith("show_view", "Session");
-    expect(appView.call).not.toHaveBeenCalledWith("show_view", "Arranger");
-    expect(result.view).toBe("session");
-    expect(warn).not.toHaveBeenCalled();
-  });
-
-  // Nothing disagrees: the id names the very clip sitting on that spot.
-  it("takes a clipId naming the clip the position covers", () => {
-    setupTrackMock("clip_arr");
-    registerMainLaneClip("clip_arr", BAR_5);
-    setupSongViewMock();
-    setupAppViewMock();
-    setupLiveSetMock();
-
-    expect(
-      select({ path: "t0[5|1]", clipId: "id clip_arr" }).selectedClip,
-    ).toStrictEqual({ id: "clip_arr", path: "t0[5|1]" });
-  });
-
-  // A comma inside the brackets is part of the name, not a second target.
-  it("takes a locator whose name holds a comma", () => {
-    setupTrackMock("clip_arr");
-    registerMainLaneClip("clip_arr", BAR_5);
-    setupSongViewMock();
-    setupAppViewMock();
-
-    const { liveSet } = setupCuePointMocksRegistry({
-      cuePoints: [{ id: "cue_0", time: BAR_5, name: "Verse, part 2" }],
-      liveSetProps: { signature_numerator: 4, signature_denominator: 4 },
-    });
-
-    const result = select({ path: "t0[loc:Verse, part 2]" });
-
-    expect(liveSet.set).toHaveBeenCalledWith("start_time", BAR_5);
-    expect(result.selectedClip?.id).toBe("clip_arr");
-  });
-
-  it("takes a position on a take lane", () => {
-    setupTrackMock();
-    registerTakeLaneClip("clip_take", BAR_5);
-
-    const songView = setupSongViewMock();
-    const liveSet = setupLiveSetMock();
-
-    const result = select({ path: "t0/l1[5|1]" });
-
-    expect(liveSet.set).toHaveBeenCalledWith("start_time", BAR_5);
-    expect(songView.set).toHaveBeenCalledWith("selected_track", "id track_0");
-    expect(result.selectedClip).toStrictEqual({
-      id: "clip_take",
-      path: "t0/l1[5|1]",
-    });
-  });
-
-  // A lane the track doesn't have holds no clip, so the empty result would
-  // otherwise read as "nothing recorded there". The spot itself is still a
-  // target, so the call lands and its result says what it couldn't reach.
-  it("says so for a take lane that isn't there, and still moves the marker", () => {
-    const warn = vi.spyOn(maxConsole, "emitWarning");
-
-    mockNonExistentObjects();
-    setupTrackMock();
-
-    const songView = setupSongViewMock();
-    const appView = setupAppViewMock();
-    const liveSet = setupLiveSetMock();
-
-    const result = select({ path: "t0/l9[5|1]" });
-
-    expect(liveSet.set).toHaveBeenCalledWith("start_time", BAR_5);
-    expect(songView.set).toHaveBeenCalledWith("selected_track", "id track_0");
-    expect(appView.call).toHaveBeenCalledWith("show_view", "Arranger");
-    expect(result.selectedClip).toBeUndefined();
-    expect(result.detail).toBe(
-      'take lane "l9" does not exist on track "t0"; ' +
-        "selected the track and moved the start marker to 5|1",
-    );
-    // About the target, so it is the result's to say and nothing warns it.
-    expect(warn).not.toHaveBeenCalled();
-  });
-
-  it("refuses a position with no lane, which names one spot per track", () => {
-    setupLiveSetMock();
-
-    expect(() => select({ path: "[5|1]" })).toThrow(
-      /a song position with no lane names a clip on every track/,
-    );
-  });
-
-  // The id and the path are written to Live separately, so honoring both would
-  // select one clip and move the marker to another one's spot.
-  it("refuses an id naming a clip off the spot the path names", () => {
-    setupTrackMock("clip_arr");
-    registerMainLaneClip("clip_arr", BAR_5);
-    setupLiveSetMock();
-    registerMockObject("clip_other", {
-      path: livePath.track(0).clipSlot(0).clip(),
-      type: "Clip",
-    });
-
-    expect(() => select({ id: "id clip_other", path: "t0[5|1]" })).toThrow(
-      "path and id name different targets",
-    );
-  });
-});
-
-/**
- * The Live Set, whose meter reads the position and whose start marker moves.
- * @returns The registered mock, for its `set` spy
- */
-function setupLiveSetMock(): RegisteredMockObject {
-  return registerMockObject("live_set", {
-    path: livePath.liveSet,
-    type: "Song",
-    properties: { signature_numerator: 4, signature_denominator: 4 },
-  });
-}
-
-/**
- * Track 0, with the arrangement clips it answers with.
- * @param clipIds - The clips on the track, in order
- */
-function setupTrackMock(...clipIds: string[]): void {
-  registerMockObject("track_0", {
-    path: livePath.track(0),
-    type: "Track",
-    properties: { arrangement_clips: children(...clipIds), has_midi_input: 1 },
-  });
-}
-
 /**
  * Track 1 holding one device, at `t1/d0`.
  * @param deviceType - The device's Live API `type` (1 is an instrument)
@@ -771,27 +573,6 @@ function setupClipSlotSelection(): {
   setupAppViewMock();
 
   return { clipSlot, songView };
-}
-
-/**
- * Track 0 with one arrangement clip, and the mocks a position selection writes
- * to.
- * @param clipStart - Where the clip starts, in Ableton beats
- * @returns The song view, app view, and Live Set mocks
- */
-function setupArrangementMocks(clipStart: number): {
-  songView: RegisteredMockObject;
-  appView: RegisteredMockObject;
-  liveSet: RegisteredMockObject;
-} {
-  setupTrackMock("clip_arr");
-  registerMainLaneClip("clip_arr", clipStart);
-
-  return {
-    songView: setupSongViewMock(),
-    appView: setupAppViewMock(),
-    liveSet: setupLiveSetMock(),
-  };
 }
 
 describe("resolvePath", () => {

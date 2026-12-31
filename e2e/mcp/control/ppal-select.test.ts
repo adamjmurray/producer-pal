@@ -19,8 +19,11 @@ import {
   isToolError,
   parseToolResult,
   parseToolResultWithWarnings,
+  setConfig,
   setupMcpTestContext,
+  sleep,
 } from "../mcp-test-helpers";
+import { liveApi } from "../clip/helpers/arrangement-lane-test-helpers.ts";
 import { EMPTY_MIDI_TRACK } from "../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext();
@@ -296,6 +299,36 @@ describe("ppal-select", () => {
     // About the target, so it is the result's to say and nothing warns it.
     expect(warnings).toStrictEqual([]);
     expect(await arrangementStartTime()).toBe("17|1");
+  });
+
+  // Live ignores a start position past song_length without a word.
+  it("says the start marker didn't move past the end of the song, and still selects the track", async () => {
+    // The config resets before each test, which hides ppal-live-api.
+    await setConfig({ liveApiEnabled: true });
+    await sleep(50);
+    await select({ path: "t0[3|1]" });
+
+    const { results } = await liveApi(ctx.client!, "live_set", [
+      { type: "get-property", property: "song_length" },
+    ]);
+    const pastEnd = `${Math.ceil((results[0] as number) / 4) + 2}|1`;
+    const notMoved = `the start marker did not move to ${pastEnd}, past the end of the song; it is at 3|1`;
+
+    const result = await select({ path: `t${EMPTY_MIDI_TRACK}[${pastEnd}]` });
+
+    expect(result.view).toBe("arrangement");
+    expect(result.selectedTrack!.path).toBe(`t${EMPTY_MIDI_TRACK}`);
+    expect(result.detail).toBe(notMoved);
+
+    const noLane = await select({
+      path: `t${EMPTY_MIDI_TRACK}/l9[${pastEnd}]`,
+    });
+
+    expect(noLane.detail).toBe(
+      `take lane "l9" does not exist on track "t${EMPTY_MIDI_TRACK}"; ` +
+        `selected the track, but ${notMoved}`,
+    );
+    expect(await arrangementStartTime()).toBe("3|1");
   });
 
   // A blank one reads as unset, so the other carries the call — but nothing in

@@ -229,7 +229,7 @@ function writeSelection(
   const { view, detailView } = args;
   const { trackId, sceneId, clipId, deviceId, parsedClipSlot } = resolved;
   const { trackIndex, category, sceneIndex, devicePath } = resolved;
-  const { arrangementStartBeats } = resolved;
+  const { arrangement } = resolved;
 
   const appView = LiveAPI.from(livePath.view.app);
   const songView = LiveAPI.from(livePath.view.song);
@@ -247,9 +247,8 @@ function writeSelection(
     sceneIndex,
   });
 
-  if (arrangementStartBeats != null) {
-    applyArrangementStart(arrangementStartBeats);
-  }
+  const arrangementDetail =
+    arrangement == null ? undefined : applyArrangementStart(arrangement);
 
   // Scene/slot are session-only concepts, so they force session view.
   const needsSessionView =
@@ -260,7 +259,7 @@ function writeSelection(
     songView,
     view,
     needsSessionView,
-    needsArrangementView: arrangementStartBeats != null,
+    needsArrangementView: arrangement != null,
     clipId,
   });
 
@@ -304,10 +303,10 @@ function writeSelection(
   // Build response with only relevant fields
   const result: SelectResult = {};
 
-  // A lane that isn't there stops nothing, so the result says what the call
-  // did instead of reaching it.
-  if (arrangementStartBeats != null && resolved.missingTakeLane != null) {
-    result.detail = resolved.missingTakeLane;
+  // A missing lane or a marker that didn't move stops nothing, so the result
+  // says what the call did instead of reaching it.
+  if (arrangementDetail != null) {
+    result.detail = arrangementDetail;
   }
 
   // Said once the selection was made: it claims what the call did.
@@ -451,8 +450,7 @@ function resolveArgs(args: SelectArgs): ResolvedArgs {
     trackIndex,
     category: category ?? "regular",
     sceneIndex,
-    arrangementStartBeats: arrangement?.beats,
-    missingTakeLane: arrangement?.missingTakeLane,
+    arrangement,
     parsedClipSlot,
     devicePath,
     devicePathParam,

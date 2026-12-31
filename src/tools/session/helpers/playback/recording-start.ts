@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 import { abletonBeatsToBarBeat } from "#src/notation/barbeat/time/barbeat-time.ts";
-import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { emitWarning } from "#src/shared/max/v8-max-console.ts";
 import {
@@ -11,6 +10,11 @@ import {
 } from "#src/tools/shared/arrangement/helpers/scratch-clips.ts";
 import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
 import { pathPrefix } from "#src/tools/shared/validation/object-path-for-api.ts";
+import {
+  isPastSongEnd,
+  moveStartMarker,
+  startMarkerIsAt,
+} from "../start-marker.ts";
 
 const TEMP_CLIP_BEATS = 1;
 
@@ -37,9 +41,7 @@ export function reachRecordingStart(
   startBeats: number,
   recording: RecordingStart,
 ): void {
-  liveSet.set("start_time", startBeats);
-
-  if (startsAt(liveSet, startBeats)) {
+  if (moveStartMarker(liveSet, startBeats)) {
     return;
   }
 
@@ -59,7 +61,7 @@ export function reachRecordingStart(
   let reason = "";
 
   // Only past the end of the song: anywhere else the clip could cut the user's.
-  if (startBeats > (liveSet.getProperty("song_length") as number)) {
+  if (isPastSongEnd(liveSet, startBeats)) {
     try {
       moveStartUnderTempClip(liveSet, startBeats, track, {
         asked,
@@ -69,7 +71,7 @@ export function reachRecordingStart(
       reason = ` (${errorMessage(error)})`;
     }
 
-    if (startsAt(liveSet, startBeats)) {
+    if (startMarkerIsAt(liveSet, startBeats)) {
       return;
     }
   }
@@ -117,15 +119,4 @@ function moveStartUnderTempClip(
       }
     },
   );
-}
-
-/**
- * @param liveSet - LiveAPI instance for live_set
- * @param beats - A song position
- * @returns Whether the next play starts there
- */
-function startsAt(liveSet: LiveAPI, beats: number): boolean {
-  const now = liveSet.getProperty("start_time") as number;
-
-  return Math.abs(now - beats) < SAME_TIME_EPSILON;
 }
