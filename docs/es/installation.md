@@ -4,7 +4,7 @@ description:
   Cómo instalar Producer Pal, el servidor MCP para Ableton que lleva la IA a
   Ableton Live. Guías de configuración para Claude, Gemini, ChatGPT, Ollama y
   más.
-sourceHash: "7cb8bb0cfc1d6051"
+sourceHash: "db353fd37b8fd175"
 ---
 
 # Guía de instalación {#installation-guide}
@@ -52,10 +52,13 @@ plan.
 
 #### Apps de escritorio {#desktop-apps}
 
-La forma más directa: tú chateas y la IA trabaja en Live.
+La forma más directa: tú chateas y la IA trabaja en Live. Claude Desktop y la
+app de ChatGPT son las más fáciles de configurar.
 
-- **[Claude Desktop](./installation/claude-desktop)**: Anthropic
-- **[App de ChatGPT](./installation/chatgpt-app)**: OpenAI, con Codex integrado
+- **[Claude Desktop](./installation/claude-desktop)**: Anthropic. Se instala
+  como extensión.
+- **[App de ChatGPT](./installation/chatgpt-app)**: OpenAI, con Codex integrado.
+  Se instala como plug-in.
 - **[Google Antigravity](./installation/antigravity)**: la app de agentes de
   Google para Gemini
 - **[Mistral Vibe](./installation/mistral-vibe)**: Mistral
@@ -68,7 +71,8 @@ y combinarlo con tus otras herramientas. Consulta las
 [skills complementarias](/guide/skills#companion-skills) para ver ejemplos.
 
 - **[Claude Code](./installation/claude-code)**: Anthropic
-- **[Codex CLI](./installation/codex-cli)**: OpenAI
+- **[Codex CLI](./installation/codex-cli)**: OpenAI. ¿No usas la terminal? Usa
+  la [app de ChatGPT](./installation/chatgpt-app).
 - **[Antigravity CLI](./installation/antigravity-cli)**: Google
 - **[Mistral Vibe CLI](./installation/mistral-vibe-cli)**: Mistral
 
@@ -126,11 +130,11 @@ configuración sigue una de dos rutas, según tu app.
   <div class="install-paths-grid">
     <div class="install-path install-path-ai">
       <h3 class="install-path-title">Ruta A: la IA lo configura</h3>
-      <p class="install-path-apps">Claude Desktop, Claude Code, Codex CLI, Antigravity CLI, Mistral Vibe CLI, app de ChatGPT, Google Antigravity, Mistral Vibe, Unsloth, Bionic / LM Studio, otros clientes MCP</p>
+      <p class="install-path-apps">Claude Desktop, app de ChatGPT, Google Antigravity, Mistral Vibe, Claude Code, Codex CLI, Antigravity CLI, Mistral Vibe CLI, Unsloth, Bionic / LM Studio, otros clientes MCP</p>
       <ol class="install-path-steps">
         <li>Añade Producer Pal a tu app</li>
         <li>Abre Live y di "conéctate a Ableton"</li>
-        <li>Reinicia Live y configura la superficie de control de Producer Pal</li>
+        <li>Reinicia Live y configura la Superficie de control de Producer Pal</li>
         <li>Dile a la IA que has terminado; te preguntará antes de añadir el dispositivo</li>
       </ol>
     </div>
@@ -142,7 +146,7 @@ configuración sigue una de dos rutas, según tu app.
         <li>Guárdalo en tu Librería de usuario</li>
         <li>Arrástralo a una pista MIDI</li>
         <li>Haz clic en "Finish installation…" e instala el Remote Script</li>
-        <li>Reinicia Live y configura la superficie de control de Producer Pal</li>
+        <li>Reinicia Live y configura la Superficie de control de Producer Pal</li>
         <li>Sigue la guía de tu app para conectarla y luego di "conéctate a Ableton"</li>
       </ol>
     </div>
@@ -150,7 +154,7 @@ configuración sigue una de dos rutas, según tu app.
 </div>
 
 Las dos rutas terminan con un ajuste en Live. El Remote Script ocupa una ranura
-libre de superficie de control y nada de MIDI, así que tus otros controladores
+libre de Superficie de control y nada de MIDI, así que tus otros controladores
 siguen funcionando. En el [modo de modelo pequeño](/features#small-model-mode),
 usa la Ruta B.
 

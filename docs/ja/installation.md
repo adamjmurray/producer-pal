@@ -3,7 +3,7 @@ title: インストールガイド
 description:
   "Producer Palのインストール方法。AIをAbleton Liveにつなぐ無料のAbleton
   MCPサーバーです。Claude、Gemini、ChatGPT、Ollamaなどのセットアップガイドがあります。"
-sourceHash: "58dc3b7225666e5b"
+sourceHash: "44d413adc182e450"
 ---
 
 # インストールガイド {#installation-guide}
@@ -42,10 +42,11 @@ Palを追加します。使用量はプランの上限に含まれます。
 
 #### デスクトップアプリ {#desktop-apps}
 
-最もわかりやすい方法です。あなたがチャットし、AIがLiveで作業します。
+最もわかりやすい方法です。あなたがチャットし、AIがLiveで作業します。最も簡単にセットアップできるのはClaude
+DesktopとChatGPTアプリです。
 
-- **[Claude Desktop](./installation/claude-desktop)**：Anthropic
-- **[ChatGPTアプリ](./installation/chatgpt-app)**：OpenAI、Codexを内蔵
+- **[Claude Desktop](./installation/claude-desktop)**：Anthropic。拡張機能としてインストールします。
+- **[ChatGPTアプリ](./installation/chatgpt-app)**：OpenAI、Codexを内蔵。プラグインとしてインストールします。
 - **[Google Antigravity](./installation/antigravity)**：Gemini用のGoogleのエージェントアプリ
 - **[Mistral Vibe](./installation/mistral-vibe)**：Mistral
 
@@ -56,7 +57,7 @@ Palの長い一連の手順を実行するスクリプトを書いたり、Produ
 Palをほかのツールと組み合わせたりできます。例は[コンパニオンスキル](/guide/skills#companion-skills)を参照してください。
 
 - **[Claude Code](./installation/claude-code)**：Anthropic
-- **[Codex CLI](./installation/codex-cli)**：OpenAI
+- **[Codex CLI](./installation/codex-cli)**：OpenAI。ターミナルを使わない場合は[ChatGPTアプリ](./installation/chatgpt-app)を使ってください。
 - **[Antigravity CLI](./installation/antigravity-cli)**：Google
 - **[Mistral Vibe CLI](./installation/mistral-vibe-cli)**：Mistral
 
@@ -98,7 +99,7 @@ Palの[内蔵チャットウィンドウ](/guide/chat-ui)でチャットしま�
   <div class="install-paths-grid">
     <div class="install-path install-path-ai">
       <h3 class="install-path-title">パスA：AIがセットアップする</h3>
-      <p class="install-path-apps">Claude Desktop、Claude Code、Codex CLI、Antigravity CLI、Mistral Vibe CLI、ChatGPTアプリ、Google Antigravity、Mistral Vibe、Unsloth、Bionic / LM Studio、その他のMCPクライアント</p>
+      <p class="install-path-apps">Claude Desktop、ChatGPTアプリ、Google Antigravity、Mistral Vibe、Claude Code、Codex CLI、Antigravity CLI、Mistral Vibe CLI、Unsloth、Bionic / LM Studio、その他のMCPクライアント</p>
       <ol class="install-path-steps">
         <li>アプリにProducer Palを追加する</li>
         <li>Liveを開き、「Abletonに接続して」と伝える</li>

@@ -54,6 +54,22 @@ features:
 <p class="quick-install-cost">Producer Pal is free. The AI is not, unless you run a local model: your AI provider charges for usage, including mistakes and results you don't keep.</p>
 <div class="quick-install-grid">
 <div class="quick-install-card">
+<h3 class="quick-install-name">Claude Desktop</h3>
+<a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb">
+<span class="quick-install-download-label">Download the extension</span>
+<span class="quick-install-download-sub">Producer_Pal.mcpb</span>
+</a>
+<a class="quick-install-more" href="/installation/claude-desktop">Claude Desktop guide</a>
+</div>
+<div class="quick-install-card">
+<h3 class="quick-install-name">ChatGPT desktop app</h3>
+<a class="quick-install-download" href="/downloads/producer-pal-codex.zip" download>
+<span class="quick-install-download-label">Download the plugin</span>
+<span class="quick-install-download-sub">producer-pal-codex.zip</span>
+</a>
+<p class="quick-install-note">Upload it in Codex mode. <a href="/installation/chatgpt-app">ChatGPT App guide</a></p>
+</div>
+<div class="quick-install-card">
 <h3 class="quick-install-name">Claude Code</h3>
 
 ```bash
@@ -73,14 +89,6 @@ codex mcp add producer-pal -- npx -y producer-pal@latest
 <a class="quick-install-more" href="/installation/codex-cli">Codex CLI guide</a>
 </div>
 <div class="quick-install-card">
-<h3 class="quick-install-name">Claude Desktop</h3>
-<a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb">
-<span class="quick-install-download-label">Download the extension</span>
-<span class="quick-install-download-sub">Producer_Pal.mcpb</span>
-</a>
-<a class="quick-install-more" href="/installation/claude-desktop">Claude Desktop guide</a>
-</div>
-<div class="quick-install-card">
 <h3 class="quick-install-name">Any other MCP app</h3>
 
 ```bash
@@ -90,17 +98,14 @@ npx -y producer-pal@latest
 <a class="quick-install-more" href="/installation/other-mcp">Use it as the MCP
 server command</a>
 </div>
-</div>
-<div class="quick-install-device">
-<div class="quick-install-device-text">
+<div class="quick-install-card">
 <h3 class="quick-install-name">No AI app? Use the built-in chat</h3>
-<p>Download the Max for Live device and drop it on a MIDI track. It works with API keys and local models.</p>
-<p><a class="quick-install-more" href="/installation/chat-ui">Built-in chat guide</a></p>
-</div>
 <a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">
 <span class="quick-install-download-label">Download the device</span>
 <span class="quick-install-download-sub">Producer_Pal.amxd · v{{ $frontmatter.version }}</span>
 </a>
+<p class="quick-install-note">Works with API keys and local models. <a href="/installation/chat-ui">Built-in chat guide</a></p>
+</div>
 </div>
 <div class="quick-install-card quick-install-api">
 <h3 class="quick-install-name">No AI at all? Script Live with the REST API</h3>
@@ -113,7 +118,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 
 <a class="quick-install-more" href="/guide/rest-api">REST API guide</a>
 </div>
-<p class="quick-install-footnote">Needs Ableton Live 12.3+ with Max for Live. The commands need Node.js 20+. ChatGPT, Antigravity, Mistral Vibe and every other option are in the <a href="/installation">Installation Guide</a>.</p>
+<p class="quick-install-footnote">Needs Ableton Live 12.3+ with Max for Live. The commands need Node.js 20+; ChatGPT and Codex need 22+. Antigravity, Mistral Vibe and every other option are in the <a href="/installation">Installation Guide</a>.</p>
 <p class="quick-install-footnote">Results vary by model and task and aren't guaranteed. See <a href="/support#ai-costs-and-results">AI Costs and Results</a>.</p>
 </div>
 

@@ -21,6 +21,19 @@ lesen und bearbeiten.
 Füge Producer Pal zu deiner KI-App hinzu, öffne Ableton Live und sag **„verbinde
 dich mit Ableton“**. Den Rest richtet die KI ein.
 
+### Claude Desktop
+
+Lade
+[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
+herunter
+
+### ChatGPT-Desktop-App
+
+Lade
+[producer-pal-codex.zip](https://producer-pal.org/downloads/producer-pal-codex.zip)
+herunter und
+[lade es im Codex-Modus hoch](https://producer-pal.org/de/installation/chatgpt-app)
+
 ### Claude Code
 
 ```bash
@@ -32,12 +45,6 @@ claude mcp add producer-pal -- npx -y producer-pal@latest
 ```bash
 codex mcp add producer-pal -- npx -y producer-pal@latest
 ```
-
-### Claude Desktop
-
-Lade
-[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
-herunter
 
 ### Jede andere MCP-App
 
@@ -72,7 +79,8 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 Benötigt [Ableton Live 12.3+](https://www.ableton.com/live/) mit
 [Max for Live](https://www.ableton.com/live/max-for-live/). Live 12.4 oder neuer
 wird empfohlen: Einige Funktionen laufen unter 12.3 nicht. Für die Befehle
-brauchst du [Node.js 20+](https://nodejs.org/en/download).
+brauchst du [Node.js 20+](https://nodejs.org/en/download), für ChatGPT und Codex
+22+.
 
 Producer Pal ist kostenlos. Die KI nicht, außer du nutzt ein lokales Modell:
 Dein KI-Anbieter berechnet die Nutzung, auch für Fehler und Ergebnisse, die du
@@ -81,7 +89,7 @@ garantiert. Siehe
 [KI-Kosten und Ergebnisse](https://producer-pal.org/de/support#ai-costs-and-results).
 
 **→ [Installationsanleitung](https://producer-pal.org/de/installation)** für
-ChatGPT, Antigravity, Mistral Vibe und alle anderen Optionen
+Antigravity, Mistral Vibe und alle anderen Optionen
 
 ## Demos
 
@@ -152,4 +160,4 @@ bedeutet:
 - Der Name Producer Pal ist eine Marke, daher braucht ein Fork einen eigenen
   Namen (siehe [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: 494dbe880d6dbe65 -->
+<!-- sourceHash: aa42db77064e72ab -->

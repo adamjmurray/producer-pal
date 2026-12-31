@@ -2,8 +2,8 @@
 description:
   "いま使っているAIのサブスクリプションをAbleton Liveで活用できます。Claude
   Desktop、ChatGPT App、Google Antigravity、Mistral VibeにProducer
-  Palを追加して、AIでAbleton Liveを操作しましょう。"
-sourceHash: "669eaf2d70dde7a3"
+  Palを追加しましょう。"
+sourceHash: "3ef54976d283ecfb"
 ---
 
 # デスクトップアプリ {#desktop-apps}
@@ -24,9 +24,10 @@ Palは拡張機能としてインストールされます。
 
 ## ChatGPT App {#chatgpt-app}
 
-OpenAIのデスクトップアプリで、Codexが組み込まれています（旧Codexアプリ）。OpenAIアカウントがあれば簡単にセットアップできます。
+OpenAIのデスクトップアプリで、Codexが組み込まれています（旧Codexアプリ）。Producer
+Palはプラグインとしてインストールされます。
 
-- **難易度**：簡単
+- **難易度**：簡単。ダウンロードしてプラグインをアップロードすれば完了です
 - **費用**：有料プラン（ChatGPT Plus、Pro、Business、Enterprise）を推奨
 - **おすすめ**：macOSまたはWindowsのOpenAIユーザー
 

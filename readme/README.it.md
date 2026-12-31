@@ -21,6 +21,18 @@ semplici richieste HTTP.
 Aggiungi Producer Pal alla tua app di AI, apri Ableton Live e scrivi
 **"connettiti ad Ableton"**. Al resto pensa l'AI.
 
+### Claude Desktop
+
+Scarica
+[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
+
+### App desktop di ChatGPT
+
+Scarica
+[producer-pal-codex.zip](https://producer-pal.org/downloads/producer-pal-codex.zip)
+e
+[caricalo in modalità Codex](https://producer-pal.org/it/installation/chatgpt-app)
+
 ### Claude Code
 
 ```bash
@@ -32,11 +44,6 @@ claude mcp add producer-pal -- npx -y producer-pal@latest
 ```bash
 codex mcp add producer-pal -- npx -y producer-pal@latest
 ```
-
-### Claude Desktop
-
-Scarica
-[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
 
 ### Qualsiasi altra app MCP
 
@@ -71,7 +78,8 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 Richiede [Ableton Live 12.3+](https://www.ableton.com/live/) con
 [Max for Live](https://www.ableton.com/live/max-for-live/). È consigliato Live
 12.4 o successivo: alcune funzioni non funzionano con la 12.3. I comandi
-richiedono [Node.js 20+](https://nodejs.org/en/download).
+richiedono [Node.js 20+](https://nodejs.org/en/download), ChatGPT e Codex
+richiedono la 22+.
 
 Producer Pal è gratuito. L'AI no, a meno che tu non usi un modello locale: il
 tuo provider di AI fa pagare l'utilizzo, compresi gli errori e i risultati che
@@ -80,7 +88,7 @@ garantiti. Vedi
 [Costi e risultati dell'AI](https://producer-pal.org/it/support#ai-costs-and-results).
 
 **→ [Guida all'installazione](https://producer-pal.org/it/installation)** per
-ChatGPT, Antigravity, Mistral Vibe e tutte le altre opzioni
+Antigravity, Mistral Vibe e tutte le altre opzioni
 
 ## Demo
 
@@ -150,4 +158,4 @@ Questo significa:
 - Il nome Producer Pal è un marchio, quindi un fork deve avere un nome proprio
   (vedi [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: da9ba30d2fcbd9d5 -->
+<!-- sourceHash: 31a77c7907d2ad10 -->

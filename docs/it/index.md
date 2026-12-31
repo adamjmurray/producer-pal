@@ -47,7 +47,7 @@ features:
       interamente alla luce del sole. I contributi sono benvenuti.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Vedi su GitHub
-sourceHash: "31a85044a5d1e14e"
+sourceHash: "5aab3e5f061b31e9"
 ---
 
 <div class="quick-install">
@@ -55,6 +55,22 @@ sourceHash: "31a85044a5d1e14e"
 <p class="quick-install-subtitle">Aggiungi Producer Pal alla tua app di AI, apri Ableton Live e di' <strong>"connettiti ad Ableton"</strong>. Al resto pensa l'AI.</p>
 <p class="quick-install-cost">Producer Pal è gratuito. L'AI no, a meno che tu non usi un modello locale: il tuo provider di AI fa pagare l'utilizzo, compresi gli errori e i risultati che non tieni.</p>
 <div class="quick-install-grid">
+<div class="quick-install-card">
+<h3 class="quick-install-name">Claude Desktop</h3>
+<a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb">
+<span class="quick-install-download-label">Scarica l'estensione</span>
+<span class="quick-install-download-sub">Producer_Pal.mcpb</span>
+</a>
+<a class="quick-install-more" href="/installation/claude-desktop">Guida per Claude Desktop</a>
+</div>
+<div class="quick-install-card">
+<h3 class="quick-install-name">App desktop di ChatGPT</h3>
+<a class="quick-install-download" href="/downloads/producer-pal-codex.zip" download>
+<span class="quick-install-download-label">Scarica il plugin</span>
+<span class="quick-install-download-sub">producer-pal-codex.zip</span>
+</a>
+<p class="quick-install-note">Caricalo in modalità Codex. <a href="/installation/chatgpt-app">Guida per l'app ChatGPT</a></p>
+</div>
 <div class="quick-install-card">
 <h3 class="quick-install-name">Claude Code</h3>
 
@@ -76,14 +92,6 @@ codex mcp add producer-pal -- npx -y producer-pal@latest
 CLI</a>
 </div>
 <div class="quick-install-card">
-<h3 class="quick-install-name">Claude Desktop</h3>
-<a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb">
-<span class="quick-install-download-label">Scarica l'estensione</span>
-<span class="quick-install-download-sub">Producer_Pal.mcpb</span>
-</a>
-<a class="quick-install-more" href="/installation/claude-desktop">Guida per Claude Desktop</a>
-</div>
-<div class="quick-install-card">
 <h3 class="quick-install-name">Qualsiasi altra app MCP</h3>
 
 ```bash
@@ -93,17 +101,14 @@ npx -y producer-pal@latest
 <a class="quick-install-more" href="/installation/other-mcp">Usalo come comando
 del server MCP</a>
 </div>
-</div>
-<div class="quick-install-device">
-<div class="quick-install-device-text">
+<div class="quick-install-card">
 <h3 class="quick-install-name">Nessuna app di AI? Usa la chat integrata</h3>
-<p>Scarica il dispositivo Max for Live e trascinalo su una traccia MIDI. Funziona con chiavi API e modelli locali.</p>
-<p><a class="quick-install-more" href="/installation/chat-ui">Guida alla chat integrata</a></p>
-</div>
 <a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">
 <span class="quick-install-download-label">Scarica il dispositivo</span>
 <span class="quick-install-download-sub">Producer_Pal.amxd · v{{ $frontmatter.version }}</span>
 </a>
+<p class="quick-install-note">Funziona con chiavi API e modelli locali. <a href="/installation/chat-ui">Guida alla chat integrata</a></p>
+</div>
 </div>
 <div class="quick-install-card quick-install-api">
 <h3 class="quick-install-name">Niente AI? Controlla Live con script e API REST</h3>
@@ -116,7 +121,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 
 <a class="quick-install-more" href="/guide/rest-api">Guida all'API REST</a>
 </div>
-<p class="quick-install-footnote">Richiede Ableton Live 12.3+ con Max for Live. I comandi richiedono Node.js 20+. ChatGPT, Antigravity, Mistral Vibe e tutte le altre opzioni sono nella <a href="/installation">Guida all'installazione</a>.</p>
+<p class="quick-install-footnote">Richiede Ableton Live 12.3+ con Max for Live. I comandi richiedono Node.js 20+; ChatGPT e Codex richiedono la 22+. Antigravity, Mistral Vibe e tutte le altre opzioni sono nella <a href="/installation">Guida all'installazione</a>.</p>
 <p class="quick-install-footnote">I risultati variano in base al modello e al compito e non sono garantiti. Vedi <a href="/support#ai-costs-and-results">Costi e risultati dell'AI</a>.</p>
 </div>
 

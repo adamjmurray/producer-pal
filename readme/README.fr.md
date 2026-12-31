@@ -21,6 +21,18 @@ un Set Live simplement via HTTP.
 Ajoutez Producer Pal à votre application d'IA, ouvrez Ableton Live et dites **«
 connecte-toi à Ableton »**. L'IA s'occupe du reste.
 
+### Claude Desktop
+
+Téléchargez
+[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
+
+### Application de bureau ChatGPT
+
+Téléchargez
+[producer-pal-codex.zip](https://producer-pal.org/downloads/producer-pal-codex.zip)
+et
+[importez-le en mode Codex](https://producer-pal.org/fr/installation/chatgpt-app)
+
 ### Claude Code
 
 ```bash
@@ -32,11 +44,6 @@ claude mcp add producer-pal -- npx -y producer-pal@latest
 ```bash
 codex mcp add producer-pal -- npx -y producer-pal@latest
 ```
-
-### Claude Desktop
-
-Téléchargez
-[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
 
 ### Toute autre application MCP
 
@@ -71,7 +78,8 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 Nécessite [Ableton Live 12.3+](https://www.ableton.com/live/) avec
 [Max for Live](https://www.ableton.com/live/max-for-live/). Live 12.4 ou
 ultérieur est recommandé : quelques fonctions ne marchent pas sous 12.3. Les
-commandes nécessitent [Node.js 20+](https://nodejs.org/en/download).
+commandes nécessitent [Node.js 20+](https://nodejs.org/en/download) ; ChatGPT et
+Codex nécessitent la version 22+.
 
 Producer Pal est gratuit. L'IA ne l'est pas, sauf si vous utilisez un modèle
 local : votre fournisseur d'IA facture l'utilisation, y compris les erreurs et
@@ -80,7 +88,7 @@ la tâche, et ne sont pas garantis. Voir
 [Coûts et résultats de l'IA](https://producer-pal.org/fr/support#ai-costs-and-results).
 
 **→ [Guide d'installation](https://producer-pal.org/fr/installation)** pour
-ChatGPT, Antigravity, Mistral Vibe et toutes les autres options
+Antigravity, Mistral Vibe et toutes les autres options
 
 ## Démos
 
@@ -153,4 +161,4 @@ signifie :
 - Le nom Producer Pal est une marque, donc un fork doit porter son propre nom
   (voir [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: eee4df97263f2278 -->
+<!-- sourceHash: ffcfd4f2db549598 -->

@@ -2,7 +2,7 @@
 description:
   Usa i modelli GPT di OpenAI con Ableton Live e Producer Pal. Confronta ChatGPT
   App, Codex CLI, chiavi API nell'interfaccia di chat integrata e ChatGPT Web.
-sourceHash: "4a64f35c349d2e24"
+sourceHash: "73cb052d19553098"
 ---
 
 # Usare OpenAI con Producer Pal {#using-openai-with-producer-pal}
@@ -14,7 +14,7 @@ regolare si consiglia un abbonamento ChatGPT Plus o del credito API.
 
 | Opzione                                            | Ideale per                    | Pro e contro                                                                  |
 | -------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------- |
-| [app ChatGPT](./chatgpt-app)                       | La maggior parte degli utenti | Configurazione semplice.                                                      |
+| [app ChatGPT](./chatgpt-app)                       | La maggior parte degli utenti | Configurazione semplice: installa il plugin.                                  |
 | [Codex CLI](./codex-cli)                           | Sviluppatori                  | Basato sul terminale, utile per gli script.                                   |
 | [Interfaccia di chat integrata](./api-keys#openai) | Accesso diretto all'API       | Richiede una chiave API, prezzo a consumo.                                    |
 | [ChatGPT Web](./chatgpt-web)                       | Solo browser web              | Sconsigliato: richiede un [tunnel web](./remote-access#web-tunnels) pubblico. |
