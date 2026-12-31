@@ -60,6 +60,8 @@ export interface LocaleStrings extends LocaleIdentity {
   /** Tooltip on the "EN" badge, which screen readers say instead of "EN". */
   englishOnly: string;
   downloadMarkdown: string;
+  /** What a screen reader calls a video's play button; `:title` is the video's own title. */
+  playVideo: string;
   /** Nav and sidebar labels by English label. One missing here stays English. */
   navLabels: Record<string, string>;
   /** VitePress's own labels, and the footer. */

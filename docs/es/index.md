@@ -149,7 +149,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
   </div>
 </div>
 
-**Más videos útiles:**
+**Más vídeos útiles:**
 
 - [How to setup Producer Pal with Gemini](https://www.youtube.com/watch?v=A_NXOtnR57M&list=PLFqWfbwGKmqenUb1DUFZ5ECYU6klUWNtX)
   ([guía escrita](/installation/api-keys#gemini)). _Nota: el uso gratuito que se

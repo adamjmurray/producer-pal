@@ -43,6 +43,7 @@ export const GERMAN: LocaleStrings = {
   editPage: "Diese Seite bearbeiten",
   englishOnly: "Nur auf Englisch verfügbar",
   downloadMarkdown: "Als Markdown herunterladen",
+  playVideo: "Video abspielen: :title",
   navLabels: {
     // Top nav and section titles
     Guide: "Anleitung",

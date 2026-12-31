@@ -41,6 +41,7 @@ interface ThemeConfig extends DefaultTheme.Config {
   translationNoteLink?: string;
   translationHelpUrl?: string;
   downloadMarkdown?: string;
+  playVideo?: string;
 }
 
 const DOCS_DIR = path.join(import.meta.dirname, "..");
@@ -331,6 +332,7 @@ function translatedLocales(): Record<
           ),
           editLink: { pattern: EDIT_URL, text: strings.editPage },
           downloadMarkdown: strings.downloadMarkdown,
+          playVideo: strings.playVideo,
         },
       },
     ]),

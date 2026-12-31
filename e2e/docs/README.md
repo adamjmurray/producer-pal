@@ -88,7 +88,8 @@ page's language, fit beside the send button, and finish typing in time.
 ### 6. Demo Videos
 
 The homepage requests nothing from another site until a visitor clicks a video.
-YouTube is stubbed, so the test needs no internet.
+YouTube is stubbed, so the test needs no internet. The play buttons'
+screen-reader labels are in the page's language, in the built HTML too.
 
 ## Adding New External Domains
 

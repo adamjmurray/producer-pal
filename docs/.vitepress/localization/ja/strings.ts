@@ -43,6 +43,7 @@ export const JAPANESE: LocaleStrings = {
   editPage: "このページを編集",
   englishOnly: "英語のみ",
   downloadMarkdown: "Markdownでダウンロード",
+  playVideo: "動画を再生：:title",
   navLabels: {
     // Top nav and section titles
     Installation: "インストール",

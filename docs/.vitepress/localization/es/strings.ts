@@ -45,6 +45,7 @@ export const SPANISH: LocaleStrings = {
   editPage: "Editar esta página",
   englishOnly: "Solo disponible en inglés",
   downloadMarkdown: "Descargar como Markdown",
+  playVideo: "Reproducir vídeo: :title",
   navLabels: {
     // Top nav and section titles
     Installation: "Instalación",
