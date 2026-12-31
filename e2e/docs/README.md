@@ -85,6 +85,11 @@ else.
 `hero-animation.spec.ts` checks that the homepage animation's prompts are in the
 page's language, fit beside the send button, and finish typing in time.
 
+### 6. Demo Videos
+
+The homepage requests nothing from another site until a visitor clicks a video.
+YouTube is stubbed, so the test needs no internet.
+
 ## Adding New External Domains
 
 If you add links to new external domains in the documentation, update the

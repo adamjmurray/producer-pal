@@ -367,17 +367,21 @@ for min) and answers with the `scale` it used. A number whose unit is a
 different kind from every unit the param shows (`ms` on Hz, `%` on dB) is
 refused, naming the units it shows. A sample that is a bare number or a note
 fraction (`1/16`, `1/8T`, `1/4D`) is skipped, so `ms` on a param showing `1/16`
-to `20 Hz` is refused as Hz. An unknown unit on either side isn't compared.
-`sec`, `secs` and `second(s)` count as `s`, `mins` and `minute(s)` as `min`, and
-`us` as `µs` with either mu (U+00B5 or U+03BC). If nothing matches, it puts the
-param back and says what the param does show. One request covers a whole
-`params` list. It resolves names exactly, then ignoring case and padding; a name
-that matches more than one param is refused; two entries reaching one param
-write the last. A plug-in can rename or reorder its params at any time, so every
-request that takes a name (`write`, `set`, `find`, `lookup`, `map`) lists the
-names again first, once, as a read does. The listing is one `params` message;
-its own time wasn't measured, but listing and reading all of Serum 2 is well
-under a second.
+to `20 Hz` is refused as Hz. An unknown unit on either side isn't compared. A
+ratio to 1 (`4:1`, `1.5 : 1`) comes with no `number`: the wrapper reads it from
+the text and bisects only over displays that are ratios to 1, so a param showing
+none (Hz, plain numbers, `1:1` to `1:10`) refuses it, and so does a wrapper from
+before this. One past the last ratio is `outside`, with no `range`. `1:4` lands
+only on a sample showing it. `sec`, `secs` and `second(s)` count as `s`, `mins`
+and `minute(s)` as `min`, and `us` as `µs` with either mu (U+00B5 or U+03BC). If
+nothing matches, it puts the param back and says what the param does show. One
+request covers a whole `params` list. It resolves names exactly, then ignoring
+case and padding; a name that matches more than one param is refused; two
+entries reaching one param write the last. A plug-in can rename or reorder its
+params at any time, so every request that takes a name (`write`, `set`, `find`,
+`lookup`, `map`) lists the names again first, once, as a read does. The listing
+is one `params` message; its own time wasn't measured, but listing and reading
+all of Serum 2 is well under a second.
 
 Every search sweeps the param. Checked by ear on Diva (VST3) under a held note,
 setting the filter frequency, an oscillator's tune and the chorus mix: not

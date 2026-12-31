@@ -13,7 +13,7 @@ import { type Provider } from "#webui/types/settings";
 
 // Example model ids for wherever the model is typed: "Other..." or a text box.
 const MODEL_PLACEHOLDERS: Record<Provider, string> = {
-  anthropic: "e.g., claude-sonnet-5-5",
+  anthropic: "e.g., claude-sonnet-5-6",
   gemini: "e.g., gemini-4-carbon",
   openai: "e.g., gpt-6-luna",
   mistral: "e.g., ministral-14b-latest",

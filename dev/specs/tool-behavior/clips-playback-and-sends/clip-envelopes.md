@@ -300,11 +300,25 @@ stamp writes them all.
 - **The lane took nothing** (Live does this while Options > Lock Envelopes is
   on, which the API can't read): `envelopes: 0` and
   `not written to the lane: Live copied no automation, as it does while Options > Lock Envelopes is on; have the user turn it off, then re-run`.
-  The clip has still been re-created. Checked after the stamp: any stamped
-  parameter with no lane means none was written. Not caught when every stamped
+  The clip has still been re-created. Checked after the stamp: a stamped
+  parameter with no lane, whose envelope leaves the parameter's current value
+  within the clip's span, means none was written. Not caught when every such
   parameter already had a lane, when the track plays from Session, or when the
   remote script doesn't answer the check. `ppal-duplicate` checks its copies of
   a session clip the same way.
+- **A parameter got no lane for another reason.** `envelopes` counts the lanes
+  written, and `detail` names the rest with why (one list of names per reason),
+  without blaming the lock:
+  - The envelope is flat at the parameter's current value within the span, so
+    Live makes no lane (points past the clip's end don't count, but a ramp that
+    crosses it does):
+    `pan, Gain (t0/d1): no lane written: it stays at the value it already has`.
+  - The envelope couldn't be read to tell:
+    `pan: no lane written: couldn't check why; Options > Lock Envelopes may be on`.
+- **Mixer lines on a track with no audio output** (a MIDI track with no
+  instrument) are refused before the stamp, since Live gives that mixer no lane:
+  `envelope "pan": not written: the track has no instrument, so its mixer can't be automated on the arrangement; add one first`.
+  The other lines still run. A session clip there takes them.
 - **Refused before anything is touched**, as the `envelopes` text: a clip on a
   take lane, a frozen track, an audio clip when the silence file isn't known.
 - **Failure after Live changed.** The clip is parked a bar past the Set's end

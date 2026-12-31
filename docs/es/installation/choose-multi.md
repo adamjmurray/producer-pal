@@ -3,7 +3,7 @@ description:
   ¿Por qué usar un router de IA con Producer Pal? Cambia entre Claude, Gemini,
   GPT y Mistral en Ableton Live con una sola factura. Incluye modelos
   recomendados.
-sourceHash: "e3511527610d4d9c"
+sourceHash: "c3196bb3a5207394"
 ---
 
 # Usar un router de IA {#using-an-ai-router}
@@ -29,7 +29,7 @@ con dos:
 ## Modelos recomendados {#recommended-models}
 
 - **Gemini 4 Neon** - rápido y capaz
-- **Claude Opus 5.5** - razonamiento sólido
+- **Claude Opus 5.6** - razonamiento sólido
 - **GPT-6.2 Sol** - buen modelo para todo
 - **Mistral 5 Flash** - potente para su bajo precio
 

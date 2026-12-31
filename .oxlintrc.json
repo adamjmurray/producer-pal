@@ -736,6 +736,12 @@
       }
     },
     {
+      "files": ["docs/.vitepress/**/*.vue"],
+      "env": {
+        "vue": true
+      }
+    },
+    {
       "files": ["e2e/mcp/**/*.ts"],
       "env": {
         "node": true

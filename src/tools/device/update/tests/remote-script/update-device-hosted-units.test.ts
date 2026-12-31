@@ -96,15 +96,25 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     expect(await sentFor(value, ok)).toStrictEqual(expected);
   });
 
-  it.each(["1/16", "1 - 2", "A-B", "Osc 1 - Saw", "-", "--", "- dB", "\u2212"])(
-    "sends %s, which isn't a number, without a number",
-    async (value) => {
-      expect(await sentFor(value, ok)).toStrictEqual({
-        name: "Freq",
-        text: value,
-      });
-    },
-  );
+  // A ratio goes as text too: the wrapper reads it once it knows the param
+  // shows ratios.
+  it.each([
+    "4:1",
+    "1.5 : 1",
+    "1/16",
+    "1 - 2",
+    "A-B",
+    "Osc 1 - Saw",
+    "-",
+    "--",
+    "- dB",
+    "\u2212",
+  ])("sends %s, which isn't a number, without a number", async (value) => {
+    expect(await sentFor(value, ok)).toStrictEqual({
+      name: "Freq",
+      text: value,
+    });
+  });
 
   it("reports only identity when a bare kHz number landed on it", async () => {
     wrapperAnswers({ ...ok, display: "3.00 kHz", scale: 1000 });
@@ -242,6 +252,9 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     ["-6 dB", "\u20135.0 dB"],
     ["\u22126 dB", "6.0 dB"],
     ["-6", "\u22125.0 dB"],
+    ["4:1", "3.00:1"],
+    ["1.52 : 1", "1.50:1"],
+    ["4:1", "8:1"],
   ])("says so when %s landed on %s", async (value, display) => {
     wrapperAnswers({ ...ok, display });
 
@@ -289,6 +302,10 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     ["\u22126 dB", "\u20136.0 dB"],
     ["3 dB", "+ 3.0 dB"],
     ["50 %", "50.0 %"],
+    ["4:1", "4.00:1"],
+    ["4.00:1", "4:1"],
+    ["+ 1.5 : 1", "1.50 : 1.0"],
+    ["1.504:1", "1.50:1"],
     // Text, or a number that starts text
     ["Ladder", "Ladder"],
     ["24db", "24dB"],
@@ -302,6 +319,8 @@ describe("updateDevice hosted plug-in params in the displayed unit", () => {
     ["-80 dB", "-inf dB"],
     ["50L", "50R"],
     ["50 %", "Off"],
+    ["1:4", "1:3"],
+    ["4:1", "Limit"],
   ])("reports %s on %s with no detail", async (value, display) => {
     wrapperAnswers({ ...ok, display });
 

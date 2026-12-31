@@ -17,7 +17,7 @@
   height: 0;
 }
 
-.demo-video iframe {
+.demo-video > * {
   position: absolute;
   top: 0;
   left: 0;

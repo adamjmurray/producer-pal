@@ -96,9 +96,18 @@ function shownMs(shown: string): number | null {
 }
 
 /**
- * Whether a number sent with a unit shows as another number. Text, a unit
- * parseLabel doesn't know, a display in another unit or with no number can't
- * be compared, so they count as landed: a false detail is worse than none.
+ * @param text - A written value or a display, with a plain sign
+ * @returns Whether it is a ratio to 1 ("4:1", "4.00 : 1"), as the wrapper reads
+ *   one (RATIO in wrapper.js)
+ */
+function isRatio(text: string): boolean {
+  return /^\s*(?:\d+\.?\d*|\.\d+)\s*:\s*1(?:\.0+)?\s*$/.test(text);
+}
+
+/**
+ * Whether a number sent with a unit, or a ratio, shows as another number. Text,
+ * a unit parseLabel doesn't know, a display in another unit or with no number
+ * can't be compared, so they count as landed: a false detail is worse than none.
  * @param asked - What was sent, unit and all ("99999 Hz")
  * @param shown - What the plug-in shows ("30000 Hz", "3.00 kHz")
  * @returns Whether it landed on a different number
@@ -107,11 +116,13 @@ function unitMoved(asked: string, shown: string): boolean {
   const sent = parseLabel(asked);
   const read = parseLabel(shown);
   const step = displayStep(shown);
+  const comparable =
+    sent.unit == null
+      ? isRatio(asked) && isRatio(shown)
+      : sent.unit === read.unit && sent.unit !== "pan";
 
   if (
-    sent.unit == null ||
-    sent.unit !== read.unit ||
-    sent.unit === "pan" ||
+    !comparable ||
     typeof sent.value !== "number" ||
     typeof read.value !== "number" ||
     typeof step !== "number"

@@ -28,6 +28,9 @@ import {
 
 const ctx = setupMcpTestContext();
 
+/** Why gain or pan on a MIDI Effect Rack chain is refused. */
+const NO_SUCH_CONTROL = "was not changed — there is no such control here";
+
 /**
  * An Audio Effect Rack on track 0, wrapped around one device.
  * @returns The rack's id
@@ -543,6 +546,42 @@ describe("ppal-update-device", () => {
       "macroCount ignored: can't be set on a chain",
     );
     expect(written.warnings).toStrictEqual([]);
+  });
+
+  // t2/d0 is the Set's MIDI Effect Rack, whose chains have no volume or pan.
+  it("refuses gainDb on a MIDI Effect Rack chain, and still renames it", async () => {
+    const written = parseToolResultWithWarnings<UpdateDeviceResult>(
+      await ctx.client!.callTool({
+        name: "ppal-update-device",
+        arguments: { path: "t2/d0/c0", name: "Renamed Chain", gainDb: -6 },
+      }),
+    );
+
+    expect(written.data.detail).toContain(`gainDb ${NO_SUCH_CONTROL}`);
+    expect(written.data).not.toHaveProperty("gainDb");
+    expect(written.warnings).toStrictEqual([]);
+
+    await sleep(100);
+
+    const rack = parseToolResult<ReadDeviceResult>(
+      await ctx.client!.callTool({
+        name: "ppal-read-device",
+        arguments: { path: "t2/d0", include: ["chains"] },
+      }),
+    );
+
+    expect(rack.type).toBe("midi-effect-rack");
+    expect(rack.chains?.[0]).toHaveProperty("name", "Renamed Chain");
+  });
+
+  it("fails a call that only sets pan on a MIDI Effect Rack chain", async () => {
+    const result = await ctx.client!.callTool({
+      name: "ppal-update-device",
+      arguments: { path: "t2/d0/c0", pan: 0.5 },
+    });
+
+    expect(isToolError(result)).toBe(true);
+    expect(getToolErrorMessage(result)).toContain(`pan ${NO_SUCH_CONTROL}`);
   });
 
   it("refuses a call that names a device and asks nothing of it", async () => {

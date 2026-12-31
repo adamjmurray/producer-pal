@@ -84,7 +84,7 @@ describe.each(CALLS)("a %s() grid", (name, build) => {
 
   it("is not judged in an audio transform for a note value", () => {
     expect(() =>
-      tryParseTransform("gain = quant(-n/8)", 4, undefined, "audio"),
+      tryParseTransform("gain = quant(-n/8)", 4, 4, "audio"),
     ).not.toThrow();
   });
 

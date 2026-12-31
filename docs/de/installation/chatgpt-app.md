@@ -3,7 +3,7 @@ description:
   Verbinde die ChatGPT-Desktop-App (früher die Codex-App) mit Ableton Live.
   Installiere das Producer-Pal-Plug-in im Codex-Modus und starte eine
   Unterhaltung.
-sourceHash: "91c043b55b6e6b9d"
+sourceHash: "70587de59ba68560"
 ---
 
 # ChatGPT-App {#chatgpt-app}
@@ -16,8 +16,8 @@ einem OpenAI-Konto.
 ::: warning Codex-Modus verwenden, nicht ChatGPT
 
 Producer Pal funktioniert nur im **Codex**-Modus der App. MCP-Server werden auf
-der Codex-Seite eingerichtet, und aus ChatGPT (Chat oder Work) sind die Tools
-nicht erreichbar. Wechsle über das Modus-Dropdown oben in der Seitenleiste:
+der Codex-Seite eingerichtet, und aus dem ChatGPT-Modus sind die Tools nicht
+erreichbar. Wechsle über das Modus-Dropdown oben in der Seitenleiste:
 
 <img src="/img/chatgpt-app-codex-mode.png" alt="Wechsel in den Codex-Modus" width="300"/>
 
@@ -26,9 +26,9 @@ nicht erreichbar. Wechsle über das Modus-Dropdown oben in der Seitenleiste:
 ::: info Früher die Codex-App
 
 Im Juli 2026 hat OpenAI die Codex-App in die ChatGPT-Desktop-App integriert, die
-jetzt ChatGPT (Chat und Work) und Codex in einer App vereint. Wenn du die
-Codex-App installiert hattest, wurde sie zu dieser App aktualisiert, und deine
-Projekte und Einstellungen sind erhalten geblieben.
+jetzt ChatGPT und Codex in einer App vereint. Wenn du die Codex-App installiert
+hattest, wurde sie zu dieser App aktualisiert, und deine Projekte und
+Einstellungen sind erhalten geblieben.
 
 Die ältere ChatGPT-Desktop-App heißt jetzt „ChatGPT Classic“. Die Einrichtung
 dort ist ähnlich, wird aber offiziell nicht mehr unterstützt. Empfohlen wird die
@@ -53,24 +53,37 @@ neue App.
 
 ### 1. Das Producer-Pal-Plug-in installieren {#_1-install-the-producer-pal-plugin}
 
+Wenn du Producer Pal schon früher als eigenen MCP-Server hinzugefügt hast,
+entferne diesen Eintrag zuerst. Sonst wird jedes Tool doppelt aufgeführt, was
+den Kontext der KI verschwendet, und ein deaktivierter alter Eintrag kann den
+Server des Plug-ins abschalten.
+
 1. Lade
    <a href="/downloads/producer-pal-codex.zip" download>producer-pal-codex.zip</a>
    herunter und entpacke es nicht.
-2. Öffne im **Codex**-Modus **Plugins** und wähle **Upload plugin archive**.
-3. Wähle die ZIP-Datei aus und bestätige die Installation.
+2. Klicke im **Codex**-Modus in der linken Seitenleiste auf **Plugins** und
+   wähle **Add** &rarr; **Upload plugin archive**. Nimm die Seitenleiste, nicht
+   Settings &rarr; Plugins, denn dort gibt es keine Upload-Option:
+
+   <img src="/img/chatgpt-app-plugin-upload-menu.png" alt="Upload plugin archive im Add-Menü unter Plugins" width="500"/>
+
+3. Zieh die ZIP-Datei hinein oder wähle sie mit **Choose file** aus, und klicke
+   auf **Add plugin**.
+4. Klicke auf der Seite des Producer-Pal-Plug-ins oben rechts auf **Connect**.
+   Die Verbindung sollte ohne Fehler zustande kommen:
+
+   <img src="/img/chatgpt-app-plugin-connect.png" alt="Die Seite des Producer-Pal-Plug-ins mit dem Connect-Button" width="650"/>
 
 Das Plug-in führt `npx -y producer-pal@latest` aus und verbindet sich neu, wenn
-Live neu startet. Wenn du Producer Pal bereits als eigenen MCP-Server
-hinzugefügt hast, entferne diesen Eintrag, bevor du das Plug-in verwendest. Ein
-deaktivierter Eintrag mit demselben Servernamen überschreibt den Server des
-Plug-ins.
+Live neu startet.
 
 ::: details Manuelle Einrichtung, falls das Hochladen des Archivs nicht verfügbar ist
 
-Gehe in der ChatGPT-App zu Settings &rarr; Plugins &rarr; MCPs und klicke auf „+
-Add server“:
+Gehe in der ChatGPT-App zu Settings &rarr; Plugins und wähle **Add** &rarr;
+**Add MCP server**. Nimm hier Settings, nicht Plugins &rarr; Add &rarr; Add
+custom MCP server in der Seitenleiste, denn das nimmt nur eine URL an:
 
-<img src="/img/chatgpt-app-mcp-server-settings.png" alt="Einstellungsseite für MCP-Server in der ChatGPT-App" width="650"/><br>
+<img src="/img/chatgpt-app-mcp-server-settings.png" alt="Add MCP server im Add-Menü unter Settings, Plugins" width="650"/><br>
 
 <!--@include: ../_partials/mcp-option-npx.md-->
 
@@ -112,9 +125,14 @@ Ordner (im Screenshot als **Producer Pal** zu sehen). Du kannst gern
 Referenzdokumente hineinlegen, etwa gängige Workflow-Anweisungen oder Details zu
 deinem bevorzugten Musikstil und deinen Produktionstechniken.
 
-Starte bei geöffnetem Live eine Unterhaltung mit „verbinde dich mit Ableton“:
+Starte bei geöffnetem Live die Unterhaltung auf eine von zwei Arten:
 
-<img src="/img/chatgpt-app-conversation-start.png" alt="Eine Unterhaltung in der ChatGPT-App starten" width="600"/>
+- Klicke auf der Seite des Producer-Pal-Plug-ins auf **Connect to Ableton
+  Live**. Ein neuer Chat öffnet sich, und die Nachricht ist bereit zum Senden.
+- Oder starte einen neuen Chat, klicke im Eingabefeld auf **+**, wähle unter
+  Plugins **Producer Pal** und sag „verbinde dich mit Ableton“:
+
+  <img src="/img/chatgpt-app-plugin-add-to-chat.png" alt="Das Producer-Pal-Plug-in zu einem neuen Chat hinzufügen" width="650"/>
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->
 

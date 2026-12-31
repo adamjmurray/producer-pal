@@ -6,8 +6,8 @@
  * Generates resolved markdown files for download from the docs site.
  *
  * Reads each docs .md file, expands include directives (<<< code snippets
- * and @include markdown partials), strips frontmatter, and writes to
- * docs/public/markdown/ for static serving.
+ * and @include markdown partials), strips frontmatter, turns embedded videos
+ * into links, and writes to docs/public/markdown/ for static serving.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -88,6 +88,31 @@ function stripFrontmatter(content: string): string {
 }
 
 /**
+ * Replace each `<DemoVideo>` tag, which means nothing outside the docs site,
+ * with a link to the video. The link is HTML because the tag sits in an HTML
+ * block, where Markdown links don't work.
+ *
+ * @param content - Markdown content
+ * @param file - Page path, for the error message
+ * @returns Content with a YouTube link in place of each tag
+ * @throws If a tag isn't written as `<DemoVideo id="..." title="..." />`
+ */
+function linkDemoVideos(content: string, file: string): string {
+  const linked = content.replaceAll(
+    /<DemoVideo\s+id="([^"]+)"\s+title="([^"]+)"\s*\/>/g,
+    '<a href="https://www.youtube.com/watch?v=$1">$2</a>',
+  );
+
+  if (linked.includes("<DemoVideo")) {
+    throw new Error(
+      `${file}: write demo videos as <DemoVideo id="..." title="..." />, in that order`,
+    );
+  }
+
+  return linked;
+}
+
+/**
  * Generate resolved markdown files for all docs pages.
  */
 async function main(): Promise<void> {
@@ -116,8 +141,9 @@ async function main(): Promise<void> {
 
     const { page } = parsePagePath(file.replaceAll(path.sep, "/"));
     const englishDir = path.dirname(path.join(DOCS_DIR, page));
-    const resolved = stripFrontmatter(
-      resolveIncludes(content, fileDir, englishDir),
+    const resolved = linkDemoVideos(
+      stripFrontmatter(resolveIncludes(content, fileDir, englishDir)),
+      file,
     );
     const outputPath = path.join(OUTPUT_DIR, file);
 

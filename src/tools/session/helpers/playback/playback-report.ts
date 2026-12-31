@@ -48,6 +48,8 @@ export interface PlaybackChecked extends PlaybackCall, ClipWriteState {
   liveSet: LiveAPI;
   /** Read before the action: Live updates is_playing asynchronously */
   isPlayingBefore: boolean;
+  /** An arrangement take was running before the action, which a stop would end */
+  isTakeRunning: boolean;
   /** The timeline, resolved before anything was written */
   plan: TimelinePlan;
   /** Where a play-arrangement stops by itself, when it says */

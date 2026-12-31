@@ -131,6 +131,24 @@ describe("updateClip - display values on a hosted plug-in's param", () => {
     vi.restoreAllMocks();
   });
 
+  it("sends a ratio as text and writes what the wrapper found", async () => {
+    finds(wrapper, [{ value: 0.25 }, { value: 0.5 }]);
+
+    await updateClip({
+      id: "123",
+      envelopes: "t0/d0/h56: 1|1 (4:1) / 2|1 (1.5 : 1)",
+    });
+
+    expect(heardOp(wrapper, "find")).toStrictEqual([
+      expect.objectContaining({
+        values: [{ text: "4:1" }, { text: "1.5 : 1" }],
+      }),
+    ]);
+    expect(routeArgs(ENVELOPE_ROUTES.write)?.points).toStrictEqual(
+      [0.25, 0.5].map((value) => expect.objectContaining({ value })),
+    );
+  });
+
   it("asks for a read's square brackets as the round ones shown", async () => {
     finds(wrapper, [{ value: 0.5 }]);
 

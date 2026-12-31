@@ -146,7 +146,8 @@ export function writeHostedParams(
  * How a wrapper is asked for a value: as text and, when it reads as one, a
  * number in Hz or ms. A number with no unit is flagged `bare`: the wrapper
  * reads it in the unit the param shows (3 is 3 kHz on a param reading
- * "2.50 kHz"), which only it can see.
+ * "2.50 kHz"), which only it can see. A ratio ("4:1") goes as text alone: with
+ * a number, a wrapper would set a param showing Hz to 4 Hz.
  * @param written - The value, as written
  * @param key - The param's name or id
  * @returns The value's part of a wrapper entry

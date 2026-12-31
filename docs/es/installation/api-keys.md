@@ -3,7 +3,7 @@ description:
   Usa una clave de API de Gemini, OpenAI, Anthropic o Mistral con Ableton Live.
   Consigue una clave, añádela a la interfaz de chat integrada de Producer Pal y
   paga por lo que uses.
-sourceHash: "3b7b69602340ba89"
+sourceHash: "7667bda5b27a19db"
 ---
 
 # Claves de API {#api-keys}
@@ -60,7 +60,7 @@ usar Claude.
 1. [Consigue una clave de API de Anthropic](https://console.anthropic.com/settings/keys)
 2. Ajustes para el paso 3:
    - Provider: **Anthropic**
-   - Model: p. ej., `claude-sonnet-5-5`
+   - Model: p. ej., `claude-sonnet-5-6`
 
 ### Mistral {#mistral}
 

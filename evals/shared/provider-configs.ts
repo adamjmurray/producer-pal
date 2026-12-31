@@ -24,7 +24,7 @@ export interface ProviderConfig {
 export const ANTHROPIC_CONFIG: ProviderConfig = {
   apiKeyEnvVar: "ANTHROPIC_KEY",
   providerName: "Anthropic",
-  defaultModel: "claude-sonnet-5-5",
+  defaultModel: "claude-sonnet-5-6",
 };
 
 /** Antigravity CLI subscription provider configuration */

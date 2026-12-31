@@ -12,6 +12,8 @@
  *    selectors, so a predicate over a ratcheted note.start matches the boundary
  *    piece after the Live round-trip (companion to
  *    ppal-clip-transforms-ratchet.test.ts).
+ *  - a time range from a whole bar to a beat (or back) selects exactly the
+ *    notes it covers, and is refused when its end is unclear.
  *
  * Uses: e2e-test-set — t8 is the empty MIDI track.
  * See: e2e/live-sets/specs/e2e-test-set-spec.md
@@ -19,7 +21,9 @@
  * Run with: npm run e2e:mcp -- ppal-clip-transforms-where
  */
 import { describe, expect, it } from "vitest";
+import { interpretNotation } from "#src/notation/barbeat/interpreter/barbeat-interpreter.ts";
 import {
+  getToolErrorMessage,
   parseToolResult,
   type UpdateClipResult,
 } from "../../mcp-test-helpers.ts";
@@ -162,4 +166,55 @@ describe("ppal-update-clip delete shorthand (alias for v0)", () => {
     expect(notes).not.toContain("D3");
     expect(notes).not.toContain("E3");
   });
+});
+
+describe("ppal-update-clip time range between a whole bar and a beat", () => {
+  /** One note per beat for two bars. */
+  const EVERY_BEAT = "v80 C3 1|1,2,3,4 2|1,2,3,4";
+
+  /**
+   * Read a clip's velocities.
+   * @param clipId - The clip to read
+   * @returns One velocity per note, in time order
+   */
+  async function velocities(clipId: string): Promise<number[]> {
+    return interpretNotation(await readClipNotes(clipId), {
+      timeSigNumerator: 4,
+      timeSigDenominator: 4,
+    })
+      .toSorted((a, b) => a.start_time - b.start_time)
+      .map((note) => note.velocity);
+  }
+
+  it.each([
+    ["1|*-<2|3", "stops before 2|3", [10, 10, 10, 10, 10, 10, 80, 80]],
+    ["1|3-2|*", "runs through bar 2", [80, 80, 10, 10, 10, 10, 10, 10]],
+  ])("%s %s", async (range, _effect, expected) => {
+    const clipId = await createMidiClip(7, EVERY_BEAT);
+
+    const result = parseToolResult<UpdateClipResult>(
+      await applyTransform(clipId, `${range}: velocity = 10`),
+    );
+
+    expect(result.transformed).toBe(6);
+    expect(await velocities(clipId)).toStrictEqual(expected);
+  });
+
+  it.each([
+    ["1|*-2|3", "1|*-<2|3", "1|*-2|*"],
+    ["1|3-<2|*", "1|3-<2|1", "1|3-2|*"],
+  ])(
+    "refuses %s, offering both readings, and changes nothing",
+    async (range, before, through) => {
+      const clipId = await createMidiClip(7, EVERY_BEAT);
+      const message = getToolErrorMessage(
+        await applyTransform(clipId, `${range}: velocity = 10`),
+      );
+
+      expect(message).toContain(`it's unclear where ${range} ends`);
+      expect(message).toContain(`"${before}" to stop before`);
+      expect(message).toContain(`"${through}" to include all of bar 2`);
+      expect(await velocities(clipId)).toStrictEqual(Array(8).fill(80));
+    },
+  );
 });

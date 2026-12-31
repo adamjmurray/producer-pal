@@ -55,7 +55,7 @@ the other ways to run Claude.
 1. [Get an Anthropic API key](https://console.anthropic.com/settings/keys)
 2. Settings to use in step 3:
    - Provider: **Anthropic**
-   - Model: e.g., `claude-sonnet-5-5`
+   - Model: e.g., `claude-sonnet-5-6`
 
 ### Mistral
 

@@ -68,6 +68,7 @@ export function codexPluginSchema(files: Map<string, Buffer>): string[] {
       shortDescription: text(240),
       longDescription: text(4000, true),
       developerName: text(120),
+      websiteURL: https.optional(),
       category,
       capabilities: z.array(text(120)).max(20),
       composerIcon: icon,

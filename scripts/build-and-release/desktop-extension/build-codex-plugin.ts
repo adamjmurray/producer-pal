@@ -26,6 +26,7 @@ const manifest = {
     longDescription:
       "Use natural language to create tracks, write MIDI notes, edit clips, and arrange music in Ableton Live.",
     developerName: author,
+    websiteURL: homepage,
     category: "Creativity",
     capabilities: ["Create tracks", "Edit MIDI notes", "Arrange clips"],
     composerIcon: `./${iconPath}`,

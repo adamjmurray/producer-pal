@@ -3,7 +3,7 @@ description:
   "Pourquoi utiliser un routeur IA avec Producer Pal ? Passez de Claude à
   Gemini, GPT et Mistral dans Ableton Live avec une seule facture. Modèles
   conseillés."
-sourceHash: "31c0ac02058a8440"
+sourceHash: "b8db7bc7e594974c"
 ---
 
 # Utiliser un routeur IA {#using-an-ai-router}
@@ -16,8 +16,8 @@ routeurs :
 
 - **[OpenRouter](./ai-routers#openrouter)** : ajoutez des crédits, puis payez à
   l'usage
-- **[Vercel AI Gateway](./ai-routers#vercel-ai-gateway)** : les prix de chaque
-  entreprise ; nécessite une carte bancaire enregistrée
+- **[Vercel AI Gateway](./ai-routers#vercel-ai-gateway)** : les prix propres à
+  chaque entreprise ; nécessite une carte bancaire enregistrée
 
 ## Pourquoi un routeur ? {#why-a-router}
 
@@ -31,7 +31,7 @@ routeurs :
 ## Modèles conseillés {#recommended-models}
 
 - **Gemini 4 Neon** - rapide et compétent
-- **Claude Opus 5.5** - excellent raisonnement
+- **Claude Opus 5.6** - excellent raisonnement
 - **GPT-6.2 Sol** - polyvalent et solide
 - **Mistral 5 Flash** - performant pour son petit prix
 

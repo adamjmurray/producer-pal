@@ -126,10 +126,10 @@ be inferred from the prefix:
 | Format                        | Provider    |
 | ----------------------------- | ----------- |
 | `gemini-4-neon`               | google      |
-| `claude-sonnet-5-5`           | anthropic   |
+| `claude-sonnet-5-6`           | anthropic   |
 | `gpt-6.2-sol`                 | openai      |
 | `google/gemini-4-neon`        | google      |
-| `anthropic/claude-sonnet-5-5` | anthropic   |
+| `anthropic/claude-sonnet-5-6` | anthropic   |
 | `codex-code/sol`              | codex-code  |
 | `codex-code/luna`             | codex-code  |
 | `claude-code/sonnet`          | claude-code |
@@ -179,7 +179,7 @@ another: each run saves to its own folder.
 scripts/eval -a -m gemini-4-neon
 
 # Compare two models on one scenario
-scripts/eval -t connect-to-ableton -m gemini-4-neon -m claude-sonnet-5-5
+scripts/eval -t connect-to-ableton -m gemini-4-neon -m claude-sonnet-5-6
 
 # Compare Codex subscription models (requires `codex login`)
 scripts/eval -t connect-to-ableton \
@@ -753,7 +753,7 @@ model is tested.
 
 ```bash
 # 2 scenarios x 2 models = 4 runs, one table
-scripts/eval -a -m gemini-4-neon -m claude-sonnet-5-5
+scripts/eval -a -m gemini-4-neon -m claude-sonnet-5-6
 ```
 
 To compare environments (e.g. default vs `--small-model`), do a run per
@@ -805,7 +805,7 @@ Without `-i` they use the agent-CLI system prompt, not the built-in one.
 scripts/chat -m gemini-4-neon -1 "list tracks in the set"
 
 # Interactive session with Claude
-scripts/chat -m claude-sonnet-5-5
+scripts/chat -m claude-sonnet-5-6
 
 # Test a local model
 scripts/chat -m local/glm-4.7-flash -1 "connect to Ableton"

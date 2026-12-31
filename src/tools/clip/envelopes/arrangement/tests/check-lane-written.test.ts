@@ -10,6 +10,7 @@ import { applyClipEnvelopes } from "#src/tools/clip/envelopes/apply-clip-envelop
 import { LANE_NOT_WRITTEN } from "#src/tools/clip/envelopes/arrangement/check-lane-written.ts";
 import { ENVELOPE_ROUTES } from "#src/tools/clip/envelopes/remote-script-envelope-contract.ts";
 import { type ClipResult } from "#src/tools/clip/helpers/clip-results.ts";
+import { answerLaneRoutes } from "./lane-route-test-helpers.ts";
 import {
   CLIP_ID,
   type LaneWorld,
@@ -24,20 +25,37 @@ vi.mock(
   }),
 );
 
+const FLAT = "no lane written: it stays at the value it already has";
+
 const LINES = [
   { target: "volume", notation: "1|1 0 / 3|1 1" },
   { target: "pan", notation: "1|1 0 / 3|1 1" },
 ];
 
 /**
- * Have the write route succeed and the list route report each stamped
- * parameter's `automation_state`.
+ * Have the write route succeed, the list route report each stamped parameter's
+ * `automation_state`, and the read route answer with the ramp in LINES.
  * @param states - One per parameter the scratch clip automates, or null for
  *   a remote script that has gone
  */
 function answerRoutes(states: number[] | null): void {
   vi.mocked(requestNode).mockReset();
   vi.mocked(requestNode).mockImplementation((route) => {
+    if (route === ENVELOPE_ROUTES.read) {
+      return Promise.resolve({
+        success: true,
+        result: {
+          available: true,
+          result: {
+            events: [
+              { time: 0, value: 0 },
+              { time: 8, value: 1 },
+            ],
+          },
+        },
+      });
+    }
+
     if (route !== ENVELOPE_ROUTES.list) {
       return Promise.resolve({
         success: true,
@@ -54,7 +72,12 @@ function answerRoutes(states: number[] | null): void {
               available: true,
               result: {
                 envelopes: states.map((state) => ({
-                  parameter: { automation_state: state },
+                  parameter: {
+                    automation_state: state,
+                    value: 0,
+                    min: 0,
+                    max: 1,
+                  },
                 })),
               },
             },
@@ -167,6 +190,77 @@ describe("applyClipEnvelopes - arrangement clip - lane check", () => {
     expect(LANE_NOT_WRITTEN).toBe(
       "not written to the lane: Live copied no automation, as it does while Options > Lock Envelopes is on; have the user turn it off, then re-run",
     );
+  });
+
+  it("counts the lanes that were written and says why another wasn't", async () => {
+    world = registerLaneWorld({ playingSlotIndex: -1 });
+    answerLaneRoutes([
+      { parameter_name: "volume", parameter: { automation_state: 1 } },
+      {
+        parameter_name: "pan",
+        parameter: { automation_state: 0 },
+        points: [0],
+      },
+    ]);
+
+    const entry: ClipResult = { id: CLIP_ID, path: "t0[5|1]" };
+
+    await applyClipEnvelopes(entry, LINES, {});
+
+    expect(entry).toStrictEqual({
+      id: "802",
+      path: "t0[5|1]",
+      envelopes: 1,
+      detail: `pan: ${FLAT}`,
+    });
+    expect(world.scratchClipLeft()).toBe(false);
+  });
+
+  it.each([
+    ["only moves past the clip end", 8, `volume: ${FLAT}`],
+    ["ramps across the clip end", 7, LANE_NOT_WRITTEN],
+  ])(
+    "judges the clip's own span of an envelope that %s",
+    async (_name, lastHeld, said) => {
+      world = registerLaneWorld({ playingSlotIndex: -1 });
+      answerLaneRoutes([
+        {
+          parameter_name: "volume",
+          parameter: { automation_state: 0 },
+          points: [
+            { time: 0, value: 0 },
+            { time: lastHeld, value: 0 },
+            { time: 12, value: 1 },
+          ],
+        },
+      ]);
+
+      const entry: ClipResult = { id: CLIP_ID, path: "t0[5|1]" };
+
+      await applyClipEnvelopes(entry, LINES.slice(0, 1), {});
+
+      expect(entry.envelopes).toBe(0);
+      expect(entry.detail).toBe(said);
+    },
+  );
+
+  it("doesn't count a lane that a stalled line wrote", async () => {
+    world = registerLaneWorld({ playingSlotIndex: -1 });
+    answerLaneRoutes([
+      { parameter_name: "volume", parameter: { automation_state: 1 } },
+      { parameter_name: "send0", parameter: { automation_state: 1 } },
+      {
+        parameter_name: "pan",
+        parameter: { automation_state: 0 },
+        points: [0],
+      },
+    ]);
+
+    const entry: ClipResult = { id: CLIP_ID, path: "t0[5|1]" };
+
+    await applyClipEnvelopes(entry, LINES.slice(0, 1), {});
+
+    expect(entry.envelopes).toBe(1);
   });
 
   it("doesn't look when the stamp failed", async () => {

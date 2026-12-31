@@ -17,8 +17,11 @@ export interface NoteEdits {
   context: Partial<ToolContext>;
 }
 
+/** What a clip reads: notes and transforms, or its transforms alone. */
+type ReadKind = "notes" | "transforms" | "audio";
+
 /**
- * Parse a MIDI clip's note edits, in the meter this update leaves it in, before
+ * Parse a clip's note edits, in the meter this update leaves it in, before
  * its first write, so one that can't be read leaves the clip untouched. Every
  * string sent must parse: whether any notes will be left to transform isn't
  * known yet.
@@ -29,11 +32,13 @@ export interface NoteEdits {
  * @param edits.context - Per-request context, for the notation in use
  * @param timeSigNumerator - The clip's meter numerator after this update
  * @param timeSigDenominator - The clip's meter denominator after this update
+ * @param clipType - The kind of clip the transforms will run on
  */
 export function parseNoteEdits(
   { notationString, transformString, preTransformString, context }: NoteEdits,
   timeSigNumerator: number,
   timeSigDenominator: number,
+  clipType: "midi" | "audio" = "midi",
 ): void {
   if (notationString != null) {
     parseNotation(notationString, {
@@ -45,19 +50,22 @@ export function parseNoteEdits(
 
   for (const transforms of [preTransformString, transformString]) {
     if (transforms) {
-      tryParseTransform(transforms, timeSigDenominator, timeSigNumerator);
+      tryParseTransform(
+        transforms,
+        timeSigDenominator,
+        timeSigNumerator,
+        clipType,
+      );
     }
   }
 }
 
 /**
  * Refuse note edits that can't be read, before any clip is cut, moved or
- * written. Each distinct meter the MIDI clips will have is parsed once, because
- * a transform's time range depends on the meter. Audio clips ignore notes and
- * read transforms the way their own evaluator does (no meter), so only their
- * transforms are parsed, and so are a step sequencer or envelope clip's: its
- * notes are ignored, but a transform that can't be read is refused as it would
- * be for a notes clip.
+ * written. Each distinct meter the clips will have is parsed once per kind of
+ * clip, because a transform's time range depends on the meter. An audio, step
+ * sequencer or envelope clip ignores notes, so only its transforms are parsed;
+ * one that can't be read is refused as it would be for a notes clip.
  *
  * A syntax error, or an argument mistake that holds in every meter, always
  * refuses the call. An error in only some meters (a bar|beat range, a constant
@@ -85,40 +93,32 @@ export function refuseNoteEditsByMeter(
     return unreadable;
   }
 
-  // Keyed by meter, or "audio" for clips that read no meter. A step sequencer
-  // or envelope clip ignores its notes, so only its transforms are parsed,
-  // apart from the notes clips of the same meter.
+  // Keyed by meter and by what the clip reads, so a clip that ignores notes
+  // isn't failed by the notes clips of the same meter.
   const groups = new Map<
     string,
-    { meter?: TimeSignature; strict: boolean; transformsOnly: boolean }
+    { meter: TimeSignature; strict: boolean; kind: ReadKind }
   >();
   const keyById = new Map<string, string>();
 
   for (const clip of clips) {
-    const transformsOnly = noNotesReason(clip) != null;
-    const isAudio = (clip.getProperty("is_audio_clip") as number) > 0;
-    const meter = isAudio ? undefined : meterOf(clip);
-    const key =
-      meter == null
-        ? "audio"
-        : `${meter.timeSigNumerator}/${meter.timeSigDenominator}${transformsOnly ? " steps" : ""}`;
-    const group = groups.get(key) ?? { meter, strict: false, transformsOnly };
+    const kind = readKind(clip);
+    const meter = meterOf(clip);
+    const key = `${meter.timeSigNumerator}/${meter.timeSigDenominator} ${kind}`;
+    const group = groups.get(key) ?? { meter, strict: false, kind };
 
     group.strict ||= strictFor(clip);
     groups.set(key, group);
     keyById.set(clip.id, key);
   }
 
-  const failed = failuresByMeter(groups, ({ meter, transformsOnly }) => {
-    if (meter == null) {
-      parseAudioTransforms(edits);
-    } else {
-      parseNoteEdits(
-        transformsOnly ? { ...edits, notationString: undefined } : edits,
-        meter.timeSigNumerator,
-        meter.timeSigDenominator,
-      );
-    }
+  const failed = failuresByMeter(groups, ({ meter, kind }) => {
+    parseNoteEdits(
+      kind === "notes" ? edits : { ...edits, notationString: undefined },
+      meter.timeSigNumerator,
+      meter.timeSigDenominator,
+      kind === "audio" ? "audio" : "midi",
+    );
   });
 
   for (const [id, key] of keyById) {
@@ -131,13 +131,14 @@ export function refuseNoteEditsByMeter(
 }
 
 /**
- * Parse the transforms an audio clip would read, as its own evaluator does.
- * @param edits - The call's note edits
+ * What a clip reads of a call's note edits.
+ * @param clip - The clip
+ * @returns "audio", "transforms" for a MIDI clip that ignores notes, or "notes"
  */
-function parseAudioTransforms(edits: NoteEdits): void {
-  for (const transforms of [edits.preTransformString, edits.transformString]) {
-    if (transforms) {
-      tryParseTransform(transforms, 4, undefined, "audio");
-    }
+function readKind(clip: LiveAPI): ReadKind {
+  if ((clip.getProperty("is_audio_clip") as number) > 0) {
+    return "audio";
   }
+
+  return noNotesReason(clip) == null ? "notes" : "transforms";
 }

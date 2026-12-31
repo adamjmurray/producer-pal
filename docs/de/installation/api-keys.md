@@ -3,7 +3,7 @@ description:
   Nutze einen API-Schlüssel von Gemini, OpenAI, Anthropic oder Mistral mit
   Ableton Live. Hol ihn dir, trag ihn in Producer Pals eingebaute
   Chat-Oberfläche ein und zahl nach Verbrauch.
-sourceHash: "1d5427f2c45099e4"
+sourceHash: "f4f82872806508fd"
 ---
 
 # API-Schlüssel {#api-keys}
@@ -60,7 +60,7 @@ findest du die anderen Wege, Claude zu nutzen.
 1. [Hol dir einen Anthropic-API-Schlüssel](https://console.anthropic.com/settings/keys)
 2. Einstellungen für Schritt 3:
    - Provider: **Anthropic**
-   - Model: z. B. `claude-sonnet-5-5`
+   - Model: z. B. `claude-sonnet-5-6`
 
 ### Mistral {#mistral}
 

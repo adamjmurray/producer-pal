@@ -1,9 +1,10 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { inBrowser, useRoute } from "vitepress";
+import { type EnhanceAppContext, inBrowser, useRoute } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { defineComponent, h, nextTick, onMounted, watch } from "vue";
+import DemoVideo from "./DemoVideo.vue";
 import DownloadMarkdown from "./DownloadMarkdown.vue";
 import LanguageNote from "./LanguageNote.vue";
 import LanguageSuggestion from "./LanguageSuggestion.vue";
@@ -41,7 +42,9 @@ export default {
         });
     },
   }),
-  enhanceApp() {
+  enhanceApp({ app }: EnhanceAppContext) {
+    app.component("DemoVideo", DemoVideo);
+
     if (inBrowser) {
       setupImageZoom();
     }

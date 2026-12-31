@@ -3,7 +3,7 @@ description:
   Gemini、OpenAI、Anthropic、MistralのAPIキーをAbleton
   Liveで使えます。キーを取得してProducer
   Pal内蔵のチャットUIに追加し、使った分だけ支払います。
-sourceHash: "2ae6e487377079cb"
+sourceHash: "4b8e4d282167275e"
 ---
 
 # APIキー {#api-keys}
@@ -50,7 +50,7 @@ Claudeのモデルを直接使います。Claudeを使うほかの方法は[Prod
 1. [Anthropic APIキーを取得](https://console.anthropic.com/settings/keys)
 2. 手順3で使う設定：
    - Provider：**Anthropic**
-   - Model：例：`claude-sonnet-5-5`
+   - Model：例：`claude-sonnet-5-6`
 
 ### Mistral {#mistral}
 

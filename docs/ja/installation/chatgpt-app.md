@@ -3,7 +3,7 @@ description:
   ChatGPTデスクトップアプリ（旧Codexアプリ）をAbleton
   Liveに接続します。CodexモードでProducer
   Palプラグインをインストールして、会話を始めます。
-sourceHash: "bfda4de09842421a"
+sourceHash: "33f6ebd9c77d1f65"
 ---
 
 # ChatGPTアプリ {#chatgpt-app}
@@ -16,7 +16,7 @@ Palを利用できます。
 ::: warning ChatGPTではなくCodexモードを使う
 
 Producer
-Palはアプリの**Codex**モードでのみ動作します。MCPサーバーはCodex側で設定され、ChatGPT（ChatまたはWork）からはツールにアクセスできません。サイドバー上部のモード切り替えメニューで切り替えてください。
+Palはアプリの**Codex**モードでのみ動作します。MCPサーバーはCodex側で設定され、ChatGPTモードからはツールにアクセスできません。サイドバー上部のモード切り替えメニューで切り替えてください。
 
 <img src="/img/chatgpt-app-codex-mode.png" alt="Codexモードへの切り替え" width="300"/>
 
@@ -24,7 +24,7 @@ Palはアプリの**Codex**モードでのみ動作します。MCPサーバー�
 
 ::: info 旧Codexアプリ
 
-2026年7月、OpenAIはCodexアプリをChatGPTデスクトップアプリに統合しました。現在はChatGPT（ChatとWork）とCodexが1つのアプリにまとまっています。Codexアプリをインストールしていた場合は、このアプリに更新され、プロジェクトと設定はそのまま引き継がれています。
+2026年7月、OpenAIはCodexアプリをChatGPTデスクトップアプリに統合しました。現在はChatGPTとCodexが1つのアプリにまとまっています。Codexアプリをインストールしていた場合は、このアプリに更新され、プロジェクトと設定はそのまま引き継がれています。
 
 以前のChatGPTデスクトップアプリは現在「ChatGPT
 Classic」という名前です。そちらでのセットアップも同様ですが、公式サポートはすでに終了しています。新しいアプリをおすすめします。
@@ -47,19 +47,32 @@ Classic」という名前です。そちらでのセットアップも同様で�
 
 ### 1. Producer Palプラグインをインストールする {#_1-install-the-producer-pal-plugin}
 
-1. <a href="/downloads/producer-pal-codex.zip" download>producer-pal-codex.zip</a>をダウンロードし、解凍せずにそのままにしておきます。
-2. **Codex**モードで**Plugins**を開き、**Upload plugin archive**を選びます。
-3. ZIPファイルを選択し、インストールを確定します。
+以前にProducer
+PalをカスタムMCPサーバーとして追加している場合は、先にその項目を削除してください。削除しないとすべてのツールが2回ずつ表示されてAIのコンテキストを無駄に使ううえ、無効にした古い項目がプラグインのサーバーをオフにしてしまうことがあります。
 
-プラグインは`npx -y producer-pal@latest`を実行し、Liveを再起動すると再接続します。すでにProducer
-PalをカスタムMCPサーバーとして追加している場合は、プラグインを使う前にその項目を削除してください。同じサーバー名の項目が無効になっていても、プラグインのサーバーより優先されます。
+1. <a href="/downloads/producer-pal-codex.zip" download>producer-pal-codex.zip</a>をダウンロードし、解凍せずにそのままにしておきます。
+2. **Codex**モードで、左サイドバーの**Plugins**をクリックし、**Add** &rarr;
+   **Upload plugin archive**を選びます。Settings &rarr;
+   Pluginsにはアップロードの項目がないため、サイドバーを使ってください。
+
+   <img src="/img/chatgpt-app-plugin-upload-menu.png" alt="PluginsのAddメニューにあるUpload plugin archive" width="500"/>
+
+3. ZIPファイルをドロップするか**Choose file**で選び、**Add
+   plugin**をクリックします。
+4. Producer
+   Palのプラグインページで、右上の**Connect**をクリックします。エラーなく接続されるはずです。
+
+   <img src="/img/chatgpt-app-plugin-connect.png" alt="Connectボタンのある Producer Palのプラグインページ" width="650"/>
+
+プラグインは`npx -y producer-pal@latest`を実行し、Liveを再起動すると再接続します。
 
 ::: details アーカイブをアップロードできない場合の手動セットアップ
 
-ChatGPTアプリでSettings &rarr; Plugins &rarr; MCPsを開き、「+ Add
-server」をクリックします。
+ChatGPTアプリでSettings &rarr; Pluginsを開き、**Add** &rarr; **Add MCP
+server**を選びます。サイドバーのPlugins &rarr; Add &rarr; Add custom MCP
+serverはURLしか受け付けないため、ここではSettingsを使ってください。
 
-<img src="/img/chatgpt-app-mcp-server-settings.png" alt="ChatGPTアプリのMCP Servers設定ページ" width="650"/><br>
+<img src="/img/chatgpt-app-mcp-server-settings.png" alt="SettingsのPluginsのAddメニューにあるAdd MCP server" width="650"/><br>
 
 <!--@include: ../_partials/mcp-option-npx.md-->
 
@@ -101,9 +114,14 @@ project**で選びます。Producer
 Palのセッションには空のフォルダーをおすすめします（スクリーンショットでは**Producer
 Pal**と表示されています）。よく使うワークフローの指示や、好みの音楽スタイルや制作テクニックの詳細など、参考資料を自由に入れておいてかまいません。
 
-Liveを開いた状態で、「Abletonに接続して」と入力して会話を始めます。
+Liveを開いた状態で、次のどちらかの方法で会話を始めます。
 
-<img src="/img/chatgpt-app-conversation-start.png" alt="ChatGPTアプリで会話を始める" width="600"/>
+- Producer Palのプラグインページで**Connect to Ableton
+  Live**をクリックします。メッセージが入力済みの新しいチャットが開きます。
+- または、新しいチャットを始め、入力欄の「**+**」をクリックしてPluginsの下にある**Producer
+  Pal**を選び、「Abletonに接続して」と入力します。
+
+  <img src="/img/chatgpt-app-plugin-add-to-chat.png" alt="新しいチャットにProducer Palプラグインを追加する" width="650"/>
 
 <!--@include: ../_partials/setup-by-ai-finish.md-->
 

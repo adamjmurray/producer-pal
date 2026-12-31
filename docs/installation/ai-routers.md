@@ -38,7 +38,7 @@ An AI router with hundreds of models from every big AI company.
 2. [Get an OpenRouter API key](https://openrouter.ai/settings/keys)
 3. Settings to use in step 3:
    - Provider: **OpenRouter**
-   - Model: e.g., `anthropic/claude-sonnet-5.5`, `google/gemini-4-neon`
+   - Model: e.g., `anthropic/claude-sonnet-5.6`, `google/gemini-4-neon`
 
 ### Vercel AI Gateway
 
@@ -54,7 +54,7 @@ company's own prices.
    won't show it again.
 4. Settings to use in step 3:
    - Provider: **Vercel AI Gateway**
-   - Model: e.g., `anthropic/claude-sonnet-5.5`, `google/gemini-4-neon`
+   - Model: e.g., `anthropic/claude-sonnet-5.6`, `google/gemini-4-neon`
 
 ## 3. Connect
 

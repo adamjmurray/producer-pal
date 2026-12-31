@@ -50,6 +50,7 @@ import {
   armedTracks,
   endArrangementRecording,
   handlePlayArrangement,
+  isArrangementRecordOn,
   planArrangementTimeline,
   PLAY_ARRANGEMENT,
   refuseRecordWithCountIn,
@@ -269,6 +270,7 @@ function checkPlayback(
       }),
     }),
     isPlayingBefore: false,
+    isTakeRunning: false,
     writes: { wroteLoop: false },
     state: { isPlaying: false },
     stopped: new Set(),
@@ -307,6 +309,8 @@ function beforeTargets(
   // state instead. A stop reads it once Live has caught up (reportPlayback). The
   // playhead has the same problem, so it isn't reported at all.
   checked.isPlayingBefore = (liveSet.getProperty("is_playing") as number) > 0;
+  checked.isTakeRunning =
+    checked.isPlayingBefore && isArrangementRecordOn(liveSet);
   checked.state = { isPlaying: checked.isPlayingBefore };
 
   switch (action) {
@@ -383,10 +387,11 @@ function settlePlayback(
   // Clips fired after the first are subject to launch quantization, so
   // restart the transport to keep them in sync. Not over a playing transport
   // for a synced launch, which must not restart what is playing, nor for a
-  // recording call: the stop would end takes earlier calls started, and launch
-  // quantization already lines the new ones up.
+  // recording call or during an arrangement take: the stop would end the takes
+  // already running, so launch quantization lines the new clips up instead.
   const restarts =
     fired.length > 1 &&
+    !checked.isTakeRunning &&
     !(checked.isPlayingBefore && (action === PLAY_SYNCED || checked.record));
 
   if (restarts) {

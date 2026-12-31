@@ -52,7 +52,7 @@ import {
  * @param numerator - Time signature numerator the transform will run in
  * @param denominator - Time signature denominator the transform will run in
  * @param clipType - Whether it will run on MIDI clips or on audio clips, which
- *   ignore the other kind's statements and read no meter
+ *   ignore the other kind's statements
  */
 export function checkTransformArgs(
   ast: TransformStatement[],
@@ -166,8 +166,7 @@ function checkAssignment(
 
 /**
  * Throw for a `curve()` inside an expression whose exponent is a constant at or
- * below 0. A clip's meter is only known up front for MIDI clips, so an audio
- * exponent built from note values is left for run time.
+ * below 0. An audio exponent built from note values is left for run time.
  * @param node - The expression to search
  * @param numerator - Time signature numerator
  * @param denominator - Time signature denominator

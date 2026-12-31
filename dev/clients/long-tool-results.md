@@ -6,15 +6,15 @@ misses the Skills still works, but badly, and it rarely says so.
 
 ## How each client handles it
 
-| Client                             | What the model gets                                                                                                   | Fix                                                                                    |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Claude Code, Claude Desktop        | The whole result                                                                                                      | None needed                                                                            |
-| Codex CLI, ChatGPT app (Work mode) | Cut to about 10,000 tokens, from a code cell and from a direct call alike                                             | The result comes in parts that fit, one call each                                      |
-| Antigravity CLI                    | A note that the result was saved to a file; the model reads the first 200 lines                                       | The read-all notice: the model then reads the file to the end                          |
-| Antigravity app                    | A note that the result was saved to a file, and none of the result; the model reads the file to the end, in two reads | The read-all notice, as in the CLI                                                     |
-| Mistral Vibe CLI and app           | Saved to a file over 16,000 characters; the model sees about 8,000 (start and end of each long field)                 | The result comes in parts that fit, one call each                                      |
-| Unsloth Desktop                    | Cut at 16,000 characters, no file                                                                                     | Settings → Chat → Tool output length (or `UNSLOTH_TOOL_RESULT_MAX_CHARS`), set 128,000 |
-| LM Studio, Bionic                  | The whole result                                                                                                      | None needed                                                                            |
+| Client                              | What the model gets                                                                                                   | Fix                                                                                    |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Claude Code, Claude Desktop         | The whole result                                                                                                      | None needed                                                                            |
+| Codex CLI, ChatGPT app (Codex mode) | Cut to about 10,000 tokens, from a code cell and from a direct call alike                                             | The result comes in parts that fit, one call each                                      |
+| Antigravity CLI                     | A note that the result was saved to a file; the model reads the first 200 lines                                       | The read-all notice: the model then reads the file to the end                          |
+| Antigravity app                     | A note that the result was saved to a file, and none of the result; the model reads the file to the end, in two reads | The read-all notice, as in the CLI                                                     |
+| Mistral Vibe CLI and app            | Saved to a file over 16,000 characters; the model sees about 8,000 (start and end of each long field)                 | The result comes in parts that fit, one call each                                      |
+| Unsloth Desktop                     | Cut at 16,000 characters, no file                                                                                     | Settings → Chat → Tool output length (or `UNSLOTH_TOOL_RESULT_MAX_CHARS`), set 128,000 |
+| LM Studio, Bionic                   | The whole result                                                                                                      | None needed                                                                            |
 
 No setting for this exists in Antigravity CLI or Vibe CLI. Vibe's limit is a
 constant in its source. Antigravity has an internal `mcp_max_output_bytes`, but
@@ -35,7 +35,7 @@ passed 3 of 3 runs through a portal and 1 of 1 direct.
 
 Codex's own settings are not a fix we can rely on. `output_token_limit` for
 `ppal-connect` with `omit_tools_from = ["code_mode"]` gets a direct call through
-whole in Codex CLI. In the ChatGPT app (Work mode, Codex 0.177.4) it did
+whole in Codex CLI. In the ChatGPT app (Codex mode, Codex 0.177.4) it did
 nothing: with both set, and the app and its background Codex server restarted,
 the model still called from a code cell and saw about 10,000 tokens. The global
 `tool_output_token_limit` made no difference either. `codex features list` shows

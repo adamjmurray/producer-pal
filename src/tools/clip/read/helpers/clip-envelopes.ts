@@ -73,7 +73,8 @@ export interface ClipEnvelope {
   detail?: string;
 }
 
-type ListedEnvelope = EnvelopeListResult["envelopes"][number];
+/** One envelope, as the list route reports it. */
+export type ListedEnvelope = EnvelopeListResult["envelopes"][number];
 
 /**
  * Read every automated parameter on a clip through the remote script.
@@ -184,7 +185,7 @@ export async function clipEnvelopes(
  * @param entry - One envelope from the list route
  * @returns The device and parameter args for the read
  */
-function parameterTarget(entry: ListedEnvelope): {
+export function parameterTarget(entry: ListedEnvelope): {
   device?: string;
   parameter?: string | number;
 } {
@@ -223,6 +224,28 @@ export function envelopeIdentity(
       device: `${trackText(track)}/${entry.device}`,
     }),
   };
+}
+
+/**
+ * Name a listed envelope in a note: `pan` for one of the track's own mixer
+ * parameters, else the parameter with its device or chain, `Frequency (t0/d1)`.
+ * @param track - The clip's track, which spells the device path
+ * @param entry - What the list route said about the parameter
+ * @param wrappers - What this read has learned about each device's slots
+ * @returns The name
+ */
+export function envelopeName(
+  track: EnvelopeTrack,
+  entry: ListedEnvelope,
+  wrappers: Map<string, SlotMap | null>,
+): string {
+  if (entry.device == null) {
+    return entry.parameter_name ?? entry.parameter.name;
+  }
+
+  const { parameter } = envelopeIdentity(track, entry, wrappers);
+
+  return `${parameter} (${trackText(track)}/${entry.device})`;
 }
 
 /**

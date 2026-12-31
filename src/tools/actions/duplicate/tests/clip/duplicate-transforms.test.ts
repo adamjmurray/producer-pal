@@ -290,11 +290,16 @@ describe("duplicate - transforms/code", () => {
       num: number,
       den: number,
       transforms = "1|6-2|1: velocity = 10",
+      isAudio = 0,
     ): Promise<unknown> {
       registerSessionClipDuplication({ destClipProperties: {} });
       registerMockObject("clip1", {
         path: livePath.track(0).clipSlot(0).clip(),
-        properties: { signature_numerator: num, signature_denominator: den },
+        properties: {
+          signature_numerator: num,
+          signature_denominator: den,
+          is_audio_clip: isAudio,
+        },
       });
 
       return duplicate({
@@ -311,6 +316,15 @@ describe("duplicate - transforms/code", () => {
 
     it("accepts the same range in the source's 6/8", async () => {
       await expect(copyWithMeter(6, 8)).resolves.toBeDefined();
+    });
+
+    it("reads an audio source's range in its own meter too", async () => {
+      const transform = "1|6-2|1: velocity = 10\ngain = -6";
+
+      await expect(copyWithMeter(4, 4, transform, 1)).rejects.toThrow(
+        "Invalid time range",
+      );
+      await expect(copyWithMeter(6, 8, transform, 1)).resolves.toBeDefined();
     });
 
     // A bar is 4 beats in 4/4 and 6 in 6/4. A copy replaces what it lands on, so

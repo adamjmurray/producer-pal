@@ -3,7 +3,7 @@ description:
   Warum einen KI-Router mit Producer Pal nutzen? Wechsle in Ableton Live
   zwischen Claude, Gemini, GPT und Mistral mit einer Rechnung. Mit
   Modellempfehlungen.
-sourceHash: "65c6474e14d65cad"
+sourceHash: "265f8e9d7e6460ef"
 ---
 
 # Einen KI-Router nutzen {#using-an-ai-router}
@@ -30,7 +30,7 @@ Producer Pal funktioniert mit zweien:
 ## Empfohlene Modelle {#recommended-models}
 
 - **Gemini 4 Neon** - schnell und leistungsfähig
-- **Claude Opus 5.5** - starkes logisches Denken
+- **Claude Opus 5.6** - starkes logisches Denken
 - **GPT-6.2 Sol** - solider Allrounder
 - **Mistral 5 Flash** - stark für seinen niedrigen Preis
 
