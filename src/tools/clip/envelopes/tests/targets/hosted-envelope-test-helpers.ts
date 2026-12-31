@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A track with a hosted plug-in's wrapper at t0/d0, and a wrapper that answers
@@ -46,6 +44,12 @@ export interface Wrapper {
   heard: WrapperMessage[];
   /** Answers `map` with this error, when set */
   mapError?: string;
+  /** Answers `find`, when set; a wrapper without it gives no answer */
+  find?: (request: WrapperMessage) => WrapperMessage;
+  /** Answers `lookup`, when set; a wrapper without it gives no answer */
+  lookup?: (request: WrapperMessage) => WrapperMessage;
+  /** Answers `slots` in place of the usual reply, when set */
+  slots?: () => WrapperMessage;
 }
 
 /**
@@ -153,11 +157,15 @@ export function answerAsWrapper(mapped: Mapping[] = []): Wrapper {
   const wrapper: Wrapper = { mapped: [...mapped], heard: [] };
   const heard = installWrapper({
     info: () => infoReply("Serum 2"),
-    slots: () => ({
-      success: true,
-      slotCount: SLOT_COUNT,
-      slots: wrapper.mapped,
-    }),
+    slots: () =>
+      wrapper.slots?.() ?? {
+        success: true,
+        slotCount: SLOT_COUNT,
+        slots: wrapper.mapped,
+      },
+    // No answer when unset: installWrapper replies only with an object.
+    find: (request) => wrapper.find?.(request) as WrapperMessage,
+    lookup: (request) => wrapper.lookup?.(request) as WrapperMessage,
     map: (request) => {
       if (wrapper.mapError != null) {
         return { success: false, error: wrapper.mapError };

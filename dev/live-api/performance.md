@@ -130,15 +130,55 @@ The rest is Max's or Live's own allocation.
 
 ### V8 heap grows per Set load
 
-Loading a Set with the device in it adds about **0.8 MB** to the V8 heap, and
-nothing gives it back: 20 loads with no tool calls took it from 59.5 to 75.6 MB.
+Loading a Set with the device in it adds about **1 MB** to the V8 heap, and
+nothing gives it back. A full e2e run on 12.4.17 (macOS) averaged 1.04 MB per
+load, and tests that reused an open Set added nothing. 20 loads with no tool
+calls averaged 0.8 MB (59.5 to 75.6 MB).
+
 Max's `v8` objects share one isolate, and the heap a device built is not freed
 when its Set closes. Whether our code holds it or Max does is not known.
 
-This is what kills Live with a V8 `FatalProcessOutOfMemory`, seen in
-`Object.defineProperty` while the device was loading: 12.4.5 after 2.5 days of
-eval runs, and 12.4.16 after about 2,500 Set loads across e2e runs. So restart
-Live before a full e2e run (`e2e/mcp/README.md`).
+This is what kills Live with a V8 `FatalProcessOutOfMemory` while the device is
+loading:
+
+- 12.4.17: in both of two full e2e runs, each on a fresh Live. The measured one
+  crashed after 1,348 loads, with the heap at about 1,400 MB.
+- 12.4.16: after about 2,500 loads across e2e runs.
+- 12.4.5: after 2.5 days of eval runs.
+
+A full run opens about 1,500 Sets, so a fresh Live doesn't survive one. The e2e
+harness restarts Live every 1,000 loads instead (`e2e/mcp/README.md`).
+
+### Live's own memory per Set load (Windows)
+
+Most of Live's growth per Set load on Windows is Live's, not Max's or ours, and
+almost all of it was one **Analog**. Measured on Live 12.4.16, Windows 11, as
+Live's private bytes over 15–40 loads that alternated two copies of a Set,
+starting each run from a fresh Live:
+
+| Set                                          | MB per load |
+| -------------------------------------------- | ----------: |
+| Live's default empty Set                     |        0.55 |
+| e2e test Set, no Max device                  |        10.0 |
+| … with a stock Max MIDI Effect               |         9.7 |
+| … with a Max device running V8 (MPE Adapter) |        10.4 |
+| … with Producer Pal (as shipped then)        |        11.3 |
+| … devices removed, clips kept                |        0.59 |
+| … only Analog kept                           |         9.5 |
+| … Analog swapped for Drift, Producer Pal     |         2.8 |
+
+Every other device in that Set added 1 MB or less per load. So a Max device
+costs about 0.4 MB per load, and Producer Pal about 0.9 MB more: the heap growth
+above. Analog was swapped out of the e2e test Set for this.
+
+After that swap, and before the harness restarted Live by itself, a full e2e run
+(about 3 hours) crashed Live once, about 2.5 hours in, partway through a Set
+load with Live at 4.5 GB and no crash dump.
+
+To measure it: copy a Set twice, open the copies in turn (`launchLiveWindows`,
+waiting for the window title with `windowsWindowTitles`), and read
+`PrivateMemorySize64` of Live's process a few seconds after each load. An `.als`
+is gzipped XML, so a variant without some device is a text edit.
 
 ### Where the 3.2 KB goes, and why we keep paying it
 
@@ -163,13 +203,12 @@ better trade against a session that degrades while you work.
 
 A cross-request cache also can't stay correct for free. On delete, a held
 object's `path` clears but its `id` stays stale, so `exists()` — read off the id
-— reports `true` for something that is gone, and `confirmDeleted` works today
-only because `LiveAPI.from(id)` re-resolves and reads `"0"`. A cache would have
-to re-assign the id on every hit, which is the retarget, handing back most of
-the 2.0 KB. The `exists()` gate has a second edge: memo hits are checked with
-it, so nonexistent targets (empty clip slots) miss every call and then construct
-against a starved pool. Held-with-the-gate measured 0.48 MB/call, _worse_ than
-shipping.
+— reports `true` for something that is gone, and a delete can't ask it whether
+it landed. A cache would have to re-assign the id on every hit, which is the
+retarget, handing back most of the 2.0 KB. The `exists()` gate has a second
+edge: memo hits are checked with it, so nonexistent targets (empty clip slots)
+miss every call and then construct against a starved pool. Held-with-the-gate
+measured 0.48 MB/call, _worse_ than shipping.
 
 **So the rate per resolution is intrinsic — but the resolution count is ours.**
 Growth is proportional to objects resolved, so every fix in "What still costs"

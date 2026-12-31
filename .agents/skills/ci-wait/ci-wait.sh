@@ -20,14 +20,21 @@ STUCK_AFTER=1200  # seconds a run may sit queued with no jobs
 
 # A queued run has no check-runs yet, so check-runs alone can read green while
 # the real build hasn't started. Workflow runs show it.
+#
+# Mutation Testing is skipped: it runs for hours and is a signal, not a gate.
+MUTATION="Mutation Testing"
+
 workflow_runs() {
   gh api "repos/$repo/actions/runs?head_sha=$full&per_page=50" \
-    --jq '.workflow_runs[] | "\(.status)\t\(.conclusion)\t\(.name)\t\(.id)\t\(now - (.created_at | fromdateiso8601) | floor)"' 2>/dev/null
+    --jq ".workflow_runs[] | select(.name != \"$MUTATION\")"' | "\(.status)\t\(.conclusion)\t\(.name)\t\(.id)\t\(now - (.created_at | fromdateiso8601) | floor)"' 2>/dev/null
 }
 
+# Its jobs are matched by check suite, not by name.
 check_runs() {
+  skip=$(gh api "repos/$repo/actions/runs?head_sha=$full&per_page=50" \
+    --jq "[.workflow_runs[] | select(.name == \"$MUTATION\") | .check_suite_id] | tostring" 2>/dev/null)
   gh api "repos/$repo/commits/$full/check-runs?per_page=100" \
-    --jq '.check_runs[] | "\(.status)\t\(.conclusion)\t\(.name)"' 2>/dev/null
+    --jq "${skip:-[]}"' as $skip | .check_runs[] | select(.check_suite.id | IN($skip[]) | not) | "\(.status)\t\(.conclusion)\t\(.name)"' 2>/dev/null
 }
 
 stuck_runs() {

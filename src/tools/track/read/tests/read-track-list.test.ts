@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -131,6 +129,32 @@ describe("readTrack over a list of targets", () => {
     expect(() => readTrack({ id: "10,11", trackIndex: 0 })).toThrow(
       "trackIndex names one track, but id and path name 2. " +
         "Name every track with id or path, or drop trackIndex.",
+    );
+  });
+
+  // The id used to win and the index was dropped without a word.
+  it.each([["id"], ["trackId"]])(
+    "refuses a trackIndex naming a different track than %s",
+    (idParam) => {
+      expect(() => readTrack({ [idParam]: "track0", trackIndex: 1 })).toThrow(
+        `trackIndex and ${idParam} name different tracks; use one`,
+      );
+    },
+  );
+
+  it("refuses an id of a regular track beside a return track's index", () => {
+    expect(() =>
+      readTrack({ id: "track0", trackIndex: 0, trackType: "return" }),
+    ).toThrow("trackIndex and id name different tracks; use one");
+  });
+
+  it("accepts a trackIndex naming the same track as id", () => {
+    expect(readTrack({ id: "track1", trackIndex: 1 })).toStrictEqual(track1);
+  });
+
+  it("leaves an id naming nothing to the id check", () => {
+    expect(() => readTrack({ id: "ghost", trackIndex: 0 })).toThrow(
+      'id "ghost" does not exist',
     );
   });
 

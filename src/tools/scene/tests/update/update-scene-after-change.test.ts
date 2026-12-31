@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A throw after part of a scene landed keeps the scene's normal entry, with a
@@ -30,6 +28,7 @@ describe("updateScene - a throw after a change landed", () => {
     ["tempo", { name: "A", color: "#FF3636", tempo: 90 }, "name, color"],
     ["tempo_enabled", { tempo: 90 }, "tempo"],
     ["time_signature_denominator", { timeSignature: "3/4" }, "time signature"],
+    ["time_signature_numerator", { tempo: -1, timeSignature: "3/4" }, "tempo"],
   ])(
     "names what landed before %s threw, with no ok",
     (failing, args, landed) => {

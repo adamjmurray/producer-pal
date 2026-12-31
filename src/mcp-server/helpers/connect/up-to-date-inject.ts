@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -24,8 +22,8 @@ import {
  * suggesting a new chat. Compose it outermost so the line lands last.
  *
  * "Nothing to fix" means the portal (if any) matches the device and the remote
- * script runs this version with nothing pending, and both plug-in wrapper
- * devices are in place. An unreadable status doesn't.
+ * script runs this version with nothing pending, and every companion device
+ * (plug-in wrappers, MPE adapter) is in place. An unreadable status doesn't.
  *
  * @param inner - The underlying callLiveApi to wrap
  * @param getStatus - Reads the remote script status (shared with the notice)

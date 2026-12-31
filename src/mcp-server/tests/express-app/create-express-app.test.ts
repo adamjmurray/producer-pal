@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -8,7 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import Max from "max-api";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mcpRequests, neverRespondToMcp } from "#src/test/mocks/mock-max.ts";
-import { setTimeoutForTesting } from "../../max-api-adapter.ts";
+import { setTimeoutForTesting } from "../../helpers/request-overrides/tool-timeouts.ts";
 import { setupExpressAppServer } from "../express-app-test-helpers.ts";
 
 interface TestState {

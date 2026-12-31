@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -79,6 +77,38 @@ describe("ppal-create-track", () => {
     );
 
     return track.name;
+  }
+
+  /**
+   * Create an armed track and read it back, then disarm it so the tests after
+   * this one find nothing armed.
+   * @param args - ppal-create-track arguments, without `arm`
+   * @returns The create entry and the read-back track
+   */
+  async function createArmedAndDisarm(
+    args: Record<string, unknown>,
+  ): Promise<{ created: CreateTrackResult; read: ReadTrackResult }> {
+    const created = parseToolResult<CreateTrackResult>(
+      await ctx.client!.callTool({
+        name: "ppal-create-track",
+        arguments: { ...args, arm: true },
+      }),
+    );
+
+    await sleep(100);
+    const read = parseToolResult<ReadTrackResult>(
+      await ctx.client!.callTool({
+        name: "ppal-read-track",
+        arguments: { id: created.id },
+      }),
+    );
+
+    await ctx.client!.callTool({
+      name: "ppal-update-track",
+      arguments: { id: created.id, arm: false },
+    });
+
+    return { created, read };
   }
 
   /**
@@ -232,59 +262,22 @@ describe("ppal-create-track", () => {
   it.skipIf(!LIVE_13_OR_NEWER)(
     "arms a new return track on Live 13",
     async () => {
-      const created = parseToolResult<CreateTrackResult>(
-        await ctx.client!.callTool({
-          name: "ppal-create-track",
-          arguments: { path: "rt+", arm: true },
-        }),
-      );
+      const { created, read } = await createArmedAndDisarm({ path: "rt+" });
 
       expect(created.detail).toBeUndefined();
-
-      await sleep(100);
-      const read = parseToolResult<ReadTrackResult>(
-        await ctx.client!.callTool({
-          name: "ppal-read-track",
-          arguments: { id: created.id },
-        }),
-      );
-
       expect(read.isArmed).toBe(true);
-
-      await ctx.client!.callTool({
-        name: "ppal-update-track",
-        arguments: { id: created.id, arm: false },
-      });
     },
   );
 
   // The switches check can_be_armed before writing, so a regular track has to
   // still come back armed with nothing said.
   it("arms a new MIDI track without a detail", async () => {
-    const created = parseToolResult<CreateTrackResult>(
-      await ctx.client!.callTool({
-        name: "ppal-create-track",
-        arguments: { name: "Armed On Create", arm: true },
-      }),
-    );
+    const { created, read } = await createArmedAndDisarm({
+      name: "Armed On Create",
+    });
 
     expect(created.detail).toBeUndefined();
-
-    await sleep(100);
-    const read = parseToolResult<ReadTrackResult>(
-      await ctx.client!.callTool({
-        name: "ppal-read-track",
-        arguments: { id: created.id },
-      }),
-    );
-
     expect(read.isArmed).toBe(true);
-
-    // Leave nothing armed for the tests after this one.
-    await ctx.client!.callTool({
-      name: "ppal-update-track",
-      arguments: { id: created.id, arm: false },
-    });
   });
 
   it("creates tracks with custom properties", async () => {
@@ -369,8 +362,7 @@ describe("ppal-create-track", () => {
   });
 
   // Live creates nothing for an index past the end, so the index is clamped to
-  // the end before the call. The offset stays well under the 100-track cap the
-  // tool refuses above.
+  // the end before the call.
   it("reports the last index for a track asked for past the end", async () => {
     const before = await trackCount();
     const created = parseToolResult<CreateTrackResult>(

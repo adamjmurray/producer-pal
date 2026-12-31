@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -72,6 +70,17 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("bare plug-in host wrapper", () => {
         hosted: true,
         detail: NO_PLUGIN,
       });
+
+    // Nothing to count, so a plain read has no paramCount either.
+    expect(
+      await call<HostedDevice>("ppal-read-device", { path }),
+    ).toStrictEqual({
+      id: expect.any(String),
+      path,
+      type: expect.stringMatching(/^instrument: /),
+      hosted: true,
+      detail: NO_PLUGIN,
+    });
   });
 
   it("fails a params write with that reason", async () => {

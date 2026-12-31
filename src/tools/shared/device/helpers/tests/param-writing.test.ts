@@ -1,11 +1,10 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import {
+  mockNonExistentObjects,
   type RegisteredMockObject,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
@@ -95,6 +94,31 @@ describe("setParamAndReadBack", () => {
         "pan is disabled and was not changed — a rack macro is mapped to it. Set that macro instead, or unmap it in Live.",
       ],
       refused: ["pan"],
+      unlanded: [],
+    });
+    expect(capturedWarnings()).toStrictEqual([]);
+  });
+
+  it("refuses the write on the entry when the parameter isn't there", () => {
+    const notes = newTargetNotes();
+
+    // A MIDI chain's mixer has no volume object.
+    mockNonExistentObjects();
+    expect(
+      setParamAndReadBack(
+        paramApi(),
+        "display_value",
+        -6,
+        "gainDb",
+        Math.round,
+        notes,
+      ),
+    ).toBeUndefined();
+    expect(notes).toStrictEqual({
+      said: [
+        "gainDb was not changed — there is no such control here. A MIDI Effect Rack chain has no gain or pan.",
+      ],
+      refused: ["gainDb"],
       unlanded: [],
     });
     expect(capturedWarnings()).toStrictEqual([]);

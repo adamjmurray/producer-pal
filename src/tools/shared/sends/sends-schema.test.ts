@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -72,5 +70,23 @@ describe.each(TOOLS)("%s: deprecated sendGainDb + sendReturn", (_name, def) => {
     });
 
     expect(warning).toContain("with sends: [{return, gainDb}]");
+  });
+
+  it("shows the entry's shape when the call gave a return but no gain", () => {
+    const [warning] = hiddenParamWarnings(["sendReturn"], hidden, {
+      sendReturn: "B Reverb",
+    });
+
+    expect(warning).toContain("with sends: [{return, gainDb}]");
+  });
+
+  it("still takes sendGainDb from -70 to 0 dB", () => {
+    const { sendGainDb } = inputSchema;
+
+    expect(sendGainDb!.parse(-70)).toBe(-70);
+    expect(sendGainDb!.parse(-6)).toBe(-6);
+    expect(sendGainDb!.parse(0)).toBe(0);
+    expect(() => sendGainDb!.parse(-71)).toThrow(/expected number to be >=-70/);
+    expect(() => sendGainDb!.parse(1)).toThrow(/expected number to be <=0/);
   });
 });

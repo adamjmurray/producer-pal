@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -192,8 +190,6 @@ describe("note op arguments that are wrong for every clip", () => {
   });
 
   it("leaves note ops alone in an audio transform, which ignores them", () => {
-    expect(() =>
-      tryParseTransform("ratchet(0)", 4, undefined, "audio"),
-    ).not.toThrow();
+    expect(() => tryParseTransform("ratchet(0)", 4, 4, "audio")).not.toThrow();
   });
 });

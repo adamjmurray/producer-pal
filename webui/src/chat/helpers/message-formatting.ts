@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -75,4 +73,14 @@ export function formatUserContent(message: UIMessage): string {
   return message.parts
     .map((part) => ("content" in part ? part.content : ""))
     .join("");
+}
+
+/**
+ * Whether a message is a compaction summary. It has the user role, but the user
+ * didn't write it.
+ * @param message - UI message
+ * @returns True for a compaction summary
+ */
+export function isCompactionMessage(message: UIMessage): boolean {
+  return message.parts.some((part) => part.type === "compaction");
 }

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
@@ -46,6 +44,7 @@ import {
   stripRedundantClipType,
 } from "./helpers/track-clips.ts";
 import { getInstrumentName } from "./helpers/instrument-name.ts";
+import { readTrackAudio } from "./helpers/audio/track-audio.ts";
 import {
   addOptionalBooleanProperties,
   addProducerPalHostInfo,
@@ -134,15 +133,18 @@ export function readOneTrack(
 
   const { track, category, trackIndex } = resolveReadTrackTarget(args);
 
-  return readTrackGeneric({
-    track,
-    trackIndex: category === "master" ? null : trackIndex,
-    category,
-    include: args.include,
-    returnTracks: args.returnTracks,
-    notation: context.notation,
-    sessionClipCount: args.sessionClipCount,
-  });
+  return {
+    ...readTrackGeneric({
+      track,
+      trackIndex: category === "master" ? null : trackIndex,
+      category,
+      include: args.include,
+      returnTracks: args.returnTracks,
+      notation: context.notation,
+      sessionClipCount: args.sessionClipCount,
+    }),
+    ...readTrackAudio(track, args, category, context.playbackAvailable ?? true),
+  };
 }
 
 /**
@@ -392,7 +394,7 @@ export function readTrackGeneric({
     ...(includeColor && { color: track.getColor() }),
   };
 
-  addOptionalBooleanProperties(result, track, canBeArmed, isGroup, category);
+  addOptionalBooleanProperties(result, track, canBeArmed, isGroup);
 
   const instrumentName = getInstrumentName(trackDevices);
 
@@ -481,7 +483,6 @@ export function readTrackGeneric({
     track,
     category,
     isGroup,
-    canBeArmed,
     includeRoutings,
     includeAvailableRoutings,
   );

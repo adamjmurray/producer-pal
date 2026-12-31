@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -72,6 +70,34 @@ describe("failuresByMeter", () => {
         failing({ 0: new MeterDependentArgError("strict") }),
       ),
     ).toThrow("strict");
+  });
+
+  it("throws the first failure itself", () => {
+    const first = new MeterDependentArgError("first");
+    let caught: unknown;
+
+    try {
+      failuresByMeter(
+        groups(false, false),
+        failing({ 0: first, 1: new MeterDependentArgError("second") }),
+      );
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBe(first);
+  });
+
+  it("refuses when one of several failing meters holds a strict clip", () => {
+    expect(() =>
+      failuresByMeter(
+        groups(true, false, false),
+        failing({
+          0: new MeterDependentArgError("strict one"),
+          1: new MeterDependentArgError("other"),
+        }),
+      ),
+    ).toThrow("strict one");
   });
 
   it("leaves a failure alone when only the other meter is strict", () => {

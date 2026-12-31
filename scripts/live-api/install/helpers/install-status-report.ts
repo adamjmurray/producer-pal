@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { join } from "node:path";
@@ -34,7 +32,7 @@ const VS_RELEASE: Record<DeviceState, string> = {
  *
  * @param library - Absolute path to the User Library
  * @param releaseFile - Where `npm run release:amxd` puts the device
- * @param wrapperSource - The repo's plug-in host wrappers, to compare with
+ * @param wrapperSource - The repo's companion devices, to compare with
  * @returns Lines to print
  */
 export function installStatusLines(

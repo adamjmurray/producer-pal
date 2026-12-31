@@ -1,17 +1,21 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { tryParseTransform } from "#src/notation/transform/transform-evaluator.ts";
 
 /**
  * @param source - Transform string expected to fail
+ * @param numerator - Time signature numerator
+ * @param denominator - Time signature denominator
  * @returns The error message it fails with
  */
-export function errorFor(source: string): string {
+export function errorFor(
+  source: string,
+  numerator = 4,
+  denominator = 4,
+): string {
   try {
-    tryParseTransform(source, 4, 4);
+    tryParseTransform(source, denominator, numerator);
   } catch (error) {
     return (error as Error).message;
   }

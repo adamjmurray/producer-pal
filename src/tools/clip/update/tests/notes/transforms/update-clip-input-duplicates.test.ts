@@ -1,9 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
+import { notesHeldBy } from "#src/test/mocks/mock-clip-notes.ts";
 import {
   mockMergeNoteTracking,
   type UpdateClipMocks,
@@ -26,7 +25,7 @@ const MIDI_JSON_PAIR = "[{p:60,t:0,d:1,v:100},{p:60,t:0,d:1,v:90}]";
 
 interface Case {
   name: string;
-  existing: unknown[];
+  existing: object[];
   args: Record<string, string>;
   options?: Notation;
 }
@@ -175,28 +174,26 @@ describe("updateClip - duplicates inside the new notes", () => {
   );
 
   it("writes one note for a bar|beat duplicate", async () => {
-    const { getAddedNotes } = mockMergeNoteTracking(mocks.clip123, []);
+    mockMergeNoteTracking(mocks.clip123, []);
 
     await updateClip({ id: "123", notes: "C3 C3 1|1" });
 
-    expect(getAddedNotes()).toHaveLength(1);
+    expect(notesHeldBy(mocks.clip123)).toHaveLength(1);
   });
 
   it("replaces a muted note without reporting it", async () => {
-    const { getAddedNotes } = mockMergeNoteTracking(mocks.clip123, [
-      { ...AT_0, mute: 1 },
-    ]);
+    mockMergeNoteTracking(mocks.clip123, [{ ...AT_0, mute: 1 }]);
 
     const result = await updateClip({ id: "123", notes: "C3 1|1" });
 
     expect(result).not.toHaveProperty("detail");
-    expect(getAddedNotes()).toStrictEqual([
+    expect(notesHeldBy(mocks.clip123)).toStrictEqual([
       expect.objectContaining({ pitch: 60, start_time: 0 }),
     ]);
   });
 
   it("keeps both notes when a transform pulls bar|beat duplicates apart", async () => {
-    const { getAddedNotes } = mockMergeNoteTracking(mocks.clip123, []);
+    mockMergeNoteTracking(mocks.clip123, []);
 
     await updateClip({
       id: "123",
@@ -204,7 +201,7 @@ describe("updateClip - duplicates inside the new notes", () => {
       transforms: "pitch += note.index",
     });
 
-    expect(getAddedNotes()).toHaveLength(2);
+    expect(notesHeldBy(mocks.clip123)).toHaveLength(2);
   });
 
   it("writes nothing when a v0 deletes a preTransform pile-up", async () => {

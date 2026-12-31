@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { expect } from "vitest";
@@ -8,11 +6,13 @@ import {
   type RegisteredMockObject,
   lookupMockObject,
 } from "#src/test/mocks/mock-registry.ts";
+import { MAX_AUTO_CREATED_TRACKS } from "#src/tools/constants.ts";
 import { createTrack } from "#src/tools/track/create/create-track.ts";
 import {
-  LIVE_FAILURE,
   failCall,
   failOnCreated,
+  LIVE_FAILURE,
+  NO_WHOLE_CALL_WRITES,
   registerTracks,
 } from "../../write-conformance-fixtures.ts";
 import { type WriteToolAdapter } from "../../write-conformance-types.ts";
@@ -28,6 +28,7 @@ export const createTrackAdapter: WriteToolAdapter = {
   tool: "ppal-create-track",
   run: (args) => createTrack(args),
   na: {
+    wholeCallThrows: NO_WHOLE_CALL_WRITES,
     leftBehind:
       "a track that lands keeps its entry; nothing is made on the way to one",
     unparsableDestination:
@@ -112,7 +113,7 @@ export const createTrackAdapter: WriteToolAdapter = {
     () => {
       setUpSet();
 
-      return { path: "t9999" };
+      return { path: "t+", count: MAX_AUTO_CREATED_TRACKS + 1 };
     },
   ],
 

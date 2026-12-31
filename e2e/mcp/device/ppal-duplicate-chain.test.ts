@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -65,14 +63,10 @@ interface RackRead {
 function expectOnlyReasons(
   copy: ChainResult,
   warnings: string[],
-  expected: string[],
+  expected: [string, ...string[]],
 ): void {
   for (const substring of expected) {
     expect(copy.detail ?? "").toContain(substring);
-  }
-
-  if (expected.length === 0) {
-    expect(copy.detail).toBeUndefined();
   }
 
   expect(warnings).toStrictEqual([]);
@@ -124,7 +118,8 @@ describe("ppal-duplicate type=chain", () => {
     expect(made?.deviceCount).toBe(sourceDevices);
 
     // Outer has no macro mappings, so a copy out of it has nothing to report.
-    expectOnlyReasons(copy, warnings, []);
+    expect(copy.detail).toBeUndefined();
+    expect(warnings).toStrictEqual([]);
   });
 
   // `c+` is the spelling for the append a chain copy always does; only real

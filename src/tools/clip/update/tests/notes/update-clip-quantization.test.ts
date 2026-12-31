@@ -1,11 +1,9 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { handleQuantization } from "#src/tools/clip/update/helpers/notes/note-updates.ts";
+import { handleQuantization } from "#src/tools/clip/update/helpers/notes/handle-quantization.ts";
 import {
   QUANTIZE_GRID,
   QUANTIZE_GRID_ALIASES,

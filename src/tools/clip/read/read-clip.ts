@@ -1,20 +1,24 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { manageOffered } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 import { idOrPathRequired } from "#src/tools/shared/validation/id-validation.ts";
 import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
-import { abletonBeatsToDuration } from "#src/notation/barbeat/time/barbeat-time.ts";
+import {
+  abletonBeatsToBarBeat,
+  abletonBeatsToDuration,
+} from "#src/notation/barbeat/time/barbeat-time.ts";
 import { formatNotation } from "#src/notation/notation.ts";
 import { type NoteEvent } from "#src/notation/types.ts";
 import { errorMessage } from "#src/shared/error-message.ts";
 import { type Notation } from "#src/shared/notation.ts";
-import { readClipNotes } from "#src/tools/shared/clip/clip-notes.ts";
+import {
+  clipPlayRegion,
+  readClipNotes,
+  startsOutside,
+} from "#src/tools/shared/clip/clip-notes.ts";
 import { groupTrackHoldsNoClips } from "#src/tools/shared/clip/slot-contents/group-track-clips.ts";
 import { appendDetail } from "#src/tools/shared/helpers/entry-details.ts";
-import { liveGainToDb } from "#src/tools/shared/helpers/gain-conversion.ts";
 import {
   parseIncludeArray,
   READ_CLIP_DEFAULTS,
@@ -36,6 +40,8 @@ import {
   type CallScale,
   newCallScale,
 } from "#src/tools/shared/schema/scale/call-scale.ts";
+import { addAudioProperties } from "./helpers/clip-audio-fields.ts";
+import { attachClipAudio } from "./helpers/clip-sample-audio.ts";
 import { type ClipEnvelope, clipEnvelopes } from "./helpers/clip-envelopes.ts";
 import { addClipScale } from "./helpers/clip-scale-fields.ts";
 import {
@@ -43,10 +49,6 @@ import {
   type ClipMeter,
 } from "./helpers/clip-timing-fields.ts";
 import { addBooleanStateProperties } from "./helpers/clip-state-flags.ts";
-import {
-  processWarpMarkers,
-  WARP_MODE_MAPPING,
-} from "./helpers/clip-region-and-warp.ts";
 import {
   isDrumRackTrack,
   resolveClip,
@@ -132,6 +134,11 @@ export interface ReadClipResult {
   notes?: string;
   /** How many muted notes are hidden from `notes`; edits leave them alone. */
   mutedNotes?: number;
+  /** How many of `notes` start outside `plays`, so never sound. */
+  unplayedNotes?: number;
+  /** With `unplayedNotes`: the clip content that sounds, "3|1-5|1" (end
+   * excluded); two spans when a looping arrangement clip ends mid-loop. */
+  plays?: string;
 
   // Audio clip properties
   gainDb?: number;
@@ -145,6 +152,9 @@ export interface ReadClipResult {
 
   /** Each automated parameter (with a `detail` when its events couldn't be read or it won't play), or why there are none to report */
   envelopes?: ClipEnvelope[] | string;
+
+  /** "attached" when the source file follows the result (naming the earlier clip that shares it, or cautioning that a model may not read it), or why it doesn't */
+  sampleAudio?: string;
 
   /** What the read couldn't produce for this clip */
   detail?: string;
@@ -183,10 +193,25 @@ export async function readClip(
   // Envelopes are read after the fan-out, not inside it: they are the one part
   // of a clip read that waits on the remote script, and only this tool offers
   // them — read-track and read-scene share the per-clip read and stay sync.
-  if (parseIncludeArray(args.include, READ_CLIP_DEFAULTS).includeEnvelopes) {
-    for (const entry of Array.isArray(result) ? result : [result]) {
+  const { includeEnvelopes, includeSampleAudio } = parseIncludeArray(
+    args.include,
+    READ_CLIP_DEFAULTS,
+  );
+  const entries = Array.isArray(result) ? result : [result];
+
+  if (includeEnvelopes) {
+    for (const entry of entries) {
       await addClipEnvelopes(entry, context.deadline, manageOffered(context));
     }
+  }
+
+  // Also after the fan-out: one check covers the call, since its files share
+  // one size limit.
+  if (includeSampleAudio) {
+    context.audioFiles = await attachClipAudio(
+      entries.filter((entry): entry is ReadClipResult => !("ok" in entry)),
+      context.deadline,
+    );
   }
 
   return result;
@@ -327,7 +352,7 @@ export function readOneClip(
   }
 
   if (result.type === "audio" && (includeSample || includeWarp)) {
-    processAudioClip(result, clip, includeSample, includeWarp);
+    addAudioProperties(result, clip, includeSample, includeWarp);
   }
 
   return result;
@@ -444,66 +469,24 @@ function processMidiClip(
   if (muted.length > 0) {
     result.mutedNotes = muted.length;
   }
-}
 
-/**
- * Process audio clip specific properties
- * @param result - Result object to add properties to
- * @param clip - LiveAPI clip object
- * @param includeSample - Whether to include base audio properties
- * @param includeWarp - Whether to include warp properties
- */
-function processAudioClip(
-  result: ReadClipResult,
-  clip: LiveAPI,
-  includeSample: boolean,
-  includeWarp: boolean,
-): void {
-  // Base audio properties (gated behind includeSample)
-  if (includeSample) {
-    const gainDb = liveGainToDb(clip.getProperty("gain") as number);
-
-    if (gainDb !== 0) {
-      result.gainDb = gainDb;
-    }
-
-    const filePath = clip.getProperty("file_path") as string | null;
-
-    if (filePath) {
-      result.sampleFile = filePath;
-    }
-
-    const pitchCoarse = clip.getProperty("pitch_coarse") as number;
-    const pitchFine = clip.getProperty("pitch_fine") as number;
-    const pitchShift = pitchCoarse + pitchFine / 100;
-
-    if (pitchShift !== 0) {
-      result.pitchShift = pitchShift;
-    }
+  if (notes.length === 0) {
+    return;
   }
 
-  // Warp properties (gated behind includeWarp)
-  if (includeWarp) {
-    result.sampleLength = clip.getProperty("sample_length") as number;
-    result.sampleRate = clip.getProperty("sample_rate") as number;
-    result.warping = (clip.getProperty("warping") as number) > 0;
+  // Edits reach every listed note, so the silent ones stay listed and the
+  // read says which stretch sounds.
+  const region = clipPlayRegion(clip);
+  const unplayed = notes.filter((note) => startsOutside(note, region)).length;
 
-    const warpModeValue = clip.getProperty("warp_mode") as number;
+  if (unplayed > 0) {
+    const position = (beats: number): string =>
+      abletonBeatsToBarBeat(beats, timeSigNumerator, timeSigDenominator);
 
-    result.warpMode = WARP_MODE_MAPPING[warpModeValue] ?? "unknown";
-
-    // Warp markers are work-in-progress: debug builds only (build:debug)
-    if (process.env.ENABLE_WARP_MARKERS === "true") {
-      const { markers, detail } = processWarpMarkers(clip);
-
-      if (markers !== undefined) {
-        result.warpMarkers = markers;
-      }
-
-      if (detail != null) {
-        appendDetail(result, detail);
-      }
-    }
+    result.unplayedNotes = unplayed;
+    result.plays = region
+      .map((span) => `${position(span.from)}-${position(span.to)}`)
+      .join(",");
   }
 }
 

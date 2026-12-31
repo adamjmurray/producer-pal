@@ -65,8 +65,9 @@ With the same label at both ends there is no display range, so the param is read
 and written in raw units: read-device reports the raw value (at Live's six
 significant digits), `min` and `max` with no unit, and update-device takes a
 bare number in that range and refuses anything else. A write is checked by its
-raw value; comparing labels would prove nothing. Out of range is refused, not
-clamped: 30 there most likely means 30 % on the plug-in, not its maximum.
+raw value; comparing labels would prove nothing. Other params clamp a value past
+their range; here it is refused, because the range shown can't be read: 30 there
+most likely means 30 % on the plug-in, not its maximum.
 
 The current label is still true of the current value, so reads and write entries
 report it as `display` (`value: 0.42, display: "250 ms"`). It is read-only: the

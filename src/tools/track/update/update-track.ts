@@ -1,13 +1,19 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { appendDetail } from "#src/tools/shared/helpers/entry-details.ts";
+import { refreshPath } from "#src/tools/shared/validation/object-path-for-api.ts";
+import { trackIdAtPath } from "#src/tools/shared/validation/path-target-lookup.ts";
+import { idIsGone } from "#src/tools/shared/write-pipeline/object-is-gone.ts";
+import { whereObjectIs } from "#src/tools/shared/write-pipeline/where-object-is.ts";
 import { blankTargetIgnores } from "#src/tools/shared/validation/lists/target-lists.ts";
 import { runWrite } from "#src/tools/shared/write-pipeline/write-pipeline.ts";
 import {
+  type AnyEntry,
   type Call,
   type Done,
+  type MaybePromise,
+  type Outcome,
   type PipelineResult,
   type WriteSpec,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
@@ -25,10 +31,38 @@ import {
   type TrackPayload,
   trackTargets,
 } from "./helpers/call/resolve-track-targets.ts";
-import { type TrackEntry, writeTrack } from "./helpers/call/write-track.ts";
+import {
+  type TrackEntry,
+  type UpdateTrackResult,
+  writeTrack,
+} from "./helpers/call/write-track.ts";
+import { lostDependentsDetails } from "./helpers/convert/dependent-routings.ts";
+import { type RoutingParams } from "./helpers/track-routing-updates.ts";
 
 /** What update-track answers: the lone entry, or one entry per target. */
 export type UpdateTrackAnswer = PipelineResult<TrackEntry>;
+
+/**
+ * Updates properties of existing tracks, and the take lanes on them. Without
+ * `convert` nothing awaits, so the answer is never a promise.
+ * @param args - The track parameters
+ * @param context - Internal context object
+ * @returns Single entry, or array when more than one target was named
+ */
+export function updateTrack(
+  args: UpdateTrackArgs & { convert?: undefined },
+  context?: Partial<ToolContext>,
+): UpdateTrackAnswer;
+/**
+ * Updates tracks, converting each through the remote script.
+ * @param args - The track parameters
+ * @param context - Internal context object, for the request deadline
+ * @returns Single entry, or array when more than one target was named
+ */
+export function updateTrack(
+  args: UpdateTrackArgs,
+  context?: Partial<ToolContext>,
+): MaybePromise<UpdateTrackAnswer>;
 
 /**
  * Updates properties of existing tracks, and the take lanes on them
@@ -65,9 +99,12 @@ export type UpdateTrackAnswer = PipelineResult<TrackEntry>;
 export function updateTrack(
   args: UpdateTrackArgs,
   context: Partial<ToolContext> = {},
-): UpdateTrackAnswer {
-  // No hook awaits, so the answer is never a promise.
-  return runWrite(TRACK_WRITE, args, context) as UpdateTrackAnswer;
+): MaybePromise<UpdateTrackAnswer> {
+  return runWrite(
+    TRACK_WRITE,
+    args,
+    context,
+  ) as MaybePromise<UpdateTrackAnswer>;
 }
 
 const TRACK_WRITE: WriteSpec<
@@ -82,26 +119,101 @@ const TRACK_WRITE: WriteSpec<
   parse: (args) => parseTrackCall(args),
   lists: trackListArgs,
   targets: trackTargets,
-  check: checkTrackCall,
+  check: (call, targets, { ctx }) => checkTrackCall(call, targets, ctx),
   write: writeTrack,
   settle: settleTrackUpdate,
+  // A conversion adds a track, which shifts the paths after it.
+  locate: {
+    idAt: (path) => trackIdAtPath(path).id,
+    whereIs: (id) => whereObjectIs(id),
+  },
 };
 
 // --- Helpers below main export ---
 
 /**
- * Once every target has had its turn: say what the call dropped.
+ * Once every target has had its turn: name each track by where it sits now, and
+ * say what the call dropped and what other tracks lost.
  * @param done - What the call did
  * @param call - The call's shared state
+ * @returns A promise only when there are other tracks to look at
  */
 function settleTrackUpdate(
   done: Done<TrackPayload, TrackChecked, TrackEntry>,
   call: Call,
-): void {
-  const { sent, named } = done.checked;
+): MaybePromise<void> {
+  const { sent, named, args, replaced } = done.checked;
+
+  // A conversion adds a track after its source, so every path written before it
+  // can be stale by now. Ids don't shift: read the paths again.
+  if (args.convert != null) {
+    refreshPaths(done.entries, done.outcomes);
+  }
 
   // Said once the writes are done: it claims what the call did.
   for (const { param, why } of blankTargetIgnores(sent, "tracks", named)) {
     call.ignored(param, why);
+  }
+
+  return replaced.some(({ dependents }) => dependents?.length !== 0)
+    ? sayLostRoutings(done)
+    : undefined;
+}
+
+/**
+ * Add to each removed track's entry the routings other tracks lost with it.
+ * @param done - What the call did
+ */
+async function sayLostRoutings(
+  done: Done<TrackPayload, TrackChecked, TrackEntry>,
+): Promise<void> {
+  const { targets, checked, entries, outcomes } = done;
+  const details = await lostDependentsDetails(
+    checked.replaced,
+    (track, param, after) =>
+      targets.some(
+        ({ data }, index) =>
+          index > after &&
+          outcomes[index] === "written" &&
+          data?.kind === "track" &&
+          data.track.id === track &&
+          checked.routingAt(index)[param as keyof RoutingParams] != null,
+      ),
+  );
+
+  for (const [index, detail] of details) {
+    appendDetail(entries[index] as TrackEntry, detail);
+  }
+}
+
+/**
+ * Read again the path of each entry written, and of the track it converted to.
+ * An entry whose object is gone drops its path: the old one names another
+ * track now.
+ * @param entries - One entry per target
+ * @param outcomes - What happened to each target
+ */
+function refreshPaths(
+  entries: Array<AnyEntry<TrackEntry>>,
+  outcomes: Outcome[],
+): void {
+  for (const [index, entry] of entries.entries()) {
+    const written = entry as Partial<UpdateTrackResult>;
+
+    if (outcomes[index] !== "written" || written.id == null) {
+      continue;
+    }
+
+    const { converted } = written;
+
+    if (converted?.sourceRemoved === true || idIsGone(written.id)) {
+      delete written.path;
+    } else {
+      refreshPath(written, written.id);
+    }
+
+    if (converted != null) {
+      refreshPath(converted.track, converted.track.id);
+    }
   }
 }

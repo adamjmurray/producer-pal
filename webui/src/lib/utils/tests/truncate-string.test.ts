@@ -1,5 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";

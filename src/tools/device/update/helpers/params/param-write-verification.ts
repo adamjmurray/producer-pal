@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -23,6 +21,11 @@ export interface WriteReport {
   /** Check the write by raw value: the param's label never changes */
   verifyRaw?: boolean;
 }
+
+/** The raw value a written value stands for, or why it stands for none. */
+export type RawParamValue =
+  | { raw: number; report?: WriteReport }
+  | { reason: string };
 
 /** A param one write landed on, or the reason it landed nowhere. */
 export type ParamWriteOutcome = WrittenParam | { reason: string };

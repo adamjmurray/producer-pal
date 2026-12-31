@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -136,6 +134,22 @@ describe("buildModelMessages", () => {
       expect(parts[0]?.output).toStrictEqual({ type: "error-text", value });
     },
   );
+
+  it("never sends a message's creation time to the model", () => {
+    const result = buildModelMessages([
+      { role: "user", content: "Hi", createdAt: 1234567 },
+      {
+        role: "assistant",
+        content: "Hello",
+        toolCalls: [{ id: "1", name: "t", args: {} }],
+        toolResults: [{ id: "1", name: "t", args: {}, result: "ok" }],
+        createdAt: 1234568,
+      },
+    ]);
+
+    expect(JSON.stringify(result)).not.toContain("1234567");
+    expect(JSON.stringify(result)).not.toContain("createdAt");
+  });
 
   it("never sends a subagent transcript to the model, only the compact result", () => {
     // The worker transcript rides on the tool-result for the UI, but the model

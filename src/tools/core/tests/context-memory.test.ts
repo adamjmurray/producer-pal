@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -285,6 +283,20 @@ describe("context - memory scope", () => {
         }),
       ).rejects.toThrow("name is 201 characters; a memory name is at most 200");
       expect(protocolMock.requestNode).not.toHaveBeenCalled();
+    });
+
+    it("takes a write name of exactly 200 characters", async () => {
+      mockNodeContent("saved");
+
+      await expect(
+        context({
+          action: "write",
+          scope: "memory",
+          name: "a".repeat(200),
+          description: "d",
+          content: "c",
+        }),
+      ).resolves.toStrictEqual({ content: "saved" });
     });
 
     it.each(["jungle, breaks", "a,b", "a\\,b", ","])(

@@ -1,10 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { CODEX_CLI_TRANSPORT } from "../../codex/codex-cli-protocol.ts";
+import { CODEX_CLI_TRANSPORT } from "../transports/codex/codex-cli-protocol.ts";
 import {
   createStepBudgetWatcher,
   isStepBudgetStop,

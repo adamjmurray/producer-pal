@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { errorMessage } from "#src/shared/error-message.ts";
@@ -9,7 +7,7 @@ import { recreateClipInSlot } from "#src/tools/shared/clip/recreate-clip.ts";
 import {
   type ScratchSlot,
   withScratchSlot,
-} from "#src/tools/shared/clip/scratch-slot.ts";
+} from "#src/tools/shared/clip/slot-contents/scratch-slot.ts";
 import { type ClipSlotPosition } from "#src/tools/shared/validation/position-parsing.ts";
 import { slotPath } from "#src/tools/shared/validation/helpers/object-paths.ts";
 import { markSetChanged } from "#src/tools/shared/write-pipeline/set-changed.ts";
@@ -67,7 +65,7 @@ export function recreateIntoSlot(
   }
 
   return withScratchSlot(toSlot.trackIndex, toSlot.sceneIndex, (scratch) =>
-    recreateViaScratchSlot(build, scratch, destClipSlot, destPath),
+    recreateViaScratchSlot(build, scratch, destClipSlot, destPath, losses),
   );
 }
 
@@ -116,6 +114,7 @@ function attemptRecreate(
  * @param scratch - The empty slot to build the replacement in
  * @param destClipSlot - The occupied destination
  * @param destPath - The destination, formatted for the entry
+ * @param losses - What the re-create lost, added to
  * @returns The new clip, or why none landed
  */
 function recreateViaScratchSlot(
@@ -123,6 +122,7 @@ function recreateViaScratchSlot(
   scratch: ScratchSlot,
   destClipSlot: LiveAPI,
   destPath: string,
+  losses: string[],
 ): SlotRecreate {
   const attempt = build(scratch.slot);
 
@@ -169,7 +169,18 @@ function recreateViaScratchSlot(
     throw error;
   }
 
-  scratch.slot.call("delete_clip");
+  // The copy is done, so a delete that throws must not hide it: the caller
+  // would report nothing landed and a retry would copy again.
+  try {
+    scratch.slot.call("delete_clip");
+  } catch {
+    if (clipMayRemain(scratch.slot)) {
+      markSetChanged();
+      losses.push(
+        `couldn't delete the clip built at ${scratch.path}, it is still there`,
+      );
+    }
+  }
 
   if (newClip == null) {
     return {

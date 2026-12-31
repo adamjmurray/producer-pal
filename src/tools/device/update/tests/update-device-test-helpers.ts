@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Common imports for update-device test files.
@@ -28,6 +26,9 @@ export {
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 export { updateDevice } from "../update-device.ts";
+
+/** What an entry says of a device that moved to another track. */
+export const MOVED_OFF_TRACK = "any automation on the device is gone";
 
 /** The collection segment a device sits in, so the rest names its container. */
 const OWN_DEVICE_SEGMENT = / devices \d+$/;
@@ -86,9 +87,14 @@ function relocateDevice(
     );
   }
 
-  const ids = deviceIds(target).filter((id) => id !== moved.id);
+  // Live reads the index against the container as it is, with the moving
+  // device still in it: it goes in before the device now at that index.
+  const current = deviceIds(target);
+  const was = current.indexOf(moved.id);
+  const asked = clamp(position, current.length);
+  const ids = current.filter((id) => id !== moved.id);
 
-  ids.splice(clamp(position, ids.length), 0, moved.id);
+  ids.splice(was >= 0 && asked > was ? asked - 1 : asked, 0, moved.id);
   setDeviceIds(target, ids);
 }
 

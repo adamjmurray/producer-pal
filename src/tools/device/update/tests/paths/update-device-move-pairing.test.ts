@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // toPath pairs 1:1 with the targets. A device slot holds one object, so a lone
@@ -11,6 +9,7 @@ import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
 import { LIVE_API_DEVICE_TYPE_AUDIO_EFFECT } from "#src/tools/constants.ts";
 import { registerC1PadRack } from "#src/tools/device/tests/helpers/device-rack-fixtures.ts";
 import {
+  MOVED_OFF_TRACK,
   type RegisteredMockObject,
   children,
   livePath,
@@ -57,8 +56,8 @@ describe("updateDevice — pairing toPath with the targets", () => {
     });
 
     expect(result).toStrictEqual([
-      { id: "src-0", path: "t1/d0" },
-      { id: "src-1", path: "t2/d0" },
+      { id: "src-0", path: "t1/d0", detail: MOVED_OFF_TRACK },
+      { id: "src-1", path: "t2/d0", detail: MOVED_OFF_TRACK },
     ]);
     expect(capturedWarnings()).toStrictEqual([]);
   });
@@ -103,8 +102,8 @@ describe("updateDevice — pairing toPath with the targets", () => {
     });
 
     expect(result).toStrictEqual([
-      { id: "src-0", path: "t2/d0" },
-      { id: "src-1", path: "t2/d1" },
+      { id: "src-0", path: "t2/d0", detail: MOVED_OFF_TRACK },
+      { id: "src-1", path: "t2/d1", detail: MOVED_OFF_TRACK },
     ]);
     expect(liveSet.call).toHaveBeenCalledTimes(2);
     expect(liveSet.call).toHaveBeenNthCalledWith(
@@ -133,8 +132,8 @@ describe("updateDevice — pairing toPath with the targets", () => {
     });
 
     expect(result).toStrictEqual([
-      { id: "src-0", path: "t1/d1" },
-      { id: "src-1", path: "t1/d0" },
+      { id: "src-0", path: "t1/d1", detail: MOVED_OFF_TRACK },
+      { id: "src-1", path: "t1/d0", detail: MOVED_OFF_TRACK },
     ]);
   });
 
@@ -203,7 +202,7 @@ describe("updateDevice — pairing toPath with the targets", () => {
         chainIds: ["chain-0"],
         detail: expect.stringContaining("catch-all pad"),
       },
-      { id: "mover", path: "t0/d0" },
+      { id: "mover", path: "t0/d0", detail: MOVED_OFF_TRACK },
     ]);
   });
 
@@ -217,7 +216,7 @@ describe("updateDevice — pairing toPath with the targets", () => {
     });
 
     expect(result).toStrictEqual([
-      { id: "src-0", path: "t2/d0" },
+      { id: "src-0", path: "t2/d0", detail: MOVED_OFF_TRACK },
       { path: "t0/d5", ok: false, detail: expect.stringContaining("t0/d5") },
     ]);
   });

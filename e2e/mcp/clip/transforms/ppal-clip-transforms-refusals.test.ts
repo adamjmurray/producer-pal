@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -18,7 +16,10 @@ import {
   sleep,
 } from "../../mcp-test-helpers.ts";
 import { EMPTY_MIDI_TRACK } from "../../e2e-test-set.ts";
-import { createClipTransformHelpers } from "../helpers/ppal-clip-transforms-test-helpers.ts";
+import {
+  createClipInSlot,
+  createClipTransformHelpers,
+} from "../helpers/ppal-clip-transforms-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
 const { createMidiClip, readClipNotes } = createClipTransformHelpers(ctx);
@@ -226,4 +227,24 @@ describe("ppal-clip-transforms (bad argument refused up front)", () => {
       expect(await readClipNotes(clipId)).toContain("v80");
     },
   );
+});
+
+describe("ppal-clip-transforms (audio-only param on a 6/8 MIDI clip)", () => {
+  it("ppal-update-clip refuses it when the range only fits the clip's meter", async () => {
+    const clipId = await createClipInSlot(ctx, `t${EMPTY_MIDI_TRACK}/s90`, {
+      notes: "v80 C3 1|5",
+      timeSignature: "6/8",
+    });
+    const before = await readClipNotes(clipId);
+
+    // Beat 5 is past the end of a 4/4 bar, but not of a 6/8 one.
+    expectRefused(
+      await ctx.client!.callTool({
+        name: "ppal-update-clip",
+        arguments: { id: clipId, transforms: "1|5-1|*: gain = -6" },
+      }),
+      "gain ignored: the clip is MIDI",
+    );
+    expect(await readClipNotes(clipId)).toBe(before);
+  });
 });

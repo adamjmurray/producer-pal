@@ -30,6 +30,25 @@
   // Maps a multiplicative operator character to its AST node type.
   const MULTIPLICATIVE_OP_TYPES = { "*": "multiply", "/": "divide", "%": "modulo" };
 
+  // Apply a leading `-`. A number, note value or bar count stays one literal with
+  // a negative size, so a note op can still tell `-n/16` from an arithmetic
+  // expression; anything else becomes `0 - value`. A pitch name is refused:
+  // negated, it would escape the check that keeps `velocity = b2` from being read
+  // as a MIDI number.
+  function negate(operand) {
+    if (typeof operand === "number") return -operand;
+    switch (operand.type) {
+      case "nDuration":
+        return { type: "nDuration", wholeNoteFraction: -operand.wholeNoteFraction };
+      case "barDuration":
+        return { type: "barDuration", bars: -operand.bars };
+      case "pitchLiteral":
+        throw new Error(`a pitch name can't be negated (got -${operand.name}) — use a number instead.`);
+      default:
+        return { type: "subtract", left: 0, right: operand };
+    }
+  }
+
   // Every function name the expression grammar accepts, for the unknownFunction
   // error. Kept in step with the cyclicalFunctionName / otherFunctionName rules
   // and `swing` by a parity test — a name here that the grammar rejects, or a
@@ -62,6 +81,28 @@
     if (beat + bars * beatsPerBar < 1) bars += 1;
     else if (bars > 1 && beat + (bars - 1) * beatsPerBar >= 1) bars -= 1;
     return { bar: bar - bars, beat: beat + bars * beatsPerBar };
+  }
+
+  // Resolve a range's two bounds (see barBound and beatBound). A `N|*` end means
+  // the end of that bar: the next downbeat, exclusive.
+  // Rejects a range that ends before it starts, which would silently select
+  // nothing. Compares absolute beats so an offset or borrow counts. Equal bounds
+  // stay valid (a point range), except that a start on the far side of a `N|*`
+  // end is already past that bar.
+  function rangeBetween(start, end, endExclusive, beatsPerBar) {
+    const from = borrowBars(start.bar, start.beat, beatsPerBar);
+    const to = end.wholeBar
+      ? { bar: end.bar + 1, beat: 1 }
+      : borrowBars(end.bar, end.beat, beatsPerBar);
+    const startAbs = (from.bar - 1) * beatsPerBar + (from.beat - 1);
+    const endAbs = (to.bar - 1) * beatsPerBar + (to.beat - 1);
+    if (endAbs < startAbs || (end.wholeBar && endAbs === startAbs)) {
+      throw new Error(`Invalid time range: end ${end.written} is before start ${start.written}`);
+    }
+    const range = { startBar: from.bar, startBeat: from.beat, endBar: to.bar, endBeat: to.beat };
+    // Left absent on an inclusive range, so it keeps its historical shape.
+    if (endExclusive) range.endExclusive = true;
+    return range;
   }
 
   // Targeted error for the removed synced-period syntax (Nt, N:Nt).
@@ -496,45 +537,30 @@ pitchAccidental
 // note that lands exactly on that downbeat, so `3|*` is precisely "all of bar 3"
 // with no spill onto 4|1. The `<` marker on a normal range (`3|1-<4|1`) makes
 // only its end bound exclusive; without it ranges stay inclusive on both ends.
-// Wildcard forms come first so the `*` branches win before the beatValue branch.
-// A bare bar|beat point (`4|3.5`) comes LAST so the range branch claims a real
-// `start-end` first; only a point with no `-` separator falls through to it.
+//
+// A wildcard mixes with a beat only where the end is unambiguous: `1|*-<2|3`
+// (from the start of bar 1, stopping before 2|3) and `1|3-2|*` (from 1|3 through
+// the end of bar 2). `1|*-2|3` (would catch a note on 2|3) and `1|3-<2|*`
+// (before bar 2, or through it?) fail the parse, and mixedWildcardRange in
+// transform-mistakes.ts names the fix.
+//
+// A bare `N|*` or bar|beat point comes after the ranges, so a range claims a real
+// `start-end` first.
 timeRange "time range"
-  = startBar:barNumber "|" "*" "-" endBar:barNumber "|" "*" {
-    // Reject a descending span, mirroring the beatValue range guard below: an
-    // end bar before the start bar silently selected nothing (a warn-free no-op).
-    // Equal bars stay valid (`3|*-3|*` == `3|*`).
-    if (endBar < startBar) {
-      throw new Error(`Invalid time range: end ${endBar}|* is before start ${startBar}|*`);
-    }
-    return { startBar, startBeat: 1, endBar: endBar + 1, endBeat: 1, endExclusive: true };
+  = start:barBound "-" end:barBound {
+    return rangeBetween(start, end, true, options.beatsPerBar ?? 4);
   }
-  / bar:barNumber "|" "*" {
-    return { startBar: bar, startBeat: 1, endBar: bar + 1, endBeat: 1, endExclusive: true };
+  / start:barBound "-<" end:beatBound {
+    return rangeBetween(start, end, true, options.beatsPerBar ?? 4);
   }
-  / startBar:barNumber "|" startBeat:beatValue "-" excl:"<"? endBar:barNumber "|" endBeat:beatValue {
-    const beatsPerBar = options.beatsPerBar ?? 4;
-    const start = borrowBars(startBar, startBeat, beatsPerBar);
-    const end = borrowBars(endBar, endBeat, beatsPerBar);
-    // Reject a descending/inverted range at parse, mirroring pitchRange's
-    // "end is lower than start" guard. Without this, end-before-start silently
-    // selects no notes (a warn-free no-op). Equal bounds stay allowed (a point
-    // range). Compare absolute musical beats so an offset/borrow is respected.
-    const startAbs = (start.bar - 1) * beatsPerBar + (start.beat - 1);
-    const endAbs = (end.bar - 1) * beatsPerBar + (end.beat - 1);
-    if (endAbs < startAbs) {
-      throw new Error(`Invalid time range: end ${endBar}|${endBeat} is before start ${startBar}|${startBeat}`);
-    }
-    const range = {
-      startBar: start.bar,
-      startBeat: start.beat,
-      endBar: end.bar,
-      endBeat: end.beat
-    };
-    // Only the `<` marker makes the end exclusive; otherwise leave the field
-    // absent so a default range serializes to the legacy inclusive shape.
-    if (excl != null) range.endExclusive = true;
-    return range;
+  / bar:barBound {
+    return rangeBetween(bar, bar, true, options.beatsPerBar ?? 4);
+  }
+  / start:beatBound "-" end:barBound {
+    return rangeBetween(start, end, true, options.beatsPerBar ?? 4);
+  }
+  / start:beatBound "-" excl:"<"? end:beatBound {
+    return rangeBetween(start, end, excl != null, options.beatsPerBar ?? 4);
   }
   / bar:barNumber "|" beat:beatValue {
     // Bare bar|beat point (`4|3.5`, or `Gb1 4|3.5` paired with a pitch): target
@@ -549,6 +575,13 @@ timeRange "time range"
     const point = borrowBars(bar, beat, beatsPerBar);
     return { startBar: point.bar, startBeat: point.beat, endBar: point.bar, endBeat: point.beat };
   }
+
+// The two kinds of range bound. `written` is the source text, for errors.
+barBound
+  = bar:barNumber "|" "*" { return { bar, beat: 1, wholeBar: true, written: text() }; }
+
+beatBound
+  = bar:barNumber "|" beat:beatValue { return { bar, beat, wholeBar: false, written: text() }; }
 
 // A range-bound beat position. Same dialect as bar|beat note positions
 // (`beatValue` in barbeat-grammar.peggy): a 1-based grid beat optionally
@@ -703,12 +736,18 @@ additive
   }
 
 multiplicative
-  = head:primary tail:(_ op:[*/%] _ right:primary { return { op, right }; })* {
+  = head:unary tail:(_ op:[*/%] _ right:unary { return { op, right }; })* {
     return tail.reduce(
       (left, { op, right }) => ({ type: MULTIPLICATIVE_OP_TYPES[op], left, right }),
       head,
     );
   }
+
+// A leading `-` binds tighter than any binary operator, so `-1 % 4` is
+// `(-1) % 4`. That matters because `%` wraps: `-(1 % 4)` is a different number.
+unary
+  = "-" _ operand:unary { return negate(operand); }
+  / primary
 
 // Calls, variables and parenthesized groups stay unnamed so a failure inside
 // them is reported where it happens. Every other form is a single token, grouped
@@ -722,8 +761,7 @@ primary
 // Named on purpose: a failure inside a single token is reported as "expected
 // expression" at the token's start, not as a missing digit mid-token.
 valueToken "expression"
-  = negatedDuration
-  / nDuration
+  = nDuration
   / barDuration
   / pitchLiteral
   / badPeriod
@@ -731,20 +769,7 @@ valueToken "expression"
   / badDeleteInExpression
   / badVelocityShorthandInExpression
   / unknownFunction
-  / number
-
-// A leading `-` on a note value or bar count (`-n/1`, `-2bar`), so a backwards
-// waveform cycle can be written in musical units like a forward one. The result
-// is the same node with a negative size (`wholeNoteFraction` or `bars`), so
-// the evaluators need no new node type and a note op can tell a negative note
-// value from an arithmetic expression. A bare number carries its own sign (see
-// `number`), and binary `-` is handled by `additive`.
-negatedDuration
-  = "-" value:(nDuration / barDuration) {
-    return value.type === "nDuration"
-      ? { type: "nDuration", wholeNoteFraction: -value.wholeNoteFraction }
-      : { type: "barDuration", bars: -value.bars };
-  }
+  / unsignedDecimal
 
 // ratchet()/repeat()/merge() are note-count operations (whole statements), not
 // values. Matched here only to raise a targeted error when one is used in an
@@ -985,9 +1010,6 @@ argumentList
 argument
   = expression
 
-number
-  = signedDecimal
-
 oneOrMoreDecimal
   = [1-9] [0-9]* ("." [0-9]*)? {
     return Number.parseFloat(text());
@@ -1026,11 +1048,6 @@ unsignedFraction
     const denominator = Number.parseInt(parts[1]);  // parseInt stops at a d/t suffix
     const value = numerator / denominator;
     return mod === "d" ? (value * 3) / 2 : mod === "t" ? (value * 2) / 3 : value;
-  }
-
-signedDecimal
-  = sign:"-"? value:unsignedDecimal {
-    return sign ? -value : value;
   }
 
 unsignedDecimal

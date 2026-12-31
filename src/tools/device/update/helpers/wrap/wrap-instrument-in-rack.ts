@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { assertDefined, errorMessage } from "#src/shared/error-message.ts";
@@ -14,7 +12,9 @@ import {
   type ResolvedDevice,
   type WrapResult,
   RACK_TYPE_INSTRUMENT,
+  automationLost,
   firstChain,
+  fromOtherTracks,
   getDeviceInsertionPoint,
   holdsDevice,
   insertRack,
@@ -90,6 +90,11 @@ export function wrapInstrumentInRack(
     position: devicePosition,
   };
 
+  const visitors = fromOtherTracks(
+    devices.filter((wrapped) => wrapped.device.id !== device.id),
+    container,
+  );
+
   // 3. Create temp MIDI track (appended)
   const tempTrackId = liveSet.call("create_midi_track", -1) as string;
   const tempTrack = LiveAPI.from(tempTrackId);
@@ -121,7 +126,12 @@ export function wrapInstrumentInRack(
         ? position - 1
         : position;
 
-    rack = insertRack(container, slot, RACK_TYPE_INSTRUMENT);
+    rack = insertRack(
+      container,
+      slot,
+      RACK_TYPE_INSTRUMENT,
+      devices.map((wrapped) => wrapped.device),
+    );
     nameRack(rack, name);
     const chain = firstChain(rack);
 
@@ -141,7 +151,7 @@ export function wrapInstrumentInRack(
       rack,
       RACK_TYPE_INSTRUMENT,
       chain,
-      [...reasons, ...kept],
+      [...reasons, ...automationLost(chain, visitors, true), ...kept],
       destination?.created,
     );
   } catch (error) {

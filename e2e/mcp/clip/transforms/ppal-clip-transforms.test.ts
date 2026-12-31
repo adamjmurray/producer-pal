@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -208,6 +206,34 @@ describe("ppal-clip-transforms (audio gain)", () => {
 
     expect(curveGain).toBeGreaterThanOrEqual(-24);
     expect(curveGain).toBeLessThanOrEqual(0);
+  });
+});
+
+describe("ppal-clip-transforms (audio clip in 6/8)", () => {
+  it("reads a time range in the clip's own meter", async () => {
+    const trackIndex = await createAudioTrack("Audio 6/8");
+    const created = await ctx.client!.callTool({
+      name: "ppal-create-clip",
+      arguments: {
+        path: `t${trackIndex}/s0`,
+        sampleFile: SAMPLE_FILE,
+        timeSignature: "6/8",
+      },
+    });
+    const { id } = parseToolResult<CreateClipResult>(created);
+
+    await sleep(100);
+
+    // Beat 5 is past the end of a 4/4 bar, but not of a 6/8 one.
+    const result = await applyTransform(
+      id,
+      "1|5-1|*: velocity += 5\ngain = -6",
+    );
+
+    expect(parseToolResult<UpdateClipResult>(result).detail).toBe(
+      "velocity ignored: the clip is audio",
+    );
+    expect(await readClipGain(id)).toBeCloseTo(-6, 0);
   });
 });
 

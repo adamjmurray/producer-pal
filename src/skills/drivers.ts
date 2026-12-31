@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The two driver roots — the documents `buildSkills` resolves from, chosen by
@@ -25,7 +23,7 @@
 // cleanly to one tool — or to one audience — belongs in a fragment however short
 // the document is. See `## Rules` below for the other half of that judgment.
 
-const HEADER = "# Producer Pal Skills";
+export const SKILLS_HEADER = "# Producer Pal Skills";
 
 /**
  * Standard-depth driver: the header plus the include manifest. Blank lines
@@ -48,7 +46,7 @@ const HEADER = "# Producer Pal Skills";
  * teaches nothing about transforms -- it displaces them -- so the position is
  * what matters, and why it matters is not understood.
  */
-export const standardDriver = `${HEADER}
+export const standardDriver = `${SKILLS_HEADER}
 
 @include "./{notation}-standard.md"
 
@@ -78,6 +76,10 @@ export const standardDriver = `${HEADER}
 
 @include "./specialized-devices.md"
 
+@include "./clip-listening.md"
+
+@include "./mix-listening.md"
+
 @include "./arrangement.md"
 
 @include "./arrangement-write.md"
@@ -104,7 +106,7 @@ export const standardDriver = `${HEADER}
  * carve exists for, and at this size the authoring half is a third of the
  * document.
  *
- * Three `## Rules` bullets stay inline as a DECISION, not an oversight: their
+ * Four `## Rules` bullets stay inline as a DECISION, not an oversight: their
  * natural gates are the clip writers, the read tools, and everyone, and each is
  * one line, so a fragment apiece is more include line and more permanent slot
  * name than the text it would save.
@@ -117,7 +119,7 @@ export const standardDriver = `${HEADER}
  * prose survives every gate, so a small-model subagent worker was being told to
  * explain a limitation to nobody. It is `getting-help-basic` now.
  */
-export const basicDriver = `${HEADER}
+export const basicDriver = `${SKILLS_HEADER}
 
 @include "./{notation}-basic.md"
 
@@ -136,6 +138,7 @@ export const basicDriver = `${HEADER}
 - Set clip length explicitly: \`4bar\`, \`1bar\`, \`n/4\`.
 @include "./duplicate-basic.md"
 - Read the set/track/clip to get IDs, indices, scale, and drum map — don't ask the user for what you can look up, and never guess a track.
+- Calls sent together can run in any order. When one depends on another, send it after the earlier one has answered.
 - If a tool call errors, read the message, fix the arguments, retry — don't claim it's unsupported.
 
 @include "./getting-help-basic.md"

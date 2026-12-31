@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -411,21 +409,6 @@ describe("library tool — searches fan-out", () => {
     );
 
     warnSpy.mockRestore();
-  });
-
-  it("prefers searches when a caller sends both names", async () => {
-    mockKickAndSnare();
-
-    const result = await library({
-      action: "search",
-      searches: [{ label: "Kick", tags: "Kick" }],
-      queries: [{ label: "Snare", tags: "Snare" }],
-    });
-
-    expect(result).toStrictEqual({
-      dbAvailable: true,
-      items: [returned("kick.wav")],
-    });
   });
 
   it("reports dbAvailable:false when any query finds the DB missing", async () => {

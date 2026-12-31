@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -318,6 +316,33 @@ describe("Audio Transform Evaluator", () => {
       expect(emitWarning).not.toHaveBeenCalledWith(
         "timeRange selector ignored: audio transforms apply to the whole clip",
       );
+    });
+  });
+
+  describe("timeRange order in the clip's meter", () => {
+    const inMeter = (barDuration: number, timeSigDenominator: number) => ({
+      clipDuration: barDuration,
+      clipIndex: 0,
+      clipCount: 1,
+      barDuration,
+      timeSigDenominator,
+    });
+
+    it("reads a 6/8 range with beats past 4", () => {
+      const result = applyAudioTransform(
+        0,
+        0,
+        "1|5-1|*: velocity += 5\ngain = -6",
+        inMeter(6, 8),
+      );
+
+      expect(result.gain).toBe(-6);
+    });
+
+    it("throws for a range backwards in the clip's meter", () => {
+      expect(() =>
+        applyAudioTransform(0, 0, "1|4-1|*: gain = -6", inMeter(3, 4)),
+      ).toThrow("Invalid time range: end 1|* is before start 1|4");
     });
   });
 

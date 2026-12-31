@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Moves notes between a Live clip and the code-facing note format.
@@ -13,11 +11,13 @@ import { dedupeAndSortNotes } from "#src/notation/helpers/note-sort.ts";
 import { type NoteEvent } from "#src/notation/types.ts";
 import {
   type CopiedNote,
-  rawNotesToCopiedNotes,
   rawNotesToNoteEvents,
   readClipNotes,
-  removeAllClipNotes,
 } from "#src/tools/shared/clip/clip-notes.ts";
+import {
+  readNotesToEdit,
+  writeClipNotes,
+} from "#src/tools/shared/clip/notes/write-clip-notes.ts";
 import { type CodeNote } from "./code-exec-types.ts";
 
 /**
@@ -51,25 +51,21 @@ export interface AppliedNotes {
 /**
  * Apply notes to a clip, replacing all its visible notes. Muted notes are
  * hidden from user code, so they stay in the clip as they were, unless a user
- * note lands on the same pitch and start.
+ * note lands on the same pitch and start. User code hands back plain notes, so
+ * only one at an existing note's pitch and start counts as that note and keeps
+ * its MPE.
  *
  * @param clip - LiveAPI clip object
  * @param notes - Array of notes in code-facing format
+ * @param onLanded - Called once the clip has changed, so a later throw can say so
  * @returns What was written, and the muted notes it was written beside
  */
 export function applyNotesToClip(
   clip: LiveAPI,
   notes: CodeNote[],
+  onLanded?: () => void,
 ): AppliedNotes {
-  const { muted } = readClipNotes(clip);
-
-  // Remove all existing notes (same window readClipNotes/read-clip use, so a
-  // pickup before the clip start is cleared too — never orphaned outside it).
-  removeAllClipNotes(clip);
-
-  if (notes.length === 0 && muted.length === 0) {
-    return { collisions: 0, written: [], muted: [] };
-  }
+  const { notes: edited, mutedNotes, origins } = readNotesToEdit(clip);
 
   // Convert musical beats back to Ableton beats, then dedupe same-pitch+start
   // collisions (keep-last) and sort ascending by start_time before adding. User
@@ -81,13 +77,12 @@ export function applyNotesToClip(
     "signature_denominator",
   ) as number;
   // Muted notes go under, so a user note at the same pitch+start replaces one.
-  const mutedNotes = rawNotesToCopiedNotes(muted);
   const { notes: noteEvents, collisions } = dedupeAndSortNotes(
     notes.map((note) => codeNoteToNoteEvent(note, timeSigDenominator)),
     mutedNotes,
   );
 
-  clip.call("add_new_notes", { notes: noteEvents });
+  writeClipNotes(clip, origins, { edited, written: noteEvents, onLanded });
 
   return { collisions, written: noteEvents, muted: mutedNotes };
 }

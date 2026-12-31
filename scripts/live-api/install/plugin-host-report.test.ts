@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -19,14 +17,14 @@ describe("describePluginHostInstall", () => {
     expect(ok).toBe(true);
   });
 
-  it("notes that an open Set keeps the old wrapper after an update", () => {
+  it("notes that an open Set keeps the old device after an update", () => {
     const { lines } = describePluginHostInstall([
       { name: "e", fileName: EFFECT, path: "/a", outcome: "updated" },
     ]);
 
     expect(lines).toStrictEqual([
       "updated: /a",
-      "A Set that's already open keeps the old wrapper until it's reopened.",
+      "A Set that's already open keeps the old device until it's reopened.",
     ]);
   });
 
@@ -43,9 +41,7 @@ describe("describePluginHostInstall", () => {
     ]);
 
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(
-      /^failed: \/a \(Couldn't install the wrapper \(EACCES\)/,
-    );
+    expect(lines[0]).toMatch(/^failed: \/a \(Couldn't install it \(EACCES\)/);
     expect(ok).toBe(false);
   });
 });

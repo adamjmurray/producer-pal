@@ -1,10 +1,10 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { errorMessage } from "#src/shared/error-message.ts";
-import { targetObject } from "#src/tools/shared/validation/lists/named-targets.ts";
+import {
+  findTargetObject,
+  sentParam,
+} from "#src/tools/shared/validation/lists/named-targets.ts";
 import { refuseUnparsableEntries } from "#src/tools/shared/validation/helpers/object-paths.ts";
 import { trackIdAtPath } from "#src/tools/shared/validation/path-target-lookup.ts";
 import { type Target } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
@@ -50,14 +50,24 @@ export function trackTargets(call: TrackCall): Array<Target<TrackPayload>> {
       };
     }
 
-    try {
-      const track = targetObject(named, "track", trackIdAtPath);
+    const found = findTargetObject(named, "track", (entry) =>
+      trackIdAtPath(entry, sentParam(named)),
+    );
 
-      // Keyed by the track itself, so an id and its path are one target.
-      return { named, key: track.id, data: { kind: "track", track } };
-    } catch (error) {
-      return { named, skip: errorMessage(error) };
+    if ("skip" in found) {
+      return { named, atStart: found.atStart, skip: found.skip };
     }
+
+    const track = found.object;
+
+    return {
+      named,
+      // Keyed by the track itself, so an id and its path are one target.
+      key: track.id,
+      // What a path named at the start, for a skip to say if it has moved on.
+      atStart: named.param === "path" ? track.id : undefined,
+      data: { kind: "track", track },
+    };
   });
 }
 

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { dirname, join } from "node:path";
@@ -23,12 +21,14 @@ export default defineConfig({
     // Before any test: what Live will load must match this checkout.
     globalSetup: [
       join(__dirname, "../scripts/live-api/install-check/install-check.ts"),
+      join(__dirname, "../evals/shared/e2e-setup/live-heap-report.ts"),
     ],
     // Deliberately NOT the main setup file - don't want the Live API mocks.
     // This one only swaps in a sane fetch dispatcher; see the file for why.
     setupFiles: [
       join(__dirname, "../evals/shared/install-fetch-dispatcher.ts"),
-      join(__dirname, "../evals/shared/log-e2e-retries.ts"),
+      join(__dirname, "../evals/shared/e2e-setup/log-e2e-retries.ts"),
+      join(__dirname, "../evals/shared/e2e-setup/record-live-heap.ts"),
     ],
     clearMocks: true,
     restoreMocks: true,
@@ -39,8 +39,9 @@ export default defineConfig({
     // would start from the failed attempt's leftovers.
     retry: 1,
     // beforeAll opens Ableton and waits for the Set to serve MCP. Has to clear
-    // open-live-set.ts's own stop+start budget so its error wins over a bare
-    // hook timeout, which says nothing about what Live was doing.
+    // open-live-set.ts's own stop+start budget, plus open-e2e-live-set.ts's
+    // Live restart, so their errors win over a bare hook timeout, which says
+    // nothing about what Live was doing.
     hookTimeout: 120000,
     // Run test files sequentially - they share a single Ableton instance
     fileParallelism: false,

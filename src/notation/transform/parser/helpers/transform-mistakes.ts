@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -11,6 +9,12 @@ import {
   unclosedCommentHint,
   zeroDenominatorHint,
 } from "#src/notation/peggy-error-formatter.ts";
+import {
+  parse,
+  type ParseOptions,
+  type TimeRange,
+  type TransformStatement,
+} from "../transform-parser.ts";
 import { type FailedLine, readFailedLine } from "./failed-line.ts";
 import { isTransformSharp } from "./transform-comments.ts";
 import {
@@ -32,6 +36,9 @@ import {
 // transforms have no length cap and this runs on the Max thread.
 type MistakeCheck = (line: FailedLine) => string | null;
 
+/** Longest time range a hint repeats back, in characters. */
+const MAX_ECHOED_RANGE = 60;
+
 const CHECKS: MistakeCheck[] = [
   unclosedParen,
   ({ code }) => zeroDenominatorHint(code),
@@ -52,10 +59,12 @@ const CHECKS: MistakeCheck[] = [
 /**
  * Name the likely mistake on a transform line that failed to parse.
  * @param failure - Where the parse stopped
+ * @param options - The options the failed parse ran with
  * @returns A short hint naming the fix, or null when no check is sure
  */
 export function diagnoseTransformMistake(
   failure: SyntaxFailure,
+  options?: ParseOptions,
 ): string | null {
   const comment = unclosedCommentHint(failure, isTransformSharp);
 
@@ -71,7 +80,7 @@ export function diagnoseTransformMistake(
     return glued;
   }
 
-  const failed = readFailedLine(failure);
+  const failed = readFailedLine(failure, options);
 
   for (const check of CHECKS) {
     const hint = check(failed);
@@ -108,22 +117,51 @@ function zeroBarMistake(line: FailedLine): string | null {
 
 /**
  * @param line - The failing line
- * @returns Hint for a range mixing a whole bar (`3|*`) with a beat (`4|1`)
+ * @returns Hint for a range whose whole-bar bound leaves its end unclear:
+ *   `3|*-4|1` (would catch a note on 4|1) or `3|2-<4|*` (before bar 4, or
+ *   through it?)
  */
 function mixedWildcardRange(line: FailedLine): string | null {
-  const { code } = line;
+  const { code, options } = line;
 
   const match =
-    /(?<!\d)(\d+)\|\*-<?(\d+)\|(?!\*)/.exec(code) ??
-    /(?<!\d)(\d+)\|[\d.]+(?:[+-]n[\d./]+)?-<?(\d+)\|\*/.exec(code);
+    /(?<!\d)(\d+\|\*)-(\d+)\|(?!\*)([\d.+\-n/]*)/.exec(code) ??
+    /(?<!\d)(\d+\|(?:\*|[\d.]+(?:[+-]n[\d./]+)?))-<(\d+)\|\*/.exec(code);
 
-  if (match == null) {
+  // Too long to be a real range, and the hint would echo all of it.
+  if (match == null || match[0].length > MAX_ECHOED_RANGE) {
     return null;
   }
 
-  const [, a, b] = match;
+  const [range, start, bar, beat = "1"] = match;
+  const fixes = [
+    { fix: `${start}-<${bar}|${beat}`, effect: `stop before ${bar}|${beat}` },
+    { fix: `${start}-${bar}|*`, effect: `include all of bar ${bar}` },
+  ]
+    .filter(({ fix }) => selectsTime(fix, options))
+    .map(({ fix, effect }) => `"${fix}" to ${effect}`);
 
-  return `a range can't mix a whole bar (N|*) with a beat — write "${a}|*-${b}|*" for whole bars or "${a}|1-${b}|1" for beats.`;
+  return fixes.length === 0
+    ? null
+    : `it's unclear where ${range} ends — write ${fixes.join(" or ")}.`;
+}
+
+/**
+ * @param range - A half-open time range
+ * @param options - The options to parse it with
+ * @returns Whether it parses and covers any time
+ */
+function selectsTime(range: string, options?: ParseOptions): boolean {
+  try {
+    const [line] = parse(`${range}: v1`, options) as [TransformStatement];
+    const { startBar, startBeat, endBar, endBeat } =
+      line.timeRange as TimeRange;
+    const beatsPerBar = options?.beatsPerBar ?? 4;
+
+    return (endBar - startBar) * beatsPerBar + endBeat - startBeat > 0;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -133,8 +171,8 @@ function mixedWildcardRange(line: FailedLine): string | null {
 function danglingOperator(line: FailedLine): string | null {
   const { code, rest } = line;
 
-  // The parse stops at the operator (`velocity = -`, where it can't be
-  // subtraction) or just after it (`velocity = 1 +`).
+  // The parse stops at the operator (`velocity = *`, where no value can start
+  // with it) or just after it (`velocity = 1 +`, `velocity = -`).
   if (/^[+\-*/%]$/.test(rest)) {
     return `nothing after "${rest}" — add a value or remove it.`;
   }

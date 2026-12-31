@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What V8 and Node share about the Producer Pal remote script (remote-script/):
@@ -8,6 +6,7 @@
 // names, answers, timeouts.
 
 import { type PluginFormat } from "#src/mcp-server/live-library/library-types.ts";
+import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
 import { type RemoteScriptUnavailable } from "#src/tools/shared/remote-script/outdated-remote-script.ts";
 
 /** The Node routes V8 calls to reach the remote script. */
@@ -31,17 +30,16 @@ export const REMOTE_SCRIPT_ROUTES = {
 export const REMOTE_SCRIPT_HTTP_TIMEOUT_MS = 35_000;
 
 /**
- * How long V8 waits for a remote-script route. Cut short to fit the request's
- * deadline: V8 must answer before Node's tool timeout does, even if a load is
- * still queued.
+ * How long V8 waits for a remote-script route when the request has no deadline.
+ * With one, it waits for the time left (`remoteScriptWait`).
  */
 export const REMOTE_SCRIPT_REQUEST_TIMEOUT_MS = 45_000;
 
 /**
  * How long Node lets a remote-script route run. A backstop: the route's own
- * waits end sooner.
+ * waits end sooner, and no tool call outlasts this.
  */
-export const REMOTE_SCRIPT_ROUTE_TIMEOUT_MS = REMOTE_SCRIPT_REQUEST_TIMEOUT_MS;
+export const REMOTE_SCRIPT_ROUTE_TIMEOUT_MS = MAX_TIMEOUT_MS;
 
 /**
  * How much sooner than V8's wait a change expires. Covers the trip to the
@@ -109,21 +107,34 @@ export type BrowserItemResolution =
 
 /**
  * What remoteScript.load answers. `error` is worded for the model; `unfinished`
- * marks a load that timed out after Live may have started it.
+ * marks a load that timed out after Live may have started it;
+ * `removedProducerPal` one that loaded a preset holding Producer Pal, which the
+ * remote script deleted from it.
  */
 export type BrowserItemLoad =
   | RemoteScriptUnavailable
-  | { available: true; error?: string; unfinished?: true };
+  | {
+      available: true;
+      error?: string;
+      unfinished?: true;
+      removedProducerPal?: true;
+    };
+
+/** What an entry says when its preset held Producer Pal. */
+export const PRODUCER_PAL_REMOVED =
+  "Producer Pal was removed from the preset, since a Set can only have one";
 
 /**
  * What remoteScript.hotswap answers: whether Live put a new device in place of
  * the old one. `error` is worded for the model; `unfinished` marks a load that
  * timed out after Live may have started it; `changed` marks a refusal that
- * came after Live had already changed the device, so the old one may be gone.
+ * came after Live had already changed the device, so the old one may be gone;
+ * `removedProducerPal` a preset holding Producer Pal, which the remote script
+ * deleted from it.
  */
 export type BrowserItemHotswap =
   | RemoteScriptUnavailable
-  | { available: true; replaced: boolean }
+  | { available: true; replaced: boolean; removedProducerPal?: true }
   | { available: true; error: string; unfinished?: true; changed?: true };
 
 /**

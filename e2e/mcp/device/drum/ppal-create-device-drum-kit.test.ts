@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -24,6 +22,10 @@ import {
   sleep,
   trackIndexFromPath,
 } from "../../mcp-test-helpers";
+import {
+  KICK_FILE_REPORTED,
+  SAMPLE_FILE_REPORTED,
+} from "../../e2e-test-set.ts";
 import { liveVersionAtLeast } from "../../workflow/helpers/server-capability-test-helpers";
 
 const ctx = setupMcpTestContext({ once: true });
@@ -115,21 +117,18 @@ async function readContentCount(
  * the Simpler empty instead of silently doing nothing.
  * @param said - What the call answered: its error, or its result as JSON
  * @param sample - Sample path read back from the pad
- * @param fileName - Expected sample file name
+ * @param file - The sample's path, as Live reports it
  */
 function expectSampleWrite(
   said: string,
   sample: string | undefined,
-  fileName: string,
+  file: string,
 ): void {
-  if (canLoadSamples) {
-    expect(sample).toContain(fileName);
-
-    return;
-  }
-
-  expect(said).toContain("requires Live 12.4");
-  expect(sample).toBeUndefined();
+  expect(sample).toBe(canLoadSamples ? file : undefined);
+  expect(
+    said.includes("requires Live 12.4"),
+    `only Live 12.3 says it can't load samples: ${said}`,
+  ).toBe(!canLoadSamples);
 }
 
 /**
@@ -187,7 +186,11 @@ describe("ppal-create-device drum kit (path-prefixed sample params)", () => {
     );
 
     expect(kickPad.type).toContain("Simpler");
-    expectSampleWrite(JSON.stringify(created), kickPad.sample, "kick.aiff");
+    expectSampleWrite(
+      JSON.stringify(created),
+      kickPad.sample,
+      KICK_FILE_REPORTED,
+    );
 
     // C#1 pad: the other sample.
     const snarePad = parseToolResult<ReadDeviceResult>(
@@ -198,7 +201,11 @@ describe("ppal-create-device drum kit (path-prefixed sample params)", () => {
     );
 
     expect(snarePad.type).toContain("Simpler");
-    expectSampleWrite(JSON.stringify(created), snarePad.sample, "sample.aiff");
+    expectSampleWrite(
+      JSON.stringify(created),
+      snarePad.sample,
+      SAMPLE_FILE_REPORTED,
+    );
 
     // gainDb (listed after the sample) applied to the C1 pad's Simpler.
     const kickParams = parseToolResult<{ parameters: { name: string }[] }>(
@@ -212,11 +219,9 @@ describe("ppal-create-device drum kit (path-prefixed sample params)", () => {
     ) as { value?: number } | undefined;
 
     // gainDb needs a loaded sample, so it can only land where the sample did.
-    if (canLoadSamples) {
-      expect(gainEntry?.value).toBeCloseTo(-6, 0);
-    } else {
-      expect(gainEntry?.value).toBeUndefined();
-    }
+    expect(gainEntry?.value?.toFixed(0)).toBe(
+      canLoadSamples ? "-6" : undefined,
+    );
 
     // "pC1/d0/gainDb" is the general path-prefixed form, not the `sample`
     // shortcut — it still works, but is deprecated in favor of addressing the
@@ -245,7 +250,7 @@ describe("ppal-create-device drum kit (path-prefixed sample params)", () => {
     );
 
     expect(pad.type).toContain("Simpler");
-    expectSampleWrite(said, pad.sample, "kick.aiff");
+    expectSampleWrite(said, pad.sample, KICK_FILE_REPORTED);
   });
 
   // A pad one rack down is a pad like any other: its chain is missing, the
@@ -285,7 +290,7 @@ describe("ppal-create-device drum kit (path-prefixed sample params)", () => {
     );
 
     expect(pad.type).toContain("Simpler");
-    expectSampleWrite(said, pad.sample, "kick.aiff");
+    expectSampleWrite(said, pad.sample, KICK_FILE_REPORTED);
   });
 
   it("creates a device on a pad inside a nested Drum Rack", async () => {
@@ -390,7 +395,7 @@ describe("ppal-create-device drum kit (path-prefixed sample params)", () => {
     );
 
     expect(after.type).toContain("Simpler");
-    expectSampleWrite(forced.said, after.sample, "kick.aiff");
+    expectSampleWrite(forced.said, after.sample, KICK_FILE_REPORTED);
   });
 
   it("refuses a drum-pad sample write on a non-drum rack and strands no chain", async () => {

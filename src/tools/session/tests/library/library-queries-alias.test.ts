@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,5 +42,20 @@ describe.each(["searches", "queries"])("library %s", (param) => {
     await expect(
       library({ action: "search", [param]: [{ query: "a" }], tags: "x" }),
     ).rejects.toThrow(`tags can't be sent beside ${param}`);
+  });
+});
+
+describe("library searches beside queries", () => {
+  it("refuses both spellings in one call, whatever their values", async () => {
+    await expect(
+      library({
+        action: "search",
+        searches: [{ query: "a" }],
+        queries: [{ query: "a" }],
+      }),
+    ).rejects.toThrow(
+      "searches names the search list on its own - don't send queries with it (queries is deprecated)",
+    );
+    expect(protocolMock.requestNode).not.toHaveBeenCalled();
   });
 });

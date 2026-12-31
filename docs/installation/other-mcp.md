@@ -1,3 +1,9 @@
+---
+description:
+  Connect any MCP client to Ableton Live with Producer Pal. Use npx
+  producer-pal, local HTTP, or a web tunnel. Includes a Cline example.
+---
+
 # Other MCP Clients
 
 Producer Pal works with any LLM that supports the Model Context Protocol (MCP).
@@ -95,6 +101,14 @@ custom control, integrations, or debugging directly against the
 [Live Object Model](https://docs.cycling74.com/apiref/lom/) when the standard
 tools aren't enough. The flag only ever _enables_ the tool; it never turns off a
 setting you toggled on the device.
+
+:::
+
+::: details Advanced: letting the AI hear your samples
+
+If your app passes MCP audio to a model that can listen, add `--sample-audio`.
+The AI can then ask for an audio clip's source file. See
+[Sample audio](/features/tools#sample-audio) for the limits.
 
 :::
 

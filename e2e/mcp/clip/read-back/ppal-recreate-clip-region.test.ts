@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -215,24 +213,22 @@ describe("re-created clip keeps a loop apart from its markers", () => {
   // a span under the start marker (4 < 5), start_marker is written while the
   // loop brace still ends at 4.
   const SPANS = [
-    { length: "2bar", name: "a span past the markers" },
-    { length: "1bar", name: "a span short of the start marker" },
+    { length: "2bar", beats: 8, name: "a span past the markers" },
+    { length: "1bar", beats: 4, name: "a span short of the start marker" },
   ];
 
-  describe.each(SPANS)("with $name", ({ length }) => {
+  describe.each(SPANS)("with $name", ({ length, beats }) => {
     it.each(ROUTES)("$name", async (route) => {
       const to = destinationFor(route);
       const sourceId = await makeSource(route, to, length);
 
       await shapeRegion(ctx.client!, sourceId, APART);
 
-      // The short-span case only tests anything if Live left the clip short.
-      if (length === "1bar") {
-        expect(
-          await arrangementSpanBeats(ctx.client!, sourceId),
-          "setup: Live lengthened the source on the timeline",
-        ).toBeLessThanOrEqual(APART.start_marker);
-      }
+      // Each case only tests its span if Live left the clip that long.
+      expect(
+        await arrangementSpanBeats(ctx.client!, sourceId),
+        "setup: Live resized the source on the timeline",
+      ).toBe(beats);
 
       const copyId = await route.run(sourceId, to);
 

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Same-name plug-ins from different makers: a path's vendor folder picks one,
@@ -8,20 +6,13 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { type BrowserPlugin } from "../../../../../rpc/remote-script/browser/browser-plugins.ts";
 import { resolvePlugin } from "../../../../query/plugins/resolve-plugin.ts";
 import {
   buildPluginDb,
   type PluginSeed,
+  useMockedPluginSources,
   useTempDir,
 } from "../plugin-db-fixture.ts";
 
@@ -36,7 +27,6 @@ vi.mock(import("../../../../live-db-path.ts"), () => ({
   liveDatabaseDir: vi.fn(),
 }));
 
-const dbPathMod = await import("../../../../live-db-path.ts");
 const browserMod =
   await import("../../../../../rpc/remote-script/browser/browser-plugins.ts");
 
@@ -111,15 +101,7 @@ describe("resolvePlugin with several makers of one name", () => {
     addBundle("DuoA", "Acme: Duo");
   });
 
-  beforeEach(() => {
-    vi.mocked(dbPathMod.findLivePluginsDbPath).mockResolvedValue(db);
-    vi.mocked(dbPathMod.findLiveFilesDbPath).mockResolvedValue(null);
-    vi.mocked(browserMod.listBrowserPlugins).mockResolvedValue([]);
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+  useMockedPluginSources(() => db);
 
   describe("a path's vendor picks among them", () => {
     it.each([

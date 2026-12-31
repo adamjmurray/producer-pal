@@ -54,8 +54,23 @@ and writes nothing to the lane, without an error (Live 12.4.16). Nothing in the
 Python or Max API reads the setting. What does show it: right after a copy that
 wrote a lane, the parameter's `automation_state` reads 1 in the same tick; with
 the lock on it stays 0. `ppal-update-clip` `envelopes` and `ppal-duplicate`
-check that after copying (`check-lane-written.ts`). A parameter that already had
-a lane reads 1 either way, so that case can't be told apart.
+check that after copying (`lane-outcome.ts`). A parameter that already had a
+lane reads 1 either way, so that case can't be told apart.
+
+**No lane with the lock off** (Live 12.4.17). A missing lane alone doesn't prove
+the lock:
+
+- An envelope that never leaves the parameter's current value makes none: one
+  point at it (volume, pan, a send and a device parameter), or two with the
+  second on the clip's end (pan). With the second point inside the clip, it does
+  make one, so look at the lane rather than predict it from the points. Points
+  past the clip's end don't change this: flat to the end and moving after it
+  still makes none.
+- One point at any other value makes a lane, and so does a ramp. A flat envelope
+  beside it in the same copy doesn't stop it (reported, not measured).
+- On a MIDI track with no instrument (`has_audio_output` 0), no volume, pan or
+  send envelope makes one, whatever its shape. Adding an instrument fixes it. A
+  session clip there takes and keeps them. Device parameters weren't checked.
 
 The setting is Live's, not the Set's: the saved `.als` is the same with it on or
 off, toggling it doesn't mark the Set changed, and it survives a restart. It is
@@ -99,8 +114,10 @@ nothing, so the route is:
    nothing.
 3. **Stamp**: `duplicate_clip_to_arrangement(scratch, clip.start_time)` writes
    the lane and replaces the clip with an empty one.
-4. **Put back**: `duplicate_clip_to_arrangement(parked, clip.start_time)`
-   restores the clip (new id) and writes nothing to the lane.
+4. **Put back**: delete the stamped clip whole (the lane keeps what it wrote,
+   and copying onto a clip can crash Live, see [crashes.md](crashes.md)), then
+   `duplicate_clip_to_arrangement(parked, clip.start_time)` restores the clip
+   (new id) and writes nothing to the lane.
 5. Delete the parked copy and the scratch clip.
 
 Parking beats re-creating the clip from its notes: the copy keeps everything the
@@ -165,6 +182,28 @@ Session.
 keyed by the parameter's `AutomationTarget` id, with timed events and curve
 controls. Not checked here. It reflects the last save only, and Producer Pal
 can't trigger a save.
+
+## Moving a device
+
+`Song.move_device` keeps or drops the device's automation by where it goes. The
+device keeps its id and its parameters' ids either way. Measured on Live 12.4.17
+with native devices, for clip envelopes and arrangement lanes alike unless it
+says otherwise:
+
+- **To another track**: dropped, with no error.
+- **To another slot on its own track**: kept.
+- **Into a new Instrument Rack** (`ppal-update-device` `wrapInRack`): dropped.
+  The instrument waits on a temp track while the rack is made, so it changes
+  tracks twice.
+- **Into a rack chain on its own track**, which is also how `wrapInRack` moves
+  an effect: clip envelopes kept. Arrangement lanes weren't measured.
+
+Not measured: a move between two chains, and moves to or from return and main
+tracks. The tools claim no loss for a move that stays on the track, and treat
+return and main tracks like any other (`changes-track.ts`).
+
+Converting a track to a Drum Rack doesn't go through `move_device` and keeps it:
+see [conversions.md](conversions.md#track-devices-to-a-drum-rack-pad).
 
 ## Dead ends
 

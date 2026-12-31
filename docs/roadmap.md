@@ -1,29 +1,24 @@
+---
+description:
+  What's next for Producer Pal, the AI assistant for Ableton Live. Upcoming
+  features, ideas under consideration, and a changelog of past releases.
+---
+
 # Roadmap
 
 ## Upcoming
 
-Built and in testing for the next release:
+Planned for 2.8:
 
-- **Simpler slicing:** slice a sample and turn the slices into a Drum Rack
-- **Device conversions:** move a track's devices onto a Drum Rack pad, or give a
-  drum pad its own track
-- **Copy device settings** from one device to others of the same type
-- **Synced clip launch:** new Session clips start in time with what's already
-  playing, and nothing is restarted to sync them
-- **Per-note (MPE) expression:** bend, press or slide single notes, for MPE
-  instruments
-- **Audio analysis:** a companion Max for Live device that listens to a track
-  and measures levels, stereo image and spectrum to help with mixing decisions.
-  It works in real time, so the song or section has to play through
-- **Better automation:** the AI can name parameters and use the units Live shows
-  (dB, Hz), so it gets things right on the first try more often. Repeated and
-  random points too. This also works on plug-ins
-- **Local models in the built-in chat:** LM Studio and Ollama models are listed
-  for you, with a context size setting, and work from a phone or another
-  computer
-- **Thinking levels in the built-in chat:** pick any level a model offers
-- **Reliability:** one undo step per request, and a clear answer when a request
-  times out or Live quits partway through
+- **Hearing Live's output:** models that accept audio, such as GPT-6.3 Astra,
+  can listen to the processed sound of one or more tracks directly, and compare
+  it before and after a change. Audio clips in FLAC can be heard too
+- **Plug-in presets:** search and load presets for select plug-ins such as Serum
+  2, Omnisphere, Diva, Nexus, Vital, DUNE 3, EZkeys 2 and EZdrummer 3
+- **Skills loaded on demand,** for far lower token use when first connected
+- **Follow actions and launch settings** for Session clips, and capturing a
+  Session performance of them in the Arrangement
+- **More generative automation:** waveforms, value cycles and copying bars
 
 ## Under consideration
 
@@ -38,14 +33,46 @@ Built and in testing for the next release:
 - Generated per-plug-in devices: a Max for Live device built for one plug-in,
   with a real Live parameter for each of the plug-in's parameters
 - Max for Live instruments and effects generated on demand
-- Session clip launch settings (launch mode, quantization, legato)
 - Reading arrangement automation
 - Moving tracks, scenes and rack chains
+- Full localization into German, French, Spanish and Japanese
+- Built-in genre references for mix listening
 
 ## Changelog
 
 See [the list of releases](https://github.com/adamjmurray/producer-pal/releases)
 for more detailed information.
+
+### 2.7 - MPE, Mix Listening, Simpler Slicing (December 2026)
+
+- **Per-note (MPE) expression:** bend, press or slide single notes, for MPE
+  instruments
+- **Mix listening:** a companion Max for Live device that listens to a track and
+  measures levels, stereo image and spectrum to help with mixing decisions. It
+  works in real time, so the song or section has to play through
+- **Simpler slicing:** slice a sample and turn the slices into a Drum Rack. Move
+  a track's devices onto a Drum Rack pad, or give a drum pad its own track
+- **Better automation:** the AI can name parameters and use the units Live shows
+  (dB, Hz), so it gets things right on the first try more often. Repeated and
+  random points too. This also works on plug-ins
+- **Recording:** record armed tracks into the Arrangement or into empty Session
+  slots, and stop playback after a set time
+
+Also in this release:
+
+- New Session clips start in time with what's already playing, and nothing is
+  restarted to sync them
+- Copy device settings from one device to others of the same type
+- Unsloth joins Ollama and LM Studio in the built-in chat. Their models are
+  listed for you (Ollama and LM Studio also get a context size setting), and
+  they work from a phone or another computer
+- Pick any thinking level a model offers in the built-in chat
+- Link an automation slot to a plug-in control by hand, by moving the control in
+  the plug-in's window
+- Models that accept audio can listen to an audio clip's source file (off by
+  default)
+- One undo step per request, and a clear answer when a request times out or Live
+  quits partway through
 
 ### 2.6.1 - Plug-in fixes (December 2026)
 

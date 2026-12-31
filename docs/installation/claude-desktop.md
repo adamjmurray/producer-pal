@@ -1,3 +1,9 @@
+---
+description:
+  Connect Claude Desktop to Ableton Live. Download and install the Producer Pal
+  extension, and Claude can set up the Max for Live device for you.
+---
+
 # Claude Desktop Installation
 
 Anthropic's Claude Desktop app is an easy way to use Producer Pal with a Claude

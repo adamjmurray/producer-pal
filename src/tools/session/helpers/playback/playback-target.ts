@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { emitWarning } from "#src/shared/max/v8-max-console.ts";
@@ -8,7 +6,7 @@ import {
   type NamedSlotPath,
   sessionClipTargets,
   type SlotPayload,
-} from "./session-clip-targets.ts";
+} from "./session-clips/session-clip-targets.ts";
 import {
   namedParam,
   refuseNamedTwice,
@@ -83,6 +81,7 @@ const PLAY_SCENE = "play-scene";
 const TARGETING_ACTIONS = new Set([
   PLAY_SCENE,
   "play-session-clips",
+  "play-session-clips-synced",
   "stop-session-clips",
 ]);
 
@@ -432,10 +431,9 @@ function assertClipPath(
     return;
   }
 
-  const wholeScene =
-    action === "play-session-clips"
-      ? `, or use action "${PLAY_SCENE}" for the whole scene`
-      : "";
+  const wholeScene = action.startsWith("play-session-clips")
+    ? `, or use action "${PLAY_SCENE}" for the whole scene`
+    : "";
 
   throw pathError(
     source.label,

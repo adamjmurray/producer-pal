@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,6 +45,13 @@ describe("testConnection", () => {
         expect(result.ok).toBe(false);
         expect(result.message).toBe("API key required");
       }
+    });
+
+    it("returns error when unsloth has no API key", async () => {
+      const result = await testConnection("unsloth", "");
+
+      expect(result).toStrictEqual({ ok: false, message: "API key required" });
+      expect(mockFetch).not.toHaveBeenCalled();
     });
 
     it("returns error when custom provider has no base URL", async () => {
@@ -218,24 +223,25 @@ describe("testConnection", () => {
       expect(url).toBe("http://localhost:8000/v1/models");
     });
 
-    it("tests through the local model proxy", async () => {
-      mockFetch.mockResolvedValue(okResponse());
-      const result = await testConnection(
-        "custom",
-        "my-key",
-        "http://127.0.0.1:8000/v1",
-      );
+    // Unsloth refuses the page's origin, so it's proxied at its default URL too.
+    it.each([
+      ["custom", "http://127.0.0.1:8000/v1", "http://127.0.0.1:8000/v1/models"],
+      ["unsloth", undefined, "http://localhost:8888/v1/models"],
+    ] as const)(
+      "tests %s through the local model proxy",
+      async (provider, baseUrl, target) => {
+        mockFetch.mockResolvedValue(okResponse());
+        const result = await testConnection(provider, "my-key", baseUrl);
 
-      const [url, options] = mockFetch.mock.calls[0] as [string, RequestInit];
-      const headers = options.headers as Headers;
+        const [url, options] = mockFetch.mock.calls[0] as [string, RequestInit];
+        const headers = options.headers as Headers;
 
-      expect(result.ok).toBe(true);
-      expect(url).toBe("http://localhost:3350/local-model-proxy");
-      expect(headers.get("x-local-model-url")).toBe(
-        "http://127.0.0.1:8000/v1/models",
-      );
-      expect(headers.get("authorization")).toBe("Bearer my-key");
-    });
+        expect(result.ok).toBe(true);
+        expect(url).toBe("http://localhost:3350/local-model-proxy");
+        expect(headers.get("x-local-model-url")).toBe(target);
+        expect(headers.get("authorization")).toBe("Bearer my-key");
+      },
+    );
 
     it("shows why the proxy couldn't reach the server", async () => {
       mockFetch.mockResolvedValue(

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { useEffect, useState } from "preact/hooks";
@@ -29,6 +27,7 @@ function serialize(s: UseSettingsReturn, a: AppearanceSettings): string {
     provider: s.provider,
     apiKey: s.apiKey,
     baseUrl: s.baseUrl,
+    contextLengths: s.contextLengths,
     model: s.model,
     thinking: s.thinking,
     enabledTools: s.enabledTools,
@@ -86,6 +85,7 @@ export function useHasUnsavedChanges(
     serialize(settings, appearance) !== snapshot ||
     subagentPresetChanged(settings) ||
     settings.liveApiEnabledDirty ||
+    settings.sampleAudioEnabledDirty ||
     settings.notationDirty
   );
 }

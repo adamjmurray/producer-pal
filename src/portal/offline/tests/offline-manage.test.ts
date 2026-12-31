@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
@@ -78,6 +76,7 @@ describe("answerOfflineCall", () => {
           manageOffered: true,
           connect: noDevice,
           mcpUrl: MCP_URL,
+          replyAltered: () => Promise.resolve(false),
         },
         fakeOfflineDeps({
           installRemoteScript,
@@ -99,6 +98,7 @@ describe("answerOfflineCall", () => {
         manageOffered: true,
         connect: noDevice,
         mcpUrl: MCP_URL,
+        replyAltered: () => Promise.resolve(false),
       },
       fakeOfflineDeps(),
     );
@@ -115,6 +115,7 @@ describe("answerOfflineCall", () => {
         manageOffered: false,
         connect: noDevice,
         mcpUrl: MCP_URL,
+        replyAltered: () => Promise.resolve(false),
       },
       fakeOfflineDeps({ installRemoteScript }),
     );
@@ -131,6 +132,7 @@ describe("answerOfflineCall", () => {
         manageOffered: true,
         connect: noDevice,
         mcpUrl: MCP_URL,
+        replyAltered: () => Promise.resolve(false),
       },
       fakeOfflineDeps(),
     );

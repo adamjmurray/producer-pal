@@ -2,8 +2,7 @@
 title: Customizing Skills
 description:
   Override or trim Producer Pal's built-in skills, the instructions that teach
-  the AI how to make music with your Ableton Live Set. Remove guidance you don't
-  use to save tokens, or tune it to your workflow.
+  the AI to make music in Ableton Live. Save tokens or fit your workflow.
 ---
 
 # Customizing Skills
@@ -51,37 +50,39 @@ release.
 Fragments are cut along the lines of what you're actually doing, so you can drop
 a whole area you never use:
 
-| Fragment                                         | What it teaches                                                                                                                              |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `standard`                                       | The standard skills document: the list of `@include` lines below                                                                             |
-| `basic`                                          | The much shorter document used in small model mode                                                                                           |
-| `time-and-values`                                | Beats, note values, bar\|beat positions, clip lengths, and pitch names (C3=60)                                                               |
-| `transforms-core`                                | Selecting notes and setting values on them                                                                                                   |
-| `transforms-editing`                             | Editing a clip that already has notes: how `notes` merges, `preTransforms`, `quantizeGrid` (update-clip only)                                |
-| `transforms-expressions`                         | Transform variables, math functions, swing and quantize                                                                                      |
-| `transforms-generative`                          | ratchet/repeat/split/merge, and the waveforms that modulate a value across a clip                                                            |
-| `transforms-basic`                               | Merging into a clip and clearing notes with `preTransforms`; the whole transforms guide in small model mode                                  |
-| `library`                                        | Using library search results: sanity-checking a tag hit against the file's folder, and loading a result into a clip or a Simpler             |
-| `devices`                                        | Device paths, VST/AU limits, and plug-ins added with [full control](/guide/plugins)                                                          |
-| `plugins-and-max-devices`                        | Loading VST/AU plug-ins, Max for Live devices and presets, sent only while the Producer Pal [remote script](/guide/remote-script) is running |
-| `devices-write`                                  | How parameter values snap on a write, building Simpler and Drum Rack instruments, loading samples, and reaching MIDI CCs through CC Control  |
-| `specialized-devices`                            | The extra controls specific native devices expose (Drift, Wavetable, EQ Eight…)                                                              |
-| `arrangement`                                    | What an Arrangement position means: song meter vs. clip meter                                                                                |
-| `arrangement-write`                              | Moving and splitting clips on the Arrangement timeline, and take lanes                                                                       |
-| `arrangement-basic`                              | What a take lane is and how a path names one, in small model mode                                                                            |
-| `automation`                                     | Reading clip automation envelopes, sent only while the Producer Pal [remote script](/guide/remote-script) is running                         |
-| `automation-write`                               | Writing clip automation envelopes and converting audio clips to a new track, with the same remote script condition                           |
-| `object-paths` / `object-paths-basic`            | Addressing tracks and scenes by path: `t0`, `s0`, `rt0`, `mt`, the `+` spellings that create, and how a number you say maps onto one         |
-| `working-with-live`                              | Session vs. Arrangement habits, playback, and general music-making advice                                                                    |
-| `context-standard` / `context-basic`             | [Context & Memory](/guide/context): the project, global, and memory layers                                                                   |
-| `history`                                        | Undo and redo with the Manage tool: what a step is, and to say what it undoes and ask first if you may have edited                           |
-| `getting-help`                                   | What to tell you when a request is outside Producer Pal's reach                                                                              |
-| `getting-help-basic`                             | The audio limits worth saying out loud, in small model mode                                                                                  |
-| `barbeat-standard` / `barbeat-basic`             | The bar\|beat note notation guide (default notation)                                                                                         |
-| `barbeat-standard-write` / `barbeat-basic-write` | The bar\|beat syntax used only to _write_ notes: repeats, brackets, bar copying, examples                                                    |
-| `stark-standard` / `stark-basic`                 | The stark note notation guide                                                                                                                |
-| `stark-standard-write` / `stark-basic-write`     | Stark chord symbols (`Am`, `G7`, `Ebm7`), input only, since read-back returns literal notes                                                  |
-| `midi-json`                                      | The midi-json note notation guide                                                                                                            |
+| Fragment                                         | What it teaches                                                                                                                                     |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `standard`                                       | The standard skills document: the list of `@include` lines below                                                                                    |
+| `basic`                                          | The much shorter document used in small model mode                                                                                                  |
+| `time-and-values`                                | Beats, note values, bar\|beat positions, clip lengths, and pitch names (C3=60)                                                                      |
+| `transforms-core`                                | Selecting notes and setting values on them                                                                                                          |
+| `transforms-editing`                             | Editing a clip that already has notes: how `notes` merges, `preTransforms`, `quantizeGrid` (update-clip only)                                       |
+| `transforms-expressions`                         | Transform variables, math functions, swing and quantize                                                                                             |
+| `transforms-generative`                          | ratchet/repeat/split/merge, and the waveforms that modulate a value across a clip                                                                   |
+| `transforms-basic`                               | Merging into a clip and clearing notes with `preTransforms`; the whole transforms guide in small model mode                                         |
+| `library`                                        | Using library search results: sanity-checking a tag hit against the file's folder, and loading a result into a clip or a Simpler                    |
+| `devices`                                        | Device paths, VST/AU limits, and plug-ins added with [full control](/guide/plugins)                                                                 |
+| `plugins-and-max-devices`                        | Loading VST/AU plug-ins, Max for Live devices and presets, sent only while the Producer Pal [remote script](/guide/remote-script) is running        |
+| `devices-write`                                  | How parameter values snap on a write, building Simpler and Drum Rack instruments, loading samples, and reaching MIDI CCs through CC Control         |
+| `specialized-devices`                            | The extra controls specific native devices expose (Drift, Wavetable, EQ Eight…)                                                                     |
+| `clip-listening`                                 | When to listen to a clip, and when to measure it with the PPal Listener or code, sent only while [sample audio](/features/tools#sample-audio) is on |
+| `mix-listening`                                  | Measuring tracks with the PPal Listener for mixing advice, sent only while the Producer Pal [remote script](/guide/remote-script) is running        |
+| `arrangement`                                    | What an Arrangement position means: song meter vs. clip meter                                                                                       |
+| `arrangement-write`                              | Moving and splitting clips on the Arrangement timeline, and take lanes                                                                              |
+| `arrangement-basic`                              | What a take lane is and how a path names one, in small model mode                                                                                   |
+| `automation`                                     | Reading clip automation envelopes, sent only while the Producer Pal [remote script](/guide/remote-script) is running                                |
+| `automation-write`                               | Writing clip automation envelopes and converting audio clips to a new track, with the same remote script condition                                  |
+| `object-paths` / `object-paths-basic`            | Addressing tracks and scenes by path: `t0`, `s0`, `rt0`, `mt`, the `+` spellings that create, and how a number you say maps onto one                |
+| `working-with-live`                              | Session vs. Arrangement habits, playback, the order of calls that depend on each other, and general music-making advice                             |
+| `context-standard` / `context-basic`             | [Context & Memory](/guide/context): the project, global, and memory layers                                                                          |
+| `history`                                        | Undo and redo with the Manage tool: what a step is, and to say what it undoes and ask first if you may have edited                                  |
+| `getting-help`                                   | What to tell you when a request is outside Producer Pal's reach                                                                                     |
+| `getting-help-basic`                             | The audio limits worth saying out loud, in small model mode                                                                                         |
+| `barbeat-standard` / `barbeat-basic`             | The bar\|beat note notation guide (default notation)                                                                                                |
+| `barbeat-standard-write` / `barbeat-basic-write` | The bar\|beat syntax used only to _write_ notes: repeats, brackets, bar copying, examples                                                           |
+| `stark-standard` / `stark-basic`                 | The stark note notation guide                                                                                                                       |
+| `stark-standard-write` / `stark-basic-write`     | Stark chord symbols (`Am`, `G7`, `Ebm7`), input only, since read-back returns literal notes                                                         |
+| `midi-json`                                      | The midi-json note notation guide                                                                                                                   |
 
 ::: warning Fragment names changed in 2.1.0
 
@@ -233,7 +234,8 @@ If you do drop a fragment something else needs, Producer Pal says so: the Skills
 After editing, use the Skills tab's **Preview** view to see the assembled
 document, and start a new conversation for the change to take effect. The
 preview defaults to **Enabled tools only**, the gated view a chat gets; uncheck
-it to see the full document an external MCP client receives.
+it to see the full document, which is what an external MCP client with every
+tool on receives.
 
 :::
 

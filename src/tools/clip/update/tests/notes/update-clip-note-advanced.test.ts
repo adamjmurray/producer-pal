@@ -1,9 +1,9 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
+import { notesHeldBy } from "#src/test/mocks/mock-clip-notes.ts";
+import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
 import {
   mockMergeNoteTracking,
   note,
@@ -39,24 +39,6 @@ function expectNoteUpdateCalls(
   });
 }
 
-/**
- * Answer get_notes_extended with these notes, and nothing else.
- * @param clip - The clip mock
- * @param notes - Notes already in the clip
- */
-function stubExistingNotes(
-  clip: UpdateClipMocks["clip123"],
-  notes: unknown[],
-): void {
-  clip.call.mockImplementation((method: string) => {
-    if (method === "get_notes_extended") {
-      return JSON.stringify({ notes });
-    }
-
-    return {};
-  });
-}
-
 describe("updateClip - Advanced note operations", () => {
   let mocks: UpdateClipMocks;
 
@@ -75,11 +57,28 @@ describe("updateClip - Advanced note operations", () => {
     expect(mocks.clip123.set).toHaveBeenCalledWith("loop_start", 2);
   });
 
+  it.each([
+    ["merging", {}],
+    ["replacing", { preTransforms: "delete" }],
+  ])(
+    "says once that a beat in notes is past the bar when %s in several clips",
+    async (_name, args) => {
+      setupMidiClipMock(mocks.clip123);
+      setupMidiClipMock(mocks.clip456, { signature_numerator: 3 });
+
+      await updateClip({ id: "123,456", notes: "C3 1|9 D3 1|10", ...args });
+
+      expect(capturedWarnings()).toStrictEqual([
+        "Beat 9 exceeds the bar (beatsPerBar=4); it will land in a later bar — did you mean a higher bar number?",
+      ]);
+    },
+  );
+
   it("should delete specific notes with v0", async () => {
     setupMidiClipMock(mocks.clip123);
 
     // Mock existing notes in the clip
-    stubExistingNotes(mocks.clip123, [
+    mockMergeNoteTracking(mocks.clip123, [
       note(60, 0), // C3 at 1|1 - should be deleted
       note(62, 1, { velocity: 80 }), // D3 at 1|2 - should remain
       note(64, 0, { velocity: 90 }), // E3 at 1|1 - should remain
@@ -100,27 +99,11 @@ describe("updateClip - Advanced note operations", () => {
       expect.any(Number),
     );
 
-    // Should remove all notes
-    expect(mocks.clip123.call).toHaveBeenCalledWith(
-      "remove_notes_extended",
-      0,
-      128,
-      expect.any(Number),
-      expect.any(Number),
-    );
-
-    // Should add back filtered existing notes plus new regular notes
-    const addNewNotesCall = mocks.clip123.call.mock.calls.find(
-      (call) => call[0] === "add_new_notes",
-    ) as unknown[] | undefined;
-
-    expect(addNewNotesCall).toBeDefined();
-    const notesArg = addNewNotesCall![1] as { notes: unknown[] };
-
-    expect(notesArg.notes).toHaveLength(3);
-    expect(notesArg.notes).toContainEqual(note(62, 1, { velocity: 80 })); // D3 at 1|2
-    expect(notesArg.notes).toContainEqual(note(64, 0, { velocity: 90 })); // E3 at 1|1
-    expect(notesArg.notes).toContainEqual(note(65, 0)); // New F3 note
+    expect(notesHeldBy(mocks.clip123)).toStrictEqual([
+      note(64, 0, { velocity: 90 }), // E3 at 1|1
+      note(65, 0), // New F3 note
+      note(62, 1, { velocity: 80 }), // D3 at 1|2
+    ]);
 
     expect(result).toStrictEqual({ id: "123", path: "t0/s0", noteCount: 3 }); // 2 existing (D3, E3) + 1 new (F3), C3 deleted
   });
@@ -129,22 +112,23 @@ describe("updateClip - Advanced note operations", () => {
     setupMidiClipMock(mocks.clip123);
 
     // Mock existing notes that don't match the v0 note
-    stubExistingNotes(mocks.clip123, [note(62, 1, { velocity: 80 })]); // D3 at 1|2 - no match
+    mockMergeNoteTracking(mocks.clip123, [note(62, 1, { velocity: 80 })]); // D3 at 1|2 - no match
 
     await updateClip({
       id: "123",
       notes: "v0 C3 1|1", // Try to delete C3 at 1|1 (doesn't exist)
     });
 
-    // Should still read existing notes and remove/add them back
-    expectNoteUpdateCalls(mocks.clip123, [note(62, 1, { velocity: 80 })]); // Original note preserved
+    expect(notesHeldBy(mocks.clip123)).toStrictEqual([
+      note(62, 1, { velocity: 80 }), // Original note preserved
+    ]);
   });
 
   it("should call get_notes_extended to format existing notes", async () => {
     setupMidiClipMock(mocks.clip123);
 
     // Mock existing notes
-    stubExistingNotes(mocks.clip123, []);
+    mockMergeNoteTracking(mocks.clip123, []);
 
     await updateClip({
       id: "123",
@@ -158,38 +142,20 @@ describe("updateClip - Advanced note operations", () => {
   it("should support bar copy with existing notes", async () => {
     setupMidiClipMock(mocks.clip123);
 
-    // Mock existing notes in bar 1, then return added notes after add_new_notes
-    const existingNotes = [
+    // Mock existing notes in bar 1
+    mockMergeNoteTracking(mocks.clip123, [
       note(60, 0), // C3 at 1|1
       note(64, 1, { velocity: 80 }), // E3 at 1|2
-    ];
-    let addedNotes = existingNotes;
-
-    mocks.clip123.call.mockImplementation(
-      (method: string, ...args: unknown[]) => {
-        if (method === "add_new_notes") {
-          const arg = args[0] as { notes?: typeof existingNotes } | undefined;
-
-          addedNotes = arg?.notes ?? [];
-        } else if (method === "get_notes_extended") {
-          return JSON.stringify({ notes: addedNotes });
-        }
-
-        return {};
-      },
-    );
+    ]);
 
     const result = await updateClip({
       id: "123",
       notes: "@2=1", // Copy bar 1 to bar 2
     });
 
-    // Should add existing notes + copied notes
+    // Only the copies are added; the notes in bar 1 stay
     expect(mocks.clip123.call).toHaveBeenCalledWith("add_new_notes", {
       notes: [
-        // Existing notes in bar 1
-        note(60, 0),
-        note(64, 1, { velocity: 80 }),
         // Copied to bar 2 (starts at beat 4)
         note(60, 4),
         note(64, 5, { velocity: 80 }),
@@ -266,7 +232,7 @@ describe("updateClip - Advanced note operations", () => {
     setupMidiClipMock(mocks.clip123);
 
     // Mock existing notes in bar 1
-    stubExistingNotes(mocks.clip123, [
+    mockMergeNoteTracking(mocks.clip123, [
       note(60, 0), // C3 at 1|1
       note(64, 1, { velocity: 80 }), // E3 at 1|2
     ]);
@@ -277,14 +243,12 @@ describe("updateClip - Advanced note operations", () => {
     });
 
     // Should have E3 in bar 1 and E3 copied to bar 2 (C3 deleted by v0)
-    expect(mocks.clip123.call).toHaveBeenCalledWith("add_new_notes", {
-      notes: [
-        // E3 remains in bar 1 (C3 deleted)
-        note(64, 1, { velocity: 80 }),
-        // E3 copied to bar 2 (beat 5)
-        note(64, 5, { velocity: 80 }),
-      ],
-    });
+    expect(notesHeldBy(mocks.clip123)).toStrictEqual([
+      // E3 remains in bar 1 (C3 deleted)
+      note(64, 1, { velocity: 80 }),
+      // E3 copied to bar 2 (beat 5)
+      note(64, 5, { velocity: 80 }),
+    ]);
 
     expect(result).toStrictEqual({ id: "123", path: "t0/s0", noteCount: 2 }); // E3 in bar 1 + E3 in bar 2, C3 deleted
   });
@@ -344,40 +308,43 @@ describe("updateClip - Advanced note operations", () => {
     expect(result).toStrictEqual({ id: "123", path: "t0/s0" });
   });
 
-  // The merge path concatenates existing + new notes, so the combined
-  // array is unsorted (existing sorted, new appended in authored order). Before
-  // add_new_notes we dedupe same-pitch+start collisions (new wins) then sort
-  // ascending, so Live can't silently drop notes via onset-overlap deletion.
-  describe("merge: dedupe + sort before add_new_notes", () => {
-    it("sorts merged notes ascending so a new onset-overlapping same-pitch note can't delete the existing one", async () => {
+  // The merge path concatenates existing + new notes, dedupes same-pitch+start
+  // collisions (new wins), and cuts overlaps, so Live can't silently drop notes
+  // via onset-overlap deletion.
+  describe("merge: dedupe + cut overlaps", () => {
+    it("cuts the earlier note so a new onset-overlapping same-pitch note can't delete the existing one", async () => {
       setupMidiClipMock(mocks.clip123);
 
       // Existing C1 at 1|3 (beat 2), a quarter note spanning [2,3].
-      const tracking = mockMergeNoteTracking(mocks.clip123, [
-        note(36, 2, { duration: 1 }),
-      ]);
+      mockMergeNoteTracking(mocks.clip123, [note(36, 2, { duration: 1 })]);
 
       const result = await updateClip({
         id: "123",
         // New C1 half note at 1|2 (beat 1) spanning [1,3] — its onset precedes
-        // the existing note's. Unsorted (existing@2 then new@1), Live would
-        // delete the existing note; sorted ascending it becomes a tail overlap.
+        // the existing note's. Added at full length after it, Live would delete
+        // the existing note, so the new one is cut before it is added.
         notes: "n/2 C1 1|2",
       });
 
-      const added = tracking.getAddedNotes() as { start_time: number }[];
-
-      expect(added.map((n) => n.start_time)).toStrictEqual([1, 2]);
-      expect(result).toStrictEqual({ id: "123", path: "t0/s0", noteCount: 2 });
+      expect(
+        notesHeldBy(mocks.clip123).map((n) => [n.start_time, n.duration]),
+      ).toStrictEqual([
+        [1, 1],
+        [2, 1],
+      ]);
+      expect(result).toStrictEqual({
+        id: "123",
+        path: "t0/s0",
+        noteCount: 2,
+        detail: "1 note shortened by the next note at the same pitch",
+      });
     });
 
     it("dedupes a same-pitch+start restatement, keeping the new (shorter) note", async () => {
       setupMidiClipMock(mocks.clip123);
 
       // Existing C1 at 1|1 spanning two beats [0,2].
-      const tracking = mockMergeNoteTracking(mocks.clip123, [
-        note(36, 0, { duration: 2 }),
-      ]);
+      mockMergeNoteTracking(mocks.clip123, [note(36, 0, { duration: 2 })]);
 
       const result = await updateClip({
         id: "123",
@@ -385,14 +352,9 @@ describe("updateClip - Advanced note operations", () => {
         notes: "n/4 C1 1|1",
       });
 
-      const added = tracking.getAddedNotes() as {
-        start_time: number;
-        duration: number;
-      }[];
-
-      expect(added).toHaveLength(1);
-      expect(added[0]?.start_time).toBe(0);
-      expect(added[0]?.duration).toBe(1);
+      expect(
+        notesHeldBy(mocks.clip123).map((n) => [n.start_time, n.duration]),
+      ).toStrictEqual([[0, 1]]);
       expect(result).toStrictEqual({ id: "123", path: "t0/s0", noteCount: 1 });
     });
   });

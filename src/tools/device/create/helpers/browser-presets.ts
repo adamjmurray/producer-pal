@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Presets (.adv, and .adg racks) from Live's browser. The Live API can't load
@@ -17,6 +15,7 @@ import {
   REMOTE_SCRIPT_ROUTES,
 } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { whyUnavailable } from "#src/tools/shared/remote-script/outdated-remote-script.ts";
+import { markMayHaveLanded } from "#src/tools/shared/remote-script/remote-script-route.ts";
 import {
   remoteScriptExpiry,
   remoteScriptWait,
@@ -64,7 +63,7 @@ const HOTSWAP_UNFINISHED =
  * `unfinished` one where Live may still change it.
  */
 export type PresetHotswap =
-  | { replaced: boolean; device: LiveAPI }
+  | { replaced: boolean; device: LiveAPI; removedProducerPal?: true }
   | { error: string; changed?: true; unfinished?: true };
 
 /**
@@ -108,7 +107,7 @@ export async function resolveBrowserPreset(
 
   // Whoever ran out of time, nothing was loaded yet.
   if (!response.success && Date.now() - started >= waitMs) {
-    throw lookUpFailed(lookupOutOfTime("nothing changed"));
+    throw lookUpFailed(lookupOutOfTime("nothing changed", waitMs));
   }
 
   if (!response.success || response.result == null) {
@@ -125,7 +124,7 @@ export async function resolveBrowserPreset(
 
   if ("error" in resolution) {
     throw "outOfTime" in resolution
-      ? lookUpFailed(lookupOutOfTime("nothing changed"))
+      ? lookUpFailed(lookupOutOfTime("nothing changed", waitMs))
       : new Error(resolution.error);
   }
 
@@ -196,7 +195,7 @@ export function presetScopeForDevice(
   item: BrowserItem | null,
 ): PresetScope {
   // The checks know devices by their own names, not by how the call spelled
-  // one ("Instruments/Operator", "Operat").
+  // one ("Instruments/Operator").
   if (item != null) {
     return {
       type: item.type,
@@ -270,9 +269,13 @@ export async function hotswapPreset(
     const error = response.error ?? "the remote script returned nothing";
 
     // Past V8's wait, Live may still be loading it.
-    return !response.success && Date.now() - started >= waitMs
-      ? { error: `${error}; ${HOTSWAP_UNFINISHED}`, unfinished: true }
-      : { error };
+    if (!response.success && Date.now() - started >= waitMs) {
+      markMayHaveLanded();
+
+      return { error: `${error}; ${HOTSWAP_UNFINISHED}`, unfinished: true };
+    }
+
+    return { error };
   }
 
   const result = response.result;
@@ -284,6 +287,10 @@ export async function hotswapPreset(
   }
 
   if ("error" in result) {
+    if (result.unfinished === true) {
+      markMayHaveLanded();
+    }
+
     return {
       error:
         result.unfinished === true
@@ -294,5 +301,9 @@ export async function hotswapPreset(
     };
   }
 
-  return { replaced: result.replaced, device: LiveAPI.from(devicePath) };
+  return {
+    replaced: result.replaced,
+    device: LiveAPI.from(devicePath),
+    ...(result.removedProducerPal === true && { removedProducerPal: true }),
+  };
 }

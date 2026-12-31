@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,6 +42,12 @@ describe("validateArrangementPositions", () => {
     expect(() =>
       validateArrangementPositions(at("394201|2"), 4, 4, "arrangementStart"),
     ).toThrow(PAST_CAP);
+  });
+
+  it("gives the 1-indexing steer before the cap", () => {
+    expect(() =>
+      validateArrangementPositions(at("999999|0"), 4, 4, "arrangementStart"),
+    ).toThrow(/1-indexed/);
   });
 
   it("states the last position in the song's meter", () => {

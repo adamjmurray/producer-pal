@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What the portal's offline answers reach out to. A seam so the tests can run
@@ -25,7 +23,7 @@ import {
   type InstallPart,
   type PluginHostPart,
 } from "#src/tools/core/helpers/manage-contract.ts";
-import { detectAlteredReply } from "../device/detect-altered-reply.ts";
+import { checkReply, type ReplyCheck } from "../device/check-reply.ts";
 import { findBundledDevice } from "../setup/bundled-device/bundled-device.ts";
 import {
   type DeviceFileStatus,
@@ -57,8 +55,8 @@ export interface OfflineDeps {
   /** How the device in a User Library compares with the bundled one */
   deviceFileStatus: (userLibrary: string, bundled: string) => DeviceFileStatus;
   fileExists: (path: string) => boolean;
-  /** Whether the device at this MCP URL answers with damaged replies. Never throws. */
-  replyAltered: (mcpUrl: string) => Promise<boolean>;
+  /** Probe the device at this MCP URL for damaged replies. Never throws. */
+  checkReply: (mcpUrl: string) => Promise<ReplyCheck>;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
 }
@@ -75,7 +73,7 @@ export const realOfflineDeps: OfflineDeps = {
   installedRemoteScript,
   deviceFileStatus,
   fileExists: libraryPathExists,
-  replyAltered: detectAlteredReply,
+  checkReply,
   sleep: delay,
   now: Date.now,
 };

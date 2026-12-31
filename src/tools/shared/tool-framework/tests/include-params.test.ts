@@ -1,5 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -33,8 +32,10 @@ const ALL_FLAGS_FALSE = {
   includeTiming: false,
   includeWarp: false,
   includeEnvelopes: false,
+  includeSampleAudio: false,
   includeMixer: false,
   includeLocators: false,
+  includeRecording: false,
 };
 
 describe("parseIncludeArray", () => {
@@ -67,6 +68,7 @@ describe("parseIncludeArray", () => {
     expect(result.includeColor).toBe(true);
     expect(result.includeMixer).toBe(true);
     expect(result.includeLocators).toBe(true);
+    expect(result.includeRecording).toBe(true);
 
     // Clip/device options no longer in song scope
     expect(result.includeClipNotes).toBe(false);
@@ -145,6 +147,7 @@ describe("parseIncludeArray", () => {
     // Envelopes cost a remote-script round trip per parameter, so they are
     // published but never turned on by the wildcard.
     expect(result.includeEnvelopes).toBe(false);
+    expect(result.includeSampleAudio).toBe(false);
   });
 });
 
@@ -322,8 +325,10 @@ describe("option ↔ flag round-trip (every option)", () => {
     ["includeTiming", "timing"],
     ["includeWarp", "warp"],
     ["includeEnvelopes", "envelopes"],
+    ["includeSampleAudio", "sample-audio"],
     ["includeMixer", "mixer"],
     ["includeLocators", "locators"],
+    ["includeRecording", "recording"],
   ];
 
   it.each(PAIRS)("parse: flag %s comes from option %s", (flag, option) => {

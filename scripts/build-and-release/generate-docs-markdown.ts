@@ -1,15 +1,13 @@
 #!/usr/bin/env node
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
  * Generates resolved markdown files for download from the docs site.
  *
  * Reads each docs .md file, expands include directives (<<< code snippets
- * and @include markdown partials), strips frontmatter, and writes to
- * docs/public/markdown/ for static serving.
+ * and @include markdown partials), strips frontmatter, turns embedded videos
+ * into links, and writes to docs/public/markdown/ for static serving.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -80,6 +78,31 @@ function stripFrontmatter(content: string): string {
 }
 
 /**
+ * Replace each `<DemoVideo>` tag, which means nothing outside the docs site,
+ * with a link to the video. The link is HTML because the tag sits in an HTML
+ * block, where Markdown links don't work.
+ *
+ * @param content - Markdown content
+ * @param file - Page path, for the error message
+ * @returns Content with a YouTube link in place of each tag
+ * @throws If a tag isn't written as `<DemoVideo id="..." title="..." />`
+ */
+function linkDemoVideos(content: string, file: string): string {
+  const linked = content.replaceAll(
+    /<DemoVideo\s+id="([^"]+)"\s+title="([^"]+)"\s*\/>/g,
+    '<a href="https://www.youtube.com/watch?v=$1">$2</a>',
+  );
+
+  if (linked.includes("<DemoVideo")) {
+    throw new Error(
+      `${file}: write demo videos as <DemoVideo id="..." title="..." />, in that order`,
+    );
+  }
+
+  return linked;
+}
+
+/**
  * Generate resolved markdown files for all docs pages.
  */
 async function main(): Promise<void> {
@@ -105,7 +128,10 @@ async function main(): Promise<void> {
     const content = await fs.readFile(sourcePath, "utf-8");
     const fileDir = path.dirname(sourcePath);
 
-    const resolved = stripFrontmatter(resolveIncludes(content, fileDir));
+    const resolved = linkDemoVideos(
+      stripFrontmatter(resolveIncludes(content, fileDir)),
+      file,
+    );
     const outputPath = path.join(OUTPUT_DIR, file);
 
     await fs.mkdir(path.dirname(outputPath), { recursive: true });

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -115,8 +113,8 @@ export interface TimeRange {
   startBeat: number;
   endBar: number;
   endBeat: number;
-  /** When true the end bound is exclusive (half-open). Set by `N|*`/`A|*-B|*`
-   * whole-bar selectors and the `-<` exclusive-end marker; absent/false keeps
+  /** When true the end bound is exclusive (half-open). Set by a
+   * whole-bar end (`N|*`, `A|*-B|*`, `A|beat-B|*`) and the `-<` marker; absent/false keeps
    * the legacy inclusive-both-ends behavior. */
   endExclusive?: boolean;
 }

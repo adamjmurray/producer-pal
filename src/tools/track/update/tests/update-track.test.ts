@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -10,7 +8,10 @@ import {
   mockNonExistentObjects,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import { MONITORING_STATE } from "#src/tools/constants.ts";
+import {
+  LIVE_API_MONITORING_STATE_OFF,
+  MONITORING_STATE,
+} from "#src/tools/constants.ts";
 import { updateTrack } from "../update-track.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
@@ -459,10 +460,14 @@ describe("updateTrack", () => {
         expect(capturedWarnings()).toStrictEqual([]);
       });
 
-      it("refuses monitoring state on a non-armable track", () => {
+      it.each([
+        ["a non-armable track", 0],
+        // Live 13 lets a return track be armed, but ignores a monitoring write.
+        ["a return track Live can arm", 1],
+      ])("refuses monitoring state on %s", (_case, canBeArmed) => {
         const returnTrack = registerMockObject("ret1", {
           path: livePath.returnTrack(0),
-          properties: { can_be_armed: 0 },
+          properties: { can_be_armed: canBeArmed },
         });
 
         expect(() =>
@@ -478,23 +483,30 @@ describe("updateTrack", () => {
         expect(capturedWarnings()).toStrictEqual([]);
       });
 
-      // Live 13 lets a return track be armed, but ignores a monitoring write.
-      it("refuses monitoring state on a return track Live can arm", () => {
-        const returnTrack = registerMockObject("ret1", {
-          path: livePath.returnTrack(0),
-          properties: { can_be_armed: 1 },
+      it("writes monitoring on a frozen track, which can't be armed", () => {
+        const frozen = registerMockObject("ice1", {
+          path: livePath.track(6),
+          properties: { can_be_armed: 0, is_foldable: 0, is_frozen: 1 },
+        });
+
+        expect(
+          updateTrack({ id: "ice1", monitoringState: MONITORING_STATE.OFF }),
+        ).toStrictEqual({ id: "ice1", path: "t6" });
+        expect(frozen.set).toHaveBeenCalledWith(
+          "current_monitoring_state",
+          LIVE_API_MONITORING_STATE_OFF,
+        );
+      });
+
+      it("refuses monitoring on a frozen group track", () => {
+        registerMockObject("ice2", {
+          path: livePath.track(6),
+          properties: { can_be_armed: 0, is_foldable: 1, is_frozen: 1 },
         });
 
         expect(() =>
-          updateTrack({ id: "ret1", monitoringState: MONITORING_STATE.IN }),
-        ).toThrow(
-          "monitoringState had no effect: return, main and group tracks have no monitoring",
-        );
-
-        expect(returnTrack.set).not.toHaveBeenCalledWith(
-          "current_monitoring_state",
-          expect.anything(),
-        );
+          updateTrack({ id: "ice2", monitoringState: MONITORING_STATE.OFF }),
+        ).toThrow("group tracks have no monitoring");
       });
 
       // Two targets: the return track keeps its slot as a skip, in the order

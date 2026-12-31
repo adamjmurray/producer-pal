@@ -1,9 +1,7 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { safeJson } from "#webui/hooks/voice/helpers/safe-json";
+import { requestVoiceToken } from "#webui/hooks/voice/helpers/voice-token-request";
 
 /** What the browser needs to open a Live connection. */
 export interface GeminiVoiceCredential {
@@ -33,33 +31,13 @@ export async function fetchGeminiToken(
   geminiKey: string,
   model: string,
 ): Promise<GeminiVoiceCredential> {
-  const response = await fetch(tokenUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Gemini-Key": geminiKey,
-    },
-    body: JSON.stringify({ model }),
-  });
+  const { value, ephemeral } = await requestVoiceToken(
+    tokenUrl,
+    "X-Gemini-Key",
+    geminiKey,
+    model,
+    "Gemini voice",
+  );
 
-  if (!response.ok) {
-    const detail = await safeJson(response);
-
-    throw new Error(
-      `Gemini voice token request failed: ${response.status} ${response.statusText}${
-        detail ? ` — ${JSON.stringify(detail)}` : ""
-      }`,
-    );
-  }
-
-  const json = (await response.json()) as {
-    value?: string;
-    ephemeral?: boolean;
-  };
-
-  if (!json.value) {
-    throw new Error("Gemini voice token response missing 'value' field");
-  }
-
-  return { value: json.value, ephemeral: json.ephemeral === true };
+  return { value, ephemeral: ephemeral === true };
 }

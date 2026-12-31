@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A wrap says what a container holds when `inst`/`mfx<n>`/`afx<n>` names no
@@ -21,6 +19,7 @@ import {
   updateDevice,
 } from "../update-device-test-helpers.ts";
 import {
+  INSTRUMENT_AUTOMATION_GONE,
   followMoves,
   registerAudioEffectDevice,
   registerGrowingChainRack,
@@ -114,6 +113,7 @@ describe("updateDevice - wrapInRack with an instrument and its effects", () => {
       id: "new-rack",
       type: "instrument-rack",
       deviceCount: 2,
+      detail: INSTRUMENT_AUTOMATION_GONE,
     });
   });
 
@@ -250,6 +250,7 @@ describe("updateDevice - wrapInRack with an instrument and its effects", () => {
       id: "new-rack",
       type: "instrument-rack",
       deviceCount: 1,
+      detail: INSTRUMENT_AUTOMATION_GONE,
     });
   });
 
@@ -301,6 +302,7 @@ describe("updateDevice - wrapInRack with an instrument and its effects", () => {
       id: "new-rack",
       type: "instrument-rack",
       deviceCount: 1,
+      detail: INSTRUMENT_AUTOMATION_GONE,
     });
   });
 
@@ -419,6 +421,7 @@ describe("updateDevice - wrapInRack with an instrument and its effects", () => {
       deviceCount: 1,
       detail:
         'path "t0/d0" is not in the rack: Live didn\'t move it; ' +
+        `${INSTRUMENT_AUTOMATION_GONE}; ` +
         "the instrument was left on new track t1",
     });
   });
@@ -431,6 +434,7 @@ describe("updateDevice - wrapInRack with an instrument and its effects", () => {
       id: "new-rack",
       type: "instrument-rack",
       deviceCount: 1,
+      detail: INSTRUMENT_AUTOMATION_GONE,
     });
   });
 
@@ -442,7 +446,7 @@ describe("updateDevice - wrapInRack with an instrument and its effects", () => {
       id: "new-rack",
       type: "instrument-rack",
       deviceCount: 1,
-      detail: 'no device at "missing"',
+      detail: `no device at "missing"; ${INSTRUMENT_AUTOMATION_GONE}`,
     });
   });
 

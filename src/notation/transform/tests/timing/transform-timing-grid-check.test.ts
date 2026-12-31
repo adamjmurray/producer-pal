@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -86,7 +84,7 @@ describe.each(CALLS)("a %s() grid", (name, build) => {
 
   it("is not judged in an audio transform for a note value", () => {
     expect(() =>
-      tryParseTransform("gain = quant(-n/8)", 4, undefined, "audio"),
+      tryParseTransform("gain = quant(-n/8)", 4, 4, "audio"),
     ).not.toThrow();
   });
 

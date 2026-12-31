@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -33,6 +31,10 @@ export interface DrumPadResolution {
 }
 
 export interface DrumPadGroup {
+  /** The Drum Rack the pad is on */
+  rackId: string;
+  /** The pad's MIDI note, -1 for the catch-all */
+  note: number;
   /** The DrumPad object, or null when the rack has none: the catch-all has no
    * pad, and neither does a Drum Rack nested inside a drum pad. */
   pad: LiveAPI | null;
@@ -470,7 +472,7 @@ export function resolveDrumPadGroup(
     return null;
   }
 
-  return { pad, chains };
+  return { rackId: rack.id, note: inNote, pad, chains };
 }
 
 /**

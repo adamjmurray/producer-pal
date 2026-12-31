@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { vi } from "vitest";
@@ -18,5 +16,6 @@ export function chatInputProps() {
     onStop: vi.fn(),
     thinking: "Default",
     onThinkingChange: vi.fn(),
+    thinkingLevels: ["off", "low", "medium", "high"] as const,
   };
 }

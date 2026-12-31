@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Harness for the stubbed settings-modal specs. The chat UI's own stubs already
@@ -191,4 +189,38 @@ export async function createPreset(
 
   await page.getByTestId("preset-create-confirm").click();
   await expect(page.getByTestId("preset-update")).toBeVisible();
+}
+
+/**
+ * Note each write to `/config` and refuse it with a 403, as the device does
+ * from another device. Reads get `config` when given, else fall through to
+ * installStubs' all-off config. Register after installStubs, so it wins.
+ * @param page - Playwright page
+ * @param config - What reads answer with, if not the stub's default
+ * @returns The written bodies, filled in as requests arrive
+ */
+export async function recordConfigWrites(
+  page: Page,
+  config?: Record<string, unknown>,
+): Promise<string[]> {
+  const writes: string[] = [];
+
+  await page.route("**/config", async (route) => {
+    if (route.request().method() === "POST") {
+      writes.push(route.request().postData() ?? "");
+      await route.fulfill({ status: 403, json: { error: "forbidden" } });
+
+      return;
+    }
+
+    if (config == null) {
+      await route.fallback();
+
+      return;
+    }
+
+    await route.fulfill({ status: 200, json: config });
+  });
+
+  return writes;
 }

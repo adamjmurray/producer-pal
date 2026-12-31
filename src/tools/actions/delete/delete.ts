@@ -1,8 +1,7 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { blankTargetIgnores } from "#src/tools/shared/validation/lists/target-lists.ts";
 import { noteEntry } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { objectPathForApi } from "#src/tools/shared/validation/object-path-for-api.ts";
@@ -20,8 +19,10 @@ import {
   type WriteSpec,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import { clipDeletes } from "./helpers/clip-deletes.ts";
+import { listsId } from "./helpers/confirm-deleted.ts";
 import { deleteObjectByType } from "./helpers/delete-object-by-type.ts";
 import {
+  DEVICE_CHAIN_TYPES,
   type DeletePayload,
   NOTHING_TO_DELETE,
   deletePathId,
@@ -115,6 +116,9 @@ const DELETE_WRITE: WriteSpec<
     idAt: (path, { type }) => deletePathId(path, type),
     whereIs: (id) => whereObjectIs(id),
   },
+  // A target with nothing there deleted nothing.
+  unheardWhenFrozen: ({ data }, { type }) =>
+    data.kind === "delete" && DEVICE_CHAIN_TYPES.has(type),
 };
 
 // --- Helpers below main export ---
@@ -194,16 +198,17 @@ function deleteTarget(
   let { object } = data;
 
   if (groups.covered.has(step.index)) {
-    // Look again: the group named with it has had its turn.
-    object = LiveAPI.from(id);
-
-    if (!object.exists()) {
+    // Look again: the group named with it has had its turn. Read the track
+    // list, not the id: looking up a dead id prints in the Max Console.
+    if (!listsId(livePath.liveSet, "tracks", id)) {
       return {
         id,
         ...addressField(address, true),
         ...(clips.has(step.index) && { detail: clips.get(step.index) }),
       };
     }
+
+    object = LiveAPI.from(id);
   }
 
   const refusal = deleteObjectByType(type, id, object, tracks, (phrase) =>

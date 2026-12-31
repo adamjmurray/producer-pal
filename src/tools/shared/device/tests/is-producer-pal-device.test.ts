@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
@@ -78,7 +76,9 @@ describe("isProducerPalDevice", () => {
     };
 
     expect(
-      isProducerPalDevice({ path: "live_set tracks 0 devices 0" } as LiveAPI),
+      isProducerPalDevice({
+        path: "live_set tracks 0 devices 0",
+      } as unknown as LiveAPI),
     ).toBe(false);
 
     g.LiveAPI = originalLiveAPI;

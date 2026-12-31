@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Keeps dev-only flags out of a build that ships. rolldown bakes their values
@@ -28,6 +26,7 @@ export const GUARDED_BUILD_FLAGS: string[] = [
   "ENABLE_REMOTE_CORS",
   "ENABLE_BUILD_STATS",
   "ENABLE_OBJECT_PROBE",
+  "ENABLE_STALE_LIVE_API_CHECK",
 ];
 
 /** Set to "true" alongside the flags to build with them on purpose. */

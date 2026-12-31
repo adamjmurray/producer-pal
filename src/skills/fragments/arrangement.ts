@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Claude Code (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What an arrangement position MEANS, whichever direction it travels. Gated by
@@ -59,6 +57,7 @@ Moving clips changes their IDs - re-read to get new IDs.
 \`arrangementSplit\` cuts at song positions, the same timeline a \`[...]\` coordinate names, not offsets into the clip. Move or resize the pieces in the next call, using the ids the cut returned.
 A clip a later one in the same call is moved onto is left unwritten and says so: \`overwritten later in this call by <where>\`, with no \`ok\`. A clip cut short by a later one says \`shortened by <where>\`. Nothing is reported \`deleted\` unless the call asked to delete it.
 Writing into an occupied range overwrites what is there — that's normal, and the written clip's \`detail\` says what it cost: \`overwrote\`, \`shortened\` or \`split the clip at <path>\`. Not an error; pass it on if the user might care.
+\`sourceStart\` in ppal-duplicate copies from partway into a clip: bars 3-4 of an 8-bar clip are \`sourceStart: "3|1"\` with \`arrangementLength: "2bar"\`. It counts in the clip's own bars, also for an arrangement clip. On a looping clip a length past the loop's end wraps around, which is how a clip comes in partway through its loop.
 A clip duplicate needs \`toPath\`. A bare \`[5|1]\` lands on the source's own track, which overwrites the source when the position matches.
 Duplicating a *scene* to the arrangement uses \`toPath: "[5|1]"\` — a scene copy lands a clip on every track, so it has no lane of its own to name.
 

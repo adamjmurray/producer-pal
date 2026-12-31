@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -14,7 +12,7 @@ import { positionalDeleteOrder } from "../positional-delete-order.ts";
 function targetsAt(paths: string[]): { index: number; object: LiveAPI }[] {
   return paths.map((path, index) => ({
     index,
-    object: { path } as LiveAPI,
+    object: { path } as unknown as LiveAPI,
   }));
 }
 

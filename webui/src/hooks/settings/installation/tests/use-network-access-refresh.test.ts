@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -221,12 +219,16 @@ describe("useNetworkAccess re-reading on focus", () => {
     expect(result.current.allowNetwork).toBe(true);
   });
 
-  it.each([
-    ["before the change finishes", true],
-    ["after the change finishes", false],
-  ])(
-    "ignores a read from before a change when it lands %s",
-    async (_when, readFirst) => {
+  describe("a read from before a change", () => {
+    /**
+     * Start a read, then a change, and leave both unanswered.
+     * @returns The rendered hook, and what answers each request
+     */
+    async function startBoth(): Promise<{
+      result: Awaited<ReturnType<typeof mount>>["result"];
+      answerRead: () => void;
+      answerChange: () => void;
+    }> {
       const { result, later, put } = await mount(false);
 
       window.dispatchEvent(new Event("focus"));
@@ -234,22 +236,19 @@ describe("useNetworkAccess re-reading on focus", () => {
         result.current.setAllowNetwork(true);
       });
 
-      const stale = (): void =>
-        later[0]?.resolve(jsonResponse({ allowNetwork: false }));
-      const answer = (): void =>
-        put.resolve(jsonResponse({ allowNetwork: true }));
+      return {
+        result,
+        answerRead: () =>
+          later[0]?.resolve(jsonResponse({ allowNetwork: false })),
+        answerChange: () => put.resolve(jsonResponse({ allowNetwork: true })),
+      };
+    }
 
-      if (readFirst) {
-        stale();
-        answer();
-      } else {
-        answer();
-        await waitForHookState(() => {
-          expect(result.current.busy).toBe(false);
-        });
-        stale();
-      }
+    it("is ignored when it lands before the change finishes", async () => {
+      const { result, answerRead, answerChange } = await startBoth();
 
+      answerRead();
+      answerChange();
       await waitForHookState(() => {
         expect(result.current.busy).toBe(false);
       });
@@ -258,8 +257,23 @@ describe("useNetworkAccess re-reading on focus", () => {
       });
 
       expect(result.current.allowNetwork).toBe(true);
-    },
-  );
+    });
+
+    it("is ignored when it lands after the change finishes", async () => {
+      const { result, answerRead, answerChange } = await startBoth();
+
+      answerChange();
+      await waitForHookState(() => {
+        expect(result.current.busy).toBe(false);
+      });
+      answerRead();
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(result.current.allowNetwork).toBe(true);
+    });
+  });
 
   it("reads again after a change has finished", async () => {
     const { result, later, put } = await mount(false);

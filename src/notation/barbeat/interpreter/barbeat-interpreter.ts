@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { applyV0Deletions } from "#src/notation/helpers/apply-v0-deletions.ts";
@@ -17,10 +15,16 @@ import {
   type PatternStream,
   type StreamPitch,
 } from "#src/notation/barbeat/parser/barbeat-parser.ts";
-import { parseBeatsPerBar } from "#src/notation/barbeat/time/barbeat-time.ts";
+import {
+  beatPastBarMessage,
+  parseBeatsPerBar,
+} from "#src/notation/barbeat/time/barbeat-time.ts";
 import { checkNotationLimit } from "#src/notation/helpers/notation-limit.ts";
 import { type PeggySyntaxError } from "#src/notation/peggy-parser-types.ts";
-import { emitWarning } from "#src/shared/max/v8-max-console.ts";
+import {
+  emitWarning,
+  emitWarningOnce,
+} from "#src/shared/max/v8-max-console.ts";
 import { type NoteEvent, type BarCopyNote } from "../../types.ts";
 import {
   clearCarriedStreams,
@@ -251,23 +255,13 @@ function processElementInLoop(
   notesByBar: Map<number, BarCopyNote[]>,
   events: NoteEvent[],
 ): void {
-  if (element.destination?.range !== undefined) {
-    const result = handleBarCopyRangeDestination(
-      element as BarCopyElement,
-      beatsPerBar,
-      timeSigDenominator,
-      notesByBar,
-      events,
-      extractBufferState(state),
-    );
+  const isRangeCopy = element.destination?.range !== undefined;
 
-    if (result.currentTime) {
-      state.currentTime = result.currentTime;
-    }
-
-    clearCarriedStreams(state);
-  } else if (element.destination?.bar !== undefined) {
-    const result = handleBarCopySingleDestination(
+  if (isRangeCopy || element.destination?.bar !== undefined) {
+    const handleBarCopy = isRangeCopy
+      ? handleBarCopyRangeDestination
+      : handleBarCopySingleDestination;
+    const result = handleBarCopy(
       element as BarCopyElement,
       beatsPerBar,
       timeSigDenominator,
@@ -384,6 +378,8 @@ export function interpretNotation(
     );
   }
 
+  warnFirstBeatPastBar(ast, beatsPerBar);
+
   // Apply v0 deletions as final post-processing step
   return applyV0Deletions([...existingNotes, ...events]);
 }
@@ -444,6 +440,23 @@ function checkExpansionCounts(ast: ASTElement[]): void {
 
         checkNotationLimit(end - start + 1, `Bar range ${start}-${end}`);
       }
+    }
+  }
+}
+
+// Warn about the first written beat past its bar, once per request however many
+// clips take the string. Only a repeat's start counts: running on over the bar
+// line is what repeats are for.
+function warnFirstBeatPastBar(ast: ASTElement[], beatsPerBar: number): void {
+  for (const { beat } of ast) {
+    const written = typeof beat === "object" ? beat.start : beat;
+    const message =
+      written == null ? null : beatPastBarMessage(written, beatsPerBar);
+
+    if (message != null) {
+      emitWarningOnce("notes-beat-past-bar", message);
+
+      return;
     }
   }
 }

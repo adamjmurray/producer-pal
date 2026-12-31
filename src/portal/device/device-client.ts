@@ -1,12 +1,11 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { VERSION } from "#src/shared/config.ts";
-import { detectAlteredReply } from "./detect-altered-reply.ts";
+import { inOrderFetch } from "#src/shared/mcp/in-order-fetch.ts";
+import { checkReply } from "./check-reply.ts";
 import {
   type BridgeOptions,
   requestHeaderTransportOptions,
@@ -31,12 +30,13 @@ export interface DeviceClient {
 export function createDeviceClient(
   url: URL,
   options: BridgeOptions,
-  replyAltered: (mcpUrl: string) => Promise<boolean> = detectAlteredReply,
+  replyAltered: (mcpUrl: string) => Promise<boolean> = async (mcpUrl) =>
+    (await checkReply(mcpUrl)) === "altered",
 ): DeviceClient {
-  const transport = new StreamableHTTPClientTransport(
-    url,
-    requestHeaderTransportOptions(options),
-  );
+  const transport = new StreamableHTTPClientTransport(url, {
+    ...requestHeaderTransportOptions(options),
+    fetch: inOrderFetch(),
+  });
   const client = new Client({ name: "producer-pal-portal", version: VERSION });
   let checked = false;
 

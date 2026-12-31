@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The one way a write tool runs: name the targets, check the call,
@@ -17,6 +15,7 @@ import { warnIgnored } from "#src/shared/max/ignored-wording.ts";
 import { emitWarning } from "#src/shared/max/v8-max-console.ts";
 import { assembleEntries } from "./helpers/assemble-entries.ts";
 import { type CallJournal, callJournal } from "./helpers/call-landed.ts";
+import { noteFrozenTracks } from "./helpers/frozen-notes.ts";
 import { afterMaybe } from "./helpers/maybe-async.ts";
 import { noteMovedPaths } from "./helpers/moved-paths.ts";
 import { resolveTargets } from "./helpers/resolve-targets.ts";
@@ -138,7 +137,8 @@ function finish<Args, Parsed, P, Checked, E extends object, Each>(
   // paths to fix up or claims to make.
   // Nothing written and nothing noted as landed: the call changed nothing.
   const changedNothing = (): boolean =>
-    !outcomes.includes("written") && !journal.touched();
+    spec.landingsChangeSet?.(checked) === false ||
+    (!outcomes.includes("written") && !journal.touched());
   let result;
 
   try {
@@ -159,7 +159,7 @@ function finish<Args, Parsed, P, Checked, E extends object, Each>(
   const keep = outcomes.includes("written")
     ? (detail: string): void =>
         emitWarning(
-          `Final step failed: ${detail}; results may be incomplete and paths or ids out of date; read them again before relying on them.`,
+          `Final step failed: ${detail}; results may be incomplete or out of date; read them again before relying on them.`,
         )
     : undefined;
 
@@ -178,7 +178,13 @@ function finish<Args, Parsed, P, Checked, E extends object, Each>(
     () => {
       verdict.unchanged = changedNothing();
       // After the writes and the tool's settle: the paths are where they stay.
-      noteMovedPaths(spec.locate, { targets, checked, entries, outcomes });
+      const written = { targets, checked, entries, outcomes };
+
+      noteFrozenTracks(spec.unheardWhenFrozen, {
+        ...written,
+        landed: runs.map(({ landed }) => landed),
+      });
+      noteMovedPaths(spec.locate, written);
 
       return result;
     },

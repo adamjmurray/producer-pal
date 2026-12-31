@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -8,7 +6,7 @@ import {
   fixParses as fixParsesWith,
   type SyntaxFailure,
 } from "#src/notation/peggy-error-formatter.ts";
-import { parse } from "../transform-parser.ts";
+import { parse, type ParseOptions } from "../transform-parser.ts";
 import { isTransformSharp } from "./transform-comments.ts";
 
 /** A transform line that failed to parse, split where the parse stopped. */
@@ -19,20 +17,27 @@ export interface FailedLine {
   before: string;
   /** The line from where the parse failed, comments removed and trimmed */
   rest: string;
+  /** The meter the line was parsed in */
+  options?: ParseOptions;
 }
 
 /**
  * Split a failing line at the failure, with comments removed.
  * @param failure - Where the parse stopped
+ * @param options - The options the failed parse ran with
  * @returns The line's parts
  */
-export function readFailedLine(failure: SyntaxFailure): FailedLine {
+export function readFailedLine(
+  failure: SyntaxFailure,
+  options?: ParseOptions,
+): FailedLine {
   const { line: code, column } = commentFreeLine(failure, isTransformSharp);
 
   return {
     code,
     before: code.slice(0, column),
     rest: code.slice(column).trim(),
+    options,
   };
 }
 

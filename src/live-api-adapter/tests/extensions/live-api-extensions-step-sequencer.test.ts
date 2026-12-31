@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -24,6 +22,14 @@ function plainMidiClip(): RegisteredMockObject {
     path: livePath.track(0).clipSlot(0).clip(),
     type: "Clip",
     properties: { is_midi_clip: 1 },
+  });
+}
+
+function audioClip(): RegisteredMockObject {
+  return registerMockObject("clip-1", {
+    path: livePath.track(0).clipSlot(0).clip(),
+    type: "Clip",
+    properties: { is_midi_clip: 0, is_audio_clip: 1 },
   });
 }
 
@@ -67,14 +73,39 @@ describe("LiveAPI extensions - isStepSequencerClip", () => {
   });
 
   it("never reads midi_clip_type on an audio clip, which refuses it", () => {
-    const mock = registerMockObject("clip-1", {
-      path: livePath.track(0).clipSlot(0).clip(),
-      type: "Clip",
-      properties: { is_midi_clip: 0, is_audio_clip: 1 },
-    });
+    const mock = audioClip();
 
     expect(LiveAPI.from("id clip-1").isStepSequencerClip).toBe(false);
     expect(mock.get).not.toHaveBeenCalledWith("midi_clip_type");
+  });
+
+  it("is false for an audio clip even where midi_clip_type would read [1]", () => {
+    const mock = audioClip();
+
+    setMidiClipType(mock, "step-sequencer");
+
+    expect(LiveAPI.from("id clip-1").isStepSequencerClip).toBe(false);
+    expect(mock.get).not.toHaveBeenCalledWith("midi_clip_type");
+  });
+
+  it("answers for each clip separately within one request", () => {
+    setMidiClipType(plainMidiClip(), "step-sequencer");
+    setMidiClipType(
+      registerMockObject("clip-2", {
+        path: livePath.track(0).clipSlot(1).clip(),
+        type: "Clip",
+        properties: { is_midi_clip: 1 },
+      }),
+      "notes",
+    );
+    beginLiveApiScope();
+
+    try {
+      expect(LiveAPI.from("id clip-1").isStepSequencerClip).toBe(true);
+      expect(LiveAPI.from("id clip-2").isStepSequencerClip).toBe(false);
+    } finally {
+      endLiveApiScope();
+    }
   });
 
   it("reads midi_clip_type once per clip in a request", () => {

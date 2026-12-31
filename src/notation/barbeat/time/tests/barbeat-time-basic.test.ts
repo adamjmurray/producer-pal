@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Claude Code (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -166,12 +164,31 @@ describe("barbeat-time utilities", () => {
         );
       });
 
-      it("does not warn for beats within the bar or on the next downbeat", () => {
-        barBeatToMusicalBeats("1|4", 4); // within bar
-        barBeatToMusicalBeats("1|4.5", 4); // sub-beat within bar
-        barBeatToMusicalBeats("1|5", 4); // next bar's downbeat (beatsPerBar+1)
+      it("does not warn for beats within the bar", () => {
+        barBeatToMusicalBeats("1|4", 4);
+        barBeatToMusicalBeats("1|4.5", 4);
 
         expect(emitWarning).not.toHaveBeenCalled();
+      });
+
+      it("warns for the next bar's downbeat, except as a range's end", () => {
+        barBeatToMusicalBeats("1|5", 4, undefined, true);
+
+        expect(emitWarning).not.toHaveBeenCalled();
+
+        barBeatToMusicalBeats("1|5", 4);
+
+        expect(emitWarning).toHaveBeenCalledWith(
+          expect.stringContaining("Beat 5 exceeds the bar (beatsPerBar=4)"),
+        );
+      });
+
+      it("warns for a range end past the next bar's downbeat", () => {
+        barBeatToMusicalBeats("1|6", 4, undefined, true);
+
+        expect(emitWarning).toHaveBeenCalledWith(
+          expect.stringContaining("Beat 6 exceeds the bar (beatsPerBar=4)"),
+        );
       });
     });
 

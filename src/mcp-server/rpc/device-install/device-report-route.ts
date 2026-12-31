@@ -1,9 +1,7 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { DEVICE_REPORT_ROUTE } from "#src/shared/max/device-install-contract.ts";
+import { DEVICE_REPORT_ROUTE } from "#src/shared/max/contracts/device-install-contract.ts";
 import { registerNodeRoute } from "../node-request-protocol.ts";
 import { requireString } from "../route-string-args.ts";
 import { syncDeviceInstallNotice } from "./device-install-notice.ts";

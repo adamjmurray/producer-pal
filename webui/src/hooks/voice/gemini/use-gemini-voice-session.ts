@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Session } from "@google/genai";
@@ -30,7 +28,7 @@ import {
   seedGeminiContext,
   startGeminiMic,
 } from "#webui/hooks/voice/gemini/gemini-session-resources";
-import { extractErrorMessage } from "#webui/hooks/voice/helpers/response-failure";
+import { connectFailureMessage } from "#webui/hooks/voice/helpers/response-failure";
 import {
   type UseVoiceSessionReturn,
   type VoiceStatus,
@@ -297,9 +295,11 @@ export function useGeminiVoiceSession(
         }
 
         setStatus("error");
-        setError(extractErrorMessage(err));
+        setError(connectFailureMessage(err));
         await cleanup();
       }
+
+      return undefined;
     },
     [
       mcpUrl,

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type PathLike } from "#src/shared/live-api-path-builders.ts";
@@ -9,6 +7,14 @@ import {
   livePath,
   registerMockObject,
 } from "../update-device-test-helpers.ts";
+
+/** What the rack's entry says when an instrument went into it. */
+export const INSTRUMENT_AUTOMATION_GONE =
+  "any automation on the instrument is gone";
+
+/** What it says when a device came from another track than the rack's. */
+export const VISITOR_AUTOMATION_GONE =
+  "any automation on devices from other tracks is gone";
 
 /** Error thrown by the mock track's insert_device in wrap-failure tests. */
 export const INSERT_DEVICE_FAILURE = "insert_device failed";

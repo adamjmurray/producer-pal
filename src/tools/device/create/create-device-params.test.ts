@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
@@ -179,7 +177,7 @@ describe("createDevice params", () => {
             name: "Threshold",
             value: -60,
             detail: expect.stringContaining(
-              "so -100 was set to the nearest valid value",
+              "so -100 dB was set to the nearest valid value",
             ),
           },
         ],

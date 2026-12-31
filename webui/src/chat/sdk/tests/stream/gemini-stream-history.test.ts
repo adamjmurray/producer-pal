@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +11,7 @@ import {
   expectEmptyArgsStep,
   expectFailedToolRun,
   expectCutOffWithNotice,
+  expectFilteredWithNotice,
   expectHttpFailure,
   expectStreamFailure,
   httpError,
@@ -21,7 +20,6 @@ import {
   startChat,
   stubProviderFetch,
   toolLimitReachedAfter,
-  FILTER_NOTICE,
 } from "./raw-stream-harness";
 
 vi.mock(import("#webui/chat/sdk/mcp-tools"), async () => {
@@ -396,12 +394,7 @@ describe("Gemini stream to history", () => {
       async (_name, events) => {
         stubProviderFetch([events]);
 
-        const history = await say(await gemini(), "Hmm");
-
-        expect(history).toStrictEqual([
-          { role: "user", content: "Hmm" },
-          { role: "assistant", content: FILTER_NOTICE, isError: true },
-        ]);
+        expectFilteredWithNotice(await say(await gemini(), "Hmm"), "Hmm");
       },
     );
 

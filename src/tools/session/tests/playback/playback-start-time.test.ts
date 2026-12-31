@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -111,13 +109,13 @@ describe("playback - arrangement start position", () => {
     expect(result.startTime).toBeUndefined();
   });
 
-  it("puts the start position back after stopping, and says nothing", () => {
+  it("puts the start position back after stopping, and says nothing", async () => {
     // Live's second press of stop sends the start position to the top, so
     // stop writes back what it read. The caller's position outlives the
     // transport, and a call that changed nothing reports nothing.
     liveSet = setupPlaybackLiveSet({ start_time: 32 });
 
-    const result = playback({ action: "stop" });
+    const result = await playback({ action: "stop" });
 
     expectLiveSetProperty(liveSet, "start_time", 32);
     expect(result.startTime).toBeUndefined();
@@ -137,10 +135,10 @@ describe("playback - arrangement start position", () => {
     expect(result.startTime).toBe("9|1");
   });
 
-  it("parks the start position on stop, for the next play", () => {
+  it("parks the start position on stop, for the next play", async () => {
     liveSet = setupPlaybackLiveSet({ start_time: 32 });
 
-    const result = playback({ action: "stop", startTime: "9|1" });
+    const result = await playback({ action: "stop", startTime: "9|1" });
 
     // The write is what matters; it landed where it was put, so it goes unsaid.
     expectLiveSetProperty(liveSet, "start_time", 32);

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { z } from "zod";
@@ -23,6 +21,6 @@ export const GBNF_REPETITION_LIMIT = 2000;
  */
 export function boundedString(max: number): z.ZodString {
   return z.string().refine((value) => value.length <= max, {
-    message: `must be at most ${max} characters`,
+    error: `must be at most ${max} characters`,
   });
 }

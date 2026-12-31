@@ -1,8 +1,7 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { RENDERED_CHANGES } from "./entries/rendered-changes.ts";
 import { type ClipContext } from "#src/notation/transform/helpers/transform-context.ts";
 import { applyAudioTransform } from "#src/notation/transform/transform-audio-evaluator.ts";
 import {
@@ -67,15 +66,16 @@ export function setAudioParameters(
  * @param reasons - What each clip has to say beyond its result, added to
  * @param looping - Requested looping state
  * @param warping - Requested warp state, for the conflict reason
+ * @returns Whether it turned warp on
  */
 export function forceWarpForLooping(
   clip: LiveAPI,
   reasons: ClipReasons,
   looping: boolean | undefined,
   warping: boolean | undefined,
-): void {
+): boolean {
   if (looping !== true) {
-    return;
+    return false;
   }
 
   // Report before the already-warped bail-out: setAudioParameters skips the
@@ -91,10 +91,12 @@ export function forceWarpForLooping(
   }
 
   if ((clip.getProperty("warping") as number) > 0) {
-    return;
+    return false;
   }
 
   applyAudioClipWarping(clip, true);
+
+  return true;
 }
 
 /**
@@ -213,7 +215,7 @@ export function handleWarpMarkerOperation(
     }
   }
 
-  noteLanded(reasons, "warp markers", { id: clip.id });
+  noteLanded(reasons, RENDERED_CHANGES.warpMarkers, { id: clip.id });
 }
 
 /**

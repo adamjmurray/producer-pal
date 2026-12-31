@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // @vitest-environment happy-dom
@@ -15,8 +13,9 @@ import {
   resetDbCache,
   saveConversation,
 } from "#webui/lib/conversation-db";
-import { IMAGE_DB_NAME, getImageDb } from "#webui/lib/conversations/image-db";
+import { IMAGE_DB_NAME } from "#webui/lib/conversations/image-db";
 import { openTrackedDb } from "#webui/lib/conversations/open-tracked-db";
+import { storedImageCount } from "#webui/test-utils/conversation-image-test-helpers";
 import { createTestRecord } from "#webui/test-utils/conversation-test-helpers";
 import { deleteIndexedDb } from "#webui/test-utils/indexeddb-test-helpers";
 
@@ -86,16 +85,6 @@ function rawGet(db: IDBDatabase, store: string, key: string): Promise<unknown> {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
-}
-
-/**
- * How many images the image database holds.
- * @returns The count
- */
-async function storedImageCount(): Promise<number> {
-  const db = await getImageDb();
-
-  return await db.count("images");
 }
 
 /**

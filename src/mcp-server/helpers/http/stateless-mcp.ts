@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type IncomingMessage, type ServerResponse } from "node:http";
@@ -67,6 +65,9 @@ export async function serveStatelessMcp(
 ): Promise<void> {
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined, // Stateless mode
+    // Don't turn on enableJsonResponse: it holds the headers until the tool is
+    // done, and our clients send the next call when they see them
+    // (in-order-fetch.ts).
   });
 
   // A failed close has nowhere to go: the response is done, and the logger

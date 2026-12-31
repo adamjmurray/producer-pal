@@ -46,6 +46,9 @@ is stacked, a pad id that resolves in one rack and not another.
 - **Read layers by filtering the rack's chains on `in_note`**, never from
   `pad.chains`: its order disagrees with the rack's once a pad is layered, so a
   layer gets another layer's path.
+- **A moved pad is reported where it landed.** The slots never move, so the
+  entry names the destination pad and the chains it received, not the pad they
+  left. What lands on an occupied pad layers, and the entry lists the layers.
 - **A pad has layers, not a name.** Pad reads carry the `chains` array, or a
   `chainCount` when chains weren't asked for.
 - **A chainless pad takes no writes.** Live accepts them, returns 1 and drops

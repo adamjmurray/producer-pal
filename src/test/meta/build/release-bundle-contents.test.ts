@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A release build must not contain the dev-only modules — code execution, or the
@@ -23,10 +21,8 @@ import {
 } from "rolldown";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GEN_UI_REMOTE_SCRIPT_FILES } from "#src/mcp-server/rpc/remote-script/bundle/gen-ui-remote-script-files.ts";
-import {
-  pluginHostSourceDir,
-  readPluginHostSource,
-} from "#src/portal/setup/plugin-host/plugin-host-source.ts";
+import { readPluginHostSource } from "#src/portal/setup/plugin-host/plugin-host-source.ts";
+import { PLUGIN_HOST_WRAPPERS } from "#src/portal/setup/plugin-host/plugin-host-wrappers.ts";
 import { projectRoot, repoPath } from "#src/test/helpers/meta-test-helpers.ts";
 import {
   DEV_BUILD_MARKER,
@@ -188,6 +184,11 @@ describe.each(BUNDLES)("release bundle: $name", ({ name, stubs }) => {
     expect(chunkCode[name]).not.toContain(DEV_BUILD_MARKER);
   });
 
+  // Max silently refuses to run a script file with a raw NUL byte in it.
+  it("has no raw NUL bytes", () => {
+    expect(chunkCode[name]?.split("\0")).toHaveLength(1);
+  });
+
   // A dev-only debug tool: ENABLE_LIVE_API picks it, so a release leaves it out.
   it("does not carry the ppal-plugin-host tool", () => {
     expect(chunkCode[name]).not.toContain('"ppal-plugin-host"');
@@ -322,17 +323,17 @@ describe("gen-UI remote script files", () => {
   });
 });
 
-// Hosting ships in every build: the `hosted` param, the wrappers' bytes and the
-// code that installs them.
+// Hosting ships in every build: the `hosted` param, the companion devices'
+// bytes (wrappers, MPE adapter, listener) and the code that installs them.
 describe("hosted plug-ins", () => {
   const NODE_BUNDLES = ["mcp-server", "portal"] as const;
   // The start of each file, which differs by device type.
-  const wrapperBytes = Object.values(
-    readPluginHostSource(pluginHostSourceDir(projectRoot)),
-  ).map((base64) => base64.slice(0, 200));
+  const wrapperBytes = Object.values(readPluginHostSource(projectRoot)).map(
+    (base64) => base64.slice(0, 200),
+  );
 
-  it("finds the wrapper files to look for", () => {
-    expect(new Set(wrapperBytes).size).toBe(2);
+  it("finds the device files to look for", () => {
+    expect(new Set(wrapperBytes).size).toBe(PLUGIN_HOST_WRAPPERS.length);
     expect(wrapperBytes.every((bytes) => bytes.length === 200)).toBe(true);
   });
 
@@ -344,7 +345,12 @@ describe("hosted plug-ins", () => {
     expect(chunkCode["live-api-adapter"]).toContain("detectHostedPlugin");
   });
 
-  it.each(NODE_BUNDLES)("%s: embeds both wrappers", (name) => {
+  it("reads the listener", () => {
+    expect(chunkCode["live-api-adapter"]).toContain("listener_read");
+    expect(chunkCode["mcp-server"]).toContain("audioReference");
+  });
+
+  it.each(NODE_BUNDLES)("%s: embeds every companion device", (name) => {
     for (const bytes of wrapperBytes) {
       expect(chunkCode[name]).toContain(bytes);
     }
@@ -367,10 +373,7 @@ const readUi = (dir: string): string =>
 // The chat UI carries the plug-in host install UI in every build. The UI is
 // minified, so a name left in it is real code.
 describe("plug-in host chat UI", () => {
-  const text = [
-    "Install the plug-in wrapper devices",
-    "Plug-in wrapper devices:",
-  ];
+  const text = ["Install the companion devices", "Companion devices:"];
 
   it.each([...text, "pluginHost"])("a release chat-ui.html has %s", (str) => {
     expect(readUi(releaseUiDir)).toContain(str);
@@ -406,6 +409,13 @@ describe("generative-UI chat panel", () => {
   it.each(text)("a gen-UI chat-ui.html has %s", (str) => {
     expect(readUi(genUiDir)).toContain(str);
   });
+});
+
+// The device bundle inlines this file, and browsers turn a raw NUL into U+FFFD.
+it("has no raw NUL bytes in either chat UI", () => {
+  for (const dir of [releaseUiDir, genUiDir]) {
+    expect(readUi(dir).split("\0")).toHaveLength(1);
+  }
 });
 
 it("finds a built chat UI for each variant", () => {

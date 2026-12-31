@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Read-only REST endpoint that assembles a spawned subagent worker's SYSTEM
@@ -33,6 +31,7 @@ import {
 } from "../helpers/global-context/global-context-inject.ts";
 import { rejectForeignOriginWrite } from "../helpers/http/browser/request-origin.ts";
 import { resolveRequestProfile } from "../helpers/http/request-profile.ts";
+import { toolTimeouts } from "../helpers/request-overrides/tool-timeouts.ts";
 import { readSkillOverrides } from "../helpers/skill-overrides-store.ts";
 import { withRemoteScriptAnswer } from "../helpers/skills-inject.ts";
 import { type McpResponse } from "../max-api-adapter.ts";
@@ -44,6 +43,7 @@ export interface SubagentBriefingConfig {
   notation: Notation;
   smallModelMode: boolean;
   liveApiEnabled: boolean;
+  sampleAudioEnabled: boolean;
   /** This Live Set's context blob, held by the Max device (config, not fs). */
   projectContext: string;
 }
@@ -113,10 +113,8 @@ export function registerSubagentBriefingRoute(
       res.set("Cache-Control", "no-store");
 
       const config = getConfig();
-      const { notation, smallModelMode, tools } = resolveRequestProfile(
-        req,
-        config,
-      );
+      const { notation, smallModelMode, tools, sampleAudioEnabled } =
+        resolveRequestProfile(req, config);
 
       let liveSet: string;
 
@@ -134,6 +132,7 @@ export function registerSubagentBriefingRoute(
           smallModelMode,
           tools,
           audience: "subagent",
+          sampleAudio: sampleAudioEnabled,
         }),
         readSkillOverrides(),
         (message) => nodeWarn(`Subagent briefing skills: ${message}`),
@@ -225,7 +224,7 @@ async function readLiveSetOverview(
   const result = (await callLiveApi(
     "ppal-connect",
     {},
-    { compactOutput: true },
+    { compactOutput: true, timeoutMs: toolTimeouts().builtInMs },
   )) as McpResponse;
   const text = result.content[0]?.text ?? "";
 

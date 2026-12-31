@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Codex (OpenAI)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -15,6 +13,7 @@ import { requireAgentCliTransport } from "#evals/chat/agent-cli/agent-cli-regist
 import { type EvalProvider } from "#evals/scenarios/types.ts";
 import {
   LOCAL_DEFAULT_BASE_URL,
+  localApiKey,
   PROVIDERS,
   PROVIDER_CONFIGS,
   validateApiKey,
@@ -173,8 +172,10 @@ async function fetchModelsForProvider(
         },
       );
 
+    case "antigravity":
     case "claude-code":
     case "codex-code":
+    case "vibe":
       // Fixed name set (no models endpoint); read from the transport so the
       // listing can't advertise a name the CLI can't resolve.
       return requireAgentCliTransport(provider).models;
@@ -205,7 +206,7 @@ async function fetchModelsForProvider(
         options.baseUrl ?? process.env.LOCAL_BASE_URL ?? LOCAL_DEFAULT_BASE_URL;
 
       return await fetchOpenAiStyleIds(`${baseUrl}/models`, {
-        Authorization: `Bearer ${validateApiKey(PROVIDER_CONFIGS.local)}`,
+        Authorization: `Bearer ${localApiKey(baseUrl)}`,
       });
     }
 

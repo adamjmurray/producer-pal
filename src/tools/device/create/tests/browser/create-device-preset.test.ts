@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A `preset` is looked up in Live's browser, among the named device's presets
@@ -253,6 +251,13 @@ describe("createDevice — from a preset", () => {
     await expect(createDevice({ preset: "Abdominal Bass" })).rejects.toThrow(
       "path is required when creating a device",
     );
+    expect(requestNode).not.toHaveBeenCalled();
+  });
+
+  it("doesn't look up the device a preset is for just to ask for a path", async () => {
+    await expect(
+      createDevice({ device: "Pro-Q 4", preset: "Abdominal Bass" }),
+    ).rejects.toThrow("path is required when creating a device");
     expect(requestNode).not.toHaveBeenCalled();
   });
 

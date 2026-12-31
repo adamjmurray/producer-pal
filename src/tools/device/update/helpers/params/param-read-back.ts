@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { AUTOMATION_OVERRIDDEN } from "#src/tools/shared/arrangement/tracks/automation-override.ts";
@@ -71,6 +69,11 @@ export function refreshParamValues(outcomes: ParamOutcome[]): ParamResult[] {
     // nothing anywhere to say the value never arrived.
     if ("read" in entry) {
       const value = entry.read();
+      const failed = entry.writeFailed?.(value);
+
+      if (typeof failed === "object") {
+        return { name: entry.name, value: null, detail: failed.detail };
+      }
 
       if (value === undefined) {
         return unlandedPseudoParam(entry, NO_VALUE_AFTER_WRITE);
@@ -78,8 +81,6 @@ export function refreshParamValues(outcomes: ParamOutcome[]): ParamResult[] {
 
       // A device that ignored the write left the value it already had, and
       // reporting that as the value would read as a write that landed.
-      const failed = entry.writeFailed?.(value);
-
       return failed == null
         ? { name: entry.name, value }
         : unlandedPseudoParam(entry, failed);

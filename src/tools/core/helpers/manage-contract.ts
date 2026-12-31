@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What V8 and Node share about ppal-manage: the actions, the Node routes V8
@@ -34,8 +32,7 @@ export const MANAGE_ACTION_ALIASES = {
  *   anything else comes back as it was
  */
 export function canonicalManageAction(action: unknown): unknown {
-  return typeof action === "string" &&
-    Object.keys(MANAGE_ACTION_ALIASES).includes(action)
+  return Object.keys(MANAGE_ACTION_ALIASES).includes(action as string)
     ? MANAGE_ACTION_ALIASES[action as keyof typeof MANAGE_ACTION_ALIASES]
     : action;
 }

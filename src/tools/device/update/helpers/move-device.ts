@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { errorMessage } from "#src/shared/error-message.ts";
@@ -27,6 +25,10 @@ import {
   type InsertionPathResolution,
   resolveInsertionPath,
 } from "#src/tools/shared/device/helpers/path/insertion-path.ts";
+import {
+  positionBeforeKeepLast,
+  refreshListener,
+} from "#src/tools/device/placement/keep-last-listener.ts";
 import { nothingAtPath } from "#src/tools/shared/device/helpers/path/device-path-to-live-api.ts";
 import { pathPrefix } from "#src/tools/shared/validation/object-path-for-api.ts";
 import { type DryWalk } from "#src/tools/shared/device/helpers/chain-auto-creation.ts";
@@ -169,6 +171,8 @@ export function checkMoveDestination(
  * @param destination - The container, and the index in it (null appends)
  * @param destination.container - Where the device goes
  * @param destination.position - Index in the container, or null to append
+ * @param destination.listener - The device is known to be a PPal Listener, so
+ *   it isn't asked
  * @param source - As in moveDeviceToPath
  * @param reportPath - How to spell the destination back to the caller
  * @param notes - As in moveDeviceToPath
@@ -179,7 +183,10 @@ export function moveDeviceIntoContainer(
   {
     container,
     position,
-  }: Pick<InsertionPathResolution, "container" | "position">,
+    listener,
+  }: Pick<InsertionPathResolution, "container" | "position"> & {
+    listener?: boolean;
+  },
   source: LiveAPI | null,
   reportPath: string,
   notes?: TargetNotes,
@@ -216,8 +223,13 @@ export function moveDeviceIntoContainer(
     toLiveApiId(container.id),
     // `move_device` always takes an index, so a path that names no slot ("d+"
     // or a bare container) spells the end out: Live takes the device count
-    // itself as "append", which is where create-device puts one too.
-    position ?? container.getChildIds("devices").length,
+    // itself as "append", which is where create-device puts one too. Never
+    // past a listener that keeps itself last.
+    positionBeforeKeepLast(
+      container,
+      slotAsLiveCounts(device, container, position),
+      { device, listener },
+    ) ?? container.getChildIds("devices").length,
   );
 
   // Live drops some moves without a word. Check rather than assume: the device
@@ -226,6 +238,9 @@ export function moveDeviceIntoContainer(
   if (!container.getChildIds("devices").includes(toLiveApiId(device.id))) {
     return { outcome: "refused", reason: refusalReason(device, container) };
   }
+
+  // A listener that changed chains looks at where it is now.
+  refreshListener(device);
 
   if (carry != null) {
     carryChainMixer(carry, container, notes);
@@ -236,6 +251,30 @@ export function moveDeviceIntoContainer(
   }
 
   return { outcome: "moved" };
+}
+
+/**
+ * The index to hand `move_device` so the device ends up at `position`. Live
+ * reads the index against the container as it is now, device included, and
+ * puts the device before whatever sits there. So a slot later in the device's
+ * own container is one higher: without this, a move one slot later does
+ * nothing and a longer one lands a slot early.
+ * @param device - The device being moved
+ * @param container - Where it is going
+ * @param position - The index it should end up at, or null to append
+ * @returns The index for `move_device`; null still appends
+ */
+function slotAsLiveCounts(
+  device: LiveAPI,
+  container: LiveAPI,
+  position: number | null,
+): number | null {
+  const ids = container.getChildIds("devices");
+  const current = ids.indexOf(toLiveApiId(device.id));
+
+  return position != null && current !== -1 && position > current
+    ? Math.min(position + 1, ids.length)
+    : position;
 }
 
 /**

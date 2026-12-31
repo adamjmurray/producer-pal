@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { paramNamesSomething } from "#src/tools/shared/helpers/param-presence.ts";
@@ -22,10 +20,11 @@ export function isSwitchedOff(param: string, value: unknown): boolean {
   return SWITCHES.has(param) && value === false;
 }
 
-/** Destinations, positions and splits: a blank one names nothing, so it is
- * unsent (unlike a blank `name`, which clears it). */
+/** Destinations, positions, splits and sources: a blank one names nothing, so
+ * it is unsent (unlike a blank `name`, which clears it). */
 const NAMING_PARAMS = new Set([
   "toPath",
+  "copyParamsFrom",
   "toSlot",
   "arrangementStart",
   "arrangementLength",

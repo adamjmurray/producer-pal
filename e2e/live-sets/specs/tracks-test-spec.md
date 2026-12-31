@@ -34,25 +34,29 @@ s1–s7 stay empty on every track, as destinations for creates, copies and moves
 
 ### Tracks
 
-| Track | Name          | Type  | Inside | Devices      | s0 clip     | Arrangement    |
-| ----- | ------------- | ----- | ------ | ------------ | ----------- | -------------- |
-| t0    | Source MIDI   | MIDI  | —      | Operator     | 1-bar MIDI  | 1-bar at 1\|1  |
-| t1    | Source Audio  | Audio | —      | None         | sample.aiff | sample at 1\|1 |
-| t2    | Frozen MIDI   | MIDI  | —      | Operator     | 1-bar MIDI  | Empty          |
-| t3    | Frozen Audio  | Audio | —      | None         | sample.aiff | Empty          |
-| t4    | Outer         | Group | —      | None         | —           | —              |
-| t5    | Outer Track   | MIDI  | t4     | None         | 1-bar MIDI  | Empty          |
-| t6    | Inner         | Group | t4     | None         | —           | —              |
-| t7    | Inner Track 1 | MIDI  | t6     | None         | 1-bar MIDI  | Empty          |
-| t8    | Inner Track 2 | MIDI  | t6     | None         | 1-bar MIDI  | Empty          |
-| t9    | Shell         | Group | —      | None         | —           | —              |
-| t10   | Core          | Group | t9     | None         | —           | —              |
-| t11   | Core Track    | MIDI  | t10    | None         | Empty       | Empty          |
-| t12   | PPAL          | MIDI  | —      | Producer Pal | Empty       | Empty          |
+| Track | Name          | Type  | Inside | Devices      | s0 clip     | Arrangement                |
+| ----- | ------------- | ----- | ------ | ------------ | ----------- | -------------------------- |
+| t0    | Source MIDI   | MIDI  | —      | Operator     | 1-bar MIDI  | 1-bar at 1\|1              |
+| t1    | Source Audio  | Audio | —      | None         | sample.aiff | sample at 1\|1             |
+| t2    | Frozen MIDI   | MIDI  | —      | Operator     | 1-bar MIDI  | 1-bar at 1\|1 and 2\|1     |
+| t3    | Frozen Audio  | Audio | —      | None         | sample.aiff | drum-loop-1bar.wav at 1\|1 |
+| t4    | Outer         | Group | —      | None         | —           | —                          |
+| t5    | Outer Track   | MIDI  | t4     | None         | 1-bar MIDI  | Empty                      |
+| t6    | Inner         | Group | t4     | None         | —           | —                          |
+| t7    | Inner Track 1 | MIDI  | t6     | None         | 1-bar MIDI  | Empty                      |
+| t8    | Inner Track 2 | MIDI  | t6     | None         | 1-bar MIDI  | Empty                      |
+| t9    | Shell         | Group | —      | None         | —           | —                          |
+| t10   | Core          | Group | t9     | None         | —           | —                          |
+| t11   | Core Track    | MIDI  | t10    | None         | Empty       | Empty                      |
+| t12   | PPAL          | MIDI  | —      | Producer Pal | Empty       | Empty                      |
 
 - **Every non-group track** also ends with Channel EQ and Utility, from the
   author's default track preset. So t12's Producer Pal is d0.
-- **t2, t3:** frozen in Live.
+- **t2, t3:** frozen in Live, with their arrangement clips already there: a
+  frozen track takes no new ones.
+- **t2's arrangement clips** touch, so lengthening the first runs into the
+  second. The bars after 2|1 stay empty, so the second can grow.
+- **t3's arrangement clip** is warped and looping, 1 bar long.
 - **t4–t8:** an outer group holding a track and an inner group. For delete,
   duplicate and playback at every depth.
 - **t9–t11:** each group's only member is a group or track. Live won't delete
@@ -64,7 +68,8 @@ The MIDI clips' notes don't matter. A few quarter notes are enough.
 ### Freeze files
 
 Freezing writes audio into `Samples/Processed/Freeze/`. It's committed with the
-`.als`, or the tracks wouldn't be frozen in a fresh clone.
+`.als`, or the tracks wouldn't be frozen in a fresh clone. Freezing again writes
+new files, so delete the ones the Set no longer uses.
 
 The Set finds that audio relative to the project folder, and Live only treats a
 folder as a project when it holds `Ableton Project Info/`. Git drops empty
@@ -91,15 +96,17 @@ time that Set opens, because that Set's context is empty.
 
 ## Test Coverage Matrix
 
-| Feature                                | Location                  |
-| -------------------------------------- | ------------------------- |
-| Frozen MIDI track                      | t2                        |
-| Frozen audio track                     | t3                        |
-| Copy/move sources for frozen cases     | t0, t1 (s0 + arrangement) |
-| Nested group                           | t4 → t6                   |
-| Track beside a nested group            | t5                        |
-| Group slot firing at every depth       | t4/s0 → t5, t7, t8        |
-| Group that is its parent's only member | t10 in t9                 |
-| Track that is its group's only member  | t11 in t10                |
-| Shared project-context sidecar         | tracks-test-twin.als      |
-| Stale context vs. sidecar              | tracks-test-twin.als      |
+| Feature                                | Location                   |
+| -------------------------------------- | -------------------------- |
+| Frozen MIDI track                      | t2                         |
+| Frozen audio track                     | t3                         |
+| Arrangement clips on a frozen track    | t2 (1\|1, 2\|1), t3 (1\|1) |
+| Split across a live and a frozen track | t1 (1\|1), t2 (2\|1)       |
+| Copy/move sources for frozen cases     | t0, t1 (s0 + arrangement)  |
+| Nested group                           | t4 → t6                    |
+| Track beside a nested group            | t5                         |
+| Group slot firing at every depth       | t4/s0 → t5, t7, t8         |
+| Group that is its parent's only member | t10 in t9                  |
+| Track that is its group's only member  | t11 in t10                 |
+| Shared project-context sidecar         | tracks-test-twin.als       |
+| Stale context vs. sidecar              | tracks-test-twin.als       |

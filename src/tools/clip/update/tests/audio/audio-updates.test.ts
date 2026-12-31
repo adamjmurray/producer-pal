@@ -1,5 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -408,6 +407,16 @@ describe("handleWarpMarkerOperation", () => {
   describe("add operation", () => {
     beforeEach(() => {
       mockClip.getProperty.mockReturnValue("/path/to/audio.wav");
+    });
+
+    it("journals the marker, so a later failure keeps the entry", () => {
+      reasons.journal = vi.fn();
+
+      handleWarpMarkerOperation(mockClip, reasons, "add", 4.0, 88200);
+
+      expect(reasons.journal).toHaveBeenCalledExactlyOnceWith("warp markers", {
+        id: "123",
+      });
     });
 
     it("should add warp marker with sample time", () => {

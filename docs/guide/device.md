@@ -1,3 +1,9 @@
+---
+description:
+  What every control does on the Producer Pal Max for Live device in Ableton
+  Live, from the Main tab to project context, server, and notation settings.
+---
+
 # Max for Live Device
 
 The Producer Pal device is a Max for Live MIDI effect that connects Ableton Live
@@ -16,10 +22,10 @@ to AI by giving it an interface to the Live API.
   **Remote Control** (Setup tab) to also reach it from other computers on your
   network, for
   [phone access](/installation/remote-access#chat-from-a-phone-or-another-computer).
-- **Finish installation…** - Shown while the User Library copy of the device or
-  the remote script is missing or out of date. Opens the Chat UI's
-  [Installation](/guide/chat-ui#installation) tab. Hidden while **Update
-  available** shows.
+- **Finish installation…** - Shown while the User Library copy of the device,
+  the remote script or a companion device is missing or out of date. Opens the
+  Chat UI's [Installation](/guide/chat-ui#installation) tab. Hidden while
+  **Update available** shows.
 - **Update available** - A newer release exists. The **×** dismisses it for that
   version (same as the **×** next to **(update)** in the Chat UI).
 
@@ -78,11 +84,11 @@ editor, the same one the **Open Editor** button opens. See
   and for the `npx producer-pal` bridge set the `MCP_SERVER_ORIGIN` environment
   variable (e.g. `MCP_SERVER_ORIGIN=http://127.0.0.1:3400`), which defaults to
   `http://127.0.0.1:3350`.
-- **Timeout** - Maximum time for AI operations (default: 45 sec, max 55 sec;
-  increase on slow computers if experiencing timeouts during complex
-  operations). The cap stays under 60 sec because that is where most AI clients
-  give up. Past that, you lose the partial results Producer Pal returns when it
-  times out
+- **Sample Audio** - Off by default. Lets AI apps connected to Producer Pal ask
+  for an audio clip's source file. Few apps and models can listen to it yet: see
+  [Sample audio](/features/tools#sample-audio). Saved for this computer, not in
+  the Live Set. The Chat UI has the same setting (Settings → Tools → Send sample
+  audio to MCP clients).
 
 ### Global
 
@@ -107,7 +113,7 @@ built-in [Chat UI](/guide/chat-ui), external MCP clients, and the
 [REST API](/guide/rest-api) alike.
 
 - **Small Model Mode** - Reduces prompt size for local/smaller models like
-  Ollama and Bionic
+  Unsloth, Ollama and Bionic
 - **Notation** - How AI reads and writes clip notes:
   [`barbeat`](/features/midi-notation#bar-beat) (the default),
   [`midi-json`](/features/midi-notation#midi-json), or
@@ -115,8 +121,10 @@ built-in [Chat UI](/guide/chat-ui), external MCP clients, and the
   [MIDI Notation](/features/midi-notation) for what each one is good at
 
 AI is taught the notation at the start of a conversation, so switching notation
-takes full effect in a **new conversation**. In an ongoing chat, AI can still
-read your existing notes in the new notation but will keep writing the old one.
+takes full effect in a **new conversation**. A chat already open in the Chat UI
+keeps reading and writing the old notation. Other AI apps that use the device's
+setting switch right away, even though the AI was taught the old notation, so
+start a new conversation there too.
 
 ### Debug
 

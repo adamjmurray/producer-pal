@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { ignoredText } from "#src/shared/max/ignored-wording.ts";
@@ -58,10 +56,14 @@ export function applyAudioTransform(
     return { gain: null, pitchShift: null };
   }
 
-  // Audio transforms operate on whole-clip gain/pitchShift and never apply a
-  // timeRange, so the meter is irrelevant here; pass 4 to satisfy the
-  // meter-aware grammar. A syntax error throws, as it does for a MIDI clip.
-  const ast = tryParseTransform(transformString, 4, 4, "audio");
+  // Audio ignores a time range but still refuses a backwards one, and which
+  // ranges are backwards depends on the clip's meter.
+  const ast = tryParseTransform(
+    transformString,
+    clipContext?.timeSigDenominator ?? 4,
+    clipContext?.barDuration ?? 4,
+    "audio",
+  );
 
   warnIncompatibleAudioSelectors(ast);
 

@@ -2,14 +2,15 @@
 
 // open-live-set.mjs — open a Live Set (.als), or create a new one, in Ableton
 // Live and wait until it has loaded, answering the dialogs in the way. macOS
-// only.
+// and Windows; the Windows side is in live-windows.mjs.
 //
 // Safe by default: an unsaved-changes prompt is cancelled (nothing opens) and a
 // crash-recovery prompt is left up for the user. Only --discard-unsaved and
 // --discard-recovery throw work away.
 //
-// Live stays in the background (`open -g`, menu clicks through System Events):
-// a focused Live would take the user's own typing, and Return answers a dialog.
+// Live stays in the background (`open -g` and System Events on macOS, posted
+// window messages on Windows): a focused Live would take the user's own
+// typing, and Return answers a dialog.
 //
 // Live windows expose no file path, only a title (the file name without .als, or
 // "Untitled" for a new Set), so "loaded" means: the old Set's Producer Pal
@@ -19,8 +20,9 @@
 // remote script when the Set has no running Producer Pal. With no path and no
 // --new, it adds it to the Set that's open now and opens nothing.
 //
-// PREREQUISITE: Accessibility permission for the app running this (System
-// Settings ▸ Privacy & Security ▸ Accessibility). English Live UI assumed.
+// PREREQUISITE (macOS): Accessibility permission for the app running this
+// (System Settings ▸ Privacy & Security ▸ Accessibility). English Live UI
+// assumed.
 //
 // Usage:
 //   node open-live-set.mjs "My Song Project/My Song.als"
@@ -39,9 +41,20 @@ import { homedir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import {
+  windowsAnswerDialog,
+  windowsDefaultLiveExe,
+  windowsDialogText,
+  windowsLaunch,
+  windowsLiveExe,
+  windowsLiveProcess,
+  windowsMenuItem,
+  windowsWindowTitles,
+} from "./live-windows.mjs";
 
 const execFileAsync = promisify(execFile);
 const PROCESS = "Live"; // System Events process name for Ableton Live
+const IS_WINDOWS = process.platform === "win32";
 const LIVE_BUNDLE_ID = "com.ableton.live"; // shared by every installed Live
 const NEW_SET_NAME = "Untitled"; // a new Set's window title
 const PPAL_PORT = process.env.PPAL_PORT ?? 3350;
@@ -66,6 +79,9 @@ const LOAD_TIMEOUT_MS = 35_000;
 // Live's process can linger briefly after its windows go; launching then can
 // hand the file to the dying process.
 const QUIT_SETTLE_MS = 1_000;
+// Windows: a starting Live drops a Set or menu command handed to it, and its
+// window gets a title up to ~2s before startup ends.
+const STARTUP_SETTLE_MS = 5_000;
 
 // --- CLI ---------------------------------------------------------------------
 
@@ -101,9 +117,10 @@ const USAGE = `Usage: node open-live-set.mjs <path.als> [options]
                        (default: cancel, open nothing)
   --discard-recovery   click No if Live offers to recover work after a crash
                        (default: leave the dialog up and stop)
-  --app <name|path>    Live app to use (default: the running Live, else the
-                       default app for .als files). --new ignores it while
-                       Live is running.
+  --app <name|path>    Live app to use: a name like "Ableton Live 12 Suite",
+                       or a .app or .exe path (default: the running Live,
+                       else the default app for .als files). --new ignores
+                       it while Live is running.
   --timeout <seconds>  give up after this long (default: 120)
   --help, -h           show this help
 
@@ -112,16 +129,16 @@ remote script answers there, else the port in its port file).
 
 Prints {"opened": "<path>" or "new": true, "producerPal": true|false,
 "dismissed": [...]} on stdout, plus "addedProducerPal": {"trackIndex",
-"trackName"} when it added the device. macOS only. Both --discard flags throw
-work away: ask the user first.`;
+"trackName"} when it added the device. macOS and Windows. Both --discard
+flags throw work away: ask the user first.`;
 
 async function main() {
   if (flag("--help") || flag("-h")) {
     console.log(USAGE);
     return;
   }
-  if (process.platform !== "darwin") {
-    throw new Error("macOS only: this drives Live's dialogs with AppleScript");
+  if (process.platform !== "darwin" && !IS_WINDOWS) {
+    throw new Error("macOS and Windows only: Live has no Linux version");
   }
   if (
     flag("--add-producer-pal") &&
@@ -216,6 +233,9 @@ function seconds(value) {
  * @returns {Promise<void>} Resolves when access is granted.
  */
 async function assertAssistiveAccess() {
+  if (IS_WINDOWS) {
+    return; // UI Automation needs no permission
+  }
   // Finder is always running, so this probes the permission, not an app.
   const { error } = await osascript(
     'tell application "System Events" to tell process "Finder" to return count of windows',
@@ -263,6 +283,9 @@ async function openLiveSet({
   const wasServing = await ppalAnswers();
   const titleWasShowing = await windowTitled(name);
 
+  if (IS_WINDOWS) {
+    await windowsWaitForStartup(deadline, timeoutMs, answerDialogs);
+  }
   await (file ? startOpen(file, app) : startNewSet(app, answerDialogs));
   await waitForSet({ name, wasServing, deadline, timeoutMs, answerDialogs });
 
@@ -329,11 +352,9 @@ async function quitLive({ deadline, timeoutMs, answerDialogs }) {
   process.stderr.write("Quitting Live…\n");
   // A menu click returns at once; an AppleScript `quit` would block while the
   // save prompt is up, so the prompt could never be answered.
-  const { error } = await osascript(
-    `tell application "System Events" to tell process "${PROCESS}" to click menu item "Quit Live" of menu "Live" of menu bar 1`,
-  );
+  const error = await clickLiveMenu("Live", "Quit Live", "Quit");
   if (error != null) {
-    throw new Error(`Couldn't click Live → Quit Live: ${error}`);
+    throw new Error(`Couldn't click Quit in Live's menu: ${error}`);
   }
   const gone = async () => (await livePid()) == null;
   if (!(await poll(gone, deadline, answer))) {
@@ -352,6 +373,12 @@ async function quitLive({ deadline, timeoutMs, answerDialogs }) {
  * @returns {Promise<void>} Resolves once `open` has handed it off.
  */
 async function startOpen(file, app) {
+  if (IS_WINDOWS) {
+    const exe = await windowsExe(app);
+    process.stderr.write(`Opening ${file} in ${exe}…\n`);
+    await windowsLaunch(exe, [file]);
+    return;
+  }
   const bundle = app ?? (await runningLiveApp());
   const inApp = bundle ? ` in ${bundle}` : "";
   process.stderr.write(`Opening ${file}${inApp}…\n`);
@@ -368,18 +395,36 @@ async function startOpen(file, app) {
 async function startNewSet(app, answerDialogs) {
   if ((await livePid()) == null) {
     process.stderr.write(`Launching ${app ?? "Live"} with a new Set…\n`);
-    await openInBackground(app ? ["-a", app] : ["-b", LIVE_BUNDLE_ID]);
+    await (IS_WINDOWS
+      ? windowsLaunch(await windowsExe(app), [])
+      : openInBackground(app ? ["-a", app] : ["-b", LIVE_BUNDLE_ID]));
     return;
   }
   await answerDialogs(); // a dialog already up would block the menu
   const ignored = app ? " (--app ignored: Live is running)" : "";
   process.stderr.write(`Creating a new Set${ignored}…\n`);
-  const { error } = await osascript(
-    `tell application "System Events" to tell process "${PROCESS}" to click menu item "New Live Set" of menu "File" of menu bar 1`,
-  );
+  const error = await clickLiveMenu("File", "New Live Set", "New Live Set");
   if (error != null) {
     throw new Error(`Couldn't click File → New Live Set in Live: ${error}`);
   }
+}
+
+/**
+ * Click an item of Live's menu bar. Returns at once, even when it brings up a
+ * dialog.
+ * @param {string} menu - The menu on macOS.
+ * @param {string} item - The item on macOS.
+ * @param {string} windowsItem - The item on Windows, where menus differ.
+ * @returns {Promise<string | null>} The error, or null once it's clicked.
+ */
+async function clickLiveMenu(menu, item, windowsItem) {
+  if (IS_WINDOWS) {
+    return windowsMenuItem(windowsItem);
+  }
+  const { error } = await osascript(
+    `tell application "System Events" to tell process "${PROCESS}" to click menu item "${item}" of menu "${menu}" of menu bar 1`,
+  );
+  return error;
 }
 
 /**
@@ -568,6 +613,10 @@ function waitForPpal(until, answerDialogs) {
  *   isn't running.
  */
 async function runningLiveApp() {
+  if (IS_WINDOWS) {
+    const live = await windowsLiveProcess();
+    return live?.exe;
+  }
   const pid = await livePid();
   if (pid == null) {
     return undefined;
@@ -588,6 +637,10 @@ async function runningLiveApp() {
  *   running.
  */
 async function livePid() {
+  if (IS_WINDOWS) {
+    const live = await windowsLiveProcess();
+    return live?.pid;
+  }
   try {
     const { stdout } = await execFileAsync("pgrep", ["-x", PROCESS]);
     return stdout.trim().split("\n")[0];
@@ -672,7 +725,7 @@ async function answerDialog(discard, dismissed, verb = "opened") {
     );
   } else if (tag === "newer") {
     throw new Error(
-      `Live would not open the Set.${said} A Set saved by a newer Live can't be opened by an older one; use --app to open it with a newer Live if one is installed.`,
+      `Live would not open the Set.${said} A Set saved by a newer Live can't be opened by an older one (Live on Windows calls it corrupt); use --app to open it with a newer Live if one is installed.`,
     );
   }
 }
@@ -682,9 +735,13 @@ async function answerDialog(discard, dismissed, verb = "opened") {
  * the Accessibility grant is fine, and a fresh one is let back in, so a refusal
  * restarts System Events and retries once before failing.
  * @param {{unsaved: boolean, recovery: boolean}} discard - What may be lost.
+ * @param {string} [platform] - The OS (defaults to this one).
  * @returns {Promise<string | null>} The script's output.
  */
-export async function runDialogScript(discard) {
+export async function runDialogScript(discard, platform = process.platform) {
+  if (platform === "win32") {
+    return windowsAnswerDialog(discard);
+  }
   const first = await osascript(dialogScript(discard));
   if (!first.error?.includes(ASSISTIVE_ACCESS_DENIED)) {
     return first.output;
@@ -838,7 +895,20 @@ function postJson(url, payload) {
  */
 async function describeLiveState() {
   const titles = await liveWindowTitles();
-  const { output: dialog } = await osascript(`
+  const dialog = IS_WINDOWS ? await windowsDialogText() : await macDialogText();
+  const state =
+    titles.length > 0
+      ? `Live windows: ${titles.join(", ")}.`
+      : "Live has no readable windows (is it running?).";
+  return dialog == null ? state : `${state} Dialog on screen: ${dialog}`;
+}
+
+/**
+ * The text of any dialog Live shows on macOS.
+ * @returns {Promise<string | null>} The text, or null when there's none.
+ */
+async function macDialogText() {
+  const { output } = await osascript(`
     tell application "System Events"
       tell process "${PROCESS}"
         set out to ""
@@ -855,11 +925,7 @@ async function describeLiveState() {
       end tell
     end tell
   `);
-  const state =
-    titles.length > 0
-      ? `Live windows: ${titles.join(", ")}.`
-      : "Live has no readable windows (is it running?).";
-  return dialog == null ? state : `${state} Dialog on screen: ${dialog}`;
+  return output;
 }
 
 /**
@@ -867,6 +933,9 @@ async function describeLiveState() {
  * @returns {Promise<string[]>} The titles; empty if Live isn't scriptable now.
  */
 async function liveWindowTitles() {
+  if (IS_WINDOWS) {
+    return windowsWindowTitles();
+  }
   const { output } = await osascript(`
     tell application "System Events"
       tell process "${PROCESS}"
@@ -893,6 +962,56 @@ async function liveWindowTitles() {
 async function windowTitled(name) {
   const titles = await liveWindowTitles();
   return titles.includes(name);
+}
+
+/**
+ * On Windows, wait until a running Live has finished starting: it drops a Set
+ * handed to it before then, including while a startup dialog is up.
+ * @param {number} deadline - Give up at this time (epoch ms).
+ * @param {number} timeoutMs - The time limit, for error messages.
+ * @param {() => Promise<void>} answerDialogs - Runs on every tick.
+ * @returns {Promise<void>} Resolves once Live is ready, or isn't running.
+ */
+async function windowsWaitForStartup(deadline, timeoutMs, answerDialogs) {
+  if (await liveShowsWindow()) {
+    await answerDialogs(); // one already up would swallow the Set
+    return;
+  }
+  process.stderr.write("Waiting for Live to finish starting…\n");
+  if (!(await poll(liveShowsWindow, deadline, answerDialogs))) {
+    throw new Error(
+      `Live did not finish starting within ${timeoutMs / 1000}s. ${await describeLiveState()}`,
+    );
+  }
+  await sleep(STARTUP_SETTLE_MS);
+  await answerDialogs();
+}
+
+/**
+ * Whether Live shows a titled window (it has none while starting), or isn't
+ * running.
+ * @returns {Promise<boolean>} True once there's nothing to wait for.
+ */
+async function liveShowsWindow() {
+  if ((await livePid()) == null) {
+    return true;
+  }
+  const titles = await liveWindowTitles();
+  return titles.length > 0;
+}
+
+/**
+ * Live's .exe on Windows: --app's, else the running Live's, else the one
+ * Windows opens .als files with. Launch the .exe, not the .als: the file
+ * association may belong to another Live than the running one.
+ * @param {string} [app] - App name or .exe path.
+ * @returns {Promise<string>} The .exe path.
+ */
+async function windowsExe(app) {
+  if (app != null) {
+    return windowsLiveExe(app);
+  }
+  return (await runningLiveApp()) ?? (await windowsDefaultLiveExe());
 }
 
 // --- shared helpers ----------------------------------------------------------

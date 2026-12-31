@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -220,7 +218,7 @@ describe("transport", () => {
     it("should not switch views for actions that don't have a target view", () => {
       liveSet = setupPlaybackLiveSet();
 
-      playback({
+      void playback({
         action: "stop",
         focus: true,
       });

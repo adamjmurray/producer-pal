@@ -1,8 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { isCompactionMessage } from "#webui/chat/helpers/message-formatting";
+import { type ThinkingScaleEffort } from "#webui/chat/sdk/provider/thinking-levels";
 import { useEffect, useState } from "preact/hooks";
 import {
   AppShell,
@@ -47,6 +47,8 @@ interface ChatScreenProps extends MessageActions {
   headerInfo: HeaderInfo;
   activeThinking: string | null;
   defaultThinking: string;
+  /** Thinking levels the conversation's model takes */
+  thinkingLevels: readonly ThinkingScaleEffort[];
   mcpStatus: "connected" | "connecting" | "error";
   mcpError: string | null;
   checkMcpConnection: () => Promise<void>;
@@ -179,6 +181,7 @@ export function ChatScreen(props: ChatScreenProps) {
           onStop={onStop}
           thinking={thinking}
           onThinkingChange={setThinking}
+          thinkingLevels={props.thinkingLevels}
         />
       </div>
 
@@ -262,15 +265,18 @@ function Transcript(props: ChatScreenProps & { overrides: MessageOverrides }) {
 }
 
 /**
- * Check if the conversation is in an error state (last message is an error).
- * When true, the user must retry or edit to continue.
+ * Check if the conversation is in an error state (last reply is an error).
+ * When true, the user must retry, edit or compact to continue. An error before
+ * a compaction doesn't count: the model no longer sees that turn.
  * @param messages - Current UI messages
  * @returns True if the conversation ends in an error
  */
 function conversationHasError(messages: UIMessage[]): boolean {
-  const lastModel = messages.findLast((m) => m.role === "model");
+  const last = messages.findLast(
+    (m) => m.role === "model" || isCompactionMessage(m),
+  );
 
-  return lastModel?.parts.some((p) => p.type === "error") ?? false;
+  return last?.parts.some((p) => p.type === "error") ?? false;
 }
 
 /**

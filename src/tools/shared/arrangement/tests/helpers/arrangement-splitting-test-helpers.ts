@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { vi, type Mock } from "vitest";
@@ -293,6 +291,26 @@ export function setupSplitTest(
   const mockClip = LiveAPI.from(`id ${SPLIT_CLIP_ID}`);
 
   return { clipId: SPLIT_CLIP_ID, callState, mockClip, clips: [mockClip] };
+}
+
+/**
+ * Register a second arrangement clip on track 0, beside the first.
+ * @param clipId - Id for the clip
+ * @param props - Where the clip sits
+ * @returns The clip
+ */
+export function registerSecondArrangementClip(
+  clipId: string,
+  props: SplittingClipProps,
+): LiveAPI {
+  registerMockObject(clipId, {
+    path: livePath.track(0).arrangementClip(1),
+    type: "Clip",
+    properties: { track_index: 0 },
+  });
+  setupSplittingClipGetMock(clipId, props);
+
+  return LiveAPI.from(`id ${clipId}`);
 }
 
 /**

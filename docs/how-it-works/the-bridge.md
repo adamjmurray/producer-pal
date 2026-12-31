@@ -2,9 +2,7 @@
 title: "The Bridge: JSON Over Patch Cables"
 description:
   How Producer Pal connects its Node.js MCP server to the Live API engine inside
-  one Max for Live device, sending JSON between two JavaScript runtimes over Max
-  patch cables, with a chunking scheme for large messages and a trick for
-  capturing warnings on the way back.
+  one Max for Live device, by sending JSON over Max patch cables.
 ---
 
 # The Bridge: JSON Over Patch Cables
@@ -120,37 +118,40 @@ So `emitWarning()` hands each warning to the request in flight, which buffers it
 and appends it to **its own** response (see
 [`v8-warning-capture.ts`](https://github.com/adamjmurray/producer-pal/blob/main/src/shared/max/v8-warning-capture.ts)).
 V8 is single-threaded, so keeping that pointed at the right request comes down
-to two rules: a request re-asserts itself after every `await` it performs, and
-the two places V8 can suspend on a round trip to Node clear the buffer for the
-wait and restore it on resume. When nothing is in flight there is no response to
-append to, so the warning goes to the Max console instead: a real audience, and
-nobody else's tool result gets polluted.
+to a few rules: a request re-asserts itself after every `await` it performs, any
+wait that lets another request run (a round trip to Node, or a short sleep)
+steps out of the request and back in on resume, and a request that has already
+responded never becomes current again. When nothing is in flight there is no
+response to append to, so the warning goes to the Max console instead: a real
+audience, and nobody else's tool result gets polluted.
 
-The key to keeping the warnings apart from the result is a **demarking symbol**,
-which V8 appends to outlet 0 right after the JSON chunks:
+The warnings cross over **inside the response JSON**, in a `warnings` list of
+their own, so they are chunked along with everything else. After the last chunk,
+V8 adds a marker that says the message is complete:
 
 ```
-$$___MAX_ERRORS___$$
+$$___END_OF_CHUNKS___$$
 ```
 
 So the full response message that arrives back at the Node server looks like
 this:
 
 ```
-mcp_response  <requestId>  <chunk1> <chunk2> … <chunkN>  $$___MAX_ERRORS___$$  <warning1> <warning2> …
-└─ message ─┘ └─ id ─────┘ └──── JSON, split at 30 KB ───┘ └─── delimiter ───┘ └──── captured warnings ────┘
+mcp_response  <requestId>  <chunk1> <chunk2> … <chunkN>   $$___END_OF_CHUNKS___$$
+└─ message ─┘ └─ id ─────┘ └─ JSON, warnings included ──┘ └──── end marker ─────┘
 ```
 
-The Node side splits on that delimiter:
+The Node side then takes it apart:
 
-- Everything **before** it is JSON chunks → reassemble and `JSON.parse()`.
-- Everything **after** it is captured warnings → each one is appended to the
-  response as a `WARNING:` text block, with repeats collapsed to a `(xN)` count.
+- Everything **before** the marker is JSON chunks → reassemble and
+  `JSON.parse()`.
+- The **`warnings` list** comes out of the parsed JSON → each one is appended to
+  the response as a `WARNING:` text block, with repeats collapsed to a `(xN)`
+  count.
 
 So warnings emitted while talking to the Live API end up as text the AI reads,
-not messages lost in the Max console. The delimiter doubles as an integrity
-check: if it's missing, the receiver throws loudly instead of parsing a
-malformed message.
+not messages lost in the Max console. The marker is also an integrity check: if
+it's missing, the receiver throws loudly instead of parsing a malformed message.
 
 It's more machinery than a single process would need, and it's what lets
 [one device](/how-it-works/running-inside-live) offer a Node.js server and

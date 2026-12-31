@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -40,5 +38,17 @@ describe("clipFromDuplicateResult", () => {
     });
 
     expect(clipFromDuplicateResult("id 888").id).toBe("888");
+  });
+
+  it("reads an answer that isn't an id pair as no clip", () => {
+    registerMockObject("549", {
+      path: livePath.track(0).arrangementClip(0),
+    });
+
+    expect(clipFromDuplicateResult(["id", 549, 550]).exists()).toBe(false);
+    expect(clipFromDuplicateResult(["id"]).exists()).toBe(false);
+    expect(clipFromDuplicateResult(["other", 549]).exists()).toBe(false);
+    expect(clipFromDuplicateResult({ 0: "id", 1: 549 }).exists()).toBe(false);
+    expect(clipFromDuplicateResult(undefined).exists()).toBe(false);
   });
 });

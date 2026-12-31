@@ -1,4 +1,7 @@
 ---
+description:
+  Upgrade Producer Pal to the latest version. Update the Max for Live device and
+  remote script by hand or let your AI do it, and fix upgrade problems.
 outline: [2, 3]
 ---
 
@@ -26,9 +29,10 @@ update a 2.4 device, so do this by hand. It takes a few minutes.
 4. Reopen your Live Set and check the device shows v{{ $frontmatter.version }}.
 5. On the device, click **Finish installation…** (or **Open Chat UI**, then
    **Settings → Installation**). Click **Install** (or **Update**) next to
-   Remote script. If **Max for Live device** shows **Install the plug-in wrapper
-   devices**, click that too: the [plug-in wrapper devices](/guide/plugins) are
-   installed separately from the remote script.
+   Control Surface remote script. If **Max for Live device** shows **Install the
+   companion devices**, click that too: the companion devices (such as the
+   [plug-in wrapper devices](/guide/plugins)) are installed separately from the
+   remote script.
 6. <!--@include: ../_partials/control-surface.md-->
    If you'd already set up the remote script, Live remembers your Control
    Surface choice, so only the restart is needed.
@@ -47,7 +51,7 @@ For 2.5 or later, using `npx producer-pal` or the Claude Desktop extension (not
 in small model mode), with the [remote script](/guide/remote-script) running.
 
 1. Update the connection. Claude Desktop: uninstall the old extension (Settings
-   → Extensions, `...` menu, **Uninstall**) and open the new
+   → Desktop app → Extensions, `...` menu, **Uninstall**) and open the new
    [Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb).
    `npx -y producer-pal@latest`: nothing to do. Then restart your AI app and
    start a fresh conversation.
@@ -105,7 +109,7 @@ your version.
 - Remote script says it's out of date: **Settings → Installation → Update**,
   then restart Live
 - **Finish installation…** still shows after updating the remote script:
-  **Settings → Installation → Install the plug-in wrapper devices**
+  **Settings → Installation → Install the companion devices**
 - Restart your AI app completely and start a fresh conversation
 
 See the [Troubleshooting Guide](/support/troubleshooting) for more help.

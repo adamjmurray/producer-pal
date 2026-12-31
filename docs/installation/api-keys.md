@@ -1,3 +1,9 @@
+---
+description:
+  Use a Gemini, OpenAI, Anthropic, or Mistral API key with Ableton Live. Get a
+  key, add it to Producer Pal's built-in Chat UI, and pay for what you use.
+---
+
 # API Keys
 
 Use a key straight from one AI company. An API key is a password-like code that
@@ -48,7 +54,7 @@ the other ways to run Claude.
 1. [Get an Anthropic API key](https://console.anthropic.com/settings/keys)
 2. Settings to use in step 3:
    - Provider: **Anthropic**
-   - Model: e.g., `claude-sonnet-5-5`
+   - Model: e.g., `claude-sonnet-5-6`
 
 ### Mistral
 
@@ -57,7 +63,7 @@ AI models made in France.
 1. [Get a Mistral API key](https://console.mistral.ai/home?workspace_dialog=apiKeys)
 2. Settings to use in step 3:
    - Provider: **Mistral**
-   - Model: e.g., `mistral-large-4`
+   - Model: e.g., `mistral-5-flash`
 
 ### Other Services {#custom-providers}
 

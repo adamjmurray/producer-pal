@@ -1,3 +1,9 @@
+---
+description:
+  Use OpenAI's GPT models with Ableton Live and Producer Pal. Compare the
+  ChatGPT App, Codex CLI, API keys in the built-in Chat UI, and ChatGPT Web.
+---
+
 # Using OpenAI with Producer Pal
 
 OpenAI's models work with Producer Pal through several options. A ChatGPT Plus
@@ -22,5 +28,5 @@ pricing.
 
 ## Model Notes
 
-- GPT-6.1 Terra recommended by default
-- Also available: GPT-6.2 Sol, GPT-6.2 Astra, GPT-6 Luna
+- GPT-6.2 Sol recommended
+- Also available: GPT-6.1 Terra, GPT-6.3 Astra, GPT-6 Luna

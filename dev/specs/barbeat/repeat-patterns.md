@@ -79,6 +79,9 @@ n/8 C1 1|1x4     // 4 eighths starting at 1|1 (step defaults to n value)
 1|3x6@n/4         // 3,4,5,6,7,8 → 1|3, 1|4, 2|1, 2|2, 2|3, 2|4 in 4/4
 ```
 
+Running over the bar line never warns. A start that is itself past the bar
+(`1|9x4` in 4/4) does.
+
 **Mixing with regular beats**: Combine repeat patterns with explicit beats:
 
 ```

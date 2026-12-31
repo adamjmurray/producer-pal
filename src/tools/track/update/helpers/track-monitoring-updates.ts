@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -14,7 +12,7 @@ import {
   noteLanded,
   refuseTargetWork,
 } from "#src/tools/shared/helpers/target-notes.ts";
-import { canBeArmed } from "./track-switch-updates.ts";
+import { hasMonitoring } from "#src/tools/track/helpers/has-monitoring.ts";
 
 const MONITORING_VALUES: Record<string, number> = {
   [MONITORING_STATE.IN]: LIVE_API_MONITORING_STATE_IN,
@@ -41,8 +39,8 @@ export function validateMonitoringState(
 }
 
 /**
- * Apply monitoring state to a track. Monitoring exists only on armable tracks
- * that aren't returns, so it is refused on the rest.
+ * Apply monitoring state to a track. Refused on the tracks without a
+ * monitoring switch.
  * @param track - Track object
  * @param monitoringState - Monitoring state value (in, auto, off), already
  *   checked by {@link validateMonitoringState}
@@ -69,14 +67,4 @@ export function applyMonitoringState(
 
   track.set("current_monitoring_state", MONITORING_VALUES[monitoringState]);
   noteLanded(notes, "monitoringState");
-}
-
-/**
- * Whether the track has a monitoring switch. Live 13 lets a return track be
- * armed, but it still has no monitoring: Live ignores a write to it.
- * @param track - Track object
- * @returns True when monitoring can be set
- */
-export function hasMonitoring(track: LiveAPI): boolean {
-  return canBeArmed(track) && track.category !== "return";
 }

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -12,6 +10,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connectMcp } from "#evals/chat/mcp.ts";
 import { REST_BASE_URL } from "#evals/shared/config.ts";
+import { remoteScriptAnswers } from "#evals/shared/e2e-setup/remote-script-answers.ts";
 import { MCP_URL } from "#evals/shared/mcp-url.ts";
 import { PORTAL_VERSION_HEADER, VERSION } from "#src/shared/config.ts";
 import { UP_TO_DATE_NEW_CHAT } from "#src/shared/version-check.ts";
@@ -23,10 +22,7 @@ import {
   setConfig,
   setupMcpTestContext,
 } from "../mcp-test-helpers";
-import {
-  remoteScriptAnswers,
-  serverHasCodeExec,
-} from "./helpers/server-capability-test-helpers";
+import { serverHasCodeExec } from "./helpers/server-capability-test-helpers";
 import {
   backupGlobalContext,
   restoreGlobalContext,
@@ -158,24 +154,20 @@ describe("ppal-connect", () => {
     expect(typeof parsed.liveSet.returnTrackCount).toBe("number");
     expect(typeof parsed.liveSet.sceneCount).toBe("number");
 
-    // The overview lists tracks as { path, name }; an empty or 257+ list is left out
+    // The overview lists every track as { path, name }
     const { liveSet } = parsed;
 
     for (const [list, count, prefix] of [
       [liveSet.tracks, liveSet.regularTrackCount, /^t\d+$/],
       [liveSet.returnTracks, liveSet.returnTrackCount, /^rt\d+$/],
     ] as const) {
-      if (count === 0 || count > 256) {
-        expect(list).toBeUndefined();
-      } else {
-        expect(list).toHaveLength(count);
-        expect(
-          list?.every(
-            (track) =>
-              prefix.test(track.path) && typeof track.name === "string",
-          ),
-        ).toBe(true);
-      }
+      expect(count).toBeGreaterThan(0);
+      expect(list).toHaveLength(count);
+      expect(
+        list?.every(
+          (track) => prefix.test(track.path) && typeof track.name === "string",
+        ),
+      ).toBe(true);
     }
 
     expect(parsed.liveSet.tempo).toBeDefined();
@@ -382,7 +374,7 @@ describe("ppal-connect", () => {
     const SCRIPT_PREFIX = "remoteScript:";
     const CURRENT_SCRIPT = /^remoteScript: (v\S+ )?running$/;
     // Only in standard mode, which resetConfig sets.
-    const WRAPPERS_PREFIX = "pluginWrappers:";
+    const WRAPPERS_PREFIX = "companionDevices:";
 
     /**
      * Call ppal-connect with versionCheck on a fresh connection, optionally

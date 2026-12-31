@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Claude Code (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Live can throw partway through a clip's update. What already landed stays, so
@@ -49,7 +47,11 @@ import {
   failOnSet,
   LIVE_FAILURE,
 } from "#src/tools/shared/tests/write-conformance/write-conformance-fixtures.ts";
-import { codeExecSuccess } from "#src/tools/clip/code-exec/tests/code-exec-test-helpers.ts";
+import {
+  codeExecSuccess,
+  codeNote,
+  toLiveApiNote,
+} from "#src/tools/clip/code-exec/tests/code-exec-test-helpers.ts";
 
 describe("updateClip - Live throws after something of a clip landed", () => {
   let mocks: UpdateClipMocks;
@@ -57,6 +59,75 @@ describe("updateClip - Live throws after something of a clip landed", () => {
   beforeEach(() => {
     mocks = setupUpdateClipMocks();
     vi.mocked(executeNoteCode).mockReset();
+  });
+
+  describe("after note params", () => {
+    beforeEach(() => {
+      setupMidiClipMock(mocks.clip123);
+      mocks.clip123.call("add_new_notes", {
+        notes: [
+          {
+            ...toLiveApiNote(codeNote(60, 0, { velocity: 100 })),
+            mute: 0,
+            release_velocity: 64,
+          },
+        ],
+      });
+      // Code runs last
+      vi.mocked(executeNoteCode).mockRejectedValue(new Error(LIVE_FAILURE));
+    });
+
+    it.each([
+      { transforms: "velocity = 100" },
+      { transforms: "D3: velocity = 10" },
+      { notes: "C3 1|1" },
+      { quantizePitch: "D3" },
+      { quantize: 0 },
+    ])("skips the clip when %o changed nothing", async (args) => {
+      await expect(
+        updateClip({ id: "123", ...args, code: "return notes" }),
+      ).rejects.toThrow(new Error(LIVE_FAILURE));
+    });
+
+    it.each([
+      [{ transforms: "velocity = 10" }, "notes"],
+      [{ notes: "D3 1|1" }, "notes"],
+      [{ quantize: 1 }, "quantize"],
+    ])("keeps the entry when %o changed the clip", async (args, landed) => {
+      expect(
+        await updateClip({ id: "123", ...args, code: "return notes" }),
+      ).toStrictEqual({
+        id: "123",
+        path: "t0/s0",
+        detail: `${LIVE_FAILURE}; already changed: ${landed}`,
+      });
+    });
+  });
+
+  it("keeps the entry when code's notes landed only in part", async () => {
+    setupMidiClipMock(mocks.clip123);
+    mocks.clip123.call("add_new_notes", {
+      notes: [codeNote(60, 0), codeNote(62, 1)].map(toLiveApiNote),
+    });
+    vi.mocked(executeNoteCode).mockResolvedValue(
+      codeExecSuccess([codeNote(60, 0), codeNote(64, 2)]),
+    );
+    // The D3 is gone by the time adding the E3 fails
+    overrideCall(mocks.clip123, (method) => {
+      if (method === "add_new_notes") {
+        throw new Error(LIVE_FAILURE);
+      }
+
+      return USE_CALL_FALLBACK;
+    });
+
+    const result = await updateClip({ id: "123", code: "x" });
+
+    expect(result).toStrictEqual({
+      id: "123",
+      path: "t0/s0",
+      detail: `${LIVE_FAILURE}; already changed: notes`,
+    });
   });
 
   describe("properties", () => {
@@ -102,6 +173,39 @@ describe("updateClip - Live throws after something of a clip landed", () => {
         ),
       });
     });
+
+    it.each([
+      ["loop_end", 1, { start: "2|1", length: "1bar" }, "loop_start"],
+      ["loop_start", 1, { start: "2|1", length: "1bar" }, "start_marker"],
+      [
+        "start_marker",
+        1,
+        { looping: false, start: "2|1", length: "1bar" },
+        "looping",
+      ],
+      ["end_marker", 0, { length: "1bar" }, "start_marker"],
+    ])(
+      "calls a landed %s part of the region",
+      async (_landed, looping, region, refused) => {
+        setupMidiClipMock(mocks.clip123, {
+          looping,
+          loop_start: 0,
+          loop_end: 8,
+          start_marker: 0,
+          end_marker: 8,
+          length: 8,
+        });
+        failOnSet(mocks.clip123, refused);
+
+        const result = await updateClip({ id: "123", ...region });
+
+        expect(result).toStrictEqual({
+          id: "123",
+          path: "t0/s0",
+          detail: `${LIVE_FAILURE}; already changed: region`,
+        });
+      },
+    );
 
     it("names a landed meter as the time signature, once", async () => {
       setupMidiClipMock(mocks.clip123, { length: 4 });

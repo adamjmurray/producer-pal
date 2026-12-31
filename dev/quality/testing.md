@@ -230,12 +230,24 @@ nor the Live API: the tests use fake Live objects. A new route gets a test
 there; a route that changes the Set also gets an entry in
 `src/mcp-server/rpc/remote-script/tests/forwarded/remote-script-write-expiry.test.ts`.
 
+## Plug-in wrapper tests
+
+`scripts/live-api/plugin-host/tests/` runs `wrapper.js` as text in a `vm`
+context against stand-in Max objects (`loadWrapper`). Its Tasks never fire and
+its `Date` is its own, so vitest's fake timers don't reach it: a test calls a
+Task's `fn` and moves the clock by hand. `baked/` covers a generated device
+(`BAKED` set), with a fake `XMLHttpRequest` and Live API (`baked-rig.ts`).
+
+`wrapper.js` is outside the coverage gate. `npm run test:wrapper-coverage`
+reports it (text, and HTML in `coverage/wrapper/`); it works because the rig
+runs the script under its real file name.
+
 ## E2E
 
 `e2e/mcp/` drives a real Ableton Live; see `e2e/mcp/README.md`. Always ask
-before running these, and always run a single file — the full suite takes
-minutes. `ABLETON_APP` picks the Live bundle to open Sets with, for testing a
-version installed side-by-side.
+before running these, and always run a single file — the full suite takes well
+over an hour. `ABLETON_APP` picks the Live bundle to open Sets with, for testing
+a version installed side-by-side.
 
 Under `once`, `setupMcpTestContext` resets the config in its `beforeAll` as well
 as the per-test `beforeEach`, so a `beforeAll` of your own can call tools and

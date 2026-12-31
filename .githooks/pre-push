@@ -19,7 +19,7 @@
 #   3. no push when the latest build is red, or ran against something other
 #      than what is on the remote right now (a stale green proves nothing)
 #   4. no push while any other check on the remote head (CodeQL, the Netlify
-#      docs preview, ...) is running or red
+#      docs preview, ...) is running or red. Mutation Testing doesn't count.
 #
 # refs/heads/dev is always guarded. A feature branch normally isn't — its commits
 # get squashed, so only the tip ever needs a build, and waiting on CI per push
@@ -298,10 +298,18 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
 	# default branch's head (dev's head too, right after a release), and say
 	# nothing about the commit. Each is listed separately, so one failed job
 	# stays red even after a later one passes.
+	#
+	# Skip the Mutation Testing workflow too: it runs for hours on whatever dev's
+	# head was when it started, and a scope under its floor is a signal, not a
+	# gate. Its jobs are matched by check suite, not by name.
 	checks_err=$(mktemp)
+	skip=$(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$remote_sha&per_page=100" \
+		--jq '[.workflow_runs[] | select(.name == "Mutation Testing") | .check_suite_id] | tostring' \
+		2>>"$checks_err")
 	checks=$(
 		gh api --paginate "repos/{owner}/{repo}/commits/$remote_sha/check-runs?per_page=100" \
-			--jq '.check_runs[] | select(.name != "Dependabot")
+			--jq "${skip:-[]}"' as $skip | .check_runs[]
+				| select(.name != "Dependabot" and (.check_suite.id | IN($skip[]) | not))
 				| (if .status != "completed" then "running"
 				elif (.conclusion | IN("success", "neutral", "skipped")) then "green"
 				else .conclusion end) + " " + .name' 2>>"$checks_err"

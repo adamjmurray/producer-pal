@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -47,6 +45,7 @@ import {
 } from "./helpers/open-live-set/open-live-set-dialogs.ts";
 import { nextReadyStreak } from "./helpers/open-live-set/open-live-set-ready.ts";
 import { ABLETON_APP } from "./helpers/open-live-set/ableton-app.ts";
+import { countLiveSetLoad } from "./helpers/open-live-set/live-app/live-set-loads.ts";
 import {
   launchLiveWindows,
   windowsDialogText,
@@ -69,6 +68,8 @@ const SERVER_START_TIMEOUT_MS = 45000;
 // Live shows this instead of opening a Set that a newer version saved.
 const UNSUPPORTED_VERSION_TEXT = "newer version of Live";
 
+let liveSetOpens = 0;
+
 /**
  * Opens an Ableton Live project, clearing any dialogs in the way.
  * @param projectPath - Path to the .als file
@@ -83,11 +84,14 @@ export async function openLiveSet(projectPath: string): Promise<void> {
   await assertAssistiveAccess();
 
   const watcher = startDialogWatcher();
+  let askedLive = false;
 
   try {
     const wasServing = await serverIsAnswering();
 
     await openAbletonLiveProject(absolutePath);
+    liveSetOpens++;
+    askedLive = true;
 
     // Only wait for a teardown there is something to tear down. With Live shut
     // (or its Set device-less) nothing is serving, and the wait would just burn
@@ -102,7 +106,21 @@ export async function openLiveSet(projectPath: string): Promise<void> {
     watcher.assertClean();
   } finally {
     await watcher.stop();
+
+    // Last, so a cold-launched Live is up. A load that failed may leak too.
+    if (askedLive) {
+      await countLiveSetLoad();
+    }
   }
+}
+
+/**
+ * Counts the Live Sets this process has opened. Under vitest that means this
+ * test file, since each one loads its own copy of this module.
+ * @returns The number of opens
+ */
+export function countLiveSetOpens(): number {
+  return liveSetOpens;
 }
 
 /**

@@ -1,15 +1,10 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { request } from "node:http";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { errorHandlerMiddleware } from "../../helpers/http/error-handler-middleware.ts";
-import {
-  type MarkdownRouteServer,
-  startMarkdownRouteServer,
-} from "../../tests/config-dir-test-helpers.ts";
+import { useMarkdownRouteServer } from "../../tests/config-dir-test-helpers.ts";
 import { registerDeviceInstallRoutes } from "../device-install-route.ts";
 import { registerRemoteScriptSetupRoutes } from "../remote-script-setup-route.ts";
 
@@ -25,21 +20,18 @@ const ROUTES = [
   "/remote-script/install",
 ];
 
-let server: MarkdownRouteServer;
 let port: number;
 
-beforeAll(async () => {
-  server = await startMarkdownRouteServer((app) => {
+useMarkdownRouteServer(
+  (app) => {
     registerDeviceInstallRoutes(app);
     registerRemoteScriptSetupRoutes(app);
     app.use(errorHandlerMiddleware);
-  });
-  port = Number(new URL(server.baseUrl).port);
-});
-
-afterAll(async () => {
-  await server.close();
-});
+  },
+  (baseUrl) => {
+    port = Number(new URL(baseUrl).port);
+  },
+);
 
 /**
  * POST a blank body with exact `Host` and `Origin` headers (fetch won't let a

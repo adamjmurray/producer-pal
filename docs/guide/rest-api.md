@@ -85,6 +85,9 @@ Returns (the default `json` format, see
 - **404**: unknown or disabled tool
 - **400**: the body isn't valid JSON, isn't a JSON object, or the arguments
   don't validate. The message is in `error`, and a schema failure adds `details`
+- **403**: a web page on another site made the call (pages on localhost, on any
+  port, are allowed), or the request came in on a host name Producer Pal doesn't
+  accept, such as your own tunnel domain
 - **413**: the body is over 2 MB
 - **504**: the tool didn't finish before the timeout (see
   [Per-request timeout](#per-request-timeout-timeoutms-n))
@@ -151,15 +154,18 @@ With the default `json` format (or explicit `?format=json`):
   `result` for backwards compatibility.
 - **`appended`** is a `string[]` of extra Markdown text blocks the server
   attaches after the result. Currently only `ppal-connect` uses it, to deliver,
-  in order, the Producer Pal skills (notation instructions), this Live Set's
-  project context, your `~/.producer-pal/context.md` global context, your memory
-  index, and a final next-step block. The context blocks are self-labeling
+  in order, a `remoteScript:` status line, any setup or length notices, the
+  Producer Pal skills (notation instructions), this Live Set's project context,
+  your `~/.producer-pal/context.md` global context, your memory index, and a
+  final next-step block. The context blocks are self-labeling
   (`Project context (this Live Set):`, `Global context (all projects):`,
   `Memory index. …`) and only appear when you've configured them; the skills and
   the next-step block are always present, so `appended` is never empty on
   `ppal-connect`. The next-step block names any empty context layers and tells
-  the AI what to do next, so don't assume the last element is context. In
-  compact mode these blocks are joined into the `result` string instead.
+  the AI what to do next. With `versionCheck: true` you get only the version and
+  setup lines. Find a block by how its text starts, not by its position: the
+  skills start with `# Producer Pal Skills`. In compact mode these blocks are
+  joined into the `result` string instead.
 - On **error** (`isError: true`), `result` is still a plain error string
   regardless of format; error messages are not JSON.
 
@@ -170,9 +176,11 @@ clients.
 
 ### Per-request timeout: `?timeoutMs=N`
 
-Override the configured tool-call timeout for a single request. Useful for
-long-running operations (e.g. bulk clip generation) that need more headroom than
-the global timeout, or for short polling calls that should fail fast.
+Override the tool-call timeout for a single request. REST calls get 120 seconds
+unless you change `builtInTimeoutSeconds` (see
+[Tool Timeouts](/guide/timeouts)). Useful for short polling calls that should
+fail fast, or for a long operation (e.g. bulk clip generation) when you've
+lowered that setting.
 
 ```bash
 curl -X POST 'http://localhost:3350/api/tools/ppal-create-clip?timeoutMs=10000' \
@@ -185,10 +193,10 @@ at a time, across all clients. A write that runs out of time while waiting
 answers **200** with `isError: true` and a `Not run ...` result, having changed
 nothing.
 
-`timeoutMs` must be a positive integer up to **55000** (55 seconds). Other
-values return **400**. The cap stays under 60 seconds because that is where most
-MCP clients give up. Past that, you lose the partial results and warnings
-Producer Pal returns on a timeout. Combinable with `?format=`:
+`timeoutMs` must be a positive integer up to **120000** (120 seconds). Other
+values return **400**. Make sure your HTTP client waits longer than that, or you
+lose the partial results and warnings Producer Pal returns when a call runs out
+of time. Combinable with `?format=`:
 
 ```
 POST /api/tools/{name}?format=json&timeoutMs=10000
@@ -206,6 +214,7 @@ without a `POST /config` changing everyone else's:
 | `x-producer-pal-small-model-mode` | `true` / `false`                | [small model mode](/features#small-model-mode)            | REST, MCP |
 | `x-producer-pal-notation`         | `barbeat`, `midi-json`, `stark` | [the notation](/features/midi-notation)                   | REST, MCP |
 | `x-producer-pal-live-api`         | `true` / `false`                | [the Direct Live API tool](/features/tools#ppal-live-api) | REST, MCP |
+| `x-producer-pal-sample-audio`     | `true` / `false`                | [sample audio](/features/tools#sample-audio)              | MCP only  |
 | `x-producer-pal-format`           | `compact`, `json`               | the response format                                       | MCP only  |
 
 Absent or unrecognized values fall back to the device's global setting, so
@@ -274,7 +283,9 @@ Live Object Model access and another is being evaluated against the curated
 tools.
 
 `x-producer-pal-disabled-tools` still wins. A request that enables the tool here
-and names it there does not get it.
+and names it there does not get it. Neither does one in
+[small model mode](/features#small-model-mode), which always leaves the tool
+out.
 
 #### Output format {#per-request-format}
 
@@ -282,11 +293,11 @@ and names it there does not get it.
 query params aren't something MCP clients send. REST callers use the query
 param; it is already per-request there.
 
-::: tip The timeout is REST-only
+::: tip The per-request timeout is REST-only
 
-`?timeoutMs=` above has no MCP equivalent, on purpose: it exists for slow
-machines, a fact about the device, not about one call. Set it on the device's
-**Setup** tab.
+`?timeoutMs=` above has no MCP equivalent. MCP clients all share one timeout,
+`mcpTimeoutSeconds` in `~/.producer-pal/settings.json`. See
+[Tool Timeouts](/guide/timeouts).
 
 :::
 
@@ -313,10 +324,10 @@ modify them for your own integrations.
 
 ::: tip Upgrading an existing script?
 
-Several response fields moved in 2.3, and the index params these examples once
-used are deprecated: they still work, with a warning, and will be removed. See
-the [migration guide](/guide/migration), which comes with an adapter script for
-the mechanical cases.
+Response fields and behavior have changed in every release since 2.3, and the
+index params these examples once used are deprecated: they still work, with a
+warning, and will be removed. See the [migration guide](/guide/migration), which
+comes with an adapter script for the mechanical cases.
 
 :::
 
@@ -368,8 +379,7 @@ scripting and debugging.
 
 It is opt-in: enable **Direct Live API** on the **Setup** tab of the Producer
 Pal Max for Live device, or programmatically with a `POST /config` request (from
-curl or a same-origin script, since cross-origin browser writes to `/config` are
-rejected):
+curl, a script, or a web page on localhost; any other web page gets a 403):
 
 ```bash
 curl -X POST http://localhost:3350/config \
@@ -410,6 +420,7 @@ Available operation types:
 | `get-field`     | `property`                  | Read a JavaScript field on the LiveAPI object itself (`path`, `id`, `type`, `mode`, `valid`, `children`, …), not a Live property             |
 | `call-method`   | `method`, `args` (optional) | Call a JavaScript method on the LiveAPI object itself (`getProperty`, `getChildIds`, `child`, …), not a Live method                          |
 | `set-path`      | `value` (path)              | Assign the LiveAPI object's `path`, retargeting it. `""` clears it                                                                           |
+| `set-id`        | `value` (id)                | Assign the LiveAPI object's `id`, retargeting it. Use the bare number, not `"id 5"`. An id that doesn't exist is ignored                     |
 | `set-mode`      | `value` (`0` or `1`)        | Assign the LiveAPI object's `mode`: `0` follows the path, `1` follows the object                                                             |
 
 The last group operates on the JavaScript wrapper, not the Live object it points
@@ -500,7 +511,9 @@ curl -X POST http://localhost:3350/api/tools/ppal-live-api \
 ::: info
 
 When the **Direct Live API** toggle is off on the device Setup tab, requests to
-`ppal-live-api` return 404.
+`ppal-live-api` return 404, unless they send
+[`x-producer-pal-live-api: true`](#per-request-live-api). In small model mode
+they always return 404.
 
 :::
 

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -44,7 +42,8 @@ interface ReadTrackResult {
   sessionClipCount?: number;
   isArmed?: boolean;
   inputRoutingType?: { name: string } | null;
-  outputRoutingType?: { name: string } | null;
+  outputRoutingType?: { name: string; outputId: string } | null;
+  availableOutputRoutingTypes?: Array<{ name: string; outputId: string }>;
 }
 
 async function readTracks(): Promise<LiveSetTracks> {
@@ -435,5 +434,44 @@ describe("ppal-duplicate lists the tracks a group copy took along", () => {
     await sleep(100);
 
     expect((await readTracks()).tracks).toHaveLength(before.tracks.length);
+  });
+
+  it("routes to the source, not to another track of the same name", async () => {
+    const source = parseToolResult<CreateTrackResult>(
+      await ctx.client!.callTool({
+        name: "ppal-create-track",
+        arguments: { type: "midi", name: "Bass", path: "t0" },
+      }),
+    );
+
+    await sleep(150);
+
+    const copy = parseToolResult<DuplicateTrackResult>(
+      await ctx.client!.callTool({
+        name: "ppal-duplicate",
+        arguments: { type: "track", id: source.id, routeToSource: true },
+      }),
+    );
+
+    await sleep(100);
+
+    const copied = parseToolResult<ReadTrackResult>(
+      await ctx.client!.callTool({
+        name: "ppal-read-track",
+        arguments: {
+          id: copy.id,
+          include: ["routings", "available-routings"],
+        },
+      }),
+    );
+    const named = copied.availableOutputRoutingTypes!.filter(
+      (option) => option.name === "Bass",
+    );
+
+    // Live lists the options in track order and the source is the first
+    // track, so its option is the first of the two named "Bass".
+    expect(named).toHaveLength(2);
+    expect(copied.outputRoutingType?.outputId).toBe(named[0]!.outputId);
+    expect(copy.detail).not.toContain("not routed");
   });
 });

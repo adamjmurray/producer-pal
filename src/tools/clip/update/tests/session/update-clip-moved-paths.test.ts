@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A skip entry repeats the caller's path. When an earlier clip's write moved
@@ -55,6 +53,15 @@ describe("updateClip - a skip whose path an earlier clip's write moved", () => {
         ok: false,
         detail: "Live refused; that clip is now t2/s1 (id 456)",
       },
+    ]);
+  });
+
+  it("says nothing of a move for a clip named by id", async () => {
+    mocks.clip123.set.mockImplementation(slideClip456Down);
+
+    expect(await updateClip({ id: "123,456", name: "A" })).toStrictEqual([
+      { id: "123", path: "t0/s0" },
+      { id: "456", ok: false, detail: "Live refused" },
     ]);
   });
 

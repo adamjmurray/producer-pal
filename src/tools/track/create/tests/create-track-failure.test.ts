@@ -1,12 +1,11 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "#src/live-api-adapter/live-api-extensions.ts";
 import {
   type RegisteredMockObject,
+  ignoresWritesTo,
   lookupMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 import {
@@ -64,6 +63,26 @@ function unarmableReturns(): RegisteredMockObject {
   });
 
   return liveSet;
+}
+
+/**
+ * A Live Set where the tracks Live makes ignore an arm.
+ * @param create - The Live call that makes them
+ * @param hasMidiInput - Whether they are MIDI tracks
+ */
+function tracksThatStayUnarmed(create: RegExp, hasMidiInput: 0 | 1): void {
+  registerTracks(2);
+
+  hookCalls(lookupMockObject("live_set") as RegisteredMockObject, create, {
+    after: (_nth, _args, result) => {
+      const made = lookupMockObject(
+        String((result as string[])[1]),
+      ) as RegisteredMockObject;
+
+      Object.assign(made.properties, { arm: 0, has_midi_input: hasMidiInput });
+      ignoresWritesTo(made, "arm");
+    },
+  });
 }
 
 describe("createTrack when Live fails partway", () => {
@@ -185,6 +204,30 @@ describe("createTrack when Live fails partway", () => {
       id: expect.any(String),
       path: "rt0",
       detail: "arm had no effect: a return track can't be armed",
+    });
+  });
+
+  it("says a new audio track stayed unarmed, and why it might have", () => {
+    tracksThatStayUnarmed(/^create_audio_track$/, 0);
+
+    expect(
+      createTrack({ path: "t+", type: "audio", name: "Vox", arm: true }),
+    ).toStrictEqual({
+      id: expect.any(String),
+      path: "t2",
+      detail:
+        "arm had no effect: the track stayed unarmed, probably because no " +
+        "audio input device is selected in Live's audio settings",
+    });
+  });
+
+  it("says a new MIDI track stayed unarmed", () => {
+    tracksThatStayUnarmed(/^create_midi_track$/, 1);
+
+    expect(createTrack({ path: "t+", arm: true })).toStrictEqual({
+      id: expect.any(String),
+      path: "t2",
+      detail: "arm had no effect: the track stayed unarmed",
     });
   });
 

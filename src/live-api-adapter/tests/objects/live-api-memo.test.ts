@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Which targets a request may resolve once and reuse, and — mostly — which it
@@ -24,6 +22,13 @@ describe("live-api memo", () => {
     );
   });
 
+  it.each([livePath.view.app, livePath.view.song, "live_app"])(
+    "hands back the same object for the stable target %s",
+    (target) => {
+      expect(LiveAPI.from(target)).toBe(LiveAPI.from(target));
+    },
+  );
+
   // With no held object (no tool call started), one is built and reused for
   // the rest of the request. See live-api-host-device.test.ts for the held one.
   it("hands back the same object for this_device", () => {
@@ -41,8 +46,8 @@ describe("live-api memo", () => {
     expect(LiveAPI.from(path)).not.toBe(LiveAPI.from(path));
   });
 
-  // Delete re-looks-up the id to find out whether Live went through with it,
-  // because the object the delete ran through still reports its old id.
+  // The object a delete ran through still reports its old id, so an id target
+  // must follow the id, not the path it first resolved to.
   it("resolves an id target afresh every time", () => {
     expect(LiveAPI.from("id 42")).not.toBe(LiveAPI.from("id 42"));
   });

@@ -8,10 +8,38 @@ Mechanics: [clip-envelopes.md](../../../live-api/clip-envelopes.md).
 remote script. A line it can't write is a `detail` on that clip's entry
 (`envelope "<target>": <why>`), and the other lines still run.
 
-- **A target that isn't an id, a mixer name or a hosted param refuses the
-  call**, before anything is written. When it reads like MIDI controller data
-  (`modwheel`, `Pitch Bend`, `CC1`), the refusal also says to add a CC Control
-  device and use its param ids: that data has no envelope target of its own.
+- **A target that isn't an id, a device path and param name, a mixer name or a
+  hosted param refuses the call**, before anything is written. When it reads
+  like MIDI controller data (`modwheel`, `Pitch Bend`, `CC1`), the refusal also
+  says to add a CC Control device and use its param ids: that data has no
+  envelope target of its own.
+- **A device param is named by id, or by its device's path and its name**
+  (`t0/d0/Filter Freq`). Never by a bare name that is unique on the track: the
+  same call would stop working once another device is added, and it would scan
+  every device on the track. The leading `dN`/`cN` segments are the path and the
+  rest is the name, matched as `ppal-update-device` matches one, so a name may
+  hold a `/` or a `:` (`t0/d1/c0/d0/Dry/Wet`). A line splits at its last colon
+  outside parentheses, since a display value can hold one (`(4.00 : 1)`). A name
+  that matches two params on the device skips the line, naming their ids and
+  ranges; so does a name that matches none. The name and the id of one param in
+  one call are refused, as any two lines on one parameter are.
+- **A point's value is raw, or what Live displays, in parentheses**
+  (`1|1 (-6 dB)`, `(2 kHz)`, `(High-pass)`). A display value is read as
+  `ppal-update-device` reads a param value and converted to raw before the line
+  is sent; nothing is written to find it. A value the param can't take (wrong
+  unit, unknown option) skips the line, saying why. One past the range writes
+  the nearest end, as `ppal-update-device` does, and one note for the line names
+  each: `envelope "pan": past the range, wrote (60R) as 50R, (70L) as 50L`. A
+  bare raw value past the range is still refused. A point with both
+  (`1|1 0.25 (112 Hz)`, as a read prints it) writes the raw value. A ramp stays
+  straight in raw values. For a hosted plug-in's param the wrapper is asked: it
+  moves the param to find each value and then puts it back, so the plug-in's
+  sound can change for an instant, and a number between two values the param
+  shows takes the nearest. One with a unit, past a param that shows only plain
+  numbers, skips the line, saying what the param shows. `(-inf dB)` on a param
+  with no `-inf` takes its lowest number and is noted as past the range. A param
+  the plug-in gives no value for isn't moved: the line is skipped
+  (`couldn't convert a display value: …`).
 - **A line that stalls may still have landed; one Live skipped didn't.** When
   the route doesn't answer, or its connection is lost after the request went
   out, the line's `detail` says its points may still have landed (or that it may
@@ -34,6 +62,32 @@ remote script. A line it can't write is a `detail` on that clip's entry
   `~` or an amount outside -1..1 refuses the whole call before anything is
   written, with an example that works. A read prints `/`, `~N` (hundredths) or
   `_`; a curve that rounds to 0, or sits on a flat segment, prints `/`.
+
+- **A point can repeat, and its value can be random.** `1|1x16@n/16 0.5` writes
+  16 points a sixteenth apart; `rand(min, max)` in place of a value, or of a
+  curve amount (`~rand(-0.5, 0.5)`), rolls one per point at write time, so each
+  clip in a broadcast gets its own. The connector before a repeat arrives at
+  each of its points; a repeat that starts the line holds. A malformed repeat or
+  `rand()` refuses the whole call before anything is written. A repeat counts up
+  to 1000 points, but a line must also fit one Max message, which long values,
+  triplet steps or jumps can fill from about 580 points. A line too large is
+  that line's refusal, decided before anything changes (a hosted param's slot is
+  not mapped):
+  `not written: N points are too many to send in one write (about M fit)`. A
+  `rand()` range with a raw end outside the parameter's range is that line's
+  refusal, whatever it would have rolled:
+  `not written: rand() end 1.5 is outside the parameter's range 0..1`. A bare
+  `rand()` is -1 to 1 and says so:
+  `not written: rand() is -1 to 1, outside the parameter's range 0..1; give a range: rand(min, max)`.
+  An end can be a display value, `rand((200 Hz), (2 kHz))`, converted like a
+  point's (one past the range is clamped and noted); the roll is even in raw
+  values. On an option list it rolls a whole option from one end to the other,
+  each as likely as the next, and the ends can be labels:
+  `rand((Low-pass), (Notch))`. Between fractional raw ends it rolls only the
+  options inside them (`rand(0.5, 2.5)` rolls 1 or 2), or the one nearest their
+  middle when none is. A hosted plug-in's param always takes 0 to 1, so that is
+  the range its raw ends must fit. It can't be asked whether it is an option
+  list, so there an option list rolls fractions.
 
 - **Times are read in each clip's meter.** Only the syntax (points, values,
   curves, connectors) is checked before anything is written. Points that run
@@ -82,9 +136,19 @@ A hosted plug-in's param is an `envelopes` target spelled as its wrapper's
 device path plus its `h` id: `t3/d0/h206`, or `t3/d0/c1/d0/h206` inside a rack.
 Live automates the wrapper's numbered slots ("Slot 001"...), so the line is
 written to a slot's parameter, and the entry reports no slot unless it made one.
-A target that can't be read (`t3/d0/hx`) refuses the call like any other. The
-rest skip that line, as `envelope "<target>": <why>`, and the other lines still
-run:
+The plug-in's own name for the param works in place of the id (`t3/d0/Cutoff`,
+matched exactly, else ignoring case); the wrapper numbers names the plug-in
+repeats in its order ("Attack", "Attack (2)"), so the plain name is the first. A
+name that still reaches several params (only once case is ignored) skips the
+line, listing their ids; one the plug-in doesn't have is left to the wrapper's
+own Live params ("Slot 001", "Device On"), as is any name when the wrapper has
+no plug-in to look it up in (none loaded or not installed, or a wrapper too old
+for the lookup). If the wrapper's own params lack the name too, the line is
+skipped with that reason. Any other lookup failure (no answer, timeout, error)
+skips the line with its reason and writes nothing, since the plug-in may own a
+param of that name. A target that can't be read (`t3/hx`) refuses the call like
+any other. The rest skip that line, as `envelope "<target>": <why>`, and the
+other lines still run:
 
 - **The wrapper must be on the clip's track**, reached by a path that clip
   automation can walk (devices and rack chains, not drum pads or return chains),
@@ -112,7 +176,12 @@ run:
   told, and to stop its session clips.
 - **The wrapper is still loading** (just after a Set opens or a track is
   duplicated): `the device is still loading; try again in a moment`, nothing
-  mapped. A wrapper that is out of date, or doesn't answer, says so.
+  mapped. One that doesn't answer says so. One that is out of date says to have
+  the user update the companion devices in the Chat UI's Settings →
+  Installation, then reopen the Set.
+- **A blocked param** (see `blockedPluginParams` under update-device's `params`)
+  skips a line that has a value in parentheses, without touching the param. A
+  line of raw values is written: it needs no search.
 - **No plug-in loaded**: the line skips with read-device's `detail` for the
   wrapper (the plug-in isn't installed, or there never was one), even for a
   param a slot drove, since the wrapper can't confirm its mapping.
@@ -127,7 +196,9 @@ run:
 
 On a read, an envelope on a mapped slot names the plug-in's param:
 `{ parameter: "Main Vol", id: "t3/d0/h206", slot: "Slot 002", ... }`, with no
-`device` (the `id` has it), and `id` works as a write target. An envelope on an
+`device` (the `id` has it), and `id` works as a write target. Its points are raw
+values with no display in parentheses: Live knows only the slot's own 0-1
+number, and a write reads parentheses in the plug-in's units. An envelope on an
 unmapped slot, or on a device that isn't a hosted wrapper, reads as any
 parameter (`parameter: "Slot 002"`, Live's `id`, `device`).
 
@@ -232,11 +303,25 @@ stamp writes them all.
 - **The lane took nothing** (Live does this while Options > Lock Envelopes is
   on, which the API can't read): `envelopes: 0` and
   `not written to the lane: Live copied no automation, as it does while Options > Lock Envelopes is on; have the user turn it off, then re-run`.
-  The clip has still been re-created. Checked after the stamp: any stamped
-  parameter with no lane means none was written. Not caught when every stamped
+  The clip has still been re-created. Checked after the stamp: a stamped
+  parameter with no lane, whose envelope leaves the parameter's current value
+  within the clip's span, means none was written. Not caught when every such
   parameter already had a lane, when the track plays from Session, or when the
   remote script doesn't answer the check. `ppal-duplicate` checks its copies of
   a session clip the same way.
+- **A parameter got no lane for another reason.** `envelopes` counts the lanes
+  written, and `detail` names the rest with why (one list of names per reason),
+  without blaming the lock:
+  - The envelope is flat at the parameter's current value within the span, so
+    Live makes no lane (points past the clip's end don't count, but a ramp that
+    crosses it does):
+    `pan, Gain (t0/d1): no lane written: it stays at the value it already has`.
+  - The envelope couldn't be read to tell:
+    `pan: no lane written: couldn't check why; Options > Lock Envelopes may be on`.
+- **Mixer lines on a track with no audio output** (a MIDI track with no
+  instrument) are refused before the stamp, since Live gives that mixer no lane:
+  `envelope "pan": not written: the track has no instrument, so its mixer can't be automated on the arrangement; add one first`.
+  The other lines still run. A session clip there takes them.
 - **Refused before anything is touched**, as the `envelopes` text: a clip on a
   take lane, a frozen track, an audio clip when the silence file isn't known.
 - **Failure after Live changed.** The clip is parked a bar past the Set's end
@@ -247,7 +332,9 @@ stamp writes them all.
     `not written: couldn't write the lane (<why>); the clip is unchanged`.
   - Putting the clip back fails: the parked copy is kept. The entry names it
     (`id`, `path`) and says
-    `couldn't put the clip back (<why>); already changed: the lane was written and the clip was replaced by an empty clip carrying the automation; its copy is parked at <path> (id <id>), so move it back`.
+    `couldn't put the clip back (<why>); already changed: the lane was written over the clip; its copy is parked at <path> (id <id>), so move it back`.
+    If the stamped clip is still there, it adds
+    `an empty clip was left in its place (id <id>)`.
   - The parked copy or the scratch clip can't be deleted afterwards:
     `left a copy of the clip parked at <path> (id <id>): <why>; delete it`, or
     the scratch wording of the arrangement tools.

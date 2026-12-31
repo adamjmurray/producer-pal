@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -17,10 +15,19 @@ import { getModelCapabilities } from "@ai-sdk/anthropic/internal";
  * A thinking setting both clients can express. "auto" is the UI default: no
  * effort is sent, so the provider's own reasoning default applies.
  */
-export type ThinkingEffort = "off" | "auto" | "low" | "medium" | "high" | "max";
+export type ThinkingEffort =
+  | "off"
+  | "auto"
+  | "minimal"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh"
+  | "max";
 
 export type ReasoningEffort =
   | "none"
+  | "minimal"
   | "low"
   | "medium"
   | "high"
@@ -84,13 +91,47 @@ function supportsXHigh(model: string): boolean {
 }
 
 /**
- * Maps a thinking setting to OpenAI reasoning_effort based on model. Auto
- * sends none, so the model reasons at its own default.
+ * The levels to offer an OpenAI id the AI SDK's model table doesn't list, weakest
+ * first, guessed from the id so a model isn't sent an effort it would refuse.
+ * Only some GPT-6 ids take "none"; nothing before 6 does. No levels: the model
+ * takes no reasoning_effort (o-series other than o1/o3 and gpt-5 before 5.1).
  * - o1/o3: low, medium, high
  * - gpt-5.1+: low, medium, high (xhigh for 5.2+ or codex-max)
- * - gpt-6+: none, low, medium, high, xhigh, max. Off must send an explicit
- *   effort: omitting it reasons at the default (medium).
- * - Other models: undefined (no reasoning_effort sent)
+ * - gpt-6+: low, medium, high, xhigh, max (and none, where accepted)
+ * @param model - Model identifier, without any gateway prefix
+ * @returns The levels, "off" being "none"
+ */
+export function unlistedOpenAILevels(
+  model: string,
+): readonly Exclude<ThinkingEffort, "auto">[] {
+  if (isO1O3Model(model)) {
+    return ["low", "medium", "high"];
+  }
+
+  const version = extractGptVersion(model);
+
+  if (version == null || version < 5.1) {
+    return [];
+  }
+
+  if (version >= 6) {
+    return GPT6_ACCEPTS_NONE.test(model)
+      ? ["off", "low", "medium", "high", "xhigh", "max"]
+      : ["low", "medium", "high", "xhigh", "max"];
+  }
+
+  return supportsXHigh(model)
+    ? ["low", "medium", "high", "xhigh"]
+    : ["low", "medium", "high"];
+}
+
+/**
+ * Maps a thinking setting to OpenAI reasoning_effort for an id the AI SDK's
+ * table doesn't list, from unlistedOpenAILevels. A level the model lacks falls
+ * to its weakest (Minimal) or strongest (Max, Extra high). Auto sends none, so
+ * the model reasons at its own default. Off sends "none" where accepted; on
+ * GPT-6 without it, the weakest level (omitting it reasons at the default);
+ * before GPT-6, nothing.
  * @param level - Thinking setting
  * @param model - Model identifier, without any gateway prefix
  * @returns reasoning_effort value or undefined
@@ -99,35 +140,29 @@ export function mapThinkingToReasoningEffort(
   level: ThinkingEffort,
   model: string,
 ): ReasoningEffort | undefined {
-  const gptVersion = extractGptVersion(model);
-  const isO1O3 = isO1O3Model(model);
+  const levels = unlistedOpenAILevels(model);
+  const efforts = levels.filter(
+    (candidate): candidate is Exclude<typeof candidate, "off"> =>
+      candidate !== "off",
+  );
 
-  // Only o1/o3 and gpt-5.1+ support reasoning_effort
-  if (!isO1O3 && (gptVersion === null || gptVersion < 5.1)) {
+  if (level === "auto" || levels.length === 0) {
     return undefined;
   }
 
   if (level === "off") {
-    if (gptVersion == null || gptVersion < 6) {
-      return undefined;
+    if (levels.includes("off")) {
+      return "none";
     }
 
-    return GPT6_ACCEPTS_NONE.test(model) ? "none" : "low";
+    return (extractGptVersion(model) ?? 0) >= 6 ? efforts[0] : undefined;
   }
 
-  if (level === "max") {
-    if (isO1O3) {
-      return "high";
-    }
-
-    if (gptVersion != null && gptVersion >= 6) {
-      return "max";
-    }
-
-    return supportsXHigh(model) ? "xhigh" : "high";
+  if (efforts.includes(level)) {
+    return level;
   }
 
-  return level === "auto" ? undefined : level;
+  return level === "minimal" ? efforts[0] : efforts.at(-1);
 }
 
 /**
@@ -149,27 +184,6 @@ export function mapThinkingToOpenRouterEffort(
       return undefined;
     default:
       return level;
-  }
-}
-
-/**
- * Maps a thinking setting to Ollama's `reasoning_effort`. Ollama's OpenAI
- * endpoint ignores `think`; `none` turns reasoning off. A model that can't
- * think refuses Max's "high" with a 400, so the request rewrite
- * (ollama-thinking) takes it back off for those.
- * @param level - Thinking setting
- * @returns effort, or undefined to let the model decide
- */
-export function mapThinkingToOllamaEffort(
-  level: ThinkingEffort,
-): ReasoningEffort | undefined {
-  switch (level) {
-    case "off":
-      return "none";
-    case "max":
-      return "high";
-    default:
-      return undefined;
   }
 }
 
@@ -218,19 +232,10 @@ export interface AnthropicOptionsRoute {
   summarized: boolean;
 }
 
-/**
- * Checks if a model requires legacy enabled thinking (budgetTokens) instead of adaptive.
- * Only Haiku 4.5: it lacks adaptive thinking, and Haiku 5.5+ rejects budgetTokens.
- * @param model - Model identifier
- * @returns True if model needs legacy thinking config
- */
-export function isLegacyThinkingModel(model: string): boolean {
-  return model.includes("haiku-4");
-}
-
-// Fable and Mythos stay listed by name so a newer id the SDK table doesn't know
-// yet still omits `thinking` rather than 400ing.
-const ALWAYS_ON_THINKING_MODEL = /fable|mythos/;
+// Listed by name because the SDK table can't be trusted for them: it may not know
+// a newer Fable or Mythos id yet, and it wrongly says Opus and Sonnet 5.6 accept
+// `disabled` (the API 400s).
+const ALWAYS_ON_THINKING_MODEL = /fable|mythos|(opus|sonnet)-5[.-]6(?!\d)/;
 
 /**
  * Asks the AI SDK's own model table about an Anthropic id. Its ids use dashes
@@ -246,10 +251,10 @@ function sdkCapabilities(
 
 /**
  * Checks if an Anthropic model has always-on thinking that cannot be disabled.
- * Opus 5.5, Fable and Mythos run thinking unconditionally and reject any
- * `thinking: {type: "disabled"}` with a 400 — `thinking` must be omitted for
- * these, so "Off" cannot fully turn thinking off. The SDK table is the source
- * for which models these are.
+ * Opus 5.5, Opus and Sonnet 5.6, Fable and Mythos run thinking unconditionally
+ * and reject any `thinking: {type: "disabled"}` with a 400 — `thinking` must be
+ * omitted for these, so "Off" cannot fully turn thinking off. The SDK table is
+ * the source for the ones not listed by name.
  * @param model - Model identifier
  * @returns True if the model's thinking cannot be disabled
  */
@@ -284,19 +289,15 @@ export function isLegacyNonThinkingModel(model: string): boolean {
 /**
  * What "Off" must send as `thinking` for a model, since omitting it runs
  * adaptive thinking on Sonnet 5+. Sonnet 5.5 400s on `disabled` and takes
- * `between_tools` instead (its lowest setting); always-on, legacy and pre-3.7
- * models take no `thinking` field at all.
+ * `between_tools` instead (its lowest setting); always-on and pre-3.7 models
+ * take no `thinking` field at all.
  * @param model - Model identifier
  * @returns The type, or undefined to omit
  */
 export function getThinkingOffType(
   model: string,
 ): "disabled" | "between_tools" | undefined {
-  if (
-    isLegacyThinkingModel(model) ||
-    isLegacyNonThinkingModel(model) ||
-    isAlwaysOnThinkingModel(model)
-  ) {
+  if (isLegacyNonThinkingModel(model) || isAlwaysOnThinkingModel(model)) {
     return undefined;
   }
 
@@ -307,9 +308,8 @@ export function getThinkingOffType(
 
 /**
  * Build Anthropic provider options for a thinking setting. Uses adaptive
- * thinking, with an effort unless the setting is auto; falls back to legacy
- * enabled+budgetTokens for Haiku 4.5, which 400s on adaptive; and omits the
- * `thinking` field entirely for pre-3.7 models that don't support it.
+ * thinking, with an effort unless the setting is auto, and omits the `thinking`
+ * field entirely for pre-3.7 models that don't support it.
  * @param level - Thinking setting
  * @param model - Anthropic model id, without any gateway prefix
  * @param route - How the request reaches Anthropic
@@ -326,10 +326,6 @@ export function buildAnthropicProviderOptions(
     return undefined;
   }
 
-  if (isLegacyThinkingModel(model)) {
-    return buildLegacyThinking(level);
-  }
-
   if (level === "off") {
     return buildOffOptions(model, route.explicitOff);
   }
@@ -341,28 +337,6 @@ export function buildAnthropicProviderOptions(
         ...(route.summarized ? { display: "summarized" } : {}),
       },
       ...(level === "auto" ? {} : { effort: level }),
-    },
-  };
-}
-
-/**
- * Haiku 4.5 takes a token budget, not an effort.
- * @param level - Thinking setting
- * @returns Anthropic provider options or undefined
- */
-function buildLegacyThinking(
-  level: ThinkingEffort,
-): ProviderOptions | undefined {
-  if (level === "off") {
-    return undefined;
-  }
-
-  return {
-    anthropic: {
-      thinking: {
-        type: "enabled",
-        budgetTokens: level === "max" ? 16384 : 10240,
-      },
     },
   };
 }

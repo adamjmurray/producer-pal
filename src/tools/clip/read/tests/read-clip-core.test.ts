@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -88,6 +86,9 @@ describe("readOneClip", () => {
         end: expectedEnd,
         length: expectedLength,
         notes: expectedNotes,
+        // The pickup note before the start marker never plays
+        unplayedNotes: 1,
+        plays: `${expectedStart}-${expectedEnd}`,
       });
     },
   );

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Live can fail at any step of parking, stamping and putting the clip back. The
@@ -11,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteMockObject } from "#src/test/mocks/mock-registry.ts";
 import { applyClipEnvelopes } from "#src/tools/clip/envelopes/apply-clip-envelopes.ts";
 import { type ClipResult } from "#src/tools/clip/helpers/clip-results.ts";
+import { LaneView } from "#src/tools/shared/arrangement/helpers/arrangement-lane-view.ts";
 import { answerEnvelopeRoutes } from "#src/tools/clip/envelopes/tests/envelope-route-test-helpers.ts";
 import {
   CLIP_ID,
@@ -56,14 +55,33 @@ function failCopy(
 
 /**
  * @param world - The Set
- * @param id - A clip whose delete throws
+ * @param id - A clip whose delete fails
+ * @param how - Whether it throws, or leaves the clip without an error
  */
-function failDelete(world: LaneWorld, id: string): void {
+function failDelete(
+  world: LaneWorld,
+  id: string,
+  how: "throw" | "decline" = "throw",
+): void {
   world.onDelete = (deleting) => {
-    if (deleting === id) {
+    if (deleting !== id) {
+      return undefined;
+    }
+
+    if (how === "throw") {
       throw new Error("boom");
     }
+
+    return "decline";
   };
+}
+
+/**
+ * @param lanes - A call's lane view
+ * @returns The ids it sees on the track's main lane
+ */
+function viewedIds(lanes: LaneView): string[] {
+  return lanes.clips({ kind: "track", trackIndex: 0 }).map(({ id }) => id);
 }
 
 describe("arrangement envelopes - failure after Live changed", () => {
@@ -75,14 +93,17 @@ describe("arrangement envelopes - failure after Live changed", () => {
   });
 
   /**
+   * @param lanes - The call's lane view
    * @returns The clip's entry after writing one line
    */
-  async function apply(): Promise<ClipResult> {
+  async function apply(lanes?: LaneView): Promise<ClipResult> {
     const entry: ClipResult = { id: CLIP_ID, path: "t0[5|1]" };
 
-    await applyClipEnvelopes(entry, [
-      { target: "volume", notation: "1|1 0 / 3|1 1" },
-    ]);
+    await applyClipEnvelopes(
+      entry,
+      [{ target: "volume", notation: "1|1 0 / 3|1 1" }],
+      { lanes },
+    );
 
     return entry;
   }
@@ -144,25 +165,17 @@ describe("arrangement envelopes - failure after Live changed", () => {
   });
 
   it("puts the clip back when a stamp that threw had already replaced it", async () => {
-    world.onCopy = ({ count }) => {
-      if (count === 1) {
-        deleteMockObject(CLIP_ID);
-
-        throw new Error("boom");
-      }
-
-      return undefined;
-    };
+    world.onCopy = ({ count }) => (count === 1 ? "throw-after" : undefined);
 
     const entry = await apply();
 
-    // The failed stamp made no copy, so the put-back is the second.
     expect(entry).toStrictEqual({
-      id: STAMPED_ID,
+      id: RESTORED_ID,
       path: "t0[5|1]",
       envelopes: 1,
     });
-    expect(world.deleted).toStrictEqual([PARKED_ID]);
+    // Its id never came back, but what it left is still cleared first.
+    expect(world.deleted).toStrictEqual([STAMPED_ID, PARKED_ID]);
   });
 
   it.each([
@@ -179,13 +192,48 @@ describe("arrangement envelopes - failure after Live changed", () => {
         id: PARKED_ID,
         path: PARKED_PATH,
         envelopes: 1,
-        detail: `couldn't put the clip back (${why}); already changed: the lane was written and the clip was replaced by an empty clip carrying the automation; its copy is parked at ${PARKED_PATH} (id ${PARKED_ID}), so move it back`,
+        detail: `couldn't put the clip back (${why}); already changed: the lane was written over the clip; its copy is parked at ${PARKED_PATH} (id ${PARKED_ID}), so move it back`,
       });
-      expect(world.deleted).toStrictEqual([]);
-      expect(world.laneIds()).toStrictEqual([STAMPED_ID, PARKED_ID]);
+      expect(world.deleted).toStrictEqual([STAMPED_ID]);
+      expect(world.laneIds()).toStrictEqual([PARKED_ID]);
       expect(world.scratchClipLeft()).toBe(false);
     },
   );
+
+  it.each([
+    ["throws", "throw", "boom"],
+    ["does nothing", "decline", "Live didn't delete the empty clip"],
+  ] as const)(
+    "names the empty clip and copies nothing when deleting it %s",
+    async (_name, how, why) => {
+      failDelete(world, STAMPED_ID, how);
+
+      const lanes = new LaneView();
+      const entry = await apply(lanes);
+
+      expect(entry).toStrictEqual({
+        id: PARKED_ID,
+        path: PARKED_PATH,
+        envelopes: 1,
+        detail: `couldn't put the clip back (${why}); already changed: the lane was written over the clip; its copy is parked at ${PARKED_PATH} (id ${PARKED_ID}), so move it back; an empty clip was left in its place (id ${STAMPED_ID})`,
+      });
+      expect(world.copies).toHaveLength(2);
+      expect(world.deleted).toStrictEqual([]);
+      expect(viewedIds(lanes)).toStrictEqual([PARKED_ID, STAMPED_ID]);
+    },
+  );
+
+  it("leaves the call's lane view true when the clip can't be put back", async () => {
+    failCopy(world, { 2: "throw" });
+
+    const lanes = new LaneView();
+
+    expect(viewedIds(lanes)).toStrictEqual([CLIP_ID]);
+
+    await apply(lanes);
+
+    expect(viewedIds(lanes)).toStrictEqual([PARKED_ID]);
+  });
 
   it("still names the parked copy when its position can't be read", async () => {
     world.onCopy = ({ count }) => {

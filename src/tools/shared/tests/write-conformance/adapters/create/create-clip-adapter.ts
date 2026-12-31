@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { expect } from "vitest";
@@ -85,6 +83,8 @@ export const createClipAdapter: WriteToolAdapter = {
   tool: "ppal-create-clip",
   run: (args) => createClip({ length: "1bar", ...args }),
   na: {
+    wholeCallThrows:
+      "a failed `auto` launch is caught and warned; nothing else is written outside a target's turn",
     unparsableDestination:
       "path is the destination, which the unparsable case covers",
     newTwice:

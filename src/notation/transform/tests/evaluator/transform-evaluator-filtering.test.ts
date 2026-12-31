@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -722,6 +720,50 @@ G4-G5: velocity += 20`;
         const t = "3|1-4|1: velocity += 10";
 
         expect(inRange(t, 4, 1)).toBe(true);
+      });
+    });
+
+    describe("whole bar mixed with a beat", () => {
+      const inMeter = (
+        transform: string,
+        numerator: number,
+        denominator: number,
+        bar: number,
+        beat: number,
+      ) =>
+        evaluateTransform(transform, {
+          ...createContext({ numerator, denominator }),
+          bar,
+          beat,
+        }).velocity?.value === 10;
+
+      it("A|*-<B|beat runs from bar A's downbeat and stops before the beat", () => {
+        const t = "1|*-<2|3: velocity += 10";
+
+        expect(inRange(t, 1, 1)).toBe(true);
+        expect(inRange(t, 2, 2.99)).toBe(true);
+        expect(inRange(t, 2, 3)).toBe(false);
+      });
+
+      it("A|beat-B|* runs from the beat through the end of bar B", () => {
+        const t = "1|3-2|*: velocity += 10";
+
+        expect(inRange(t, 1, 2.99)).toBe(false);
+        expect(inRange(t, 1, 3)).toBe(true);
+        expect(inRange(t, 2, 4.99)).toBe(true);
+        expect(inRange(t, 3, 1)).toBe(false);
+      });
+
+      it("follows the meter", () => {
+        const through = "1|3-2|*: velocity += 10";
+        const before = "1|*-<2|5: velocity += 10";
+
+        expect(inMeter(through, 3, 4, 2, 3.75)).toBe(true);
+        expect(inMeter(through, 3, 4, 3, 1)).toBe(false);
+        expect(inMeter(through, 6, 8, 2, 6.5)).toBe(true);
+        expect(inMeter(through, 6, 8, 3, 1)).toBe(false);
+        expect(inMeter(before, 6, 8, 2, 4.5)).toBe(true);
+        expect(inMeter(before, 6, 8, 2, 5)).toBe(false);
       });
     });
 

@@ -1,10 +1,9 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { assertDefined } from "#src/shared/error-message.ts";
 import {
+  OLD_AUTOMATION_GONE,
   type TargetNotes,
   noteSetAltered,
   noteTarget,
@@ -463,7 +462,7 @@ function applyPadInstrumentPolicy(
 
   noteTarget(
     notes,
-    `force:true — replaced ${held} on pad ${pad} with a Simpler to load the sample. Its settings are gone.`,
+    `force:true — replaced ${held} on pad ${pad} with a Simpler to load the sample. Its settings are gone; ${OLD_AUTOMATION_GONE}.`,
   );
 
   // The instrument's chain was there already, so the call made none.

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -14,8 +12,9 @@
  * Uses: e2e-test-set — t3 "Lead" (MIDI, one clip at 9|1 spanning 8 bars), t4
  * "Audio 1" (audio, a "kick" clip at 17|1), t5 "Audio 2" (audio, no
  * arrangement clips), t8 for an anchor clip that keeps the song long enough to
- * read past the clips. A lane needs a track that plays: t8 has no instrument,
- * so its pan can't be automated.
+ * read past the clips. A mixer lane needs a track with an instrument: t8 has no
+ * devices, so its mixer lines are refused. It comes with the Set, so the user's
+ * default track preset never reaches it.
  * See: e2e/live-sets/specs/e2e-test-set-spec.md
  *
  * Run with: npm run e2e:mcp -- clip/remote-script/ppal-update-clip-arrangement-automation
@@ -252,6 +251,91 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
       expect((await clipOn(MIDI_TRACK, "9|1")).id).toBe(before.id);
     });
 
+    // Live makes no lane for an envelope that never leaves the current value.
+    it("says a line flat at the current value got no lane, without blaming Lock Envelopes", async () => {
+      const clip = await clipOn(MIDI_TRACK, "9|1");
+      const current = await lane(MIDI_TRACK, MIDI_CLIP_START - 8);
+
+      const result = await update({
+        id: clip.id,
+        envelopes: `pan: 1|1 ${String(current)}`,
+      });
+
+      expect(result).toStrictEqual(
+        expect.objectContaining({
+          envelopes: 0,
+          detail: "pan: no lane written: it stays at the value it already has",
+        }),
+      );
+      await expectLane(MIDI_TRACK, [[MIDI_CLIP_START + 8, current]]);
+    });
+
+    it("ignores points past the clip end when it says why a line got no lane", async () => {
+      const path = `t${String(MIDI_TRACK)}[101|1]`;
+      const id = await createClipInSlot(ctx, path, {
+        notes: "C3 1|1",
+        length: "4bar",
+      });
+
+      // t3 sends nothing to either return, so 0 is its send's current value.
+      const result = await update({
+        id,
+        envelopes: "send0: 1|1 0 / 5|1 0 / 6|1 1",
+      });
+
+      expect(result).toStrictEqual(
+        expect.objectContaining({
+          envelopes: 0,
+          detail:
+            'envelope "send0": point 6|1 is past the clip end (5|1), so it never plays; send0: no lane written: it stays at the value it already has',
+        }),
+      );
+    });
+
+    it("counts the lane that was written beside a line that got none", async () => {
+      const clip = await clipOn(MIDI_TRACK, "9|1");
+      const current = await lane(MIDI_TRACK, MIDI_CLIP_START - 8);
+
+      const result = await update({
+        id: clip.id,
+        envelopes: `pan: 1|1 ${String(current)}\nvolume: 1|1 0.3`,
+      });
+
+      expect(result).toStrictEqual(
+        expect.objectContaining({
+          envelopes: 1,
+          detail: "pan: no lane written: it stays at the value it already has",
+        }),
+      );
+      expect(
+        await laneAt(ctx.client!, MIDI_TRACK, MIDI_CLIP_START + 8, "volume"),
+      ).toBeCloseTo(0.3, 2);
+    });
+
+    it("refuses mixer lines on a track with no instrument, and changes nothing", async () => {
+      const path = `t${String(EMPTY_MIDI_TRACK)}[5|1]`;
+      const id = await createClipInSlot(ctx, path, {
+        notes: "C3 1|1",
+        length: "4bar",
+      });
+
+      const result = await update({
+        id,
+        envelopes: "volume: 1|1 0.3\npan: 1|1 -0.8 / 3|1 0.8",
+      });
+      const why =
+        "not written: the track has no instrument, so its mixer can't be automated on the arrangement; add one first";
+
+      expect(result).toStrictEqual(
+        expect.objectContaining({
+          id,
+          envelopes: 0,
+          detail: `envelope "volume": ${why}; envelope "pan": ${why}; the clip and its lane are unchanged`,
+        }),
+      );
+      expect((await clipOn(EMPTY_MIDI_TRACK, "5|1")).id).toBe(id);
+    });
+
     it("says the remote script isn't running, and changes nothing", async () => {
       const before = await clipOn(MIDI_TRACK, "9|1");
       const baseline = await lane(MIDI_TRACK, MIDI_CLIP_START + 8);
@@ -331,6 +415,21 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)(
         [start + spanBeats + 2, baseline],
       ]);
       expect((await readWithoutId(result.id)).warping).toBe(false);
+    });
+
+    it("leaves no extra clip beside an unwarped audio clip that is off the grid", async () => {
+      const id = await createUnwarpedDrumLoop(ctx.client!, "t5[3|1.71]");
+      const spans = async () =>
+        (await readArrangementClips(ctx.client!, EMPTY_AUDIO_TRACK)).map(
+          ({ path, arrangementLength }) => ({ path, arrangementLength }),
+        );
+      const before = await spans();
+
+      const result = await update({ id, envelopes: "pan: 1|1 0.5" });
+
+      expect(result).toStrictEqual(expect.objectContaining({ envelopes: 1 }));
+      expect(before).toHaveLength(1);
+      expect(await spans()).toStrictEqual(before);
     });
   },
 );

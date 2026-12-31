@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -47,6 +45,15 @@ describe("checkManageArgs", () => {
     );
   });
 
+  it.each([undefined, 7, null])(
+    "names no action when the one sent (%s) isn't text",
+    (action) => {
+      expect(() => checkManageArgs({ action } as never)).toThrow(
+        /^action must be one of: install-producer-pal, add-producer-pal, update-producer-pal, undo, redo$/,
+      );
+    },
+  );
+
   it("names the action it doesn't know", () => {
     expect(() => checkManageArgs({ action: "wipe" })).toThrow(
       'action must be one of: install-producer-pal, add-producer-pal, update-producer-pal, undo, redo, not "wipe"',
@@ -83,6 +90,12 @@ describe("checkManageArgs", () => {
     expect(() =>
       checkManageArgs({ action: "install-producer-pal", steps: 2 }),
     ).toThrow(/steps/);
+  });
+
+  it.each([1, "1", 50])("reads steps of %s", (steps) => {
+    expect(checkManageArgs({ action: "undo", steps }).steps).toBe(
+      Number(steps),
+    );
   });
 
   it.each([0, 51, 1.5, "many"])("refuses steps of %s", (steps) => {

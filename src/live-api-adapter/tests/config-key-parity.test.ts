@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import fs from "node:fs";
@@ -28,10 +26,13 @@ const BROADCAST_KEYS = [
   "allowNetwork",
   "compactOutput",
   "installNotice",
+  "linkCheck",
   "liveApiEnabled",
   "notation",
   "projectContext",
   "reportDevice",
+  "reportHostDevice",
+  "sampleAudioEnabled",
   "smallModelMode",
   "tools",
   "updateDismissed",
@@ -56,6 +57,7 @@ describe("V8 config key parity", () => {
     expect(() => adapter.updateDismissed()).not.toThrow();
     expect(() => adapter.installNotice()).not.toThrow();
     expect(() => adapter.allowNetwork()).not.toThrow();
+    expect(() => adapter.sampleAudioEnabled()).not.toThrow();
   });
 });
 

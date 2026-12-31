@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { applyCodeToSingleClip } from "#src/tools/clip/code-exec/apply-code-to-clip.ts";
@@ -10,7 +8,9 @@ import {
   type ClipReasons,
   ignoreClipParams,
   noteClipReason,
+  noteLanded,
 } from "../entries/clip-reasons.ts";
+import { RENDERED_CHANGES } from "../entries/rendered-changes.ts";
 import { reportCodeWriteEffects } from "../notes/muted-note-effects.ts";
 import { ignoredText } from "#src/shared/max/ignored-wording.ts";
 import { noNotesReason } from "#src/tools/shared/clip/slot-contents/clip-kind.ts";
@@ -54,6 +54,13 @@ export async function applyCodeToWrittenClips(
       code,
       position,
       count,
+      // The entry is the first clip's, so a later piece leaves its id alone
+      () =>
+        noteLanded(
+          reasons,
+          RENDERED_CHANGES.notes,
+          clipResult === updatedClips[0] ? { id: clipResult.id } : undefined,
+        ),
     );
 
     if (applied != null && "error" in applied) {

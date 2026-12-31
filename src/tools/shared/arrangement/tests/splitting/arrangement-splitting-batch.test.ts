@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The batch loop itself: every call site in src/ passes one clip, so nothing
@@ -109,6 +107,24 @@ function splitOnDeadline(
     { ...HOLDING_AREA, deadline: 1500 },
     ARRANGEMENT_SPLIT_MODE,
   );
+}
+
+/**
+ * Cut every clip in one run, then let the run say what the call cut nothing of.
+ * @param arrangementClips - The clips to cut
+ * @param splitPoints - Positions in beats to cut at
+ */
+function cutEachThenFinish(
+  arrangementClips: LiveAPI[],
+  splitPoints: number[],
+): void {
+  const run = startSplitting(splitPoints, HOLDING_AREA, ARRANGEMENT_SPLIT_MODE);
+
+  for (const clip of arrangementClips) {
+    run.cut(clip);
+  }
+
+  run.finish(arrangementClips.length);
 }
 
 /**
@@ -249,17 +265,26 @@ describe("startSplitting, one clip at a time", () => {
 
   it("says what a position cut nothing of once every clip has been measured", () => {
     const { arrangementClips } = setupBatchSplitTest();
+
     // 8 falls inside clip_1 only, and 100 inside neither.
-    const run = startSplitting([8, 100], HOLDING_AREA, ARRANGEMENT_SPLIT_MODE);
-
-    for (const clip of arrangementClips) {
-      run.cut(clip);
-    }
-
-    run.finish(arrangementClips.length);
+    cutEachThenFinish(arrangementClips, [8, 100]);
 
     expect(capturedWarnings()).toStrictEqual([
       expect.stringContaining("arrangementSplit cut nothing at"),
+    ]);
+  });
+
+  it("blames only the missed position when Live refuses the clip one landed in", () => {
+    const { callState, arrangementClips } = setupBatchSplitTest();
+
+    callState.trackMock.call.mockImplementation((method: string) =>
+      method === "duplicate_clip_to_arrangement" ? ["id", "0"] : undefined,
+    );
+    // 8 falls inside clip_1, whose copy Live refuses, and 100 inside neither.
+    cutEachThenFinish(arrangementClips, [8, 100]);
+
+    expect(capturedWarnings()).toStrictEqual([
+      "arrangementSplit cut nothing at 26|1: no clip in the call spans it.",
     ]);
   });
 
@@ -269,6 +294,15 @@ describe("startSplitting, one clip at a time", () => {
 
     run.cut(arrangementClips[0] as LiveAPI);
     run.finish(arrangementClips.length);
+
+    expect(capturedWarnings()).toStrictEqual([]);
+  });
+
+  it("says nothing of the call when it has no clips to cut", () => {
+    setupBatchSplitTest();
+
+    // No clip was cut, so no position can be blamed for cutting nothing.
+    cutEachThenFinish([], [8]);
 
     expect(capturedWarnings()).toStrictEqual([]);
   });

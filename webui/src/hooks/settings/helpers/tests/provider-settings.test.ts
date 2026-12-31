@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -178,7 +176,7 @@ describe("provider-settings", () => {
       const settings = loadProviderSettings("anthropic");
 
       expect(settings.apiKey).toBe("");
-      expect(settings.model).toBe("claude-sonnet-5-5");
+      expect(settings.model).toBe("claude-sonnet-5-6");
     });
   });
 

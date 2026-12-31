@@ -1,10 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type FakeDevice, fakeDevice } from "./altered-reply-test-helpers.ts";
+import { type FakeDevice, fakeDevice } from "./check-reply-test-helpers.ts";
 import { createDeviceClient } from "../device-client.ts";
 
 // The real MCP client against a raw TCP server: what matters here is how the
@@ -44,6 +42,40 @@ describe("createDeviceClient", () => {
     const headers = new Headers(fetchSpy.mock.calls[0]?.[1]?.headers);
 
     expect(headers.get("x-producer-pal-small-model-mode")).toBe("true");
+    fetchSpy.mockRestore();
+  });
+
+  it("sends calls made together one after the other", async () => {
+    const answers: (() => void)[] = [];
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answers.push(() => resolve(new Response(null, { status: 202 })));
+        }),
+    );
+    const { transport } = createDeviceClient(
+      new URL("http://127.0.0.1:3350/mcp"),
+      {},
+    );
+    const notify = (method: string): Promise<void> =>
+      transport.send({ jsonrpc: "2.0", method });
+
+    await transport.start();
+
+    const sent = [notify("first"), notify("second")];
+
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers[0]?.();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.();
+    await Promise.all(sent);
+
+    expect(
+      fetchSpy.mock.calls.map(
+        ([, init]) =>
+          (JSON.parse(init?.body as string) as { method: string }).method,
+      ),
+    ).toStrictEqual(["first", "second"]);
     fetchSpy.mockRestore();
   });
 

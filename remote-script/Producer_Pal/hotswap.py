@@ -1,6 +1,4 @@
-# Producer Pal
-# Copyright (C) 2026 Adam Murray
-# AI assistance: Claude (Anthropic)
+# Copyright (C) Producer Pal contributors
 # SPDX-License-Identifier: MIT
 
 """Finding a device by its Live path, and loading a browser item in place of one

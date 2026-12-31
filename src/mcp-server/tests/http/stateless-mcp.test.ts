@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -59,6 +57,46 @@ describe("startStatelessMcpServer", () => {
     expect(result.content).toStrictEqual([{ type: "text", text: "pong" }]);
     expect(built).toBeGreaterThan(1);
     await client.close();
+  });
+
+  // Our clients send their next call when they see these headers
+  // (in-order-fetch.ts), so holding them would hold every call.
+  it("sends its headers while the tool is still running", async () => {
+    let finish = (): void => {};
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+
+    running = await startStatelessMcpServer(() => {
+      const server = new McpServer({ name: "test", version: "1.0.0" });
+
+      server.registerTool("slow", { description: "Slow." }, async () => {
+        await finished;
+
+        return { content: [{ type: "text" as const, text: "done" }] };
+      });
+
+      return server;
+    });
+
+    // Resolves on the headers. The tool can't finish until after that.
+    const response = await fetch(running.url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "slow", arguments: {} },
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    finish();
+    expect(await response.text()).toContain("done");
   });
 
   it("answers GET and DELETE with 405", async () => {

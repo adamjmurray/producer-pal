@@ -1,10 +1,9 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback } from "preact/hooks";
 import { type TransferNotificationData } from "#webui/components/chat/TransferNotification";
+import { useTimedNotification } from "#webui/hooks/chat/helpers/notifications/use-timed-notification";
 import {
   exportConversation,
   exportConversations,
@@ -34,37 +33,17 @@ export function useConversationTransfer(refreshList: () => Promise<void>): {
   handleExportOne: (id: string) => Promise<void>;
   handleImport: () => Promise<void>;
 } {
-  const [notification, setNotification] =
-    useState<TransferNotificationData | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const {
+    notification,
+    showTimed,
+    dismiss: dismissNotification,
+  } = useTimedNotification();
 
   const showNotification = useCallback(
-    (message: string, type: "success" | "error") => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-      }
-
-      setNotification({ message, type });
-      timerRef.current = setTimeout(() => setNotification(null), 4000);
-    },
-    [],
+    (message: string, type: "success" | "error") =>
+      showTimed({ message, type }),
+    [showTimed],
   );
-
-  const dismissNotification = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
-
-    setNotification(null);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-      }
-    };
-  }, []);
 
   const handleExport = useCallback(async () => {
     try {

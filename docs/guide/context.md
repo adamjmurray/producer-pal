@@ -1,9 +1,8 @@
 ---
 title: Context & Memory
 description:
-  Teach Producer Pal about your project and your taste. Project context, global
-  context, and memory. What AI sees on every conversation, where each layer is
-  stored, and how to edit them in the context editor.
+  Teach Producer Pal about your project and your taste. How project context,
+  global context, and memory work, and how to edit them.
 ---
 
 # Context & Memory
@@ -134,7 +133,10 @@ receives, keeping your override for when you switch it back on.
 
 Customized fragments are marked ✎ in the dropdown, ✕ if switched off, and ⚠ if
 the built-in changed in a newer Producer Pal release after you forked it (your
-override still applies; the mark just tells you it's now behind).
+override still applies; the mark just tells you it's now behind). ⚠ also marks a
+fragment whose file can't be read (open it to see why), and an older override
+that repeats text Producer Pal now sends in a separate fragment, so the AI reads
+it twice (open it to see how to fix that).
 
 Once you've customized a fragment, **Show default** puts the built-in beside
 your override so you can see what you changed:

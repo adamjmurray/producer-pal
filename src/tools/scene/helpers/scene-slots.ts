@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { errorMessage } from "#src/shared/error-message.ts";
@@ -111,9 +109,9 @@ export function padScenes(
  * @returns The scenes as paths ("s2-s3, s6"), or null when none are there
  */
 export function leftScenesAt(left: string[], all: string[]): string | null {
-  const indexes = all
-    .flatMap((id, index) => (left.includes(id) ? [index] : []))
-    .toSorted((a, b) => a - b);
+  const indexes = all.flatMap((id, index) =>
+    left.includes(id) ? [index] : [],
+  );
   const ranges: string[] = [];
   let first = 0;
 

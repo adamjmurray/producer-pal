@@ -93,6 +93,10 @@ Settings modal (`settings/settings-test-helpers.ts`, localStorage-backed):
   The live `../webui/settings.spec.ts` covers the save/restore round-trip that
   needs a real device; it never covered presets, so nothing moved here.
 
+- `settings/settings-context-size.spec.ts` — the Connection tab's context size
+  for LM Studio and Ollama (both servers stubbed): the reload confirm, progress,
+  refusals and errors, and the Ollama copy the chat then uses.
+
 Context editor (`context/context-test-helpers.ts`, REST-backed) — the `/context`
 app (Project | Global | Instructions | Skills | Memory tabs):
 

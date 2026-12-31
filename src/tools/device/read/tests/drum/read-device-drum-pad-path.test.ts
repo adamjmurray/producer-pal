@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -720,14 +718,41 @@ describe("readOneDevice drumPads list", () => {
   });
 
   // A nested rack's pad is reachable by path only, so the path the list prints
-  // has to resolve. It lands on the pad's chain — the rack has no pad object
-  // for it — which is the same thing every write to that path acts on.
-  it("resolves the nested pad path it printed", () => {
+  // has to resolve to the whole pad, as the chain-index spelling does.
+  it.each(["t1/d0/pC1/c0/d0/pC3", "t1/d0/pC1/d0/pC3", "t1/d0/c0/d0/pC3"])(
+    "reads every layer of a nested pad at %s",
+    (path) => {
+      setupPadlessNestedRackMocks();
+      registerMockObject("sub-rack", {
+        path: `${livePath.track(1).device(0).chain(0).device(0)}`,
+        properties: {
+          can_have_drum_pads: 1,
+          drum_pads: [],
+          chains: children("sub-chain", "sub-chain-2"),
+        },
+      });
+      registerMockObject("sub-chain-2", {
+        path: livePath.track(1).device(0).chain(0).device(0).chain(1),
+        type: "DrumChain",
+        properties: { name: "Ride", in_note: 60, out_note: 60, devices: [] },
+      });
+
+      const pad = readOneDevice({ path, include: ["chains"] });
+
+      expect(pad.id).toBeUndefined();
+      expect(pad.path).toBe(path);
+      expect(pad.chains).toStrictEqual([
+        expect.objectContaining({ id: "sub-chain", path: `${path}/c0` }),
+        expect.objectContaining({ id: "sub-chain-2", path: `${path}/c1` }),
+      ]);
+    },
+  );
+
+  it("refuses a nested pad with no chains", () => {
     setupPadlessNestedRackMocks();
 
-    const target = readOneDevice({ path: "t1/d0/pC1/c0/d0/pC3" });
-
-    expect(target.id).toBe("sub-chain");
-    expect(target.path).toBe("t1/d0/pC1/c0/d0/pC3");
+    expect(() => readOneDevice({ path: "t1/d0/pC1/c0/d0/pD3" })).toThrow(
+      "Invalid path: t1/d0/pC1/c0/d0/pD3",
+    );
   });
 });

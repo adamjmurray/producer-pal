@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The server's tool catalog, grouped. One table behind the chat UI's Tools tab
@@ -69,6 +67,20 @@ export function manageToolOffered(
   tools?: readonly string[],
 ): boolean {
   return !smallModelMode && (tools == null || tools.includes(MANAGE_TOOL_ID));
+}
+
+/** The tool that plays bars, which a listener hint points at only while it is on. */
+export const PLAYBACK_TOOL_ID = "ppal-playback";
+
+/**
+ * Whether a caller can use ppal-playback: a toolset that leaves it out
+ * withholds it.
+ *
+ * @param tools - The tools the caller can call; omitted ⇒ no gating
+ * @returns True when a message may point the caller at the tool
+ */
+export function playbackToolOffered(tools?: readonly string[]): boolean {
+  return tools == null || tools.includes(PLAYBACK_TOOL_ID);
 }
 
 /** The `ppal-` prefix every server tool name carries. */

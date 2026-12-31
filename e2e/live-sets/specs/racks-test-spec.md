@@ -18,6 +18,10 @@ pad has to be baked in too.
 Rack **return chains** also can't be created through the Live API — another
 reason this Set exists rather than being built at test runtime.
 
+The Set also **ends with a group**, for a drum pad copied to a new track: Live
+would put that track inside the group if the wrong track were selected. Grouping
+has no Live API.
+
 ---
 
 ## Global Settings
@@ -101,6 +105,16 @@ in every notation, and report no drum map.
 Producer Pal Max for Live device. The Set is saved with the **Live API tool
 enabled**, so `ppal-live-api` is available for asserting `is_enabled` directly
 instead of inferring it from read-backs.
+
+### t3: Trailing Group (Group)
+
+### t4: Trailing Track (MIDI, inside t3)
+
+No devices and no clips on either. Keep the group last in the Set.
+
+Live won't save this Set in a fresh clone until its folder holds an
+`Ableton Project Info/` folder. Git drops it because it's empty, so create it
+first.
 
 ---
 
@@ -242,6 +256,7 @@ content beyond built-in devices — no Factory Packs required.
 | Melodic instrument, two racks deep       | `t1/d0/c0/d0/c0/d0`     |
 | Drum-mode serialization                  | `t0/s0` clip            |
 | Pitched serialization (must not be drum) | `t1/s0` clip            |
+| Set whose last tracks are a group        | t3, t4                  |
 
 Suites that read this Set — change the fixture and these are what break:
 

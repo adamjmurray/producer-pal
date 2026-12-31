@@ -1,9 +1,11 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { parseLabel, strForValue } from "./param-label-parsing.ts";
+import {
+  parseLabel,
+  positiveInfinityRests,
+  strForValue,
+} from "./param-label-parsing.ts";
 
 // Probes to find where a sentinel word ends. Each is one str_for_value call,
 // but the word sits on the endpoint alone in every case seen in Live, so the
@@ -25,6 +27,14 @@ export interface ParamNumericRange {
   maxLabel: string;
   /** A word at one end of the range, trimmed off the numbers above. */
   sentinel: { label: string; raw: number } | null;
+}
+
+/** What a param shows at the ends of its range, as an entry says it. */
+export interface ShownParamRange {
+  from: string;
+  to: string;
+  /** Words past the numbers at an end ("Off", "Max"), which it also takes */
+  words?: string[];
 }
 
 /**
@@ -107,6 +117,26 @@ export function readNumericRange(
 }
 
 /**
+ * What a param's entry says when the number asked for was past its range. Said
+ * for every param, a hosted plug-in's included, beside the value read back.
+ * @param range - What the param shows
+ * @param range.from - The first end
+ * @param range.to - The other end
+ * @param range.words - Words it also takes
+ * @param written - The value as the caller wrote it
+ * @returns The detail
+ */
+export function clampedToRangeDetail(
+  { from, to, words = [] }: ShownParamRange,
+  written: string,
+): string {
+  const named = words.map((word) => `"${word}"`).join(" or ");
+  const also = named === "" ? "" : ` (or ${named})`;
+
+  return `only goes from ${from} to ${to}${also}, so ${written.trim()} was set to the nearest valid value`;
+}
+
+/**
  * Whether a param prints the same label at both ends of a raw range that has
  * room in it. Some plug-ins (ValhallaFreqEcho) answer str_for_value with the
  * current display whatever value is asked about, so there is no display range
@@ -150,7 +180,20 @@ export function sentinelRawValue(
   const label = sentinel.label.trim().toLowerCase();
   const leadingWord = label.split(/\s+/)[0];
 
-  return wanted === label || wanted === leadingWord ? sentinel.raw : null;
+  if (wanted === label || wanted === leadingWord) {
+    return sentinel.raw;
+  }
+
+  // An infinite end takes its word alone or with the rest of its label, in any
+  // spelling and spacing: "infinity", "+∞ dB" and "infdB" reach "inf dB". The
+  // label decides where a word run into letters ends, so "info" never does.
+  const [labelRest] = positiveInfinityRests(sentinel.label);
+  const wantedRests = positiveInfinityRests(input, true);
+
+  return labelRest != null &&
+    wantedRests.some((rest) => rest === "" || rest === labelRest)
+    ? sentinel.raw
+    : null;
 }
 
 /**

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type VNode } from "preact";
@@ -13,6 +11,7 @@ import {
 import { LIVE_API_TOOL_ID } from "#src/shared/tool-groups";
 import { isToolEnabled } from "#webui/lib/utils/enabled-tools";
 import { fullToolCatalog } from "#webui/lib/utils/tool-catalog";
+import { isPageOnAnotherDevice } from "#webui/utils/mcp-url";
 import {
   bulkToolSelection,
   type GroupedTools,
@@ -20,6 +19,7 @@ import {
   isAlwaysEnabled,
 } from "./helpers/tool-groups";
 import { NotationSelector } from "./NotationSelector";
+import { SampleAudioToggle } from "./helpers/SampleAudioToggle";
 import { Tooltip } from "./Tooltip";
 
 // Rendered width of an unstyled checkbox. The Edit Context icon matches it so
@@ -42,6 +42,9 @@ interface ToolTogglesProps {
   // makes the device-side toggle a no-op. We disable the checkbox here so
   // the UI doesn't silently snap back after a click.
   liveApiForcedOn: boolean;
+  // Whether ppal-read-clip may attach audio files. Mirrors the server too.
+  sampleAudioEnabled: boolean;
+  setSampleAudioEnabled: (enabled: boolean) => void;
   // Global notation setting, rendered as a dropdown at the bottom of the Clip
   // group cell. Mirrors server config.notation, same as the liveApiEnabled
   // toggle above.
@@ -70,6 +73,8 @@ export function ToolToggles({
   liveApiEnabled,
   setLiveApiEnabled,
   liveApiForcedOn,
+  sampleAudioEnabled,
+  setSampleAudioEnabled,
   notation,
   setNotation,
   onEditContext,
@@ -89,25 +94,15 @@ export function ToolToggles({
     );
   }
 
-  const isToolDisabled = (toolId: string) => {
-    if (isAlwaysEnabled(toolId)) {
-      return true;
-    }
+  // Why the Live API toggle can't change here, if it can't. It's a device
+  // setting, and the device refuses its settings from another device.
+  const liveApiLock = liveApiLockReason(liveApiForcedOn);
 
-    if (toolId === LIVE_API_TOOL_ID && liveApiForcedOn) {
-      return true;
-    }
+  const getDisabledReason = (toolId: string): string | undefined =>
+    toolId === LIVE_API_TOOL_ID ? liveApiLock : undefined;
 
-    return false;
-  };
-
-  const getDisabledReason = (toolId: string): string | undefined => {
-    if (toolId === LIVE_API_TOOL_ID && liveApiForcedOn) {
-      return "Forced on by ENABLE_LIVE_API build flag";
-    }
-
-    return undefined;
-  };
+  const isToolDisabled = (toolId: string) =>
+    isAlwaysEnabled(toolId) || getDisabledReason(toolId) != null;
 
   const isToolChecked = (toolId: string) => {
     if (isAlwaysEnabled(toolId)) {
@@ -145,12 +140,11 @@ export function ToolToggles({
   };
 
   // Both bulk buttons also clear Live API: it's opt-in, so it's not part of the
-  // default toolset either. Respect the forced-on flag: don't fight
-  // ENABLE_LIVE_API.
+  // default toolset either. Unless it's locked (see liveApiLock).
   const selectTools = (enableAll: boolean) => {
     setEnabledTools(bulkToolSelection(tools, enableAll));
 
-    if (!liveApiForcedOn) {
+    if (liveApiLock == null) {
       setLiveApiEnabled(false);
     }
   };
@@ -194,8 +188,30 @@ export function ToolToggles({
           />
         ))}
       </div>
+
+      <SampleAudioToggle
+        sampleAudioEnabled={sampleAudioEnabled}
+        setSampleAudioEnabled={setSampleAudioEnabled}
+      />
     </div>
   );
+}
+
+/**
+ * Why the Live API toggle is locked, if it is.
+ * @param forcedOn - Whether the build forces the device flag on
+ * @returns The reason to show, or undefined when it can be changed
+ */
+function liveApiLockReason(forcedOn: boolean): string | undefined {
+  if (forcedOn) {
+    return "Forced on by ENABLE_LIVE_API build flag";
+  }
+
+  if (isPageOnAnotherDevice()) {
+    return "Change on Live's computer";
+  }
+
+  return undefined;
 }
 
 // --- Helper components ---
@@ -233,7 +249,7 @@ function ToolsHeaderBar({
         >
           Disable all
         </button>
-        <Tooltip text="Remove tools to simplify the interface for less capable models, or to focus on specific tasks. Recommended to enable all tools, except with local models (Ollama and Bionic)." />
+        <Tooltip text="Remove tools to simplify the interface for less capable models, or to focus on specific tasks. Recommended to enable all tools, except with local models (Unsloth, Ollama and Bionic)." />
       </div>
     </div>
   );
@@ -274,32 +290,37 @@ function ToolGroupSection({
           const reason = getDisabledReason(tool.id);
 
           return (
-            <div
-              key={tool.id}
-              className="flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <input
-                type="checkbox"
-                id={`tool-${tool.id}`}
-                checked={isToolChecked(tool.id)}
-                disabled={isToolDisabled(tool.id)}
-                title={reason}
-                aria-describedby={reason ? `tool-${tool.id}-reason` : undefined}
-                onChange={() => onToggle(tool.id)}
-              />
-              <label
-                htmlFor={`tool-${tool.id}`}
-                className="text-sm"
-                title={reason}
-              >
-                {tool.name}
-              </label>
+            <div key={tool.id}>
+              <div className="flex items-center gap-1.5 whitespace-nowrap">
+                <input
+                  type="checkbox"
+                  id={`tool-${tool.id}`}
+                  checked={isToolChecked(tool.id)}
+                  disabled={isToolDisabled(tool.id)}
+                  title={reason}
+                  aria-describedby={
+                    reason ? `tool-${tool.id}-reason` : undefined
+                  }
+                  onChange={() => onToggle(tool.id)}
+                />
+                <label
+                  htmlFor={`tool-${tool.id}`}
+                  className="text-sm"
+                  title={reason}
+                >
+                  {tool.name}
+                </label>
+                {tool.description && <Tooltip text={tool.description} />}
+              </div>
+              {/* Visible, not a tooltip: phones can't hover. */}
               {reason && (
-                <span id={`tool-${tool.id}-reason`} className="sr-only">
+                <p
+                  id={`tool-${tool.id}-reason`}
+                  className="ml-5 text-xs text-zinc-500 dark:text-zinc-300"
+                >
                   {reason}
-                </span>
+                </p>
               )}
-              {tool.description && <Tooltip text={tool.description} />}
             </div>
           );
         })}

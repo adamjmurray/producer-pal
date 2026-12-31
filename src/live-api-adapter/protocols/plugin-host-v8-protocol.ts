@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // V8 talks to a separate Max for Live "plug-in host" wrapper device (a patch
@@ -31,10 +29,14 @@ export type PluginHostOp =
   | "params"
   | "set"
   | "write"
+  | "find"
+  | "lookup"
   | "raw"
   | "map"
   | "unmap"
-  | "slots";
+  | "slots"
+  | "listener_read"
+  | "listener_info";
 
 export interface PluginHostResponse {
   success: boolean;
@@ -42,6 +44,20 @@ export interface PluginHostResponse {
   /** The request was too large for one Max message, so nothing was sent. */
   tooLarge?: true;
   [key: string]: unknown;
+}
+
+let blockedPluginParams: readonly string[] | undefined;
+
+/**
+ * Set which params a wrapper must refuse to search. The list is a setting of
+ * this computer, the same on every request, so it is held here instead of being
+ * handed down to each place that asks a wrapper.
+ * @param names - Text that blocks a param whose name contains it
+ */
+export function setBlockedPluginParams(
+  names: readonly string[] | undefined,
+): void {
+  blockedPluginParams = names;
 }
 
 const channel = requestChannel({
@@ -72,7 +88,7 @@ export function requestPluginHost(
   const usual =
     op === "load" || op === "write" ? SLOW_TIMEOUT_MS : QUICK_TIMEOUT_MS;
 
-  const payload = JSON.stringify({ deviceId, op, ...args });
+  const payload = requestPayload(deviceId, op, args);
   const subject = `device id ${deviceId} (${op})`;
   const tooLarge = tooLargeError(payload, subject);
   const sent = channel.send<PluginHostResponse>(
@@ -114,7 +130,7 @@ export function probePluginHost(
   op: PluginHostOp,
   args: object = {},
 ): PluginHostResponse | null {
-  const payload = JSON.stringify({ deviceId, op, ...args });
+  const payload = requestPayload(deviceId, op, args);
   const tooLarge = tooLargeError(payload, `device id ${deviceId} (${op})`);
 
   if (tooLarge != null) {
@@ -122,6 +138,31 @@ export function probePluginHost(
   }
 
   return channel.probe(payload) as PluginHostResponse | null;
+}
+
+/** Where one PPal Listener is in measuring a play. */
+interface ListenerStatus {
+  /** It hasn't heard the transport stop */
+  playing: boolean;
+  /** The last bar is still to be filed */
+  filing: boolean;
+}
+
+/**
+ * Ask every PPal Listener in the Set where it is. The request names no device,
+ * so plug-in host wrappers ignore it, and a Set with no listener answers with
+ * nothing at once.
+ * @returns One status per listener
+ */
+export function askListenerStatus(): ListenerStatus[] {
+  return channel
+    .probeAll(JSON.stringify({ op: "listener_status" }))
+    .filter((reply) => reply.success)
+    .map((reply) => {
+      const { playing, filing } = reply as PluginHostResponse;
+
+      return { playing: playing === true, filing: filing === true };
+    });
 }
 
 /**
@@ -134,6 +175,28 @@ export function handlePluginHostResponse(
   responseJson: string,
 ): void {
   channel.receive(requestId, responseJson);
+}
+
+/**
+ * @param deviceId - Live id of the wrapper device
+ * @param op - What to ask for
+ * @param args - The op's own fields
+ * @returns The request, serialized. The ops that search for a value also say
+ *   which params are blocked
+ */
+function requestPayload(
+  deviceId: string,
+  op: PluginHostOp,
+  args: object,
+): string {
+  const searches = op === "write" || op === "find";
+
+  return JSON.stringify({
+    deviceId,
+    op,
+    ...args,
+    ...(searches && { blocked: blockedPluginParams }),
+  });
 }
 
 /**

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -294,7 +292,7 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
   }
 
   it.each(["install-producer-pal", "install-remote-script"])(
-    "%s installs the remote script into a User Library and reports the device too",
+    "%s installs the remote script into a User Library and says why the device wasn't",
     async (action) => {
       const userLibrary = scratchLibrary();
       const result = parseToolResult<InstallResult>(
@@ -307,26 +305,26 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
       );
       expect(result.remoteScript.path!.startsWith(userLibrary)).toBe(true);
 
-      // A development device can't be copied, so the debug build reports it as
-      // failed beside the installed script; a frozen one is installed. Either
-      // way each file reports for itself and the next steps match.
-      if (result.device.ok === false) {
-        expect(result.device.detail).toBeTruthy();
-        expect(result.nextSteps).toContain(
-          "Only the remote script was installed; the device was not (see device).",
-        );
-        expect(existsSync(join(userLibrary, "Presets/MIDI Effects"))).toBe(
-          false,
-        );
-      } else {
-        expect(result.device.status).toBe("installed");
-        expect(existsSync(result.device.path!)).toBe(true);
-        expect(result.nextSteps).toContain("restart Live");
-      }
+      // The test Set loads the development device, which can't be copied, so it
+      // is reported as failed beside the installed script.
+      expect(result.device.ok).toBe(false);
+      expect(result.device.detail).toContain("development device");
+      expect(result.nextSteps).toContain(
+        "Only the remote script was installed; the device was not (see device).",
+      );
+      // The MPE adapter shares the device's folder, so check the file.
+      expect(
+        existsSync(
+          join(
+            userLibrary,
+            "Presets/MIDI Effects/Max MIDI Effect/Producer_Pal.amxd",
+          ),
+        ),
+      ).toBe(false);
     },
   );
 
-  it("installs both plug-in host wrappers into the User Library, and leaves them alone when current", async () => {
+  it("installs every companion device into the User Library, and leaves them alone when current", async () => {
     const userLibrary = scratchLibrary();
     const first = parseToolResult<InstallResult>(
       await manageWith(ctx, "install-producer-pal", { userLibrary }),
@@ -335,8 +333,12 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
     expect(first.pluginHost?.map((part) => part.name)).toStrictEqual([
       "PPal Plug-in Effect",
       "PPal Plug-in Instrument",
+      "PPal MPE Adapter",
+      "PPal Listener",
     ]);
     expect(first.pluginHost?.map((part) => part.status)).toStrictEqual([
+      "installed",
+      "installed",
       "installed",
       "installed",
     ]);
@@ -356,12 +358,30 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
         ),
       ),
     ).toBe(true);
+    expect(
+      existsSync(
+        join(
+          userLibrary,
+          "Presets/MIDI Effects/Max MIDI Effect/PPal MPE Adapter.amxd",
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      existsSync(
+        join(
+          userLibrary,
+          "Presets/Audio Effects/Max Audio Effect/PPal Listener.amxd",
+        ),
+      ),
+    ).toBe(true);
 
     const second = parseToolResult<InstallResult>(
       await manageWith(ctx, "install-producer-pal", { userLibrary }),
     );
 
     expect(second.pluginHost?.map((part) => part.status)).toStrictEqual([
+      "current",
+      "current",
       "current",
       "current",
     ]);

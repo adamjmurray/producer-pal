@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -465,14 +463,20 @@ describe("song-extension", () => {
       const mockCall = vi.fn();
       const mockTrack = { call: mockCall } as unknown as LiveAPI;
 
-      cleanupTempClip({
-        track: mockTrack,
-        clipId: "789",
-        isMidiTrack: false,
-        slot: undefined,
-      });
+      const report = vi.fn();
+
+      cleanupTempClip(
+        {
+          track: mockTrack,
+          clipId: "789",
+          isMidiTrack: false,
+          slot: undefined,
+        },
+        report,
+      );
 
       expect(mockCall).toHaveBeenCalledWith("delete_clip", "id 789");
+      expect(report).not.toHaveBeenCalled();
     });
   });
 });

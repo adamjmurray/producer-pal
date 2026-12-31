@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -69,23 +67,34 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
         path,
         type: "instrument: Serum 2",
         hosted: true,
+        format: "VST3",
         parameters: expect.arrayContaining([
           { id: "h1", name: "Main Vol", value: expect.any(String) },
         ]),
       });
     });
 
-    it("says it is hosted, with the param count a read lists", async () => {
-      const { path, hosted, paramCount } = await hostOnNewTrack("Serum 2");
-      const read = await call<HostedDevice>("ppal-read-device", {
+    it("says it is hosted, with the format and param count every read gives", async () => {
+      const { path, hosted, format, paramCount } =
+        await hostOnNewTrack("Serum 2");
+      const listed = await call<HostedDevice>("ppal-read-device", {
         path,
         include: ["params"],
       });
+      const plain = await call<HostedDevice>("ppal-read-device", { path });
 
       expect(hosted).toBe(true);
+      expect(format).toBe("VST3");
       expect(paramCount).toBeGreaterThan(0);
-      // A read that pages gives the total as its own `paramCount`.
-      expect(paramCount).toBe(read.paramCount ?? read.parameters?.length);
+      expect(listed.paramCount).toBe(paramCount);
+      expect(plain).toStrictEqual({
+        id: expect.any(String),
+        path,
+        type: "instrument: Serum 2",
+        hosted: true,
+        format: "VST3",
+        paramCount,
+      });
     });
 
     it("treats a paramSearch of * as plain text, never listing MIDI stand-ins", async () => {
@@ -147,6 +156,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E || !hasVst3("Serum2.vst3"))(
         path: expect.any(String),
         type: "audio-effect: Serum 2 FX",
         hosted: true,
+        format: "VST3",
         name: "My FX",
       });
     });

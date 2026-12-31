@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The copies a duplicate call makes, one target each: every copy of every
@@ -104,6 +102,7 @@ export function duplicateTargets(
     toPath: parsed.toPath,
     arrangementStart: parsed.arrangementStart,
     arrangementLength: args.arrangementLength,
+    sourceStart: args.sourceStart,
     takeLane: args.takeLane,
     takeLaneName: args.takeLaneName,
     laneCopy: parsed.laneCopy,
@@ -127,6 +126,7 @@ export function duplicateTargets(
     arrangementLengthMeter(type, destination, args.arrangementLength, () =>
       meterOf(run),
     ),
+    type === "clip" && destination === "arrangement",
   );
   const targets = drafts.map((draft, index): DuplicateTarget => {
     if (draft.skip != null) {
@@ -138,6 +138,7 @@ export function duplicateTargets(
 
     return {
       named: made.named ?? draft.named,
+      key: draft.key,
       // A copy the label renamed is addressed by its destination instead.
       atStart: made.named == null ? draft.atStart : undefined,
       // One copy has no other to go over.

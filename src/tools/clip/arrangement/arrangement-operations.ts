@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type ArrangementLane } from "#src/tools/shared/validation/helpers/object-path-position.ts";
@@ -150,6 +148,7 @@ export function handleArrangementLengthOperation({
       isAudioClip,
       arrangementLengthBeats,
       context,
+      reasons,
       // The clip is cut in place, so it is updated, not a clip left as it was.
       onCut: () => {
         markClipLanded(reasons, clip.id);

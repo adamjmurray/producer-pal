@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -33,6 +31,12 @@ const turnsWith = (...calls: ToolCall[]): EvalTurnResult[] =>
 describe("duration-reach-for-quarter classification", () => {
   it("passes a duration transform", () => {
     const turns = turnsWith(update({ transforms: "duration = n/4" }));
+
+    expect(reach.assert(turns)).toBe(true);
+  });
+
+  it("passes the shorthand duration transform", () => {
+    const turns = turnsWith(update({ transforms: "A2: n/4" }));
 
     expect(reach.assert(turns)).toBe(true);
   });

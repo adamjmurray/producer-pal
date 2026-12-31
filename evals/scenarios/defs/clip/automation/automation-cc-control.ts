@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -20,16 +18,12 @@ import {
   type ClipEnvelopeRead,
   envelopeValues,
   MIN_RAMP_SHARE,
-  parameterNames,
+  onlyLeadDeviceEnvelope,
   rampShareOfRise,
-  sortEnvelopes,
   TOOL_READ_CLIP,
   TOOL_UPDATE_CLIP,
 } from "./helpers/clip-envelope-readback.ts";
 import { ON_BARE_LEAD_CLIP } from "./helpers/seed-clip-envelopes.ts";
-
-/** A device anywhere on the Lead track, in a rack chain or not. */
-const ON_LEAD_TRACK = /^t3\//;
 
 /** How much of a parameter's range the sweep has to cover. */
 const MIN_RANGE_SHARE = 0.8;
@@ -95,18 +89,15 @@ function ccControlSweep(sweep: CcControlSweep): EvalScenario {
       assertEnvelopeWriteLanded(),
 
       assertLeadEnvelopes((envelopes) => {
-        const [only] = sortEnvelopes(envelopes).devices;
-
-        if (envelopes.length !== 1 || only == null) {
-          return `expected one device envelope, got ${parameterNames(envelopes)}`;
-        }
-
         // Only a CC Control has this parameter, so finding it proves one was added.
-        if (
-          !sweep.parameter.test(only.parameter) ||
-          !ON_LEAD_TRACK.test(only.device ?? "")
-        ) {
-          return `expected ${sweep.parameter.source} on a Lead device, got ${only.parameter} on ${only.device ?? "?"}`;
+        const only = onlyLeadDeviceEnvelope(
+          envelopes,
+          sweep.parameter,
+          sweep.parameter.source,
+        );
+
+        if (typeof only === "string") {
+          return only;
         }
 
         return sweepProblem(only, sweep);

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { errorPayloadMessage } from "#src/shared/error-message";
@@ -157,16 +155,28 @@ function extractErrorString(error: unknown): string {
 }
 
 /**
+ * @param {unknown} value - Value to inspect
+ * @returns {Record<string, unknown> | null} The value as an object, or null
+ */
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== "object" || value == null) {
+    return null;
+  }
+
+  return value as Record<string, unknown>;
+}
+
+/**
  * Extracts HTTP status code from error object
  * @param {unknown} error - Error object to extract status code from
  * @returns {number | null} HTTP status code or null if not found
  */
 function extractStatusCode(error: unknown): number | null {
-  if (typeof error !== "object" || error == null) {
+  const errorObj = asRecord(error);
+
+  if (!errorObj) {
     return null;
   }
-
-  const errorObj = error as Record<string, unknown>;
 
   // Direct status property
   if (typeof errorObj.status === "number") {
@@ -179,12 +189,10 @@ function extractStatusCode(error: unknown): number | null {
   }
 
   // Nested in error object
-  if (typeof errorObj.error === "object" && errorObj.error != null) {
-    const nestedError = errorObj.error as Record<string, unknown>;
+  const nestedError = asRecord(errorObj.error);
 
-    if (typeof nestedError.code === "number") {
-      return nestedError.code;
-    }
+  if (typeof nestedError?.code === "number") {
+    return nestedError.code;
   }
 
   // Last resort: a status written as "(429)", "HTTP/1.1 429", "status=429" or
@@ -215,11 +223,11 @@ function extractStatusCode(error: unknown): number | null {
  * @returns {number | null} Retry delay in milliseconds or null if not found
  */
 function extractRetryAfter(error: unknown): number | null {
-  if (typeof error !== "object" || error == null) {
+  const errorObj = asRecord(error);
+
+  if (!errorObj) {
     return null;
   }
-
-  const errorObj = error as Record<string, unknown>;
 
   // SDK property: already in milliseconds, used as-is regardless of magnitude
   if (typeof errorObj.retryAfter === "number") {

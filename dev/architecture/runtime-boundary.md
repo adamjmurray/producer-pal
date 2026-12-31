@@ -125,15 +125,15 @@ device depends on the files beside it. `GET /device-install` and
 `POST /device-install/install` serve the chat UI's Installation tab, the same
 way `/remote-script` does. The install is `installDevice` from the portal, with
 `force` needed for a newer or unorderable copy.
-`POST /device-install/plugin-host` installs only the plug-in wrapper devices,
-which a development device can do.
+`POST /device-install/plugin-host` installs only the companion devices (plug-in
+wrappers, MPE adapter), which a development device can do.
 
 The device shows a "Finish installation…" notice (in the update notice's spot,
 no `×`) when `installIncomplete` says so: the User Library has no copy of a
 frozen device or an older one, its remote script is missing or behind this
-build, or a plug-in wrapper device is missing or differs from this build (not
-counted when the copy is newer or can't be ordered: that User Library may belong
-to another build). `syncDeviceInstallNotice` is the one place that decides. The
+build, or a companion device is missing or differs from this build (not counted
+when the copy is newer or can't be ordered: that User Library may belong to
+another build). `syncDeviceInstallNotice` is the one place that decides. The
 notice also needs the global setting `warnIfInstallIncomplete` (default on, set
 from the Installation tab) and no update notice: it asks `getUpdate()`, which
 already folds in the update check setting and its dismissal. Node sends
@@ -146,12 +146,15 @@ nothing, as for the update notice itself.
 A Set keeps pointing at the file its device was loaded from, so a device from
 Downloads stays pinned there. `POST /device-install/swap` replaces it with the
 User Library copy through the remote script's `/replace-producer-pal`, the route
-the portal's update uses (`requestWithBrowserRetry`, `mayHaveSwapped`). The
-server refuses first, with a 409 and a plain reason (`device-swap-check.ts`): no
-copy, an older copy, already running from the copy, or no new-enough remote
-script. `GET /device-install` carries the same check as `swap`. It is polled
-every few seconds during a swap, so the device files (~10 MB each) are read once
-and recalled while their size, modified time and identity are unchanged
+the portal's update uses (`requestWithBrowserRetry`, `mayHaveSwapped`). Both
+send the device's own Live path and name, read fresh from V8 (`askHostDevice`;
+the portal reads it off the device's `GET /status`), so a renamed device is
+found; without them the script looks for one named Producer_Pal. The server
+refuses first, with a 409 and a plain reason (`device-swap-check.ts`): no copy,
+an older copy, already running from the copy, or no new-enough remote script.
+`GET /device-install` carries the same check as `swap`. It is polled every few
+seconds during a swap, so the device files (~10 MB each) are read once and
+recalled while their size, modified time and identity are unchanged
 (`device-file-facts.ts`); an install here drops what it wrote.
 
 Live unloads the old device inside the swap, so the server that sent the request
@@ -174,9 +177,19 @@ from no payload, which a bare `join("")` would report as the same vague
 `JSON.parse` failure. The flattening to text items is for every transport, since
 MCP results have no warnings field and the model reads only `content`.
 
+## Audio files ride the same way, as paths
+
+V8 can't open a clip's source file, so `ppal-read-clip`'s `sample-audio` takes
+two steps. V8 asks the `sampleAudio.check` Node route which files can be sent,
+and writes the answer on each clip's entry. It then lists the files in
+`audioFiles?: string[]` on the response object. Node's `callLiveApi` takes that
+field off and appends one `audio` content block per file, in entry order
+(`src/mcp-server/rpc/audio-files/attach-sample-audio.ts`). Uncompressed AIFF is
+repackaged as WAV there.
+
 ## Per-request assembly
 
-Three settings vary per caller rather than per device. Each rides an HTTP
+These settings vary per caller rather than per device. Each rides an HTTP
 header, and each falls back to the global config when absent, so clients that
 send nothing are unaffected:
 
@@ -187,6 +200,9 @@ send nothing are unaffected:
   registration _and_ drops the skills fragments that teach them
   (`src/skills/fragment-tool-gates.ts`), so a caller never pays for guidance
   about a tool it can't call.
+- `SAMPLE_AUDIO_HEADER` (`src/shared/config.ts`) — offers `ppal-read-clip`'s
+  `sample-audio`. `POST /mcp` and `GET /subagent-briefing` only; the chat UI
+  always sends `false`.
 - `NOTATION_HEADER` (`src/shared/notation.ts`, next to the `isNotation` guard it
   validates against — `config.ts` stays import-free because the webui compiles
   it under a tsconfig that rejects `.ts` import paths) — selects the notation
@@ -204,6 +220,27 @@ a sparse map (absent = enabled), and the header must be set when the transport
 is built — before `listTools` could reveal the catalog a whitelist would need.
 Together these are what lets one server serve a full-strength orchestrator and
 several narrowly-scoped subagent workers concurrently.
+
+## Tool timeouts
+
+How long a call may run is a fact about the computer, so it lives in
+`~/.producer-pal/settings.json`, not in the Live Set. `loadToolTimeouts`
+(`src/mcp-server/helpers/request-overrides/tool-timeouts.ts`) reads it once,
+when the server starts. Both values are capped at `MAX_TIMEOUT_MS` (120 s):
+
+- `mcpTimeoutSeconds` (default 58) — MCP clients. Many give up after 60 s, and
+  then the partial results are lost, so a higher value warns in the Max console.
+- `builtInTimeoutSeconds` (default 120) — our own clients and REST. They wait
+  `CLIENT_TOOL_TIMEOUT_MS`, which must stay above the cap.
+
+The chat UI, voice and evals use `/mcp` like everyone else, so they mark
+themselves with `BUILT_IN_CLIENT_HEADER` (`src/shared/config.ts`). The portal
+must not send it: the app behind the portal has its own limit.
+
+Requests to the remote script have no limit of their own: V8 waits for the time
+its call has left and sends that, less a margin, as the request's expiry. Only
+reads that send no expiry have a fixed limit in Node
+(`REMOTE_SCRIPT_HTTP_TIMEOUT_MS`).
 
 ## Portal version
 
@@ -226,8 +263,8 @@ always matches the portal's version:
 - **The remote script** is embedded in the bundle by `embedRemoteScript()`, the
   same plugin the device bundle uses. The portal never reads `remote-script/`
   from disk.
-- **The plug-in host wrappers** (two ~240 KB `.amxd` files) are embedded as
-  base64 by `embedPluginHost()`.
+- **The companion devices** (the two plug-in host wrappers and the MPE adapter,
+  ~350-410 KB `.amxd` files) are embedded as base64 by `embedPluginHost()`.
 - **The frozen device** (`Producer_Pal.amxd`, ~10 MB) is a plain file next to
   `producer-pal-portal.js`, in the npm package and in the mcpb. It is not
   embedded: base64 in the bundle would be parsed on every start for a feature
@@ -260,9 +297,9 @@ the project/global context blocks — and the webui appends the result to the
 worker's **system instruction** at spawn
 (`webui/src/chat/sdk/subagent/subagent-briefing.ts`).
 
-The endpoint reads the caller's profile off the **same three headers** above, so
-a briefing describes exactly the toolset and notation the worker's own tool
-calls will run under; one builder (`perRequestHeaders`) emits them for both.
+The endpoint reads the caller's profile off the **same headers** above, so a
+briefing describes exactly the toolset and notation the worker's own tool calls
+will run under; one builder (`perRequestHeaders`) emits them for both.
 
 Every spawn fetches its own briefing, even in a parallel fan-out where all the
 profiles are identical. Do not collapse those into one cached fetch: the

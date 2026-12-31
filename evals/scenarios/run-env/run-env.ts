@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -14,7 +12,7 @@
 
 import { TOOL_NAMES } from "#src/mcp-server/create-mcp-server.ts";
 import { toolDefLiveApi } from "#src/tools/advanced/live-api.def.ts";
-import { liveAppMajorVersion } from "../helpers/open-live-set/live-app-major-version.ts";
+import { liveAppMajorVersion } from "../helpers/open-live-set/live-app/live-app-major-version.ts";
 import { ABLETON_APP } from "../helpers/open-live-set/ableton-app.ts";
 
 /** Full tool name of the opt-in Direct Live API tool (not in TOOL_NAMES). */

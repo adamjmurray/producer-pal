@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -9,9 +7,16 @@ import {
   LIVE_API_DEVICE_TYPE_MIDI_EFFECT,
 } from "#src/tools/constants.ts";
 import { appendChain } from "#src/tools/shared/device/helpers/chain-auto-creation.ts";
+import {
+  positionBeforeKeepLast,
+  refreshListener,
+} from "#src/tools/device/placement/keep-last-listener.ts";
+import { nativeDeviceKind } from "#src/tools/shared/device/helpers/path/device-fit.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
+import { automationGone } from "#src/tools/shared/helpers/target-notes.ts";
 import { type NamedTarget } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { pathField } from "#src/tools/shared/validation/object-path-for-api.ts";
+import { changesTrack } from "#src/tools/device/placement/changes-track.ts";
 
 // What both kinds of wrap build: one rack, one chain, the devices moved in.
 
@@ -58,6 +63,7 @@ export interface ResolvedDevice extends NamedTarget {
  * @param container - Where the rack goes
  * @param position - The slot in it, or null to append
  * @param rackType - Which kind of rack
+ * @param leaving - Devices in the container that go into the rack
  * @returns The new rack
  * @throws Error when Live refuses the insert
  */
@@ -65,17 +71,23 @@ export function insertRack(
   container: LiveAPI,
   position: number | null,
   rackType: RackType,
+  leaving: LiveAPI[] = [],
 ): LiveAPI {
   const rackName = RACK_TYPE_TO_DEVICE_NAME[rackType];
   // Append (no index) at the end: Live refuses index 0 on an empty track or
   // chain. Count here, after a wrapped instrument has moved out. Never pass 0
   // for "no index" — that puts the rack first.
-  const appends =
-    position == null || position === container.getChildCount("devices");
+  const asked =
+    position === container.getChildCount("devices") ? null : position;
+  // Never past a listener that keeps itself last.
+  const slot = positionBeforeKeepLast(container, asked, {
+    leaving,
+    kind: nativeDeviceKind(rackName),
+  });
   const rackId = (
-    appends
+    slot == null
       ? container.call("insert_device", rackName)
-      : container.call("insert_device", rackName, position)
+      : container.call("insert_device", rackName, slot)
   ) as string;
   const rack = LiveAPI.from(rackId);
 
@@ -147,6 +159,7 @@ export function moveDevicesIntoChain(
     const end = chain.getChildCount("devices");
 
     liveSet.call("move_device", toLiveApiId(device.id), chainId, end);
+    refreshListener(device);
   }
 
   for (const { param, value, device } of ordered) {
@@ -156,6 +169,43 @@ export function moveDevicesIntoChain(
       );
     }
   }
+}
+
+/**
+ * The devices to wrap that sit on another track than the rack will. Ask before
+ * anything moves.
+ * @param devices - The devices to wrap
+ * @param container - Where the rack goes
+ * @returns The ones that will change tracks
+ */
+export function fromOtherTracks(
+  devices: ResolvedDevice[],
+  container: LiveAPI,
+): ResolvedDevice[] {
+  return devices.filter(({ device }) =>
+    changesTrack(device.path, container.path),
+  );
+}
+
+/**
+ * Say whose automation the wrap cost, in one phrase for the whole rack.
+ * @param chain - The rack's chain, after the moves
+ * @param visitors - The devices that came from another track
+ * @param staged - Whether an instrument went by way of the temp track
+ * @returns The note, or nothing when no device changed tracks
+ */
+export function automationLost(
+  chain: LiveAPI,
+  visitors: ResolvedDevice[],
+  staged = false,
+): string[] {
+  const lost = staged ? ["the instrument"] : [];
+
+  if (visitors.some(({ device }) => holdsDevice(chain, device))) {
+    lost.push("devices from other tracks");
+  }
+
+  return lost.length === 0 ? [] : [automationGone(lost.join(" and "))];
 }
 
 /**

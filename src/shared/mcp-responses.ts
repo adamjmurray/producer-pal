@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Claude Code (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -41,6 +39,36 @@ export function getWarningTexts(
         text.startsWith(WARNING_PREFIX) &&
         !(options.excludeBuildStats && text.startsWith(skip)),
     );
+}
+
+/**
+ * Swap each audio block for a text one, so its base64 never reaches a model or
+ * a transcript as text.
+ * @param content - MCP content blocks
+ * @param describe - The text to put in its place, given the MIME type
+ * @returns The blocks, with every audio one replaced
+ */
+export function replaceAudioBlocks<T extends { type?: unknown }>(
+  content: T[],
+  describe: (mimeType: string) => string,
+): Array<T | { type: "text"; text: string }> {
+  return content.map((block) =>
+    block.type === "audio"
+      ? {
+          type: "text",
+          text: describe(String((block as { mimeType?: unknown }).mimeType)),
+        }
+      : block,
+  );
+}
+
+/**
+ * What a chat that can't pass audio to its model shows the model instead.
+ * @param mimeType - The audio's MIME type
+ * @returns The note
+ */
+export function audioNotPassedNote(mimeType: string): string {
+  return `[${mimeType} not passed on: this chat can't play audio to the model]`;
 }
 
 // Message chunking constants

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -53,6 +51,18 @@ describe("buildProviderOptions for the Vercel gateway", () => {
     ).toStrictEqual({ anthropic: { effort: "low" } });
   });
 
+  it.each(["opus", "sonnet"])(
+    "asks Claude %s 5.6 for the lowest effort when Off",
+    (tier) => {
+      expect(
+        buildProviderOptions("anthropic", "Off", `claude-${tier}-5-6`),
+      ).toStrictEqual({ anthropic: { effort: "low" } });
+      expect(
+        buildProviderOptions("vercel", "Off", `anthropic/claude-${tier}-5.6`),
+      ).toStrictEqual({ ...caching, anthropic: { effort: "low" } });
+    },
+  );
+
   it("uses adaptive thinking for Haiku 5.5", () => {
     expect(
       buildProviderOptions("vercel", "Max", "anthropic/claude-haiku-5.5"),
@@ -62,15 +72,6 @@ describe("buildProviderOptions for the Vercel gateway", () => {
         thinking: { type: "adaptive", display: "summarized" },
         effort: "max",
       },
-    });
-  });
-
-  it("keeps legacy budget thinking for Haiku 4.5", () => {
-    expect(
-      buildProviderOptions("vercel", "Max", "anthropic/claude-haiku-4.5"),
-    ).toStrictEqual({
-      ...caching,
-      anthropic: { thinking: { type: "enabled", budgetTokens: 16384 } },
     });
   });
 
@@ -129,7 +130,7 @@ describe("buildProviderOptions for the Vercel gateway", () => {
   });
 
   it("sends only caching for other upstreams", () => {
-    expect(buildProviderOptions("vercel", "Max", "zai/glm-5.3")).toStrictEqual(
+    expect(buildProviderOptions("vercel", "Max", "zai/glm-5.4")).toStrictEqual(
       caching,
     );
   });

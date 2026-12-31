@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
@@ -99,7 +97,9 @@ describe("createClip - arrangement view", () => {
         arrangementStart: "3|1",
         notes: "C3 1|1",
       }),
-    ).rejects.toThrow("track t0 (id track-0) is frozen; unfreeze it first");
+    ).rejects.toThrow(
+      "track t0 (id track-0) is frozen; ask the user to unfreeze it",
+    );
 
     expect(warn).not.toHaveBeenCalled();
     expect(track.call).not.toHaveBeenCalledWith(

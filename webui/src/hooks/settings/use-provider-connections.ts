@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { useCallback, useMemo, useState } from "preact/hooks";
@@ -37,6 +35,7 @@ export interface ProviderConnections {
  * @param vercel - Vercel AI Gateway settings
  * @param lmstudio - LM Studio settings
  * @param ollama - Ollama settings
+ * @param unsloth - Unsloth settings
  * @param custom - Custom provider settings
  * @returns Memoized providerSettings and getProviderConnection
  */
@@ -49,6 +48,7 @@ export function useProviderConnections(
   vercel: ProviderSettings,
   lmstudio: ProviderSettings,
   ollama: ProviderSettings,
+  unsloth: ProviderSettings,
   custom: ProviderSettings,
 ): ProviderConnections {
   const providerSettings = useMemo(
@@ -62,6 +62,7 @@ export function useProviderConnections(
         vercel,
         lmstudio,
         ollama,
+        unsloth,
         custom,
       ),
     [
@@ -73,6 +74,7 @@ export function useProviderConnections(
       vercel,
       lmstudio,
       ollama,
+      unsloth,
       custom,
     ],
   );
@@ -130,6 +132,9 @@ export function useProviderSlices(): ProviderSlices {
   const [ollamaSettings, setOllamaSettings] = useState<ProviderSettings>(() =>
     loadProviderSettings("ollama"),
   );
+  const [unslothSettings, setUnslothSettings] = useState<ProviderSettings>(() =>
+    loadProviderSettings("unsloth"),
+  );
   const [customSettings, setCustomSettings] = useState<ProviderSettings>(() =>
     loadProviderSettings("custom"),
   );
@@ -145,6 +150,7 @@ export function useProviderSlices(): ProviderSlices {
       vercel: setVercelSettings,
       lmstudio: setLmstudioSettings,
       ollama: setOllamaSettings,
+      unsloth: setUnslothSettings,
       custom: setCustomSettings,
     }),
     [],
@@ -159,6 +165,7 @@ export function useProviderSlices(): ProviderSlices {
     vercelSettings,
     lmstudioSettings,
     ollamaSettings,
+    unslothSettings,
     customSettings,
   );
 

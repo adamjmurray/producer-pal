@@ -66,17 +66,8 @@ claude mcp add producer-pal -- npx -y producer-pal@latest
 <details>
 <summary>Antigravity CLI</summary>
 
-Edit `~/.gemini/config/mcp_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "producer-pal": {
-      "command": "npx",
-      "args": ["-y", "producer-pal@latest"]
-    }
-  }
-}
+```bash
+agy mcp add producer-pal npx -y producer-pal@latest
 ```
 
 </details>
@@ -173,6 +164,9 @@ Full reference: https://producer-pal.org/guide/npx-cli
   directly against the Live Object Model. Not recommended as a default — the
   specialized tools are tuned for reliable results. The flag only ever _enables_
   the tool.
+- `--sample-audio` - Let the AI ask for an audio clip's source file, sent as MCP
+  audio. Only useful in a client that passes audio on to a model that can
+  listen. The flag only ever _enables_ it.
 
 Every setting rides along as a request header, so it applies to this bridge
 alone: the chat UI and your other MCP clients keep their own settings.
@@ -194,6 +188,8 @@ Optional environment variables can be configured through your MCP client:
 - `JSON_OUTPUT` - Boolean alias for `FORMAT` (`true` = json).
 - `LIVE_API` - Enable the Direct Live API tool. Env form of the `--live-api`
   flag.
+- `SAMPLE_AUDIO` - Let the AI ask for an audio clip's source file. Env form of
+  the `--sample-audio` flag.
 
 Unlike the flags, the boolean variables are three-state:
 `SMALL_MODEL_MODE=false` actively turns the setting _off_ for this bridge, where

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -30,7 +28,11 @@ interface WrapResult {
   path?: string;
   type: string;
   deviceCount: number;
+  detail?: string;
 }
+
+/** An instrument always leaves its track on the way into the rack. */
+const INSTRUMENT_AUTOMATION_GONE = "any automation on the instrument is gone";
 
 interface ReadDeviceResult {
   type?: string;
@@ -102,6 +104,7 @@ describe("ppal-update-device wrapInRack", () => {
     expect(result.type).toBe("instrument-rack");
     expect(result.deviceCount).toBe(1);
     expect(result.path).toBe(devicePath);
+    expect(result.detail).toBe(INSTRUMENT_AUTOMATION_GONE);
   });
 
   // toPath names a slot in the container as the call found it, so the slot
@@ -145,12 +148,14 @@ describe("ppal-update-device wrapInRack", () => {
     const result = await wrapPairInSeries("Operator", "Reverb");
 
     expect(result.type).toBe("instrument-rack");
+    expect(result.detail).toBe(INSTRUMENT_AUTOMATION_GONE);
   });
 
   it("wraps two effects in series in one chain", async () => {
     const result = await wrapPairInSeries("Compressor", "EQ Eight");
 
     expect(result.type).toBe("audio-effect-rack");
+    expect(result).not.toHaveProperty("detail");
   });
 
   // A wrap makes one rack for the whole call, so a wrap that can't happen has
@@ -254,6 +259,9 @@ describe("ppal-update-device wrapInRack", () => {
     const rackIndex = Number(result.path!.split("/d")[1]);
 
     expect(result.path).toMatch(new RegExp(`^t${dest}/d\\d+$`));
+    expect(result.detail).toBe(
+      "any automation on devices from other tracks is gone",
+    );
     expect(rackIndex).toBeGreaterThan(Number(reverb.split("/d")[1]));
     expect((await readDevice(`${result.path}/c0/d0`)).type).toContain(
       "Compressor",

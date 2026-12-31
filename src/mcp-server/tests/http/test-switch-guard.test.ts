@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Request } from "express";
@@ -104,6 +102,7 @@ describe("rejectNonLocalTestSwitches", () => {
     { remoteScriptMinVersion: "9.0.0" },
     { remoteScriptMinVersion: null },
     { smallModelMode: true, remoteScriptEnabled: true },
+    { scratchConfig: true },
   ])("403s %j from a LAN peer", (body) => {
     const { res, state } = mockRes();
 

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type NextFunction, type Request, type Response } from "express";
@@ -35,7 +33,7 @@ function fakeResponse(headersSent = false): FakeResponse {
   return { res, status, json };
 }
 
-const request = {} as Request;
+const request = {} as unknown as Request;
 
 /**
  * Run the middleware and report what it answered.

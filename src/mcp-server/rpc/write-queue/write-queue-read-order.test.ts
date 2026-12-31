@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -194,5 +192,21 @@ describe("withWriteQueue send order", () => {
     await calls[0];
     await calls[2];
     expect(send).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("a read behind a wait-for-stop", () => {
+  it("goes once the wait answers", async () => {
+    const { sent, call } = setup();
+    const calls = [
+      call("ppal-playback", { action: "wait-for-stop" }),
+      call(READ, {}),
+    ];
+
+    await settle();
+    expect(sent).toHaveLength(1);
+    await answer(sent, 0);
+    expect(sent[1]?.tool).toBe(READ);
+    await finish(sent, calls);
   });
 });

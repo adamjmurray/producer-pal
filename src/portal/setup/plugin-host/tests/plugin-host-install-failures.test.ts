@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -108,6 +106,6 @@ describe("pluginHostStatus when the path can't be read", () => {
 
     expect(
       pluginHostStatus(library, fakeSource()).map((entry) => entry.state),
-    ).toStrictEqual(["differs", "missing"]);
+    ).toStrictEqual(["differs", "missing", "missing", "missing"]);
   });
 });

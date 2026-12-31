@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A toPath can make rack chains on the way to the slot. The wrap reports them,
@@ -21,6 +19,7 @@ import {
   updateDevice,
 } from "../update-device-test-helpers.ts";
 import {
+  VISITOR_AUTOMATION_GONE,
   followMoves,
   registerAudioEffectDevice,
   registerGrowingChainRack,
@@ -98,6 +97,7 @@ describe("updateDevice - wrapInRack with chains made by toPath", () => {
       type: "audio-effect-rack",
       deviceCount: 1,
       created: "c0-c2",
+      detail: VISITOR_AUTOMATION_GONE,
     });
   });
 
@@ -188,6 +188,7 @@ describe("updateDevice - wrapInRack with chains made by toPath", () => {
       id: "new-rack",
       type: "audio-effect-rack",
       deviceCount: 1,
+      detail: VISITOR_AUTOMATION_GONE,
     });
     expect(rack.call).toHaveBeenCalledWith("insert_chain");
   });

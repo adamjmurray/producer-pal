@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type RegisteredMockObject } from "./mock-registry-helpers.ts";
@@ -113,6 +111,11 @@ export function applyMockRemoval(
 
   if (slotMock != null) {
     slotMock.properties.has_clip = 0;
+
+    // A slot that lists its clip, as Live's does, lists none now.
+    if (slotMock.properties.clip !== undefined) {
+      slotMock.properties.clip = ["id", 0];
+    }
   }
 
   const [, parent = "", name = "", digits = ""] =
@@ -273,6 +276,8 @@ export function applyMockMove(reg: MockRegistryAccess, args: unknown[]): void {
 /**
  * Move a device, and everything under it, into another container. The devices
  * after it close up where it was and the ones at its new place move down one.
+ * The index is read as Live reads it: against the container as it is, with the
+ * moving device still in it.
  * @param reg - The registry
  * @param deviceArg - "id N" or the bare id of the device
  * @param containerArg - "id N" or the bare id of the track or chain it goes to
@@ -295,6 +300,12 @@ function moveDevice(
 
   const [, fromParent = "", fromDigits = ""] = from;
   const fromPath = device.path;
+  // Live reads the index against the container as it is, with the moving
+  // device still in it: it goes in before the device now at that index.
+  const asked = Math.min(
+    index ?? Infinity,
+    collectionSize(reg, container, "devices"),
+  );
   const moving = reg
     .all()
     .filter(
@@ -307,10 +318,9 @@ function moveDevice(
   shiftSiblings(reg, fromParent, "devices", Number(fromDigits) + 1, -1);
   editChildList(reg, fromParent, "devices", Number(fromDigits), "remove");
 
-  const at = Math.min(
-    index ?? Infinity,
-    collectionSize(reg, container, "devices"),
-  );
+  // Moved within its own container, the places after it have closed up.
+  const at =
+    fromParent === container && asked > Number(fromDigits) ? asked - 1 : asked;
 
   shiftSiblings(reg, container, "devices", at, 1);
   owner.properties.devices ??= [];

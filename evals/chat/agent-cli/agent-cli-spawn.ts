@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Taylor Haun, Adam Murray
-// AI assistance: Codex (OpenAI), Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -149,7 +147,7 @@ export function spawnAgentCli(
     child.stdin.on("error", (error) => {
       stdinError = error;
     });
-    child.stdin.end(prompt);
+    child.stdin.end(transport.encodePrompt?.(prompt) ?? prompt);
   });
 }
 

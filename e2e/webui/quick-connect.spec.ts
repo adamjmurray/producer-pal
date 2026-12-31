@@ -1,17 +1,15 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { expect, test } from "@playwright/test";
 import {
-  DEFAULT_MODELS,
   OPENROUTER_MODELS,
   VERCEL_MODELS,
 } from "../../webui/src/lib/constants/models";
+import { DEFAULT_MODEL_CONFIGS } from "./model-configs-test-helpers";
 import {
   expectNoConsoleOutput,
-  navigateToChat,
+  quickConnect,
   setupConsoleCapture,
 } from "./webui-test-helpers";
 
@@ -41,27 +39,7 @@ const VERCEL_CONFIGS = VERCEL_MODELS.filter((m) => m.value !== "OTHER").map(
 
 // Provider/model configurations to test
 const TEST_CONFIGS = [
-  {
-    provider: "gemini",
-    providerLabel: "Google",
-    model: DEFAULT_MODELS.gemini,
-    modelLabel: "Default",
-    envKey: "GEMINI_KEY",
-  },
-  {
-    provider: "openai",
-    providerLabel: "OpenAI",
-    model: DEFAULT_MODELS.openai,
-    modelLabel: "Default",
-    envKey: "OPENAI_KEY",
-  },
-  {
-    provider: "mistral",
-    providerLabel: "Mistral",
-    model: DEFAULT_MODELS.mistral,
-    modelLabel: "Default",
-    envKey: "MISTRAL_KEY",
-  },
+  ...DEFAULT_MODEL_CONFIGS,
   ...OPENROUTER_CONFIGS,
   ...VERCEL_CONFIGS,
 ];
@@ -72,72 +50,7 @@ for (const config of TEST_CONFIGS) {
     test.setTimeout(90000);
 
     test("Quick Connect", async ({ page }) => {
-      const apiKey = process.env[config.envKey];
-
-      if (!apiKey) {
-        throw new Error(
-          `${config.envKey} environment variable is required. Add it to your .env file.`,
-        );
-      }
-
-      // Navigate to the chat UI (served by the Producer Pal device)
-      await navigateToChat(page);
-
-      // Configure settings via localStorage to avoid race conditions between
-      // Playwright's fill() and Preact's deferred state batching. Preact
-      // defers re-renders via microtask, so useCallback closures in the
-      // settings form may capture stale state if Save is clicked before the
-      // render completes.
-      await page.evaluate(
-        (settings) => {
-          localStorage.setItem(
-            "producer_pal_current_provider",
-            settings.provider,
-          );
-          localStorage.setItem("producer_pal_settings_configured", "true");
-          // The first visit opened Settings and saved that; without this the
-          // reload reopens it over the Quick Connect button.
-          localStorage.removeItem("producer_pal_view_state");
-          localStorage.setItem(
-            `producer_pal_provider_${settings.provider}`,
-            JSON.stringify({
-              apiKey: settings.apiKey,
-              model: settings.model,
-              thinking: "Default",
-              temperature: 1.0,
-            }),
-          );
-        },
-        { provider: config.provider, apiKey, model: config.model },
-      );
-
-      // Reload so the app picks up the settings from localStorage
-      await page.reload();
-
-      // Now on Chat screen - wait for MCP connection
-      // Quick Connect button appears when MCP is connected
-      const quickConnectButton = page.getByRole("button", {
-        name: "Quick Connect",
-      });
-
-      await expect(quickConnectButton).toBeVisible({ timeout: 10000 });
-
-      // Click Quick Connect
-      await quickConnectButton.click();
-
-      // Wait for the AI response to complete.
-      // Instead of watching the Stop button (which can appear and disappear too
-      // quickly for fast responses), we wait for the assistant message bubble to
-      // appear and the Stop button to be gone (indicating the response finished).
-      const stopButton = page.getByRole("button", { name: "Stop" });
-      const assistantBubble = page.getByTestId("assistant-message-bubble");
-
-      await expect(async () => {
-        const count = await assistantBubble.count();
-
-        expect(count).toBeGreaterThan(0);
-        await expect(stopButton).toBeHidden();
-      }).toPass({ timeout: 60000 });
+      await quickConnect(page, config);
 
       // Verify the response indicates a successful connection.
       // AI responses are non-deterministic, so check for a broad set of keywords

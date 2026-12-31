@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { readFileSync } from "node:fs";
@@ -38,7 +36,7 @@ function errorFor(stark: string): string {
 describe("Stark syntax errors", () => {
   it("names the line and column, and only the likely fix", () => {
     expect(errorFor("melody: C D E\nkck: X")).toBe(
-      'Stark notation parse error at position 14 (line 2, column 1) near "kck: X": unknown line header "kck" — did you mean "kick"?',
+      'Stark notation parse error at position 14 (line 2, column 1) near "kck: X": unknown line header "kck" — did you mean "kick"? Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 

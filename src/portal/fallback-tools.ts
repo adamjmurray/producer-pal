@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -42,6 +40,7 @@ export interface FallbackToolsOptions {
   smallModelMode?: boolean;
   notation?: Notation;
   liveApiEnabled?: boolean;
+  sampleAudioEnabled?: boolean;
   disabledTools?: string[];
 }
 
@@ -67,6 +66,7 @@ export function buildFallbackTools(options: FallbackToolsOptions = {}): {
     smallModelMode: options.smallModelMode,
     notation: options.notation,
     liveApiEnabled: options.liveApiEnabled,
+    sampleAudioEnabled: options.sampleAudioEnabled,
     tools: enabledToolWhitelist(options.disabledTools),
   });
 

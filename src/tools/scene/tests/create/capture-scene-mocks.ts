@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -67,4 +65,16 @@ export function setupCaptureMocks(
   );
 
   return { liveSet, newScene };
+}
+
+/**
+ * A capture at s4 of a Set with two scenes: two empty scenes have to be added
+ * before it, and scene 3 is the one selected to insert after.
+ * @returns The live_set
+ */
+export function setupCapturePastTheEnd(): RegisteredMockObject {
+  registerMockObject("live_set/view", { path: livePath.view.song });
+  registerMockObject("live_set/scenes/3", { path: livePath.scene(3) });
+
+  return setupCaptureMocks(3, [], 2).liveSet;
 }

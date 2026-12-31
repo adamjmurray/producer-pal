@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -49,7 +47,7 @@ describe("transform syntax errors name the mistake", () => {
     [
       "wildcard mixed with a beat",
       "3|*-4|1: velocity = 1",
-      'a range can\'t mix a whole bar (N|*) with a beat — write "3|*-4|*" for whole bars or "3|1-4|1" for beats.',
+      'it\'s unclear where 3|*-4|1 ends — write "3|*-<4|1" to stop before 4|1 or "3|*-4|*" to include all of bar 4.',
     ],
     [
       "zero denominator in a range",
@@ -73,7 +71,7 @@ describe("transform syntax errors name the mistake", () => {
 
   it("names the fix for math on a shorthand", () => {
     expect(errorFor("1|1: n/4*0.85")).toBe(
-      'transform syntax error at position 8 (line 1, column 9) near "*0.85": a shorthand can\'t take math — write "1|1: duration = n/4 * 0.85".',
+      'transform syntax error at position 8 (line 1, column 9) near "*0.85": a shorthand can\'t take math — write "1|1: duration = n/4 * 0.85". Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 
@@ -161,7 +159,7 @@ describe("transform syntax error details", () => {
       'use && and || inside where(), not "and".',
     ],
     ["note.pitch == 36: delete", 'write "where(note.pitch == 36): delete"'],
-    ["3|1-4|*: v1", 'write "3|*-4|*" for whole bars or "3|1-4|1" for beats'],
+    ["3|1-<4|*: v1", 'write "3|1-<4|1" to stop before 4|1 or "3|1-4|*"'],
     [
       "velocity = note.velocty",
       "note.velocty doesn't exist — note.* has velocity, pitch, start, duration, probability, deviation, index, count. Did you mean note.velocity?",
@@ -177,7 +175,7 @@ describe("transform syntax error details", () => {
 
   it("says there is no pi and what a waveform takes", () => {
     expect(errorFor("velocity = 64 + 30*sin(note.start * 2 * pi)")).toBe(
-      'transform syntax error at position 40 (line 1, column 41) near "pi)": there is no pi: sin(), cos(), saw(), tri() and square() take a cycle length, not an angle — e.g. sin(1bar) or sin(n/4).',
+      'transform syntax error at position 40 (line 1, column 41) near "pi)": there is no pi: sin(), cos(), saw(), tri() and square() take a cycle length, not an angle — e.g. sin(1bar) or sin(n/4). Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 
@@ -302,7 +300,12 @@ describe("errors inside a call point at the failure", () => {
     [
       "lone minus",
       "velocity = -",
-      'near "-": nothing after "-" — add a value or remove it.',
+      'at end of input: nothing after "-" — add a value or remove it.',
+    ],
+    [
+      "lone operator that can't start a value",
+      "velocity = *",
+      'near "*": nothing after "*" — add a value or remove it.',
     ],
     ["trailing /* */ comment", "velocity = 1 + /* x */", 'nothing after "+"'],
     [
@@ -372,7 +375,7 @@ describe("formatTransformSyntaxError", () => {
     } as PeggySyntaxError;
 
     expect(formatTransformSyntaxError(error, "@")).toBe(
-      'transform syntax error at position 0 (line 1, column 1) near "@": unexpected text.',
+      'transform syntax error at position 0 (line 1, column 1) near "@": unexpected text. Full syntax: the Producer Pal Skills, returned by ppal-connect.',
     );
   });
 });
@@ -440,6 +443,9 @@ describe("hints that aren't sure fall back to the generic error", () => {
     ["a spaced-out comparison", `v <${" ".repeat(10_000)}5 x`],
     ["a spaced-out comparison with a colon", `v <${" ".repeat(10_000)}5 x: v1`],
     ["a long digit run", `${"1".repeat(10_000)}|x`],
+    ["a long beat after a whole bar", `1|*-2|${"1".repeat(10_000)}`],
+    ["a long offset beat", `1|1+n${"1/".repeat(5000)}`],
+    ["many mixed ranges", "1|1-<1|".repeat(2000)],
     ["a long word", `${"a".repeat(10_000)} b`],
     ["many block-comment openers", "/*".repeat(5000)],
     ["many where( openers", "where(".repeat(2000)],

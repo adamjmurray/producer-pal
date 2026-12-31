@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -126,6 +124,28 @@ describe("abletonBeatsToDuration", () => {
       for (const beats of [0.001, 1.111, 7.777, 13.3137]) {
         expect(() => abletonBeatsToDuration(beats, 4, 4)).not.toThrow();
       }
+    });
+  });
+
+  describe("a whole bar read back through seconds", () => {
+    it.each([
+      [7.9999999, 4, 4, "2bar"],
+      [8.00001, 4, 4, "2bar"],
+      [3.99999, 4, 4, "1bar"],
+      [16.0000001, 4, 4, "4bar"],
+      [8.0004, 3, 4, "n8.0004/4"],
+      [5.9999995, 3, 4, "2bar"],
+      [2.9999995, 6, 8, "1bar"],
+    ])("spells %d beats in %d/%d as %s", (beats, num, den, expected) => {
+      expect(abletonBeatsToDuration(beats, num, den)).toBe(expected);
+    });
+
+    it("keeps a length that is nearly nothing off-grid, not 0bar", () => {
+      expect(abletonBeatsToDuration(0.0004, 4, 4)).toBe("n0.0004/4");
+    });
+
+    it("keeps a length a little past a whole bar off-grid", () => {
+      expect(abletonBeatsToDuration(8.01, 4, 4)).toBe("n8.01/4");
     });
   });
 

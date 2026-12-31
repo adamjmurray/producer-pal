@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What one target's update has to say, for its own result entry.
@@ -15,6 +13,21 @@ import {
   isSuperseded,
   joinDetails,
 } from "#src/tools/shared/helpers/entry-details.ts";
+
+/**
+ * That a write cost something its automation. Said every time: Live can't
+ * always tell whether it had any (not while its track plays from Session).
+ * @param what - What lost it, as the entry's reader knows it ("the device")
+ * @returns The phrase
+ */
+export const automationGone = (what: string): string =>
+  `any automation on ${what} is gone`;
+
+/** What became of a device a new one took the place of. */
+export const OLD_AUTOMATION_GONE = automationGone("the old device");
+
+/** That the target is a new device now, and what that cost. */
+export const REPLACED_DEVICE = `replaced the device with a new one (new id); ${OLD_AUTOMATION_GONE}`;
 
 /** What one target's update has to say beyond its own result. */
 export interface TargetNotes {
@@ -204,7 +217,7 @@ export function reportTargetNotes<T extends EntryWithDetail>(
  * @param refused - The params that did nothing to it
  * @returns True when something else was asked for
  */
-function askedAnythingElse(asked: object, refused: string[]): boolean {
+export function askedAnythingElse(asked: object, refused: string[]): boolean {
   return Object.entries(asked).some(
     ([key, value]: [string, unknown]) =>
       key !== "force" && isParamSent(value) && !refused.includes(key),

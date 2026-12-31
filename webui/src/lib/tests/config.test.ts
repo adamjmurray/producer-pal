@@ -1,12 +1,10 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
 import {
   SYSTEM_INSTRUCTION,
   getModelName,
-  getThinkingBudget,
   resolveSystemInstruction,
 } from "#webui/lib/config";
 
@@ -43,15 +41,15 @@ describe("config", () => {
       expect(getModelName("gemini-4-carbon")).toBe("Gemini 4 Carbon");
     });
 
-    it("returns display name for gemini-4-hydrogen", () => {
-      expect(getModelName("gemini-4-hydrogen")).toBe("Gemini 4 Hydrogen");
+    it("returns display name for gemini-helium", () => {
+      expect(getModelName("gemini-helium")).toBe("Gemini Helium");
     });
 
     it("returns display name for Anthropic models", () => {
       // ANTHROPIC_MODELS was missing from ALL_MODELS, so Anthropic ids rendered
       // as the raw id (e.g. in the chat header and LockedSettingsNotice).
-      expect(getModelName("claude-opus-5-5")).toBe("Claude Opus 5.5");
-      expect(getModelName("claude-sonnet-5-5")).toBe("Claude Sonnet 5.5");
+      expect(getModelName("claude-opus-5-6")).toBe("Claude Opus 5.6");
+      expect(getModelName("claude-sonnet-5-6")).toBe("Claude Sonnet 5.6");
     });
 
     it("strips [Paid] tag from OpenRouter model labels", () => {
@@ -64,30 +62,12 @@ describe("config", () => {
       expect(getModelName("google/gemma-4-31b-it:free")).toBe(
         "Google Gemma 4 31B",
       );
+      expect(getModelName("~z-ai/glm-latest:free")).toBe("Z.ai GLM (latest)");
     });
 
     it("returns the modelId unchanged for unknown models", () => {
       expect(getModelName("unknown-model")).toBe("unknown-model");
       expect(getModelName("gemini-1.5-pro")).toBe("gemini-1.5-pro");
-    });
-  });
-
-  describe("getThinkingBudget", () => {
-    it("returns 0 for Off level", () => {
-      expect(getThinkingBudget("Off")).toBe(0);
-    });
-
-    it("returns 16384 for Max level", () => {
-      expect(getThinkingBudget("Max")).toBe(16384);
-    });
-
-    it("returns -1 for Default level", () => {
-      expect(getThinkingBudget("Default")).toBe(-1);
-    });
-
-    it("returns -1 for unknown levels", () => {
-      expect(getThinkingBudget("Unknown")).toBe(-1);
-      expect(getThinkingBudget("High")).toBe(-1);
     });
   });
 });

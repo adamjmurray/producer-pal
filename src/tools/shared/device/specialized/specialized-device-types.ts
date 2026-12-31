@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Types for the specialized-device interface layer. Devices with a specialized
@@ -15,6 +13,8 @@
 //   - `readModulations` → the `modulations` output field (Wavetable only)
 //
 // See dev/live-api/specialized-devices/README.md for the full design.
+
+import { type ClearedWrite } from "#src/tools/shared/device/helpers/param-reading.ts";
 
 /**
  * A pseudo-parameter: a named value that behaves like a DeviceParameter from
@@ -55,8 +55,16 @@ export interface PseudoParam {
    * naming no loadable file leaves the old sample in place, so the read-back
    * would report it as the value the call wrote. Everything else is left off:
    * a value that reads back the way it already was is a write that landed.
+   * A reason alone means nothing changed; a `ClearedWrite` means the param lost
+   * the value it had.
    */
-  writeFailed?: (write: PseudoParamWrite) => string | undefined;
+  writeFailed?: (write: PseudoParamWrite) => string | ClearedWrite | undefined;
+  /**
+   * For a read-only param holding something the user made: why `copyParamsFrom`
+   * left it behind, or undefined when there is nothing to say. Asked after the
+   * settings listed before it have copied.
+   */
+  notCopied?: (source: LiveAPI, target: LiveAPI) => string | undefined;
 }
 
 /** What a pseudo-param write asked for, and what the param read before/after. */
@@ -77,7 +85,7 @@ export interface ParsedAction {
 
 /** What an action handler answers with, like `PseudoParam.write`: `null` ran, a
  * string is why it refused (`ok: false` on its entry), `{ detail }` ran
- * but found nothing to change. Handlers never warn. */
+ * and has something to say, such as nothing to change. Handlers never warn. */
 export type ActionOutcome = string | { detail: string } | null;
 
 /** Handler for a single named action. */
@@ -88,9 +96,10 @@ export type ActionHandler = (
 
 /** One entry of the `actions` an update-device result reports, addressed by the
  * action string as written: the action alone when it ran, plus a `detail` when
- * it found nothing to change or a later mention of the same action runs
- * instead, and `ok: false` with one when nothing was done. `ok` never appears
- * without a detail. */
+ * it found nothing to change, a later mention of the same action runs instead,
+ * or what it did needs saying (`sliceToDrumRack` makes a new device), and
+ * `ok: false` with one when nothing was done. `ok` never appears without a
+ * detail. */
 export type ActionResult =
   | { action: string }
   | { action: string; detail: string }

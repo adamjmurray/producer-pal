@@ -50,7 +50,8 @@ gives you this shape.
 - Call it first when a model is driving Producer Pal. That's how the AI learns
   the notation and conventions. A plain REST script can skip it.
 - Re-check versions after an install or update with `versionCheck`, without
-  re-sending the Skills and context
+  re-sending the Skills and context (not in
+  [small model mode](/features#small-model-mode))
 
 <!--@include: ../_generated/ppal-connect-schema.md-->
 
@@ -81,9 +82,13 @@ gives you this shape.
   in place and keeps your project context. Your AI offers this when the device
   is older. Needs the remote script.
 - Undo and redo in Live's own history, one step or several at a time. One
-  Producer Pal tool call that changed the Live Set is one step. It never removes
-  Producer Pal itself. The history also holds your own edits in Live, so an undo
-  can revert something you did. Needs the remote script.
+  Producer Pal tool call that changed the Live Set is one step.
+  [A few are two](/support/known-issues#undo-redo-behavior): converting devices
+  and changing something else as well is two for each thing converted, and
+  changing a [full-control plug-in](/guide/plugins) parameter that has an
+  automation slot is two. It never removes Producer Pal itself. The history also
+  holds your own edits in Live, so an undo can revert something you did. Needs
+  the remote script.
 - Not available in [small model mode](/features#small-model-mode).
 
 <!--@include: ../_generated/ppal-manage-schema.md-->
@@ -96,6 +101,22 @@ gives you this shape.
 
 - Start/stop playback in Session or Arrangement view
 - Play specific scenes or clips
+- Start clips in sync with what's already playing, at the next loop start and
+  without restarting anything (`play-session-clips-synced`). It can wait a few
+  seconds for that loop start
+- Play one section of the arrangement and stop at its end (`endTime`), so the AI
+  can play bars for itself, for example to measure them with a
+  [PPal Listener](#ppal-read-track). A long section answers while it still
+  plays; `wait-for-stop` waits for the rest
+- Play the arrangement, a scene or Session clips for a set time and stop
+  (`endAfter`, such as `4bar`), counting each pass of a loop
+- Cut a play like that short with `stop`, from any connected client. If another
+  change is already waiting for its turn, or it is a synced launch, the stop
+  waits too
+- Record armed tracks into the arrangement over an exact range (`record` with
+  `startTime` and `endTime`), for example to bounce a track to audio
+- Record into empty Session slots on armed tracks, each for its own length
+  (`record` with `slotRecordLength`), like a looper
 - Set loop points and playback position
 - Jump to arrangement locators by ID or name
 - Set loop start/end using locators
@@ -169,8 +190,8 @@ Live, or make sure your standalone Max is up to date. See
 
 ### Delete (`ppal-delete`) {#ppal-delete}
 
-- Remove tracks, return tracks, scenes, clips, devices, drum pads, or rack
-  chains
+- Remove tracks, return tracks, scenes, clips, devices, drum pads, or a single
+  chain on a Drum Rack pad (Live can't delete other racks' chains)
 - Bulk delete multiple objects
 
 <!--@include: ../_generated/ppal-delete-schema.md-->
@@ -187,6 +208,9 @@ Live, or make sure your standalone Max is up to date. See
     `created`
   - Position in the Arrangement by bar|beat or locator
   - Lengthen or shorten a copy to fit an arrangement duration, as one clip
+  - Copy just part of a clip to the Arrangement (say, bars 3-4 of an 8-bar
+    clip). On a looping clip the part can run past the loop's end and wrap
+    around
   - A session clip's automation is written onto the track's lane over the copy's
     span, replacing what that parameter's lane held there (see
     [Clip Automation](/guide/automation#arrangement-clips))
@@ -208,6 +232,8 @@ be copied when the Producer Pal remote script is running.
 - Copy a whole drum pad to another pad in the same rack, bringing its chain
   trim, pan, sends, choke group, and devices. A device-only copy leaves the
   chain (and its trim) behind
+- Copy a drum pad's devices to a new MIDI track with `toPath: "t+"`, to give one
+  drum sound its own track. Needs the [remote script](/guide/remote-script)
 - Copy a chain of any rack with `type: "chain"`, carrying its name, color,
   mute/solo, chain trim, and devices. `toPath` names the destination rack and
   may cross racks of the same kind; omit it to append to the chain's own rack.
@@ -272,6 +298,10 @@ be copied when the Producer Pal remote script is running.
 - View mixer properties: gain, pan, panning mode, and send levels
 - See which mixer fields have arrangement automation. Left out, with a reason,
   while the track plays from Session
+- With a PPal Listener on the track, see how it sounds while Live plays: level,
+  stereo width, phase and frequency balance. On the main track or a group, also
+  see left vs right per band, and which tracks make up each band after their
+  faders and pans
 
 <!--@include: ../_generated/ppal-read-track-schema.md-->
 
@@ -289,6 +319,13 @@ be copied when the Producer Pal remote script is running.
   only param a lane takes
 - Says when a write overrides arrangement automation: Live then ignores that
   lane until you press **Re-Enable Automation**
+- Put a track's devices on a pad of a new Drum Rack (`convert: "drum-rack"`), on
+  a new track right after it. A track with clips is kept; one with none is
+  replaced by the new track, which keeps its mixer, routing and monitoring
+  settings but not its automation. It may not keep the input or output channel,
+  and other tracks and Compressor sidechains that were routed to it lose that
+  routing; the result says what to set again. Needs the
+  [remote script](/guide/remote-script)
 - Update multiple tracks at once
 
 <!--@include: ../_generated/ppal-update-track-schema.md-->
@@ -353,6 +390,9 @@ for how it reads under [MIDI JSON](/features/midi-notation#midi-json) and
   `created`
 - Give a MIDI clip its own scale with `scale` (Live 12.4.15 or later). A new
   clip starts with the Live Set's scale otherwise
+- Play the new session clip when it's made: `auto: "play-clip"` fires it,
+  `"play-scene"` launches its scene, and `"play-clip-synced"` starts it at the
+  next loop start of the clips already playing, restarting nothing
 
 <!--@include: ../_generated/ppal-create-clip-schema.md-->
 
@@ -373,10 +413,44 @@ for how it reads under [MIDI JSON](/features/midi-notation#midi-json) and
   (needs the [remote script](/guide/remote-script)). A clip read shows
   `envs: true` when it has some. An arrangement clip's automation is the track's
   lane, which can't be read
+- Get an audio clip's source file with `include: ["sample-audio"]`, when
+  [turned on](#sample-audio)
 
 <!--@include: ../_generated/ppal-read-clip-schema.md-->
 
 <!--@include: ../_generated/ppal-read-clip-output.md-->
+
+#### Sample audio {#sample-audio}
+
+**Off by default.** Lets the AI ask for an audio clip's source file, so a model
+that accepts audio can listen to it. Your AI app has to pass MCP audio on to the
+model, and many don't. Tested in December 2026: with GPT-6.3 Astra, Codex CLI
+and Codex in the ChatGPT desktop app understand it. Codex with other models,
+Claude Code, and Antigravity (CLI and desktop) don't pass audio to the model.
+
+- The AI gets the whole file, not what the clip sounds like: no warp, pitch,
+  gain, effects or cropping
+- Up to 10 MB of files per call. Clips that share a file send it once. A clip
+  that doesn't fit, or whose file can't be read, says so in its result
+
+Which files the model understands (tested with GPT-6.3 Astra in Codex, December
+2026):
+
+- **Understood:** WAV (including 24-bit and 32-bit float), uncompressed AIFF
+  (sent as WAV, same samples), MP3, Ogg Vorbis, and M4A with AAC or Apple
+  Lossless
+- **Not understood:** FLAC, compressed AIFF and raw AAC. They are sent as they
+  are, and the clip's result says the model may not be able to read them
+- **Skipped:** Ableton's own compressed AIFF, which many factory samples use.
+  The clip's result says so
+
+Turn it on for one MCP client with `npx producer-pal --sample-audio`, or for all
+of them with **Sample Audio** on the
+[device's Setup tab](/guide/device#setup-tab) or **Send sample audio to MCP
+clients** on the [Chat UI's Tools tab](/guide/chat-ui#tools). The Chat UI's own
+AI can't listen, and the [REST API](/guide/rest-api) doesn't offer it: scripts
+can open the file at the clip's `sampleFile` path. It isn't offered in
+[small model mode](/features#small-model-mode) either.
 
 ### Update Clip (`ppal-update-clip`) {#ppal-update-clip}
 
@@ -416,10 +490,11 @@ for how it reads under [MIDI JSON](/features/midi-notation#midi-json) and
 #### Audio Clips {#audio-clips}
 
 A new audio clip's region comes from its sample, so `start`, `length`,
-`firstStart`, and `looping` are MIDI-only on Create Clip and are ignored (with a
-warning) alongside a `sampleFile`. `timeSignature` and the audio properties
-(`gainDb`, `pitchShift`, `warpMode`, `warping`) do apply. On Update Clip,
-`start` and `length` reshape an existing audio clip's region normally.
+`firstStart`, and `looping` are MIDI-only on Create Clip and are ignored
+alongside a `sampleFile`; the clip's `detail` says so. `timeSignature` and the
+audio properties (`gainDb`, `pitchShift`, `warpMode`, `warping`) do apply. On
+Update Clip, `start` and `length` reshape an existing audio clip's region
+normally.
 
 **Warping.** When you create an audio clip, Live decides for itself whether to
 warp the sample, following your **Loop/Warp Short Samples** preference, which no
@@ -484,6 +559,9 @@ sounding.
   racks)
 - Read and write a Simpler's `pitchBendRange` and `notePitchBendRange` as
   parameters (needs the remote script)
+- Read how a Simpler slices its sample (`sliceBy`, `sliceSensitivity`,
+  `sliceDivision`, `sliceRegions`) and where the slices fall (`slices`, in
+  seconds)
 
 <!--@include: ../_generated/ppal-read-device-schema.md-->
 
@@ -509,8 +587,13 @@ sounding.
   devices together
 - Load a sample into a Simpler instrument (see
   [Create Device](#ppal-create-device) above)
+- Slice a Simpler's sample by transients, beat divisions, equal regions, or at
+  positions you give, then turn the slices into a Drum Rack with one pad per
+  slice (the conversion needs the [remote script](/guide/remote-script))
 - Swap a preset onto a device (needs the [remote script](/guide/remote-script)),
   found by name the same way as in Create Device
+- Copy one device's param values onto other devices of the same type with
+  `copyParamsFrom`
 - Says when a write overrides arrangement automation: Live then ignores that
   lane until you press **Re-Enable Automation**
 
@@ -523,9 +606,9 @@ sounding.
 How the tools work with take lanes, which stack alternate versions of an
 arrangement clip at the same position. Only the active take plays.
 
-- A lane is part of the path: `t2/l0` is track 2's first take lane (0-based, and
-  lanes are created up to the index). Plain `t2` is the main lane. Use it as
-  `path` on [Create Clip](#ppal-create-clip) or `toPath` on
+- A lane is part of the path: `t2/l0` is the third track's first take lane
+  (0-based, and lanes are created up to the index). Plain `t2` is the main lane.
+  Use it as `path` on [Create Clip](#ppal-create-clip) or `toPath` on
   [Duplicate](#ppal-duplicate).
 - Naming one lane twice stacks both copies on it, so
   `toPath: "t2/l0[9|1],t2/l0[13|1]"` puts two takes on one lane. A lane per copy

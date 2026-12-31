@@ -1,6 +1,4 @@
-# Producer Pal
-# Copyright (C) 2026 Adam Murray
-# AI assistance: Claude (Anthropic)
+# Copyright (C) Producer Pal contributors
 # SPDX-License-Identifier: MIT
 
 # Every class in the `Live` module with its members, every enum with its

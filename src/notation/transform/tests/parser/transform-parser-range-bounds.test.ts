@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -83,9 +81,66 @@ describe("Transform Parser - half-open range bounds", () => {
     expect(result[0]!.timeRange!.endExclusive).toBe(true);
   });
 
-  it("rejects a mixed wildcard/beat range", () => {
-    expect(() => parser.parse("3|*-4|1: velocity = 0")).toThrow(
-      'but "-" found',
-    );
+  it.each(["1|*-2|3", "1|3-<2|*", "1|*-<2|*"])(
+    "rejects %s, whose end is unclear",
+    (range) => {
+      expect(() => parser.parse(`${range}: v1`)).toThrow('but "-" found');
+    },
+  );
+
+  describe("whole bar mixed with a beat", () => {
+    const rangeOf = (range: string, options?: parser.ParseOptions) =>
+      parser.parse(`${range}: v1`, options)[0]!.timeRange;
+
+    it.each([
+      ["1|*-<2|3", "1|1-<2|3"],
+      ["1|*-<2|3.5", "1|1-<2|3.5"],
+      ["1|*-<2|3+n/12", "1|1-<2|3+n/12"],
+      ["1|*-<3|1-n/12", "1|1-<3|1-n/12"],
+      ["2|*-<2|1", "2|1-<2|1"],
+      ["1|3-2|*", "1|3-<3|1"],
+      ["1|1.5+n/12-2|*", "1|1.5+n/12-<3|1"],
+      ["2|1-n/12-2|*", "2|1-n/12-<3|1"],
+    ])("reads %s as %s", (range, same) => {
+      expect(rangeOf(range)).toStrictEqual(rangeOf(same));
+      expect(rangeOf(range)!.endExclusive).toBe(true);
+    });
+
+    it("borrows across the bar line in the clip's meter", () => {
+      expect(rangeOf("1|*-<2|1-n/4", { beatsPerBar: 3 })).toStrictEqual({
+        startBar: 1,
+        startBeat: 1,
+        endBar: 1,
+        endBeat: 3,
+        endExclusive: true,
+      });
+    });
+
+    it.each([
+      ["3|*-<2|3", "end 2|3 is before start 3|*"],
+      ["2|*-<2|1-n/12", "end 2|1-n/12 is before start 2|*"],
+      ["3|5-2|*", "end 2|* is before start 3|5"],
+      ["3|1-2|*", "end 2|* is before start 3|1"],
+      ["3|5-3|*", "end 3|* is before start 3|5"],
+      ["3|4+n/4-3|*", "end 3|* is before start 3|4+n/4"],
+    ])("rejects %s, which ends before it starts", (range, message) => {
+      expect(() => rangeOf(range)).toThrow(`Invalid time range: ${message}`);
+    });
+
+    it("judges a start past the bar by the meter", () => {
+      expect(() => rangeOf("3|5-3|*", { beatsPerBar: 6 })).not.toThrow();
+      expect(() => rangeOf("3|4-3|*", { beatsPerBar: 3 })).toThrow(
+        "end 3|* is before start 3|4",
+      );
+    });
+
+    it("keeps the 0-indexed errors", () => {
+      expect(() => rangeOf("1|*-<2|0")).toThrow(/beats are 1-indexed/);
+      expect(() => rangeOf("1|0-2|*")).toThrow(/beats are 1-indexed/);
+      expect(() => rangeOf("1|*-<0|3")).toThrow(/bars are 1-indexed/);
+      expect(() => rangeOf("0|*-<2|3")).toThrow(/bars are 1-indexed/);
+      expect(() => rangeOf("1|3-0|*")).toThrow(/bars are 1-indexed/);
+      expect(() => rangeOf("0|3-2|*")).toThrow(/bars are 1-indexed/);
+    });
   });
 });

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -241,4 +239,51 @@ export function duplicatingTrackMethods(): Record<
     create_midi_clip: () => ["id", "300"],
     delete_clip: () => null,
   };
+}
+
+/**
+ * A track whose main lane holds clip 200 from bar 1 to bar 5 (0-16 beats). The
+ * lane shows the cut (clip 200 ends at 4) once the rest comes back from the
+ * holding area (clip 400, at 16 + 100); clip 500 is the rest placed at 4.
+ * @param trackIndex - Track index
+ * @param extraProperties - Track properties beyond the clip list
+ * @returns The track's mock
+ */
+export function setupCuttableTrack(
+  trackIndex: number,
+  extraProperties: Record<string, unknown> = {},
+): RegisteredMockObject {
+  const head = { is_arrangement_clip: 1, start_time: 0, end_time: 16 };
+
+  setupArrangementClip("200", trackIndex, head);
+  setupClip("400", {
+    properties: { is_arrangement_clip: 1, start_time: 116, end_time: 132 },
+  });
+  setupClip("500", {
+    properties: { is_arrangement_clip: 1, start_time: 4, end_time: 16 },
+  });
+
+  const trackProps: Record<string, unknown> = {
+    arrangement_clips: ["id", "200"],
+    ...extraProperties,
+  };
+  const methods = duplicatingTrackMethods();
+
+  return setupTrack(trackIndex, {
+    properties: trackProps,
+    methods: {
+      ...methods,
+      // Bringing the rest back is where the lane shows the cut.
+      duplicate_clip_to_arrangement: (...args: unknown[]) => {
+        const result = methods.duplicate_clip_to_arrangement?.(...args);
+
+        if (args[1] === 4) {
+          head.end_time = 4;
+          trackProps.arrangement_clips = ["id", "200", "id", "500"];
+        }
+
+        return result;
+      },
+    },
+  });
 }

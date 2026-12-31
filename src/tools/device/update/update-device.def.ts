@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { z } from "zod";
@@ -41,7 +39,7 @@ export const toolDefUpdateDevice = defineTool("ppal-update-device", {
 
     toPath: param(z.coerce.string().optional(), {
       default:
-        "move to path ('t2/d+' appends, 't2/d1' inserts at 1, 't0/d0/c1/d+'; 't0/d0/c+' appends a new chain to that rack and moves the device into it). Comma-separated, one per target. A pad moves by its pad path ('t0/d0/pC1' to 't0/d0/pD1'), same rack. A device moved alone keeps its chain's trim only into an empty, untouched chain",
+        "move to path ('t2/d+' appends, 't2/d1' inserts at 1, 't0/d0/c1/d+'; 't0/d0/c+' appends a new chain to that rack and moves the device into it). Comma-separated, one per target. A pad moves by its pad path ('t0/d0/pC1' to 't0/d0/pD1'), same rack. A device moved alone keeps its chain's trim only into an empty, untouched chain. A move to another track drops its automation",
       smallModel: "destination path to move device to",
     }),
     name: param(z.string().optional(), {
@@ -91,7 +89,7 @@ export const toolDefUpdateDevice = defineTool("ppal-update-device", {
     // a delimited string would be ambiguous. One action string per element.
     actions: param(z.array(z.string()).optional(), {
       default:
-        'Device-specific action(s), function-call syntax: bare name or name(args). E.g. "reverse", "warpAs(4)", "setModulation(\'Osc 1 Pos\',\'Env 2\',0.5)". Every action sent comes back as one entry, in order: the action alone when it ran, plus a `detail` when there was nothing to do, or `ok:false` and why nothing happened. An action named twice runs once, at its last mention',
+        'Device-specific action(s), function-call syntax: bare name or name(args). E.g. "reverse", "warpAs(4)", "setModulation(\'Osc 1 Pos\',\'Env 2\',0.5)". Every action sent comes back as one entry, in order: the action when it ran, with a `detail` if nothing to do or more to say, or `ok:false` and why nothing happened. An action named twice runs once, at its last mention',
       smallModel: null,
     }),
     macroVariation: param(
@@ -115,6 +113,11 @@ export const toolDefUpdateDevice = defineTool("ppal-update-device", {
     abCompare: param(z.enum(["a", "b", "save"]).optional(), {
       default:
         "AB Compare: switch to 'a' or 'b' preset, or 'save' current to other slot",
+      smallModel: null,
+    }),
+    copyParamsFrom: param(z.coerce.string().optional(), {
+      default:
+        "id or path of a device of the same type (plug-ins and Max devices must match exactly): copies its param values (and the settings listed as params by read-device) onto each target, before `params`. Skips params mapped to a rack macro. Not copied: rack chains, plug-in or Max device internal state, sidechain routing, modulation matrices, hand-placed slices",
       smallModel: null,
     }),
 
@@ -153,7 +156,7 @@ export const toolDefUpdateDevice = defineTool("ppal-update-device", {
     }),
     wrapInRack: param(z.boolean().optional(), {
       default:
-        "Wrap device(s) in a new rack (type auto-detected), in series in one chain: MIDI effects, instrument, audio effects, each kind in the order named. One instrument max; MIDI and audio effects together need an instrument",
+        "Wrap device(s) in a new rack (type auto-detected), in series in one chain: MIDI effects, instrument, audio effects, each kind in the order named. One instrument max; MIDI and audio effects together need an instrument. The instrument loses its automation",
       smallModel: null,
     }),
   },

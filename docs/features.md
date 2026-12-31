@@ -33,7 +33,10 @@ the loop.
   [transforms](#transforms). [Clip tools →](/features/tools#clip-tools)
 - **Audio clips**: place samples, set gain, pitch shift, and warp settings,
   reshape the region, and arrange them on the timeline. Producer Pal manages
-  audio but can't listen to it; see [Limitations](/features/limitations).
+  audio but can't listen to it; see [Limitations](/features/limitations). It can
+  [send a clip's source file](/features/tools#sample-audio) to an AI that can,
+  and with a PPal Listener on a track it can
+  [measure the sound](/features/tools#ppal-read-track) for mixing advice.
   [Clip tools →](/features/tools#clip-tools)
 - **Arrangement**: place, move, split, and duplicate clips along the timeline,
   add locators, and stack alternate versions on [take lanes](#take-lanes).
@@ -69,8 +72,8 @@ the loop.
 Every tool, with its full parameter list:
 **[Tool Reference →](/features/tools)**
 
-What it can't do (audio analysis, seeing time signature changes, grouping
-tracks): **[Limitations →](/features/limitations)**
+What it can't do (recognizing or generating audio, seeing time signature
+changes, grouping tracks): **[Limitations →](/features/limitations)**
 
 ## MIDI Notation {#custom-music-notation}
 
@@ -147,9 +150,9 @@ Live's take lanes stack alternate versions of an arrangement clip at the same
 position, and only the active take plays, so you can audition variations without
 cluttering the timeline.
 
-- A lane is part of the path: `t2/l0` is track 2's first take lane. Plain `t2`
-  is the main lane. The AI can create clips on lanes, stack copies, and move
-  clips between lanes and tracks.
+- A lane is part of the path: `t2/l0` is the third track's first take lane.
+  Plain `t2` is the main lane. The AI can create clips on lanes, stack copies,
+  and move clips between lanes and tracks.
 - Limits: up to 10 take lanes per track from Producer Pal, and Live's API can't
   remove take-lane clips. Expand the take-lane arrow on a track header in Live
   to see them.
@@ -181,7 +184,7 @@ biggest reduction in what a conversation costs; see
 You don't have to run every tool. Withholding one drops its schema _and_ the
 part of the [skills](#skills) that teaches it, so a narrower toolset makes every
 conversation cheaper: `read-only` alone cuts the schemas and skills by about
-69%. Worth doing if you only ever use part of Producer Pal, or if you're running
+65%. Worth doing if you only ever use part of Producer Pal, or if you're running
 a [small/local model](/installation/choose-local) that does better with a short
 tool list. See [Optimizing](/guide/optimizing) for the numbers and the other
 levers.
@@ -242,9 +245,11 @@ teaches the AI how to use Producer Pal's [notation](/features/midi-notation),
 conventions. It's sent to external MCP clients in the `ppal-connect` result and
 used by the built-in [Chat UI](/guide/chat-ui) on every conversation.
 
-The exact text depends on the active [notation](/features/midi-notation) and on
-[small model mode](#small-model-mode), six combinations in all, so rather than
-reproduce them here:
+The exact text depends on the active [notation](/features/midi-notation), on
+[small model mode](#small-model-mode), on which [tools](#toolset) are on, and on
+whether the [remote script](/guide/remote-script) is running and
+[sample audio](/features/tools#sample-audio) is turned on, so rather than
+reproduce it here:
 
 - **Read them** in the Chat UI's [Skills tab](/guide/context#skills) →
   **Preview**, which assembles the whole document for any notation and model

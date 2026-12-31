@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type LanguageModel, type ModelMessage, streamText } from "ai";
@@ -63,7 +61,7 @@ describe("runModelTurn", () => {
       expect.objectContaining({
         tools,
         instructions: "be brief",
-        maxOutputTokens: DEFAULT_MAX_TOKENS,
+        maxOutputTokens: undefined,
       }),
     );
     expect(turn.responseMessages).toStrictEqual(reply);
@@ -95,24 +93,30 @@ describe("runModelTurn", () => {
   });
 
   it.each([
-    ["local", LOCAL_MAX_TOKENS],
-    ["anthropic", DEFAULT_MAX_TOKENS],
-    [undefined, DEFAULT_MAX_TOKENS],
-  ] as const)("defaults the cap for provider %s", async (provider, cap) => {
-    vi.mocked(processCliStream).mockResolvedValue({ text: "" } as never);
+    ["local", undefined, LOCAL_MAX_TOKENS],
+    ["local", 32768, 16384],
+    ["anthropic", undefined, undefined],
+    ["openrouter", undefined, DEFAULT_MAX_TOKENS],
+    [undefined, undefined, undefined],
+  ] as const)(
+    "defaults the cap for provider %s with context %s",
+    async (provider, contextLength, cap) => {
+      vi.mocked(processCliStream).mockResolvedValue({ text: "" } as never);
 
-    await runModelTurn({
-      model,
-      messages: [],
-      tools: {},
-      erroredToolCallIds: new Set(),
-      provider,
-    });
+      await runModelTurn({
+        model,
+        messages: [],
+        tools: {},
+        erroredToolCallIds: new Set(),
+        provider,
+        contextLength,
+      });
 
-    expect(vi.mocked(streamText).mock.calls[0]?.[0]).toStrictEqual(
-      expect.objectContaining({ maxOutputTokens: cap }),
-    );
-  });
+      expect(vi.mocked(streamText).mock.calls[0]?.[0]).toStrictEqual(
+        expect.objectContaining({ maxOutputTokens: cap }),
+      );
+    },
+  );
 
   it("lets an explicit cap override the local default", async () => {
     vi.mocked(processCliStream).mockResolvedValue({ text: "" } as never);
@@ -150,20 +154,33 @@ describe("runModelTurn", () => {
 });
 
 describe("defaultMaxOutputTokens", () => {
-  it("raises the cap only for local models", () => {
-    expect(defaultMaxOutputTokens("local")).toBeGreaterThan(DEFAULT_MAX_TOKENS);
+  it.each([
+    [262144, LOCAL_MAX_TOKENS],
+    [65536, 32768],
+    [4096, 2048],
+    [1, 1],
+    [0, LOCAL_MAX_TOKENS],
+    [undefined, LOCAL_MAX_TOKENS],
+  ])("with a local context of %s", (contextLength, cap) => {
+    expect(defaultMaxOutputTokens("local", contextLength)).toBe(cap);
+  });
+
+  it("ignores the context length for a hosted provider", () => {
+    expect(defaultMaxOutputTokens("openrouter", 4096)).toBe(DEFAULT_MAX_TOKENS);
+    expect(defaultMaxOutputTokens("anthropic", 4096)).toBeUndefined();
+  });
+
+  it("leaves the cap to the model on direct APIs", () => {
     expect(
       (
-        [
-          "anthropic",
-          "claude-code",
-          "codex-code",
-          "google",
-          "openai",
-          "openrouter",
-          "vercel",
-        ] as const
-      ).map(defaultMaxOutputTokens),
-    ).toStrictEqual(Array(7).fill(DEFAULT_MAX_TOKENS));
+        ["anthropic", "claude-code", "codex-code", "google", "openai"] as const
+      ).map((provider) => defaultMaxOutputTokens(provider)),
+    ).toStrictEqual(Array(5).fill(undefined));
+  });
+
+  it("keeps the lower cap where the cap reserves credit", () => {
+    expect(defaultMaxOutputTokens("openrouter")).toBe(DEFAULT_MAX_TOKENS);
+    expect(defaultMaxOutputTokens("vercel")).toBe(DEFAULT_MAX_TOKENS);
+    expect(defaultMaxOutputTokens("local")).toBeGreaterThan(DEFAULT_MAX_TOKENS);
   });
 });

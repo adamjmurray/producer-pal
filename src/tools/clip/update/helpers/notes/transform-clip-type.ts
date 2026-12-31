@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { transformIgnoredForClipType } from "#src/notation/transform/transform-clip-type.ts";
@@ -10,8 +8,8 @@ import { type ProcessSingleClipUpdateParams } from "../batch/process-single-clip
 
 /**
  * Settle a clip's transforms before anything is written to it: one that does
- * nothing on this kind of clip (gain/pitchShift on
- * MIDI, everything else on audio) is dropped and said so on the clip's entry.
+ * nothing on this kind of clip (gain/pitchShift on MIDI, everything else on
+ * audio) is dropped and said so on the clip's entry.
  * One that only partly applies still runs; what it skips is reported as it runs.
  * @param params - The clip's update params
  * @returns The params, without the transforms that can't apply
@@ -26,7 +24,10 @@ export function checkTransformsForClipType(
   }
 
   const isAudioClip = (clip.getProperty("is_audio_clip") as number) > 0;
-  const { timeSigDenominator } = getTimeSignature(params.timeSignature, clip);
+  const { timeSigNumerator, timeSigDenominator } = getTimeSignature(
+    params.timeSignature,
+    clip,
+  );
   const checked = { ...params };
 
   // preTransforms on an audio clip are refused whole elsewhere
@@ -39,7 +40,12 @@ export function checkTransformsForClipType(
 
   for (const [param, key, value] of edits) {
     const reason = value
-      ? transformIgnoredForClipType(value, isAudioClip, timeSigDenominator)
+      ? transformIgnoredForClipType(
+          value,
+          isAudioClip,
+          timeSigNumerator,
+          timeSigDenominator,
+        )
       : null;
 
     if (reason != null) {

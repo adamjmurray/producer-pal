@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2025 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -200,10 +198,13 @@ describe("stark interpreter — absolute octaves on note tokens", () => {
     expect(bucket(notes[0]?.velocity as number)).toBe("accent");
   });
 
-  it("octave marks shift from the absolute octave", () => {
-    const notes = interpretNotation("melody: C3' C3,");
-
-    expect(notes.map((n) => n.pitch)).toStrictEqual([72, 48]);
+  it("refuses octave marks on an absolute octave", () => {
+    expect(() => interpretNotation("melody: C3' D")).toThrow(
+      /octave number or octave marks, not both/,
+    );
+    expect(() => interpretNotation("melody: [C3 E3, G3]")).toThrow(
+      /octave number or octave marks, not both/,
+    );
   });
 
   it("works inside a bracket voicing, on melody and chords lines", () => {
@@ -214,24 +215,23 @@ describe("stark interpreter — absolute octaves on note tokens", () => {
     expect(chords.map((n) => n.pitch)).toStrictEqual([60, 64, 67]);
   });
 
-  it("warn-skips an out-of-range octave but still advances time", () => {
-    const notes = interpretNotation("melody: C9 D3");
+  it.each([
+    [
+      "warn-skips an out-of-range octave but still advances time",
+      "melody: C9 D3",
+      'note "C9" is out of MIDI range',
+    ],
+    [
+      "warn-skips a relative note its octave marks push out of range",
+      "melody: C'''''' D",
+      `note "C''''''" is out of MIDI range`,
+    ],
+  ])("%s", (_, notation, warning) => {
+    const notes = interpretNotation(notation);
 
     expect(notes.map((n) => n.pitch)).toStrictEqual([62]);
     expect(notes[0]?.start_time).toBe(1);
-    expect(capturedWarnings()).toContainEqual(
-      expect.stringContaining('note "C9" is out of MIDI range'),
-    );
-  });
-
-  it("warn-skips a relative note its octave marks push out of range", () => {
-    const notes = interpretNotation("melody: C'''''' D");
-
-    expect(notes.map((n) => n.pitch)).toStrictEqual([62]);
-    expect(notes[0]?.start_time).toBe(1);
-    expect(capturedWarnings()).toContainEqual(
-      expect.stringContaining(`note "C''''''" is out of MIDI range`),
-    );
+    expect(capturedWarnings()).toContainEqual(expect.stringContaining(warning));
   });
 
   it("warn-skips the notes of a chord symbol that land out of range", () => {
@@ -244,12 +244,21 @@ describe("stark interpreter — absolute octaves on note tokens", () => {
     );
   });
 
-  it("re-spells the octave marks that pushed a note out of range", () => {
-    const notes = interpretNotation("melody: C-2, D3");
+  it("names the slash bass and a single skipped note of a chord symbol", () => {
+    const notes = interpretNotation("chords: Em/B''''''");
+
+    expect(notes.map((n) => n.pitch)).toStrictEqual([119, 124, 127]);
+    expect(capturedWarnings()).toContainEqual(
+      `Stark: chord "Em/B''''''" has 1 note out of MIDI range — skipping`,
+    );
+  });
+
+  it("re-spells the down marks that pushed a note out of range", () => {
+    const notes = interpretNotation("melody: C,,,,,, D");
 
     expect(notes.map((n) => n.pitch)).toStrictEqual([62]);
     expect(capturedWarnings()).toContainEqual(
-      expect.stringContaining('note "C-2," is out of MIDI range'),
+      expect.stringContaining(`note "C,,,,,," is out of MIDI range`),
     );
   });
 

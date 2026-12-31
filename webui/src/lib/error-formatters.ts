@@ -1,9 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { errorPayloadMessage } from "#src/shared/error-message";
+import { unloadedModelError } from "#webui/chat/sdk/provider/local-model/unloaded-model-error";
 
 /**
  * Normalizes an error into a string message with "Error:" prefix
@@ -12,7 +11,8 @@ import { errorPayloadMessage } from "#src/shared/error-message";
  */
 export function normalizeErrorMessage(error: unknown): string {
   console.error(error);
-  const message = describeError(error);
+  const description = describeError(error);
+  const message = unloadedModelError(description) ?? description;
 
   return message.startsWith("Error") ? message : `Error: ${message}`;
 }

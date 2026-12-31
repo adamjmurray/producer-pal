@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A Simpler's pitch bend ranges, listed among its params. Only the Producer Pal
@@ -8,7 +6,7 @@
 
 import { DEVICE_CLASS } from "#src/tools/constants.ts";
 import { READ_DETAIL_MAX_WAIT_MS } from "#src/tools/shared/remote-script/remote-script-wait.ts";
-import { lookUpSimplerSettings } from "#src/tools/shared/remote-script/simpler-settings.ts";
+import { lookUpSimplerSettings } from "#src/tools/shared/remote-script/simpler-settings/simpler-settings.ts";
 import { findInReadResult } from "./find-in-read-result.ts";
 
 /** A Simpler in a read result that listed its params. */

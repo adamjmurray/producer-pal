@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -13,10 +11,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { inflateRawSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { platformSupport } from "#src/test/fixtures/platform-support.ts";
-import { zipFolders } from "./zip-archive.ts";
+import { readZip } from "#src/test/fixtures/read-zip.ts";
+import { zipFiles, zipFolders } from "./zip-archive.ts";
 
 let scratch: string;
 
@@ -39,36 +37,6 @@ function write(file: string, content: string | Buffer): void {
   writeFileSync(full, content);
 }
 
-/**
- * Read a zip back through its central directory, the way unzip tools do.
- *
- * @param zipFile - Zip to read
- * @returns Each entry's name and contents, in zip order
- */
-function readZip(zipFile: string): Map<string, Buffer> {
-  const zip = readFileSync(zipFile);
-  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-  const entries = new Map<string, Buffer>();
-  let pos = zip.readUInt32LE(end + 16);
-
-  for (let i = 0; i < zip.readUInt16LE(end + 10); i++) {
-    const size = zip.readUInt32LE(pos + 20);
-    const nameLength = zip.readUInt16LE(pos + 28);
-    const local = zip.readUInt32LE(pos + 42);
-    const start =
-      local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
-    const raw = zip.subarray(start, start + size);
-
-    entries.set(
-      zip.toString("utf8", pos + 46, pos + 46 + nameLength),
-      zip.readUInt16LE(pos + 10) === 8 ? inflateRawSync(raw) : raw,
-    );
-    pos += 46 + nameLength + zip.readUInt16LE(pos + 30);
-  }
-
-  return entries;
-}
-
 describe("zipFolders", () => {
   it("zips nested folders at the zip root, skipping named files", () => {
     const binary = Buffer.from([0, 1, 2, 255, 254]);
@@ -83,7 +51,7 @@ describe("zipFolders", () => {
 
     zipFolders(zip, join(scratch, "src"), ["alpha", "beta"], [".DS_Store"]);
 
-    const entries = readZip(zip);
+    const entries = readZip(readFileSync(zip));
 
     expect([...entries.keys()]).toStrictEqual([
       "alpha/",
@@ -113,9 +81,21 @@ describe("zipFolders", () => {
 
       zipFolders(zip, join(scratch, "src"), ["alpha"]);
 
-      expect(readZip(zip).get("alpha/link/notes.md")?.toString()).toBe(
-        "shared",
-      );
+      expect(
+        readZip(readFileSync(zip)).get("alpha/link/notes.md")?.toString(),
+      ).toBe("shared");
     },
   );
+});
+
+it("preserves root and nested paths for files supplied in memory", () => {
+  const zip = join(scratch, "plugin.zip");
+  const files = {
+    ".codex-plugin/plugin.json": Buffer.from('{"name":"test"}'),
+    ".mcp.json": Buffer.from('{"mcpServers":{}}'),
+  };
+
+  zipFiles(zip, files);
+
+  expect(Object.fromEntries(readZip(readFileSync(zip)))).toStrictEqual(files);
 });

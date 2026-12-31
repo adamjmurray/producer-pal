@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
@@ -238,10 +236,6 @@ export function clobberRefusal(
   // at stake, so they become the needles.
   const hasBodyText = bodyWithText.length > 0;
   const lines = hasBodyText ? body : nonBlank;
-
-  if (lines.length === 0) {
-    return null;
-  }
 
   // Compared line-by-line rather than against the whole blob, so a match can't
   // straddle two lines of the incoming content.

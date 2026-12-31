@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -17,6 +15,7 @@ import { type EvalScenario } from "../../../types.ts";
 import { assertNotesRead } from "../helpers/clip-note-assertions.ts";
 import { getTransforms } from "../helpers/clip-turn-readers.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
+import { durationTransforms } from "../helpers/duration-transforms.ts";
 
 const TOOL_UPDATE_CLIP = TOOLS.updateClip;
 
@@ -83,7 +82,7 @@ export const legatoTransforms: EvalScenario = {
       assert: (turns) => {
         const transforms = getTransforms(turns, 3, TOOL_UPDATE_CLIP);
 
-        if (!/duration/.test(transforms)) {
+        if (durationTransforms(transforms).length === 0) {
           throw new Error(
             `expected duration transform: ${transforms.slice(0, 120)}`,
           );

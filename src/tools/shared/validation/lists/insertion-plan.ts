@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Shared by the create tools that make several objects in one container:
@@ -19,8 +17,6 @@ export interface Insertion<S extends InsertionSpot = InsertionSpot> {
   insertIndex: S;
   /** insertIndex with "end" read as the container's length when this one runs */
   atIndex: number;
-  /** The index asked for before that clamp, so a cap sees the call's reach. */
-  reachIndex: S;
   /** Empty objects to add on the end first, so that index exists. */
   padCount: number;
   /** Where it sits once every object the call named has been created. */
@@ -71,7 +67,8 @@ export function planInsertions<S extends InsertionSpot>(
   const from = resume?.from ?? 0;
   // Empty objects already in the container were made by an earlier entry.
   const emptiesAtStart = layout.filter((token) => token === EMPTY).length;
-  const reaches = spots.slice(from).map((spot, k) => {
+
+  for (const [k, spot] of spots.slice(from).entries()) {
     const i = from + k;
     const reach = reachFor(
       spot,
@@ -81,9 +78,7 @@ export function planInsertions<S extends InsertionSpot>(
     );
 
     placeEntry(layout, i, reach === "end" ? layout.length : reach, padsGaps);
-
-    return reach;
-  });
+  }
 
   // The layout is final only once every entry is in, and a later insert can
   // take an empty object an earlier one padded, so the Live calls are worked
@@ -108,7 +103,6 @@ export function planInsertions<S extends InsertionSpot>(
     return {
       insertIndex: (spot === "end" ? "end" : atIndex) as S,
       atIndex,
-      reachIndex: reaches[k] as S,
       padCount,
       finalIndex,
       emptyBelow: countTrailingEmpties(below),

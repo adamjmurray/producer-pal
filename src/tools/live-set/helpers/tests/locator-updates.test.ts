@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,9 +33,8 @@ describe("stopPlaybackIfNeeded", () => {
       properties: { is_playing: 1 },
     });
 
-    const stopped = stopPlaybackIfNeeded(LiveAPI.from("live_set"));
+    void stopPlaybackIfNeeded(LiveAPI.from("live_set"));
 
-    expect(stopped).toBe(true);
     expect(liveSet.call).toHaveBeenCalledWith("stop_playing");
     expect(capturedWarnings()).toContain("Playback stopped to modify locators");
   });
@@ -48,9 +45,8 @@ describe("stopPlaybackIfNeeded", () => {
       properties: { is_playing: 0 },
     });
 
-    const stopped = stopPlaybackIfNeeded(LiveAPI.from("live_set"));
+    void stopPlaybackIfNeeded(LiveAPI.from("live_set"));
 
-    expect(stopped).toBe(false);
     expect(liveSet.call).not.toHaveBeenCalledWith("stop_playing");
     expect(capturedWarnings()).toHaveLength(0);
   });

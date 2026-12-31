@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -146,6 +144,20 @@ describe("createScene when Live fails partway", () => {
     expect(createdAt(liveSet)).toStrictEqual([2, 3, 4]);
   });
 
+  it("keeps the padding on the entry of a scene that would not take its name", () => {
+    const liveSet = setUpScenes();
+
+    // Three pads land (calls 1 to 3); the fourth call makes the scene itself.
+    failOnCreated(liveSet, /^create_scene$/, 4);
+
+    expect(createScene({ path: "s5", name: "A" })).toStrictEqual({
+      id: expect.any(String),
+      path: "s5",
+      created: "s2-s4",
+      detail: `${LIVE_FAILURE}; already changed: scene created`,
+    });
+  });
+
   it("throws when the one scene's insert fails", () => {
     failCall(setUpScenes(), /^create_scene$/, 1);
 
@@ -276,6 +288,15 @@ describe("createScene time signature", () => {
     expect(liveSet.call).not.toHaveBeenCalled();
   });
 
+  it("names the param when its list has a hole, before anything is made", () => {
+    const liveSet = setUpScenes();
+
+    expect(() =>
+      createScene({ path: "s+,s+,s+", timeSignature: "4/4,,3/4" }),
+    ).toThrow('invalid timeSignature "4/4,,3/4" - it has an empty entry');
+    expect(liveSet.call).not.toHaveBeenCalled();
+  });
+
   it("reports the time signature Live kept in place of the one asked for", () => {
     keepTimeSignature(setUpScenes(), [7, 4]);
 
@@ -284,6 +305,21 @@ describe("createScene time signature", () => {
       path: "s2",
       timeSignature: "7/4",
       detail: "timeSignature read back as shown, not as sent",
+    });
+  });
+
+  it("joins what Live did to the color with what it did to the time signature", () => {
+    keepTimeSignature(setUpScenes(), [7, 4]);
+
+    expect(
+      createScene({ path: "s+", color: "#FF0000", timeSignature: "7/8" }),
+    ).toStrictEqual({
+      id: expect.any(String),
+      path: "s2",
+      color: "#FF3636",
+      timeSignature: "7/4",
+      detail:
+        "color #FF0000 is not in Live's palette; landed as #FF3636; timeSignature read back as shown, not as sent",
     });
   });
 

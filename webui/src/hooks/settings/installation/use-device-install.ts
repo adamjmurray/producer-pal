@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { useCallback, useState } from "preact/hooks";
@@ -52,7 +50,7 @@ export interface UseDeviceInstallReturn extends UseInstallStatusReturn<DeviceIns
   installResult: DeviceInstallDone | null;
   /** Copy the device into `userLibrary`, replacing a newer one only with `force`, then re-read the status. */
   install: (userLibrary: string, force: boolean) => void;
-  /** Install only the plug-in wrapper devices into `userLibrary`, then re-read the status. */
+  /** Install only the companion devices into `userLibrary`, then re-read the status. */
   installWrappers: (userLibrary: string) => void;
 }
 

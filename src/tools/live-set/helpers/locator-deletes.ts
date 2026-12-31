@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Live deletes a locator by toggling the cue at its time, and the same toggle
@@ -42,7 +40,7 @@ export async function deleteLocator(
   const id = found.locator.id;
   const time = found.locator.getProperty("time") as number;
 
-  stopPlaybackIfNeeded(liveSet);
+  await stopPlaybackIfNeeded(liveSet);
   await toggleCueAt(liveSet, time, meter);
 
   return { operation: "delete", id };
@@ -70,7 +68,7 @@ async function deleteByName(
     return nothingToDelete(target);
   }
 
-  stopPlaybackIfNeeded(liveSet);
+  await stopPlaybackIfNeeded(liveSet);
 
   // Latest first, so an earlier locator's index doesn't shift under a delete.
   const latestFirst = matches.toSorted((a, b) => b.time - a.time);

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { sharingLaneView } from "#src/tools/shared/arrangement/helpers/arrangement-lane-view.ts";
@@ -100,5 +98,7 @@ function duplicateSpec(
 
     settle: (done, call) => settleDuplicate(run, done, call),
     locate: locateSources,
+    unheardWhenFrozen: ({ data: { body } }) =>
+      body.kind === "device" || body.kind === "chain" || body.kind === "pad",
   };
 }

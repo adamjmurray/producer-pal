@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A re-created copy is resized to arrangementLength the way update-clip resizes
@@ -44,14 +42,16 @@ function spyOnResize(detail?: string) {
 }
 
 /**
- * Copy the source onto a fresh take lane, asking for a 2-bar length.
+ * Copy the source onto a fresh take lane, asking for a length.
  * @param midi - Whether the source is a MIDI clip
  * @param postCreateFails - Whether filling the new clip fails
+ * @param length - The arrangementLength asked for
  * @returns The copy's entry
  */
 async function laneCopy(
   midi: boolean,
   postCreateFails = false,
+  length = "2bar",
 ): Promise<{ id: string; detail?: string }> {
   registerTakeLaneTrack({
     initialLanes: 0,
@@ -64,7 +64,7 @@ async function laneCopy(
     id: "src_clip",
     arrangementStart: "5|1",
     takeLane: 1,
-    arrangementLength: "2bar",
+    arrangementLength: length,
   })) as { id: string; detail?: string };
 }
 
@@ -106,7 +106,8 @@ describe("a re-created copy sent an arrangementLength", () => {
     });
     spyOnResize();
 
-    const { detail } = await laneCopy(false);
+    // 4 bars, past the clip's 16 beats, so the copy is grown after.
+    const { detail } = await laneCopy(false, false, "4bar");
 
     expect(detail).not.toContain("length is");
   });

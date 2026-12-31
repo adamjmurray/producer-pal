@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -14,6 +12,7 @@ import {
 } from "../update-device-test-helpers.ts";
 import {
   INSERT_DEVICE_FAILURE,
+  INSTRUMENT_AUTOMATION_GONE,
   followMoves,
   registerAudioEffectDevice,
   registerGrowingChainRack,
@@ -184,6 +183,7 @@ describe("updateDevice - wrapInRack", () => {
         id: "new-rack",
         type: "instrument-rack",
         deviceCount: 1,
+        detail: INSTRUMENT_AUTOMATION_GONE,
       });
     });
 
@@ -462,6 +462,24 @@ describe("updateDevice - wrapInRack", () => {
       "insert_device",
       "Audio Effect Rack",
       1,
+    );
+  });
+
+  // One rack takes every device named, so a list longer or shorter than the
+  // devices pairs with nothing and is no reason to refuse.
+  it("pairs no per-target list with the devices it wraps", () => {
+    const result = updateDevice({
+      path: "t0/d0,t0/d1",
+      wrapInRack: true,
+      name: "One,Two,Three",
+      toPath: "t0/d2",
+    });
+
+    expect((result as Record<string, unknown>).id).toBe("new-rack");
+    expect(track0.call).toHaveBeenCalledWith(
+      "insert_device",
+      "Audio Effect Rack",
+      2,
     );
   });
 

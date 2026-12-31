@@ -16,10 +16,13 @@ section is **event-based**: drums are a line of drum hits with `/N` durations
 > `/1`…`/16`, their dotted partners, and their triplets; see § Durations).
 > Overlapping notes on one line are normalized to legato exactly as a melody
 > line is — **drums and pitched lines share ONE timing model**, so drum
-> note-length round-trips like a melody note's. The authoritative implementation
-> is the source files: `parser/stark-grammar.peggy`, `stark-interpreter.ts`,
-> `stark-serializer.ts`, `stark-config.ts`. The serializer's line-default
-> factoring keeps the read-back clean.
+> note-length round-trips like a melody note's. A `[..]` chord has one duration
+> and one dynamic, so a chord whose notes end at different times, or fall in
+> different dynamics, reads back at the lowest note's, with a warning. The
+> authoritative implementation is the source files:
+> `parser/stark-grammar.peggy`, `stark-interpreter.ts`, `stark-serializer.ts`,
+> `stark-config.ts`. The serializer's line-default factoring keeps the read-back
+> clean.
 
 ---
 
@@ -136,9 +139,10 @@ roots, slash bass, and chord qualities (`7♯9` = `7#9`):
   models write it unprompted, so the parser tolerates it while the guidance
   stays on one spelling (ADR-0018).
 - **octave marks** `'` (up) / `,` (down), stackable — shift from the register
-  default, or from an absolute octave when both are present (`C3'` = C4). A note
-  the marks push out of MIDI range is warn-skipped like an absolute one; a chord
-  symbol skips only its notes that land out of range.
+  default. A note takes an absolute octave or marks, never both: `C4'` is
+  refused, and the error offers `C4` or `C'` (models wrote `C4'` meaning C4). A
+  note the marks push out of MIDI range is warn-skipped like an absolute one; a
+  chord symbol skips only its notes that land out of range.
 - **duration** `/N` — absolute note value (§ Durations). At most one.
 - **dynamic** `!` accent / `?` soft. Omit = normal. At most one.
 
@@ -149,7 +153,7 @@ pitch → accidental → octave → `/duration` → dynamic.
 
 **Rest** = `z` with optional `/N` (`z/4`). **Bracket chord** =
 `[<note> <note> ...]` with optional `/N` and dynamic applied to the whole chord;
-inner notes follow the pitch rules (letter + accidental + absolute octave and/or
+inner notes follow the pitch rules (letter + accidental + absolute octave or
 octave marks), no per-note duration/dynamic. Brackets are valid on **any**
 pitched line — melody/bass (their register) and chords (the chord register).
 

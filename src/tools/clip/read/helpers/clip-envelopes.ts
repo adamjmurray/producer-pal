@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Clip automation envelopes, which the Live API can't reach at all: only the
@@ -75,7 +73,8 @@ export interface ClipEnvelope {
   detail?: string;
 }
 
-type ListedEnvelope = EnvelopeListResult["envelopes"][number];
+/** One envelope, as the list route reports it. */
+export type ListedEnvelope = EnvelopeListResult["envelopes"][number];
 
 /**
  * Read every automated parameter on a clip through the remote script.
@@ -186,7 +185,7 @@ export async function clipEnvelopes(
  * @param entry - One envelope from the list route
  * @returns The device and parameter args for the read
  */
-function parameterTarget(entry: ListedEnvelope): {
+export function parameterTarget(entry: ListedEnvelope): {
   device?: string;
   parameter?: string | number;
 } {
@@ -225,6 +224,28 @@ export function envelopeIdentity(
       device: `${trackText(track)}/${entry.device}`,
     }),
   };
+}
+
+/**
+ * Name a listed envelope in a note: `pan` for one of the track's own mixer
+ * parameters, else the parameter with its device or chain, `Frequency (t0/d1)`.
+ * @param track - The clip's track, which spells the device path
+ * @param entry - What the list route said about the parameter
+ * @param wrappers - What this read has learned about each device's slots
+ * @returns The name
+ */
+export function envelopeName(
+  track: EnvelopeTrack,
+  entry: ListedEnvelope,
+  wrappers: Map<string, SlotMap | null>,
+): string {
+  if (entry.device == null) {
+    return entry.parameter_name ?? entry.parameter.name;
+  }
+
+  const { parameter } = envelopeIdentity(track, entry, wrappers);
+
+  return `${parameter} (${trackText(track)}/${entry.device})`;
 }
 
 /**
@@ -271,7 +292,7 @@ function hostedIdentity(
  *   plug-in or can't say
  */
 function slotsOf(track: EnvelopeTrack, device: string): SlotMap | null {
-  const wrapper = deviceAt(trackObject(track), device);
+  const wrapper = envelopeDevice(trackObject(track), device);
 
   if (wrapper == null || detectHostedPlugin(wrapper) == null) {
     return null;
@@ -318,6 +339,9 @@ function envelopeEntry(
   unwarped: boolean,
 ): ClipEnvelope {
   const { numerator, denominator } = clipMeter();
+  // A slot shows its own 0-1 number, not what the plug-in shows there, and a
+  // display in parentheses is what a write reads in the plug-in's units.
+  const hosted = identity.slot != null;
 
   return {
     ...identity,
@@ -327,7 +351,7 @@ function envelopeEntry(
       (read.events ?? []).map((event) => ({
         time: event.time,
         value: event.value,
-        display: event.display_str,
+        display: hosted ? undefined : event.display_str,
         coefficients: event.coefficients,
       })),
       { timeSigNumerator: numerator, timeSigDenominator: denominator },
@@ -347,20 +371,37 @@ function parameterId(
   track: EnvelopeTrack,
   entry: ListedEnvelope,
 ): string | null {
-  const object = trackObject(track);
+  const parameter = envelopeParameter(
+    trackObject(track),
+    entry.device,
+    entry.parameter_name ?? entry.parameter_index ?? 0,
+  );
+
+  return parameter != null && parameter.exists() ? parameter.id : null;
+}
+
+/**
+ * The Live parameter at the address the remote script uses for an envelope.
+ * @param track - The clip's track
+ * @param device - The remote script's device or chain path, if any
+ * @param parameter - The parameter's index on its device, or volume/pan/send0..
+ * @returns The parameter, or null when the address isn't one we can walk
+ */
+export function envelopeParameter(
+  track: LiveAPI,
+  device: string | undefined,
+  parameter: string | number,
+): LiveAPI | null {
   // A name is a mixer parameter: the track's, or the chain's `device` ends on.
-  const holder = entry.device == null ? object : deviceAt(object, entry.device);
+  const holder = device == null ? track : envelopeDevice(track, device);
 
   if (holder == null) {
     return null;
   }
 
-  const parameter =
-    entry.parameter_name == null
-      ? holder.child("parameters", String(entry.parameter_index ?? 0))
-      : mixerParameter(holder, entry.parameter_name);
-
-  return parameter != null && parameter.exists() ? parameter.id : null;
+  return typeof parameter === "number"
+    ? holder.child("parameters", String(parameter))
+    : mixerParameter(holder, parameter);
 }
 
 /**
@@ -369,7 +410,7 @@ function parameterId(
  * @param device - The remote script's device path
  * @returns The device or chain, or null when the path isn't one we can walk
  */
-function deviceAt(track: LiveAPI, device: string): LiveAPI | null {
+export function envelopeDevice(track: LiveAPI, device: string): LiveAPI | null {
   let container = track;
 
   for (const segment of device.split("/")) {

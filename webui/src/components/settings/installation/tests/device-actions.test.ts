@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -95,7 +93,7 @@ describe("deviceActions install", () => {
         expect(
           actions({ ...dev, pluginHost: [wrapper(state)] }).install,
         ).toStrictEqual({
-          label: "Install the plug-in wrapper devices",
+          label: "Install the companion devices",
           disabled: false,
           wrappersOnly: true,
         });
@@ -117,7 +115,7 @@ describe("deviceActions install", () => {
       expect(
         actions({ ...dev, pluginHost: [wrapper("current")] }, typed).install,
       ).toStrictEqual({
-        label: "Install the plug-in wrapper devices",
+        label: "Install the companion devices",
         disabled: false,
         wrappersOnly: true,
       });

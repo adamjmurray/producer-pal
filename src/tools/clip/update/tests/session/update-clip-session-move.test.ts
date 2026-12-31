@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -455,7 +453,7 @@ describe("handleClipSlotMove", () => {
 
     expectMoveRefused(
       moved,
-      "not moved: track t17 (id live_set/tracks/17) is frozen; unfreeze it first",
+      "not moved: track t17 (id live_set/tracks/17) is frozen; ask the user to unfreeze it",
     );
   });
 

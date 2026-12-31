@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Moving a drum chain onto another pad. Live has no move for this — a pad is
@@ -8,33 +6,37 @@
 // destination by path rather than by object.
 
 import { noteNameToMidi } from "#src/shared/pitch.ts";
-import {
-  type EntryWithDetail,
-  appendDetail,
-} from "#src/tools/shared/helpers/entry-details.ts";
+import { padPathOnRack } from "#src/tools/shared/device/helpers/pads/layered-pad-detail.ts";
 import {
   type TargetNotes,
   noteLanded,
   refuseTargetWork,
 } from "#src/tools/shared/helpers/target-notes.ts";
-import { findDrumPadByNote } from "#src/tools/shared/device/helpers/path/device-drumpad-navigation.ts";
-import { nothingAtPath } from "#src/tools/shared/device/helpers/path/device-path-to-live-api.ts";
 import {
-  resolveDrumPadFromPath,
-  resolvePathToLiveApi,
-} from "#src/tools/shared/device/helpers/path/insertion-path.ts";
-import { pathTargetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
+  chainsForInNote,
+  findDrumPadByNote,
+} from "#src/tools/shared/device/helpers/path/device-drumpad-navigation.ts";
+import { nothingAtPath } from "#src/tools/shared/device/helpers/path/device-path-to-live-api.ts";
+import { resolvePathToLiveApi } from "#src/tools/shared/device/helpers/path/insertion-path.ts";
+import { nestedPad } from "#src/tools/shared/device/helpers/pads/nested-pad.ts";
+import { type PadSeat } from "./call/settle-pad-entries.ts";
+
+/** Where a target's drum chains landed, for its entry and the call's settle. */
+export type PadLanding = PadSeat & Required<Pick<PadSeat, "chainIds">>;
 
 /**
  * Move drum chains to a different pad by updating their in_note
  * @param chains - The chains to move, all on one pad of one rack
  * @param toPath - Target drum pad path
  * @param notes - What the pad's entry has to say, added to
+ * @param onLanding - Told where the chains landed as each one does, so a throw
+ *   partway leaves it known
  */
 export function moveDrumChainToPath(
   chains: LiveAPI[],
   toPath: string,
   notes: TargetNotes,
+  onLanding?: (landing: PadLanding) => void,
 ): void {
   const chain = chains[0] as LiveAPI;
   const drumRackPath = chain.path.replace(/ chains \d+$/, "");
@@ -59,75 +61,51 @@ export function moveDrumChainToPath(
     return;
   }
 
-  const targetInNote = noteNameToMidi(targetNote) as number;
+  const note = noteNameToMidi(targetNote) as number;
+  const rack = LiveAPI.from(drumRackPath);
+  const pad = findDrumPadByNote(rack, note);
+  const landing: PadLanding = {
+    rackId: rack.id,
+    firstChainId: chain.id,
+    occupantIds: chains.some((c) => c.getProperty("in_note") !== note)
+      ? otherChainIds(rack, note, chains)
+      : [],
+    note,
+    pad: {
+      ...(pad != null && { id: pad.id }),
+      path: padPathOnRack(rack, note),
+    },
+    chainIds: [],
+  };
 
   for (const moving of chains) {
-    moving.set("in_note", targetInNote);
+    moving.set("in_note", note);
+    landing.chainIds.push(moving.id);
+    onLanding?.(landing);
     noteLanded(notes, "move");
   }
 }
 
-/** A target's drum chains moving to another pad, read before the first write. */
-export interface PadMove {
-  chains: LiveAPI[];
-  /** The note they start on */
-  fromNote: number;
-}
+// --- Helpers below main export ---
 
 /**
- * Live layers a moved chain onto whatever the destination pad holds rather
- * than replacing it, so the pad ends up playing both. Say so — the caller asked
- * for a move and would otherwise read the result as a swap. Checked once every
- * target has run, since a later one may move the destination's chains away,
- * or fail to. Chains any written move in the call brought don't count: they
- * weren't there before the call.
- * @param entry - The target's entry, added to
- * @param move - Its chains and where they started
- * @param toPath - Destination pad path as written, for the detail
- * @param movedIds - Ids of the chains every written pad move in the call sent
+ * The chains on a pad other than the ones about to move there.
+ * @param rack - The pad's Drum Rack
+ * @param note - The pad's MIDI note
+ * @param moving - The chains about to move
+ * @returns The other chains' ids
  */
-export function noteLayeredLanding(
-  entry: EntryWithDetail,
-  move: PadMove,
-  toPath: string,
-  movedIds: ReadonlySet<string>,
-): void {
-  const first = move.chains[0] as LiveAPI;
+function otherChainIds(
+  rack: LiveAPI,
+  note: number,
+  moving: LiveAPI[],
+): string[] {
+  const movingIds = new Set(moving.map(({ id }) => id));
 
-  // A later target's preset can take the chains with their rack.
-  if (!first.exists()) {
-    return;
-  }
-
-  const landedOn = first.getProperty("in_note") as number;
-
-  // Not moved: refused, skipped, or already on that pad.
-  if (landedOn === move.fromNote) {
-    return;
-  }
-
-  const rack = LiveAPI.from(first.path.replace(/ chains \d+$/, ""));
-  const occupants = rack
-    .getChildren("chains")
-    .filter(
-      (chain) =>
-        !movedIds.has(chain.id) && chain.getProperty("in_note") === landedOn,
-    ).length;
-
-  if (occupants === 0) {
-    return;
-  }
-
-  const label = pathTargetLabel(findDrumPadByNote(rack, landedOn), toPath);
-
-  appendDetail(
-    entry,
-    `drum pad ${label} already had ${occupants} chain(s), ` +
-      `so the move layers on top of them rather than replacing them`,
-  );
+  return chainsForInNote(rack, note)
+    .map(({ id }) => id)
+    .filter((id) => !movingIds.has(id));
 }
-
-// --- Helpers below main exports ---
 
 /**
  * The pad a toPath names, when it names one in this rack. Resolution is by path
@@ -175,11 +153,7 @@ function targetPadNote(
   }
 
   const { liveApiPath, drumPadNote, remainingSegments } = resolved;
-  const nested = lastPadIndex(remainingSegments);
-  const pad =
-    nested < 0
-      ? { rackPath: liveApiPath, note: drumPadNote }
-      : nestedPad(liveApiPath, drumPadNote, remainingSegments, nested);
+  const pad = nestedPad(liveApiPath, drumPadNote, remainingSegments);
 
   // The move is an in_note re-map within one rack, so a toPath naming a pad
   // elsewhere can't be honored. Without this it lands on that note in the
@@ -196,50 +170,6 @@ function targetPadNote(
   }
 
   return pad.note;
-}
-
-/**
- * Where the last pad segment sits, so a nested rack's pad is read as the
- * destination rather than the outer pad the path opens with.
- * @param segments - Segments after the first pad
- * @returns Its index, or -1 when no pad follows
- */
-function lastPadIndex(segments: string[]): number {
-  for (let index = segments.length - 1; index >= 0; index--) {
-    if (segments[index]?.startsWith("p")) {
-      return index;
-    }
-  }
-
-  return -1;
-}
-
-/**
- * The pad a nested rack's pad segment names. Path resolution stops at the first
- * pad, so the rack holding a later one is only findable by walking the live
- * objects between them.
- * @param liveApiPath - Live API path of the outermost rack
- * @param drumPadNote - Its pad the path opens with
- * @param segments - Segments after that pad
- * @param padIndex - Index of the last pad segment
- * @returns The nested rack's path and the pad's note, or null when the path
- *   reaches no rack
- */
-function nestedPad(
-  liveApiPath: string,
-  drumPadNote: string,
-  segments: string[],
-  padIndex: number,
-): { rackPath: string; note: string } | null {
-  const { target, targetType } = resolveDrumPadFromPath(
-    liveApiPath,
-    drumPadNote,
-    segments.slice(0, padIndex),
-  );
-
-  return target == null || targetType !== "device"
-    ? null
-    : { rackPath: target.path, note: (segments[padIndex] as string).slice(1) };
 }
 
 /**

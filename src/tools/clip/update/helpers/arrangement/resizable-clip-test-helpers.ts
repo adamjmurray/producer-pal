@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -77,4 +75,21 @@ export function registerNeighbourClip(
   track.properties.arrangement_clips = children("789", "neighbour");
 
   return neighbour;
+}
+
+/** An empty scene, where an audio cut or clearing makes its silent clip. */
+export function registerEmptyScene(): void {
+  registerMockObject("live_set", {
+    path: livePath.liveSet,
+    type: "Song",
+    properties: {
+      signature_numerator: 4,
+      signature_denominator: 4,
+      scenes: ["id", "scene_1"],
+    },
+  });
+  registerMockObject("scene_1", {
+    path: livePath.scene(0),
+    properties: { is_empty: 1 },
+  });
 }

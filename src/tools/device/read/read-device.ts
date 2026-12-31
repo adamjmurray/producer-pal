@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -179,6 +177,8 @@ export function readOneDevice(
     maxDepth: drumMapReadDepth(maxDepth, includeDrumMap, chainsForDrumMap),
     paramSearch,
     paramOffset,
+    // Only a device read pays the wrapper probe; a track read doesn't.
+    includeParamCount: true,
   };
 
   const result = readDeviceTarget(deviceId, path, readOptions, targetNames);

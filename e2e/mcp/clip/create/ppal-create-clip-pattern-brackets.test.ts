@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -26,6 +24,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { type NoteEvent } from "#src/notation/types.ts";
+import { DEFAULT_VELOCITY } from "#src/notation/barbeat/barbeat-config.ts";
 import { interpretNotation } from "#src/notation/barbeat/interpreter/barbeat-interpreter.ts";
 import {
   parseToolResult,
@@ -41,6 +40,7 @@ interface ExpectedNote {
   pitch: number;
   start: number;
   duration: number;
+  /** DEFAULT_VELOCITY when left out, as in the notation */
   velocity?: number;
 }
 
@@ -185,8 +185,8 @@ async function createAndReadback(
 
 /**
  * Assert that `events` (time-then-pitch sorted) match `expected` exactly: same
- * count, pitch, start, duration, and (when given) velocity, within float
- * tolerance for the serialize → re-interpret round-trip.
+ * count, pitch, start, duration and velocity, within float tolerance for the
+ * serialize → re-interpret round-trip.
  * @param events - Note events from the re-interpreted read-back
  * @param expected - Expected notes in time order
  */
@@ -203,9 +203,6 @@ function expectNotes(events: NoteEvent[], expected: ExpectedNote[]): void {
     expect(e.pitch).toBe(exp.pitch);
     expect(e.start_time).toBeCloseTo(exp.start, 6);
     expect(e.duration).toBeCloseTo(exp.duration, 6);
-
-    if (exp.velocity != null) {
-      expect(e.velocity).toBeCloseTo(exp.velocity, 6);
-    }
+    expect(e.velocity).toBeCloseTo(exp.velocity ?? DEFAULT_VELOCITY, 6);
   });
 }

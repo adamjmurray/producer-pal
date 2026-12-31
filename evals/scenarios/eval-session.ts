@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Codex (OpenAI)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -10,9 +8,13 @@
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { type ModelMessage } from "ai";
 import { getAgentCliTransport } from "#evals/chat/agent-cli/agent-cli-registry.ts";
-import { createAgentCliSession } from "#evals/chat/agent-cli/agent-cli-session.ts";
+import {
+  type AgentCliSessionRef,
+  createAgentCliSession,
+} from "#evals/chat/agent-cli/agent-cli-session.ts";
 import { createMcpTools } from "#evals/chat/mcp.ts";
 import { createProviderModel } from "#evals/chat/provider.ts";
+import { localContextLength } from "#evals/shared/local-context/local-context-length.ts";
 import { runModelTurn } from "#evals/chat/shared/model-turn.ts";
 import { type ThinkingLevel } from "#evals/chat/shared/types.ts";
 import { buildProviderOptions } from "#evals/chat/thinking-provider-options.ts";
@@ -58,6 +60,12 @@ export interface EvalSession {
    *  session by id, so there is no history array to write into) — callers must
    *  fall back to a real `sendMessage` turn when this is undefined. */
   seedTurn?: (turn: SeededTurn) => void;
+  /** The conversation so far, for saving. Absent on the agent CLIs, which keep
+   *  their own. */
+  history?: () => ModelMessage[];
+  /** The CLI's own session, for saving. Only on the agent CLIs; undefined
+   *  before their first turn. */
+  agentSession?: () => AgentCliSessionRef | undefined;
 }
 
 interface EvalSessionOptions {
@@ -109,6 +117,11 @@ export async function createEvalSession(
   const { tools, mcpClient, erroredToolCallIds } = await createMcpTools(
     options.mcpUrl,
   );
+  const contextLength = await localContextLength(
+    options.provider,
+    modelId,
+    options.outputTokens,
+  );
   const messages: ModelMessage[] = [];
   let prevUsage: TokenUsage | undefined;
 
@@ -139,6 +152,7 @@ export async function createEvalSession(
         providerOptions,
         maxOutputTokens: options.outputTokens,
         provider: options.provider,
+        contextLength,
       });
 
       prevUsage = turn.lastUsage;
@@ -150,6 +164,8 @@ export async function createEvalSession(
         stepTimings: turn.stepTimings,
       };
     },
+
+    history: () => [...messages],
 
     close: async () => {
       await mcpClient.close();

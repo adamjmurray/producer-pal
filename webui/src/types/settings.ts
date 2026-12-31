@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Notation } from "#src/shared/notation";
@@ -18,6 +16,7 @@ import { type TurnDetectionSettings } from "#webui/hooks/settings/helpers/turn-d
  * - Vercel AI Gateway
  * - LM Studio (local OpenAI-compatible)
  * - Ollama (local OpenAI-compatible)
+ * - Unsloth (local OpenAI-compatible, needs an API key)
  * - Custom (any OpenAI-compatible provider)
  */
 
@@ -31,6 +30,7 @@ export type Provider =
   | "vercel"
   | "lmstudio"
   | "ollama"
+  | "unsloth"
   | "custom";
 
 /**
@@ -156,8 +156,14 @@ export interface UseSettingsReturn extends VoiceModeSettingsFields {
     apiKey: string;
     baseUrl?: string;
   };
-  baseUrl?: string; // For custom, lmstudio, and ollama providers
+  baseUrl?: string; // For custom and local providers
   setBaseUrl?: (url: string) => void;
+  /** LM Studio and Ollama: the context size applied to each model, in tokens
+   * (a model with no entry runs at the server's default). Set only after the
+   * size was applied on the server. */
+  contextLengths?: Record<string, number>;
+  /** Record or clear (undefined) the context size applied to a model. */
+  setContextLength?: (model: string, tokens: number | undefined) => void;
   model: string;
   setModel: (model: string) => void;
   /** The persisted model (last save), independent of in-modal edits. App.tsx
@@ -239,6 +245,11 @@ export interface UseSettingsReturn extends VoiceModeSettingsFields {
   liveApiEnabledDirty: boolean;
   setLiveApiEnabled: (enabled: boolean) => void;
   seedLiveApiEnabled: (enabled: boolean) => void;
+  // Mirrors ProducerPalConfig.sampleAudioEnabled, the same way.
+  sampleAudioEnabled: boolean;
+  sampleAudioEnabledDirty: boolean;
+  setSampleAudioEnabled: (enabled: boolean) => void;
+  seedSampleAudioEnabled: (enabled: boolean) => void;
 
   // Global notation setting (how clip tools read/write notes), mirrored from
   // server config.notation. Same modal-local-mirror pattern as liveApiEnabled:

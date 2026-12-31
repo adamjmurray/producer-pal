@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -24,6 +22,7 @@ import {
 import { useRemoteConfig } from "#webui/hooks/connection/use-remote-config";
 import { useUndoDelete } from "#webui/hooks/chat/helpers/notifications/use-undo-delete";
 import { useSyncServerSetting } from "#webui/hooks/connection/use-sync-server-setting";
+import { deviceNotationToSeed } from "#webui/hooks/settings/helpers/browser-only-settings";
 import { useHasUnsavedChanges } from "#webui/hooks/settings/use-has-unsaved-changes";
 import { useSaveSettingsHandler } from "#webui/hooks/settings/use-save-settings-handler";
 import { useSettings } from "#webui/hooks/settings/use-settings";
@@ -101,7 +100,12 @@ export function App() {
     settings.seedLiveApiEnabled,
   );
   useSyncServerSetting(
-    remoteConfig.serverNotation,
+    remoteConfig.serverSampleAudioEnabled,
+    settings.sampleAudioEnabledDirty,
+    settings.seedSampleAudioEnabled,
+  );
+  useSyncServerSetting(
+    deviceNotationToSeed(remoteConfig.serverNotation),
     settings.notationDirty,
     settings.seedNotation,
   );

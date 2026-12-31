@@ -16,8 +16,9 @@ Each fact has exactly one authority.
 | Global          | `~/.producer-pal/` files | cross-project facts, prompt/skills forks |
 
 The device already persists its settings and per-project context and re-sends
-them on load, so there is no `config.json` mirror to keep in step. Writes are
-atomic (temp and rename), and a missing file reads as empty — see
+them on load, so there is no `config.json` mirror to keep in step. Facts about
+the computer, such as the tool timeouts, live only in `settings.json`. Writes
+are atomic (temp and rename), and a missing file reads as empty — see
 `config-markdown-store.ts`.
 
 The file layer is machine-global, shared by every client and every Live Set. The

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -24,6 +22,7 @@ import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { connectMcp, type McpConnection } from "#evals/chat/mcp.ts";
 import { REST_BASE_URL } from "#evals/shared/config.ts";
+import { remoteScriptAnswers } from "#evals/shared/e2e-setup/remote-script-answers.ts";
 import { MCP_URL } from "#evals/shared/mcp-url.ts";
 import { DISABLED_TOOLS_HEADER } from "#src/shared/config.ts";
 import { NOTATION_HEADER } from "#src/shared/notation.ts";
@@ -40,11 +39,8 @@ import {
   setupMcpTestContext,
   sleep,
 } from "../../mcp-test-helpers.ts";
-import {
-  readConnectSkills,
-  remoteScriptAnswers,
-} from "../helpers/server-capability-test-helpers.ts";
-import { EMPTY_MIDI_TRACK } from "../../e2e-test-set.ts";
+import { readConnectSkills } from "../helpers/server-capability-test-helpers.ts";
+import { LIVE_12_3, EMPTY_MIDI_TRACK } from "../../e2e-test-set.ts";
 
 const ctx = setupMcpTestContext({ once: true });
 
@@ -192,7 +188,7 @@ describe("x-producer-pal-disabled-tools", () => {
     expect(isToolError(result)).toBe(true);
     expect(getToolErrorMessage(result)).toContain("ppal-library not found");
 
-    // The same call on the plain connection is a normal tool call.
+    // The same call on the plain connection reaches the tool, which needs 12.4.
     expect(
       isToolError(
         await ctx.client!.callTool({
@@ -200,7 +196,7 @@ describe("x-producer-pal-disabled-tools", () => {
           arguments: { action: "list-tags" },
         }),
       ),
-    ).toBe(false);
+    ).toBe(LIVE_12_3);
   });
 
   it("drops the withheld tools' skills fragments from ppal-connect", async () => {

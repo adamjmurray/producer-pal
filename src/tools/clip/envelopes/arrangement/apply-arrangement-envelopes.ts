@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // The `envelopes` param on an arrangement clip. An arrangement clip has no
@@ -28,12 +26,10 @@ import { clipCopyBlocker } from "#src/tools/shared/clip/copy-clip-to-slot.ts";
 import { appendDetail } from "#src/tools/shared/helpers/entry-details.ts";
 import { REQUEST_OUT_OF_TIME } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { type EnvelopeLine } from "../envelope-lines.ts";
-import {
-  canWriteEnvelopePoints,
-  type ClipAddress,
-  writeEachLine,
-} from "../write-envelope-lines.ts";
+import { canWriteEnvelopePoints } from "../points/line-refusal.ts";
+import { type ClipAddress, writeEachLine } from "../write-envelope-lines.ts";
 import { checkLaneWritten } from "./check-lane-written.ts";
+import { mixerLaneBlocker } from "./mixer-lane-blocker.ts";
 import { stampClipLane } from "./stamp-clip-lane.ts";
 
 /** Why an audio clip can't be given a lane without the silence file. */
@@ -119,11 +115,22 @@ export async function applyArrangementEnvelopes(
     if (carrierId != null) {
       stampClipLane(
         entry,
-        { clipId: entry.id, trackIndex, startBeats, endBeats, carrierId },
+        {
+          clipId: entry.id,
+          trackIndex,
+          startBeats,
+          endBeats,
+          isMidiClip: !isAudio,
+          carrierId,
+        },
         context,
       );
       // Before the scratch clip goes: the check reads what it automates.
-      await checkLaneWritten(entry, { trackIndex, carrierId }, context);
+      await checkLaneWritten(
+        entry,
+        { trackIndex, carrierId, lengthBeats: endBeats - startBeats },
+        context,
+      );
     }
   } finally {
     if (scratch != null) {
@@ -204,6 +211,9 @@ async function fillCarrier(
   }
 
   const carrierId = carrier.id;
+  const mixerBlocker = mixerLaneBlocker(
+    LiveAPI.from(livePath.track(trackIndex)),
+  );
   const written = await writeEachLine(
     entry,
     lines,
@@ -215,6 +225,9 @@ async function fillCarrier(
       unwarped: false,
       canWritePoints: canWriteEnvelopePoints(),
       carrier: true,
+      ...(mixerBlocker != null && {
+        mixerRefusal: `not written: ${mixerBlocker}`,
+      }),
     },
     context.deadline,
     manageOffered(context),

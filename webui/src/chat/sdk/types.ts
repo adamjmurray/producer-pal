@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type ProviderOptions } from "@ai-sdk/provider-utils";
@@ -63,6 +61,12 @@ export function toSentMessage(input: UserMessageInput): UserMessage {
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  /**
+   * When the message was created (ms since epoch), shown as its timestamp.
+   * Stamped once and stored, so it survives save, restore and export. Display
+   * only: never sent to a model. Absent on messages saved before this existed.
+   */
+  createdAt?: number;
   /**
    * Images the user attached to this message, in the order they were attached.
    * Sent to the model as image parts ahead of the text (buildModelMessages) and
@@ -157,14 +161,24 @@ export interface TokenUsage {
   cacheReadTokens?: number;
   /** Input tokens written to a prompt cache this request */
   cacheWriteTokens?: number;
+  /** Context length the local model was loaded with when this step ran */
+  contextLength?: number;
+  /** The model that context length belongs to */
+  contextModel?: string;
 }
 
 /**
  * Convert AI SDK LanguageModelUsage to our TokenUsage type.
  * @param sdkUsage - Usage data from the AI SDK
+ * @param contextLength - The local model's loaded context length, if known
+ * @param contextModel - The model that length belongs to
  * @returns Token usage summary
  */
-export function toTokenUsage(sdkUsage: LanguageModelUsage): TokenUsage {
+export function toTokenUsage(
+  sdkUsage: LanguageModelUsage,
+  contextLength?: number,
+  contextModel?: string,
+): TokenUsage {
   const reasoning = sdkUsage.outputTokenDetails.reasoningTokens;
   const cacheRead = sdkUsage.inputTokenDetails.cacheReadTokens;
   const cacheWrite = sdkUsage.inputTokenDetails.cacheWriteTokens;
@@ -176,6 +190,7 @@ export function toTokenUsage(sdkUsage: LanguageModelUsage): TokenUsage {
     ...(cacheRead != null && cacheRead > 0 && { cacheReadTokens: cacheRead }),
     ...(cacheWrite != null &&
       cacheWrite > 0 && { cacheWriteTokens: cacheWrite }),
+    ...(contextLength != null && { contextLength, contextModel }),
   };
 }
 
@@ -283,6 +298,8 @@ export interface SubagentConfigOverride {
    * orchestrator authored.
    */
   notation?: Notation;
+  /** The preset model's context length lookup; undefined clears the orchestrator's. */
+  lookupContextLength?: () => Promise<number | undefined>;
 }
 
 /** Configuration for the AI SDK client */
@@ -330,4 +347,9 @@ export interface ChatClientConfig {
    * restored conversation spawns workers under whatever preset is selected now.
    */
   subagentConfig?: SubagentConfigOverride;
+  /**
+   * Reads the local model's loaded context length, stored on each step's
+   * usage. Absent for cloud providers.
+   */
+  lookupContextLength?: () => Promise<number | undefined>;
 }

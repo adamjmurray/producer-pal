@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -132,6 +130,26 @@ describe("runWrite: did the call change anything", () => {
       { id: "b", ok: false, detail: "not moved; left an empty chain: c1" },
     ]);
     expect(finished(capture)).toBe(false);
+  });
+
+  it("changed nothing when the tool says its written targets leave the Set alone", async () => {
+    expect(
+      await verdictOf({ ids: "a,b" }, { landingsChangeSet: () => false }),
+    ).toBe(true);
+  });
+
+  it("may have changed something when such a tool marks the change itself", async () => {
+    const spec = toySpec(newToyLog());
+
+    const write: typeof spec.write = (target, step) => {
+      markSetChanged();
+
+      return spec.write(target, step);
+    };
+
+    expect(
+      await verdictOf({ ids: "a" }, { write, landingsChangeSet: () => false }),
+    ).toBe(false);
   });
 
   it("changed nothing when an async check refuses", async () => {

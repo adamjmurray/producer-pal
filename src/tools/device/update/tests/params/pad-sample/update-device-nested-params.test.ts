@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -418,7 +416,8 @@ describe("updateDevice - a sample addressed by the pad's own path", () => {
       params: [{ name: "sample", value: KICK }],
       detail:
         "force:true — replaced a Drum Sampler on pad t0/d0/pC1 with a " +
-        "Simpler to load the sample. Its settings are gone.",
+        "Simpler to load the sample. Its settings are gone; any automation " +
+        "on the old device is gone.",
     });
     expect(capturedWarnings()).toStrictEqual([]);
   });

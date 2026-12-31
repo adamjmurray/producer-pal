@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A stand-in for the remote script's Simpler pitch bend routes. The test file
@@ -12,7 +10,8 @@ import {
   SIMPLER_SETTINGS_ROUTES,
   type SimplerSettingsEntry,
   type SimplerWriteRequest,
-} from "#src/tools/shared/remote-script/simpler-settings-contract.ts";
+  type SimplerWriteResult,
+} from "#src/tools/shared/remote-script/simpler-settings/simpler-settings-contract.ts";
 
 /** What the remote script says for one Simpler it was asked to read. */
 export type SimplerReadEntry = SimplerSettingsEntry | { error: string };
@@ -30,9 +29,9 @@ export function remoteScriptReads(...simplers: SimplerReadEntry[]): void {
 
 /**
  * Have the remote script take a write and read back these settings.
- * @param settings - What Live reads back after the write
+ * @param settings - What it answers after the write
  */
-export function remoteScriptWrites(settings: SimplerSettingsEntry): void {
+export function remoteScriptWrites(settings: SimplerWriteResult): void {
   vi.mocked(requestNode).mockResolvedValue({
     success: true,
     result: { available: true, result: settings },

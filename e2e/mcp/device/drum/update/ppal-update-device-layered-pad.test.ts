@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -19,7 +17,10 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  createTestDeviceAt,
+  getToolErrorMessage,
   parseToolResult,
+  parseToolResultWithWarnings,
   setupMcpTestContext,
   sleep,
 } from "../../../mcp-test-helpers";
@@ -35,6 +36,35 @@ interface PadUpdateResult {
   id?: string;
   path?: string;
   chainIds?: string[];
+  detail?: string;
+}
+
+/**
+ * Find the rack-relative path of a chain on a rack of at most three chains.
+ * @param rackPath - Path to the Drum Rack
+ * @param chainId - The chain's id
+ * @returns The chain's path, e.g. "t3/d0/c2"
+ */
+async function rackRelativeChain(
+  rackPath: string,
+  chainId: string | undefined,
+): Promise<string> {
+  for (const index of [0, 1, 2]) {
+    const path = `${rackPath}/c${index}`;
+    // Reading by this spelling warns, which is not what's under test.
+    const { data } = parseToolResultWithWarnings<{ id?: string }>(
+      await ctx.client!.callTool({
+        name: "ppal-read-device",
+        arguments: { path },
+      }),
+    );
+
+    if (chainId != null && data.id === chainId) {
+      return path;
+    }
+  }
+
+  throw new Error(`no chain ${chainId} on ${rackPath}`);
 }
 
 describe("ppal-update-device layered drum pad", () => {
@@ -71,19 +101,165 @@ describe("ppal-update-device layered drum pad", () => {
   it("moves the whole pad through the DrumPad id", async () => {
     const { rackPath, padId } = await createLayeredPad(ctx.client!);
 
-    await ctx.client!.callTool({
-      name: "ppal-update-device",
-      arguments: { id: padId, toPath: `${rackPath}/pF1` },
+    const result = parseToolResult<PadUpdateResult>(
+      await ctx.client!.callTool({
+        name: "ppal-update-device",
+        arguments: { id: padId, toPath: `${rackPath}/pF1` },
+      }),
+    );
+
+    await sleep(200);
+
+    const landed = await readDrumPad(ctx.client!, `${rackPath}/pF1`);
+
+    expect(landed.chains).toHaveLength(2);
+    // The entry names the pad the chains landed on, not the one they left.
+    expect(landed.id).not.toBe(padId);
+    expect(result).toStrictEqual({
+      id: landed.id,
+      path: `${rackPath}/pF1`,
+      chainIds: landed.chains?.map((c) => c.id),
     });
+    expect(
+      (await readDrumPad(ctx.client!, `${rackPath}/pD1`)).chains ?? [],
+    ).toHaveLength(0);
+  });
+
+  it("names each pad of a swap by the chains it now holds", async () => {
+    const { rackPath } = await createTrackWithDrumRack(ctx.client!);
+    const kick = await readDrumPad(ctx.client!, `${rackPath}/pC1`);
+    const snare = await readDrumPad(ctx.client!, `${rackPath}/pD1`);
+
+    const result = parseToolResult<PadUpdateResult[]>(
+      await ctx.client!.callTool({
+        name: "ppal-update-device",
+        arguments: {
+          path: `${rackPath}/pC1,${rackPath}/pD1`,
+          toPath: `${rackPath}/pD1,${rackPath}/pC1`,
+        },
+      }),
+    );
+
+    expect(result).toStrictEqual([
+      {
+        id: snare.id,
+        path: `${rackPath}/pD1`,
+        chainIds: kick.chains?.map((c) => c.id),
+      },
+      {
+        id: kick.id,
+        path: `${rackPath}/pC1`,
+        chainIds: snare.chains?.map((c) => c.id),
+      },
+    ]);
 
     await sleep(200);
 
     expect(
-      (await readDrumPad(ctx.client!, `${rackPath}/pF1`)).chains,
-    ).toHaveLength(2);
-    expect(
-      (await readDrumPad(ctx.client!, `${rackPath}/pD1`)).chains ?? [],
-    ).toHaveLength(0);
+      (await readDrumPad(ctx.client!, `${rackPath}/pD1`)).chains?.[0]?.id,
+    ).toBe(kick.chains?.[0]?.id);
+  });
+
+  // A Drum Rack in a drum pad has no DrumPad objects, so its pads have no id.
+  // Named here by the rack-relative spelling; the entry uses the pad one.
+  it("names a nested rack's pad by the path its chains landed on", async () => {
+    const { rackPath } = await createTrackWithDrumRack(ctx.client!);
+    const nested = await createTestDeviceAt(
+      ctx.client!,
+      "Drum Rack",
+      `${rackPath}/pE1`,
+    );
+    const slot = nested.slice(nested.lastIndexOf("/") + 1);
+    const chainId = (await readDrumPad(ctx.client!, `${rackPath}/pE1`))
+      .chains?.[0]?.id;
+    const spelled = `${await rackRelativeChain(rackPath, chainId)}/${slot}`;
+
+    await ctx.client!.callTool({
+      name: "ppal-create-device",
+      arguments: { deviceName: "Operator", path: `${nested}/pC1` },
+    });
+
+    await sleep(150);
+
+    // That spelling warns, which other suites cover.
+    const { data } = parseToolResultWithWarnings<PadUpdateResult>(
+      await ctx.client!.callTool({
+        name: "ppal-update-device",
+        arguments: { path: `${spelled}/pC1`, toPath: `${spelled}/pD1` },
+      }),
+    );
+
+    expect(data).toStrictEqual({
+      path: `${rackPath}/pE1/c0/${slot}/pD1`,
+      chainIds: [expect.any(String)],
+    });
+  });
+
+  it("reaches every layer of a nested rack's pad by the path a move returns", async () => {
+    const { rackPath } = await createTrackWithDrumRack(ctx.client!);
+    const nested = await createTestDeviceAt(
+      ctx.client!,
+      "Drum Rack",
+      `${rackPath}/pE1`,
+    );
+    const slot = nested.slice(nested.lastIndexOf("/") + 1);
+    const spelled = `${rackPath}/pE1/c0/${slot}`;
+
+    await createTestDeviceAt(ctx.client!, "Operator", `${spelled}/pC1`);
+    // Not `c+`: create-device refuses that on a nested rack's pad.
+    await createTestDeviceAt(ctx.client!, "Operator", `${spelled}/pC1/c1`);
+    await sleep(150);
+
+    const layers = (
+      await readDrumPad(ctx.client!, `${spelled}/pC1`)
+    ).chains?.map((c) => c.id);
+
+    expect(layers).toHaveLength(2);
+
+    let path = `${spelled}/pC1`;
+
+    // The second move starts from the path the first one returned.
+    for (const note of ["D1", "F1"]) {
+      const result = parseToolResult<PadUpdateResult>(
+        await ctx.client!.callTool({
+          name: "ppal-update-device",
+          arguments: { path, toPath: `${spelled}/p${note}` },
+        }),
+      );
+
+      expect(result).toStrictEqual({
+        path: `${spelled}/p${note}`,
+        chainIds: layers,
+      });
+      path = result.path as string;
+      await sleep(200);
+    }
+
+    const written = parseToolResult<PadUpdateResult>(
+      await ctx.client!.callTool({
+        name: "ppal-update-device",
+        arguments: { path, chokeGroup: 4 },
+      }),
+    );
+
+    expect(written).toStrictEqual({ path, chainIds: layers });
+    await sleep(200);
+
+    const pad = await readDrumPad(ctx.client!, path);
+
+    expect(pad.chains?.map((c) => c.id)).toStrictEqual(layers);
+    expect(pad.chains?.map((c) => c.chokeGroup)).toStrictEqual([4, 4]);
+
+    // Where a chain is wanted the same path leaves a choice open, so it is
+    // refused and no layer is taken.
+    const asChain = await ctx.client!.callTool({
+      name: "ppal-delete",
+      arguments: { type: "chain", path },
+    });
+
+    expect(getToolErrorMessage(asChain)).toContain(
+      `names a drum pad holding 2 layers; name one: "${path}/c0", "${path}/c1"`,
+    );
   });
 
   it("mutes the whole pad through the DrumPad object", async () => {
@@ -181,17 +357,23 @@ describe("ppal-update-device layered drum pad", () => {
   });
 
   // The merge, and the other half of the same primitive: Live layers rather
-  // than replaces, so the warning is the only thing telling a caller the
+  // than replaces, so the entry is the only thing telling a caller the
   // destination's own chain is still there.
-  it("merges one layer onto an occupied pad, and warns that it layers", async () => {
+  it("merges one layer onto an occupied pad, and says that it layers", async () => {
     const { rackPath } = await createTrackWithDrumRack(ctx.client!);
 
-    const result = await ctx.client!.callTool({
-      name: "ppal-update-device",
-      arguments: { path: `${rackPath}/pC1/c0`, toPath: `${rackPath}/pD1` },
-    });
+    const result = parseToolResult<PadUpdateResult>(
+      await ctx.client!.callTool({
+        name: "ppal-update-device",
+        arguments: { path: `${rackPath}/pC1/c0`, toPath: `${rackPath}/pD1` },
+      }),
+    );
 
-    expect(JSON.stringify(result)).toContain("layers on top of them");
+    expect(result.path).toMatch(new RegExp(String.raw`^${rackPath}/pD1/c\d$`));
+    expect(result.detail).toContain(
+      "layered onto the pad, which now holds 2 layers: ",
+    );
+    expect(result.detail).toContain(`${result.path} (this move)`);
 
     await sleep(200);
 

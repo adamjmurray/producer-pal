@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Shared setup for the docs screenshots: the chat UI's stubs, plus a fully
@@ -31,12 +29,17 @@ export const FAKE_KEY = "x".repeat(39);
 type Body = Record<string, unknown>;
 
 /**
- * The two plug-in wrapper devices, both in one state.
+ * The companion devices, all in one state.
  * @param state - "current" once installed, "missing" before
  * @returns The /device-install `pluginHost` list
  */
 export function pluginHostWrappers(state: "current" | "missing"): Body[] {
-  return ["PPal Plug-in Effect", "PPal Plug-in Instrument"].map((name) => ({
+  return [
+    "PPal Plug-in Effect",
+    "PPal Plug-in Instrument",
+    "PPal MPE Adapter",
+    "PPal Listener",
+  ].map((name) => ({
     name,
     path: `${USER_LIBRARY}/Presets/${name}.amxd`,
     state,
@@ -269,7 +272,9 @@ async function stubToolList(page: Page): Promise<void> {
     } | null;
 
     if (body?.method !== "tools/list") {
-      return route.fallback();
+      await route.fallback();
+
+      return;
     }
 
     await route.fulfill({

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -438,7 +436,7 @@ describe("duplicate - track duplication", () => {
       const { sourceTrack, detail } = await duplicateRoutedToSource(0);
 
       // Verify the source track was armed
-      expect(sourceTrack.set).toHaveBeenCalledWith("arm", 1);
+      expect(sourceTrack.set).toHaveBeenCalledWith("arm", true);
 
       // It wasn't already armed, so the arm action is reported.
       expect(detail).toContain("armed it");
@@ -448,7 +446,7 @@ describe("duplicate - track duplication", () => {
       const { sourceTrack, detail } = await duplicateRoutedToSource(1);
 
       // Verify the source track was still set to armed (even though it already was)
-      expect(sourceTrack.set).toHaveBeenCalledWith("arm", 1);
+      expect(sourceTrack.set).toHaveBeenCalledWith("arm", true);
       expect(detail).not.toContain("armed it");
     });
   });

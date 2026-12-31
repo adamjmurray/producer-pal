@@ -1,3 +1,6 @@
+// Copyright (C) Producer Pal contributors
+// SPDX-License-Identifier: MIT
+
 // Section links from before the 2.5 install-guide restructure, by old page.
 // A redirect stub's meta refresh drops the #hash, so without these a bookmark
 // like chat-ui-other-providers#custom-providers lands at the top of a page.

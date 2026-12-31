@@ -1,10 +1,8 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic), Claude Code (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEVICE_REPORT_ROUTE } from "#src/shared/max/device-install-contract.ts";
+import { DEVICE_REPORT_ROUTE } from "#src/shared/max/contracts/device-install-contract.ts";
 import { emitWarning } from "#src/shared/max/v8-max-console.ts";
 import {
   MAX_CHUNK_SIZE,
@@ -201,6 +199,7 @@ describe("node-request-v8-protocol", () => {
     expect(response.error).toContain(
       "node_request 'test.huge' too large for a single Max IPC message",
     );
+    expect(response.error).toContain("Send less in one call.");
   });
 
   it("refuses a request under the character limit but over the byte limit", async () => {
@@ -501,5 +500,20 @@ describe("reportDevice (the device.report request)", () => {
         "Could not report this device's file path: no route",
       );
     });
+  });
+
+  it("stays quiet when Node takes the report", async () => {
+    setPatcher({ filepath: "/a/Producer_Pal.amxd" });
+
+    reportDevice();
+    handleNodeResponse(
+      latestRequestId(),
+      JSON.stringify({ success: true, result: {} }),
+    );
+
+    // Let the detached request see the answer.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(emitWarning).not.toHaveBeenCalled();
   });
 });

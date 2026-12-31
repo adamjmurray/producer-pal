@@ -1,11 +1,10 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // When a resize throws and Live can't then say what the clip's span is, the
 // original error is what the caller gets, and the clip is not reported as cut.
 
+import { newClipReasons } from "#src/tools/clip/update/helpers/entries/clip-reasons.ts";
 import { describe, expect, it, vi } from "vitest";
 import { fakeArrangementClip } from "#src/tools/shared/arrangement/tests/helpers/fake-arrangement-clip.ts";
 import { handleArrangementShortening } from "./arrangement-length-changes.ts";
@@ -42,6 +41,7 @@ describe("handleArrangementShortening - a clip that can't be read after a refuse
         isAudioClip: false,
         arrangementLengthBeats: 2,
         context: {},
+        reasons: newClipReasons(),
         onCut,
       }),
     ).toThrow("refused");

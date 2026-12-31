@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,9 +18,10 @@ describe("remoteScriptWait", () => {
     expect(remoteScriptWait(null)).toBe(REMOTE_SCRIPT_REQUEST_TIMEOUT_MS);
   });
 
-  it("is cut to the time left, less what's reserved", () => {
+  it("is the time left, less what's reserved", () => {
     vi.useFakeTimers({ now: 1_000_000, toFake: ["Date"] });
 
+    expect(remoteScriptWait(1_116_000)).toBe(116_000);
     expect(remoteScriptWait(1_010_000)).toBe(10_000);
     expect(remoteScriptWait(1_010_000, 2000)).toBe(8000);
   });
@@ -41,7 +40,7 @@ describe("remoteScriptReplyWait", () => {
   });
 
   // Node must answer before V8 stops waiting, or V8 reports a generic timeout.
-  it.each([1, 100, 1000, 3999, 4000, 10_000, REMOTE_SCRIPT_REQUEST_TIMEOUT_MS])(
+  it.each([1, 100, 1000, 3999, 4000, 10_000, 116_000])(
     "ends before V8's wait of %s ms",
     (waitMs) => {
       expect(remoteScriptReplyWait(remoteScriptExpiry(waitMs))).toBeLessThan(

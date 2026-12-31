@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, it, expect } from "vitest";
@@ -58,6 +56,14 @@ describe("config-builders", () => {
 
     it("maps Max to high", () => {
       expect(mapThinkingToRealtimeEffort("Max")).toBe("high");
+    });
+
+    it.each([
+      ["Minimal", "minimal"],
+      ["Medium", "medium"],
+      ["Extra high", "high"],
+    ])("fits %s to %s", (level, effort) => {
+      expect(mapThinkingToRealtimeEffort(level)).toBe(effort);
     });
 
     it("returns undefined for Default so the API picks its own tier", () => {

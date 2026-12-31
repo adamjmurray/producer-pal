@@ -66,14 +66,19 @@ a draggable Session clip); only the final drop is manual.
 
 - **[`ableton-export-audio`](ableton-export-audio/)** — get audio _out_ of Live:
   the Main mix, a single track, or one Session clip to an MP3 (a render always
-  spans the whole arrangement). **macOS only** — Ableton exposes no Live API for
-  rendering, so this drives the Export dialog with AppleScript and polls for the
-  file. No API key needed.
+  spans the whole arrangement). **macOS and Windows** — Ableton exposes no Live
+  API for rendering, so this drives the Export dialog (AppleScript on macOS, UI
+  Automation on Windows) and polls for the file. No API key needed.
+- **[`ableton-record-audio`](ableton-record-audio/)** — record a bar range of
+  one track, or the Main mix, to an audio file (WAV by default) in real time
+  through Producer Pal, and print the path. Taps the track after its devices by
+  default, so mute and solo don't matter. Any platform. Better than a bounce for
+  a short passage or one sound; a bounce suits a full mix.
 - **[`ableton-analyze-audio`](ableton-analyze-audio/)** — listen to any audio
   file with Google's Gemini API for feedback on timbre, mix, and arrangement.
   Needs `GEMINI_KEY` (or `GEMINI_API_KEY`); works on files from anywhere, no
-  Ableton involved. Uses `ableton-export-audio` to get the file out of Live
-  first.
+  Ableton involved. Uses `ableton-export-audio` or `ableton-record-audio` to get
+  the file out of Live first.
 
 ## Read Sets without opening Live
 
@@ -90,8 +95,8 @@ a draggable Session clip); only the final drop is manual.
   Live, or create a new Set, and wait until it has loaded, answering the dialogs
   in the way. It never throws away unsaved changes or crash-recovered work
   unless the user agrees. Can also add Producer Pal to that Set, or to the one
-  open now, through the Producer Pal remote script. **macOS only**; opening
-  doesn't need the device.
+  open now, through the Producer Pal remote script. **macOS and Windows**;
+  opening doesn't need the device.
 
 ## Shared conventions
 

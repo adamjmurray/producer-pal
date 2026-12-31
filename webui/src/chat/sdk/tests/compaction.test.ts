@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type LanguageModel, generateText } from "ai";
@@ -100,6 +98,14 @@ describe("summarizeHistory", () => {
     expect(call.instructions).toBe(COMPACTION_PROMPT);
     expect(call.messages[0].content).toContain("USER: hi");
     expect(call.messages[0].content).toContain("Summarize the conversation");
+  });
+
+  it.each(["", " \n "])("fails on the empty summary %j", async (text) => {
+    (generateText as ReturnType<typeof vi.fn>).mockResolvedValue({ text });
+
+    await expect(
+      summarizeHistory(model, [{ role: "user", content: "hi" }]),
+    ).rejects.toThrow("so nothing was compacted");
   });
 });
 

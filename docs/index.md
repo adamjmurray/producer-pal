@@ -33,8 +33,8 @@ features:
   - title: Bring Your Own AI, or None
     details: >
       Use cloud AI (Claude, Gemini, ChatGPT), run free and private with local
-      models (Ollama, Bionic), or skip AI entirely and script Live through the
-      open REST API. No lock-in.
+      models (Unsloth, Ollama, Bionic), or skip AI entirely and script Live
+      through the open REST API. No lock-in.
     link: /installation
     linkText: Setup guide
 
@@ -94,6 +94,7 @@ server command</a>
 <div class="quick-install-device-text">
 <h3 class="quick-install-name">No AI app? Use the built-in chat</h3>
 <p>Download the Max for Live device and drop it on a MIDI track. It works with API keys and local models.</p>
+<p><a class="quick-install-more" href="/installation/chat-ui">Built-in chat guide</a></p>
 </div>
 <a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">
 <span class="quick-install-download-label">Download the device</span>
@@ -121,53 +122,25 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
   <div>
     <p class="demo-video-label">Ableton Live Project Management with Producer Pal</p>
     <div class="demo-video">
-      <iframe
-        src="https://www.youtube.com/embed/_pB3qESiIhw?si=6vrojGs5YENHtHDS"
-        title="Ableton Live Project Management with Producer Pal"
-        frameborder="0"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; compute-pressure"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allowfullscreen>
-      </iframe>
+      <DemoVideo id="_pB3qESiIhw" title="Ableton Live Project Management with Producer Pal" />
     </div>
   </div>
   <div>
     <p class="demo-video-label">Claude Desktop vs Ableton Live in 2026</p>
     <div class="demo-video">
-      <iframe
-        src="https://www.youtube.com/embed/_p6Qll5Mqcs"
-        title="Claude Desktop vs Ableton Live in 2026"
-        frameborder="0"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; compute-pressure"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allowfullscreen>
-      </iframe>
+      <DemoVideo id="_p6Qll5Mqcs" title="Claude Desktop vs Ableton Live in 2026" />
     </div>
   </div>
   <div>
     <p class="demo-video-label">Transforming MIDI with AI in Ableton via Producer Pal</p>
     <div class="demo-video">
-      <iframe
-        src="https://www.youtube.com/embed/2T_w5Roe6jY"
-        title="Transforming MIDI with AI in Ableton via Producer Pal"
-        frameborder="0"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; compute-pressure"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allowfullscreen>
-      </iframe>
+      <DemoVideo id="2T_w5Roe6jY" title="Transforming MIDI with AI in Ableton via Producer Pal" />
     </div>
   </div>
   <div>
     <p class="demo-video-label">Talking to Ableton Live with AI (via OpenAI Realtime 2)</p>
     <div class="demo-video">
-      <iframe
-        src="https://www.youtube.com/embed/iz2dyftiSFU"
-        title="Talking to Ableton Live with AI (via OpenAI Realtime 2)"
-        frameborder="0"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; compute-pressure"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allowfullscreen>
-      </iframe>
+      <DemoVideo id="iz2dyftiSFU" title="Talking to Ableton Live with AI (via OpenAI Realtime 2)" />
     </div>
   </div>
 </div>
@@ -191,11 +164,19 @@ real edits in your Live Set: creating tracks, writing MIDI and audio clips,
 tweaking instruments and effects, building arrangements.
 
 It works with any MCP-compatible AI: Claude, Gemini, ChatGPT, Mistral, and local
-models via Ollama or Bionic / LM Studio. The AI is optional. The same device
-exposes an open [REST API](/guide/rest-api), so anything that can make an HTTP
-request (scripts, coding agents, your own tools) can read and edit a Live Set
-with no AI involved. There's also a portable [Agent Skill](/guide/skills) for
-Claude Code, Codex CLI, Antigravity CLI, and any SKILL.md-compatible runtime.
+models via Unsloth, Ollama or Bionic / LM Studio. The AI is optional. The same
+device exposes an open [REST API](/guide/rest-api), so anything that can make an
+HTTP request (scripts, coding agents, your own tools) can read and edit a Live
+Set with no AI involved. There's also a portable [Agent Skill](/guide/skills)
+for Claude Code, Codex CLI, Antigravity CLI, and any SKILL.md-compatible
+runtime.
+
+It goes beyond what one Max for Live device can do. A Python
+[remote script](/guide/remote-script) (a Live control surface) adds clip
+automation, undo, and loading plug-ins and presets. Small companion devices give
+[full control of third-party plug-ins](/guide/plugins), add
+[per-note (MPE) expression](/guide/automation#mpe), and listen to a track to
+measure its level, stereo image and spectrum for mixing advice.
 
 Producer Pal is free, open-source (MIT), and developed in the open, with updates
 for new Ableton Live features.

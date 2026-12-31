@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -197,10 +195,18 @@ describe("manage.installProducerPal", () => {
         name: "PPal Plug-in Effect",
         ok: false,
         path: stuck,
-        detail: expect.stringContaining("Couldn't install the wrapper"),
+        detail: expect.stringContaining("Couldn't install it"),
       },
       expect.objectContaining({
         name: "PPal Plug-in Instrument",
+        status: "installed",
+      }),
+      expect.objectContaining({
+        name: "PPal MPE Adapter",
+        status: "installed",
+      }),
+      expect.objectContaining({
+        name: "PPal Listener",
         status: "installed",
       }),
     ]);

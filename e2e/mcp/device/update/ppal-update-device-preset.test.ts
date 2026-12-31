@@ -1,13 +1,11 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
  * E2E tests for ppal-update-device's `preset`, swapped onto a device through
  * the Producer Pal remote script. Presets
- * are picked from Drift's and Reverb's own lists at run time. The preset holding
- * Producer Pal is a repo file, copied into the User Library for the suite.
+ * are picked from Drift's and Reverb's own lists at run time. The presets holding
+ * Producer Pal are repo files, copied into the User Library for the suite.
  *
  * Uses: e2e-test-set
  * See: e2e/live-sets/specs/e2e-test-set-spec.md,
@@ -26,17 +24,19 @@ import {
   trackIndexFromPath,
 } from "../../mcp-test-helpers";
 import {
-  type DeviceRead,
   type Preset,
+  PPAL_CHAIN_PRESETS,
   REMOTE_SCRIPT_E2E,
+  expectOnlyPpalRemoved,
   packDrumKitOrSkip,
   listPresets,
   presetEndingIn,
   presetName,
   readDevice,
   requireRemoteScript,
-  type StagedPreset,
-  stagePpalPreset,
+  type StagedPresets,
+  stagePpalPresets,
+  trackDeviceIds,
   wastedSpaceTransmissionOrSkip,
 } from "../helpers/remote-script-test-helpers";
 import { PPAL_TRACK } from "../../e2e-test-set.ts";
@@ -52,10 +52,10 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-update-device — presets", () => {
   let adv: Preset;
   let adg: Preset;
   let reverb: Preset;
-  let holdingPal: StagedPreset | undefined;
+  let holdingPal: StagedPresets | undefined;
 
   beforeAll(async () => {
-    holdingPal = await stagePpalPreset();
+    holdingPal = await stagePpalPresets();
 
     const drift = await listPresets("instrument", "Drift");
 
@@ -347,46 +347,63 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-update-device — presets", () => {
     );
   });
 
-  it("refuses a preset holding Producer Pal, and one undo brings the old device back", async () => {
-    const drift = await createDrift();
-    const track = drift.path.split("/")[0]!;
-    const deviceIds = async (path: string): Promise<string[]> =>
-      (
-        parseToolResult<{ devices?: DeviceRead[] }>(
-          await call("ppal-read-track", { path, include: ["devices"] }),
-        ).devices ?? []
-      ).map((device) => device.id);
+  /**
+   * Put a preset holding Producer Pal in place of a device, and check the new
+   * rack took its place without Producer Pal, and the Set's own one is still
+   * there.
+   * @param old - The device's id and path
+   * @param old.id - Its id
+   * @param old.path - Its path
+   * @param preset - The staged preset's path
+   * @param kept - The native MIDI effects that were beside Producer Pal
+   */
+  async function expectReplacedWithoutPpal(
+    old: { id: string; path: string },
+    preset: string,
+    kept: readonly string[],
+  ): Promise<void> {
+    const track = old.path.split("/")[0]!;
     // A new track can come with this machine's default devices, so compare
     // against what it holds rather than assuming it's empty.
-    const before = await deviceIds(track);
-    const palIds = await deviceIds(`t${PPAL_TRACK}`);
+    const before = await trackDeviceIds(ctx.client!, track);
+    const palIds = await trackDeviceIds(ctx.client!, `t${PPAL_TRACK}`);
 
     const updated = parseToolResult<UpdateResult>(
-      await call("ppal-update-device", {
-        path: drift.path,
-        preset: holdingPal!.path,
-      }),
+      await call("ppal-update-device", { path: old.path, preset }),
     );
 
-    // Live swaps the preset in before anything can look inside it, so the
-    // device is already gone: a normal entry, saying what landed.
     expect(updated).toStrictEqual({
-      path: drift.path,
+      id: expect.any(String),
+      path: old.path,
       detail:
-        "preset not loaded: the preset contains the Producer Pal device, " +
-        "which a Set can only have once; Live had already swapped it in, so " +
-        "it was deleted and the slot is now empty; undoing this call brings " +
-        "the old device back, and reverts the rest of the call too; already " +
-        "changed: the device was replaced",
+        "the preset replaced the device with a new one (new id); any " +
+        "automation on the old device is gone; Producer Pal was removed from " +
+        "the preset, since a Set can only have one",
     });
 
-    // Only the Drift is gone. The original Producer Pal is still there, and
-    // still answering.
-    expect(await deviceIds(track)).toStrictEqual(
-      before.filter((id) => id !== drift.id),
+    expect(await trackDeviceIds(ctx.client!, track)).toStrictEqual(
+      before.map((id) => (id === old.id ? updated.id : id)),
     );
-    expect(await deviceIds(`t${PPAL_TRACK}`)).toStrictEqual(palIds);
+    await expectOnlyPpalRemoved(ctx.client!, old.path, kept);
+    expect(await trackDeviceIds(ctx.client!, `t${PPAL_TRACK}`)).toStrictEqual(
+      palIds,
+    );
+  }
 
+  it.each(PPAL_CHAIN_PRESETS)(
+    "removes only Producer Pal from a preset holding it in $where",
+    async ({ preset, kept }) => {
+      const path = await createOnFreshTrack("Arpeggiator");
+      const { id } = await readDevice(ctx.client!, path);
+
+      await expectReplacedWithoutPpal({ id, path }, holdingPal![preset], kept);
+    },
+  );
+
+  it("loads a preset holding Producer Pal without it, and one undo brings the old device back", async () => {
+    const drift = await createDrift();
+
+    await expectReplacedWithoutPpal(drift, holdingPal!.drumPad, []);
     await call("ppal-manage", { action: "undo" });
 
     expect(await readDevice(ctx.client!, drift.path)).toStrictEqual({

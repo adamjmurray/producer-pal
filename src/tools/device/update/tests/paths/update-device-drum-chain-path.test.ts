@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Pad C1 holds two layers and pad D1 one, so the rack's two chain numberings
@@ -8,6 +6,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  MOVED_OFF_TRACK,
   children,
   livePath,
   mockNonExistentObjects,
@@ -159,8 +158,7 @@ describe("updateDevice — drum chain path spelling", () => {
   });
 
   // A kit inside a pad has no pads of its own, so this rack is reachable only
-  // through the outer pad — and the inner pad path resolves to a chain, which
-  // is why a whole-pad result never has to echo anything.
+  // through the outer pad.
   it("echoes both pad spellings down a nested kit", () => {
     registerMockObject("chain-0", {
       path: livePath.track(0).device(0).chain(0),
@@ -179,12 +177,19 @@ describe("updateDevice — drum chain path spelling", () => {
     registerMockObject("inner-chain", {
       path: livePath.track(0).device(0).chain(0).device(0).chain(0),
       type: "DrumChain",
-      properties: { in_note: 38, devices: children() },
+      properties: { in_note: 38, devices: children("inner-dev") },
+    });
+    registerMockObject("inner-dev", {
+      path: livePath.track(0).device(0).chain(0).device(0).chain(0).device(0),
+      type: "PluginDevice",
     });
 
     expect(
       updateDevice({ path: "t0/d0/pC1/d0/pD1", mute: true }),
-    ).toStrictEqual({ id: "inner-chain", path: "t0/d0/pC1/d0/pD1/c0" });
+    ).toStrictEqual({ path: "t0/d0/pC1/d0/pD1", chainIds: ["inner-chain"] });
+    expect(
+      updateDevice({ path: "t0/d0/pC1/d0/pD1/d0", name: "Kick" }),
+    ).toStrictEqual({ id: "inner-dev", path: "t0/d0/pC1/d0/pD1/d0" });
   });
 
   // The move really happens here: Live re-parents the device and the mock
@@ -197,7 +202,11 @@ describe("updateDevice — drum chain path spelling", () => {
 
     expect(
       updateDevice({ path: "t1/d0", toPath: "t0/d0/pC1/c1/d0" }),
-    ).toStrictEqual({ id: "plain-dev", path: "t0/d0/pC1/c1/d0" });
+    ).toStrictEqual({
+      id: "plain-dev",
+      path: "t0/d0/pC1/c1/d0",
+      detail: MOVED_OFF_TRACK,
+    });
 
     // The device it displaced answers with the index it shifted to.
     expect(updateDevice({ id: "dev-2", focus: true })).toStrictEqual({
@@ -229,7 +238,11 @@ describe("updateDevice — drum chain path spelling", () => {
 
     expect(
       updateDevice({ path: "t1/d0", toPath: "t0/d0/pC1/c+" }),
-    ).toStrictEqual({ id: "plain-dev", path: "t0/d0/pC1/c2/d0" });
+    ).toStrictEqual({
+      id: "plain-dev",
+      path: "t0/d0/pC1/c2/d0",
+      detail: MOVED_OFF_TRACK,
+    });
   });
 });
 

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
@@ -26,6 +24,7 @@ import {
 } from "#src/tools/shared/helpers/rounding.ts";
 import {
   idOrPathRequired,
+  refuseIdElsewhere,
   validateIdType,
 } from "#src/tools/shared/validation/id-validation.ts";
 import {
@@ -141,7 +140,7 @@ export function readOneScene(
     // Validate an id names a scene; a path says so by its own spelling
     scene =
       sceneId != null
-        ? validateIdType(sceneId, "scene", args.targetNames?.idParam)
+        ? sceneById(sceneId, sceneIndex, args.targetNames?.idParam)
         : sceneApiAtPath(scenePath as string, args.targetNames?.pathParam);
 
     // Determine scene index from the scene's Live path
@@ -301,4 +300,30 @@ function returnTrackIndices(liveSet: LiveAPI): number[] {
   return returnClipsExist()
     ? liveSet.getChildIds("return_tracks").map((_id, index) => index)
     : [];
+}
+
+/**
+ * The scene an id names, refusing a sceneIndex sent beside it that names
+ * another.
+ * @param sceneId - The id
+ * @param sceneIndex - The deprecated index, when the caller sent one too
+ * @param idParam - The name the id was sent under
+ * @returns The scene
+ */
+function sceneById(
+  sceneId: string,
+  sceneIndex: number | undefined,
+  idParam = "id",
+): LiveAPI {
+  const scene = validateIdType(sceneId, "scene", idParam);
+
+  if (sceneIndex != null) {
+    refuseIdElsewhere(scene, livePath.scene(sceneIndex), {
+      param: "sceneIndex",
+      idParam,
+      noun: "scene",
+    });
+  }
+
+  return scene;
 }

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,6 +46,15 @@ describe("tempo-and-scale-updates", () => {
       applyTempo(mockLiveSet, 123.46, result);
 
       expect(result.tempo).toBeUndefined();
+    });
+
+    it("reports nothing about a tempo that reads back as nothing at all", () => {
+      const mockLiveSet = mockLiveSetHolding({ tempo: null });
+      const result: { tempo?: number | string } = {};
+
+      applyTempo(mockLiveSet, 120, result);
+
+      expect(result).toStrictEqual({});
     });
 
     it("reports a tempo that doesn't read back as a number", () => {

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -65,29 +63,22 @@ describe("Main export limits", { timeout: 30_000 }, () => {
     it(`should have at most ${limit} unnamed main exports in ${tree}`, () => {
       const lines = violationLines(tree);
 
-      if (lines.length > limit) {
-        expect.fail(
-          `${lines.length} non-test modules in ${tree}/ export nothing named ` +
-            `for the file; the cap is ${limit}.\n` +
-            `Name the file for its main export, or the export for the file.\n` +
-            lines.join("\n"),
-        );
-      }
+      const advice =
+        "Name the file for its main export, or the export for the file.";
 
-      expect(lines.length).toBeLessThanOrEqual(limit);
+      expect(
+        lines.length,
+        `${lines.length} non-test modules in ${tree}/ export nothing named for the file; the cap is ${limit}.\n${advice}\n${lines.join("\n")}`,
+      ).toBeLessThanOrEqual(limit);
     });
 
     it(`should lower the ${tree} cap when the count falls`, () => {
       const count = violationsIn(tree).length;
 
-      if (limit > count) {
-        expect.fail(
-          `${tree} has ${count} unnamed main exports but the cap is ${limit}; ` +
-            `lower it in src/test/helpers/naming/main-export-limits.ts.`,
-        );
-      }
-
-      expect(limit).toBe(count);
+      expect(
+        limit,
+        `${tree} has ${count} unnamed main exports but the cap is ${limit}; lower it in src/test/helpers/naming/main-export-limits.ts.`,
+      ).toBeLessThanOrEqual(count);
     });
   }
 });

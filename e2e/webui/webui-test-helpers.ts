@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Page, expect, test } from "@playwright/test";
@@ -50,12 +48,10 @@ export function setupConsoleCapture(): ConsoleLogs {
         // The real fix lives upstream; drop this allowlist once it lands. See
         // https://github.com/OpenRouterTeam/ai-sdk-provider/issues/423 and
         // https://github.com/OpenRouterTeam/ai-sdk-provider/issues/418
-        if (
-          !(
-            text.includes("reasoning_details") &&
-            text.includes("missing signatures")
-          )
-        ) {
+        if (!(
+          text.includes("reasoning_details") &&
+          text.includes("missing signatures")
+        )) {
           captured.warnings.push(text);
         }
       } else if (type === "log") {
@@ -105,4 +101,88 @@ export async function navigateToChat(page: Page): Promise<void> {
       { cause: error },
     );
   }
+}
+
+/** One provider and model to run a live test against. */
+export interface LiveModelConfig {
+  /** Value for the provider select */
+  provider: string;
+  /** Display name for test output */
+  providerLabel: string;
+  /** Value for the model select */
+  model: string;
+  /** Display name for test output */
+  modelLabel: string;
+  /** Env var holding the API key */
+  envKey: string;
+}
+
+/**
+ * Open the chat with a provider configured, click Quick Connect, and wait for
+ * the reply.
+ * @param page - Playwright page
+ * @param config - The provider and model to use
+ */
+export async function quickConnect(
+  page: Page,
+  config: LiveModelConfig,
+): Promise<void> {
+  const apiKey = process.env[config.envKey];
+
+  if (!apiKey) {
+    throw new Error(
+      `${config.envKey} environment variable is required. Add it to your .env file.`,
+    );
+  }
+
+  await navigateToChat(page);
+
+  // Settings go in through localStorage: filling the form races Preact's
+  // deferred renders, so Save can capture stale state.
+  await page.evaluate(
+    (settings) => {
+      localStorage.setItem("producer_pal_current_provider", settings.provider);
+      localStorage.setItem("producer_pal_settings_configured", "true");
+      // The first visit opened Settings and saved that; without this the
+      // reload reopens it over the Quick Connect button.
+      localStorage.removeItem("producer_pal_view_state");
+      localStorage.setItem(
+        `producer_pal_provider_${settings.provider}`,
+        JSON.stringify({
+          apiKey: settings.apiKey,
+          model: settings.model,
+          thinking: "Default",
+          temperature: 1.0,
+        }),
+      );
+    },
+    { provider: config.provider, apiKey, model: config.model },
+  );
+
+  await page.reload();
+
+  // The button appears once MCP is connected.
+  const quickConnectButton = page.getByRole("button", {
+    name: "Quick Connect",
+  });
+
+  await expect(quickConnectButton).toBeVisible({ timeout: 10000 });
+  await quickConnectButton.click();
+  await expectReplies(page, 1);
+}
+
+/**
+ * Wait until the chat holds at least `count` assistant replies and the model
+ * has stopped. Watching the Stop button alone misses a fast reply.
+ * @param page - Playwright page
+ * @param count - How many assistant replies to wait for
+ */
+export async function expectReplies(page: Page, count: number): Promise<void> {
+  const stopButton = page.getByRole("button", { name: "Stop" });
+  const assistantBubble = page.getByTestId("assistant-message-bubble");
+
+  await expect(async () => {
+    expect(await assistantBubble.count()).toBeGreaterThanOrEqual(count);
+    await expect(stopButton).toBeHidden();
+  }).toPass({ timeout: 60000 });
 }

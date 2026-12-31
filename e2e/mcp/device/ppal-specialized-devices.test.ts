@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -30,7 +28,8 @@ import {
   trackIndexFromPath,
 } from "../mcp-test-helpers";
 import { callForParamError } from "./helpers/device-param-test-helpers.ts";
-import { SAMPLE_FILE_REPORTED } from "../e2e-test-set.ts";
+import { paramName } from "./helpers/param-name-test-helpers.ts";
+import { LIVE_12_3, SAMPLE_FILE_REPORTED } from "../e2e-test-set.ts";
 
 interface PseudoParam {
   id?: string;
@@ -317,6 +316,8 @@ describe("specialized devices: Drift", () => {
 });
 
 describe("specialized devices: Wavetable", () => {
+  const FILTER_FREQ = paramName("Wavetable", "Flt 1 Freq");
+
   it("exposes category/wavetable/modulatable catalogs via options", async () => {
     const id = await createInstrument("Wavetable");
     const { options } = await readDevice(id, ["options"]);
@@ -326,31 +327,31 @@ describe("specialized devices: Wavetable", () => {
       (options!.oscWavetableCategories as string[]).length,
     ).toBeGreaterThan(0);
     expect((options!.osc1Wavetables as string[]).length).toBeGreaterThan(0);
-    expect(options?.modulatableParameters as string[]).toContain("Flt 1 Freq");
+    expect(options?.modulatableParameters as string[]).toContain(FILTER_FREQ);
   });
 
   it("adds and clears a modulation-matrix route", async () => {
     const id = await createInstrument("Wavetable");
 
     await updateDevice(id, {
-      actions: ["setModulation('Flt 1 Freq','LFO 1',0.5)"],
+      actions: [`setModulation('${FILTER_FREQ}','LFO 1',0.5)`],
     });
 
     const routes = (await readDevice(id, ["options"])).modulations ?? [];
     const route = routes.find(
-      (r) => r.target === "Flt 1 Freq" && r.source === "LFO 1",
+      (r) => r.target === FILTER_FREQ && r.source === "LFO 1",
     );
 
     expect(route?.amount).toBeCloseTo(0.5, 5);
 
     await updateDevice(id, {
-      actions: ["clearModulation('Flt 1 Freq','LFO 1')"],
+      actions: [`clearModulation('${FILTER_FREQ}','LFO 1')`],
     });
 
     const cleared = (await readDevice(id, ["options"])).modulations ?? [];
 
     expect(
-      cleared.some((r) => r.target === "Flt 1 Freq" && r.source === "LFO 1"),
+      cleared.some((r) => r.target === FILTER_FREQ && r.source === "LFO 1"),
     ).toBe(false);
   });
 
@@ -374,10 +375,9 @@ describe("specialized devices: Wavetable", () => {
 
   it("surfaces the degrees unit on an LFO Offset param (param-values)", async () => {
     const id = await createInstrument("Wavetable");
-    const device = await readDevice(id, ["param-values"], "LFO 1 Offset");
-    const phaseParam = device.parameters?.find(
-      (p) => p.name === "LFO 1 Offset",
-    );
+    const offset = paramName("Wavetable", "LFO 1 Offset");
+    const device = await readDevice(id, ["param-values"], offset);
+    const phaseParam = device.parameters?.find((p) => p.name === offset);
 
     expect(phaseParam).toBeDefined();
     expect(phaseParam?.unit).toBe("degrees");
@@ -616,111 +616,159 @@ describe("specialized devices: Simpler", () => {
     );
   });
 
-  it('include: ["sample"] returns the sample as a flat top-level field, not in params', async () => {
-    const id = await createInstrument("Simpler");
+  it.skipIf(LIVE_12_3)(
+    'include: ["sample"] returns the sample as a flat top-level field, not in params',
+    async () => {
+      const id = await createInstrument("Simpler");
 
-    await updateDevice(id, {
-      params: [{ name: "sample", value: SAMPLE_FILE }],
-    });
+      await updateDevice(id, {
+        params: [{ name: "sample", value: SAMPLE_FILE }],
+      });
 
-    // Focused discovery view: just the sample file path as a top-level field
-    // (ideal for scanning every pad's sample in a drum rack). No gainDb, and
-    // no parameters[] at all.
-    const sampleView = await readDevice(id, ["sample"]);
+      // Focused discovery view: just the sample file path as a top-level field
+      // (ideal for scanning every pad's sample in a drum rack). No gainDb, and
+      // no parameters[] at all.
+      const sampleView = await readDevice(id, ["sample"]);
 
-    expect(String(sampleView.sample)).toContain("sample.aiff");
-    expect(sampleView).not.toHaveProperty("gainDb");
-    expect(sampleView).not.toHaveProperty("parameters");
-  });
+      expect(String(sampleView.sample)).toContain("sample.aiff");
+      expect(sampleView).not.toHaveProperty("gainDb");
+      expect(sampleView).not.toHaveProperty("parameters");
+    },
+  );
 
-  it('include: ["params"] returns sample (and gainDb) inside parameters[], not top-level', async () => {
-    const id = await createInstrument("Simpler");
+  it.skipIf(LIVE_12_3)(
+    'include: ["params"] returns sample (and gainDb) inside parameters[], not top-level',
+    async () => {
+      const id = await createInstrument("Simpler");
 
-    // Two calls: the sample must be loaded before gain can be set on it.
-    await updateDevice(id, {
-      params: [{ name: "sample", value: SAMPLE_FILE }],
-    });
-    await updateDevice(id, { params: [{ name: "gainDb", value: "-6" }] });
+      // Two calls: the sample must be loaded before gain can be set on it.
+      await updateDevice(id, {
+        params: [{ name: "sample", value: SAMPLE_FILE }],
+      });
+      await updateDevice(id, { params: [{ name: "gainDb", value: "-6" }] });
 
-    // Full params view: sample + gainDb appear as {name, value} entries, with
-    // no flat top-level sample field.
-    const paramsView = await readDevice(id, ["params"]);
+      // Full params view: sample + gainDb appear as {name, value} entries, with
+      // no flat top-level sample field.
+      const paramsView = await readDevice(id, ["params"]);
 
-    expect(String(paramValue(paramsView, "sample"))).toContain("sample.aiff");
-    expect(paramValue(paramsView, "gainDb")).toBeCloseTo(-6, 0);
-    expect(paramsView).not.toHaveProperty("sample");
-  });
+      expect(String(paramValue(paramsView, "sample"))).toContain("sample.aiff");
+      expect(paramValue(paramsView, "gainDb")).toBeCloseTo(-6, 0);
+      expect(paramsView).not.toHaveProperty("sample");
+    },
+  );
 
-  it("says so when a sample write lands nowhere", async () => {
-    const id = await createInstrument("Simpler");
-    const missing = SAMPLE_FILE.replace("sample.aiff", "no-such-sample.aiff");
+  it.skipIf(LIVE_12_3)(
+    "says so when a sample write lands nowhere",
+    async () => {
+      const id = await createInstrument("Simpler");
+      const missing = SAMPLE_FILE.replace("sample.aiff", "no-such-sample.aiff");
 
-    // Absolute, so nothing refuses it up front — Live takes replace_sample,
-    // finds no file, and loads nothing.
-    const message = await failedSampleWrite(id, missing);
+      // Absolute, so nothing refuses it up front — Live takes replace_sample,
+      // finds no file, and loads nothing.
+      const message = await failedSampleWrite(id, missing);
 
-    // read-device omits an empty Simpler's sample too, so this error is the
-    // only thing anywhere that says the write never landed.
-    expect(message).toContain(
-      'no param landed — "sample": written, but no value reads back',
-    );
-    expect(await readDevice(id, ["sample"])).not.toHaveProperty("sample");
-  });
+      // read-device omits an empty Simpler's sample too, so this error is the
+      // only thing anywhere that says the write never landed.
+      expect(message).toContain(
+        'no param landed — "sample": written, but no value reads back',
+      );
+      expect(await readDevice(id, ["sample"])).not.toHaveProperty("sample");
+    },
+  );
 
-  it("says so when a sample write leaves the loaded sample in place", async () => {
-    const id = await createInstrument("Simpler");
-    const missing = SAMPLE_FILE.replace("sample.aiff", "no-such-sample.aiff");
+  it.skipIf(LIVE_12_3)(
+    "says so when a sample write leaves the loaded sample in place",
+    async () => {
+      const id = await createInstrument("Simpler");
+      const missing = SAMPLE_FILE.replace("sample.aiff", "no-such-sample.aiff");
 
-    await updateDevice(id, {
-      params: [{ name: "sample", value: SAMPLE_FILE }],
-    });
-    await sleep(100);
+      await updateDevice(id, {
+        params: [{ name: "sample", value: SAMPLE_FILE }],
+      });
+      await sleep(100);
 
-    const message = await failedSampleWrite(id, missing);
+      const message = await failedSampleWrite(id, missing);
 
-    // A loaded sample gives the read-back a path to report, and reporting it
-    // as the value would read as a write that landed — the caller would only
-    // notice by diffing it against the path it sent.
-    expect(message).toContain('no param landed — "sample": not loaded');
-    expect(message).toContain("sample.aiff");
-    // The sample it could not replace is still loaded.
-    expect(String((await readDevice(id, ["sample"])).sample)).toContain(
-      "sample.aiff",
-    );
-  });
+      // A loaded sample gives the read-back a path to report, and reporting it
+      // as the value would read as a write that landed — the caller would only
+      // notice by diffing it against the path it sent.
+      expect(message).toContain('no param landed — "sample": not loaded');
+      expect(message).toContain("sample.aiff");
+      // The sample it could not replace is still loaded.
+      expect(String((await readDevice(id, ["sample"])).sample)).toContain(
+        "sample.aiff",
+      );
+    },
+  );
 
-  it("reports a sample reloaded from its own path as a value", async () => {
-    const id = await createInstrument("Simpler");
+  // Only a Windows path that climbs above its root is refused.
+  it.runIf(process.platform === "darwin" && !LIVE_12_3)(
+    "loads a macOS path that climbs above its root",
+    async () => {
+      const id = await createInstrument("Simpler");
+      const path = `/..${SAMPLE_FILE}`;
 
-    await updateDevice(id, {
-      params: [{ name: "sample", value: SAMPLE_FILE }],
-    });
-    await sleep(100);
+      expect(await writeSample(id, path)).toStrictEqual([
+        { name: "sample", value: path },
+      ]);
+    },
+  );
 
-    // Rewriting the path already loaded leaves the read-back where it was, so
-    // only the path the call asked for tells this apart from a write that
-    // never landed — which means Live has to report the path it was handed.
-    const params = await writeSample(id, SAMPLE_FILE);
+  it.skipIf(LIVE_12_3)(
+    "reports a sample reloaded from its own path as a value",
+    async () => {
+      const id = await createInstrument("Simpler");
 
-    expect(params).toStrictEqual([
-      { name: "sample", value: SAMPLE_FILE_REPORTED },
-    ]);
-  });
+      await updateDevice(id, {
+        params: [{ name: "sample", value: SAMPLE_FILE }],
+      });
+      await sleep(100);
 
-  it('include: ["*"] emits both the top-level sample field and the sample param entry', async () => {
-    const id = await createInstrument("Simpler");
+      // Rewriting the path already loaded leaves the read-back where it was, so
+      // only the path the call asked for tells this apart from a write that
+      // never landed — which means Live has to report the path it was handed.
+      const params = await writeSample(id, SAMPLE_FILE);
 
-    await updateDevice(id, {
-      params: [{ name: "sample", value: SAMPLE_FILE }],
-    });
+      expect(params).toStrictEqual([
+        { name: "sample", value: SAMPLE_FILE_REPORTED },
+      ]);
+    },
+  );
 
-    // "*" requests both params and sample includes; they are independent, so
-    // the flat top-level sample and the sample param entry both appear.
-    const allView = await readDevice(id, ["*"]);
+  // Live resolves the ".." before it reports the path.
+  it.runIf(process.platform === "win32" && !LIVE_12_3)(
+    "reports a sample reloaded through a '..' folder as a value",
+    async () => {
+      const id = await createInstrument("Simpler");
 
-    expect(String(allView.sample)).toContain("sample.aiff");
-    expect(String(paramValue(allView, "sample"))).toContain("sample.aiff");
-  });
+      await writeSample(id, SAMPLE_FILE);
+
+      expect(
+        await writeSample(
+          id,
+          SAMPLE_FILE.replace("sample.aiff", "..\\samples\\sample.aiff"),
+        ),
+      ).toStrictEqual([{ name: "sample", value: SAMPLE_FILE_REPORTED }]);
+    },
+  );
+
+  it.skipIf(LIVE_12_3)(
+    'include: ["*"] emits both the top-level sample field and the sample param entry',
+    async () => {
+      const id = await createInstrument("Simpler");
+
+      await updateDevice(id, {
+        params: [{ name: "sample", value: SAMPLE_FILE }],
+      });
+
+      // "*" requests both params and sample includes; they are independent, so
+      // the flat top-level sample and the sample param entry both appear.
+      const allView = await readDevice(id, ["*"]);
+
+      expect(String(allView.sample)).toContain("sample.aiff");
+      expect(String(paramValue(allView, "sample"))).toContain("sample.aiff");
+    },
+  );
 });
 
 describe("specialized devices: EQ Eight", () => {
@@ -817,106 +865,5 @@ describe("specialized devices: Spectral Resonator", () => {
     expect(paramValue(after, "modMode")).toBe("Chorus");
     expect(paramValue(after, "pitchMode")).toBe("MIDI Note");
     expect(paramValue(after, "polyphony")).toBe(4);
-  });
-});
-
-describe("specialized devices: modulation-rate effects (inactiveWhen)", () => {
-  // Auto Filter / Auto Pan-Tremolo / Phaser-Flanger each expose several
-  // mutually-exclusive rate params (Hz / ms / synced note value / count-of-16ths)
-  // and a mode enum picks which one applies — but Live leaves them ALL active in
-  // `state`. These specs mark the non-applicable ones state:"inactive" per mode
-  // so the LLM can tell which rate is in effect. This round-trips each mode
-  // against real Live and asserts exactly one rate param stays active; a Live
-  // enum reorder or a renamed param would break it (the unit tests can't, since
-  // they run the same hardcoded mappings against mocks). See
-  // dev/live-api/specialized-devices/README.md.
-
-  /**
-   * Assert that, of the mutually-exclusive `group`, only `active` has no `state`
-   * and every other is marked inactive.
-   * @param device - read-device result (param-values)
-   * @param group - the mutually-exclusive rate params
-   * @param active - the one param expected active
-   */
-  function expectOnlyActive(
-    device: ReadDeviceResult,
-    group: string[],
-    active: string,
-  ): void {
-    for (const name of group) {
-      const entry = device.parameters?.find((p) => p.name === name);
-
-      expect(entry, `param "${name}" missing`).toBeDefined();
-      expect(entry?.state, `param "${name}"`).toBe(
-        name === active ? undefined : "inactive",
-      );
-    }
-  }
-
-  /** Set a controller param and read the device's param values. */
-  async function setModeAndRead(
-    id: string,
-    controller: string,
-    mode: string,
-  ): Promise<ReadDeviceResult> {
-    await updateDevice(id, { params: [{ name: controller, value: mode }] });
-
-    return readDevice(id, ["param-values"]);
-  }
-
-  // Both name the 16th mode differently, but share the rate params.
-  it.each([
-    ["Auto Filter", "Sixteenth"],
-    ["Auto Pan-Tremolo", "16th"],
-  ])(
-    "%s: LFO Mode gates LFO Freq/Time/Synced/16th",
-    async (name, sixteenth) => {
-      const id = await createEffect(name);
-      const group = ["LFO Freq", "LFO Time", "LFO Synced", "LFO 16th"];
-      const cases: Array<[string, string]> = [
-        ["Rate", "LFO Freq"],
-        ["Time", "LFO Time"],
-        ["Synced", "LFO Synced"],
-        ["Triplet", "LFO Synced"],
-        ["Dotted", "LFO Synced"],
-        [sixteenth, "LFO 16th"],
-      ];
-
-      for (const [mode, active] of cases) {
-        const device = await setModeAndRead(id, "LFO Mode", mode);
-
-        expectOnlyActive(device, group, active);
-      }
-    },
-  );
-
-  it("Phaser-Flanger: each LFO Sync toggle gates its Hz vs synced rate", async () => {
-    const id = await createEffect("Phaser-Flanger");
-
-    // Opposite toggles on the two independent sections prove they don't
-    // interfere: Off → Hz freq active, On → synced rate active.
-    await updateDevice(id, {
-      params: [
-        { name: "LFO 1 Sync", value: "Off" },
-        { name: "LFO 2 Sync", value: "On" },
-      ],
-    });
-
-    const offOn = await readDevice(id, ["param-values"]);
-
-    expectOnlyActive(offOn, ["LFO 1 Freq", "LFO 1 Synced"], "LFO 1 Freq");
-    expectOnlyActive(offOn, ["LFO 2 Freq", "LFO 2 Synced"], "LFO 2 Synced");
-
-    await updateDevice(id, {
-      params: [
-        { name: "LFO 1 Sync", value: "On" },
-        { name: "LFO 2 Sync", value: "Off" },
-      ],
-    });
-
-    const onOff = await readDevice(id, ["param-values"]);
-
-    expectOnlyActive(onOff, ["LFO 1 Freq", "LFO 1 Synced"], "LFO 1 Synced");
-    expectOnlyActive(onOff, ["LFO 2 Freq", "LFO 2 Synced"], "LFO 2 Freq");
   });
 });

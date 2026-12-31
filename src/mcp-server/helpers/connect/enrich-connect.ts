@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { pluginHostStates } from "#src/portal/setup/plugin-host/plugin-host-part.ts";
@@ -19,6 +17,13 @@ import { isNewUser } from "./new-user.ts";
 import { withNextStep } from "./next-step-inject.ts";
 import { withPluginHostNotice } from "./plugin-host-notice-inject.ts";
 import { withPortalVersion } from "./portal-version-inject.ts";
+import { CODEX_PART_LIMITS } from "./client-cuts/codex-call.ts";
+import {
+  type PartLimits,
+  VIBE_PART_LIMITS,
+  withPagedConnect,
+} from "./client-cuts/paged-connect.ts";
+import { withReadAllNotice } from "./client-cuts/read-all-notice.ts";
 import { type RemoteScriptCaller } from "./remote-script-line.ts";
 import { deviceInstallStatus } from "../../rpc/device-install/device-install-status.ts";
 import { withRemoteScriptNotice } from "./remote-script-notice-inject.ts";
@@ -28,6 +33,7 @@ import { withUpToDate } from "./up-to-date-inject.ts";
 export interface ConnectEnrichmentConfig {
   notation: Notation;
   smallModelMode: boolean;
+
   /** This Live Set's context blob, held by the Max device (config, not fs). */
   projectContext: string;
   /**
@@ -36,8 +42,16 @@ export interface ConnectEnrichmentConfig {
    * as is the memory index when ppal-context is gone. Omitted ⇒ no gating.
    */
   tools?: readonly string[];
+  /** Whether ppal-read-clip offers `sample-audio` to this caller. */
+  sampleAudioEnabled?: boolean;
   /** The portal's version when the request came through one. */
   portalVersion?: string;
+
+  /** A tool call from Codex. See client-cuts/codex-call.ts. */
+  codexCall?: boolean;
+
+  /** A client that needs the result in parts. See client-cuts/paged-connect.ts. */
+  pagedConnect?: boolean;
 }
 
 /**
@@ -47,10 +61,13 @@ export interface ConnectEnrichmentConfig {
  *
  * Order is the point of this function. Blocks land inner-to-outer, so a
  * successful connect response reads: portal version, remote script notice,
- * plug-in wrapper notice, skills, project context, global context, memory index, next step.
- * withNextStep MUST stay outermost — it reads the same context and memory the
- * blocks before it carry (to decide whether this is a user we know nothing
- * about) and its instruction only works as the final word.
+ * plug-in wrapper notice, read-all notice (long results only), skills, project
+ * context, global context, memory index, next step.
+ * withNextStep MUST stay outermost of the appends — it reads the same context
+ * and memory the blocks before it carry (to decide whether this is a user we
+ * know nothing about) and its instruction only works as the final word. The
+ * read-all notice wraps it all, since it measures the whole result. Paging
+ * goes outside that: it serves the finished result in parts.
  *
  * A `versionCheck: true` call gets only the portal, remote script and plug-in
  * wrapper lines, plus the new-chat line when all are current.
@@ -87,7 +104,7 @@ export function enrichConnect(
     wrapperReaders,
   );
 
-  const full = withNextStep(
+  const appended = withNextStep(
     withMemory(
       withGlobalContext(
         withProjectContext(
@@ -98,6 +115,7 @@ export function enrichConnect(
               smallModelMode: getConfig().smallModelMode,
               tools: getConfig().tools,
               newUser: isNewUser(getConfig()),
+              sampleAudio: getConfig().sampleAudioEnabled,
             }),
             connectPing.getPing,
           ),
@@ -114,6 +132,11 @@ export function enrichConnect(
       projectContext: getConfig().projectContext,
       tools: getConfig().tools,
     }),
+  );
+  // No read-all notice for a caller served in parts: each part fits.
+  const full = withPagedConnect(
+    withReadAllNotice(appended, () => partLimits(getConfig()) != null),
+    () => partLimits(getConfig()),
   );
   const versionCheck = withUpToDate(
     portalVersioned,
@@ -134,4 +157,18 @@ export function enrichConnect(
  */
 function isVersionCheck(args: object): boolean {
   return (args as { versionCheck?: unknown }).versionCheck === true;
+}
+
+/**
+ * The part size for a caller that gets the connect result in parts.
+ *
+ * @param config - Current device settings
+ * @returns How much a part carries, or undefined for a whole result
+ */
+function partLimits(config: ConnectEnrichmentConfig): PartLimits | undefined {
+  if (config.codexCall === true) {
+    return CODEX_PART_LIMITS;
+  }
+
+  return config.pagedConnect === true ? VIBE_PART_LIMITS : undefined;
 }

@@ -1,3 +1,9 @@
+---
+description:
+  Run AI for Ableton Live on your own computer, free and offline. See what
+  hardware you need and whether to use Unsloth, Ollama, or Bionic / LM Studio.
+---
+
 # Running Producer Pal Locally / Offline
 
 Run the AI on your own computer. It's free, private and works without internet.
@@ -16,11 +22,20 @@ The catch: it's less smart than online AI, and you need a powerful computer.
 
 ## Pick an App
 
-**Start with [Ollama](./local-ai#ollama).** It's the simplest, and you chat in
-Producer Pal's built-in chat window.
+**Start with Unsloth.** It's a point-and-click app for finding and running
+models, it's improving fast, and it runs models quickly. You can use it two
+ways:
 
-**Bionic / LM Studio** is the other option: a point-and-click app for finding
-and running models. You can use it two ways:
+- **[In Producer Pal's built-in chat window](./local-ai#unsloth)** — Unsloth
+  runs the model, and you chat in the same window as every other option.
+- **[In Unsloth's own chat window](./unsloth)** — you add Producer Pal to
+  Unsloth as an MCP server. A few more settings, but everything stays in one
+  app.
+
+**[Ollama](./local-ai#ollama)** is simple too: you download models with one
+command and chat in Producer Pal's built-in chat window.
+
+**Bionic / LM Studio** is another point-and-click app, with the same two ways:
 
 - **[In Producer Pal's built-in chat window](./local-ai#bionic-lm-studio)** —
   Bionic runs the model, and you chat in the same window as every other option.

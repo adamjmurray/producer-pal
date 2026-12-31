@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,11 +10,18 @@ import {
   WRITE,
   setup,
   settle,
+  timedOutAnswer,
 } from "./write-queue-test-helpers.ts";
-import { isWriteCall } from "./write-calls.ts";
+import { isQueuedCall, isWriteCall } from "./write-calls.ts";
 import { MIN_RUN_BUDGET_MS, type withWriteQueue } from "./write-queue.ts";
 import { type McpResponse } from "#src/mcp-server/max-api-adapter.ts";
 import { isChangedNothing } from "#src/mcp-server/rpc/remote-script/forwarded/changed-nothing.ts";
+import { nodeError } from "../../node-for-max-logger.ts";
+
+vi.mock(import("../../node-for-max-logger.ts"), () => ({
+  nodeInfo: vi.fn(),
+  nodeError: vi.fn(),
+}));
 
 /**
  * Two writes, the second queued behind the first.
@@ -37,6 +42,25 @@ function queueTwoWrites(overrides?: RequestOverrides): ReturnType<
     first: call(WRITE, {}),
     second: call(WRITE, {}, overrides),
   };
+}
+
+/**
+ * Expects the held read and second write to go out after the first write, then
+ * answers them.
+ * @param sent - The calls that reached V8
+ * @param read - The held read's answer
+ * @param second - The held second write's answer
+ */
+async function finishReadAndSecondWrite(
+  sent: Sent[],
+  read: Promise<McpResponse>,
+  second: Promise<McpResponse>,
+): Promise<void> {
+  expect(sent.map((s) => s.tool)).toStrictEqual([WRITE, READ, WRITE]);
+
+  sent[1]?.answer();
+  sent[2]?.answer();
+  await Promise.all([read, second]);
 }
 
 /**
@@ -201,6 +225,37 @@ describe("withWriteQueue", () => {
 
     sent[1]?.answer();
     await second;
+  });
+
+  it("holds the next write, and reads, until V8 finishes a timed-out write", async () => {
+    const { call, sent } = setup();
+    const first = call(WRITE, {});
+    const read = call(READ, {});
+    const second = call(WRITE, {});
+    const { timedOut, finishLate } = timedOutAnswer();
+
+    await settle();
+    sent[0]?.answer(timedOut);
+    expect(await first).toBe(timedOut);
+    await settle();
+    expect(sent.map((s) => s.tool)).toStrictEqual([WRITE]);
+
+    finishLate(null);
+    await settle();
+    await finishReadAndSecondWrite(sent, read, second);
+  });
+
+  it("frees the queue when a timed-out write finishes with no one waiting", async () => {
+    const { call, sent } = setup();
+    const write = call(WRITE, {});
+    const { timedOut, finishLate } = timedOutAnswer();
+
+    await settle();
+    sent[0]?.answer(timedOut);
+    await write;
+    finishLate(null);
+    await settle();
+    await expectQueueFree(call, sent);
   });
 
   it("tells V8 how long a queued write waited", async () => {
@@ -375,6 +430,128 @@ describe("withWriteQueue", () => {
     sent[0]?.answer();
     sent[1]?.answer();
     await Promise.all([read, write]);
+  });
+});
+
+describe("withWriteQueue afterWrite", () => {
+  it("holds the next write, but not the caller or the reads, until it settles", async () => {
+    let endStep = (): void => {};
+    const afterWrite = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          endStep = resolve;
+        }),
+    );
+    const { call, sent } = setup(afterWrite);
+    const first = call(WRITE, { a: 1 });
+    const read = call(READ, {});
+    const second = call(WRITE, {});
+    const answer: McpResponse = { content: [] };
+
+    await settle();
+    sent[0]?.answer(answer);
+    expect(await first).toBe(answer);
+    await settle();
+    expect(afterWrite).toHaveBeenCalledWith(WRITE, { a: 1 }, answer);
+    expect(sent.map((s) => s.tool)).toStrictEqual([WRITE, READ]);
+
+    endStep();
+    await settle();
+    await finishReadAndSecondWrite(sent, read, second);
+    await settle();
+    // Free the queue for the tests after this one.
+    endStep();
+  });
+
+  it("passes the turn even when it rejects", async () => {
+    const { call, sent } = setup(() => Promise.reject(new Error("boom")));
+    const write = call(WRITE, {});
+
+    await settle();
+    sent[0]?.answer();
+    await write;
+    await settle();
+    await expectQueueFree(call, sent);
+  });
+
+  it("passes the turn, and logs, when it throws", async () => {
+    const { call, sent } = setup(() => {
+      throw new Error("boom");
+    });
+    const write = call(WRITE, {});
+
+    await settle();
+    sent[0]?.answer();
+    await write;
+    expect(nodeError).toHaveBeenCalledWith(expect.stringContaining("boom"));
+    await expectQueueFree(call, sent);
+  });
+
+  it("passes the turn, and logs, when it throws on a late answer", async () => {
+    vi.mocked(nodeError).mockClear();
+    const { call, sent } = setup(() => {
+      throw new Error("late boom");
+    });
+    const write = call(WRITE, {});
+    const { timedOut, finishLate } = timedOutAnswer();
+
+    await settle();
+    sent[0]?.answer(timedOut);
+    await write;
+    finishLate({ content: [] });
+    await settle();
+    expect(nodeError).toHaveBeenCalledWith(
+      expect.stringContaining("late boom"),
+    );
+    await expectQueueFree(call, sent);
+  });
+
+  it("gets undefined when sending threw", async () => {
+    const afterWrite = vi.fn(() => undefined);
+    const { call, sent } = setup(afterWrite);
+    const write = call(WRITE, {});
+
+    await settle();
+    sent[0]?.fail(new Error("boom"));
+    await expect(write).rejects.toThrow("boom");
+    expect(afterWrite).toHaveBeenCalledWith(WRITE, {}, undefined);
+  });
+
+  it("gets V8's late answer for a timed-out write, or doesn't run once it is given up on", async () => {
+    const afterWrite = vi.fn(() => undefined);
+    const { call, sent } = setup(afterWrite);
+    const late: McpResponse = { content: [] };
+
+    for (const finalAnswer of [late, null]) {
+      const write = call(WRITE, {});
+      const { timedOut, finishLate } = timedOutAnswer();
+
+      await settle();
+      sent.at(-1)?.answer(timedOut);
+      await write;
+      expect(afterWrite).not.toHaveBeenCalledWith(WRITE, {}, timedOut);
+      finishLate(finalAnswer);
+      await settle();
+    }
+
+    expect(afterWrite.mock.calls).toStrictEqual([[WRITE, {}, late]]);
+  });
+});
+
+describe("isQueuedCall", () => {
+  it.each([
+    [{ action: "wait-for-stop" }, true],
+    [{ action: "play-session-clips", path: "t0/s0", endAfter: "4bar" }, true],
+    [{ action: "play-session-clips", path: "t0/s0" }, false],
+  ])("holds later calls for playback %j: %s", (args, held) => {
+    expect(isQueuedCall("ppal-playback", args)).toBe(held);
+    // It leaves the Set alone, so it closes no undo step.
+    expect(isWriteCall("ppal-playback", args)).toBe(false);
+  });
+
+  it("queues every write, and no read", () => {
+    expect(isQueuedCall(WRITE, {})).toBe(true);
+    expect(isQueuedCall(READ, {})).toBe(false);
   });
 });
 

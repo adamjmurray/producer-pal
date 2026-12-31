@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // `/releases/latest` excludes anything marked as a pre-release, and we depend on
@@ -281,7 +279,7 @@ export interface InstallIncompleteInput {
    */
   remoteScriptCurrent: boolean | null;
   /**
-   * Whether both plug-in wrapper devices in the User Library match this build.
+   * Whether every companion device in the User Library matches this build.
    * Null when there is no User Library to look in, or it hasn't been read yet.
    */
   wrappersCurrent: boolean | null;

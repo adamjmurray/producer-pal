@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -14,7 +12,11 @@
  * as their own list rather than concatenated onto the end of it.
  */
 
-import { getWarningTexts, WARNING_PREFIX } from "#src/shared/mcp-responses.ts";
+import {
+  getWarningTexts,
+  replaceAudioBlocks,
+  WARNING_PREFIX,
+} from "#src/shared/mcp-responses.ts";
 
 /**
  * Extract the payload (first text block) from an MCP tool result.
@@ -102,5 +104,11 @@ function contentBlocks(value: unknown): Array<{ text?: unknown }> {
     ? value
     : (value as { content?: unknown } | null | undefined)?.content;
 
-  return Array.isArray(blocks) ? (blocks as Array<{ text?: unknown }>) : [];
+  // An audio block is recorded as a marker, never as its base64.
+  return Array.isArray(blocks)
+    ? replaceAudioBlocks(
+        blocks as Array<{ type?: unknown; text?: unknown }>,
+        (mimeType) => `[${mimeType} block]`,
+      )
+    : [];
 }

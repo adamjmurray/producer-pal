@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { assertDefined, errorMessage } from "#src/shared/error-message.ts";
@@ -41,7 +39,9 @@ import {
   type ResolvedDevice,
   type WrapResult,
   RACK_TYPE_INSTRUMENT,
+  automationLost,
   firstChain,
+  fromOtherTracks,
   getDeviceInsertionPoint,
   insertRack,
   moveDevicesIntoChain,
@@ -114,7 +114,13 @@ function wrapEffectsInRack(
   const { container, position } =
     destination ??
     getDeviceInsertionPoint(assertDefined(devices[0], "first device").device);
-  const rack = insertRack(container, position, rackType);
+  const visitors = fromOtherTracks(devices, container);
+  const rack = insertRack(
+    container,
+    position,
+    rackType,
+    devices.map(({ device }) => device),
+  );
 
   // Nothing removes the rack, so a throw from here on still changed the Set.
   markSetChanged();
@@ -127,6 +133,7 @@ function wrapEffectsInRack(
     }
   } else {
     moveDevicesIntoChain(chain, devices, reasons);
+    reasons.push(...automationLost(chain, visitors));
   }
 
   // The rack stays even with nothing in it: the call already changed the Set.

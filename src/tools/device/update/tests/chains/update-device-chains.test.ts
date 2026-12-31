@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -11,7 +9,10 @@ import {
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 import { updateDevice } from "../../update-device.ts";
-import { mockWorkingDeviceMoves } from "../update-device-test-helpers.ts";
+import {
+  MOVED_OFF_TRACK,
+  mockWorkingDeviceMoves,
+} from "../update-device-test-helpers.ts";
 import "#src/live-api-adapter/live-api-extensions.ts";
 import { LIVE_API_DEVICE_TYPE_INSTRUMENT } from "#src/tools/constants.ts";
 import { capturedWarnings } from "#src/shared/max/v8-warning-capture.ts";
@@ -520,7 +521,8 @@ describe("updateDevice - moving a device out of a trimmed chain", () => {
     });
 
     expect(moveReason("t1/d0/c0")).toBe(
-      'chain "Trimmed" t0/d0/c0 (id chain-0) trim (gainDb -15) stays behind — reapply on the destination chain with update-device gainDb/pan/sends',
+      'chain "Trimmed" t0/d0/c0 (id chain-0) trim (gainDb -15) stays behind — reapply on the destination chain with update-device gainDb/pan/sends; ' +
+        MOVED_OFF_TRACK,
     );
     expect(destinationVolume.set).not.toHaveBeenCalled();
   });

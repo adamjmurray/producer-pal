@@ -1,9 +1,8 @@
 ---
 title: MIDI Notation
 description:
-  How Producer Pal encodes MIDI for AI. The bar|beat, MIDI JSON, and Stark
-  notations, their strengths and tradeoffs, and the transforms expression
-  language for reshaping notes with math.
+  How Producer Pal encodes MIDI for AI. Compare the bar|beat, MIDI JSON, and
+  Stark notations, and reshape notes with math using transforms.
 ---
 
 # MIDI Notation
@@ -23,7 +22,7 @@ There are three to choose from, plus one expression language,
 
 | Notation                | Best for                              | Strengths                                                                     | Tradeoffs                                                                 |
 | ----------------------- | ------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [bar\|beat](#bar-beat)  | **The default.** Capable models.      | Most expressive: velocity ranges, probability, bar copying, note deletion     | Stateful syntax; bars and beats shift meaning in odd meters               |
+| [bar\|beat](#bar-beat)  | **The default.** Capable models.      | Most expressive: bar copying, plus velocity ranges and probability            | Stateful syntax; bars and beats shift meaning in odd meters               |
 | [MIDI JSON](#midi-json) | Coding agents; exact data             | Highest fidelity: exact velocities and tuplets; trivial to generate and parse | Verbose; every note spelled out in full                                   |
 | [Stark](#stark)         | Small and local models; drums; chords | Literal and round-trippable; chord symbols; event-based drum lines            | Velocity is lossy (three dynamics); no probability or velocity randomness |
 
@@ -119,10 +118,11 @@ Bars can be copied rather than retyped. `@2=1` copies bar 1 to bar 2, `@2-8=1`
 fans it across bars 2 through 8, and `@3-10=1-2` tiles a two-bar pattern across
 bars 3 through 10.
 
-**Strengths.** The most expressive of the three. It's the only notation with
-velocity ranges, note probability, bar copying, and a delete sentinel (`v0`
-removes a note at a position). Positions read the way a musician thinks about
-time, which is exactly the translation an LLM is good at.
+**Strengths.** The most expressive of the three, and the only one with bar
+copying. Like MIDI JSON, and unlike Stark, it has velocity ranges, note
+probability, and a delete sentinel (`v0` removes a note at a position).
+Positions read the way a musician thinks about time, which is exactly the
+translation an LLM is good at.
 
 **Tradeoffs.** The statefulness is a footgun: a `n/8` in the wrong place retimes
 everything after it. And bars and beats are **meter-relative**: a "beat" is a
@@ -209,11 +209,11 @@ into concrete pitches. Drums use the 16 General MIDI names (`kick`, `snare`,
 `hihat`, `clap`, …); an absolute pitch name works as a header too (`C3:`) for
 pads outside that set.
 
-Octave numbers work too: `C Eb G` is `C3 Eb3 G3` spelled out, and the two
-combine (`C3'` = C4). Note it's a note-level spelling: inside a chord symbol the
-digits are the chord quality (`C7` is a dominant seventh), so symbols place
-themselves with octave marks only. Reading a clip back always re-emits the
-octave-mark spelling.
+Octave numbers work too: `C Eb G` is `C3 Eb3 G3` spelled out. A note takes an
+octave number or octave marks, not both (`C4'` is refused). Note it's a
+note-level spelling: inside a chord symbol the digits are the chord quality
+(`C7` is a dominant seventh), so symbols place themselves with octave marks
+only. Reading a clip back always re-emits the octave-mark spelling.
 
 **Strengths.** Literal and predictable: no key, no scale, no snapping, and
 accidentals spelled explicitly. Reading a clip back re-emits Stark rather than

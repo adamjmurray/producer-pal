@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type LiveObjectType } from "#src/types/live-object-types.ts";
@@ -187,4 +185,26 @@ function pathAsIdHint(id: string, label: string): string {
   }
 
   return `; "${id.trim()}" is a path, so send it as path, not ${label}`;
+}
+
+/**
+ * Refuses an id naming an object other than the one a location param names:
+ * the id would win and the location be dropped without a word. An id naming
+ * nothing is validateIdType's error to report, not this one's.
+ * @param named - The object the id names
+ * @param atPath - The Live API path of the object the location names
+ * @param names - The params involved, and what they name
+ * @param names.param - Which location param named it, for the error
+ * @param names.idParam - The param the id was sent under, for the error
+ * @param names.noun - What they name, singular ("track")
+ * @throws Error when the id names an object somewhere else
+ */
+export function refuseIdElsewhere(
+  named: LiveAPI,
+  atPath: string,
+  { param, idParam, noun }: { param: string; idParam: string; noun: string },
+): void {
+  if (named.exists() && named.path !== atPath) {
+    throw new Error(`${param} and ${idParam} name different ${noun}s; use one`);
+  }
 }

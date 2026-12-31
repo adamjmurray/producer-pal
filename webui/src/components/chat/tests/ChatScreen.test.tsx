@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -59,6 +57,7 @@ describe("ChatScreen", () => {
     headerInfo: defaultHeaderInfo,
     activeThinking: null,
     defaultThinking: "Default",
+    thinkingLevels: ["off", "low", "high"] as const,
     mcpStatus: "connected" as const,
     mcpError: null,
     checkMcpConnection: mockCheckMcpConnection,
@@ -158,6 +157,31 @@ describe("ChatScreen", () => {
       },
     );
 
+    it.each([
+      ["unlocks the composer once the error is compacted", [], false],
+      [
+        "locks the composer again when a message after the summary fails",
+        [
+          { role: "user", content: "Go ahead" },
+          { role: "assistant", content: "Refused again", isError: true },
+        ],
+        true,
+      ],
+    ] as const)("%s", (_name, laterMessages, locked) => {
+      const messages = formatChatMessages([
+        { role: "user", content: "Hello" },
+        { role: "assistant", content: "Context is full", isError: true },
+        { role: "user", content: "Summary", isCompactionSummary: true },
+        ...laterMessages,
+      ]);
+
+      render(<ChatScreen {...defaultProps} messages={messages} />);
+
+      expect(document.querySelector(".cm-placeholder")?.textContent).toMatch(
+        locked ? /^Retry or edit a message/ : /^Type a message/,
+      );
+    });
+
     it("shows MessageList when messages exist", () => {
       const messages: UIMessage[] = [
         {
@@ -203,18 +227,16 @@ describe("ChatScreen", () => {
       ).toBeDefined();
     });
 
-    it("changes thinking level when button is clicked", () => {
+    it("changes thinking level from the menu", () => {
       render(<ChatScreen {...defaultProps} />);
 
-      const btn = screen.getByRole("button", {
-        name: /Thinking level: Default/,
-      });
+      fireEvent.click(
+        screen.getByRole("button", { name: /Thinking level: Default/ }),
+      );
+      fireEvent.click(screen.getByRole("menuitemradio", { name: /High/ }));
 
-      fireEvent.click(btn);
-
-      // Default → Max
       expect(
-        screen.getByRole("button", { name: /Thinking level: Max/ }),
+        screen.getByRole("button", { name: /Thinking level: High/ }),
       ).toBeDefined();
     });
   });

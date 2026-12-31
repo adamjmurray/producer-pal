@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // What a delete call names: the objects it can remove, and the targets it
@@ -44,7 +42,7 @@ export type DeletePayload =
     };
 
 /** The delete types whose paths run down a track's device chain. */
-const DEVICE_CHAIN_TYPES = new Set(["device", "chain", "drum-pad"]);
+export const DEVICE_CHAIN_TYPES = new Set(["device", "chain", "drum-pad"]);
 
 /** An absent target: what the call asked for has already happened. */
 export const NOTHING_TO_DELETE = "nothing to delete";

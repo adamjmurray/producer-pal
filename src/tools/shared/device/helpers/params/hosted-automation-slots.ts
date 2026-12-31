@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A hosted plug-in's params can't be automated directly. Its wrapper has
@@ -15,6 +13,7 @@ import {
   NO_PLUGIN_LOADED,
   noPluginDetail,
 } from "#src/tools/shared/device/helpers/params/hosted-plugin-reading.ts";
+import { INSTALL_IN_CHAT_UI } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 
 /** A slot's Live parameter name: three digits, since Live sorts names as text. */
 const SLOT_PARAMETER_NAME = /^Slot (\d{3})$/;
@@ -104,16 +103,27 @@ export function mapSlot(
     return { ok: true, name: typeof reply.name === "string" ? reply.name : "" };
   }
 
+  return { ok: false, reason: wrapperRefusal(deviceId, reply?.error, "map") };
+}
+
+/**
+ * Say why a wrapper didn't do what was asked, in words for the caller.
+ * @param deviceId - Live id of the wrapper device
+ * @param error - What the wrapper said, if it answered
+ * @param what - What was asked of it
+ * @returns The reason
+ */
+export function wrapperRefusal(
+  deviceId: string,
+  error: string | undefined,
+  what: keyof typeof FAILED,
+): string {
   // The wrapper refuses with the same words as NO_PLUGIN_LOADED. Say a missing
   // plug-in the way reads and param writes do.
   const unloaded =
-    reply?.error === NO_PLUGIN_LOADED ? hostedPluginFromInfo(deviceId) : null;
+    error === NO_PLUGIN_LOADED ? hostedPluginFromInfo(deviceId) : null;
 
-  return {
-    ok: false,
-    reason:
-      (unloaded && noPluginDetail(unloaded)) ?? refusal(reply?.error, "map"),
-  };
+  return (unloaded && noPluginDetail(unloaded)) ?? refusal(error, what);
 }
 
 /**
@@ -135,13 +145,31 @@ export function slotParameters(device: LiveAPI): Map<number, SlotParameter> {
   return found;
 }
 
+/** How a wrapper's error begins when it predates the op it was asked. */
+export const UNKNOWN_OP = "unknown op";
+
 /**
- * Say why a wrapper didn't do what was asked, in words for the caller.
+ * What to do about such a wrapper. A new one doesn't help: it can load the same
+ * old file, and it leaves this one's sound and automation behind. Names the
+ * chat UI alone, which works for a caller without ppal-manage too.
+ */
+export const WRAPPER_OUTDATED = `this wrapper is out of date; have the user update the companion devices in ${INSTALL_IN_CHAT_UI}, then reopen the Set`;
+
+/** What a wrapper failed at, by what was asked of it. */
+const FAILED = {
+  read: "couldn't read the automation slots",
+  map: "couldn't map an automation slot",
+  find: "couldn't convert a display value",
+  lookup: "couldn't look up the param's name",
+};
+
+/**
+ * Say why a wrapper didn't do what was asked, whatever it hosts.
  * @param error - What the wrapper said, if it answered
- * @param what - "read" the slots or "map" one
+ * @param what - What was asked of it
  * @returns The reason
  */
-function refusal(error: string | undefined, what: "read" | "map"): string {
+function refusal(error: string | undefined, what: keyof typeof FAILED): string {
   if (error == null) {
     return "the hosted plug-in didn't answer";
   }
@@ -151,11 +179,9 @@ function refusal(error: string | undefined, what: "read" | "map"): string {
     return "the device is still loading; try again in a moment";
   }
 
-  if (error.startsWith("unknown op")) {
-    return "this wrapper is out of date; create the hosted plug-in again";
+  if (error.startsWith(UNKNOWN_OP)) {
+    return WRAPPER_OUTDATED;
   }
 
-  return what === "read"
-    ? `couldn't read the automation slots: ${error}`
-    : `couldn't map an automation slot: ${error}`;
+  return `${FAILED[what]}: ${error}`;
 }

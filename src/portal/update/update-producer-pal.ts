@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // ppal-manage update-producer-pal: replace the running Producer Pal device with
@@ -99,8 +97,11 @@ export async function updateProducerPal(
     );
 
     pluginHost = deps.installPluginHost(library);
+    // Asked last, so a device moved during the steps above is still found.
+    const host = await device.hostDevice(timeLeft(deps, deadline));
     const track = await replaceDevice(
       file.path,
+      host,
       from,
       deps,
       file.written,

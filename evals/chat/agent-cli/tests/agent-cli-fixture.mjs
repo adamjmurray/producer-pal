@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -24,6 +22,9 @@
  * - `PPAL_FIXTURE_MODE`       `emit` (default), `hang` (never exit on its own),
  *                             or `ignore-sigterm` (hang AND swallow SIGTERM, so
  *                             only the SIGKILL escalation ends it)
+ *
+ * `debug models` (Codex's model catalog, read before a session's first turn)
+ * prints an empty catalog and is not recorded.
  */
 
 import { appendFileSync } from "node:fs";
@@ -44,6 +45,11 @@ await main();
  * @returns Nothing
  */
 async function main() {
+  if (process.argv[2] === "debug" && process.argv[3] === "models") {
+    process.stdout.write('{"models":[]}');
+    process.exit(0);
+  }
+
   const stdin = await readStdin();
   const record = process.env.PPAL_FIXTURE_RECORD;
 

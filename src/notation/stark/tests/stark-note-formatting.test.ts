@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -27,14 +25,13 @@ describe("stark note formatting — dynamicSuffix", () => {
   });
 });
 
-// Only an absolute-octave token can land out of MIDI range, so that is the
-// spelling the warning prints in practice — but the marks and the missing
-// octave both have to come out right whichever token reaches it.
+// The out-of-range warning prints the note as written: an absolute octave or
+// octave marks (the grammar refuses both on one note).
 describe("stark note formatting — noteLabel", () => {
-  it("re-spells an absolute token with its accidental and marks", () => {
+  it("re-spells an absolute token with its accidental", () => {
     expect(
-      noteLabel({ letter: "E", accidental: "b", octave: 3, octaveShift: -2 }),
-    ).toBe("Eb3,,");
+      noteLabel({ letter: "E", accidental: "b", octave: 3, octaveShift: 0 }),
+    ).toBe("Eb3");
   });
 
   it("leaves the octave out of a relative token", () => {

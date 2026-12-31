@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -194,7 +192,7 @@ describe("duplicateSelfOverlappingClip", () => {
         true,
         mockContext,
       ),
-    ).toThrow(/self-overlap dup-to-holding/);
+    ).toThrow("Live made no working copy of clip");
   });
 });
 

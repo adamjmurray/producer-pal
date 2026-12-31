@@ -1,3 +1,9 @@
+---
+description:
+  Connect the Mistral Vibe desktop app (formerly Le Chat) to Ableton Live. Add
+  Producer Pal to its config file, then chat in the Code tab.
+---
+
 # Mistral Vibe
 
 Mistral's desktop app (formerly Le Chat). Custom MCP servers are added by

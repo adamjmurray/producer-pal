@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -13,7 +11,6 @@ import {
   extractToolResultText,
   type McpConnection,
 } from "#evals/chat/mcp.ts";
-import { openLiveSet } from "#evals/scenarios/open-live-set.ts";
 import { getWarningTexts } from "#src/shared/mcp-responses.ts";
 import { type SkillOverrides } from "#src/skills/build-skills.ts";
 import {
@@ -22,6 +19,7 @@ import {
   setConfig,
   type ConfigOptions,
 } from "#evals/shared/config.ts";
+import { openE2eLiveSet } from "#evals/shared/e2e-setup/open-e2e-live-set.ts";
 import { MCP_URL } from "#evals/shared/mcp-url.ts";
 import { KICK_FILE, LIVE_SET_PATH, SAMPLE_FILE } from "./e2e-test-set.ts";
 import { sleep } from "#evals/shared/sleep.ts";
@@ -237,7 +235,7 @@ export function setupMcpTestContext(options?: SetupOptions): McpTestContext {
   const teardown = options?.once ? afterAll : afterEach;
 
   setup(async () => {
-    await openLiveSet(options?.liveSetPath ?? LIVE_SET_PATH);
+    await openE2eLiveSet(options?.liveSetPath ?? LIVE_SET_PATH);
     ctx.connection = await connectMcp(MCP_URL);
     ctx.client = ctx.connection.client;
 

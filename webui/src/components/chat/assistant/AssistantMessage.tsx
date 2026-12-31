@@ -1,13 +1,10 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type ComponentChildren, Fragment } from "preact";
 import { useMemo } from "preact/hooks";
 import { SPAWN_SUBAGENT_TOOL_NAME } from "#webui/lib/utils/enabled-tools";
 import { isResumeRequest } from "#webui/chat/sdk/subagent/spawn-subagent-tool";
-import { type TokenUsage } from "#webui/chat/sdk/types";
 import {
   type UIMessage,
   type UIPart,
@@ -21,7 +18,7 @@ import {
   type ToolGroupRenderItem,
   groupToolParts,
 } from "./helpers/group-tool-parts";
-import { calcStepNewContent } from "./helpers/step-usage";
+import { type PrevStep } from "./helpers/step-usage";
 import { StepUsageLabel } from "./StepUsageLabel";
 import { AssistantSubagentCall } from "./tool-calls/AssistantSubagentCall";
 import { AssistantToolCall } from "./tool-calls/AssistantToolCall";
@@ -31,7 +28,8 @@ interface AssistantMessageProps {
   parts: UIPart[];
   isResponding?: boolean;
   showTokenUsage?: boolean;
-  prevStepUsage?: TokenUsage;
+  /** The previous message's last step */
+  prevStep?: PrevStep;
 }
 
 /**
@@ -40,18 +38,18 @@ interface AssistantMessageProps {
  * @param root0.parts - Message parts to render
  * @param root0.isResponding - Whether assistant is currently responding
  * @param root0.showTokenUsage - Whether to show per-step token usage
- * @param root0.prevStepUsage - Previous message's last usage
+ * @param root0.prevStep - The previous message's last step
  * @returns React component
  */
 export function AssistantMessage({
   parts,
   isResponding,
   showTokenUsage,
-  prevStepUsage,
+  prevStep,
 }: AssistantMessageProps) {
   const stepPrevUsages = useMemo(
-    () => buildStepPrevUsages(parts, prevStepUsage),
-    [parts, prevStepUsage],
+    () => buildStepPrevUsages(parts, prevStep),
+    [parts, prevStep],
   );
 
   const renderItems = useMemo(() => groupToolParts(parts), [parts]);
@@ -84,7 +82,7 @@ export function AssistantMessage({
 function renderToolGroup(
   item: ToolGroupRenderItem,
   showTokenUsage: boolean | undefined,
-  stepPrevUsages: Map<number, TokenUsage>,
+  stepPrevUsages: Map<number, PrevStep>,
 ) {
   return (
     <Fragment key={`group-${item.indices[0]}`}>
@@ -102,11 +100,7 @@ function renderToolGroup(
               key={idx}
               usage={part.usage}
               timing={part.timing}
-              newContentTokens={calcStepNewContent(
-                idx,
-                part.usage,
-                stepPrevUsages,
-              )}
+              prev={stepPrevUsages.get(idx)}
             />
           );
         })}
@@ -126,7 +120,7 @@ function renderSinglePart(
   item: SingleRenderItem,
   isResponding: boolean | undefined,
   showTokenUsage: boolean | undefined,
-  stepPrevUsages: Map<number, TokenUsage>,
+  stepPrevUsages: Map<number, PrevStep>,
 ) {
   const { part, index: i } = item;
 
@@ -175,7 +169,7 @@ function renderSinglePart(
         key={i}
         usage={part.usage}
         timing={part.timing}
-        newContentTokens={calcStepNewContent(i, part.usage, stepPrevUsages)}
+        prev={stepPrevUsages.get(i)}
       />
     );
   } else if (part.type === "text") {
@@ -241,17 +235,17 @@ function isStepUsagePart(
 }
 
 /**
- * Build a map of step-usage part index to previous step's usage.
+ * Build a map of step-usage part index to the step before it.
  * @param parts - Message parts
- * @param prevStepUsage - Previous message's last usage
- * @returns Map from part index to previous usage
+ * @param prevStep - The previous message's last step
+ * @returns Map from part index to the step before it
  */
 function buildStepPrevUsages(
   parts: UIPart[],
-  prevStepUsage: TokenUsage | undefined,
-): Map<number, TokenUsage> {
-  const map = new Map<number, TokenUsage>();
-  let prev = prevStepUsage;
+  prevStep: PrevStep | undefined,
+): Map<number, PrevStep> {
+  const map = new Map<number, PrevStep>();
+  let prev = prevStep;
 
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
@@ -261,7 +255,7 @@ function buildStepPrevUsages(
         map.set(i, prev);
       }
 
-      prev = part.usage;
+      prev = { usage: part.usage, leftOut: 0 };
     }
   }
 

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -8,12 +6,16 @@
  * a `.def.ts` list into a literal that can drift from it.
  */
 import { type z, type ZodType } from "zod";
-import { type Notation } from "#src/shared/notation.ts";
 import { type ToolDefFunction } from "#src/tools/shared/tool-framework/define-tool.ts";
+import { type ModeContext } from "#src/tools/shared/tool-framework/modal-config.ts";
 import { resolveToolSchema } from "#src/tools/shared/tool-framework/resolve-tool-schema.ts";
 
-/** Large-model mode in the default notation. */
-const LARGE_MODEL = { notation: "barbeat" as Notation, smallModelMode: false };
+/** Large-model mode in the default notation, with every opt-in value offered. */
+const LARGE_MODEL: ModeContext = {
+  notation: "barbeat",
+  smallModelMode: false,
+  sampleAudioEnabled: true,
+};
 
 /**
  * A param's enum options, unwrapped from the builders params are declared with.
@@ -48,7 +50,7 @@ export function liveEnumValues(schema: ZodType): readonly string[] {
  * The values a tool publishes for one enum param.
  * @param def - The tool definition
  * @param paramName - The param to read
- * @param context - Notation and small-model axes (defaults to large model)
+ * @param context - The modes in effect (defaults to large model)
  * @returns The published enum values, or [] when the param isn't published
  */
 export function publishedEnumValues(

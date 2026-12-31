@@ -1,9 +1,8 @@
 ---
 title: Why Not an Ableton Extension?
 description:
-  Ableton's new Extensions SDK looks like a natural home for Producer Pal.
-  Here's an honest, under-the-hood look at how I weighed it, what the SDK can
-  and can't do today, and where things would have to change.
+  Why Producer Pal isn't an Ableton extension. What the new Extensions SDK can
+  and can't do today, and what would have to change.
 ---
 
 # Why Not an Ableton Extension?
@@ -113,7 +112,8 @@ Right now the SDK can't. Its one rendering command works only on **audio
 tracks**, and only captures the sound _before_ the track's effects. There's no
 way to render a MIDI instrument, and no freeze, flatten, or bounce. (I checked
 this directly against the SDK's code.) So the most compelling reason to reach
-for an extension isn't there yet.
+for an extension isn't there yet. A coding agent can already do it from outside
+Live, with the [companion audio skills](/guide/skills#companion-skills).
 
 ## "But couldn't Producer Pal use both?"
 

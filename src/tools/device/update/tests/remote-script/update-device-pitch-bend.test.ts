@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // A Simpler's `pitchBendRange` and `notePitchBendRange` are `params` entries
@@ -9,11 +7,15 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
+import {
+  beginWarningCapture,
+  changedNothing,
+} from "#src/shared/max/v8-warning-capture.ts";
 import { clearMockRegistry } from "#src/test/mocks/mock-registry.ts";
 import { remoteScriptSetup } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 import { REMOTE_SCRIPT_ROUTES } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { writePitchBendParams } from "#src/tools/device/update/helpers/call/simpler-pitch-bend.ts";
-import { SIMPLER_SETTINGS_ROUTES } from "#src/tools/shared/remote-script/simpler-settings-contract.ts";
+import { SIMPLER_SETTINGS_ROUTES } from "#src/tools/shared/remote-script/simpler-settings/simpler-settings-contract.ts";
 import { namedAgain } from "#src/shared/max/named-again-wording.ts";
 import {
   bend,
@@ -31,6 +33,7 @@ import {
   registerSimplerDevice,
   updateDevice,
 } from "../update-device-test-helpers.ts";
+import { updateAsync } from "./helpers/update-device-async-test-helpers.ts";
 
 /** What the remote script is told to say when it is too old. */
 const OUTDATED =
@@ -62,20 +65,6 @@ function registerSecondSimpler(): void {
 }
 
 /**
- * Update a device. A call that writes pitch bend params answers as a promise
- * whatever the type says, so this takes either and never throws synchronously.
- * @param args - The update-device args
- * @param ctx - The request context
- * @returns What the call answered
- */
-async function update(
-  args: Parameters<typeof updateDevice>[0],
-  ctx?: Partial<ToolContext>,
-): Promise<unknown> {
-  return await Promise.resolve().then(() => updateDevice(args, ctx));
-}
-
-/**
  * Answer every remote-script call the same way.
  * @param reply - What `requestNode` resolves with
  */
@@ -99,7 +88,7 @@ describe("updateDevice pitch bend params", () => {
     remoteScriptWrites(bend(12, 24));
 
     expect(
-      await update({ id: "simpler-1", params: [PITCH, NOTE] }),
+      await updateAsync({ id: "simpler-1", params: [PITCH, NOTE] }),
     ).toStrictEqual({
       ...HIT,
       params: [
@@ -112,10 +101,27 @@ describe("updateDevice pitch bend params", () => {
     ]);
   });
 
+  it("copies from another Simpler as usual, and writes the pitch bend too", async () => {
+    registerSecondSimpler();
+    remoteScriptWrites(bend(12, 48));
+
+    expect(
+      await updateAsync({
+        id: "simpler-1",
+        copyParamsFrom: "t0/d1",
+        params: [PITCH],
+      }),
+    ).toStrictEqual({
+      ...HIT,
+      params: [{ name: "pitchBendRange", value: 12 }],
+      copied: { params: 0 },
+    });
+  });
+
   it("sends only the setting named, whatever the case or spacing", async () => {
     remoteScriptWrites(bend(5, 0));
 
-    await update({
+    await updateAsync({
       id: "simpler-1",
       params: [{ name: "  NOTEpitchBENDrange ", value: " 0 " }],
     });
@@ -129,7 +135,7 @@ describe("updateDevice pitch bend params", () => {
     remoteScriptWrites(bend(12, 48));
 
     expect(
-      await update({
+      await updateAsync({
         id: "simpler-1",
         params: [{ name: "pitchBendRange", value: "3" }, PITCH],
       }),
@@ -148,7 +154,7 @@ describe("updateDevice pitch bend params", () => {
     remoteScriptWrites(bend(12, 48));
 
     expect(
-      await update({
+      await updateAsync({
         id: "simpler-1,simpler-2",
         name: "Lead",
         params: [PITCH],
@@ -171,7 +177,7 @@ describe("updateDevice pitch bend params", () => {
     remoteScriptWrites(bend(12, 48));
 
     expect(
-      await update({
+      await updateAsync({
         id: "simpler-1",
         params: [PITCH, { name: "notePitchBendRange", value: "49" }],
       }),
@@ -190,7 +196,7 @@ describe("updateDevice pitch bend params", () => {
       { devicePath: FIRST, pitchBendRange: 12 },
     ]);
     await expect(
-      update({
+      updateAsync({
         id: "simpler-1",
         params: [{ name: "pitchBendRange", value: "1.5" }],
       }),
@@ -201,7 +207,7 @@ describe("updateDevice pitch bend params", () => {
     remoteScriptWrites(bend(11, 24));
 
     expect(
-      await update({ id: "simpler-1", params: [PITCH, NOTE] }),
+      await updateAsync({ id: "simpler-1", params: [PITCH, NOTE] }),
     ).toStrictEqual({
       ...HIT,
       params: [
@@ -230,7 +236,7 @@ describe("updateDevice pitch bend params", () => {
     }));
 
     expect(
-      await update({ id: "simpler-1", preset: "A", params: [PITCH] }),
+      await updateAsync({ id: "simpler-1", preset: "A", params: [PITCH] }),
     ).toStrictEqual({
       ...HIT,
       params: [{ name: "pitchBendRange", value: 12 }],
@@ -255,15 +261,15 @@ describe("updateDevice pitch bend params without a good answer", () => {
   it("refuses a lone target without the remote script, saying what it needs", async () => {
     remoteScriptAnswers({ success: true, result: { available: false } });
 
-    await expect(update({ id: "simpler-1", params: [PITCH] })).rejects.toThrow(
-      `no param landed — "pitchBendRange": ${NEEDS_IT}`,
-    );
+    await expect(
+      updateAsync({ id: "simpler-1", params: [PITCH] }),
+    ).rejects.toThrow(`no param landed — "pitchBendRange": ${NEEDS_IT}`);
   });
 
   it("sends a caller without ppal-manage to the chat UI", async () => {
     remoteScriptAnswers({ success: true, result: { available: false } });
 
-    const refused = update(
+    const refused = updateAsync(
       { id: "simpler-1", params: [PITCH] },
       { manageAvailable: false },
     );
@@ -280,16 +286,16 @@ describe("updateDevice pitch bend params without a good answer", () => {
       result: { available: false, outdated: OUTDATED },
     });
 
-    await expect(update({ id: "simpler-1", params: [PITCH] })).rejects.toThrow(
-      `no param landed — "pitchBendRange": ${OUTDATED}`,
-    );
+    await expect(
+      updateAsync({ id: "simpler-1", params: [PITCH] }),
+    ).rejects.toThrow(`no param landed — "pitchBendRange": ${OUTDATED}`);
   });
 
   it("keeps the rest of the update and says so in the entry", async () => {
     remoteScriptAnswers({ success: true, result: { available: false } });
 
     expect(
-      await update({ id: "simpler-1", name: "Lead", params: [PITCH] }),
+      await updateAsync({ id: "simpler-1", name: "Lead", params: [PITCH] }),
     ).toStrictEqual({
       ...HIT,
       params: [{ name: "pitchBendRange", ok: false, detail: NEEDS_IT }],
@@ -302,16 +308,81 @@ describe("updateDevice pitch bend params without a good answer", () => {
       result: { available: true, error: "'Reverb' is not a Simpler" },
     });
 
-    await expect(update({ id: "simpler-1", params: [NOTE] })).rejects.toThrow(
+    await expect(
+      updateAsync({ id: "simpler-1", params: [NOTE] }),
+    ).rejects.toThrow(
       `"notePitchBendRange": not set: 'Reverb' is not a Simpler`,
     );
+  });
+
+  it("names the params, not the remote script's fields, in a refusal", async () => {
+    remoteScriptAnswers({
+      success: true,
+      result: {
+        available: true,
+        error: "Live refused to set pitch_bend_range and note_pitch_bend_range",
+      },
+    });
+
+    const capture = beginWarningCapture();
+
+    await expect(
+      updateAsync({ id: "simpler-1", params: [PITCH, NOTE] }),
+    ).rejects.toThrow(
+      "not set: Live refused to set pitchBendRange and notePitchBendRange",
+    );
+    expect(changedNothing(capture)).toBe(true);
+  });
+
+  it("reports the one that landed when Live refused the other", async () => {
+    remoteScriptWrites({
+      ...bend(12, 48),
+      refused: ["note_pitch_bend_range"],
+    });
+
+    const capture = beginWarningCapture();
+
+    expect(
+      await updateAsync({ id: "simpler-1", params: [PITCH, NOTE] }),
+    ).toStrictEqual({
+      ...HIT,
+      params: [
+        { name: "pitchBendRange", value: 12 },
+        {
+          name: "notePitchBendRange",
+          ok: false,
+          detail: "not set: Live refused it",
+        },
+      ],
+    });
+    expect(changedNothing(capture)).toBe(false);
+  });
+
+  it("says a value landed when only reading it back failed", async () => {
+    remoteScriptWrites({ ...bend(12, 48), pitch_bend_range: null });
+
+    const capture = beginWarningCapture();
+
+    expect(
+      await updateAsync({ id: "simpler-1", params: [PITCH] }),
+    ).toStrictEqual({
+      ...HIT,
+      params: [
+        {
+          name: "pitchBendRange",
+          value: null,
+          detail: "set to 12, but Live couldn't read it back",
+        },
+      ],
+    });
+    expect(changedNothing(capture)).toBe(false);
   });
 
   it("keeps the entry and says the write may have landed when it times out", async () => {
     remoteScriptAnswers({ success: false });
 
     expect(
-      await update({ id: "simpler-1", params: [PITCH, NOTE] }),
+      await updateAsync({ id: "simpler-1", params: [PITCH, NOTE] }),
     ).toStrictEqual({
       ...HIT,
       detail: expect.stringContaining("already changed: pitch bend range"),
@@ -321,7 +392,9 @@ describe("updateDevice pitch bend params without a good answer", () => {
   it("keeps the entry when the route throws", async () => {
     vi.mocked(requestNode).mockRejectedValue(new Error("channel closed"));
 
-    expect(await update({ id: "simpler-1", params: [PITCH] })).toStrictEqual({
+    expect(
+      await updateAsync({ id: "simpler-1", params: [PITCH] }),
+    ).toStrictEqual({
       ...HIT,
       detail: expect.stringContaining(
         `may have changed: ${NO_ANSWER} (channel closed); read the device to check`,
@@ -340,7 +413,9 @@ describe("updateDevice pitch bend params without a good answer", () => {
       },
     });
 
-    expect(await update({ id: "simpler-1", params: [PITCH] })).toStrictEqual({
+    expect(
+      await updateAsync({ id: "simpler-1", params: [PITCH] }),
+    ).toStrictEqual({
       ...HIT,
       detail: expect.stringContaining(
         "may have changed: the connection to the Producer Pal remote script was lost before it answered; read the device to check",
@@ -352,7 +427,7 @@ describe("updateDevice pitch bend params without a good answer", () => {
     registerSecondSimpler();
     remoteScriptAnswers({ success: false });
 
-    const result = (await update({
+    const result = (await updateAsync({
       id: "simpler-1,simpler-2",
       name: "Lead",
       params: [PITCH],
@@ -380,7 +455,10 @@ describe("updateDevice pitch bend params without a good answer", () => {
 describe("writePitchBendParams out of time", () => {
   it("writes nothing, and holds back the Simplers after it", async () => {
     const stall: { reason?: string } = {};
-    const simpler = { type: "SimplerDevice", path: FIRST } as LiveAPI;
+    const simpler = {
+      type: "SimplerDevice",
+      path: FIRST,
+    } as unknown as LiveAPI;
     const entry = { name: "pitchBendRange", value: "12" };
     const settled = await writePitchBendParams(simpler, [entry], stall, {
       deadline: Date.now() - 1,

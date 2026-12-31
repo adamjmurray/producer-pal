@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -68,12 +66,14 @@ export async function saveCurrentSettings(
   return setsUpChat;
 }
 
+export const SMALL_MODEL_MODE_KEY = "producer_pal_small_model_mode";
+
 /**
  * Loads smallModelMode from localStorage
  * @returns {boolean} Whether small model mode is enabled
  */
 export function loadSmallModelMode(): boolean {
-  return localStorage.getItem("producer_pal_small_model_mode") === "true";
+  return localStorage.getItem(SMALL_MODEL_MODE_KEY) === "true";
 }
 
 /**
@@ -81,7 +81,7 @@ export function loadSmallModelMode(): boolean {
  * @param {boolean} enabled - Whether small model mode is enabled
  */
 export function saveSmallModelMode(enabled: boolean): void {
-  localStorage.setItem("producer_pal_small_model_mode", String(enabled));
+  localStorage.setItem(SMALL_MODEL_MODE_KEY, String(enabled));
 }
 
 const MAX_TOOL_STEPS_KEY = "producer_pal_max_tool_steps";

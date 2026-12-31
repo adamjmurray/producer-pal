@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Express, type Request, type Response } from "express";
@@ -35,6 +33,7 @@ import {
   resolveRequestProfile,
   type RequestProfile,
 } from "../helpers/http/request-profile.ts";
+import { toolTimeouts } from "../helpers/request-overrides/tool-timeouts.ts";
 import {
   isOfferedInMode,
   registeredInputSchema,
@@ -47,6 +46,7 @@ import { nodeError } from "../node-for-max-logger.ts";
 interface RestApiConfig {
   tools: string[];
   liveApiEnabled: boolean;
+  sampleAudioEnabled: boolean;
   notation: Notation;
   smallModelMode: boolean;
 }
@@ -168,7 +168,13 @@ export function registerRestApiRoutes(
       // is on: `ppal-read-clip` with `include: ["warp"]`, `ppal-context` with
       // `action: "delete"`, and so on. Every filtered value is one the tool
       // still handles; only the advertising shrinks.
-      const { inputSchema } = toolDef.toolOptions;
+      //
+      // The one value refused here is one REST never offers: an audio block
+      // has no place in a text answer. Resolving with no modes takes it out.
+      const { validating: inputSchema } = resolveToolSchema(
+        toolDef.toolOptions.inputSchema,
+        {},
+      );
       const body = requestBodyObject(req);
 
       if (body == null) {
@@ -417,28 +423,19 @@ function parseTimeoutQuery(raw: unknown): number | "invalid" | undefined {
 }
 
 /**
- * Build the RequestOverrides object from parsed query params, or undefined
- * when no overrides were supplied.
+ * Build the RequestOverrides object from parsed query params.
  *
  * @param format - Result of parseFormatQuery (always resolved to a concrete
  *   format; the REST default is `json`)
- * @param timeoutMs - Result of parseTimeoutQuery
- * @returns RequestOverrides with compactOutput always set, plus timeoutMs when
- *   provided
+ * @param timeoutMs - Result of parseTimeoutQuery; absent means the built-in
+ *   timeout, since a REST caller has no MCP client's limit
+ * @returns RequestOverrides with both set
  */
 function buildOverrides(
   format: "json" | "compact",
-  timeoutMs: number | undefined,
+  timeoutMs = toolTimeouts().builtInMs,
 ): RequestOverrides {
-  const overrides: RequestOverrides = {
-    compactOutput: format === "compact",
-  };
-
-  if (timeoutMs !== undefined) {
-    overrides.timeoutMs = timeoutMs;
-  }
-
-  return overrides;
+  return { compactOutput: format === "compact", timeoutMs };
 }
 
 /**

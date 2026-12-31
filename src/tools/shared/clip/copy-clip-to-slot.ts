@@ -1,12 +1,14 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { arrangementPath } from "#src/tools/shared/validation/helpers/object-paths.ts";
 import { targetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
+import {
+  frozenTrackReason,
+  isFrozenTrack,
+} from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { groupTrackHoldsNoClips } from "./slot-contents/group-track-clips.ts";
 
@@ -91,8 +93,8 @@ export function clipCopyBlocker(
 
   // A frozen track still reports has_midi_input, so the type check passes and
   // the copy is refused anyway.
-  if (track.getProperty("is_frozen")) {
-    return `track ${targetLabel(track)} is frozen; unfreeze it first`;
+  if (isFrozenTrack(track)) {
+    return frozenTrackReason(track);
   }
 
   return null;

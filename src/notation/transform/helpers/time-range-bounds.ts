@@ -1,11 +1,24 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { barBeatToMusicalBeats } from "#src/notation/barbeat/time/barbeat-time.ts";
 import { type TimeRange as ParserTimeRange } from "../parser/transform-parser.ts";
 import { SELECTOR_EPSILON } from "./transform-selector-epsilon.ts";
+
+/** A range's bounds in absolute musical beats. */
+interface RangeBounds {
+  start: number;
+  end: number;
+  endExclusive: boolean;
+}
+
+// The bounds are asked for once per note, and converting them warns about a
+// beat past its bar. Keeping them per parsed range says that once per call: a
+// new call parses a new range.
+const boundsByRange = new WeakMap<
+  ParserTimeRange,
+  { numerator: number; bounds: RangeBounds }
+>();
 
 /**
  * Convert a parser TimeRange (bar|beat bounds) to absolute musical-beats bounds.
@@ -21,24 +34,24 @@ import { SELECTOR_EPSILON } from "./transform-selector-epsilon.ts";
 export function timeRangeBoundsInMusicalBeats(
   timeRange: ParserTimeRange,
   numerator: number,
-): { start: number; end: number; endExclusive: boolean } {
-  return {
-    start: barBeatToMusicalBeats(
-      `${timeRange.startBar}|${timeRange.startBeat}`,
-      numerator,
-    ),
-    end: barBeatToMusicalBeats(
-      `${timeRange.endBar}|${timeRange.endBeat}`,
-      numerator,
-    ),
-    endExclusive: timeRange.endExclusive === true,
-  };
+): RangeBounds {
+  const known = boundsByRange.get(timeRange);
+
+  if (known?.numerator === numerator) {
+    return known.bounds;
+  }
+
+  const bounds = convertBounds(timeRange, numerator);
+
+  boundsByRange.set(timeRange, { numerator, bounds });
+
+  return bounds;
 }
 
 /**
  * Test whether a note's absolute musical-beats position falls within a parser
- * time range. End bound is inclusive by default; half-open (`N|*` whole-bar
- * selectors and the `-<` marker) drops a note that lands exactly on the end
+ * time range. End bound is inclusive by default; half-open (a `N|*`
+ * whole-bar end and the `-<` marker) drops a note that lands exactly on the end
  * downbeat. Comparing in the same absolute beats as the bounds keeps the
  * membership gate and the ramp/curve normalization in lockstep.
  *
@@ -68,4 +81,31 @@ export function noteInTimeRange(
     : noteBeats > end + SELECTOR_EPSILON;
 
   return noteBeats >= start - SELECTOR_EPSILON && !pastEnd;
+}
+
+// --- Helpers below main exports ---
+
+/**
+ * Convert a range's bounds, warning about a beat past its bar.
+ * @param timeRange - Parser time range with bar|beat bounds
+ * @param numerator - Time signature numerator (musical beats per bar)
+ * @returns Absolute start/end in musical beats plus the endExclusive flag
+ */
+function convertBounds(
+  timeRange: ParserTimeRange,
+  numerator: number,
+): RangeBounds {
+  return {
+    start: barBeatToMusicalBeats(
+      `${timeRange.startBar}|${timeRange.startBeat}`,
+      numerator,
+    ),
+    end: barBeatToMusicalBeats(
+      `${timeRange.endBar}|${timeRange.endBeat}`,
+      numerator,
+      undefined,
+      true,
+    ),
+    endExclusive: timeRange.endExclusive === true,
+  };
 }

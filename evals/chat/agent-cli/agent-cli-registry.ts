@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -14,13 +12,17 @@
  */
 
 import { type EvalProvider } from "#evals/scenarios/types.ts";
-import { CLAUDE_CODE_TRANSPORT } from "../claude-code/claude-code-protocol.ts";
-import { CODEX_CLI_TRANSPORT } from "../codex/codex-cli-protocol.ts";
+import { ANTIGRAVITY_TRANSPORT } from "./transports/antigravity/antigravity-protocol.ts";
+import { CLAUDE_CODE_TRANSPORT } from "./transports/claude-code/claude-code-protocol.ts";
+import { CODEX_CLI_TRANSPORT } from "./transports/codex/codex-cli-protocol.ts";
+import { VIBE_TRANSPORT } from "./transports/vibe/vibe-protocol.ts";
 import { type AgentCliTransport } from "./agent-cli-transport.ts";
 
 const AGENT_CLI_TRANSPORTS: Partial<Record<EvalProvider, AgentCliTransport>> = {
+  antigravity: ANTIGRAVITY_TRANSPORT,
   "claude-code": CLAUDE_CODE_TRANSPORT,
   "codex-code": CODEX_CLI_TRANSPORT,
+  vibe: VIBE_TRANSPORT,
 };
 
 /**

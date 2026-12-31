@@ -5,7 +5,7 @@ description: >-
   it has loaded, answering the dialogs in the way. Can add Producer Pal to the
   new Set or to the one open now, and can quit and relaunch Live first. Use when
   the user wants to open, switch to, load, revert to, or start a new Set, or
-  restart Live. macOS only. Opening needs no Producer Pal device.
+  restart Live. macOS and Windows. Opening needs no Producer Pal device.
 ---
 
 # Ableton: Open a Live Set
@@ -44,9 +44,10 @@ Producer Pal in the Set. Without the flag nothing is added. With no path and no
 
 ## Prerequisites
 
-- **macOS** with **Accessibility permission** for the app running the agent
-  (Terminal, your IDE, etc.): System Settings → Privacy & Security →
-  Accessibility. The script checks this first.
+- **macOS** or **Windows**. On macOS, **Accessibility permission** for the app
+  running the agent (Terminal, your IDE, etc.): System Settings → Privacy &
+  Security → Accessibility. The script checks this first. Windows needs no
+  setup.
 - **Ableton Live** installed. It doesn't need to be running.
 - English Live UI assumed.
 - Node.js 18+, no npm packages.
@@ -67,7 +68,7 @@ node open-live-set.mjs song.als --add-producer-pal  # add it if not running
 node open-live-set.mjs --add-producer-pal           # add it to the open Set
 node open-live-set.mjs song.als --discard-unsaved   # only after the user agreed
 node open-live-set.mjs song.als --restart           # quit Live, relaunch, open
-node open-live-set.mjs song.als --app "Ableton Live 12 Suite"
+node open-live-set.mjs song.als --app "Ableton Live 12 Suite"  # or a .app/.exe path
 node open-live-set.mjs big-set.als --timeout 300    # default 120 seconds
 ```
 
@@ -100,11 +101,11 @@ Exit code 1, with `Error: …` on stderr.
 - **"offering to recover work from a crash"** — Live's recovery dialog is still
   up. Ask the user to answer it in Live and rerun, or whether to lose that work
   (then `--discard-recovery`).
-- **"would not open the Set"** — it was saved by a newer Live. Use `--app` with
-  a newer Live if one is installed.
-- **"not allowed assistive access"** — the Accessibility permission is missing
-  or stale (the script already retried with a fresh System Events). Have the
-  user grant it (toggle it off and on if it's already on).
+- **"would not open the Set"** — it was saved by a newer Live (Live on Windows
+  calls it corrupt). Use `--app` with a newer Live if one is installed.
+- **"not allowed assistive access"** (macOS) — the Accessibility permission is
+  missing or stale (the script already retried with a fresh System Events). Have
+  the user grant it (toggle it off and on if it's already on).
 - **"did not quit"** — Live is still running after the timeout. The error lists
   any dialog on screen; relay it.
 - **"did not swap Sets" / "No Live window showed"** — timed out. The error lists
@@ -124,15 +125,21 @@ Exit code 1, with `Error: …` on stderr.
 ## Gotchas
 
 - **Which Live:** the Set opens in the Live that's running. With none running,
-  macOS picks its default app for `.als` files. `--app` chooses one (app name or
-  `.app` path). `--new` uses the running Live and ignores `--app`; with none
-  running it launches `--app`, or Live. `--restart` relaunches the Live that was
-  running unless `--app` says otherwise.
+  the OS picks its default app for `.als` files. `--app` chooses one (app name,
+  or a `.app` or `.exe` path; on Windows the name is found under
+  `C:\ProgramData\Ableton`). `--new` uses the running Live and ignores `--app`;
+  with none running it launches `--app`, or Live. `--restart` relaunches the
+  Live that was running unless `--app` says otherwise.
 - **A Set saved by a newer Live won't open** in an older one.
 - **Same name:** Live windows show only the file name (`Untitled` for a new
   Set). If a window already had that name and Producer Pal wasn't running, the
   swap can't be seen, so the script returns once the name shows and adds a
   `warning`.
 - **Cold launches and big Sets are slow.** Raise `--timeout` when needed.
+- **Windows: a starting Live drops a Set handed to it**, so the script waits
+  until Live has finished starting (a few extra seconds after a startup dialog).
+- **Windows: Live's updater** can block a relaunch after `--restart` with an
+  "automatic update … in progress" box. The error quotes it; wait a minute and
+  rerun.
 - Live stays in the background, so the user's typing can't answer a dialog.
 - To look inside a Set without opening it, use `ableton-read-als`.

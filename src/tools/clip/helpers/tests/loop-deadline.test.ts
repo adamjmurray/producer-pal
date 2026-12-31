@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { CODE_EXEC_TIMEOUT_MS } from "#src/tools/clip/code-exec/code-exec-types.ts";
@@ -45,7 +43,7 @@ describe("computeLoopDeadline", () => {
     expect(isDeadlineExceeded(deadline!)).toBe(true);
   });
 
-  // The Timeout setting bottoms out at 1 second. Subtracting a flat 4s buffer
+  // The timeout settings bottom out at 1 second. Subtracting a flat 4s buffer
   // put the deadline in the past, so every loop stopped before its first
   // iteration and the whole call did nothing.
   it.each([1000, 2000, 4000])(

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +11,7 @@ import {
   expectEmptyArgsStep,
   expectFailedToolRun,
   expectCutOffWithNotice,
+  expectFilteredWithNotice,
   expectHttpFailure,
   expectParallelCalls,
   expectStreamFailure,
@@ -23,7 +22,6 @@ import {
   startChat,
   stubProviderFetch,
   toolLimitReachedAfter,
-  FILTER_NOTICE,
 } from "./raw-stream-harness";
 
 vi.mock(import("#webui/chat/sdk/mcp-tools"), async () => {
@@ -305,12 +303,7 @@ describe("OpenAI Responses stream to history", () => {
     it("says the content filter stopped the answer when it ends the response with no output", async () => {
       stubResponses([F.FILTERED]);
 
-      const history = await say(await gpt(), "Hmm");
-
-      expect(history).toStrictEqual([
-        { role: "user", content: "Hmm" },
-        { role: "assistant", content: FILTER_NOTICE, isError: true },
-      ]);
+      expectFilteredWithNotice(await say(await gpt(), "Hmm"), "Hmm");
     });
 
     it.each([

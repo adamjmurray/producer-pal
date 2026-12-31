@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
@@ -136,6 +134,15 @@ describe("mcpResultInjectedBlocks", () => {
         ],
       }),
     ).toStrictEqual([]);
+  });
+
+  it("marks an audio block without its base64", () => {
+    expect(
+      mcpResultInjectedBlocks([
+        { type: "text", text: "{}" },
+        { type: "audio", data: "UklGRg==", mimeType: "audio/wav" },
+      ]),
+    ).toStrictEqual(["[audio/wav block]"]);
   });
 
   it("drops an empty block, which carries nothing to store", () => {

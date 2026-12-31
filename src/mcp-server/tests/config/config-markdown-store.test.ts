@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -10,6 +8,7 @@ import {
   deleteConfigMarkdown,
   listConfigMarkdownFiles,
   listConfigMarkdownFilesRecursive,
+  readConfigMarkdown,
   skipIfUnreadable,
 } from "#src/mcp-server/helpers/config-store/config-markdown-store.ts";
 import { nodeWarn } from "#src/mcp-server/node-for-max-logger.ts";
@@ -42,6 +41,14 @@ function writeInSubdir(subdir: string, file: string): void {
   mkdirSync(join(getDir(), subdir), { recursive: true });
   writeFileSync(join(getDir(), subdir, file), "x");
 }
+
+describe("readConfigMarkdown", () => {
+  it("drops a leading BOM and keeps everything else as written", () => {
+    writeFileSync(join(getDir(), "context.md"), "\uFEFF  I like\uFEFF dub\r\n");
+
+    expect(readConfigMarkdown("context.md")).toBe("  I like\uFEFF dub\r\n");
+  });
+});
 
 describe("listConfigMarkdownFiles", () => {
   it("returns sorted .md basenames, ignoring other files", () => {
@@ -141,16 +148,22 @@ describe("deleteConfigMarkdown", () => {
     expect(nodeWarn).not.toHaveBeenCalled();
   });
 
-  it("warns and continues when unlink fails for a non-ENOENT reason", () => {
+  it("warns, returns false and carries on when unlink fails for a non-ENOENT reason", () => {
     // Unlinking a directory throws EISDIR (Linux) / EPERM (macOS) — a real
     // non-ENOENT failure with no mocking. The old file surviving on such an
     // error is the rename phantom-duplicate case, so it must warn rather than
-    // swallow silently.
+    // swallow silently, and say so to the caller.
     mkdirSync(join(getDir(), "adir.md"), { recursive: true });
 
-    deleteConfigMarkdown("adir.md");
-
+    expect(deleteConfigMarkdown("adir.md")).toBe(false);
     expect(nodeWarn).toHaveBeenCalledWith(expect.stringContaining("adir.md"));
+  });
+
+  it("returns true for a deleted file and for a missing one", () => {
+    writeFileSync(join(getDir(), "gone.md"), "x");
+
+    expect(deleteConfigMarkdown("gone.md")).toBe(true);
+    expect(deleteConfigMarkdown("gone.md")).toBe(true);
   });
 
   it("is inert under Vitest without a dir override", () => {

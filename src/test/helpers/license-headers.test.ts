@@ -1,26 +1,40 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
+import { LICENSE_HEADER } from "../../../config/license-header-lint-plugin.ts";
 import { throwOnFileViolations } from "./meta-test-helpers.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(__dirname, "..", "..", "..");
 
-const SOURCE_DIRS = ["src", "webui/src", "evals", "e2e", "scripts", "config"];
+const SOURCE_DIRS = [
+  "src",
+  "webui/src",
+  "evals",
+  "e2e",
+  "scripts",
+  "config",
+  "docs/.vitepress",
+];
+
+// Dependencies and build output
+const EXCLUDED_DIRS = [
+  "node_modules",
+  "coverage",
+  "docs/.vitepress/cache",
+  "docs/.vitepress/dist",
+];
 
 const EXCLUDED_FILES = [
   "src/notation/barbeat/parser/generated-barbeat-parser.js",
   "src/notation/modulation/parser/generated-modulation-parser.js",
 ];
 
-const EXPECTED_HEADER_START = "// Producer Pal";
-const EXPECTED_SPDX = "// SPDX-License-Identifier: MIT";
+const EXPECTED_HEADER = LICENSE_HEADER.split("\n");
 
 function getAllSourceFiles(dir: string, files: string[] = []): string[] {
   let entries: string[];
@@ -35,7 +49,7 @@ function getAllSourceFiles(dir: string, files: string[] = []): string[] {
     const fullPath = join(dir, entry);
 
     if (statSync(fullPath).isDirectory()) {
-      if (entry !== "node_modules" && entry !== "coverage") {
+      if (!EXCLUDED_DIRS.some((excluded) => fullPath.endsWith(excluded))) {
         getAllSourceFiles(fullPath, files);
       }
     } else {
@@ -60,23 +74,13 @@ function hasValidLicenseHeader(filePath: string): {
   // Handle shebang - header should come after it
   const startLine = lines[0]?.startsWith("#!") ? 1 : 0;
 
-  // Check for "// Producer Pal" at the expected position
-  if (!lines[startLine]?.startsWith(EXPECTED_HEADER_START)) {
-    return {
-      valid: false,
-      reason: `Missing "${EXPECTED_HEADER_START}" at line ${startLine + 1}`,
-    };
-  }
-
-  // Check for SPDX identifier within first few lines
-  const headerLines = lines.slice(startLine, startLine + 5);
-  const hasSpdx = headerLines.some((line) => line.includes(EXPECTED_SPDX));
-
-  if (!hasSpdx) {
-    return {
-      valid: false,
-      reason: `Missing SPDX license identifier`,
-    };
+  for (const [i, expected] of EXPECTED_HEADER.entries()) {
+    if (lines[startLine + i] !== expected) {
+      return {
+        valid: false,
+        reason: `Missing "${expected}" at line ${startLine + i + 1}`,
+      };
+    }
   }
 
   return { valid: true };
@@ -115,11 +119,7 @@ describe("License headers", () => {
     throwOnFileViolations(
       violations,
       `License header violations found (${violations.length} files)`,
-      `Expected format:\n` +
-        `  // Producer Pal\n` +
-        `  // Copyright (C) <year> <author>\n` +
-        `  // AI assistance: <AI tool> (<company>)  (if AI-assisted)\n` +
-        `  // SPDX-License-Identifier: MIT`,
+      `Expected format:\n${LICENSE_HEADER}`,
     );
     expect(violations).toHaveLength(0);
   });

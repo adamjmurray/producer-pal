@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { type Provider } from "#webui/types/settings";
@@ -40,6 +38,7 @@ export function ProviderSelector({
         <option value="vercel">Vercel AI Gateway</option>
         {/* Browsers without <hr> in <select> support just skip it */}
         <hr />
+        <option value="unsloth">Unsloth (local)</option>
         <option value="ollama">Ollama (local)</option>
         <option value="lmstudio">Bionic / LM Studio (local)</option>
         <option value="custom">Custom (OpenAI-compatible)</option>

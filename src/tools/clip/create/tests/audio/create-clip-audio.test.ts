@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
@@ -96,6 +94,19 @@ describe("createClip - audio clips", () => {
         length: "4bar", // 16 beats = 4 bars in 4/4
         warping: true,
       });
+    });
+
+    it("reports a length measured from where the region starts", async () => {
+      const { clip } = setupSessionAudioClipMocks({ clipLength: 16 });
+
+      clip.properties.start_marker = 4;
+
+      const result = await createClip({
+        slot: "0/0",
+        sampleFile: "/path/to/kick.wav",
+      });
+
+      expect(result).toStrictEqual(expect.objectContaining({ length: "3bar" }));
     });
 
     it("should create audio clip with name and color", async () => {

@@ -140,12 +140,15 @@ PitchedItem
 
 // Pitched note token: letter + optional accidental (immediately after) +
 // optional absolute octave + any-order suffix modifiers (octave marks,
-// /duration, dynamic).
+// /duration, dynamic). An absolute octave with octave marks (`C4'`) fails the
+// parse: models wrote `C4'` meaning C4, so it pins neither reading.
 // The accidental must immediately follow the letter so that `Cb` = C-flat while
 // a bare `b` = note B — this is the load-bearing rule that makes accidentals
 // unambiguous in a whitespace-tokenized stream.
 NoteToken
-  = letter:[A-Ga-g] acc:Accidental? oct:AbsoluteOctave? suffixes:NoteSuffix* rep:Repeat? {
+  = letter:[A-Ga-g] acc:Accidental? oct:AbsoluteOctave? suffixes:NoteSuffix*
+    &{ return oct == null || !suffixes.some(function (s) { return s.type === "octave"; }); }
+    rep:Repeat? {
       var octaveShift = 0;
       var duration = null;
       var dynamic = "normal";
@@ -226,11 +229,12 @@ ChordToken
     }
 
 // Individual note inside a bracket chord: letter + optional accidental +
-// optional absolute octave + optional octave marks. Trailing _h consumes
-// inter-note whitespace inside the bracket. Marks can't be followed by an
-// accidental, as on NoteToken.
+// optional absolute octave or octave marks, not both (as on NoteToken).
+// Trailing _h consumes inter-note whitespace inside the bracket. Marks can't be
+// followed by an accidental, as on NoteToken.
 ChordNote
-  = letter:[A-Ga-g] acc:Accidental? oct:AbsoluteOctave? octaves:ChordNoteMarks _h {
+  = letter:[A-Ga-g] acc:Accidental? oct:AbsoluteOctave? octaves:ChordNoteMarks
+    &{ return oct == null || octaves.length === 0; } _h {
       var shift = 0;
       for (var i = 0; i < octaves.length; i++) {
         shift += octaves[i] === "'" ? 1 : -1;

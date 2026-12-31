@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
@@ -179,6 +177,9 @@ describe("ppal-plugin-host", () => {
     await expect(
       pluginHost({ deviceId: "9", action: "set", params: [] }),
     ).rejects.toThrow("needs `params`");
+    await expect(pluginHost({ deviceId: "9", action: "set" })).rejects.toThrow(
+      "needs `params`",
+    );
     await expect(pluginHost({ deviceId: "9", action: "raw" })).rejects.toThrow(
       "needs `message`",
     );

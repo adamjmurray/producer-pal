@@ -31,31 +31,54 @@ command to fix anything that's off:
 
 - the device is a debug build (`npm run build:debug`); it doesn't check the
   build is current
-- the User Library's remote script matches, and so does the one a running Live
-  loaded (`npm run install:remote-script -- --probe --reload`)
-- the plug-in wrappers match (`npm run install:plugin-host`)
+- the User Library's remote script is the plain copy from this checkout
+  (`npm run install:remote-script`), and a running Live loaded that copy (else
+  restart Live). The dev copy with `/probe` and `/reload` is refused: a model
+  that runs `install-producer-pal` overwrites it with the plain copy, and every
+  later connect then says to restart Live. A Live that is running but doesn't
+  answer fails too: select Producer Pal as a control surface, or quit Live
+- the companion devices (plug-in wrappers, MPE adapter) match
+  (`npm run install:plugin-host`)
 
 A version number can't catch this: two branches can share one. To test a
 different build on purpose, set `E2E_INSTALL_CHECK=false`. It's skipped when
 `MCP_URL` names another machine.
 
-### Before a full run: restart Live
+### Before a full run: quit every other Live
 
-Quit Live completely and reopen it (or leave it closed — the tests open it)
-before running the whole suite. Every Set load leaves about 0.8 MB on Live's V8
-heap that is never freed, and a full run loads a Set about 2,000 times. On a
-Live that has already been through a run, that ends in a V8 out-of-memory crash
-part-way through. See
+A second Live (another version, say) holds the MCP port, so the tests talk to
+the wrong one and every test times out.
+
+The Live under test can be open or closed. It needn't be freshly started, unless
+you opened hundreds of Sets in it yourself: the harness only counts its own.
+
+### The harness restarts Live
+
+Every Set load leaves about 1 MB on Live's V8 heap that is never freed, and Live
+crashes at about 1,350 loads. A full run opens about 1,500 Sets, so the harness
+kills and relaunches Live once it has loaded 1,000, and prints a line saying so.
+See
 [performance.md](../../dev/live-api/performance.md#v8-heap-grows-per-set-load).
 
-On Windows Live's memory grows much faster (about 0.1 GB a minute), and a full
-run crashes Live in V8 even from a fresh start. The harness relaunches it and
-carries on, so expect one crash, and a retry on the test it hit.
+The count belongs to the running Live, so loads from earlier runs and evals
+count too, and a single-file run can hit the limit. To change the limit:
 
-Quit every other Live too. A second Live (another version, say) holds the MCP
-port, so the tests talk to the wrong one and every test times out.
+```bash
+E2E_MAX_SET_LOADS=500 npm run e2e:mcp
+```
 
-A single file doesn't need a restart.
+### Measuring the leak
+
+```bash
+E2E_MEASURE_HEAP=true npm run e2e:mcp
+```
+
+Records Live's V8 heap after each test, then prints how much it grew per Set
+load and which files grew it more than that. Every reading is kept in
+`test-reports/live-heap/`, one file per run. macOS only.
+
+Go by files, not single tests: garbage V8 hasn't collected yet moves the heap by
+about 5 MB either way. Run a suspicious file by itself to confirm it.
 
 ### Code execution tests
 
@@ -126,8 +149,8 @@ Tests automatically:
 
 1. Open a Live Set from `e2e/live-sets/` in Ableton Live
 2. Click away the dialogs that block the swap — "Save changes before closing?"
-   and, after a crash, "recover your work?" (AppleScript on macOS, UI Automation
-   on Windows)
+   and, after a crash or a harness restart, "recover your work?" (AppleScript on
+   macOS, UI Automation on Windows)
 3. Wait for the running MCP server to go away and the new Set's to answer
 4. Run the test suite
 
@@ -200,6 +223,11 @@ A suite that opens a Live 13 Set skips itself on Live 12:
 `describe.skipIf(!LIVE_13_OR_NEWER)` from `e2e/mcp/e2e-test-set.ts`, with
 `setupMcpTestContext` called inside the `describe` so no hook opens the Set. It
 reads the version from the app bundle `ABLETON_APP` names.
+
+Tests of what Live 12.3 lacks skip on it with `it.skipIf(LIVE_12_3)` from the
+same file. Live renamed some device params after 12.3, so a test that sends or
+expects one gets its name from `paramName()` in
+`device/helpers/param-name-test-helpers.ts`.
 
 A Set opens only in the Live that saved it or a newer one. Point an older Live
 at a Set a newer one saved and Live puts up a modal instead of opening it — the

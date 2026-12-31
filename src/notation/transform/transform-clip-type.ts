@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
@@ -72,18 +70,23 @@ export function wrongClipTypeStatements(
  * that doesn't parse says nothing here: the write that refuses it reports it.
  * @param transformString - The transform expressions
  * @param isAudio - Whether the clip is audio
- * @param timeSigDenominator - The clip's meter denominator
+ * @param timeSigNumerator - Numerator of the meter to read time ranges in
+ * @param timeSigDenominator - Denominator of the meter to read time ranges in
  * @returns Why it does nothing, or null when some of it applies or can't be read
  */
 export function transformIgnoredForClipType(
   transformString: string,
   isAudio: boolean,
+  timeSigNumerator: number,
   timeSigDenominator: number,
 ): string | null {
   let ast: TransformStatement[];
 
   try {
-    ast = parseTransform(transformString, { timeSigDenominator });
+    ast = parseTransform(transformString, {
+      timeSigDenominator,
+      beatsPerBar: timeSigNumerator,
+    });
   } catch {
     return null;
   }

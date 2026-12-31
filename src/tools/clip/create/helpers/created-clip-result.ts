@@ -1,14 +1,15 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
 import {
   abletonBeatsToBarBeat,
   abletonBeatsToDuration,
 } from "#src/notation/barbeat/time/barbeat-time.ts";
 import { type TransformCounts } from "#src/notation/transform/transformed-count.ts";
+import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 import { audioClipTiming } from "#src/tools/clip/helpers/audio-clip-timing.ts";
+import { arrangementSpanOf } from "#src/tools/shared/arrangement/arrangement-clip-resize.ts";
 import { getClipNoteCount } from "#src/tools/shared/clip/clip-notes.ts";
 import { clipRegionWrites } from "#src/tools/shared/clip/clip-region-writes.ts";
 import { slotPath } from "#src/tools/shared/validation/helpers/object-paths.ts";
@@ -190,7 +191,8 @@ export interface ClipResultObject {
   color?: string;
   /** The scenes the destination had to make ("s8-s9"), when it made any. */
   created?: string;
-  /** The span left on the arrangement, when a later clip of the call cut it short */
+  /** The span on the arrangement, when it isn't `length`: a later clip of the
+   * call cut it short, or Live made an audio clip shorter than its sample */
   arrangementLength?: string;
   /** What the call asked for that the clip didn't get, or what it replaced */
   detail?: string;
@@ -275,11 +277,28 @@ export function buildClipResult(
       clipResult.warping = timing.warping;
     }
 
+    const regionBeats = timing.endBeats - timing.startBeats;
+
     clipResult.length = abletonBeatsToDuration(
-      timing.endBeats - timing.startBeats,
+      regionBeats,
       timeSigNumerator,
       timeSigDenominator,
     );
+
+    // An unwarped clip made just before another clip stops at that clip, so it
+    // spans less than its sample.
+    const span = view === "session" ? regionBeats : arrangementSpanOf(clip);
+
+    if (Math.abs(span - regionBeats) > SAME_TIME_EPSILON) {
+      // A span on the timeline is in the song's meter, not the clip's.
+      const song = songMeter();
+
+      clipResult.arrangementLength = abletonBeatsToDuration(
+        span,
+        song.numerator,
+        song.denominator,
+      );
+    }
   }
 
   return { ...clipResult, ...landed };

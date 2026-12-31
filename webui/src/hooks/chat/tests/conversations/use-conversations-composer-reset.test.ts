@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -90,6 +88,44 @@ describe("useConversations composer reset", () => {
       await act(() => result.current.switchConversation(mintedId));
 
       expect(props.resetComposer).not.toHaveBeenCalled();
+    });
+  });
+
+  // The screen ends up blank, so a draft left behind would go out in an
+  // unrelated new chat.
+  describe("switching to a conversation that can't be opened", () => {
+    it("resets the composer when the conversation is gone", async () => {
+      const { props, state, result } = await setupHook();
+
+      await saveWithMessage(state, result);
+
+      await act(() => result.current.switchConversation("deleted-id"));
+
+      expect(result.current.activeConversationId).toBeNull();
+      expect(props.resetComposer).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the composer when an empty new chat stays on screen", async () => {
+      const { props, result } = await setupHook();
+
+      await act(() => result.current.switchConversation("deleted-id"));
+
+      expect(props.resetComposer).not.toHaveBeenCalled();
+    });
+
+    it("resets the composer when leaving for a voice conversation", async () => {
+      const { props, state, result } = await setupHook();
+
+      await saveWithMessage(state, result);
+
+      const voiceId = crypto.randomUUID();
+
+      await saveConversation(
+        createTestRecord({ id: voiceId, sessionType: "voice" }),
+      );
+      await act(() => result.current.switchConversation(voiceId));
+
+      expect(props.resetComposer).toHaveBeenCalledTimes(1);
     });
   });
 

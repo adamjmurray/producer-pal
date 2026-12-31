@@ -1,11 +1,9 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { parseCompactJSLiteral } from "#src/shared/compact/compact-parser.ts";
-import { toCompactJSLiteral } from "#src/shared/compact/compact-serializer.ts";
+import { parseCompactJSLiteral } from "#src/shared/mcp/compact-parser.ts";
+import { toCompactJSLiteral } from "#src/shared/mcp/compact-serializer.ts";
 
 describe("parseCompactJSLiteral - primitives", () => {
   it("parses strings", () => {

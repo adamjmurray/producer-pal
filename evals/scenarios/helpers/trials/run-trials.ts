@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -9,6 +7,7 @@
  */
 
 import { type ModelSpec } from "#evals/shared/parse-model-arg.ts";
+import { writeSavedConversation } from "#evals/conversations/saved-conversation.ts";
 import { type ThinkingByModel } from "../../run-env/parse-thinking-arg.ts";
 import { type DeciderSettings } from "../judge/decider-first-judge.ts";
 import { type JudgeOverride } from "../judge/judge-section.ts";
@@ -21,7 +20,10 @@ import {
 } from "../json-results/result-conversion.ts";
 import { buildSkippedResult } from "../json-results/skip-scenario.ts";
 import { type JsonEvalResult } from "../json-results/types.ts";
-import { writeJsonResult } from "../json-results/writer.ts";
+import {
+  conversationFilePath,
+  writeJsonResult,
+} from "../json-results/writer.ts";
 import { printResultBlock } from "../reporting/result-printer.ts";
 import { type ResumedTrials } from "./resume/resumed-trials.ts";
 
@@ -34,6 +36,8 @@ export interface TrialRunOptions {
   usage?: boolean;
   outputTokens?: number;
   save?: boolean;
+  /** Save passing trials' conversations too (`--save-passing`). */
+  savePassing?: boolean;
 }
 
 /** Shared context for a single eval run */
@@ -104,6 +108,20 @@ export async function runTrial(
   }
 
   printResultBlock(jsonResult);
+
+  // Passing trials only on request: a conversation carries the whole Skills
+  // text, and a full run makes hundreds.
+  if (
+    options.save !== false &&
+    scenarioResult.conversation != null &&
+    (jsonResult.result === "fail" ||
+      (jsonResult.result === "pass" && options.savePassing === true))
+  ) {
+    const path = conversationFilePath(jsonResult);
+
+    await writeSavedConversation(path, scenarioResult.conversation);
+    console.log(`Conversation: ${path} (scripts/chat --resume <path>)`);
+  }
 
   return jsonResult;
 }

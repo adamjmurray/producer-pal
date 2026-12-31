@@ -80,13 +80,18 @@ its (unique) name rather than an index.
 it is a 409 naming the track that has it. Only each track's top-level devices
 are checked, so one inside a rack doesn't count.
 
-**A preset holding Producer Pal is a 409 too.** A rack preset, or one saved from
-a Set, can hold the device inside. Name matching can't see that, so after the
-load the script looks through what Live added (chains, return chains, drum
-pads), deletes the devices that hold it, and answers 409 "nothing was loaded". A
-track the request made is deleted as well. If the delete fails, the 409 says to
-remove the new device by hand. It matches by device name, so a renamed Producer
-Pal isn't caught.
+**A preset holding Producer Pal loads without it.** A rack preset, or one saved
+from a Set, can hold the device inside. Name matching can't see that, so after
+the load the script looks through what Live added (chains, return chains, drum
+pads) and deletes each Producer Pal inside. The rest of the preset stays, a
+chain that held nothing else is left empty, and the answer has
+`removed_producer_pal: true`. `/hotswap` does the same. It matches by device
+name, so a renamed Producer Pal isn't caught.
+
+A preset that is Producer Pal itself, or one it can't be deleted from, is
+deleted whole and answered 409 "nothing was loaded". A track the request made is
+deleted as well. If that delete fails, the 409 says to remove the new device by
+hand.
 
 **Hotswap mode is turned off first**: with it on (Live's own, from a device's
 hotswap button), `load_item` replaces that device instead of adding one.

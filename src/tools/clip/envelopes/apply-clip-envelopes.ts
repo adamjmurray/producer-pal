@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 // Writing the `envelopes` param. Runs last in a clip's update, on the clip the
@@ -12,10 +10,8 @@ import { type ClipResult } from "#src/tools/clip/helpers/clip-results.ts";
 import { type EnvelopeLine } from "./envelope-lines.ts";
 import { envelopeSlotOf } from "./envelope-track.ts";
 import { applyArrangementEnvelopes } from "./arrangement/apply-arrangement-envelopes.ts";
-import {
-  canWriteEnvelopePoints,
-  writeEachLine,
-} from "./write-envelope-lines.ts";
+import { canWriteEnvelopePoints } from "./points/line-refusal.ts";
+import { writeEachLine } from "./write-envelope-lines.ts";
 
 /**
  * Write one clip's automation, reporting what landed on its own entry. A

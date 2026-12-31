@@ -23,10 +23,9 @@ orchestrator (not you) reviews, runs Live/e2e, commits and pushes.
 - Read `AGENTS.md` at the worktree root first. It's binding: license headers,
   naming, file-size limits, imports, null checks, Live API rules, warning
   capture, write pipeline, comment style ("How to Write").
-- License header on a new file: `// Copyright (C) 2026 Adam Murray` and
-  `// AI assistance: Claude (Anthropic)` (plain "Claude", never a model name).
-  On an existing file, append to the end of the lists only if you're not already
-  there.
+- License header on a new file: `// Copyright (C) Producer Pal contributors`,
+  then `// SPDX-License-Identifier: MIT`. Leave the header of an existing file
+  alone.
 - No Linear ticket ids (`AJM-NNN`) anywhere in the repo.
 - Don't touch protected files listed in AGENTS.md (lint-suppression limits,
   comment limits, naming limits, coverage thresholds, jscpd threshold,

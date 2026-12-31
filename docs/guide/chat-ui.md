@@ -1,4 +1,7 @@
 ---
+description:
+  Guide to Producer Pal's built-in Chat UI, a browser-based AI chat for Ableton
+  Live. Conversation history, voice mode, subagents, presets, and settings.
 outline: [2, 3]
 ---
 
@@ -120,8 +123,8 @@ During conversations, you'll see:
 
 ### Expandable Thoughts
 
-Some AI models output "thoughts". When they do, you can click "Thought about:"
-sections to see the AI's reasoning process:
+Some AI models output "thoughts". When they do, you'll see a section marked 💭
+with the first line of the thought. Click it to see the AI's reasoning process:
 
 ![Expandable thoughts](/img/producer-pal-chat-expandable-thoughts.png)
 
@@ -147,21 +150,26 @@ so branching often won't clutter your history.
 
 ## Message Input
 
-### Thinking Toggle
+### Thinking Level {#thinking-toggle}
 
-The thinking toggle next to the text area controls how much reasoning effort the
-AI uses for the next message. Click it to cycle through three levels:
+The 🧠 button next to the text area sets how much the AI thinks before it
+answers. Click it to pick a level:
 
-- <img src="/img/thinking-off.png" alt="Off" width="40" class="no-zoom" style="display:inline;vertical-align:middle;margin:0"/>
-  **Off** - The least thinking the model allows
-- <img src="/img/thinking-default.png" alt="Default" width="40" class="no-zoom" style="display:inline;vertical-align:middle;margin:0"/>
-  **Default** - Let the AI decide
-- <img src="/img/thinking-max.png" alt="Max" width="40" class="no-zoom" style="display:inline;vertical-align:middle;margin:0"/>
-  **Max** - Maximum thinking effort
+- **Default** - Let the AI decide
+- **Off** - The least thinking the model allows
+- **Minimal**, **Low**, **Medium**, **High**, **Extra high**, **Max** - More
+  thinking, which is slower and uses more tokens
+
+The menu lists only the levels the current model takes. Bars after the brain
+show the level; none means Default, and a grey brain means Off. If a saved level
+isn't one the model takes, the nearest one it does take is used. The button is
+hidden for models with no thinking setting. The Custom (OpenAI-compatible)
+provider offers only Default, Low, Medium and High; any other saved level counts
+as Default.
 
 The default thinking level for new conversations is set in
-[Connection settings](#connection). The toggle in the message input area
-overrides it for individual messages.
+[Connection settings](#connection). The menu in the message input area overrides
+it for individual messages.
 
 ### Text Area & Send
 
@@ -280,8 +288,8 @@ but for speech:
 - **Voice label** - Shows the active voice. It turns amber when you change the
   voice in settings mid-session, as a reminder that the change applies on the
   next Stop → Talk.
-- **Thinking toggle** - The same per-session reasoning-effort control as in
-  chat.
+- **Thinking level** - The same per-session thinking menu as in chat. OpenAI
+  only: Gemini's voice model has no thinking setting, so the menu is hidden.
 
 ### Transcript
 
@@ -294,7 +302,8 @@ revisit them later.
 ### Rate limits
 
 If OpenAI rate-limits your account mid-session, an error banner shows a
-countdown and a **Retry** button that activates once the limit clears.
+countdown and retries on its own when it ends. After five retries in a row it
+stops, and you can click **Retry now** to try again.
 
 ::: tip Hitting rate limits?
 
@@ -335,48 +344,86 @@ The Connection tab is where you choose and configure your AI provider and model:
 
 <img src="/img/producer-pal-chat-settings-connection.png" alt="Connection settings" width="500"/>
 
-- **Provider** - Choose from Google, Mistral, OpenAI, Anthropic, Ollama (local),
-  Bionic / LM Studio (local), OpenRouter, Vercel AI Gateway, or Custom
-  (OpenAI-compatible)
+- **Provider** - Choose from Google, Mistral, OpenAI, Anthropic, Unsloth
+  (local), Ollama (local), Bionic / LM Studio (local), OpenRouter, Vercel AI
+  Gateway, or Custom (OpenAI-compatible)
 - **API Key** - Your API key (for cloud providers)
 - **Test Connection** - Verify your provider settings work before saving
 - **Model** - Select a model or enter a custom model name
-- **Thinking** - Default thinking level for new conversations (Off, Default, or
-  Max). Can also be overridden per-message using the thinking toggle in the
-  message input area
+- **Thinking** - Default thinking level for new conversations. Lists the levels
+  the selected model takes. Can also be overridden per-message using the
+  thinking menu in the message input area
 - **Small model mode** - Reduces tool descriptions to save context for local
-  models. Recommended when using Ollama or Bionic
+  models. Recommended when using Unsloth, Ollama or Bionic. On a phone or
+  another computer, it applies to that browser only
+  ([remote access](/installation/remote-access))
 
-#### Local AI settings (Ollama, Bionic)
+#### Local AI settings (Unsloth, Ollama, Bionic) {#local-ai-settings-ollama-bionic}
 
 <img src="/img/producer-pal-chat-settings-connection-ollama.png" alt="Ollama settings" width="500"/>
 
 Use **Test Connection** to confirm your local model server is running and
 reachable at the configured URL.
 
-Local models, such as those you can run with Ollama, do not require any API
-keys. Instead, they have a configurable URL.
+Local models have a configurable URL. Only Unsloth needs an API key: create one
+in Unsloth under **Settings** &rarr; **API & Deploy**.
 
-- **URL** - Server address (default: `http://localhost:11434` for Ollama,
-  `http://localhost:1234` for Bionic)
-- **Model** - Select from installed models
+- **URL** - Server address (default: `http://localhost:8888` for Unsloth,
+  `http://localhost:11434` for Ollama, `http://localhost:1234` for Bionic)
+- **Model** - Pick from the models the server has downloaded (loaded ones are
+  marked), or choose **Other...** to type a name. If the server can't be
+  reached, Ollama shows a list of suggested models (with **Other...**) and
+  Bionic shows a box to type the name. Bionic lists each model once, with its
+  quantization, such as Q4_K_M, and how many variants you've downloaded. Only
+  the variant selected in Bionic loads; switch variants there. Unsloth's list
+  needs the API key first
+- **Context size (tokens)** (Ollama and Bionic) - How much conversation the
+  model holds. Type a size and click **Apply**; leave it empty to use the
+  server's own size. The model's maximum, and the size it's loaded at, are shown
+  under the box. A size above the maximum is refused. Applying works like this:
+  - **Bionic / LM Studio**: loads the model at that size, after asking you. If
+    the model is loaded at a different size, it reloads, and anything else using
+    it is affected. If it's listed as not loaded, check the app before you
+    agree: the list can be wrong, and loading the model again may start a second
+    copy that uses more memory. Progress shows while it loads, and if it fails
+    (not enough memory, say) LM Studio's error is shown.
+  - **Ollama**: makes a copy of the model at that size (named like
+    `qwen3-ctx32768:30b`, sharing the model's files; nothing is downloaded).
+    Once you **Save**, new conversations chat with the copy. Ollama ignores a
+    size sent with the chat, so a copy is the only way.
+
+  The size is saved per model with your other settings (**Save**). An open
+  conversation keeps the Ollama copy it started with; a new size applies to new
+  conversations. LM Studio's size is on the server, so a reload affects open
+  conversations too.
 
 The default is almost always right. Change it if:
 
-- You've modified the port in your Ollama or Bionic installation
-- You're running Ollama or Bionic on a different computer on your local network
+- You've modified the port in your local AI app
+- You're running the local AI app on a different computer on your local network
   (or anywhere on the Internet). This allows another computer to handle the
   resource-intensive language model processing while your main computer focuses
   on running Ableton Live. Replace `localhost` with the other computer's network
-  address (e.g., `http://192.168.1.100:11434`)
+  address (e.g., `http://192.168.1.100:11434`). This doesn't work with Unsloth,
+  which refuses calls from the chat UI unless Unsloth runs on the same computer
+  as Live.
+
+Keep the default to chat from a phone or another computer with the local AI on
+Live's computer: Producer Pal passes the chat through (see
+[Remote Access](/installation/remote-access#chat-from-a-phone-or-another-computer)).
+It passes only what the chat needs: chatting, listing models, and setting a
+context size (for Ollama, only a copy of a model you've already downloaded).
+Downloading and deleting models are never passed through. While Remote Control
+or a web tunnel is on, anyone who can reach Producer Pal can also load and
+unload Bionic / LM Studio models (never download or delete).
 
 #### Voice
 
 There's no separate Voice tab. Select a voice model on this **Connection** tab
 (**GPT Realtime 2.1 (Voice)** or **GPT Realtime 2.1 Mini (Voice)** for OpenAI,
-**Gemini 4 Live (Voice)** for Google) and a **Voice** dropdown and a collapsible
-**Voice Settings** section appear below it. See [Voice Mode](#voice-mode) for
-what it does.
+**Gemini 4 Live (Voice)** for Google) and a **Voice** dropdown, a **Language**
+dropdown and a collapsible **Voice Settings** section appear below it. See
+[Voice Mode](#voice-mode) for what it does.
 
 <img src="/img/producer-pal-chat-settings-voice.png" alt="Voice settings" width="500"/>
 
@@ -385,6 +432,8 @@ what it does.
   recommended for the best audio quality); Google offers Puck, Charon, Kore, and
   more. The voice locks once a session starts talking, so changing it applies on
   the next session (Stop, then Talk).
+- **Language** - The language the assistant is told to speak (default: English).
+  A change applies on the next session.
 
 ##### Voice Settings
 
@@ -472,7 +521,8 @@ settings.
 
 Unlike the rest of a preset, notation also lives on the device. Loading a preset
 that carries one and Saving changes the default notation for MCP clients and the
-device Setup pane too, the same as setting it directly on the Tools tab.
+device Setup pane too, the same as setting it directly on the Tools tab (except
+on a phone or another computer, where it applies to that browser only).
 Conversations already open are unaffected, each keeping the notation it started
 with, and a preset used as the **Subagent preset** applies its notation only to
 its own worker, never to the device.
@@ -482,8 +532,8 @@ its own worker, never to the device.
 ### Tools
 
 The Tools tab controls which tools the chat UI's AI can call. With a cloud model
-you can leave everything on. With a local model (Ollama or Bionic), enable only
-the tools you need, because the context savings matter.
+you can leave everything on. With a local model (Unsloth, Ollama or Bionic),
+enable only the tools you need, because the context savings matter.
 
 Disabling a tool also drops the part of the
 [Producer Pal Skills](/guide/customizing-skills) that teaches it. Turn off
@@ -530,7 +580,16 @@ also turns the tool on at the device level (MCP clients and the
 [REST API](/guide/rest-api) will see it too). It is off by default; see
 [Direct Live API](/features/tools#ppal-live-api) for why. It is still pinned to
 the conversation like the rest of the toolset, so flipping the device flag
-doesn't add or remove the tool mid-chat.
+doesn't add or remove the tool mid-chat. On a phone or another computer it is
+read-only: change it on Live's computer.
+
+**Send sample audio to MCP clients**, below the tool groups, lets other AI apps
+ask for an audio clip's source file. It is off by default and saved on Live's
+computer, and it is the same setting as **Sample Audio** on the device's Setup
+tab. On a phone or another computer it is read-only: change it on Live's
+computer. It does nothing for the Chat UI's own AI, which can't listen to audio.
+Few apps and models are known to understand it yet: see
+[Sample audio](/features/tools#sample-audio).
 
 The **Notation** dropdown, at the bottom of the **Clip** group, chooses how the
 AI reads and writes clip notes: **[bar|beat](/features/midi-notation#bar-beat)**
@@ -539,7 +598,9 @@ AI reads and writes clip notes: **[bar|beat](/features/midi-notation#bar-beat)**
 with chord symbols, friendly to small/local models). See
 [MIDI Notation](/features/midi-notation) for the tradeoffs. Like the Live API
 toggle, this mirrors the device's Setup pane, so changing it here also changes
-the default for MCP clients and the [REST API](/guide/rest-api).
+the default for MCP clients and the [REST API](/guide/rest-api). On a phone or
+another computer, it starts from the device's notation, but a change applies to
+that browser only.
 
 Each chat conversation locks the notation it started with, so the switch takes
 effect in a **new conversation**. An open chat keeps reading and writing the
@@ -554,17 +615,18 @@ cards use the one User Library path at the top of the tab.
 
 - **Max for Live device:** copies the Producer Pal device you loaded into your
   User Library, so every Live Set can find it. The device shows a **Finish
-  installation…** button until it's there (and the remote script and plug-in
-  wrapper devices are current); the button opens this tab. A development
-  (unfrozen) device can't be copied, but it can install the plug-in wrapper
-  devices. A Live Set remembers the file a device was loaded from, so a device
-  loaded from Downloads stays tied to that file. Once the remote script is
-  running and your User Library has a copy that is the same version or newer,
-  **Swap** replaces the device in your Set with it. The AI connection drops for
-  a moment while the new device starts. Save your Live Set afterwards so it
-  keeps using the User Library copy. The card also says whether the two
-  [plug-in wrapper devices](/guide/plugins) are in your User Library, and
-  installs them along with the device.
+  installation…** button until it's there (and the remote script and companion
+  devices are current); the button opens this tab. A development (unfrozen)
+  device can't be copied, but it can install the companion devices. A Live Set
+  remembers the file a device was loaded from, so a device loaded from Downloads
+  stays tied to that file. Once the remote script is running and your User
+  Library has a copy that is the same version or newer, **Swap** replaces the
+  device in your Set with it. The AI connection drops for a moment while the new
+  device starts. Save your Live Set afterwards so it keeps using the User
+  Library copy. The card also says whether the companion devices (the two
+  [plug-in wrapper devices](/guide/plugins), the MPE adapter and the
+  [PPal Listener](/features/tools#ppal-read-track)) are in your User Library,
+  and installs them along with the device.
 - **Control Surface remote script:** installs the Producer Pal
   [remote script](/guide/remote-script), which adds clip automation, undo and
   redo, and loading plug-ins, Max for Live devices and presets. It shows whether
@@ -587,7 +649,7 @@ on the device:
 
 - **Warn when installation is incomplete** - On by default. The device shows
   **Finish installation…** while its User Library copy, the remote script or a
-  plug-in wrapper device is missing or out of date. It gives way to the **Update
+  companion device is missing or out of date. It gives way to the **Update
   available** notice, which sits in the same spot. Turn this off and the device
   never shows it.
 - **Automatically check for new versions** - On by default. Producer Pal asks
@@ -598,7 +660,8 @@ on the device:
 Both checkboxes apply immediately (no Save) and are machine-wide: they are
 stored in `~/.producer-pal/settings.json` and also govern the device's own
 notices. The `×` beside the `(update)` link dismisses that version's notice in
-both places; a later release brings it back.
+both places; a later release brings it back. The same file holds the
+[tool timeouts](/guide/timeouts), which you edit by hand.
 
 Under **Remote Control**, **Allow other computers to connect** is the same
 setting as the **Remote Control** toggle on the device (see the
@@ -643,17 +706,30 @@ When "Show message token usage" is enabled in [Preferences](#preferences), each
 AI response shows a token summary:
 
 ```
-tokens: INPUT (NEW new) → OUTPUT (REASONING reasoning)
+tokens: INPUT (NEW new) (CACHED cached) → OUTPUT (REASONING reasoning) · SPEED tok/s · TIME to first token
 ```
 
 - **Input** - Total input tokens for this step. Input tokens accumulate across
   messages because each request includes the full conversation history
 - **New** - How many input tokens are new content compared to the previous step
   (omitted on the first message)
+- **Cached** - How many input tokens were read from the provider's cache (only
+  shown when non-zero)
 - **Output** - Tokens generated by the AI
 - **Reasoning** - Tokens spent on thinking/reasoning, which are a subset of the
   output token count (only shown when non-zero)
+- **Speed** and **time to first token** - Output tokens per second, and how long
+  the first output took to arrive. Each is left out when it can't be measured
+- **Context** (Unsloth, Ollama and Bionic only) - How full the model's context
+  window is after this step (its input plus output). It turns amber at 70% and
+  red at 90%. A local server may quietly drop older messages when the window
+  fills, which can make the model lose track. When that seems to have happened,
+  or the window is almost full, a warning suggests compacting the conversation
+  (🗜). To get an error instead of dropped messages in Bionic / LM Studio, set
+  **Context Overflow** to **Stop at Limit** (see
+  [local model tips](/installation/local-ai#tips))
 
 On wider screens, the conversation history sidebar also shows per-conversation
-token totals in the format `tokens: INPUT → OUTPUT`, representing cumulative
-usage across the entire conversation.
+token totals in the format `tokens: INPUT (CACHED cached) → OUTPUT`,
+representing cumulative usage across the entire conversation. The cached part is
+left out when it's zero.

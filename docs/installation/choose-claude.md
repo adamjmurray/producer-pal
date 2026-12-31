@@ -1,3 +1,9 @@
+---
+description:
+  Which Claude setup is best for Ableton Live? Compare Claude Desktop, Claude
+  Code, the built-in Chat UI, and Claude Web for use with Producer Pal.
+---
+
 # Using Claude with Producer Pal
 
 Anthropic's Claude models work great with Producer Pal. A Claude subscription

@@ -1,6 +1,4 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 /**
@@ -102,7 +100,9 @@ async function expectPadInstrument(
 async function forceAfterSkip(): Promise<void> {
   const { detail } = await writeSample("pAb1", true);
 
-  expect(detail).toContain("settings are gone");
+  expect(detail).toContain(
+    "settings are gone; any automation on the old device is gone",
+  );
 }
 
 /**
@@ -140,7 +140,9 @@ function padSwapTests(
 
     // The swap is destructive, so the target's own entry says what it cost.
     expect(detail).toContain("force:true");
-    expect(detail).toContain("settings are gone");
+    expect(detail).toContain(
+      "settings are gone; any automation on the old device is gone",
+    );
     expect(warnings).toStrictEqual([]);
 
     const devices = await padDevices(padName);

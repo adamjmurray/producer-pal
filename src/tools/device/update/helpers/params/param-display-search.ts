@@ -1,10 +1,9 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import {
   type ParamNumericRange,
+  clampedToRangeDetail,
   displayAt,
   pointAt,
 } from "#src/tools/shared/device/helpers/params/param-numeric-range.ts";
@@ -23,12 +22,14 @@ const BINARY_SEARCH_ITERATIONS = 30;
  * @param param - LiveAPI parameter object
  * @param targetDisplay - Target value in display units
  * @param range - The parameter's numeric display range
+ * @param writtenText - The value as the caller wrote it, unit and all
  * @returns The raw value to set, or why the range gives nothing to aim at
  */
 export function findRawValueForDisplay(
   param: LiveAPI,
   targetDisplay: number,
   range: ParamNumericRange,
+  writtenText: string,
 ): ParamStep<number> {
   const { rawMin, rawMax, minValue, maxValue } = range;
 
@@ -50,7 +51,16 @@ export function findRawValueForDisplay(
   const clamped =
     targetDisplay < Math.min(minValue, maxValue) ||
     targetDisplay > Math.max(minValue, maxValue)
-      ? { detail: outOfRangeDetail(range, targetDisplay) }
+      ? {
+          detail: clampedToRangeDetail(
+            {
+              from: range.minLabel,
+              to: range.maxLabel,
+              words: range.sentinel == null ? [] : [range.sentinel.label],
+            },
+            writtenText,
+          ),
+        }
       : null;
 
   // Linear mapping: display values match raw values — set directly
@@ -127,22 +137,6 @@ function labelRounding(label: string): number {
   const decimals = label.match(/\d+(?:\.(\d+))?/)?.[1]?.length ?? 0;
 
   return 0.5 * 10 ** -decimals;
-}
-
-/**
- * Say a target fell outside the range, in the parameter's own units.
- * @param range - The parameter's numeric display range
- * @param targetDisplay - Target value in display units
- * @returns Why the value that landed isn't the one asked for
- */
-function outOfRangeDetail(
-  range: ParamNumericRange,
-  targetDisplay: number,
-): string {
-  const { minLabel, maxLabel, sentinel } = range;
-  const also = sentinel == null ? "" : ` (or "${sentinel.label}")`;
-
-  return `only goes from ${minLabel} to ${maxLabel}${also}, so ${targetDisplay} was set to the nearest valid value`;
 }
 
 /**

@@ -1,11 +1,10 @@
-// Producer Pal
-// Copyright (C) 2026 Adam Murray
-// AI assistance: Claude (Anthropic)
+// Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
 import { vi, type Mock } from "vitest";
 import { type RemoteScriptReply } from "#src/mcp-server/rpc/remote-script/remote-script-client.ts";
 import { VERSION } from "#src/shared/config.ts";
+import { type HostDevice } from "#src/shared/max/contracts/device-install-contract.ts";
 import { type McpResponse } from "#src/shared/mcp-responses.ts";
 import { type OfflineDeps } from "../../offline/offline-deps.ts";
 import {
@@ -37,6 +36,7 @@ export interface FakeDevice extends RunningDevice {
   reset: Mock<() => void>;
   fullConnectSeen: Mock<() => boolean>;
   smallModelMode: Mock<() => Promise<boolean>>;
+  hostDevice: Mock<(limitMs: number) => Promise<HostDevice | null>>;
   toolsChanged: Mock<() => void>;
 }
 
@@ -82,6 +82,8 @@ export function fakeDeviceWith(
     reset: vi.fn(),
     fullConnectSeen: vi.fn(() => portal.fullConnectSeen),
     smallModelMode: vi.fn(() => Promise.resolve(false)),
+    // An older device can't say, so the swap goes by name.
+    hostDevice: vi.fn(() => Promise.resolve(null)),
     toolsChanged: vi.fn(),
   };
 }
