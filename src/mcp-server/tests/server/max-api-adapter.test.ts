@@ -389,6 +389,7 @@ describe("Max API Adapter", () => {
 
       expect(context).toStrictEqual({
         silenceWavPath: SILENCE_WAV_PATH,
+        blockedPluginParams: ["preset"],
         timeoutMs: 2,
         compactOutput: false,
       });
@@ -401,6 +402,7 @@ describe("Max API Adapter", () => {
 
       expect(context).toStrictEqual({
         silenceWavPath: SILENCE_WAV_PATH,
+        blockedPluginParams: ["preset"],
         timeoutMs: 1234,
       });
     });

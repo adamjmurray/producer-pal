@@ -179,6 +179,9 @@ other lines still run:
   mapped. One that doesn't answer says so. One that is out of date says to have
   the user update the companion devices in the Chat UI's Settings →
   Installation, then reopen the Set.
+- **A blocked param** (see `blockedPluginParams` under update-device's `params`)
+  skips a line that has a value in parentheses, without touching the param. A
+  line of raw values is written: it needs no search.
 - **No plug-in loaded**: the line skips with read-device's `detail` for the
   wrapper (the plug-in isn't installed, or there never was one), even for a
   param a slot drove, since the wrapper can't confirm its mapping.

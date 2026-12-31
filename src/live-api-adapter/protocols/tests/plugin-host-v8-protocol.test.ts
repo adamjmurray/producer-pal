@@ -4,11 +4,15 @@
 import { describe, expect, it, vi } from "vitest";
 import * as maxConsole from "#src/shared/max/v8-max-console.ts";
 import { MAX_SINGLE_MESSAGE_BYTES } from "#src/shared/mcp-responses.ts";
-import { plugin_host_response } from "#src/live-api-adapter/live-api-adapter.ts";
+import {
+  mcp_request,
+  plugin_host_response,
+} from "#src/live-api-adapter/live-api-adapter.ts";
 import {
   askListenerStatus,
   probePluginHost,
   requestPluginHost,
+  setBlockedPluginParams,
   unsavedPluginState,
 } from "../plugin-host-v8-protocol.ts";
 import {
@@ -53,6 +57,39 @@ describe("plugin-host-v8-protocol", () => {
       plugin: "Serum2",
     });
     expect(globalThis.outlet).not.toHaveBeenCalled();
+  });
+
+  it("names the blocked params only in ops that search for a value", () => {
+    setBlockedPluginParams(["preset"]);
+
+    try {
+      void requestPluginHost("42", "write", { params: [] });
+      expect(latestBusMessage().payload.blocked).toStrictEqual(["preset"]);
+
+      probePluginHost("42", "find", { index: 1 });
+      expect(latestBusMessage().payload.blocked).toStrictEqual(["preset"]);
+
+      probePluginHost("42", "info");
+      expect(latestBusMessage().payload).not.toHaveProperty("blocked");
+    } finally {
+      setBlockedPluginParams(undefined);
+    }
+
+    void requestPluginHost("42", "write", { params: [] });
+    expect(latestBusMessage().payload).not.toHaveProperty("blocked");
+  });
+
+  it("takes the blocked params from the request's context", async () => {
+    const context = { blockedPluginParams: ["macro"] };
+
+    await mcp_request("r1", "no-such-tool", "{}", JSON.stringify(context));
+
+    try {
+      probePluginHost("42", "find", { index: 1 });
+      expect(latestBusMessage().payload.blocked).toStrictEqual(["macro"]);
+    } finally {
+      setBlockedPluginParams(undefined);
+    }
   });
 
   it("resolves with the wrapper's reply", async () => {

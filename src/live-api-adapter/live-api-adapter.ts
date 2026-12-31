@@ -39,7 +39,10 @@ import { deleteObject } from "#src/tools/actions/delete/delete.ts";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import { liveApi } from "#src/tools/advanced/live-api.ts";
 import { pluginHost } from "#src/tools/advanced/plugin-host/plugin-host.ts";
-import { handlePluginHostResponse } from "#src/live-api-adapter/protocols/plugin-host-v8-protocol.ts";
+import {
+  handlePluginHostResponse,
+  setBlockedPluginParams,
+} from "#src/live-api-adapter/protocols/plugin-host-v8-protocol.ts";
 import { createClip } from "#src/tools/clip/create/create-clip.ts";
 import { computeLoopDeadline } from "#src/tools/clip/helpers/loop-deadline.ts";
 import { readClip } from "#src/tools/clip/read/read-clip.ts";
@@ -627,6 +630,8 @@ async function handleRequest(
     }
 
     const requestContext = buildRequestContext(incomingContext, startedAt);
+
+    setBlockedPluginParams(requestContext.blockedPluginParams);
 
     // Best-effort: keep the on-disk project-context backup in sync with the
     // current Live Set, and restore it into an empty param after a device

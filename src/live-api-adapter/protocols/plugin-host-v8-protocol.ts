@@ -46,6 +46,20 @@ export interface PluginHostResponse {
   [key: string]: unknown;
 }
 
+let blockedPluginParams: readonly string[] | undefined;
+
+/**
+ * Set which params a wrapper must refuse to search. The list is a setting of
+ * this computer, the same on every request, so it is held here instead of being
+ * handed down to each place that asks a wrapper.
+ * @param names - Text that blocks a param whose name contains it
+ */
+export function setBlockedPluginParams(
+  names: readonly string[] | undefined,
+): void {
+  blockedPluginParams = names;
+}
+
 const channel = requestChannel({
   idPrefix: "plugin-host-",
   transmit: (requestId, payload) => {
@@ -74,7 +88,7 @@ export function requestPluginHost(
   const usual =
     op === "load" || op === "write" ? SLOW_TIMEOUT_MS : QUICK_TIMEOUT_MS;
 
-  const payload = JSON.stringify({ deviceId, op, ...args });
+  const payload = requestPayload(deviceId, op, args);
   const subject = `device id ${deviceId} (${op})`;
   const tooLarge = tooLargeError(payload, subject);
   const sent = channel.send<PluginHostResponse>(
@@ -116,7 +130,7 @@ export function probePluginHost(
   op: PluginHostOp,
   args: object = {},
 ): PluginHostResponse | null {
-  const payload = JSON.stringify({ deviceId, op, ...args });
+  const payload = requestPayload(deviceId, op, args);
   const tooLarge = tooLargeError(payload, `device id ${deviceId} (${op})`);
 
   if (tooLarge != null) {
@@ -161,6 +175,28 @@ export function handlePluginHostResponse(
   responseJson: string,
 ): void {
   channel.receive(requestId, responseJson);
+}
+
+/**
+ * @param deviceId - Live id of the wrapper device
+ * @param op - What to ask for
+ * @param args - The op's own fields
+ * @returns The request, serialized. The ops that search for a value also say
+ *   which params are blocked
+ */
+function requestPayload(
+  deviceId: string,
+  op: PluginHostOp,
+  args: object,
+): string {
+  const searches = op === "write" || op === "find";
+
+  return JSON.stringify({
+    deviceId,
+    op,
+    ...args,
+    ...(searches && { blocked: blockedPluginParams }),
+  });
 }
 
 /**

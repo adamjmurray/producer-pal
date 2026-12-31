@@ -81,13 +81,42 @@ instead of the parameter's name. See [Automation](#automation) below.
   at a time.
 - **Setting a value sweeps the parameter.** To set a value in the plug-in's
   units, Producer Pal moves the parameter through its range for a moment to find
-  it, which you may hear if sound is playing through the plug-in.
+  it, which you may hear if sound is playing through the plug-in. A button
+  parameter, like "Next Preset", would react to every step, so
+  [some are blocked](#blocked-parameters).
 - **Sharing a Set:** the other person needs Max for Live, the plug-in, and the
   wrapper device. Live's **Collect All and Save** copies the wrappers the Set
   uses into its project folder, as long as its User Library option is on (Live's
   default). Those copies stop new plug-ins being added with full control in that
   Set: see
   [Known Issues](/support/known-issues#full-control-fails-after-collect-all-and-save).
+
+## Blocked Parameters
+
+Some plug-ins, such as Arturia's, have parameters that act like buttons: next
+preset, or add to favorites. Setting one would press it over 100 times, so
+Producer Pal refuses to set any parameter with "preset" in its name.
+
+You can change what is blocked in `~/.producer-pal/settings.json`. Open the file
+in a text editor, or create it if it doesn't exist, and keep anything else
+already in it:
+
+```json
+{
+  "blockedPluginParams": ["preset", "randomize"]
+}
+```
+
+- A parameter is blocked when its name contains any of these, in upper or lower
+  case.
+- Your list replaces the built-in one, so keep `"preset"` in it unless you want
+  preset parameters set. An empty list (`[]`) blocks nothing.
+- To apply a change, click **Stop** then **Start** on the device's **Setup**
+  tab. A list that can't be used is reported in the Max console.
+- It needs the wrapper devices from Producer Pal 2.7.0 or later.
+- [Automation](#automation) written as plain 0 to 1 values still works, because
+  that doesn't search for the value. Values in the plug-in's own units are
+  blocked.
 
 ## Automation
 

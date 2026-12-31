@@ -56,9 +56,9 @@ No sockets or ports: named Max `send`/`receive` inside Live's one Max instance.
 Ops: `info`, `load {format, file, sub?, name, synth}` (see Loading),
 `params {names | search, offset, limit}`,
 `set {params: [{index | name, value}]}`,
-`write {params: [{index | name, text?, number?, bare?}]}` (see Setting by
-display text), and debug-only `raw {message}` (send `vst~` anything). Values are
-`vst~`'s normalized 0–1, with the plug-in's own display text read back (e.g.
+`write {params: [{index | name, text?, number?, bare?}], blocked?}` (see Setting
+by display text), and debug-only `raw {message}` (send `vst~` anything). Values
+are `vst~`'s normalized 0–1, with the plug-in's own display text read back (e.g.
 `" 30% [-17.9 dB]"`, `"1/16 dot"`).
 
 A wrapper answers inside the `messnamed` call that sent the request, so Producer
@@ -415,6 +415,14 @@ we decided not to ship, so numbered names are the design.
 
 `lookup` answers which params a name reaches, matched as a write matches one.
 Clip envelopes use it for a target that names a hosted param (`t3/d0/Cutoff`).
+
+A param that acts when set (Arturia's "Next Preset" and "Select Preset") acts on
+every value the search tries, and putting the value back doesn't undo it.
+Nothing `vst~` reports marks such a param, and Pigments' still read 1 after a
+press, so it can't be found by trying one value. So `write` and `find` take
+`blocked`, the `blockedPluginParams` list from `settings.json` (default
+`["preset"]`), and refuse a param whose name contains an entry before setting
+anything. A wrapper from before 2.7.0 ignores the list.
 
 `find` runs the same search for one param and a list of values, then puts the
 param back where it was: it answers each value's 0–1 position and saves nothing.
