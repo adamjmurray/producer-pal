@@ -27,6 +27,7 @@ import {
 } from "./rpc/link-check/link-check.ts";
 import { handleCodeExecRequest } from "./code-exec-protocol.ts";
 import { type RequestOverrides } from "./helpers/request-overrides/request-overrides.ts";
+import { blockedPluginParams } from "./helpers/request-overrides/blocked-plugin-params.ts";
 import { toolTimeouts } from "./helpers/request-overrides/tool-timeouts.ts";
 import {
   disconnectedResponse,
@@ -124,6 +125,7 @@ function sendToolCall(
     // V8 sets its deadline from this, so it gets only what is left.
     timeoutMs: remainingMs,
     silenceWavPath,
+    blockedPluginParams: blockedPluginParams(),
   });
   const waitedText =
     waitedMs > 0 ? ` (${waitedMs}ms of it waiting to be sent)` : "";

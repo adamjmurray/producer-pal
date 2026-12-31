@@ -465,6 +465,7 @@ describe("REST API Routes", () => {
         manageAvailable: true,
         playbackAvailable: true,
         silenceWavPath: SILENCE_WAV_PATH,
+        blockedPluginParams: ["preset"],
         timeoutMs: DEFAULT_BUILT_IN_TIMEOUT_MS,
         compactOutput: false,
       });
@@ -498,6 +499,7 @@ describe("REST API Routes", () => {
         manageAvailable: true,
         playbackAvailable: true,
         silenceWavPath: SILENCE_WAV_PATH,
+        blockedPluginParams: ["preset"],
         timeoutMs: DEFAULT_BUILT_IN_TIMEOUT_MS,
         compactOutput: false,
       });
@@ -650,6 +652,7 @@ describe("REST API Routes", () => {
         manageAvailable: true,
         playbackAvailable: true,
         silenceWavPath: SILENCE_WAV_PATH,
+        blockedPluginParams: ["preset"],
         timeoutMs: DEFAULT_BUILT_IN_TIMEOUT_MS,
         compactOutput: true,
       });
@@ -684,6 +687,7 @@ describe("REST API Routes", () => {
         manageAvailable: true,
         playbackAvailable: true,
         silenceWavPath: SILENCE_WAV_PATH,
+        blockedPluginParams: ["preset"],
         timeoutMs: 5000,
       });
     });
@@ -704,6 +708,7 @@ describe("REST API Routes", () => {
         manageAvailable: true,
         playbackAvailable: true,
         silenceWavPath: SILENCE_WAV_PATH,
+        blockedPluginParams: ["preset"],
         compactOutput: false,
         timeoutMs: 2500,
       });
@@ -738,6 +743,7 @@ describe("REST API Routes", () => {
         manageAvailable: true,
         playbackAvailable: true,
         silenceWavPath: SILENCE_WAV_PATH,
+        blockedPluginParams: ["preset"],
         timeoutMs: MAX_TIMEOUT_MS,
       });
     });

@@ -162,6 +162,16 @@ export function readTimeoutSettings(): {
 }
 
 /**
+ * The blocked plug-in params as written in the file, unchecked
+ * (blocked-plugin-params.ts checks them). Edited by hand, like the timeouts.
+ *
+ * @returns The value, or undefined when absent
+ */
+export function readBlockedPluginParamsSetting(): unknown {
+  return readRaw().blockedPluginParams;
+}
+
+/**
  * Save one setting that isn't in GlobalSettings, keeping every other key.
  *
  * @param setting - The key and its new value

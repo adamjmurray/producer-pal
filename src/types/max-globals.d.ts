@@ -29,6 +29,8 @@ interface ToolContext {
   /** Whether this request's caller can use ppal-playback. Undefined ⇒ true. */
   playbackAvailable?: boolean;
   silenceWavPath?: string;
+  /** Text that blocks a hosted plug-in's param whose name contains it. */
+  blockedPluginParams?: readonly string[];
   timeoutMs?: number;
   /**
    * Absolute timestamp the request must finish by, derived from timeoutMs by

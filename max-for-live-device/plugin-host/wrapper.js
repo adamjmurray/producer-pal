@@ -1000,7 +1000,7 @@ function handle(req) {
     case "set":
       return { params: setParams(req.params ?? []) };
     case "write":
-      return { params: writeParams(req.params ?? []) };
+      return { params: writeParams(req.params ?? [], req.blocked) };
     case "find":
       return findValues(req);
     case "lookup":
@@ -3404,13 +3404,13 @@ function setParams(changes) {
 // value shows "-inf", and `range` is what the param goes from and to, as
 // {from, to, words?}, when the number was past it and landed on the nearest end.
 // | {ok: false, kind: "missing" | "ambiguous" | "nomatch" | "unreadable" |
-//   "failed" | "changed", error, matches?}
+//   "failed" | "changed" | "blocked", error, matches?}
 // | {superseded: <position of the entry that replaces it>, index, name}.
 const SAMPLES = 128;
 const BISECT_STEPS = 30;
 const HINT_TEXTS = 8;
 
-function writeParams(entries) {
+function writeParams(entries, blocked) {
   loadNames();
 
   const targets = entries.map((entry) => resolveEntry(entry));
@@ -3421,10 +3421,28 @@ function writeParams(entries) {
 
     if (last !== i) return { superseded: last, ...identity(target) };
 
+    const refused = blockedError(target.index, blocked);
+
+    if (refused) return { ok: false, kind: "blocked", error: refused };
+
     return writeOne(target, entries[i]);
   });
 
   return results;
+}
+
+// Why a param may not be searched, when its name contains any of the blocked
+// texts. A param that acts when set (a preset button) acts on every value the
+// search tries, and putting the value back doesn't undo that.
+function blockedError(index, blocked = []) {
+  const { name } = identity({ index });
+  const lower = name.toLowerCase();
+
+  return blocked.some((text) => lower.includes(text.trim().toLowerCase()))
+    ? `"${name}" is blocked: setting it tries many values, and the plug-in may act ` +
+        "on each one. Only the user should change the block list " +
+        "(blockedPluginParams in ~/.producer-pal/settings.json)"
+    : null;
 }
 
 function lastOf(targets, index) {
@@ -3683,13 +3701,17 @@ function searching(index, original, run) {
 // param shows at 0 and 1, and each value is {value, display, outside?} or
 // {error}. `outside` says the number is past every value the param shows, so
 // `value` is the nearest end (for "-inf" with no such value: the lowest).
-function findValues({ index, name, values = [] }) {
+function findValues({ index, name, values = [], blocked }) {
   if (loadedFile() == null) throw new Error("no plug-in loaded");
   loadNames();
 
   const target = resolveEntry(index != null ? { index } : { name });
 
   if (target.error) throw new Error(target.error);
+
+  const refused = blockedError(target.index, blocked);
+
+  if (refused) return { ...identity(target), values: values.map(() => ({ error: refused })) };
 
   const original = readOriginal(target.index);
 

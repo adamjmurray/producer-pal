@@ -230,11 +230,17 @@ Part of [Skip entries, tool by tool](README.md).
   `not set: wrong unit: the param shows Hz/kHz, not ms`; bare numbers and note
   fractions like `1/16` in the param's display don't count as a unit; a param
   that shows only plain numbers goes by the rule above), and the param is left
-  as it was. `-inf` / `-inf dB` is the sample that shows it, else the lowest
-  number the param shows, if its numbers only rise or only fall (`value` is that
-  number, `detail` is `no -inf on this param; set to its lowest value`); a unit
-  it doesn't show is refused as above. A param the plug-in gives no value for
-  isn't searched or moved
+  as it was; or the param is blocked: its name contains an entry of
+  `blockedPluginParams` in `~/.producer-pal/settings.json` (`["preset"]` when
+  absent), ignoring case. A blocked param is never touched, since a preset
+  button acts on every value the search tries:
+  `not set: "Next Preset" is blocked: setting it tries many values, …`, and the
+  text says only the user should change the list. `-inf` / `-inf dB` is the
+  sample that shows it, else the lowest number the param shows, if its numbers
+  only rise or only fall (`value` is that number, `detail` is
+  `no -inf on this param; set to its lowest value`); a unit it doesn't show is
+  refused as above. A param the plug-in gives no value for isn't searched or
+  moved
   (`not set: the plug-in gave no value for this param, so it wasn't moved`). A
   plug-in error on one param fails only that entry, and the others still land:
   `not set: <error>` with the param put back, or
