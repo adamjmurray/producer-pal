@@ -176,7 +176,7 @@ describe("createShortenedClipInHolding", () => {
       "id 100",
       1000,
     );
-    expect(track.call).toHaveBeenNthCalledWith(2, "create_midi_clip", 1008, 8);
+    expect(track.call).toHaveBeenNthCalledWith(2, "create_midi_clip", 1008, 9);
     expect(track.call).toHaveBeenNthCalledWith(3, "delete_clip", "id 300");
     expect(result).toStrictEqual({
       holdingClipId: "200",
@@ -228,7 +228,29 @@ describe("createShortenedClipInHolding", () => {
       mockContext,
     );
 
-    expect(track.call).toHaveBeenNthCalledWith(2, "create_midi_clip", 2012, 20);
+    expect(track.call).toHaveBeenNthCalledWith(2, "create_midi_clip", 2012, 21);
+  });
+
+  // Live rounds clip times: a temp clip ending where the copy does can stop a
+  // hair short, and leaves that hair behind as a clip.
+  it("trims past the end of a copy of odd length", () => {
+    const { sourceClip, track } = setupShorteningMocks({
+      loopEnd: 8.0573,
+      holdingEndTime: 128.0573,
+    });
+
+    createShortenedClipInHolding(sourceClip, track, 4, 120, true, mockContext);
+
+    const [, start, length] = vi
+      .mocked(track.call)
+      .mock.calls.find(([name]) => name === "create_midi_clip") as [
+      string,
+      number,
+      number,
+    ];
+
+    expect(start).toBe(124);
+    expect(start + length).toBeCloseTo(129.0573, 9);
   });
 
   it("does not create a temp clip when the holding copy is already the target length", () => {
@@ -319,7 +341,7 @@ describe("createShortenedClipInHolding", () => {
 
     expect(sessionClip.set).toHaveBeenCalledWith("warping", 1);
     expect(sessionClip.set).toHaveBeenCalledWith("looping", 1);
-    expect(sessionClip.set).toHaveBeenCalledWith("loop_end", 8);
+    expect(sessionClip.set).toHaveBeenCalledWith("loop_end", 9);
 
     expect(track.call).toHaveBeenNthCalledWith(
       2,

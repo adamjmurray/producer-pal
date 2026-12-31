@@ -17,6 +17,12 @@ import { clipFromDuplicateResult } from "./arrangement-duplicate-result.ts";
 import { type LaneView } from "./arrangement-lane-view.ts";
 import { type ClipReporter } from "./clip-reporter.ts";
 
+/**
+ * How far past a working copy's end {@link trimHoldingCopyEnd} reaches. Shorter
+ * than the gap a split leaves between its working copies.
+ */
+const HOLDING_TRIM_OVERSHOOT_BEATS = 1;
+
 /** What the temp and scratch clip helpers, and the writes that use them, need. */
 export interface ScratchClipContext {
   /** Path to silence WAV file for audio clip operations */
@@ -284,6 +290,34 @@ export function createAndDeleteTempClip(
   }
 
   removeTemp(tempClipId);
+}
+
+/**
+ * Cuts the end off a working copy in the holding area. Live rounds clip times,
+ * so a temp clip ending exactly where the copy does can stop a hair short and
+ * leave that hair as a clip of its own: this one reaches past the copy's end.
+ * Only for the holding area, where nothing sits there. Anywhere else it would
+ * cut into the next clip.
+ * @param track - LiveAPI track instance
+ * @param from - Where the copy is to end, in beats
+ * @param copyEnd - Where it ends now, in beats
+ * @param isMidiClip - Whether the track is MIDI (true) or audio (false)
+ * @param context - Context object with silenceWavPath for audio clips
+ */
+export function trimHoldingCopyEnd(
+  track: LiveAPI,
+  from: number,
+  copyEnd: number,
+  isMidiClip: boolean,
+  context: ScratchClipContext,
+): void {
+  createAndDeleteTempClip(
+    track,
+    from,
+    copyEnd - from + HOLDING_TRIM_OVERSHOOT_BEATS,
+    isMidiClip,
+    context,
+  );
 }
 
 // --- Helpers below main exports ---

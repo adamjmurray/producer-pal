@@ -414,12 +414,13 @@ describe("performSplitting", () => {
     expect(dupPositions).toStrictEqual([212, 228, 104, 108]);
 
     // Step 2 right-trim seg0: temp at start 100 + seg0End 4 = 104, length
-    // clipLength 12 - seg0End 4 = 8.
+    // clipLength 12 - seg0End 4 = 8: no further, or it would cut the next clip.
     expect(calls).toContainEqual(["create_midi_clip", 104, 8]);
     // Step 3 middle left-trim at workPos 228, length segStart 4; right-trim at
-    // workPos 228 + segEnd 8 = 236, length clipLength 12 - segEnd 8 = 4.
+    // workPos 228 + segEnd 8 = 236, length clipLength 12 - segEnd 8 = 4, plus
+    // the beat a trim in the holding area reaches past the work copy's end.
     expect(calls).toContainEqual(["create_midi_clip", 228, 4]);
-    expect(calls).toContainEqual(["create_midi_clip", 236, 4]);
+    expect(calls).toContainEqual(["create_midi_clip", 236, 5]);
     // Step 4 last-segment left-trim at sourcePos 212, length lastSegStart 8.
     expect(calls).toContainEqual(["create_midi_clip", 212, 8]);
   });
