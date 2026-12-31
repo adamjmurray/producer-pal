@@ -72,6 +72,11 @@ npm run docs:test:headed
 The zips the skills page links to (`/downloads/*.zip`, generated during
 `docs:build`) are served and are real, non-empty archives.
 
+### 5. Demo Videos
+
+The homepage requests nothing from another site until a visitor clicks a video.
+YouTube is stubbed, so the test needs no internet.
+
 ## Adding New External Domains
 
 If you add links to new external domains in the documentation, update the

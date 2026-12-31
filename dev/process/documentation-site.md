@@ -161,6 +161,13 @@ Use VitePress containers, not blockquotes:
 `tip`, `warning`, `info`, and `details` are available. Don't write
 `> **Tip:** …`.
 
+### Videos
+
+Embed a YouTube video with `<DemoVideo id="..." title="..." />` inside a
+`.demo-video` box, never a bare iframe, and save its thumbnail as
+`docs/public/img/demo-video-<id>.jpg`. The site has no cookie banner, so no page
+may contact a third party until the visitor clicks something.
+
 ### Frontmatter
 
 Each markdown file should include frontmatter with metadata:
