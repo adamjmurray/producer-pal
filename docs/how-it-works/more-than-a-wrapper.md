@@ -1,4 +1,5 @@
 ---
+translate: true
 title: More Than a Live API Wrapper
 description:
   Producer Pal isn't a thin pass-through to the Ableton Live API. It smooths

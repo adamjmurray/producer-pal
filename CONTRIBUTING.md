@@ -24,6 +24,10 @@ There's room to get involved at every level of experience and commitment:
   reproduce it and I will do my best to fix it. Reproducible cases where LLMs
   misuse the tools are especially valuable.
 - **Improve the documentation.** Typo fixes to full guides, all welcome.
+- **Improve a translation.** The site and README are machine-translated into
+  German, Spanish, French, Italian and Japanese, and a native speaker's
+  corrections are very welcome. See
+  [Improve a Translation](https://producer-pal.org/support/translations).
 - **Make the LLMs behave better.** Skills, tool descriptions, system
   instructions, and [evals](evals/README.md) that demonstrate improvements —
   including small language model optimization (making Ollama/LM Studio work
@@ -96,6 +100,19 @@ large and small models where applicable, since a prompt tweak that helps a
 frontier model can regress a small local one (and vice versa). "It behaves
 better for me" is a good start; a scenario that _shows_ it is what lands the
 change.
+
+## Improving a translation
+
+[Improve a Translation](https://producer-pal.org/support/translations) explains
+how, in each language. For developers:
+
+- No discussion is needed first, and you don't need to run the checks. A
+  maintainer fixes the formatting.
+- Site pages are in `docs/<language>/`, READMEs in
+  `readme/README.<language>.md`, and terms and style rules in
+  `docs/.vitepress/localization/<language>/glossary.md`.
+- Don't change `sourceHash` or run `npm run docs:translate`. A maintainer does
+  that.
 
 ## Working with the strict checks
 

@@ -105,6 +105,8 @@ part is a file beside it.
 - [process/releasing.md](process/releasing.md) — the release steps.
 - [process/documentation-site.md](process/documentation-site.md) — the VitePress
   docs site.
+- [process/docs-localization.md](process/docs-localization.md) — translating the
+  docs site: tagging a page, running the script, adding a language.
 
 ## Reference
 

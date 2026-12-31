@@ -1,10 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { spawnAgentCli } from "#evals/chat/agent-cli/agent-cli-spawn.ts";
+import { runAgentCliOneShot } from "#evals/chat/agent-cli/agent-cli-one-shot.ts";
 import { type AgentCliTransport } from "#evals/chat/agent-cli/agent-cli-transport.ts";
 import {
   finishJudgeOutput,
@@ -31,33 +28,17 @@ export async function callAgentCliJudge(
   criteria: string,
   effort?: string,
 ): Promise<string> {
-  const workingDir = await mkdtemp(join(tmpdir(), "producer-pal-judge-"));
-  const instructionsFile = join(workingDir, "instructions.md");
-
   printJudgeHeader(transport.provider, judgeModel, criteria);
 
-  try {
-    await writeFile(instructionsFile, systemPrompt, "utf8");
-    const args = transport.buildJudgeArgs({
-      instructions: systemPrompt,
-      instructionsFile,
-      model: judgeModel,
-      effort,
-      preparedArgs:
-        (await transport.prepareArgs?.(transport, workingDir, {
-          instructions: systemPrompt,
-        })) ?? [],
-    });
-    const stdout = await spawnAgentCli(transport, args, prompt, {
-      cwd: workingDir,
-    });
-    const text = transport.parseStream(stdout, workingDir).text.trim();
+  const text = await runAgentCliOneShot(transport, {
+    prompt,
+    instructions: systemPrompt,
+    model: judgeModel,
+    effort,
+  });
 
-    printJudgeChunk(text);
-    finishJudgeOutput();
+  printJudgeChunk(text);
+  finishJudgeOutput();
 
-    return text;
-  } finally {
-    await rm(workingDir, { recursive: true, force: true });
-  }
+  return text;
 }

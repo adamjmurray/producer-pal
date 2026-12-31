@@ -4,7 +4,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { DIST_DIR, parseSitemap, SITE_URL } from "./docs-test-helpers.ts";
+import {
+  DIST_DIR,
+  parseSitemap,
+  SITE_URL,
+  toDistPath,
+} from "./docs-test-helpers.ts";
 
 const SOCIAL_IMAGE = `${SITE_URL}/producer-pal-social-card.png`;
 
@@ -49,17 +54,6 @@ function readCanonical(html: string): string | undefined {
   const link = /<link\s[^>]*rel="canonical"[^>]*>/.exec(html)?.[0];
 
   return link == null ? undefined : /href="([^"]+)"/.exec(link)?.[1];
-}
-
-/**
- * Map a site URL to the HTML file the build produced for it.
- * @param absoluteUrl a sitemap URL
- * @returns the absolute path of the built HTML file
- */
-function toDistPath(absoluteUrl: string): string {
-  const path = new URL(absoluteUrl).pathname.replace(/^\//, "");
-
-  return join(DIST_DIR, path === "" ? "index.html" : `${path}.html`);
 }
 
 test.describe("Social sharing meta tags", () => {

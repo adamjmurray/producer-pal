@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Run AI for Ableton Live on your own computer, free and offline. See what
   hardware you need and whether to use Unsloth, Ollama, or Bionic / LM Studio.

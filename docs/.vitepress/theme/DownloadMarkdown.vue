@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useData } from "vitepress";
 
-const { page } = useData();
+const { page, theme } = useData();
 
 const url = computed(() => `/markdown/${page.value.relativePath}`);
 
@@ -15,7 +15,11 @@ const filename = computed(() => {
 
 <template>
   <div class="download-markdown">
-    <a :href="url" :download="filename" title="Download as Markdown">
+    <a
+      :href="url"
+      :download="filename"
+      :title="theme.downloadMarkdown ?? 'Download as Markdown'"
+    >
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="18"

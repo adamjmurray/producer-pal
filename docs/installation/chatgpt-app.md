@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Connect the ChatGPT desktop app (formerly the Codex app) to Ableton Live.
   Install the Producer Pal plugin in Codex mode and start a conversation.

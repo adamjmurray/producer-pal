@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Connect OpenAI's Codex CLI to Ableton Live. Add Producer Pal to config.toml as
   an MCP server. The ChatGPT App shares the same setup.

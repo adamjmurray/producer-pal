@@ -1,4 +1,31 @@
 <script setup>
+import { useData } from "vitepress";
+import { computed } from "vue";
+
+// The loop is timed to these. Translations are in localization/<lang>/strings.ts.
+const ENGLISH = {
+  label:
+    "Animation: typed prompts add an EQ to every track, copy a clip across an arrangement, add a synth with filter automation, then write clips of notes in Ableton Live",
+  mixPrompt: ["EQ every track, high-pass all but drums and bass"],
+  copyPrompt: [
+    "copy the synth clip everywhere except the build-up",
+    "and breakdown, add a slow LFO filter",
+  ],
+  serumPrompt: ["add a new track with Serum and automate the filter"],
+  writePrompts: [
+    ["make a four on the floor beat"],
+    ["add a bassline in A minor"],
+    ["now some mellow chords"],
+    ["let me hear it"],
+  ],
+};
+
+// `lang` keys the drawing, so a language switch restarts the whole loop.
+// Characters added to a running one would be out of step with the rest.
+const { page, lang } = useData();
+// Set in transformPageData, only on translated homepages.
+const text = computed(() => page.value.heroAnimation ?? ENGLISH);
+
 // Layout of the arrangement. A full-width clip is two bars of 16th-note steps.
 const TOP = 92;
 const GRID_X = 10;
@@ -6,6 +33,10 @@ const STEP = 15.65;
 const CLIP_W = 32 * STEP;
 const HEAD_X = GRID_X + CLIP_W + 6;
 const CHAR_W = 10.2;
+// Japanese characters are as wide as the 17px font size.
+const WIDE_CHAR_W = 17;
+const WIDE_CHAR = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uff60]/;
+const TYPE_DELAY = 0.022;
 const GAP = 8;
 const SECTIONS = ["Intro", "Verse", "Build-up", "Drop", "Breakdown", "Outro"];
 const SECTION_W = CLIP_W / SECTIONS.length;
@@ -99,20 +130,30 @@ const waveform = Array.from({ length: 62 }, (_, i) => {
 });
 
 /**
- * Places a prompt's characters in the prompt bar.
+ * Places a prompt's characters in the prompt bar. One longer than the English
+ * types faster, to finish before the send button is pressed.
  * @param lines - The prompt, already split into lines
+ * @param english - The English prompt's lines
  * @returns One entry per character, with its typing delay
  */
-function prompt(...lines) {
+function prompt(lines, english) {
+  const last = [...lines.join("")].length - 1;
+  const englishLast = english.join("").length - 1;
+  const delay = TYPE_DELAY * Math.min(1, englishLast / last);
+
   return lines
-    .flatMap((line, l) =>
-      [...line].map((char, i) => ({
-        char,
-        x: 24 + i * CHAR_W,
-        y: 44 - (lines.length - 1) * 11 + l * 22,
-      })),
-    )
-    .map((c, i) => ({ ...c, delay: `${i * 0.022}s` }));
+    .flatMap((line, l) => {
+      let x = 24;
+
+      return [...line].map((char) => {
+        const placed = { char, x, y: 44 - (lines.length - 1) * 11 + l * 22 };
+
+        x += WIDE_CHAR.test(char) ? WIDE_CHAR_W : CHAR_W;
+
+        return placed;
+      });
+    })
+    .map((c, i) => ({ ...c, delay: `${i * delay}s` }));
 }
 
 /**
@@ -163,7 +204,9 @@ function fit(notes, rowH, clipW) {
 }
 
 // Scene 1: a mixing chore across every track.
-const mixPrompt = prompt("EQ every track, high-pass all but drums and bass");
+const mixPrompt = computed(() =>
+  prompt(text.value.mixPrompt, ENGLISH.mixPrompt),
+);
 // The clips stop short to leave a column for each track's Channel EQ.
 const MIX_STEPS = 24;
 const MIX_CLIP_W = MIX_STEPS * STEP;
@@ -206,9 +249,8 @@ const channelEqs = [
 
 // Scene 2: an arrangement chore. Each clip is [section, notes], plus its place
 // in the copy order when the prompt adds it.
-const copyPrompt = prompt(
-  "copy the synth clip everywhere except the build-up",
-  "and breakdown, add a slow LFO filter",
+const copyPrompt = computed(() =>
+  prompt(text.value.copyPrompt, ENGLISH.copyPrompt),
 );
 const snareRoll = [16, 18, 20, 22, 24, 25, 26, 27, 28, 29, 30, 31];
 const voice = (from, to) =>
@@ -324,8 +366,8 @@ const filterBoxes = [
 ];
 
 // Scene 3: a new track with a plug-in on it, and automation for its filter.
-const serumPrompt = prompt(
-  "add a new track with Serum and automate the filter",
+const serumPrompt = computed(() =>
+  prompt(text.value.serumPrompt, ENGLISH.serumPrompt),
 );
 const serumTracks = rows(73, CLIP_W, [
   { name: "Drums", color: ORANGE, notes: drumNotes },
@@ -376,12 +418,11 @@ const serumBlackKeys = Array.from({ length: 35 }, (_, i) => i)
   .map((i) => 162 + i * 11.4);
 
 // Scene 4: writing clips into an empty Set.
-const writePrompts = [
-  prompt("make a four on the floor beat"),
-  prompt("add a bassline in A minor"),
-  prompt("now some mellow chords"),
-  prompt("let me hear it"),
-];
+const writePrompts = computed(() =>
+  text.value.writePrompts.map((lines, p) =>
+    prompt(lines, ENGLISH.writePrompts[p]),
+  ),
+);
 const writeTracks = rows(100, CLIP_W, [
   { name: "Drums", color: ORANGE, notes: drumNotes },
   { name: "Bass", color: CYAN, notes: bassNotes },
@@ -393,10 +434,11 @@ const beats = Array.from({ length: 9 }, (_, i) => GRID_X + i * 4 * STEP);
 
 <template>
   <svg
+    :key="lang"
     class="prompt-to-music"
     viewBox="0 0 660 472"
     role="img"
-    aria-label="Animation: typed prompts add an EQ to every track, copy a clip across an arrangement, add a synth with filter automation, then write clips of notes in Ableton Live"
+    :aria-label="text.label"
   >
     <rect class="panel bubble" x="1" y="1" width="658" height="78" rx="14" />
     <g class="send-button">

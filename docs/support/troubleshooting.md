@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Fix Producer Pal when the AI won't use its tools, the connection fails, or
   every tool call times out. Also covers npx and remote script problems.

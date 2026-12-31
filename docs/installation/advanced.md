@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Other Options
 description:
   Other ways to connect Producer Pal — any MCP-compatible client with npx

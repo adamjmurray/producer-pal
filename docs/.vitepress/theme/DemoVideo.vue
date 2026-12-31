@@ -1,11 +1,21 @@
 <script setup>
-import { nextTick, ref, useTemplateRef } from "vue";
-import { withBase } from "vitepress";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { useData, withBase } from "vitepress";
 
-defineProps({
+const props = defineProps({
   id: { type: String, required: true },
   title: { type: String, required: true },
 });
+
+// Only translated languages have the text.
+const { theme } = useData();
+const playLabel = computed(() =>
+  (theme.value.playVideo ?? "Play video: :title").replace(
+    ":title",
+    // A function, so a "$" in the title is kept as is
+    () => props.title,
+  ),
+);
 
 // YouTube sets cookies as soon as its player loads, so wait for a click.
 const playing = ref(false);
@@ -43,7 +53,7 @@ async function play() {
     v-else
     type="button"
     class="poster"
-    :aria-label="`Play video: ${title}`"
+    :aria-label="playLabel"
     @click="play"
   >
     <!-- no-zoom: a click plays the video instead of enlarging the image -->

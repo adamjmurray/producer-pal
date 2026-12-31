@@ -7,6 +7,11 @@
     "**/coverage/**",
     "**/dist/**",
     "**/docs/_generated/**",
+    "**/docs/de/**",
+    "**/docs/es/**",
+    "**/docs/fr/**",
+    "**/docs/it/**",
+    "**/docs/ja/**",
     "**/docs/public/markdown/**",
     "**/docs/.vitepress/cache/**",
     "**/docs/.vitepress/dist/**"

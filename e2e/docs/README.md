@@ -51,7 +51,7 @@ npm run docs:test:headed
 **Internal Links:**
 
 - Must exist in the sitemap (after stripping hash fragments)
-- Must not have trailing slashes
+- Must not have trailing slashes, except on a homepage (`/` and `/de/`)
 - Hash-only links (#section) are allowed
 
 **External Links:**
@@ -72,10 +72,24 @@ npm run docs:test:headed
 The zips the skills page links to (`/downloads/*.zip`, generated during
 `docs:build`) are served and are real, non-empty archives.
 
-### 5. Demo Videos
+### 5. Localization
+
+`localization.spec.ts` checks the language tags of every page that has a
+translation (`lang`, canonical, hreflang, og:locale), the English fallback of
+the nav, and that the language picker only offers pages that exist.
+
+`language-suggestion.spec.ts` checks who sees the homepage's suggestion to read
+it in another language, and that closing it stores one fixed flag and nothing
+else.
+
+`hero-animation.spec.ts` checks that the homepage animation's prompts are in the
+page's language, fit beside the send button, and finish typing in time.
+
+### 6. Demo Videos
 
 The homepage requests nothing from another site until a visitor clicks a video.
-YouTube is stubbed, so the test needs no internet.
+YouTube is stubbed, so the test needs no internet. The play buttons'
+screen-reader labels are in the page's language, in the built HTML too.
 
 ## Adding New External Domains
 

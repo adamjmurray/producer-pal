@@ -4,7 +4,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { expect, test } from "@playwright/test";
-import { DIST_DIR, parseSitemap, SITE_URL } from "./docs-test-helpers.ts";
+import {
+  DIST_DIR,
+  parseSitemap,
+  SITE_URL,
+  TRANSLATED_HOMES,
+} from "./docs-test-helpers.ts";
 
 // Known external domains that are allowed
 const ALLOWED_EXTERNAL_DOMAINS = [
@@ -374,8 +379,11 @@ test.describe("Docs Site Sitemap Tests", () => {
             );
           }
 
-          // Verify no trailing slash (clean URLs)
-          if (href.endsWith("/") && href !== "/") {
+          // Verify no trailing slash (clean URLs), except on a homepage
+          if (
+            href.endsWith("/") &&
+            !["/", ...TRANSLATED_HOMES].includes(href)
+          ) {
             linkValidationErrors.push(
               `Internal link has trailing slash: ${href}`,
             );

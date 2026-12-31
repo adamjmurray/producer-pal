@@ -1,4 +1,5 @@
 ---
+translate: true
 title: "The Bridge: JSON Over Patch Cables"
 description:
   How Producer Pal connects its Node.js MCP server to the Live API engine inside

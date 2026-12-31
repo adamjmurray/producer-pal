@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Why Not an Ableton Extension?
 description:
   Why Producer Pal isn't an Ableton extension. What the new Extensions SDK can

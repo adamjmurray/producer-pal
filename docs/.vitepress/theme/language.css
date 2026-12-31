@@ -1,0 +1,72 @@
+/* Badge on a nav, sidebar or previous/next entry whose page is only in English.
+   Inline, not inline-block: a line can break before an inline-block, even after
+   a no-break space. */
+.english-only-badge {
+  padding: 1px 4px;
+  border: 1px solid var(--vp-c-border);
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  vertical-align: 1px;
+  color: var(--vp-c-text-2);
+}
+
+/* In the top bar it sits in the gap between entries, like a superscript. Taking
+   up width there would push the icons off the right edge. The outer font size
+   only sets how far it is from the label. */
+.VPNavBarMenuLink .english-only {
+  position: absolute;
+  font-size: 4px;
+  transform: translateY(-9px);
+}
+
+.VPNavBarMenuLink .english-only-badge {
+  padding: 0 1px;
+  border-radius: 3px;
+  font-size: 8px;
+  letter-spacing: 0;
+}
+
+/* Translated labels run longer than the English ones, so tighten the bar where
+   those only just fit. */
+@media (max-width: 1023px) {
+  html:not([lang="en"]) .VPNavBar {
+    .VPNavBarMenuLink {
+      padding: 0 10px;
+    }
+
+    .VPNavBarSearch {
+      padding-left: 8px;
+    }
+  }
+}
+
+/* Next to a sidebar the bar is narrower, and the language picker, theme switch
+   and social icons don't all fit below about 1380px. How wide they run depends
+   on the machine's fonts, so keep them in the "..." menu until 1440px. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .VPNav .VPNavBar.has-sidebar {
+    .VPNavBarExtra {
+      display: block;
+    }
+
+    .VPNavBarTranslations,
+    .VPNavBarAppearance,
+    .VPNavBarSocialLinks {
+      display: none;
+    }
+  }
+}
+
+/* Below that, the sidebar pushes the "..." menu off the right edge, in English
+   too. Shrink the search box to its icon to make room. */
+@media (min-width: 960px) and (max-width: 1099px) {
+  .VPNav .VPNavBar.has-sidebar .VPNavBarSearch {
+    .DocSearch-Button-Placeholder,
+    .DocSearch-Button-Keys {
+      display: none;
+    }
+  }
+}

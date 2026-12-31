@@ -1,67 +1,135 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { defineConfig } from "vitepress";
+import path from "node:path";
+import {
+  type DefaultTheme,
+  defineConfig,
+  type LocaleSpecificConfig,
+} from "vitepress";
 import { VERSION } from "../../src/shared/config.ts";
+import { languageSuggestions } from "./localization/language-suggestions.ts";
+import { languageTags } from "./localization/language-tags.ts";
+import {
+  localizeFrontmatterLinks,
+  localizeLinks,
+} from "./localization/localize-links.ts";
+import { localizeSitemap } from "./localization/localize-sitemap.ts";
+import { splitSearchWords } from "./localization/split-search-words.ts";
+import { localizeNavigation } from "./localization/localize-navigation.ts";
+import { type HeroAnimationStrings } from "./localization/locale-strings.ts";
+import {
+  ENGLISH,
+  ROOT_LOCALE,
+  TRANSLATED_LOCALES,
+} from "./localization/locales.ts";
+import {
+  localizeHref,
+  pageUrl,
+  pageVersions,
+  parsePagePath,
+} from "./localization/localized-pages.ts";
 import { movedAnchorsScript } from "./moved-anchors.ts";
+import { NAV, SIDEBAR } from "./navigation.ts";
+
+/** The default theme's settings plus the ones our own components read. */
+interface ThemeConfig extends DefaultTheme.Config {
+  languageLabel?: string;
+  extraMenuLabel?: string;
+  languageNote?: string;
+  translationNote?: string;
+  translationNoteLink?: string;
+  translationHelpUrl?: string;
+  downloadMarkdown?: string;
+  playVideo?: string;
+}
+
+const DOCS_DIR = path.join(import.meta.dirname, "..");
 
 const SITE_URL = "https://producer-pal.org";
+// Pull requests go to `dev`
+const EDIT_URL =
+  "https://github.com/adamjmurray/producer-pal/edit/dev/docs/:path";
 const SITE_TITLE = "Producer Pal — Ableton MCP for AI music production";
 const SITE_DESCRIPTION =
   "The most actively developed Ableton MCP server — AI for Ableton Live, updated for the latest Live features. Works with Claude, Gemini, ChatGPT, and local models.";
+const SITE_KEYWORDS =
+  "Ableton MCP, AI for Ableton, Ableton Live MCP, Ableton AI, AI music production, Max for Live MCP server, Claude Ableton, Gemini Ableton, ChatGPT Ableton, Ableton REST API, Ableton Live REST API, Ableton HTTP API, Ableton Live API, Agent Skills, Claude Skills, Codex Skills, Gemini Skills, Coding Agent Skills, Ableton Live Agent Skill, SKILL.md";
 const SOCIAL_IMAGE = `${SITE_URL}/producer-pal-social-card.png`;
 
 // https://vitepress.dev/reference/site-config
-export default defineConfig({
+export default defineConfig<ThemeConfig>({
   title: "Producer Pal",
   titleTemplate: ":title | Producer Pal — Ableton MCP for AI music production",
   description: SITE_DESCRIPTION,
+
+  locales: {
+    [ROOT_LOCALE]: { label: ENGLISH.label, lang: ENGLISH.lang },
+    ...translatedLocales(),
+  },
+
+  markdown: { config: (md) => localizeLinks(md, DOCS_DIR) },
+
+  vite: {
+    resolve: {
+      alias: [
+        {
+          // Language pickers that list only where the page exists, and
+          // mark the current language
+          find: /^\.\/(VPNavBarExtra|VPNavBarTranslations|VPNavScreenTranslations)\.vue$/,
+          replacement: path.join(import.meta.dirname, "theme/nav/$1.vue"),
+        },
+        {
+          // The homepage has no slot after its content
+          find: /^\.\/VPHomeContent\.vue$/,
+          replacement: path.join(
+            import.meta.dirname,
+            "theme/VPHomeContent.vue",
+          ),
+        },
+      ],
+    },
+  },
 
   // GitHub Pages base URL
   base: "/",
 
   sitemap: {
     hostname: "https://producer-pal.org",
-    // Keep redirect stubs out of the sitemap so crawlers index the
-    // destination, not the redirect.
-    transformItems: (items) =>
-      items.filter(
-        (item) =>
-          !item.url.startsWith("guide/examples") &&
-          item.url !== "installation/codex-app" &&
-          item.url !== "installation/lm-studio" &&
-          item.url !== "installation/gemini" &&
-          item.url !== "installation/gemini-cli" &&
-          item.url !== "installation/mistral-le-chat" &&
-          item.url !== "installation/openai" &&
-          item.url !== "installation/chat-ui-other-providers" &&
-          item.url !== "installation/ollama" &&
-          item.url !== "installation/web-apps" &&
-          item.url !== "installation/web-tunnels",
-      ),
+    transformItems: (items) => localizeSitemap(DOCS_DIR, items),
   },
 
   cleanUrls: true,
 
-  srcExclude: ["_generated/**", "_partials/**", "public/markdown/**"],
+  srcExclude: [
+    "_generated/**",
+    "**/_partials/**",
+    "public/markdown/**",
+    // Left behind when docs:translate is killed
+    "**/*.draft.md",
+  ],
 
   transformPageData(pageData) {
-    const path = pageData.relativePath
-      .replace(/\.md$/, "")
-      .replace(/\/index$/, "")
-      .replace(/^index$/, "");
+    const { locale, page } = parsePagePath(pageData.relativePath);
+    const versions = pageVersions(DOCS_DIR, page);
+    const strings = TRANSLATED_LOCALES[locale];
 
+    // VitePress shares one parsed frontmatter between pages with the same text.
+    pageData.frontmatter = structuredClone(pageData.frontmatter);
     pageData.frontmatter.head ??= [];
     const head = pageData.frontmatter.head;
-    const anchorsScript = movedAnchorsScript(path);
+    const anchorsScript = movedAnchorsScript(
+      pageData.relativePath.replace(/\.md$/, ""),
+    );
 
     if (anchorsScript != null) {
       head.unshift(["script", {}, anchorsScript]);
     }
 
-    const hasMeta = (property: string) =>
+    const hasMeta = (name: string) =>
       head.some(
-        ([tag, attrs]) => tag === "meta" && attrs?.property === property,
+        ([tag, attrs]) =>
+          tag === "meta" && (attrs?.property ?? attrs?.name) === name,
       );
 
     // Respect a page's own canonical (redirect stubs point at their
@@ -69,7 +137,7 @@ export default defineConfig({
     const ownCanonical = head.find(
       ([tag, attrs]) => tag === "link" && attrs?.rel === "canonical",
     )?.[1]?.href;
-    const canonical = ownCanonical ?? `${SITE_URL}/${path}`;
+    const canonical = ownCanonical ?? SITE_URL + pageUrl(locale, page);
 
     if (ownCanonical == null) {
       head.push(["link", { rel: "canonical", href: canonical }]);
@@ -84,7 +152,10 @@ export default defineConfig({
     if (!hasMeta("og:title")) {
       head.push([
         "meta",
-        { property: "og:title", content: socialTitle(pageData.title) },
+        {
+          property: "og:title",
+          content: socialTitle(pageData.title, strings?.siteTitle),
+        },
       ]);
     }
 
@@ -93,12 +164,49 @@ export default defineConfig({
         "meta",
         {
           property: "og:description",
-          content: pageData.description || SITE_DESCRIPTION,
+          content:
+            pageData.description || strings?.description || SITE_DESCRIPTION,
         },
       ]);
     }
 
+    // On the page, not the locale's own `head`: VitePress mixes up the two when
+    // the reader switches language without a page load.
+    if (!hasMeta("keywords")) {
+      head.push([
+        "meta",
+        { name: "keywords", content: strings?.keywords ?? SITE_KEYWORDS },
+      ]);
+    }
+
+    if (!hasMeta("og:image:alt")) {
+      head.push([
+        "meta",
+        {
+          property: "og:image:alt",
+          content: strings?.siteTitle ?? SITE_TITLE,
+        },
+      ]);
+    }
+
+    head.push(...languageTags(SITE_URL, locale, versions));
+
+    localizeFrontmatterLinks(
+      DOCS_DIR,
+      pageData.relativePath,
+      pageData.frontmatter,
+    );
     pageData.frontmatter.version = VERSION;
+
+    // Read by the language picker (theme/use-languages.ts) and the homepage's
+    // suggestion (theme/use-language-suggestion.ts) and animation
+    // (theme/PromptToMusic.vue). Not in themeConfig, which VitePress writes
+    // into every page's HTML, where search engines see it.
+    Object.assign(pageData, {
+      versions,
+      languageSuggestions: languageSuggestions(locale, page, versions),
+      heroAnimation: heroAnimation(locale, page),
+    });
   },
 
   head: [
@@ -107,8 +215,7 @@ export default defineConfig({
       "meta",
       {
         name: "keywords",
-        content:
-          "Ableton MCP, AI for Ableton, Ableton Live MCP, Ableton AI, AI music production, Max for Live MCP server, Claude Ableton, Gemini Ableton, ChatGPT Ableton, Ableton REST API, Ableton Live REST API, Ableton HTTP API, Ableton Live API, Agent Skills, Claude Skills, Codex Skills, Gemini Skills, Coding Agent Skills, Ableton Live Agent Skill, SKILL.md",
+        content: SITE_KEYWORDS,
       },
     ],
     // Fallbacks for pages transformPageData doesn't reach (404). Every real
@@ -131,201 +238,10 @@ export default defineConfig({
     // https://vitepress.dev/reference/default-theme-config
     logo: "/producer-pal-logo.svg",
 
-    nav: [
-      { text: "Installation", link: "/installation" },
-      { text: "Guide", link: "/guide" },
-      { text: "Features", link: "/features" },
-      { text: "Roadmap", link: "/roadmap" },
-      { text: "Vision", link: "/vision" },
-      { text: "Support", link: "/support" },
-      {
-        text: "GitHub",
-        link: "https://github.com/adamjmurray/producer-pal",
-      },
-    ],
-
-    sidebar: [
-      {
-        text: "Installation",
-        link: "/installation",
-        items: [
-          {
-            text: "Use Your AI Subscription",
-            items: [
-              {
-                text: "Desktop Apps",
-                link: "/installation/desktop-apps",
-                items: [
-                  {
-                    text: "Claude Desktop",
-                    link: "/installation/claude-desktop",
-                  },
-                  { text: "ChatGPT App", link: "/installation/chatgpt-app" },
-                  {
-                    text: "Google Antigravity",
-                    link: "/installation/antigravity",
-                  },
-                  { text: "Mistral Vibe", link: "/installation/mistral-vibe" },
-                ],
-              },
-              {
-                text: "CLI Coding Agents",
-                link: "/installation/cli",
-                items: [
-                  { text: "Claude Code", link: "/installation/claude-code" },
-                  { text: "Codex CLI", link: "/installation/codex-cli" },
-                  {
-                    text: "Antigravity CLI",
-                    link: "/installation/antigravity-cli",
-                  },
-                  {
-                    text: "Mistral Vibe CLI",
-                    link: "/installation/mistral-vibe-cli",
-                  },
-                ],
-              },
-            ],
-          },
-          {
-            text: "Use API Keys",
-            items: [
-              { text: "AI Routers", link: "/installation/ai-routers" },
-              { text: "Provider API Keys", link: "/installation/api-keys" },
-            ],
-          },
-          {
-            text: "Use a Local Model",
-            link: "/installation/choose-local",
-            items: [
-              { text: "Built-in Chat UI", link: "/installation/local-ai" },
-              { text: "Unsloth", link: "/installation/unsloth" },
-              { text: "Bionic / LM Studio", link: "/installation/bionic" },
-            ],
-          },
-          {
-            text: "Other Options",
-            link: "/installation/advanced",
-            items: [
-              { text: "Other MCP Clients", link: "/installation/other-mcp" },
-              {
-                text: "Remote Access",
-                link: "/installation/remote-access",
-                items: [
-                  { text: "Claude Web", link: "/installation/claude-web" },
-                  { text: "ChatGPT Web", link: "/installation/chatgpt-web" },
-                  {
-                    text: "Mistral Vibe Web",
-                    link: "/installation/mistral-vibe-web",
-                  },
-                ],
-              },
-              {
-                text: "Choose by Provider",
-                link: "/installation/choose-by-provider",
-                collapsed: true,
-                items: [
-                  {
-                    text: "Claude / Anthropic",
-                    link: "/installation/choose-claude",
-                  },
-                  {
-                    text: "ChatGPT / OpenAI",
-                    link: "/installation/choose-openai",
-                  },
-                  {
-                    text: "Gemini / Google",
-                    link: "/installation/choose-gemini",
-                  },
-                  {
-                    text: "Mistral / Mistral AI",
-                    link: "/installation/choose-mistral",
-                  },
-                  {
-                    text: "Multi / AI Routers",
-                    link: "/installation/choose-multi",
-                  },
-                ],
-              },
-            ],
-          },
-          { text: "Upgrading", link: "/installation/upgrading" },
-        ],
-      },
-      {
-        text: "Guide",
-        link: "/guide",
-        items: [
-          { text: "Device Interface", link: "/guide/device" },
-          { text: "Chat UI", link: "/guide/chat-ui" },
-          { text: "Remote Script", link: "/guide/remote-script" },
-          { text: "Clip Automation", link: "/guide/automation" },
-          { text: "Full Plug-in Control", link: "/guide/plugins" },
-          { text: "Context & Memory", link: "/guide/context" },
-          { text: "Customizing Skills", link: "/guide/customizing-skills" },
-          { text: "Optimizing Cost & Context", link: "/guide/optimizing" },
-          { text: "Tool Timeouts", link: "/guide/timeouts" },
-        ],
-      },
-      {
-        // The three ways into the device. Keep them together and out of the
-        // Guide list, or MCP reads as the only real path.
-        text: "Integrations",
-        items: [
-          { text: "MCP (npx producer-pal)", link: "/guide/npx-cli" },
-          { text: "REST API", link: "/guide/rest-api" },
-          { text: "Agent Skills", link: "/guide/skills" },
-          { text: "Extending", link: "/extending" },
-          // Scripts only — a chat user reads the current schemas every session
-          // and never sees the old spellings.
-          { text: "Migration Guide", link: "/guide/migration" },
-        ],
-      },
-      {
-        text: "Features",
-        link: "/features",
-        items: [
-          { text: "Tool Reference", link: "/features/tools" },
-          { text: "Usage Examples", link: "/features/examples" },
-          { text: "MIDI Notation", link: "/features/midi-notation" },
-          { text: "Limitations", link: "/features/limitations" },
-          { text: "Roadmap", link: "/roadmap" },
-        ],
-      },
-      {
-        text: "How It Works",
-        link: "/how-it-works",
-        items: [
-          {
-            text: "Running Inside Live",
-            link: "/how-it-works/running-inside-live",
-          },
-          {
-            text: "JSON Over Patch Cables",
-            link: "/how-it-works/the-bridge",
-          },
-          {
-            text: "More Than a Wrapper",
-            link: "/how-it-works/more-than-a-wrapper",
-          },
-          {
-            text: "Why Not an Extension",
-            link: "/how-it-works/why-not-an-extension",
-          },
-        ],
-      },
-      {
-        text: "Vision",
-        link: "/vision",
-      },
-      {
-        text: "Support",
-        link: "/support",
-        items: [
-          { text: "Troubleshooting", link: "/support/troubleshooting" },
-          { text: "Known Issues", link: "/support/known-issues" },
-        ],
-      },
-    ],
+    nav: NAV,
+    sidebar: SIDEBAR,
+    languageLabel: ENGLISH.languageLabel,
+    extraMenuLabel: ENGLISH.extraMenuLabel,
 
     socialLinks: [
       { icon: "discord", link: "https://discord.gg/rmU3DSzgwH" },
@@ -335,6 +251,15 @@ export default defineConfig({
 
     search: {
       provider: "local",
+      options: {
+        miniSearch: { options: { tokenize: splitSearchWords } },
+        locales: Object.fromEntries(
+          Object.entries(TRANSLATED_LOCALES).map(([locale, { search }]) => [
+            locale,
+            { translations: search },
+          ]),
+        ),
+      },
     },
 
     footer: {
@@ -349,12 +274,67 @@ export default defineConfig({
  * Build a page's og:title. Social cards get a shorter suffix than the browser
  * title, since preview cards truncate around 60 characters.
  * @param title the page's resolved title
+ * @param fallback the title for a page with none
  * @returns the title, brand-suffixed unless it already names the brand
  */
-function socialTitle(title: string | undefined): string {
+function socialTitle(title: string | undefined, fallback = SITE_TITLE): string {
   if (!title) {
-    return SITE_TITLE;
+    return fallback;
   }
 
   return title.includes("Producer Pal") ? title : `${title} — Producer Pal`;
+}
+
+/**
+ * Pick the text of the homepage animation, which holds its own English.
+ * @param locale the page's locale key
+ * @param page page, like `guide/chat-ui` or `index`
+ * @returns the text, or nothing for an English page or any but the homepage
+ */
+function heroAnimation(
+  locale: string,
+  page: string,
+): HeroAnimationStrings | undefined {
+  return page === "index"
+    ? TRANSLATED_LOCALES[locale]?.heroAnimation
+    : undefined;
+}
+
+/**
+ * Build the VitePress settings for every translated language.
+ * @returns settings by locale key
+ */
+function translatedLocales(): Record<
+  string,
+  LocaleSpecificConfig<ThemeConfig> & { label: string }
+> {
+  return Object.fromEntries(
+    Object.entries(TRANSLATED_LOCALES).map(([locale, strings]) => [
+      locale,
+      {
+        label: strings.label,
+        lang: strings.lang,
+        titleTemplate: strings.titleTemplate,
+        description: strings.description,
+        themeConfig: {
+          ...strings.theme,
+          nav: localizeNavigation(DOCS_DIR, locale, strings, NAV),
+          sidebar: localizeNavigation(DOCS_DIR, locale, strings, SIDEBAR),
+          languageLabel: strings.languageLabel,
+          extraMenuLabel: strings.extraMenuLabel,
+          languageNote: strings.languageNote,
+          translationNote: strings.translationNote,
+          translationNoteLink: strings.translationNoteLink,
+          translationHelpUrl: localizeHref(
+            DOCS_DIR,
+            locale,
+            "/support/translations",
+          ),
+          editLink: { pattern: EDIT_URL, text: strings.editPage },
+          downloadMarkdown: strings.downloadMarkdown,
+          playVideo: strings.playVideo,
+        },
+      },
+    ]),
+  );
 }

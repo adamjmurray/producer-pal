@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Upgrade Producer Pal to the latest version. Update the Max for Live device and
   remote script by hand or let your AI do it, and fix upgrade problems.

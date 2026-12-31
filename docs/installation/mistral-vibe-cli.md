@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Connect Mistral Vibe CLI, Mistral's open-source coding assistant, to Ableton
   Live. Add Producer Pal with one vibe mcp add command.

@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Choose by Provider
 description:
   Already know which AI you use? Jump straight to the Producer Pal setup guide

@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Full Plug-in Control
 description:
   Let Producer Pal read, set and automate every parameter of a VST3, AU or VST2

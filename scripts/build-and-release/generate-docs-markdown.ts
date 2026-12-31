@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parsePagePath } from "../../docs/.vitepress/localization/localized-pages.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.join(__dirname, "../..");
@@ -25,17 +26,26 @@ const OUTPUT_DIR = path.join(DOCS_DIR, "public/markdown");
  *
  * @param content - Raw markdown content
  * @param fileDir - Directory of the source markdown file
+ * @param englishDir - Directory of the English page. A translated page keeps
+ *   its snippet paths, so they start from there.
  * @returns Markdown with includes expanded
  */
-function resolveIncludes(content: string, fileDir: string): string {
+function resolveIncludes(
+  content: string,
+  fileDir: string,
+  englishDir = fileDir,
+): string {
   // Resolve <<< code snippet includes
   // Pattern: <<< path/to/file{lang} or <<< path/to/file
   content = content.replaceAll(
     /^<<<\s+(.+?)(?:{(\w+)})?\s*$/gm,
     (_match, filePath: string, lang: string | undefined) => {
-      const resolvedPath = path.resolve(fileDir, filePath.trim());
+      const resolvedPath =
+        [fileDir, englishDir]
+          .map((dir) => path.resolve(dir, filePath.trim()))
+          .find((candidate) => existsSync(candidate)) ?? "";
 
-      if (!existsSync(resolvedPath)) {
+      if (resolvedPath === "") {
         return `<!-- File not found: ${filePath} -->`;
       }
 
@@ -111,6 +121,7 @@ async function main(): Promise<void> {
     .filter(
       (f) =>
         f.endsWith(".md") &&
+        !f.endsWith(".draft.md") &&
         !f.startsWith("_generated") &&
         !f.startsWith("node_modules") &&
         !f.startsWith("public") &&
@@ -128,8 +139,10 @@ async function main(): Promise<void> {
     const content = await fs.readFile(sourcePath, "utf-8");
     const fileDir = path.dirname(sourcePath);
 
+    const { page } = parsePagePath(file.replaceAll(path.sep, "/"));
+    const englishDir = path.dirname(path.join(DOCS_DIR, page));
     const resolved = linkDemoVideos(
-      stripFrontmatter(resolveIncludes(content, fileDir)),
+      stripFrontmatter(resolveIncludes(content, fileDir, englishDir)),
       file,
     );
     const outputPath = path.join(OUTPUT_DIR, file);

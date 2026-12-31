@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Control Ableton Live offline from Unsloth's own chat window. Download a local
   model, add Producer Pal as an MCP server, and adjust it for small models.

@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Features
 description:
   Full feature list for Producer Pal, the Ableton MCP server that brings AI to

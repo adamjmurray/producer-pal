@@ -1,4 +1,5 @@
 ---
+translate: true
 title: Clip Automation
 description:
   Ask Producer Pal to automate volume, pan, sends, and device parameters on

@@ -6,12 +6,16 @@ import DefaultTheme from "vitepress/theme";
 import { defineComponent, h, nextTick, onMounted, watch } from "vue";
 import DemoVideo from "./DemoVideo.vue";
 import DownloadMarkdown from "./DownloadMarkdown.vue";
+import LanguageNote from "./LanguageNote.vue";
+import LanguageSuggestion from "./LanguageSuggestion.vue";
+import TranslationNote from "./TranslationNote.vue";
 import PromptToMusic from "./PromptToMusic.vue";
 import "./demo.css";
 import "./footer.css";
 import "./get-started.css";
 import "./hero.css";
 import "./install-paths.css";
+import "./language.css";
 import "./screenshots.css";
 import "./sidebar.css";
 import "./tool-schemas.css";
@@ -31,6 +35,9 @@ export default {
       return () =>
         h(DefaultTheme.Layout, null, {
           "doc-before": () => h(DownloadMarkdown),
+          "doc-footer-before": () => h(TranslationNote),
+          "home-hero-before": () => h(LanguageSuggestion),
+          "home-hero-after": () => h(LanguageNote),
           "home-hero-image": () => h(PromptToMusic),
         });
     },

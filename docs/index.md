@@ -2,6 +2,7 @@
 layout: home
 title: "Producer Pal: Ableton MCP for AI music production"
 titleTemplate: false
+translate: true
 description:
   The open Ableton MCP server and REST API. Bring any AI to Ableton Live
   (Claude, Gemini, ChatGPT, Ollama), or script Live with no AI at all. Free and
@@ -178,8 +179,8 @@ automation, undo, and loading plug-ins and presets. Small companion devices give
 [per-note (MPE) expression](/guide/automation#mpe), and listen to a track to
 measure its level, stereo image and spectrum for mixing advice.
 
-Producer Pal is free, open-source (MIT), and developed in the open, with updates
-for new Ableton Live features.
+Producer Pal is free, open-source (MIT), and developed in the open. It is
+regularly updated to support new Ableton Live features.
 
 ## Support
 

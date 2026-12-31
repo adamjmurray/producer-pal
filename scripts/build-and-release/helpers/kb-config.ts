@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import path from "node:path";
+import { TRANSLATED_LOCALES } from "../../../docs/.vitepress/localization/locales.ts";
 
 export interface KbItem {
   src: string;
@@ -44,11 +45,16 @@ function createItemsArray(): KbItem[] {
       exclude: ["img"],
     },
 
-    // User docs (entire directory, exclude .vitepress)
+    // User docs, in English only: the translations repeat them
     {
       src: "docs",
       isDir: true,
-      exclude: [".vitepress", "_generated", "public"],
+      exclude: [
+        ".vitepress",
+        "_generated",
+        "public",
+        ...Object.keys(TRANSLATED_LOCALES),
+      ],
     },
 
     // Tool definitions (all .def.ts files in src/tools)

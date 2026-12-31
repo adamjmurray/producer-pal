@@ -1,4 +1,5 @@
 ---
+translate: true
 description:
   Which Claude setup is best for Ableton Live? Compare Claude Desktop, Claude
   Code, the built-in Chat UI, and Claude Web for use with Producer Pal.
