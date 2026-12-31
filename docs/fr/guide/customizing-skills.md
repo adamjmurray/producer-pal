@@ -4,7 +4,7 @@ description:
   Remplacez ou allégez les skills de Producer Pal, qui apprennent à l'IA à faire
   de la musique dans Ableton Live, pour économiser des tokens ou suivre votre
   méthode.
-sourceHash: "2143d8281c44bc18"
+sourceHash: "6677e2f51188a1a3"
 ---
 
 # Personnaliser les skills {#customizing-skills}
@@ -205,12 +205,12 @@ lui : cochez à nouveau la case et il revient.
 | Chercher dans la bibliothèque de Live avec l'IA                              | `library`                                                                                                                                                                         |
 | Modifier Drift, Wavetable, EQ Eight… avec l'IA                               | `specialized-devices`                                                                                                                                                             |
 | Construire des instruments Simpler ou Drum Rack avec l'IA                    | `devices-write`                                                                                                                                                                   |
-| Toucher aux périphériques avec l'IA                                          | `devices`, `devices-write`, `plugins-and-max-devices` **et** `specialized-devices`                                                                                                |
+| Toucher aux périphériques avec l'IA, quels qu'ils soient                     | `devices`, `devices-write`, `plugins-and-max-devices` **et** `specialized-devices`                                                                                                |
 | Laisser l'IA déplacer des clips ou enregistrer des prises dans l'Arrangement | `arrangement-write`                                                                                                                                                               |
 | Travailler dans l'écran Arrangement avec l'IA                                | `arrangement` **et** `arrangement-write`                                                                                                                                          |
 | Utiliser le contexte projet/global ou la mémoire                             | `context-standard`                                                                                                                                                                |
 | Demander de nouvelles notes MIDI, tout en voulant qu'elles soient relues     | la moitié écriture de votre notation et de votre mode (par ex. `barbeat-standard-write`, `stark-basic-write`) ; midi-json n'en a pas, car c'est le même format dans les deux sens |
-| Écrire ou modifier des notes MIDI                                            | le guide de votre notation, moitié écriture comprise (par ex. `barbeat-standard` **et** `barbeat-standard-write`)                                                                 |
+| Écrire ou modifier des notes MIDI, de quelque façon que ce soit              | le guide de votre notation, moitié écriture comprise (par ex. `barbeat-standard` **et** `barbeat-standard-write`)                                                                 |
 
 Les mêmes allègements à la main : remplacez le fragment **Full skills
 (standard)** et supprimez la ligne `@include` d'un fragment. C'est la voie à

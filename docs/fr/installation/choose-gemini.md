@@ -3,7 +3,7 @@ description:
   Utiliser Google Gemini avec Ableton Live et Producer Pal. Comparez l'interface
   de chat intégrée, Google Antigravity et Antigravity CLI. Conseils sur les
   modèles.
-sourceHash: "5717409643c61f52"
+sourceHash: "a62fdb97210fbaed"
 ---
 
 # Utiliser Gemini avec Producer Pal {#using-gemini-with-producer-pal}

@@ -4,7 +4,7 @@ description:
   Ableton Live dans le navigateur web : historique, mode vocal, sous-agents,
   presets, réglages."
 outline: [2, 3]
-sourceHash: "6b6cc8afec14ef09"
+sourceHash: "7416ef37c2646c8b"
 ---
 
 # Interface de chat {#chat-ui}

@@ -4,7 +4,7 @@ description:
   Deja que Producer Pal lea, ajuste y automatice cada parámetro de un plug-in
   VST3, AU o VST2, sin mapear nada a mano. Qué necesita, qué funciona y sus
   límites.
-sourceHash: "15913f2185ac16c7"
+sourceHash: "9574d55a1c303402"
 ---
 
 # Control total de plug-ins {#full-plug-in-control}

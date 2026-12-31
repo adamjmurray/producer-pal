@@ -81,3 +81,5 @@ Style:
 - Put a space before a colon, semicolon, question mark and exclamation mark, as
   French does. In the frontmatter, a value with a colon still needs double
   quotes around it.
+- "Producer Pal is a trademark" is "est une marque", not "marque déposée": it is
+  not registered.

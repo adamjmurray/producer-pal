@@ -40,7 +40,7 @@ features:
       共有された知識の上に作られ、みんなに還元されています。サブスクリプションも、ペイウォールも、プレミアムプランもありません。MITライセンスで、開発はすべてオープンに行われています。コントリビューションを歓迎します。
     link: https://github.com/adamjmurray/producer-pal
     linkText: GitHubで見る
-sourceHash: "24fbdc9ecb6dfe91"
+sourceHash: "5101b5f3042360f2"
 ---
 
 <div class="quick-install">
@@ -48,6 +48,22 @@ sourceHash: "24fbdc9ecb6dfe91"
 <p class="quick-install-subtitle">AIアプリにProducer Palを追加し、Ableton Liveを開いて、「<strong>Abletonに接続して</strong>」と伝えてください。残りはAIが設定します。</p>
 <p class="quick-install-cost">Producer Palは無料です。AIは、ローカルモデルを使う場合を除いて無料ではありません。AIプロバイダーは使用量に応じて料金を請求し、そこにはミスや採用しなかった結果も含まれます。</p>
 <div class="quick-install-grid">
+<div class="quick-install-card">
+<h3 class="quick-install-name">Claude Desktop</h3>
+<a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb">
+<span class="quick-install-download-label">拡張機能をダウンロード</span>
+<span class="quick-install-download-sub">Producer_Pal.mcpb</span>
+</a>
+<a class="quick-install-more" href="/installation/claude-desktop">Claude Desktopガイド</a>
+</div>
+<div class="quick-install-card">
+<h3 class="quick-install-name">ChatGPTデスクトップアプリ</h3>
+<a class="quick-install-download" href="/downloads/producer-pal-codex.zip" download>
+<span class="quick-install-download-label">プラグインをダウンロード</span>
+<span class="quick-install-download-sub">producer-pal-codex.zip</span>
+</a>
+<p class="quick-install-note">Codexモードでアップロードしてください。<a href="/installation/chatgpt-app">ChatGPTアプリガイド</a></p>
+</div>
 <div class="quick-install-card">
 <h3 class="quick-install-name">Claude Code</h3>
 
@@ -68,14 +84,6 @@ codex mcp add producer-pal -- npx -y producer-pal@latest
 <a class="quick-install-more" href="/installation/codex-cli">Codex CLIガイド</a>
 </div>
 <div class="quick-install-card">
-<h3 class="quick-install-name">Claude Desktop</h3>
-<a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb">
-<span class="quick-install-download-label">拡張機能をダウンロード</span>
-<span class="quick-install-download-sub">Producer_Pal.mcpb</span>
-</a>
-<a class="quick-install-more" href="/installation/claude-desktop">Claude Desktopガイド</a>
-</div>
-<div class="quick-install-card">
 <h3 class="quick-install-name">その他のMCPアプリ</h3>
 
 ```bash
@@ -84,17 +92,14 @@ npx -y producer-pal@latest
 
 <a class="quick-install-more" href="/installation/other-mcp">MCPサーバーのコマンドとして使う</a>
 </div>
-</div>
-<div class="quick-install-device">
-<div class="quick-install-device-text">
+<div class="quick-install-card">
 <h3 class="quick-install-name">AIアプリがない？内蔵チャットを使う</h3>
-<p>Max for Liveデバイスをダウンロードして、MIDIトラックにドロップしてください。APIキーとローカルモデルで動作します。</p>
-<p><a class="quick-install-more" href="/installation/chat-ui">内蔵チャットのガイド</a></p>
-</div>
 <a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">
 <span class="quick-install-download-label">デバイスをダウンロード</span>
 <span class="quick-install-download-sub">Producer_Pal.amxd · v{{ $frontmatter.version }}</span>
 </a>
+<p class="quick-install-note">APIキーとローカルモデルで動作します。<a href="/installation/chat-ui">内蔵チャットのガイド</a></p>
+</div>
 </div>
 <div class="quick-install-card quick-install-api">
 <h3 class="quick-install-name">AIを使わない？REST APIでLiveをスクリプト操作</h3>
@@ -107,7 +112,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 
 <a class="quick-install-more" href="/guide/rest-api">REST APIガイド</a>
 </div>
-<p class="quick-install-footnote">Max for Liveを含むAbleton Live 12.3以降が必要です。コマンドの実行にはNode.js 20以降が必要です。ChatGPT、Antigravity、Mistral Vibeなど、その他すべての選択肢は<a href="/installation">インストールガイド</a>にあります。</p>
+<p class="quick-install-footnote">Max for Liveを含むAbleton Live 12.3以降が必要です。コマンドの実行にはNode.js 20以降が必要です。ChatGPTとCodexには22以降が必要です。Antigravity、Mistral Vibeなど、その他すべての選択肢は<a href="/installation">インストールガイド</a>にあります。</p>
 <p class="quick-install-footnote">結果はモデルやタスクによって異なり、保証されません。<a href="/support#ai-costs-and-results">AIのコストと結果</a>を参照してください。</p>
 </div>
 

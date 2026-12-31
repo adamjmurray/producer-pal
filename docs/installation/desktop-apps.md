@@ -22,10 +22,10 @@ Anthropic's desktop app. Producer Pal installs as an extension.
 
 ## ChatGPT App
 
-OpenAI's desktop app, with Codex built in (formerly the Codex app). Easy setup
-with an OpenAI account.
+OpenAI's desktop app, with Codex built in (formerly the Codex app). Producer Pal
+installs as a plugin.
 
-- **Difficulty:** Easy
+- **Difficulty:** Easy — download, upload the plugin, done
 - **Cost:** A paid plan (ChatGPT Plus, Pro, Business, or Enterprise) is
   recommended
 - **Best for:** OpenAI users on macOS or Windows

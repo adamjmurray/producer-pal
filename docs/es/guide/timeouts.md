@@ -1,10 +1,10 @@
 ---
 title: Tiempos de espera de las herramientas
 description:
-  Cuánto tiempo deja Producer Pal que se ejecute una llamada a una herramienta,
-  cómo cambiarlo en ~/.producer-pal/settings.json y cómo subir el límite en tu
+  Cuánto deja Producer Pal que dure una llamada a una herramienta, cómo
+  cambiarlo en ~/.producer-pal/settings.json y cómo subir el límite en tu
   cliente MCP.
-sourceHash: "0705bd3326e92e58"
+sourceHash: "bec26c7168858061"
 ---
 
 # Tiempos de espera de las herramientas {#tool-timeouts}

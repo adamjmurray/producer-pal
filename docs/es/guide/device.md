@@ -3,7 +3,7 @@ description:
   Qué hace cada control del dispositivo Max for Live de Producer Pal en Ableton
   Live, desde la pestaña Main hasta el contexto del proyecto, el servidor y la
   notación.
-sourceHash: "029663f1ac480cbd"
+sourceHash: "0aa4a46aac8a2a35"
 ---
 
 # Dispositivo Max for Live {#max-for-live-device}

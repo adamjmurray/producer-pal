@@ -3,16 +3,16 @@ title: "El puente: JSON por cables de patch"
 description:
   Cómo Producer Pal conecta su servidor MCP de Node.js con el motor de la Live
   API dentro de un dispositivo Max for Live, enviando JSON por cables de patch.
-sourceHash: "c4247d75838da9e1"
+sourceHash: "7ecbe750b8bb46ab"
 ---
 
 # El puente: JSON por cables de patch {#the-bridge-json-over-patch-cables}
 
-[Running Inside Ableton Live](/how-it-works/running-inside-live) explica _por
-qué_ Producer Pal une un servidor Node.js y la API completa de Live en un solo
-dispositivo Max for Live. Aquí verás cómo se comunican realmente: dos entornos
-de ejecución de JavaScript separados que se envían **JSON por cables de patch de
-Max**.
+[Cómo se ejecuta dentro de Ableton Live](/how-it-works/running-inside-live)
+explica _por qué_ Producer Pal une un servidor Node.js y la API completa de Live
+en un solo dispositivo Max for Live. Aquí verás cómo se comunican realmente: dos
+entornos de ejecución de JavaScript separados que se envían **JSON por cables de
+patch de Max**.
 
 ## Dos entornos de ejecución en un dispositivo {#two-runtimes-in-one-device}
 

@@ -1,9 +1,10 @@
 ---
 title: Fonctionnalités
 description:
-  "Toutes les fonctionnalités de Producer Pal, le serveur MCP pour Ableton : 22
-  outils d'IA pour les pistes, clips MIDI/audio, périphériques et arrangements."
-sourceHash: "fc07cdf17cd0f771"
+  "Toutes les fonctionnalités de Producer Pal, serveur MCP pour Ableton qui
+  apporte l'IA à Live : 22 outils pour pistes, clips MIDI/audio, périphériques
+  et arrangements."
+sourceHash: "ec2f2ccdbac63c55"
 ---
 
 # Fonctionnalités {#features}

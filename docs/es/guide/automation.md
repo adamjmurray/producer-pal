@@ -2,9 +2,9 @@
 title: Automatización de clips con IA en Ableton Live
 description:
   Pide a Producer Pal que automatice volumen, panorama, envíos y parámetros de
-  dispositivos en clips de Session y Arrangement. Qué puede hacer y cómo
+  dispositivos en clips de Session y Arrangement. Qué puede hacer, qué no y cómo
   pedirlo.
-sourceHash: "24d8a605cf5e129a"
+sourceHash: "f484db9b33d4ef08"
 ---
 
 # Automatización de clips {#clip-automation}

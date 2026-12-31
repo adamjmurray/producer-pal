@@ -4,7 +4,7 @@ description:
   Installez, activez, mettez à jour et supprimez le Remote Script de Producer
   Pal, qui ajoute automation de clip, annulation et chargement de plug-ins à
   Ableton Live.
-sourceHash: "94b504bddf95f3d0"
+sourceHash: "66f2627c4ce707fc"
 ---
 
 # Remote Script {#remote-script}

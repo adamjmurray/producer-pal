@@ -3,7 +3,7 @@ description:
   Bugs connus de Producer Pal pour Ableton Live, avec des contournements quand
   il y en a. Annulation, recherche dans la bibliothèque, réglages des plug-ins,
   etc.
-sourceHash: "98bf3a4777a82401"
+sourceHash: "268819fb125fdae5"
 ---
 
 # Problèmes connus {#known-issues}

@@ -2,7 +2,7 @@
 description:
   Arregla Producer Pal si la IA no usa sus herramientas, falla la conexión o
   cada llamada agota el tiempo. Incluye problemas con npx y el Remote Script.
-sourceHash: "04c34ea19e9a8d75"
+sourceHash: "8edda2c224b87cb4"
 ---
 
 # Solución de problemas {#troubleshooting}
@@ -71,7 +71,7 @@ curl -s http://127.0.0.1:3350/status
 al dispositivo.
 
 Si solo las operaciones grandes se quedan sin tiempo, consulta
-[Tool Timeouts](/guide/timeouts).
+[Tiempos de espera de las herramientas](/guide/timeouts).
 
 ## No se encuentra el servidor MCP {#mcp-server-not-found}
 

@@ -14,7 +14,7 @@ subscription or API credits is recommended for regular use.
 
 | Option                                | Best For          | Trade-offs                                                                 |
 | ------------------------------------- | ----------------- | -------------------------------------------------------------------------- |
-| [ChatGPT App](./chatgpt-app)          | Most users        | Easy setup.                                                                |
+| [ChatGPT App](./chatgpt-app)          | Most users        | Easy setup: install the plugin.                                            |
 | [Codex CLI](./codex-cli)              | Developers        | Terminal-based, good for scripting.                                        |
 | [Built-in Chat UI](./api-keys#openai) | Direct API access | Requires API key, pay-per-use pricing.                                     |
 | [ChatGPT Web](./chatgpt-web)          | Browser only      | Not recommended: needs a public [web tunnel](./remote-access#web-tunnels). |

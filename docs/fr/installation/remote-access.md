@@ -1,9 +1,9 @@
 ---
 description:
   Contrôlez Ableton Live depuis un téléphone ou un autre ordinateur. Activez le
-  Remote Control de Producer Pal sur votre réseau, ou un tunnel web pour les
-  sites de chat.
-sourceHash: "33fc502ae854bf72"
+  Remote Control de Producer Pal sur votre réseau, ou utilisez un tunnel web
+  pour les sites de chat.
+sourceHash: "2d439c6349f54da4"
 ---
 
 # Accès à distance {#remote-access}

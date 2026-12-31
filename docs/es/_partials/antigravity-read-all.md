@@ -1,5 +1,5 @@
 ---
-sourceHash: "67ca6af6ed30d50f"
+sourceHash: "79db23479d90da7e"
 ---
 
 ::: tip Si la IA pasa por alto partes de los Skills

@@ -82,5 +82,6 @@ test-reports
 **/live-sets/**/*.asd
 __pycache__/
 
-# vitest blob reports (CI test shards)
+# vitest and Playwright blob reports (CI test shards)
 .vitest/
+blob-report/

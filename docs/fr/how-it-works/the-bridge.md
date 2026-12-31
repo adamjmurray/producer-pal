@@ -4,7 +4,7 @@ description:
   Comment Producer Pal relie son serveur MCP Node.js au moteur de l'API de Live
   dans un seul périphérique Max for Live, en envoyant du JSON par les câbles de
   patch Max.
-sourceHash: "7bc651329f2093c7"
+sourceHash: "8a0af772c8f32f5c"
 ---
 
 # Le pont : du JSON par les câbles de patch {#the-bridge-json-over-patch-cables}
@@ -154,8 +154,8 @@ mcp_response  <requestId>  <chunk1> <chunk2> … <chunkN>   $$___END_OF_CHUNKS__
 
 Le côté Node le décompose ensuite :
 
-- Tout ce qui précède le marqueur, ce sont des morceaux JSON → les réassembler
-  et appeler `JSON.parse()`.
+- Tout ce qui se trouve **avant** le marqueur, ce sont des morceaux JSON → les
+  réassembler et appeler `JSON.parse()`.
 - La **liste `warnings`** est extraite du JSON analysé → chaque avertissement
   est ajouté à la réponse sous forme de bloc de texte `WARNING:`, les
   répétitions étant regroupées en un compteur `(xN)`.

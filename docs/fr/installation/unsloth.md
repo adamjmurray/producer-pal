@@ -3,7 +3,7 @@ description:
   "Contrôlez Ableton Live hors ligne depuis le chat d'Unsloth : téléchargez un
   modèle local, ajoutez Producer Pal comme serveur MCP et adaptez-le aux petits
   modèles."
-sourceHash: "ceb5f13564b43722"
+sourceHash: "8186b2051398dbff"
 ---
 
 # Unsloth {#unsloth}

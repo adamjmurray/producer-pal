@@ -3,7 +3,7 @@ title: Primeros pasos
 description:
   Empieza con Producer Pal, el servidor MCP para Ableton para la producción
   musical con IA en Ableton Live. Guía rápida para instalar y conectar tu IA.
-sourceHash: "1384329f07e94298"
+sourceHash: "fa607f9628874360"
 ---
 
 # Primeros pasos {#getting-started}

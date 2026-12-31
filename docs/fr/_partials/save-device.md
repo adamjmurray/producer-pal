@@ -1,5 +1,5 @@
 ---
-sourceHash: "63a51b704845a402"
+sourceHash: "8b9e7e113f2cd4fc"
 ---
 
 Ouvrez **Bibliothèque utilisateur** (sous Places) dans le navigateur de Live,

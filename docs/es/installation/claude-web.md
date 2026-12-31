@@ -2,7 +2,7 @@
 description:
   Usa Claude en tu navegador con Ableton Live. Añade Producer Pal a claude.ai
   mediante un túnel web, que expone Live públicamente en internet.
-sourceHash: "6674372d76055758"
+sourceHash: "9761f9847b8fb000"
 ---
 
 # App web de Claude {#claude-web-app}

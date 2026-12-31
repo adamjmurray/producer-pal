@@ -1,9 +1,10 @@
 ---
 title: Visión
 description:
-  Por qué existe Producer Pal. Un asistente creativo de IA para Ableton Live que
-  te ayuda a hacer música en lugar de hacerla por ti, con la IA que elijas.
-sourceHash: "b998b5663acdf544"
+  Por qué existe Producer Pal. Un asistente creativo para Ableton Live que te
+  ayuda a hacer música en lugar de hacerla por ti, con la IA que elijas y de
+  código abierto.
+sourceHash: "53838b39b05b76bc"
 ---
 
 # Visión {#vision}

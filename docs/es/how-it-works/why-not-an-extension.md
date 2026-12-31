@@ -3,7 +3,7 @@ title: ¿Por qué no una extensión de Ableton?
 description:
   Por qué Producer Pal no es una extensión de Ableton. Qué puede y qué no puede
   hacer hoy el nuevo Extensions SDK, y qué tendría que cambiar.
-sourceHash: "2dc8bb45aec7a8d0"
+sourceHash: "7cee22e0c4b6e199"
 ---
 
 # ¿Por qué no una extensión de Ableton? {#why-not-an-ableton-extension}

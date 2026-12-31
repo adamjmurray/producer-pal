@@ -4,7 +4,7 @@ description:
   Demandez à Producer Pal d'automatiser volume, panoramique, envois et
   paramètres de périphériques sur les clips Session et Arrangement.
   Possibilités, limites et exemples.
-sourceHash: "096b3cda0803fa67"
+sourceHash: "c539d7f10e65251c"
 ---
 
 # Automation des clips {#clip-automation}

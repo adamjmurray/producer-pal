@@ -3,7 +3,7 @@ title: Guide d'installation
 description:
   Comment installer Producer Pal, le serveur MCP pour Ableton qui apporte l'IA à
   Ableton Live. Guides pour Claude, Gemini, ChatGPT, Ollama et plus.
-sourceHash: "eea26ede0eb29cba"
+sourceHash: "58954ec6b2c44711"
 ---
 
 # Guide d'installation {#installation-guide}
@@ -51,11 +51,13 @@ les limites de votre forfait.
 
 #### Applications de bureau {#desktop-apps}
 
-La façon la plus simple : vous discutez, l'IA travaille dans Live.
+La façon la plus simple : vous discutez, l'IA travaille dans Live. Claude
+Desktop et l'application ChatGPT sont les plus faciles à configurer.
 
-- **[Claude Desktop](./installation/claude-desktop)** : Anthropic
+- **[Claude Desktop](./installation/claude-desktop)** : Anthropic. S'installe
+  comme une extension.
 - **[Application ChatGPT](./installation/chatgpt-app)** : OpenAI, avec Codex
-  intégré
+  intégré. S'installe comme un plugin.
 - **[Google Antigravity](./installation/antigravity)** : l'application d'agent
   de Google pour Gemini
 - **[Mistral Vibe](./installation/mistral-vibe)** : Mistral
@@ -68,7 +70,8 @@ Producer Pal, et le combiner avec vos autres outils. Voir les
 [skills compagnons](/guide/skills#companion-skills) pour des exemples.
 
 - **[Claude Code](./installation/claude-code)** : Anthropic
-- **[Codex CLI](./installation/codex-cli)** : OpenAI
+- **[Codex CLI](./installation/codex-cli)** : OpenAI. Vous n'utilisez pas le
+  terminal ? Utilisez l'[application ChatGPT](./installation/chatgpt-app).
 - **[Antigravity CLI](./installation/antigravity-cli)** : Google
 - **[Mistral Vibe CLI](./installation/mistral-vibe-cli)** : Mistral
 
@@ -126,7 +129,7 @@ d'ensemble : l'installation suit l'un de deux chemins, selon votre application.
   <div class="install-paths-grid">
     <div class="install-path install-path-ai">
       <h3 class="install-path-title">Chemin A : l'IA s'occupe de l'installation</h3>
-      <p class="install-path-apps">Claude Desktop, Claude Code, Codex CLI, Antigravity CLI, Mistral Vibe CLI, application ChatGPT, Google Antigravity, Mistral Vibe, Unsloth, Bionic / LM Studio, autres clients MCP</p>
+      <p class="install-path-apps">Claude Desktop, application ChatGPT, Google Antigravity, Mistral Vibe, Claude Code, Codex CLI, Antigravity CLI, Mistral Vibe CLI, Unsloth, Bionic / LM Studio, autres clients MCP</p>
       <ol class="install-path-steps">
         <li>Ajoutez Producer Pal à votre application</li>
         <li>Ouvrez Live et dites « connecte-toi à Ableton »</li>

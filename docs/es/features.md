@@ -4,7 +4,7 @@ description:
   Lista completa de funciones de Producer Pal, el servidor MCP para Ableton que
   lleva la IA a Ableton Live, con 22 herramientas para pistas, clips MIDI/de
   audio, dispositivos y arreglos.
-sourceHash: "b4fa5f575947a405"
+sourceHash: "8910b524c3b3d6cb"
 ---
 
 # Funciones {#features}
