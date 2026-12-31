@@ -21,6 +21,7 @@ import {
 import { refuseEndTimeWithEndAfter } from "./auto-stop/end-after.ts";
 import { resolvePlaybackTarget } from "./playback-target.ts";
 import { type FiredScene } from "./scene-playback.ts";
+import { type PlayingSessionClip } from "./session-clips/playing-session-clips.ts";
 import { FIRE_ACTIONS } from "./session-clips/session-clip-writes.ts";
 import { refuseSlotRecordLengthWithoutRecord } from "./session-clips/slot-recording.ts";
 import {
@@ -125,6 +126,8 @@ export interface PlaybackResult {
   record?: boolean;
   /** With record: the tracks it records */
   armed?: ArmedTrack[];
+  /** With record: the session clips it stopped, when any were playing */
+  stoppedSessionClips?: PlayingSessionClip[];
   loop?: boolean;
   loopStart?: string;
   loopEnd?: string;

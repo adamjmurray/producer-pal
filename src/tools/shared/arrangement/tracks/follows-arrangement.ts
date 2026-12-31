@@ -59,7 +59,7 @@ export function owningTrackFollowsArrangement(object: LiveAPI): boolean {
  * @param track - A track
  * @returns Whether it can play a session clip, so `playing_slot_index` says
  */
-function hasClipSlots(track: LiveAPI): boolean {
+export function hasClipSlots(track: LiveAPI): boolean {
   return (
     track.category === "regular" ||
     (track.category === "return" && returnHasSlots())

@@ -69,8 +69,8 @@ fight over the transport.
   is refused otherwise, and the script passes the message on.
 - **Arrangement Record off.** The script refuses if the switch is on or cannot
   be read, even if the transport looks stopped during Count-In.
-- **No Session clips playing.** Recording writes them into the Arrangement on
-  their tracks, so the script refuses. Stop them first (`ppal-playback`
+- **No Session clips playing.** Recording stops them, and their sound isn't in
+  it, so the script refuses. Stop them first (`ppal-playback`
   `stop-all-session-clips`).
 - Node.js 18+, no npm packages. Any platform: no UI scripting.
 

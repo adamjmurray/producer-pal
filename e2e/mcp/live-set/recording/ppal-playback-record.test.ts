@@ -30,11 +30,13 @@ import {
 } from "../../control/helpers/playback-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
-const { callPlayback, playback, isPlaying, clipPlaying } = playbackCalls(ctx);
+const { callPlayback, playback, isPlaying, readClip, clipPlaying } =
+  playbackCalls(ctx);
 
 type RecordResult = PlaybackResult & {
   record?: boolean;
   armed?: Array<{ id: string; path?: string }>;
+  stoppedSessionClips?: Array<{ id?: string; path?: string }>;
   autoStop?: string;
 };
 
@@ -166,6 +168,7 @@ describe("ppal-playback play-arrangement with record", () => {
       expect(result.armed).toContainEqual({ id: track.id, path: track.path });
       expect(result.autoStop).toBe("stopped at 4|1");
       expect(result.playing).toBe(false);
+      expect(result).not.toHaveProperty("stoppedSessionClips");
 
       await sleep(500);
       expect(await isPlaying()).toBeFalsy();
@@ -200,6 +203,44 @@ describe("ppal-playback play-arrangement with record", () => {
 
       await sleep(500);
       await expectOneTakeAtBar3(track.path!);
+    },
+    TEST_MS,
+  );
+
+  it(
+    "stops a playing session clip, and names it",
+    async (testCtx) => {
+      await skipWithCountIn(ctx.client!, testCtx);
+      track = await createArmedAudioTrack();
+
+      const launched = await playback({
+        action: "play-session-clips",
+        path: "t0/s0",
+      });
+      const { id } = launched.clip as { id: string };
+
+      await sleep(1000);
+      expect((await readClip("t0/s0")).playing).toBe(true);
+
+      const before = await readTakes("t0");
+
+      expect(before).not.toHaveLength(0);
+
+      const result: RecordResult = await playback({
+        action: "play-arrangement",
+        startTime: "3|1",
+        endTime: "4|1",
+        record: true,
+      });
+
+      // The Set can open with other clips set to play.
+      expect(result.stoppedSessionClips).toContainEqual({ id, path: "t0/s0" });
+      expect(result.autoStop).toBe("stopped at 4|1");
+
+      await sleep(500);
+      await expectOneTakeAtBar3(track.path!);
+      // Left playing, the clip would have been written over t0's own bar 3.
+      expect(await readTakes("t0")).toStrictEqual(before);
     },
     TEST_MS,
   );

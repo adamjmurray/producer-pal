@@ -171,12 +171,27 @@ position, so `startTime` and `endTime` record an exact range.
 - **The result says `record: true` and lists `armed`** (`{id, path}` per track):
   every regular and return track that can be armed and is, read before anything
   is written. With none armed the call still runs, and `armed` is empty.
+- **It stops the Session clips that are playing** (`back_to_arranger`), so their
+  sound isn't in the take. On purpose: left playing, Live would write them into
+  the arrangement over what the user has on their tracks. To record one's sound,
+  copy it into the arrangement and record that range. A clip launched from
+  another call can't join a take that has an `endTime` or `endAfter` while its
+  call holds the queue: the launch waits until it answers.
+- **The result names them in `stoppedSessionClips`** (`{id, path}` per clip),
+  read before anything is written, and has no such field when none was playing.
+  Only a clip that is playing counts: not one Live would resume while the
+  transport is stopped. A queued launch is cancelled and isn't listed. A clip
+  recording into its slot counts, since its take ends there. A group track's
+  slot isn't listed, the clips inside are, and on Live 13 so are return tracks'
+  clips. A track that can't be read doesn't fail the recording: its entry is
+  `{path, detail}` with the track's path.
 - **A take is a new arrangement clip.** An audio take's file is its sample
   (`sampleFile` with read-clip's `sample` include), which may be outside the
   project folder. Every take also leaves a copy on a take lane, which the API
   can't delete. With the loop on, each pass is its own take lane, all in one
   file, and the main lane shows the latest pass over the earlier ones. Session
-  clips launched while recording are written into the arrangement too.
+  clips launched while recording (a take with no set end, or one whose call has
+  answered) are written into the arrangement too.
 - **Launching Session clips doesn't end a running take.** Several slots in one
   `play-session-clips` normally restart a playing transport so the clips start
   together, but the stop would turn recording off. So while the transport plays
@@ -186,8 +201,9 @@ position, so `startTime` and `endTime` record an exact range.
   arrangement clip there is cut.
 - **The `endTime` stop lands about 20 to 80 ms late**, so a take runs that much
   past the range. On purpose: a plain play stops just before its end instead.
-- **After the action lands, an error names it**: `arrangement record on`, then
-  `recording started` once the transport is started.
+- **After the action lands, an error names it**: `session clips stopped` when it
+  stopped any, `arrangement record on`, then `recording started` once the
+  transport is started.
 - **Without `record: true`, `play-arrangement` plays without recording.** With
   arrangement record on, whether the transport plays or not and whoever turned
   it on, it turns it off first, in the same request, and answers

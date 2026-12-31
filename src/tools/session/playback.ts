@@ -47,12 +47,12 @@ import {
   type WriteSpec,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import {
-  armedTracks,
   endArrangementRecording,
   handlePlayArrangement,
   isArrangementRecordOn,
   planArrangementTimeline,
   PLAY_ARRANGEMENT,
+  planRecording,
   refuseRecordWithCountIn,
   startArrangementRecording,
   writeArrangementTimeline,
@@ -265,9 +265,7 @@ function checkPlayback(
     plan,
     ...(call.action === PLAY_ARRANGEMENT && {
       end: planArrangementEnd(liveSet, call.run.args.endTime, plan),
-      ...(call.record && {
-        recording: { record: true, armed: armedTracks(liveSet) },
-      }),
+      ...(call.record && { recording: planRecording(liveSet) }),
     }),
     isPlayingBefore: false,
     isTakeRunning: false,
@@ -317,8 +315,8 @@ function beforeTargets(
     case PLAY_ARRANGEMENT:
       // A new play replaces a stop armed by an earlier one.
       clearAutoStop();
-      checked.state = checked.record
-        ? startArrangementRecording(liveSet, call.landed)
+      checked.state = checked.recording?.record
+        ? startArrangementRecording(liveSet, checked.recording, call.landed)
         : handlePlayArrangement(liveSet, call.landed);
 
       return holdForStop(checked, call, null);

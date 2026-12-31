@@ -21,6 +21,11 @@ import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
 import { pathField } from "#src/tools/shared/validation/object-path-for-api.ts";
 import { canBeArmed } from "#src/tools/track/update/helpers/track-switch-updates.ts";
 import { type PlaybackState } from "./scene-playback.ts";
+import {
+  type PlayingSessionClip,
+  playingSessionClips,
+} from "./session-clips/playing-session-clips.ts";
+import { CLIPS_STOPPED } from "./session-clips/session-clip-writes.ts";
 
 /** What a timeline write actually landed. */
 export interface TimelineWrites {
@@ -334,10 +339,16 @@ export interface ArmedTrack {
   path?: string;
 }
 
+/** What a play-arrangement that records says about it. */
+export interface RecordingReport {
+  record: true;
+  armed: ArmedTrack[];
+  /** The session clips it stopped, whose sound isn't in the take; unset for none */
+  stoppedSessionClips?: PlayingSessionClip[];
+}
+
 /** What a play-arrangement says about recording. */
-export type RecordReport =
-  | { record: true; armed: ArmedTrack[] }
-  | { record: false };
+export type RecordReport = RecordingReport | { record: false };
 
 /**
  * End a running take, for a play-arrangement that doesn't record. Live clears
@@ -372,16 +383,32 @@ export function isArrangementRecordOn(liveSet: LiveAPI): boolean {
 }
 
 /**
- * The tracks a recording takes in: every regular and return track that can be
- * armed and is.
+ * What a recording takes in and what it is about to stop, read before anything
+ * is written.
  * @param liveSet - LiveAPI instance for live_set
- * @returns The armed tracks, in Set order
+ * @returns The report
  */
-export function armedTracks(liveSet: LiveAPI): ArmedTrack[] {
-  return [
+export function planRecording(liveSet: LiveAPI): RecordingReport {
+  const tracks = [
     ...liveSet.getChildren("tracks"),
     ...liveSet.getChildren("return_tracks"),
-  ]
+  ];
+  const playing = playingSessionClips(liveSet, tracks);
+
+  return {
+    record: true,
+    armed: armedTracks(tracks),
+    ...(playing.length > 0 && { stoppedSessionClips: playing }),
+  };
+}
+
+/**
+ * The tracks a recording takes in: every one that can be armed and is.
+ * @param tracks - The Set's regular and return tracks, in Set order
+ * @returns The armed tracks, in the same order
+ */
+function armedTracks(tracks: LiveAPI[]): ArmedTrack[] {
+  return tracks
     .filter(
       // Reading arm on a track that can't be armed warns.
       (track) => canBeArmed(track) && (track.getProperty("arm") as number) > 0,
@@ -409,14 +436,23 @@ export function refuseRecordWithCountIn(liveSet: LiveAPI): void {
  * write has already set. Live clears record_mode itself when the transport
  * stops.
  * @param liveSet - LiveAPI instance for live_set
+ * @param recording - What {@link planRecording} read
  * @param landed - Records what has changed Live, for an error later in the call
  * @returns Updated playback state
  */
 export function startArrangementRecording(
   liveSet: LiveAPI,
+  recording: RecordingReport,
   landed: (phrase: string) => void,
 ): PlaybackState {
+  // Stops session clips. Left playing, Live would write them into the
+  // arrangement, over what the user has on those tracks.
   liveSet.set("back_to_arranger", 0);
+
+  if (recording.stoppedSessionClips?.some(({ id }) => id != null)) {
+    landed(CLIPS_STOPPED);
+  }
+
   liveSet.set("record_mode", 1);
   landed("arrangement record on");
   // Always start_playing, in this same request: record_mode alone starts

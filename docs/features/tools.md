@@ -114,7 +114,9 @@ gives you this shape.
   change is already waiting for its turn, or it is a synced launch, the stop
   waits too
 - Record armed tracks into the arrangement over an exact range (`record` with
-  `startTime` and `endTime`), for example to bounce a track to audio
+  `startTime` and `endTime`), for example to bounce a track to audio. Session
+  clips that are playing stop, so copy one into the arrangement first to record
+  it
 - Record into empty Session slots on armed tracks, each for its own length
   (`record` with `slotRecordLength`), like a looper
 - Set loop points and playback position

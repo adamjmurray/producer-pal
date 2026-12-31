@@ -101,9 +101,10 @@ wait-for-stop: no other args; holds again for a stop that answered still playing
       .describe(
         "record armed tracks. play-arrangement: into the arrangement until " +
           "the transport stops or a play-arrangement without record, each " +
-          "take a new arrangement clip (audio: its sample file is the " +
-          "recording) replacing what was in the range; session clips launched " +
-          "meanwhile are recorded too. " +
+          "take a new clip (audio: its sample file is the recording) " +
+          "replacing what was in the range. Playing session clips stop (copy " +
+          "one to the arrangement first to capture it); in a take with no " +
+          "set end, ones launched later are recorded too. " +
           "play-session-clips: into each empty slot named on an armed track " +
           "(a slot with a clip just plays)",
       ),
