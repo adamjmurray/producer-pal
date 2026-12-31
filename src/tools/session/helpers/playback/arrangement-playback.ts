@@ -20,6 +20,7 @@ import {
 import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
 import { pathField } from "#src/tools/shared/validation/object-path-for-api.ts";
 import { canBeArmed } from "#src/tools/track/update/helpers/track-switch-updates.ts";
+import { reachRecordingStart, type RecordingStart } from "./recording-start.ts";
 import { type PlaybackState } from "./scene-playback.ts";
 import {
   type PlayingSessionClip,
@@ -190,17 +191,25 @@ export function planArrangementTimeline(
  * @param liveSet - The live_set LiveAPI object
  * @param plan - What {@link planArrangementTimeline} resolved
  * @param landed - Records what has changed Live, for an error later in the call
+ * @param recording - For a call that records, which has to start where it asked
  * @returns What the write landed, which a refused loop plan changes
+ * @throws Error when a recording can't start where it asked; nothing is written
  */
 export function writeArrangementTimeline(
   liveSet: LiveAPI,
   plan: TimelinePlan,
   landed: (phrase: string) => void,
+  recording?: RecordingStart | false,
 ): TimelineWrites {
   const { startTimeBeats } = plan;
 
   if (startTimeBeats != null) {
-    liveSet.set("start_time", startTimeBeats);
+    if (recording) {
+      reachRecordingStart(liveSet, startTimeBeats, recording);
+    } else {
+      liveSet.set("start_time", startTimeBeats);
+    }
+
     landed("start time");
   }
 

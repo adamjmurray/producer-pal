@@ -13,7 +13,10 @@ import {
   type RegisteredMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 import { playback } from "#src/tools/session/playback.ts";
-import { setupPlaybackLiveSet } from "../playback/playback-test-helpers.ts";
+import {
+  keepStartTime,
+  setupPlaybackLiveSet,
+} from "../playback/playback-test-helpers.ts";
 
 const RECORD = { action: "play-arrangement", record: true };
 
@@ -88,6 +91,8 @@ function setUpSet(
     tracks: children(...tracks.map(register)),
     return_tracks: children(...returns.map(register)),
   });
+
+  keepStartTime(liveSet);
 
   return { liveSet, byPath };
 }

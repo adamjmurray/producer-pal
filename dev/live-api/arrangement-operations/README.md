@@ -112,6 +112,15 @@ arrived warped, looping and 4 beats long on 12.3.8, but 0.14 beats long on
 MIDI clips don't have this problem — `create_midi_clip` accepts position and
 length.
 
+### The Start Position Stops at the End of the Song
+
+Live ignores a `live_set start_time` write past `song_length` (a little past the
+last clip) and says nothing (probed on 12.4.17). A clip at the target raises
+`song_length`, so write `start_time` while a temp clip is there: Live keeps it
+after the clip is deleted. Deleting the clip first is too late while playing,
+since `song_length` drops back at once. The write reads back in the same
+request. See `reachRecordingStart` (`recording-start.ts`).
+
 ### LiveAPI Object Staleness
 
 LiveAPI objects become stale after arrangement modifications (duplications,

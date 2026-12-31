@@ -289,18 +289,27 @@ function beforeTargets(
 ): MaybePromise<void> {
   const { action, liveSet, plan, sceneIndex, launch, endAfter } = checked;
 
-  // Whatever runs next, the transport has moved on from the last stop.
-  if (action !== WAIT_FOR_STOP) {
-    forgetEndedAutoStop();
-  }
-
   // Before the timeline write, so a take ends before anything moves. A call
   // that records already has its report.
   checked.recording ??= endArrangementRecording(liveSet, action, call.landed);
   checked.writes =
     action === STOP
       ? { wroteLoop: false }
-      : writeArrangementTimeline(liveSet, plan, call.landed);
+      : writeArrangementTimeline(
+          liveSet,
+          plan,
+          call.landed,
+          checked.recording?.record && {
+            armed: checked.recording.armed,
+            silenceWavPath: call.ctx.silenceWavPath,
+          },
+        );
+
+  // Whatever runs next, the transport has moved on from the last stop. After
+  // the timeline write, which can refuse a recording.
+  if (action !== WAIT_FOR_STOP) {
+    forgetEndedAutoStop();
+  }
 
   // Read before the action: Live updates is_playing asynchronously, so an
   // action that starts the transport can't read it after, and predicts the new

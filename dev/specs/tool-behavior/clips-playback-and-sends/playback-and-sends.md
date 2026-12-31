@@ -168,9 +168,20 @@ position, so `startTime` and `endTime` record an exact range.
   `is_playing` 0 and the playhead still, so the `endTime` stop would give up and
   the recording run on. The API can't turn Count-In off, so the refusal asks the
   user to.
+- **It starts at the `startTime` asked for or refuses.** Live ignores a start
+  position past the end of the song, and the take would go over what is at the
+  old one. So past the end, a temp clip on the first armed track gets Live there
+  and is removed again. If the start still doesn't land, the call says
+  `nothing recorded` and why, and changes nothing: a running take and an armed
+  stop carry on. With no audio or MIDI track armed there is nowhere to put the
+  clip, so that is refused too. So is a start past the end while that track is
+  recording MIDI: Live adds no clip to it then. A clip that can't be removed is
+  a warning. A play that doesn't record isn't refused: its `startTime` says
+  where it began.
 - **The result says `record: true` and lists `armed`** (`{id, path}` per track):
   every regular and return track that can be armed and is, read before anything
-  is written. With none armed the call still runs, and `armed` is empty.
+  is written. With none armed the call still runs (unless the start is refused,
+  above), and `armed` is empty.
 - **It stops the Session clips that are playing** (`back_to_arranger`), so their
   sound isn't in the take. On purpose: left playing, Live would write them into
   the arrangement over what the user has on their tracks. To record one's sound,

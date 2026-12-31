@@ -73,6 +73,25 @@ export function setupPlaybackLiveSet(
 }
 
 /**
+ * Make the start position read back as written, as in Live. A recording checks
+ * it; the mock's own set() keeps nothing.
+ * @param liveSet - The live_set mock
+ * @param onSet - Runs on every write, with the property
+ */
+export function keepStartTime(
+  liveSet: RegisteredMockObject,
+  onSet: (property: string) => void = () => {},
+): void {
+  liveSet.set.mockImplementation((property: string, value: unknown) => {
+    onSet(property);
+
+    if (property === "start_time") {
+      liveSet.properties.start_time = value;
+    }
+  });
+}
+
+/**
  * Register a session clip slot, keyed by its own path.
  * @param trackIndex - Track index
  * @param sceneIndex - Scene index
