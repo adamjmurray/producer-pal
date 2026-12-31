@@ -2,7 +2,7 @@
 description:
   Obtén ayuda con Producer Pal en Discord, en GitHub o por correo. Cómo informar
   de errores, cuánto cuesta la IA y qué pasa con tus datos de Ableton Live.
-sourceHash: "c2a803a96cf0ba5c"
+sourceHash: "d3e05af0620a940d"
 ---
 
 # Soporte {#support}
@@ -37,8 +37,8 @@ margen para colaborar. La idea es que contribuir sea fácil, sin barreras.
 Consulta [Contribuir al proyecto](/extending#contributing-back) para ver las
 áreas que más me interesan y cómo trabajar con las comprobaciones de calidad de
 código del proyecto. Para ayudar a que otros descubran el proyecto, dale una
-estrella a
-[el repositorio de GitHub](https://github.com/adamjmurray/producer-pal).
+estrella al
+[repositorio de GitHub](https://github.com/adamjmurray/producer-pal).
 
 ## Costes y resultados de la IA {#ai-costs-and-results}
 
@@ -52,7 +52,7 @@ según el modelo y la tarea, y no están garantizados.
 - **Las suscripciones** incluyen una cantidad fija de uso, y Producer Pal la
   consume como cualquier otra cosa. Algunos planes cobran extra cuando superas
   el límite.
-- **Los modelos locales** son gratuitos.
+- **Los modelos locales** se ejecutan gratis.
 
 Para gastar menos, consulta [Optimizar coste y contexto](/guide/optimizing).
 

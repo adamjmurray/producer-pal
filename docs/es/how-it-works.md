@@ -3,7 +3,7 @@ title: Cómo funciona
 description:
   Cómo Producer Pal ejecuta un servidor Node.js y controla la Live API dentro de
   un solo dispositivo Max for Live, y qué añade sobre la Live API.
-sourceHash: "94accde7d1aa6e04"
+sourceHash: "c95e4090112c4b8f"
 ---
 
 # Cómo funciona {#how-it-works}

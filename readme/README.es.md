@@ -149,7 +149,7 @@ significa:
 - El código fuente es público y el desarrollo se hace en GitHub
 - Puedes hacer un fork, modificarlo y redistribuirlo, también en proyectos
   comerciales, siempre que mantengas el aviso de licencia
-- El nombre Producer Pal es una marca registrada, así que un fork necesita su
-  propio nombre (consulta [TRADEMARK.md](../TRADEMARK.md))
+- El nombre Producer Pal es una marca, así que un fork necesita su propio nombre
+  (consulta [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: 474b8c5c6a89e634 -->
+<!-- sourceHash: d7af528d30213faa -->

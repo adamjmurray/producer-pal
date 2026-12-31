@@ -2,7 +2,7 @@
 description:
   Usa con Ableton Live la suscripción de IA que ya tienes. Añade Producer Pal a
   Claude Desktop, la ChatGPT App, Google Antigravity o Mistral Vibe.
-sourceHash: "a6103b794e3ca6c1"
+sourceHash: "3566372b93d27fef"
 ---
 
 # Apps de escritorio {#desktop-apps}

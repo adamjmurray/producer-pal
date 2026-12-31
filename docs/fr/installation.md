@@ -3,7 +3,7 @@ title: Guide d'installation
 description:
   Comment installer Producer Pal, le serveur MCP pour Ableton qui apporte l'IA à
   Ableton Live. Guides pour Claude, Gemini, ChatGPT, Ollama et plus.
-sourceHash: "eea26ede0eb29cba"
+sourceHash: "a6fa34a9bb5356b6"
 ---
 
 # Guide d'installation {#installation-guide}

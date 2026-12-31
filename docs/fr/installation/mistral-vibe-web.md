@@ -3,7 +3,7 @@ description:
   Utilisez l'application web Mistral Vibe (anciennement Le Chat) avec Ableton
   Live. Ajoutez Producer Pal via un tunnel web, qui expose Live sur l'Internet
   public.
-sourceHash: "200d82f0478d9a26"
+sourceHash: "ac4ebbd5c42cc6ae"
 ---
 
 # Application web Mistral Vibe {#mistral-vibe-web-app}

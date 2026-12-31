@@ -1,5 +1,5 @@
 ---
-sourceHash: "ebb201ceb072379d"
+sourceHash: "ac0247fac1cdf15c"
 ---
 
 **Option B : HTTP direct.** Le périphérique doit d'abord tourner dans Live

@@ -3,7 +3,7 @@ description:
   Usa Claude, Gemini, GPT y más en Ableton Live con una sola cuenta. Configura
   OpenRouter o Vercel AI Gateway en la interfaz de chat integrada de Producer
   Pal.
-sourceHash: "d4eaa1816ccfc816"
+sourceHash: "d479fcbb1b154014"
 ---
 
 # Routers de IA {#ai-routers}

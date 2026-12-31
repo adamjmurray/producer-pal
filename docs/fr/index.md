@@ -48,7 +48,7 @@ features:
       bienvenues.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Voir sur GitHub
-sourceHash: "d6960dee6e043a54"
+sourceHash: "3fd09a697819a4b4"
 ---
 
 <div class="quick-install">

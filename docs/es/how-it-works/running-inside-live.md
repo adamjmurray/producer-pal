@@ -4,7 +4,7 @@ description:
   Cómo Producer Pal ejecuta un servidor Node.js completo dentro de Ableton Live
   con Max for Live, unido a la Live API para controlar tu Live Set en tiempo
   real.
-sourceHash: "95c30a6040a594ab"
+sourceHash: "91ad8fa914557440"
 ---
 
 # Cómo funciona Producer Pal dentro de Ableton Live {#how-producer-pal-runs-inside-ableton-live}

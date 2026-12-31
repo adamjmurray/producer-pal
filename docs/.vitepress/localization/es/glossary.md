@@ -76,3 +76,5 @@ Style:
 - Write neutral Spanish that reads well in both Spain and Latin America. For
   "computer", say "ordenador".
 - Open questions and exclamations with ¿ and ¡.
+- "Producer Pal is a trademark" is "es una marca", not "marca registrada": it is
+  not registered.

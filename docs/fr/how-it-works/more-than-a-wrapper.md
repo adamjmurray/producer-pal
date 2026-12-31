@@ -3,7 +3,7 @@ title: "Ableton MCP : plus qu'une surcouche de l'API Live"
 description:
   Producer Pal n'est pas un simple relais vers l'API d'Ableton Live. Il gomme
   ses aspérités et ajoute des capacités que l'API n'offre pas du tout.
-sourceHash: "a8b049a3482b6c20"
+sourceHash: "ae8b997d44cd6147"
 ---
 
 # Plus qu'une simple surcouche de l'API Live {#more-than-a-live-api-wrapper}

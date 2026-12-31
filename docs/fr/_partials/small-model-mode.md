@@ -1,5 +1,5 @@
 ---
-sourceHash: "7de01f686cf02181"
+sourceHash: "ddbde64aeb9d4351"
 ---
 
 Dans l'[onglet Setup](/guide/device#setup-tab) du périphérique, activez **Small

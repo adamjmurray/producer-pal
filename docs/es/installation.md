@@ -2,8 +2,9 @@
 title: Guía de instalación
 description:
   Cómo instalar Producer Pal, el servidor MCP para Ableton que lleva la IA a
-  Ableton Live. Guías para Claude, Gemini, ChatGPT, Ollama y más.
-sourceHash: "4c265ec92c4ba38a"
+  Ableton Live. Guías de configuración para Claude, Gemini, ChatGPT, Ollama y
+  más.
+sourceHash: "7cb8bb0cfc1d6051"
 ---
 
 # Guía de instalación {#installation-guide}
@@ -16,8 +17,8 @@ prefieras.
 
 **Requiere:** [Ableton Live 12.3+](https://www.ableton.com/live/) con
 [Max for Live](https://www.ableton.com/live/max-for-live/). Se recomienda Live
-12.4 o posterior, porque algunas funciones no van en versiones anteriores de
-Live. Usa la versión de Max incluida con Live, o asegúrate de que tu Max
+12.4 o posterior, porque algunas funciones no funcionan en versiones anteriores
+de Live. Usa la versión de Max incluida con Live, o asegúrate de que tu Max
 independiente esté actualizado.
 
 :::

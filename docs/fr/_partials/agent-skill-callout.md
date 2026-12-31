@@ -1,5 +1,5 @@
 ---
-sourceHash: "8d7a83fa9e6a69c6"
+sourceHash: "ab01d7e928a7c73c"
 ---
 
 ::: tip Deux façons de faire

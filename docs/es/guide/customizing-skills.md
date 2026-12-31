@@ -1,10 +1,9 @@
 ---
 title: Personalizar las skills
 description:
-  Sobrescribe o recorta las skills de Producer Pal, las instrucciones que
-  enseñan a la IA a hacer música en Ableton Live. Ahorra tokens o adáptalas a tu
-  flujo.
-sourceHash: "e9a99e9e09a02b82"
+  Sobrescribe o recorta las skills integradas de Producer Pal, que enseñan a la
+  IA a hacer música en Ableton Live. Ahorra tokens o adáptalas a tu flujo.
+sourceHash: "a8a233f34d5bf7f5"
 ---
 
 # Personalizar las skills {#customizing-skills}

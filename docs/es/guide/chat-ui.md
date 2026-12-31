@@ -3,7 +3,7 @@ description:
   "Guía de la interfaz de chat integrada de Producer Pal: IA para Ableton Live
   en el navegador. Historial, modo de voz, subagentes, presets y configuración."
 outline: [2, 3]
-sourceHash: "ac85510a93747f1b"
+sourceHash: "080805c7122ba2b3"
 ---
 
 # Interfaz de chat {#chat-ui}
