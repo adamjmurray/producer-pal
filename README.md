@@ -1,7 +1,7 @@
 <h1 align="center"><a href="https://producer-pal.org"><sub><img src="./assets/image/producer-pal-logo-animated.svg" height="40"/></sub> Producer Pal™</a></h1>
 
 <!-- languages -->
-<p align="center"><b>English</b> · <a href="./readme/README.de.md">Deutsch</a> · <a href="./readme/README.es.md">Español</a> · <a href="./readme/README.fr.md">Français</a> · <a href="./readme/README.ja.md">日本語</a></p>
+<p align="center"><b>English</b> · <a href="./readme/README.de.md">Deutsch</a> · <a href="./readme/README.es.md">Español</a> · <a href="./readme/README.fr.md">Français</a> · <a href="./readme/README.it.md">Italiano</a> · <a href="./readme/README.ja.md">日本語</a></p>
 <!-- /languages -->
 
 **Control Ableton Live with words**
@@ -112,8 +112,8 @@ Star ⭐️ the repo to help others discover Producer Pal!
 Want to contribute? See [CONTRIBUTING.md](./CONTRIBUTING.md). Building from
 source and other technical details are in [DEVELOPERS.md](./DEVELOPERS.md).
 
-The German, Spanish, French and Japanese pages are machine-translated. If one
-reads wrong, see
+The German, Spanish, French, Italian and Japanese pages are machine-translated.
+If one reads wrong, see
 [Improve a Translation](https://producer-pal.org/support/translations).
 
 ### Contributors

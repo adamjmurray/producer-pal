@@ -1,7 +1,7 @@
 <h1 align="center"><a href="https://producer-pal.org/fr/"><sub><img src="../assets/image/producer-pal-logo-animated.svg" height="40"/></sub> Producer Pal™</a></h1>
 
 <!-- languages -->
-<p align="center"><a href="../README.md">English</a> · <a href="./README.de.md">Deutsch</a> · <a href="./README.es.md">Español</a> · <b>Français</b> · <a href="./README.ja.md">日本語</a></p>
+<p align="center"><a href="../README.md">English</a> · <a href="./README.de.md">Deutsch</a> · <a href="./README.es.md">Español</a> · <b>Français</b> · <a href="./README.it.md">Italiano</a> · <a href="./README.ja.md">日本語</a></p>
 <!-- /languages -->
 
 **Contrôlez Ableton Live avec des mots**
@@ -117,7 +117,7 @@ Vous voulez contribuer ? Consultez [CONTRIBUTING.md](../CONTRIBUTING.md). La
 compilation depuis les sources et les autres détails techniques se trouvent dans
 [DEVELOPERS.md](../DEVELOPERS.md).
 
-Les pages en allemand, espagnol, français et japonais sont traduites
+Les pages en allemand, espagnol, français, italien et japonais sont traduites
 automatiquement. Si l'une d'elles vous semble incorrecte, consultez
 [Améliorer une traduction](https://producer-pal.org/fr/support/translations).
 
@@ -153,4 +153,4 @@ signifie :
 - Le nom Producer Pal est une marque déposée, donc un fork doit porter son
   propre nom (voir [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: 6aff4cd8ada6d97f -->
+<!-- sourceHash: 2b3dc61dc616fc97 -->

@@ -3,12 +3,12 @@ title: Mejorar una traducción
 description:
   ¿Encontraste un error en una página traducida de Producer Pal? Corrígelo en tu
   navegador web o avísanos sin una cuenta de GitHub.
-sourceHash: "40edcd034835160c"
+sourceHash: "11ea31574b894b04"
 ---
 
 # Mejorar una traducción {#improve-a-translation}
 
-Las páginas en alemán, español, francés y japonés están traducidas
+Las páginas en alemán, español, francés, italiano y japonés están traducidas
 automáticamente. Si algo suena mal, corrígelo, por favor. Cada corrección ayuda,
 aunque sea una sola palabra.
 
@@ -52,6 +52,10 @@ en las páginas del sitio.
   [páginas del sitio](https://github.com/adamjmurray/producer-pal/tree/dev/docs/fr),
   [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.fr.md),
   [glosario](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/fr/glossary.md)
+- **Italiano**:
+  [páginas del sitio](https://github.com/adamjmurray/producer-pal/tree/dev/docs/it),
+  [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.it.md),
+  [glosario](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/it/glossary.md)
 - **Japonés**:
   [páginas del sitio](https://github.com/adamjmurray/producer-pal/tree/dev/docs/ja),
   [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.ja.md),

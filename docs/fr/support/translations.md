@@ -3,12 +3,12 @@ title: Améliorer une traduction
 description:
   Vous avez trouvé une erreur dans une page traduite de Producer Pal ?
   Corrigez-la dans votre navigateur web, ou signalez-la sans compte GitHub.
-sourceHash: "643a82bf8abcd833"
+sourceHash: "9819222e46209ed5"
 ---
 
 # Améliorer une traduction {#improve-a-translation}
 
-Les pages en allemand, espagnol, français et japonais sont traduites
+Les pages en allemand, espagnol, français, italien et japonais sont traduites
 automatiquement. Si quelque chose sonne faux, corrigez-le. Chaque correction
 aide, même d'un seul mot.
 
@@ -53,6 +53,10 @@ est `index.md` dans les pages du site.
   [pages du site](https://github.com/adamjmurray/producer-pal/tree/dev/docs/fr),
   [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.fr.md),
   [glossaire](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/fr/glossary.md)
+- **Italien** :
+  [pages du site](https://github.com/adamjmurray/producer-pal/tree/dev/docs/it),
+  [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.it.md),
+  [glossaire](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/it/glossary.md)
 - **Japonais** :
   [pages du site](https://github.com/adamjmurray/producer-pal/tree/dev/docs/ja),
   [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.ja.md),

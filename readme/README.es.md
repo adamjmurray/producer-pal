@@ -1,7 +1,7 @@
 <h1 align="center"><a href="https://producer-pal.org/es/"><sub><img src="../assets/image/producer-pal-logo-animated.svg" height="40"/></sub> Producer Pal™</a></h1>
 
 <!-- languages -->
-<p align="center"><a href="../README.md">English</a> · <a href="./README.de.md">Deutsch</a> · <b>Español</b> · <a href="./README.fr.md">Français</a> · <a href="./README.ja.md">日本語</a></p>
+<p align="center"><a href="../README.md">English</a> · <a href="./README.de.md">Deutsch</a> · <b>Español</b> · <a href="./README.fr.md">Français</a> · <a href="./README.it.md">Italiano</a> · <a href="./README.ja.md">日本語</a></p>
 <!-- /languages -->
 
 **Controla Ableton Live con palabras**
@@ -116,7 +116,7 @@ Pal!
 compilar desde el código fuente y otros detalles técnicos están en
 [DEVELOPERS.md](../DEVELOPERS.md).
 
-Las páginas en alemán, español, francés y japonés están traducidas
+Las páginas en alemán, español, francés, italiano y japonés están traducidas
 automáticamente. Si alguna suena mal, consulta
 [Mejorar una traducción](https://producer-pal.org/es/support/translations).
 
@@ -152,4 +152,4 @@ significa:
 - El nombre Producer Pal es una marca registrada, así que un fork necesita su
   propio nombre (consulta [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: f26b1c0d37b319c2 -->
+<!-- sourceHash: 474b8c5c6a89e634 -->

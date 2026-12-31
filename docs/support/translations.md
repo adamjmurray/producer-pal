@@ -8,8 +8,9 @@ description:
 
 # Improve a Translation
 
-The German, Spanish, French and Japanese pages are machine-translated. If
-something reads wrong, please correct it. Every fix helps, even a single word.
+The German, Spanish, French, Italian and Japanese pages are machine-translated.
+If something reads wrong, please correct it. Every fix helps, even a single
+word.
 
 Don't want to use GitHub? [Tell us instead](#without-github).
 
@@ -50,6 +51,10 @@ the pencil to edit one. The homepage is `index.md` in the site pages.
   [site pages](https://github.com/adamjmurray/producer-pal/tree/dev/docs/fr),
   [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.fr.md),
   [glossary](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/fr/glossary.md)
+- **Italian**:
+  [site pages](https://github.com/adamjmurray/producer-pal/tree/dev/docs/it),
+  [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.it.md),
+  [glossary](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/it/glossary.md)
 - **Japanese**:
   [site pages](https://github.com/adamjmurray/producer-pal/tree/dev/docs/ja),
   [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.ja.md),

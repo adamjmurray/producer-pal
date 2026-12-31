@@ -1,7 +1,7 @@
 <h1 align="center"><a href="https://producer-pal.org/ja/"><sub><img src="../assets/image/producer-pal-logo-animated.svg" height="40"/></sub> Producer Pal™</a></h1>
 
 <!-- languages -->
-<p align="center"><a href="../README.md">English</a> · <a href="./README.de.md">Deutsch</a> · <a href="./README.es.md">Español</a> · <a href="./README.fr.md">Français</a> · <b>日本語</b></p>
+<p align="center"><a href="../README.md">English</a> · <a href="./README.de.md">Deutsch</a> · <a href="./README.es.md">Español</a> · <a href="./README.fr.md">Français</a> · <a href="./README.it.md">Italiano</a> · <b>日本語</b></p>
 <!-- /languages -->
 
 **言葉でAbleton Liveを操作**
@@ -99,7 +99,7 @@ Palがより多くの人に見つかるよう手伝ってください！
 
 コントリビュートしたい方は[CONTRIBUTING.md](../CONTRIBUTING.md)を参照してください。ソースからのビルドなどの技術的な詳細は[DEVELOPERS.md](../DEVELOPERS.md)にあります。
 
-ドイツ語、スペイン語、フランス語、日本語のページは機械翻訳です。不自然な箇所があれば、[翻訳の改善](https://producer-pal.org/ja/support/translations)を参照してください。
+ドイツ語、スペイン語、フランス語、イタリア語、日本語のページは機械翻訳です。不自然な箇所があれば、[翻訳の改善](https://producer-pal.org/ja/support/translations)を参照してください。
 
 ### コントリビューター
 
@@ -132,4 +132,4 @@ Palは、[MIT License](../LICENSE)のもとで提供されるオープンソー�
 - Producer
   Palという名前は商標なので、フォークには独自の名前が必要です（[TRADEMARK.md](../TRADEMARK.md)を参照）
 
-<!-- sourceHash: f4821e9d1f6d6ecc -->
+<!-- sourceHash: 27db9b56db282c2d -->

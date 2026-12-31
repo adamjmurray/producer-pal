@@ -3,12 +3,12 @@ title: 翻訳を改善する
 description:
   Producer
   Palの翻訳ページに間違いを見つけましたか？ウェブブラウザで直すか、GitHubアカウントなしでお知らせください。
-sourceHash: "ccbade925bd2948f"
+sourceHash: "f4a44b7813a758e5"
 ---
 
 # 翻訳を改善する {#improve-a-translation}
 
-ドイツ語、スペイン語、フランス語、日本語のページは機械翻訳です。おかしな箇所があれば、ぜひ直してください。1語だけの修正でも助かります。
+ドイツ語、スペイン語、フランス語、イタリア語、日本語のページは機械翻訳です。おかしな箇所があれば、ぜひ直してください。1語だけの修正でも助かります。
 
 GitHubを使いたくない場合は、[代わりにお知らせください](#without-github)。
 
@@ -36,6 +36,7 @@ GitHubを使いたくない場合は、[代わりにお知らせください](#w
 - **ドイツ語**：[サイトページ](https://github.com/adamjmurray/producer-pal/tree/dev/docs/de)、[README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.de.md)、[用語集](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/de/glossary.md)
 - **スペイン語**：[サイトページ](https://github.com/adamjmurray/producer-pal/tree/dev/docs/es)、[README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.es.md)、[用語集](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/es/glossary.md)
 - **フランス語**：[サイトページ](https://github.com/adamjmurray/producer-pal/tree/dev/docs/fr)、[README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.fr.md)、[用語集](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/fr/glossary.md)
+- **イタリア語**：[サイトページ](https://github.com/adamjmurray/producer-pal/tree/dev/docs/it)、[README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.it.md)、[用語集](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/it/glossary.md)
 - **日本語**：[サイトページ](https://github.com/adamjmurray/producer-pal/tree/dev/docs/ja)、[README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.ja.md)、[用語集](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/ja/glossary.md)
 
 用語集には、音楽用語、Liveのラベル、Producer

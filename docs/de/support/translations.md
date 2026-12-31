@@ -3,14 +3,14 @@ title: Eine Übersetzung verbessern
 description:
   Fehler in einer übersetzten Seite von Producer Pal gefunden? Korrigiere ihn im
   Webbrowser oder sag uns ohne GitHub-Konto Bescheid.
-sourceHash: "611c77d7d05dafb4"
+sourceHash: "6fae8c39b29cde66"
 ---
 
 # Eine Übersetzung verbessern {#improve-a-translation}
 
-Die deutschen, spanischen, französischen und japanischen Seiten sind maschinell
-übersetzt. Wenn etwas falsch klingt, korrigiere es bitte. Jede Korrektur hilft,
-auch ein einzelnes Wort.
+Die deutschen, spanischen, französischen, italienischen und japanischen Seiten
+sind maschinell übersetzt. Wenn etwas falsch klingt, korrigiere es bitte. Jede
+Korrektur hilft, auch ein einzelnes Wort.
 
 Du willst GitHub nicht nutzen? [Sag uns stattdessen Bescheid](#without-github).
 
@@ -53,6 +53,10 @@ hier und klicke auf den Stift, um eine davon zu bearbeiten. Die Startseite ist
   [Seiten der Website](https://github.com/adamjmurray/producer-pal/tree/dev/docs/fr),
   [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.fr.md),
   [Glossar](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/fr/glossary.md)
+- **Italienisch**:
+  [Seiten der Website](https://github.com/adamjmurray/producer-pal/tree/dev/docs/it),
+  [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.it.md),
+  [Glossar](https://github.com/adamjmurray/producer-pal/blob/dev/docs/.vitepress/localization/it/glossary.md)
 - **Japanisch**:
   [Seiten der Website](https://github.com/adamjmurray/producer-pal/tree/dev/docs/ja),
   [README](https://github.com/adamjmurray/producer-pal/blob/dev/readme/README.ja.md),

@@ -25,8 +25,8 @@ There's room to get involved at every level of experience and commitment:
   misuse the tools are especially valuable.
 - **Improve the documentation.** Typo fixes to full guides, all welcome.
 - **Improve a translation.** The site and README are machine-translated into
-  German, Spanish, French and Japanese, and a native speaker's corrections are
-  very welcome. See
+  German, Spanish, French, Italian and Japanese, and a native speaker's
+  corrections are very welcome. See
   [Improve a Translation](https://producer-pal.org/support/translations).
 - **Make the LLMs behave better.** Skills, tool descriptions, system
   instructions, and [evals](evals/README.md) that demonstrate improvements —
