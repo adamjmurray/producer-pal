@@ -21,6 +21,18 @@ HTTP sin más.
 Añade Producer Pal a tu app de IA, abre Ableton Live y di **"conéctate a
 Ableton"**. La IA se encarga del resto.
 
+### Claude Desktop
+
+Descarga
+[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
+
+### App de escritorio de ChatGPT
+
+Descarga
+[producer-pal-codex.zip](https://producer-pal.org/downloads/producer-pal-codex.zip)
+y
+[súbelo en el modo Codex](https://producer-pal.org/es/installation/chatgpt-app)
+
 ### Claude Code
 
 ```bash
@@ -32,11 +44,6 @@ claude mcp add producer-pal -- npx -y producer-pal@latest
 ```bash
 codex mcp add producer-pal -- npx -y producer-pal@latest
 ```
-
-### Claude Desktop
-
-Descarga
-[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
 
 ### Cualquier otra app MCP
 
@@ -71,7 +78,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 Necesita [Ableton Live 12.3+](https://www.ableton.com/live/) con
 [Max for Live](https://www.ableton.com/live/max-for-live/). Se recomienda Live
 12.4 o posterior: algunas funciones no funcionan en 12.3. Los comandos necesitan
-[Node.js 20+](https://nodejs.org/en/download).
+[Node.js 20+](https://nodejs.org/en/download); ChatGPT y Codex necesitan 22+.
 
 Producer Pal es gratis. La IA no lo es, a menos que uses un modelo local: tu
 proveedor de IA cobra por el uso, incluidos los errores y los resultados que no
@@ -80,7 +87,7 @@ garantizados. Consulta
 [Costes y resultados de la IA](https://producer-pal.org/es/support#ai-costs-and-results).
 
 **→ [Guía de instalación](https://producer-pal.org/es/installation)** para
-ChatGPT, Antigravity, Mistral Vibe y todas las demás opciones
+Antigravity, Mistral Vibe y todas las demás opciones
 
 ## Demos
 
@@ -149,7 +156,7 @@ significa:
 - El código fuente es público y el desarrollo se hace en GitHub
 - Puedes hacer un fork, modificarlo y redistribuirlo, también en proyectos
   comerciales, siempre que mantengas el aviso de licencia
-- El nombre Producer Pal es una marca registrada, así que un fork necesita su
-  propio nombre (consulta [TRADEMARK.md](../TRADEMARK.md))
+- El nombre Producer Pal es una marca, así que un fork necesita su propio nombre
+  (consulta [TRADEMARK.md](../TRADEMARK.md))
 
-<!-- sourceHash: 474b8c5c6a89e634 -->
+<!-- sourceHash: 3b9b4b3eadcd8194 -->

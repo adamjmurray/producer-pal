@@ -56,53 +56,73 @@ function readCanonical(html: string): string | undefined {
   return link == null ? undefined : /href="([^"]+)"/.exec(link)?.[1];
 }
 
-test.describe("Social sharing meta tags", () => {
+// One test for every page: Playwright shards by test count, so hundreds of
+// instant tests would leave the slow specs bunched together in CI.
+test("every page has its own social sharing meta tags", () => {
+  const homeTitle = readMetaTags(
+    readFileSync(join(DIST_DIR, "index.html"), "utf-8"),
+  ).get("og:title")?.[0];
+
   for (const absoluteUrl of parseSitemap()) {
-    const route = new URL(absoluteUrl).pathname;
-
-    test(`${route} - has per-page OG tags`, () => {
-      const html = readFileSync(toDistPath(absoluteUrl), "utf-8");
-      const meta = readMetaTags(html);
-      const canonical = readCanonical(html);
-
-      // One value each, or the preview depends on which tag the crawler reads
-      // first. VitePress dedupes page overrides against the site-wide `head`,
-      // and this is what catches that silently breaking.
-      for (const key of ["og:title", "og:description", "og:url"]) {
-        expect(meta.get(key), `${key} on ${route}`).toHaveLength(1);
-        expect(meta.get(key)?.[0], `${key} on ${route}`).toBeTruthy();
-      }
-
-      // og:url is the URL Facebook and Discord resolve a share to, so it has
-      // to track the canonical rather than pointing everything at the homepage.
-      expect(meta.get("og:url")?.[0], `og:url on ${route}`).toBe(canonical);
-
-      // Every page needs its own title, or deep links preview as the homepage.
-      const homeTitle = readMetaTags(
-        readFileSync(join(DIST_DIR, "index.html"), "utf-8"),
-      ).get("og:title")?.[0];
-
-      if (route !== "/") {
-        expect(meta.get("og:title")?.[0], `og:title on ${route}`).not.toBe(
-          homeTitle,
-        );
-      }
-
-      // twitter:* would override the og:* fallback on X. Only twitter:card
-      // belongs here — anything else drifts out of sync with the og tags.
-      const twitterKeys = [...meta.keys()].filter((key) =>
-        key.startsWith("twitter:"),
-      );
-
-      expect(twitterKeys, `twitter tags on ${route}`).toEqual(["twitter:card"]);
-      expect(meta.get("twitter:card")?.[0]).toBe("summary_large_image");
-
-      // summary_large_image needs a 2:1 image; a square gets cropped or
-      // downgraded to a small card.
-      expect(meta.get("og:image")?.[0]).toBe(SOCIAL_IMAGE);
-      expect(meta.get("og:image:width")?.[0]).toBe("1200");
-      expect(meta.get("og:image:height")?.[0]).toBe("630");
-      expect(meta.get("og:image:alt")?.[0]).toBeTruthy();
-    });
+    checkSocialTags(absoluteUrl, homeTitle);
   }
 });
+
+/**
+ * Check one page's tags. The checks are soft, so one run lists every bad page.
+ * @param absoluteUrl the page's sitemap URL
+ * @param homeTitle the English homepage's og:title
+ */
+function checkSocialTags(
+  absoluteUrl: string,
+  homeTitle: string | undefined,
+): void {
+  const route = new URL(absoluteUrl).pathname;
+  const html = readFileSync(toDistPath(absoluteUrl), "utf-8");
+  const meta = readMetaTags(html);
+  const canonical = readCanonical(html);
+
+  // One value each, or the preview depends on which tag the crawler reads
+  // first. VitePress dedupes page overrides against the site-wide `head`,
+  // and this is what catches that silently breaking.
+  for (const key of ["og:title", "og:description", "og:url"]) {
+    expect.soft(meta.get(key), `${key} on ${route}`).toHaveLength(1);
+    expect.soft(meta.get(key)?.[0], `${key} on ${route}`).toBeTruthy();
+  }
+
+  // og:url is the URL Facebook and Discord resolve a share to, so it has
+  // to track the canonical rather than pointing everything at the homepage.
+  expect.soft(meta.get("og:url")?.[0], `og:url on ${route}`).toBe(canonical);
+
+  // Every page needs its own title, or deep links preview as the homepage.
+  if (route !== "/") {
+    expect
+      .soft(meta.get("og:title")?.[0], `og:title on ${route}`)
+      .not.toBe(homeTitle);
+  }
+
+  // twitter:* would override the og:* fallback on X. Only twitter:card
+  // belongs here — anything else drifts out of sync with the og tags.
+  const twitterKeys = [...meta.keys()].filter((key) =>
+    key.startsWith("twitter:"),
+  );
+
+  expect
+    .soft(twitterKeys, `twitter tags on ${route}`)
+    .toEqual(["twitter:card"]);
+
+  // summary_large_image needs a 2:1 image; a square gets cropped or
+  // downgraded to a small card.
+  for (const [key, value] of [
+    ["twitter:card", "summary_large_image"],
+    ["og:image", SOCIAL_IMAGE],
+    ["og:image:width", "1200"],
+    ["og:image:height", "630"],
+  ] as const) {
+    expect.soft(meta.get(key)?.[0], `${key} on ${route}`).toBe(value);
+  }
+
+  expect
+    .soft(meta.get("og:image:alt")?.[0], `og:image:alt on ${route}`)
+    .toBeTruthy();
+}

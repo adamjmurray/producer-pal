@@ -4,7 +4,7 @@ description:
   l'interface de chat intégrée de Producer Pal. Gratuit, privé et hors ligne
   avec Ableton Live.
 outline: [2, 3]
-sourceHash: "85bc1a4b5a38b1db"
+sourceHash: "284b7e919a6f9c41"
 ---
 
 # IA locale pour Ableton Live {#local-ai}

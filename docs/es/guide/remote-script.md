@@ -3,7 +3,7 @@ title: Remote Script
 description:
   Instala, activa, actualiza y elimina el Remote Script de Producer Pal, que
   añade automatización de clips, deshacer y carga de plug-ins a Ableton Live.
-sourceHash: "28a4d0993a91154d"
+sourceHash: "4c4b6cd33ee92440"
 ---
 
 # Remote Script {#remote-script}

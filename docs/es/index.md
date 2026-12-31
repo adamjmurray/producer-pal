@@ -47,7 +47,7 @@ features:
       son bienvenidas.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Ver en GitHub
-sourceHash: "b6a5962569de56cc"
+sourceHash: "cc89467c00afc4b6"
 ---
 
 <div class="quick-install">
@@ -55,6 +55,22 @@ sourceHash: "b6a5962569de56cc"
 <p class="quick-install-subtitle">Añade Producer Pal a tu app de IA, abre Ableton Live y di <strong>"conéctate a Ableton"</strong>. La IA se encarga del resto.</p>
 <p class="quick-install-cost">Producer Pal es gratis. La IA no lo es, salvo que uses un modelo local: tu proveedor de IA cobra por el uso, incluidos los errores y los resultados que no conserves.</p>
 <div class="quick-install-grid">
+<div class="quick-install-card">
+<h3 class="quick-install-name">Claude Desktop</h3>
+<a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb">
+<span class="quick-install-download-label">Descargar la extensión</span>
+<span class="quick-install-download-sub">Producer_Pal.mcpb</span>
+</a>
+<a class="quick-install-more" href="/installation/claude-desktop">Guía de Claude Desktop</a>
+</div>
+<div class="quick-install-card">
+<h3 class="quick-install-name">App de escritorio de ChatGPT</h3>
+<a class="quick-install-download" href="/downloads/producer-pal-codex.zip" download>
+<span class="quick-install-download-label">Descargar el plug-in</span>
+<span class="quick-install-download-sub">producer-pal-codex.zip</span>
+</a>
+<p class="quick-install-note">Súbelo en el modo Codex. <a href="/installation/chatgpt-app">Guía de la app ChatGPT</a></p>
+</div>
 <div class="quick-install-card">
 <h3 class="quick-install-name">Claude Code</h3>
 
@@ -76,14 +92,6 @@ codex mcp add producer-pal -- npx -y producer-pal@latest
 CLI</a>
 </div>
 <div class="quick-install-card">
-<h3 class="quick-install-name">Claude Desktop</h3>
-<a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb">
-<span class="quick-install-download-label">Descargar la extensión</span>
-<span class="quick-install-download-sub">Producer_Pal.mcpb</span>
-</a>
-<a class="quick-install-more" href="/installation/claude-desktop">Guía de Claude Desktop</a>
-</div>
-<div class="quick-install-card">
 <h3 class="quick-install-name">Cualquier otra app MCP</h3>
 
 ```bash
@@ -93,17 +101,14 @@ npx -y producer-pal@latest
 <a class="quick-install-more" href="/installation/other-mcp">Úsalo como comando
 del servidor MCP</a>
 </div>
-</div>
-<div class="quick-install-device">
-<div class="quick-install-device-text">
+<div class="quick-install-card">
 <h3 class="quick-install-name">¿No tienes app de IA? Usa el chat integrado</h3>
-<p>Descarga el dispositivo Max for Live y suéltalo en una pista MIDI. Funciona con claves de API y modelos locales.</p>
-<p><a class="quick-install-more" href="/installation/chat-ui">Guía del chat integrado</a></p>
-</div>
 <a class="quick-install-download" href="https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd">
 <span class="quick-install-download-label">Descargar el dispositivo</span>
 <span class="quick-install-download-sub">Producer_Pal.amxd · v{{ $frontmatter.version }}</span>
 </a>
+<p class="quick-install-note">Funciona con claves de API y modelos locales. <a href="/installation/chat-ui">Guía del chat integrado</a></p>
+</div>
 </div>
 <div class="quick-install-card quick-install-api">
 <h3 class="quick-install-name">¿Nada de IA? Programa Live con la API REST</h3>
@@ -116,7 +121,7 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 
 <a class="quick-install-more" href="/guide/rest-api">Guía de la API REST</a>
 </div>
-<p class="quick-install-footnote">Requiere Ableton Live 12.3+ con Max for Live. Los comandos requieren Node.js 20+. ChatGPT, Antigravity, Mistral Vibe y todas las demás opciones están en la <a href="/installation">Guía de instalación</a>.</p>
+<p class="quick-install-footnote">Requiere Ableton Live 12.3+ con Max for Live. Los comandos requieren Node.js 20+; ChatGPT y Codex requieren 22+. Antigravity, Mistral Vibe y todas las demás opciones están en la <a href="/installation">Guía de instalación</a>.</p>
 <p class="quick-install-footnote">Los resultados varían según el modelo y la tarea, y no están garantizados. Consulta <a href="/support#ai-costs-and-results">Costes y resultados de la IA</a>.</p>
 </div>
 

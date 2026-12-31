@@ -49,10 +49,13 @@ plan's limits.
 
 #### Desktop Apps
 
-The most straightforward way: you chat, the AI works in Live.
+The most straightforward way: you chat, the AI works in Live. Claude Desktop and
+the ChatGPT App are the easiest to set up.
 
-- **[Claude Desktop](./installation/claude-desktop)** — Anthropic
-- **[ChatGPT App](./installation/chatgpt-app)** — OpenAI, with Codex built in
+- **[Claude Desktop](./installation/claude-desktop)** — Anthropic. Installs as
+  an extension.
+- **[ChatGPT App](./installation/chatgpt-app)** — OpenAI, with Codex built in.
+  Installs as a plugin.
 - **[Google Antigravity](./installation/antigravity)** — Google's agent app for
   Gemini
 - **[Mistral Vibe](./installation/mistral-vibe)** — Mistral
@@ -65,7 +68,8 @@ with your other tools. See the
 [companion skills](/guide/skills#companion-skills) for examples.
 
 - **[Claude Code](./installation/claude-code)** — Anthropic
-- **[Codex CLI](./installation/codex-cli)** — OpenAI
+- **[Codex CLI](./installation/codex-cli)** — OpenAI. Not a terminal user? Use
+  the [ChatGPT App](./installation/chatgpt-app).
 - **[Antigravity CLI](./installation/antigravity-cli)** — Google
 - **[Mistral Vibe CLI](./installation/mistral-vibe-cli)** — Mistral
 
@@ -119,7 +123,7 @@ paths, depending on your app.
   <div class="install-paths-grid">
     <div class="install-path install-path-ai">
       <h3 class="install-path-title">Path A: The AI sets it up</h3>
-      <p class="install-path-apps">Claude Desktop, Claude Code, Codex CLI, Antigravity CLI, Mistral Vibe CLI, ChatGPT app, Google Antigravity, Mistral Vibe, Unsloth, Bionic / LM Studio, other MCP clients</p>
+      <p class="install-path-apps">Claude Desktop, ChatGPT App, Google Antigravity, Mistral Vibe, Claude Code, Codex CLI, Antigravity CLI, Mistral Vibe CLI, Unsloth, Bionic / LM Studio, other MCP clients</p>
       <ol class="install-path-steps">
         <li>Add Producer Pal to your app</li>
         <li>Open Live and say "connect to ableton"</li>

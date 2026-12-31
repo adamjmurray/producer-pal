@@ -4,7 +4,7 @@ description:
   Apprenez à Producer Pal votre projet et vos goûts. Le fonctionnement du
   contexte de projet, du contexte global et de la mémoire, et comment les
   modifier.
-sourceHash: "7b7632c4f993b24f"
+sourceHash: "200b721ee320f17b"
 ---
 
 # Contexte et mémoire {#context-memory}

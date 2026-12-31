@@ -3,7 +3,7 @@ description:
   Utilisez une clé API Gemini, OpenAI, Anthropic ou Mistral avec Ableton Live.
   Obtenez une clé, ajoutez-la à l'interface de chat intégrée de Producer Pal et
   payez à l'usage.
-sourceHash: "35fb06ecce1b60e0"
+sourceHash: "6917a65123785e21"
 ---
 
 # Clés API {#api-keys}

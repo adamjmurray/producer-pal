@@ -3,7 +3,7 @@ title: Contrôle complet des plug-ins
 description:
   Laissez Producer Pal lire, régler et automatiser chaque paramètre d'un plug-in
   VST3, AU ou VST2, sans assignation manuelle. Prérequis, fonctions et limites.
-sourceHash: "4641774a28be0aac"
+sourceHash: "f125489af4154f7b"
 ---
 
 # Contrôle complet des plug-ins {#full-plug-in-control}
@@ -85,7 +85,7 @@ paramètre. Voir [Automation](#automation) plus bas.
   cet état jusqu'à ce que vous modifiiez le plug-in : votre modification est
   enregistrée, par-dessus le son enregistré. Si le son paraît faux, rouvrez le
   Set avant de modifier quoi que ce soit.
-- **Annuler** rétablit tout l'état précédent du plug-in d'un coup, pas un
+- **Annuler** restaure tout l'état précédent du plug-in d'un coup, pas un
   paramètre à la fois.
 - **Régler une valeur fait balayer le paramètre.** Pour régler une valeur dans
   les unités du plug-in, Producer Pal fait parcourir sa plage au paramètre un
@@ -158,9 +158,9 @@ Dans les deux cas, vous pouvez modifier son couloir à la main.
   entendre si le Set est en lecture.
 - **Les emplacements suivent la fenêtre du plug-in.** Tournez-y un potentiomètre
   ou chargez-y un preset, et son emplacement dans Live bouge aussi, dès que vous
-  vous arrêtez. Annuler cela demande deux étapes : la première rétablit les
-  emplacements et le plug-in, et la seconde peut sembler ne rien faire (elle
-  rétablit l'état enregistré du plug-in). Un emplacement qui a de l'automation
+  vous arrêtez. Annuler cela demande deux étapes : la première remet en place
+  les emplacements et le plug-in, et la seconde peut sembler ne rien faire (elle
+  restaure l'état enregistré du plug-in). Un emplacement qui a de l'automation
   garde son automation, et une modification faite pendant la lecture de Live
   n'est pas copiée dans son emplacement.
 - **Pendant la lecture de Live**, une modification d'un paramètre automatisé

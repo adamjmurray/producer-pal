@@ -3,7 +3,7 @@ title: Más que un envoltorio de la API de Live
 description:
   Producer Pal no es una capa fina sobre la API de Ableton Live. Pule las
   asperezas de la API y añade capacidades que la API no ofrece en absoluto.
-sourceHash: "0d30c5fb50c72de7"
+sourceHash: "ed208cc7107b1065"
 ---
 
 # Más que un envoltorio de la API de Live {#more-than-a-live-api-wrapper}

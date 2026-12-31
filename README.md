@@ -20,6 +20,17 @@ own tools can read and edit a Live Set with plain HTTP.
 Add Producer Pal to your AI app, open Ableton Live, and say **"connect to
 ableton"**. The AI sets up the rest.
 
+### Claude Desktop
+
+Download
+[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
+
+### ChatGPT desktop app
+
+Download
+[producer-pal-codex.zip](https://producer-pal.org/downloads/producer-pal-codex.zip)
+and [upload it in Codex mode](https://producer-pal.org/installation/chatgpt-app)
+
 ### Claude Code
 
 ```bash
@@ -31,11 +42,6 @@ claude mcp add producer-pal -- npx -y producer-pal@latest
 ```bash
 codex mcp add producer-pal -- npx -y producer-pal@latest
 ```
-
-### Claude Desktop
-
-Download
-[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)
 
 ### Any other MCP app
 
@@ -70,14 +76,14 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 Needs [Ableton Live 12.3+](https://www.ableton.com/live/) with
 [Max for Live](https://www.ableton.com/live/max-for-live/). Live 12.4 or later
 is recommended: a few features don't work on 12.3. The commands need
-[Node.js 20+](https://nodejs.org/en/download).
+[Node.js 20+](https://nodejs.org/en/download); ChatGPT and Codex need 22+.
 
 Producer Pal is free. The AI is not, unless you run a local model: your AI
 provider charges for usage, including mistakes and results you don't keep.
 Results vary by model and task and aren't guaranteed. See
 [AI Costs and Results](https://producer-pal.org/support#ai-costs-and-results).
 
-**→ [Installation guide](https://producer-pal.org/installation)** for ChatGPT,
+**→ [Installation guide](https://producer-pal.org/installation)** for
 Antigravity, Mistral Vibe and every other option
 
 ## Demos

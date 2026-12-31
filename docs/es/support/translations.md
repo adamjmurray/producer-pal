@@ -3,7 +3,7 @@ title: Mejorar una traducción
 description:
   ¿Encontraste un error en una página traducida de Producer Pal? Corrígelo en tu
   navegador web o avísanos sin una cuenta de GitHub.
-sourceHash: "11ea31574b894b04"
+sourceHash: "72f02378cfdf7099"
 ---
 
 # Mejorar una traducción {#improve-a-translation}

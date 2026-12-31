@@ -2,7 +2,7 @@
 description:
   Contrôlez Ableton Live depuis le terminal avec un agent de code IA. Comparez
   Claude Code, Codex CLI, Antigravity CLI et Mistral Vibe CLI.
-sourceHash: "42553b2a3f360c11"
+sourceHash: "0e54031330e2f805"
 ---
 
 # Agents de code en ligne de commande {#cli-coding-agents}

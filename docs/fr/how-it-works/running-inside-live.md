@@ -3,7 +3,7 @@ title: Comment Producer Pal fonctionne dans Ableton Live
 description:
   Comment Producer Pal exécute un serveur Node.js complet dans Ableton Live via
   Max for Live, relié à l'API Live pour contrôler votre Set Live en temps réel.
-sourceHash: "e0f76c56dc62fb98"
+sourceHash: "3a917d4ac12e4d36"
 ---
 
 # Comment Producer Pal fonctionne dans Ableton Live {#how-producer-pal-runs-inside-ableton-live}
@@ -25,8 +25,8 @@ moteurs JavaScript très différents, et chacun a ce qui manque à l'autre :
   clip ou périphérique, et désigner chaque objet par un **ID stable** qui le
   suit même quand vous déplacez les éléments. Il fonctionne en temps réel et va
   bien plus loin que l'Extensions SDK, même si toutes les opérations ne sont pas
-  possibles (voir [More Than a Wrapper](/how-it-works/more-than-a-wrapper) pour
-  les cas limites). Ce qu'il _ne peut pas_ faire, c'est exécuter un serveur
+  possibles (voir [Plus qu'une surcouche](/how-it-works/more-than-a-wrapper)
+  pour les cas limites). Ce qu'il _ne peut pas_ faire, c'est exécuter un serveur
   moderne, installer des bibliothèques ou communiquer avec une IA sur internet.
 
 - **Un environnement Node.js moderne.** C'est un **Node.js** complet qui tourne
@@ -82,7 +82,7 @@ Faire communiquer les deux moteurs de façon fiable est la partie délicate, et
 c'est pour cela qu'on voit rarement cette approche. Pour savoir comment le pont
 transmet réellement les données (du JSON envoyé par les câbles de patch Max,
 découpé en morceaux pour contourner une limite de longueur), voir
-[The Bridge: JSON Over Patch Cables](/how-it-works/the-bridge).
+[Le pont : du JSON par les câbles de patch](/how-it-works/the-bridge).
 
 ## Un seul périphérique pour le cœur {#one-device-for-the-core}
 

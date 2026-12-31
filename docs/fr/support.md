@@ -3,7 +3,7 @@ description:
   Obtenez de l'aide pour Producer Pal sur Discord, sur GitHub ou par e-mail.
   Signaler un bug, le coût de l'IA et ce que deviennent vos données Ableton
   Live.
-sourceHash: "981a4388d597780b"
+sourceHash: "6e536b2e77642819"
 ---
 
 # Support {#support}

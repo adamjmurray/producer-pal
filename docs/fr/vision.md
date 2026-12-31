@@ -1,10 +1,10 @@
 ---
 title: Vision
 description:
-  Pourquoi Producer Pal existe. Un assistant créatif qui vous aide à faire de la
-  musique au lieu de la faire à votre place, avec l'IA de votre choix, et open
-  source.
-sourceHash: "a760af253866dd1f"
+  Pourquoi Producer Pal existe. Un assistant créatif qui aide les gens à faire
+  de la musique au lieu de la faire à leur place, avec l'IA de votre choix, et
+  open source.
+sourceHash: "1493802139903965"
 ---
 
 # Vision {#vision}
@@ -26,7 +26,7 @@ producteurs expérimentés des façons plus rapides de travailler.
 Il aide aussi en matière d'accessibilité physique.
 [Le contrôle vocal](/guide/chat-ui#voice-mode) permet aux musiciens d'utiliser
 Live et d'effectuer des modifications précises sans dépendre entièrement d'une
-souris, d'un trackpad et d'un clavier.
+souris ou d'un trackpad et d'un clavier.
 
 ## L'IA de votre choix {#your-choice-of-ai}
 

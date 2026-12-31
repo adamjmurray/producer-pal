@@ -2,7 +2,7 @@
 description:
   Controla Ableton Live desde un móvil u otro ordenador. Activa el Remote
   Control de Producer Pal para tu red, o usa un túnel web para webs de chat.
-sourceHash: "cf7509537142b210"
+sourceHash: "75bd4f1f50cd1b1c"
 ---
 
 # Acceso remoto {#remote-access}

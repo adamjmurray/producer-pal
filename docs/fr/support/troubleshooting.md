@@ -3,7 +3,7 @@ description:
   Réparez Producer Pal quand l'IA n'utilise pas ses outils, que la connexion
   échoue ou que chaque appel d'outil expire. Couvre aussi npx et le Remote
   Script.
-sourceHash: "f4d37d295af889e2"
+sourceHash: "696c5a23816f68bd"
 ---
 
 # Dépannage {#troubleshooting}

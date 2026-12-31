@@ -20,6 +20,14 @@ API**でもあります。AIは必須ではないので、スクリプトやコ�
 AIアプリにProducer Palを追加し、Ableton
 Liveを開いて、「**Abletonに接続して**」と言ってください。残りはAIがセットアップします。
 
+### Claude Desktop
+
+[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)をダウンロードします。
+
+### ChatGPTデスクトップアプリ
+
+[producer-pal-codex.zip](https://producer-pal.org/downloads/producer-pal-codex.zip)をダウンロードして、[Codexモードでアップロード](https://producer-pal.org/ja/installation/chatgpt-app)します。
+
 ### Claude Code
 
 ```bash
@@ -31,10 +39,6 @@ claude mcp add producer-pal -- npx -y producer-pal@latest
 ```bash
 codex mcp add producer-pal -- npx -y producer-pal@latest
 ```
-
-### Claude Desktop
-
-[Producer_Pal.mcpb](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.mcpb)をダウンロードします。
 
 ### その他のMCPアプリ
 
@@ -60,13 +64,13 @@ curl -X POST http://localhost:3350/api/tools/ppal-read-live-set \
 ### 動作環境
 
 [Max for Live](https://www.ableton.com/live/max-for-live/)付きの[Ableton Live 12.3以降](https://www.ableton.com/live/)が必要です。12.3では一部の機能が動作しないため、Live
-12.4以降を推奨します。コマンドの実行には[Node.js 20以降](https://nodejs.org/en/download)が必要です。
+12.4以降を推奨します。コマンドの実行には[Node.js 20以降](https://nodejs.org/en/download)が必要です。ChatGPTとCodexには22以降が必要です。
 
 Producer
 Palは無料です。ただしAIは、ローカルモデルを使う場合を除いて無料ではありません。AIプロバイダーは、間違いや採用しなかった結果も含めて、使用量に応じて料金を請求します。結果はモデルやタスクによって異なり、保証されません。[AIのコストと結果](https://producer-pal.org/ja/support#ai-costs-and-results)を参照してください。
 
 **→
-[インストールガイド](https://producer-pal.org/ja/installation)**（ChatGPT、Antigravity、Mistral
+[インストールガイド](https://producer-pal.org/ja/installation)**（Antigravity、Mistral
 Vibeほか、その他すべての選択肢）
 
 ## デモ
@@ -132,4 +136,4 @@ Palは、[MIT License](../LICENSE)のもとで提供されるオープンソー�
 - Producer
   Palという名前は商標なので、フォークには独自の名前が必要です（[TRADEMARK.md](../TRADEMARK.md)を参照）
 
-<!-- sourceHash: 27db9b56db282c2d -->
+<!-- sourceHash: 79c697643d4d896d -->

@@ -10,7 +10,7 @@ head:
         tokens Producer Pal, réduire la consommation de tokens, coût Ableton
         MCP, jeu d'outils, small model mode, fenêtre de contexte, production
         musicale avec l'IA moins chère
-sourceHash: "f4d1d08b2913c6c8"
+sourceHash: "7ece665ac6400c40"
 ---
 
 # Optimiser le coût et le contexte {#optimizing-cost-context}

@@ -3,7 +3,7 @@ title: Délais d'expiration des outils
 description:
   Durée maximale d'un appel d'outil dans Producer Pal, comment la modifier dans
   ~/.producer-pal/settings.json et augmenter la limite dans votre client MCP.
-sourceHash: "982fb1c04073beac"
+sourceHash: "1fc01fdfc38ff600"
 ---
 
 # Délais d'expiration des outils {#tool-timeouts}

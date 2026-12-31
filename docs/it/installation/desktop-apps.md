@@ -2,7 +2,7 @@
 description:
   Usa con Ableton Live l'abbonamento AI che hai già. Aggiungi Producer Pal a
   Claude Desktop, all'app ChatGPT, a Google Antigravity o a Mistral Vibe.
-sourceHash: "d13e63b25e95528a"
+sourceHash: "6a2c5a48be4e7de8"
 ---
 
 # App desktop {#desktop-apps}
@@ -22,10 +22,10 @@ L'app desktop di Anthropic. Producer Pal si installa come estensione.
 
 ## App ChatGPT {#chatgpt-app}
 
-L'app desktop di OpenAI, con Codex integrato (prima era l'app Codex).
-Configurazione facile con un account OpenAI.
+L'app desktop di OpenAI, con Codex integrato (prima era l'app Codex). Producer
+Pal si installa come plugin.
 
-- **Difficoltà:** facile
+- **Difficoltà:** facile: scarica, carica il plugin, fatto
 - **Costo:** è consigliato un piano a pagamento (ChatGPT Plus, Pro, Business o
   Enterprise)
 - **Ideale per:** chi usa OpenAI su macOS o Windows

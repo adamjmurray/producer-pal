@@ -2,7 +2,7 @@
 description:
   "Ce que fait chaque commande du périphérique Max for Live Producer Pal dans
   Ableton Live : onglet Main, contexte du projet, serveur et notation."
-sourceHash: "0d65f5a9acb06417"
+sourceHash: "3c4914b257651d3e"
 ---
 
 # Périphérique Max for Live {#max-for-live-device}

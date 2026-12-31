@@ -311,9 +311,9 @@ jobs:
           cat /tmp/summary.md >> $GITHUB_STEP_SUMMARY
           echo "summary=$(cat /tmp/summary.md | base64 -w 0)" >> $GITHUB_OUTPUT
 
-  # Two jobs that take about the same time: the chat UI suite alone, and the
-  # docs suite plus the portal test. The e2e-tests job gathers their
-  # reports for the summary.
+  # The docs suite loads every page in every language, so it splits across
+  # shards. The portal test rides along with the chat UI suite, which is short.
+  # The e2e-tests job gathers the reports for the summary.
   e2e-test-suites:
     runs-on: ubuntu-latest
 
@@ -323,7 +323,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [chat-ui, docs-and-portal]
+        include:
+          - suite: chat-ui-and-portal
+          - { suite: docs-1, docs-shard: 1/4 }
+          - { suite: docs-2, docs-shard: 2/4 }
+          - { suite: docs-3, docs-shard: 3/4 }
+          - { suite: docs-4, docs-shard: 4/4 }
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -359,25 +364,27 @@ jobs:
         run: npx playwright install chromium
 
       - name: Test built-in chat UI with Playwright
-        if: matrix.suite == 'chat-ui'
+        if: matrix.suite == 'chat-ui-and-portal'
         run: npm run ui:test
 
       - name: Install Codex CLI for the plugin installation test
-        if: matrix.suite == 'docs-and-portal'
+        if: matrix.docs-shard
         run: npm install --global @openai/codex@0.177.1
 
       - name: Test documentation site with Playwright
-        if: matrix.suite == 'docs-and-portal'
-        run: npm run docs:test
+        if: matrix.docs-shard
+        run: >-
+          npm run docs:test -- --shard=${{ matrix.docs-shard }}
+          --reporter=list,blob
 
       # Drives the built portal against a stub device: no Ableton, no browser.
       # It sits here so its results share the end-to-end summary table.
       - name: Build bundles for the portal test
-        if: matrix.suite == 'docs-and-portal'
+        if: matrix.suite == 'chat-ui-and-portal'
         run: npm run build:bundles
 
       - name: Test the portal binary end to end
-        if: matrix.suite == 'docs-and-portal'
+        if: matrix.suite == 'chat-ui-and-portal'
         run: npm run e2e:portal
 
       # Uploaded even when a suite fails, so the summary can report it.
@@ -388,7 +395,9 @@ jobs:
         with:
           name: e2e-report-${{ matrix.suite }}
           overwrite: true
-          path: test-reports/*.json
+          path: |
+            test-reports/*.json
+            blob-report/
           if-no-files-found: ignore
           retention-days: 1
 
@@ -419,17 +428,26 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      - name: Install dependencies
+        run: npm ci
+
       - name: Download test reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: e2e-report-*
-          path: test-reports
           merge-multiple: true
 
-      # No `npm ci`: the stats script uses only Node built-ins. A suite whose
-      # report is missing is reported as "not run".
+      # Writes test-reports/playwright-docs.json, as an unsharded run does.
+      - name: Merge docs shard reports
+        run: >-
+          npx playwright merge-reports -c config/playwright.docs.config.ts
+          blob-report
+
+      # Runs even when the merge fails. A suite whose report is missing is
+      # reported as "not run".
       - name: Report end-to-end test stats
         id: summary
+        if: ${{ !cancelled() }}
         run: |
           npm run e2e:stats --silent -- --markdown > /tmp/summary.md
 

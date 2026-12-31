@@ -4,7 +4,7 @@ description:
   Enseña a Producer Pal cómo es tu proyecto y cuáles son tus gustos. Cómo
   funcionan el contexto de proyecto, el contexto global y la memoria, y cómo
   editarlos.
-sourceHash: "92002b55e014fbed"
+sourceHash: "e3e9ecb16155bbda"
 ---
 
 # Contexto y memoria {#context-memory}

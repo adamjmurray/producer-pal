@@ -2,7 +2,7 @@
 description:
   Errores conocidos de Producer Pal para Ableton Live, con soluciones cuando las
   hay. Deshacer, búsqueda en la librería, ajustes de plug-ins y más.
-sourceHash: "6fde6a7c23755b5f"
+sourceHash: "34a7f3eab10a7723"
 ---
 
 # Problemas conocidos {#known-issues}
