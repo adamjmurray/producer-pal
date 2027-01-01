@@ -30,7 +30,10 @@ import {
   trackIndexFromPath,
 } from "../../mcp-test-helpers.ts";
 
-const PACKS = join(homedir(), "Music/Ableton/Factory Packs");
+/** Live's default packs folder: under Music on macOS, Documents on Windows. */
+const PACK_FOLDERS = ["Music", "Documents"].map((parent) =>
+  join(homedir(), parent, "Ableton", "Factory Packs"),
+);
 
 /** Keeps the test quick, and well under the 10 MB limit. */
 const MAX_SAMPLE_BYTES = 2_000_000;
@@ -38,7 +41,7 @@ const MAX_SAMPLE_BYTES = 2_000_000;
 /** Packs hold a few near-empty placeholder files, which decode to silence. */
 const MIN_SAMPLE_BYTES = 20_000;
 
-const sample = await findEncryptedAiff(PACKS);
+const sample = await findInPackFolders();
 
 describe.skipIf(sample == null)("sample-audio on an encrypted AIFF", () => {
   const ctx = setupMcpTestContext();
@@ -128,6 +131,21 @@ async function readTempo(client: Client): Promise<number> {
   const result = await callToolAndSettle(client, "ppal-read-live-set", {});
 
   return parseToolResult<{ tempo: number }>(result).tempo;
+}
+
+/**
+ * @returns A small encrypted AIFF from the installed packs, or null
+ */
+async function findInPackFolders(): Promise<string | null> {
+  for (const folder of PACK_FOLDERS) {
+    const found = await findEncryptedAiff(folder);
+
+    if (found != null) {
+      return found;
+    }
+  }
+
+  return null;
 }
 
 /**
