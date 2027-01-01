@@ -29,6 +29,9 @@ holding Producer Pal loads without it, as
   under the device's plug-in counts as loaded: Live keeps the device and never
   renames it, so there's nothing to check. Onto another plug-in or a native
   device, Live replaces the device with the preset's plug-in.
+- **The target's track and device are selected first, and stay selected.** On
+  macOS with a Push connected, Live can crash loading onto a device that isn't
+  selected.
 - **Hotswap mode is turned off afterwards.** Left on, Live keeps filtering the
   browser to that device, and the next `/load` would replace it.
 - **Producer Pal itself, or a target that is or holds it, is a 409**, checked

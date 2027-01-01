@@ -95,34 +95,24 @@ def hotswap(browser, item, device, device_path, song):
 
 
 def _select_target(song, device_path, device):
-    """Select the target track and device in Live's view before hotswapping.
+    """Select the target's track and device, and leave them selected.
 
-    Live 12.4 can segfault inside browser.load_item() during a hotswap when
-    the target track/device isn't selected in song.view.
+    On macOS with a Push connected, Live can crash in load_item when the
+    hotswap target isn't selected. Not putting the old selection back is on
+    purpose: it matches Live's own UI and saves Live API calls.
     """
-    view = getattr(song, "view", None)
-    if view is None:
-        return
-    track = _track_for_path(song, device_path)
-    if track is not None:
-        view.selected_track = track
-    select_device = getattr(view, "select_device", None)
-    if select_device is not None:
-        select_device(device)
+    song.view.selected_track = _track_for_path(song, device_path)
+    song.view.select_device(device)
 
 
 def _track_for_path(song, device_path):
-    """The track, return track, or master track named by `device_path`."""
-    words = str(device_path or "").replace('"', " ").split()
-    if words[:1] == ["live_set"]:
+    """The track, return track or master track a valid `device_path` is on."""
+    words = str(device_path).replace('"', " ").split()
+    if words[0] == "live_set":
         words = words[1:]
-    if not words:
-        return None
     if words[0] == "master_track":
-        return getattr(song, "master_track", None)
-    if words[0] in ("tracks", "return_tracks") and len(words) >= 2:
-        return _nth(getattr(song, words[0]), words[0], words[1])[1]
-    return None
+        return song.master_track
+    return _nth(getattr(song, words[0]), words[0], words[1])[1]
 
 
 def _nth(items, word, index_word):

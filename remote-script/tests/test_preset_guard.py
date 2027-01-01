@@ -15,9 +15,12 @@ from unittest import mock
 # Keep __pycache__ out of the checkout.
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# For the fakes shared between test files.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # Only Live's own Python has this module; the package imports it on load.
 sys.modules.setdefault("Live", types.ModuleType("Live"))
 
+from fake_view import FakeView  # noqa: E402
 from Producer_Pal import routes  # noqa: E402
 from Producer_Pal.producer_pal_device import holds_producer_pal  # noqa: E402
 
@@ -79,7 +82,7 @@ class FakeSong:
         self.tracks = list(tracks)
         self.return_tracks = []
         self.master_track = FakeHolder([], "Main")
-        self.view = types.SimpleNamespace(selected_track=None)
+        self.view = FakeView()
         self.deleted_tracks = []
 
     def create_midi_track(self, index):

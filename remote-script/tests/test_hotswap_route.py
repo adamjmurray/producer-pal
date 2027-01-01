@@ -14,9 +14,12 @@ import unittest
 # Keep __pycache__ out of the checkout.
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# For the fakes shared between test files.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # Only Live's own Python has this module; the package imports it on load.
 sys.modules.setdefault("Live", types.ModuleType("Live"))
 
+from fake_view import FakeView  # noqa: E402
 from Producer_Pal import routes  # noqa: E402
 
 INSTRUMENT = 1
@@ -44,14 +47,16 @@ class FakeDevice:
 class FakeBrowser:
     """Loads a preset the way Live's hotswap does."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, events):
         self.user_library = FakeItem("User Library", [FakeItem("-")])
         self.packs = FakeItem("Packs", [FakeItem("-")])
         self.user_folders = [folder]
         self.hotswap_target = None
+        self.events = events
 
     def load_item(self, item):
         device = self.hotswap_target
+        self.events.append(("load_item", device))
         # A preset for another kind of device loads nothing. One for the same
         # kind keeps the device and names it after the preset.
         if device is not None and item.device_type == device.type:
@@ -79,20 +84,24 @@ def hotswap(
     device_type,
     device_path="live_set tracks 0 devices 0",
     song=None,
+    events=None,
 ):
     """POST /hotswap of a preset file under a Places folder onto `device`.
 
     `preset_file` may sit in subfolders ("Ruina/x.vstpreset"). `song` holds the
     fake Song's attributes; the default is one track with `device` on it.
+    `events` collects the selections and loads, in order.
     """
     *folders, file_name = preset_file.split("/")
     item = FakeItem(file_name, device_type=device_type)
     for folder in reversed(folders):
         item = FakeItem(folder, [item])
-    browser = FakeBrowser(FakeItem("Presets", [item]))
+    events = [] if events is None else events
+    browser = FakeBrowser(FakeItem("Presets", [item]), events)
+    song = song or {"tracks": [FakeTrack([device])]}
     bridge = types.SimpleNamespace(
         app=types.SimpleNamespace(browser=browser),
-        song=types.SimpleNamespace(**(song or {"tracks": [FakeTrack([device])]})),
+        song=types.SimpleNamespace(view=FakeView(events), **song),
     )
     return routes.hotswap_device(
         bridge,
@@ -207,14 +216,18 @@ class HotswapDevicePathTest(unittest.TestCase):
                 ),
             }
 
+        def track_of(song):
+            return (
+                song.get("master_track")
+                or (song.get("return_tracks") or song["tracks"])[-1]
+            )
+
         for device_path in song_with(None):
             device = FakeDevice("Wavetable", INSTRUMENT)
+            song = song_with(device)[device_path]
+            events = []
             result = hotswap(
-                device,
-                "Abdominal Bass.adv",
-                INSTRUMENT,
-                device_path,
-                song_with(device)[device_path],
+                device, "Abdominal Bass.adv", INSTRUMENT, device_path, song, events
             )
 
             self.assertEqual(
@@ -222,6 +235,7 @@ class HotswapDevicePathTest(unittest.TestCase):
                 {"name": "Abdominal Bass", "replaced": False},
                 device_path,
             )
+            self.assertEqual(events[0], ("select_track", track_of(song)), device_path)
 
     def test_accepts_a_path_without_live_set(self):
         device = FakeDevice("Wavetable", INSTRUMENT)
@@ -233,54 +247,21 @@ class HotswapDevicePathTest(unittest.TestCase):
 
     def test_selects_target_track_and_device_before_loading(self):
         device = FakeDevice("Wavetable", INSTRUMENT)
-        rack_track = FakeTrack([FakeRack([FakeChain([device])])])
-        other_track = FakeTrack([])
+        track = FakeTrack([FakeRack([FakeChain([device])])])
         events = []
-
-        class FakeView:
-            def __init__(self):
-                self._selected_track = other_track
-
-            @property
-            def selected_track(self):
-                return self._selected_track
-
-            @selected_track.setter
-            def selected_track(self, track):
-                self._selected_track = track
-                events.append(("select_track", track))
-
-            def select_device(self, dev):
-                events.append(("select_device", dev))
-
-        view = FakeView()
-        item = FakeItem("Abdominal Bass.adv", device_type=INSTRUMENT)
-        browser = FakeBrowser(FakeItem("Presets", [item]))
-        orig_load = browser.load_item
-
-        def record_load(loaded):
-            events.append(("load_item", browser.hotswap_target))
-            orig_load(loaded)
-
-        browser.load_item = record_load
-        bridge = types.SimpleNamespace(
-            app=types.SimpleNamespace(browser=browser),
-            song=types.SimpleNamespace(tracks=[other_track, rack_track], view=view),
-        )
-
-        routes.hotswap_device(
-            bridge,
-            {
-                "type": "file",
-                "path": "/Users/me/Presets/Abdominal Bass.adv",
-                "device_path": "live_set tracks 1 devices 0 chains 0 devices 0",
-            },
+        hotswap(
+            device,
+            "Abdominal Bass.adv",
+            INSTRUMENT,
+            "live_set tracks 1 devices 0 chains 0 devices 0",
+            {"tracks": [FakeTrack([]), track]},
+            events,
         )
 
         self.assertEqual(
             events,
             [
-                ("select_track", rack_track),
+                ("select_track", track),
                 ("select_device", device),
                 ("load_item", device),
             ],
