@@ -7,9 +7,17 @@
 import { describe, expect, it } from "vitest";
 import { loadWrapper, type Rig } from "../wrapper-test-helpers.ts";
 
-const SERUM = {
-  plugin: "Serum 2",
-  /** What `plug <path> <id>` and a bare `plug <path>` load */
+interface Shape {
+  /** What `plug <path> <id>` loads (null: nothing) */
+  withId: string | null;
+  /** What a bare `plug <path>` loads */
+  bare: string;
+  /** What load() stored in vstname */
+  name: Record<string, unknown>;
+}
+
+// A shared file's plug-in, loaded by its own name: no "sub" is stored.
+const SERUM: Shape = {
   withId: "Serum2.vst3 7",
   bare: "Serum2.vst3",
   name: {
@@ -17,12 +25,22 @@ const SERUM = {
     file: "Serum 2",
     format: "VST3",
     path: "/VST3/Serum2.vst3",
-    sub: "Serum 2",
-  } as Record<string, unknown>,
+  },
 };
 
-const DIVA = {
-  plugin: "Diva",
+// The same one, loaded by the file's other plug-in and a subname.
+const SERUM_BY_SIBLING: Shape = {
+  ...SERUM,
+  name: { ...SERUM.name, file: "Serum 2 FX", sub: "Serum 2" },
+};
+
+// The same one, loaded by the file's name and a subname.
+const SERUM_BY_FILE: Shape = {
+  ...SERUM,
+  name: { ...SERUM.name, file: "Serum2", sub: "Serum 2" },
+};
+
+const DIVA: Shape = {
   withId: null,
   bare: "Diva(x64).vst3",
   name: {
@@ -30,10 +48,9 @@ const DIVA = {
     file: "Diva",
     format: "VST3",
     path: "C:/VST3/Diva(x64).vst3",
-  } as Record<string, unknown>,
+  },
 };
 
-type Shape = Omit<typeof SERUM, "withId"> & { withId: string | null };
 type Slots = Record<string, { index: number; name: string; file: string }>;
 
 interface SlotRig {
@@ -119,8 +136,14 @@ const mapped = (json: SlotRig["json"]): string[] =>
   Object.keys(json("readSlots()") as object);
 
 describe.each([
-  ["by path and id", SERUM as Shape],
-  ["by its bare path", DIVA as Shape],
+  ["by path and id", SERUM],
+  ["by path and id, first loaded by a sibling", SERUM_BY_SIBLING],
+  ["by path and id, first loaded by file and subname", SERUM_BY_FILE],
+  [
+    "by path and id, alone in its file",
+    { ...DIVA, withId: "Diva(x64).vst3 7" },
+  ],
+  ["by its bare path", DIVA],
 ])("wrapper slots after a reload %s", (_how, shape) => {
   it("still drive the plug-in", () => {
     const { rig, json, reload } = reopened(shape);
@@ -129,6 +152,7 @@ describe.each([
     expect(mapped(json)).toStrictEqual([]);
     reload();
 
+    expect(rig.plug.current).toBe(shape.withId ?? shape.bare);
     expect(mapped(json)).toStrictEqual(["1", "2"]);
     expect(rig.prepends.slice(-2)).toStrictEqual([
       ["slotprep1", "set", 1],
@@ -154,7 +178,7 @@ describe.each([
 
     reload();
     json('mapSlot({ slot: 3, name: "Drive" })');
-    rig.plug.current = `C74_VST3:/${shape.plugin} 7`;
+    rig.plug.current = `C74_VST3:/${String(shape.name.file)} 7`;
     rig.run("slotCache = null");
 
     expect(mapped(json)).toStrictEqual(["1", "2", "3"]);
@@ -180,8 +204,14 @@ describe.each([
 describe("wrapper slots after a reload that may have loaded another plug-in", () => {
   it.each([
     // The id loads nothing, so the file's first plug-in loads.
-    ["a shared file's first plug-in", { ...SERUM, withId: null }, 7, "Serum2"],
-    ["a plug-in with another id", DIVA as Shape, 8, "Diva(x64)"],
+    ["a shared file's first plug-in", { ...SERUM, withId: null }, 8, "Serum2"],
+    [
+      "a shared file's first plug-in, with a subname stored",
+      { ...SERUM_BY_SIBLING, withId: null },
+      7,
+      "Serum2",
+    ],
+    ["a plug-in with another id", DIVA, 8, "Diva(x64)"],
   ])(
     "aren't used on %s, but stay stored through a map",
     (_what, shape, loadedId, file) => {
@@ -202,7 +232,7 @@ describe("wrapper slots after a reload that may have loaded another plug-in", ()
   );
 
   it("lose only the slot a map takes over", () => {
-    const { json, stored, reload } = reopened(DIVA as Shape, 8);
+    const { json, stored, reload } = reopened(DIVA, 8);
 
     reload();
     json('mapSlot({ slot: 1, name: "Drive" })');
@@ -215,8 +245,13 @@ describe("wrapper slots after a reload that may have loaded another plug-in", ()
 
   // First loaded by path, so the slots were saved under the name it reads as.
   it.each([
-    ["a plug-in with another id", DIVA as Shape, 8, "Diva(x64)"],
-    ["a shared file's first plug-in", { ...SERUM, withId: null }, 7, "Serum2"],
+    ["a plug-in with another id", DIVA, 8, "Diva(x64)"],
+    [
+      "a shared file's first plug-in",
+      { ...SERUM_BY_FILE, withId: null },
+      7,
+      "Serum2",
+    ],
   ])(
     "stay unmapped once unmapped, on %s of the same file name",
     (_what, shape, loadedId, file) => {
@@ -236,7 +271,7 @@ describe("wrapper slots after a reload that may have loaded another plug-in", ()
   );
 
   it("go with the next map once a load replaces the plug-in", () => {
-    const { rig, json, stored, reload } = reopened(DIVA as Shape, 8);
+    const { rig, json, stored, reload } = reopened(DIVA, 8);
 
     reload();
     rig.run("nameDevice = () => {}");
@@ -250,7 +285,7 @@ describe("wrapper slots after a reload that may have loaded another plug-in", ()
   });
 
   it("are used when the plug-in reports no id", () => {
-    const { json, reload } = reopened(DIVA as Shape, 0);
+    const { json, reload } = reopened(DIVA, 0);
 
     reload();
 

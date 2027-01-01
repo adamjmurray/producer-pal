@@ -1629,9 +1629,10 @@ function replugStored() {
   slotCache = null; // read with nothing loaded, so it holds no slots
   send(kind.message, stored.get("file"));
   if (loadedPlugin() == null && stored.get("path")) {
-    // A shared file loaded by path is picked by id, not subname. One loaded
-    // by name stored no id, but its state has it.
-    const id = stored.get("id") ?? (stored.get("sub") ? storedId() : null);
+    // A bare path loads a shared file's first plug-in, so pick by id. A load by
+    // name stored no id, but the state has it (0 says nothing). If the id loads
+    // nothing, try the bare path.
+    const id = stored.get("id") ?? (storedId() || null);
 
     if (id != null) outlet(0, "plug", String(stored.get("path")), Number(id));
     const picked = loadedPlugin() != null;

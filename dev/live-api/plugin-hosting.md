@@ -290,10 +290,10 @@ it.
   nowhere can it bring back one loaded by path. So `vstname` also keeps the
   `format`, `path` and `sub` (and as `file` whatever name the load used), and
   when a state restore leaves nothing loaded the wrapper loads the plug-in again
-  (name, then path) and restores the state a tick later: restored in the same
-  tick as the load, the state is lost. It never loads before the restore has had
-  its chance. At a Set open on macOS it runs too (see the timeline below). A Set
-  saved before `format` was stored is left alone.
+  (name, then path and id, then bare path) and restores the state a tick later:
+  restored in the same tick as the load, the state is lost. It never loads
+  before the restore has had its chance. At a Set open on macOS it runs too (see
+  the timeline below). A Set saved before `format` was stored is left alone.
 - **A stored state names its plug-in, and the name can go stale.** The state
   holds what `vst~` knew the plug-in by when it was saved (`origin` and
   `pluginname`: `Serum 2 FX.vst3info` after a load by name, `Serum2.vst3` after
@@ -307,10 +307,11 @@ it.
   Avenger, Q4ntum) still count as the same one. That is left alone: treating 0
   as unknown would stop refreshing the stored name for the same plug-in on a Set
   reopen, the common case, and no id-0 plug-in was at hand to test a safer rule.
-  A shared file whose `vstname` has no `id` is reloaded by path with that id,
-  then by its bare path. The wrapper reloads once per stored state: if the
-  restore unloads the plug-in again, loading it again only repeats that, several
-  times a second.
+  When `vstname` has no `id` (only a load by path and id stores one), a reload
+  by path uses the state's id, unless it is 0. If that loads nothing, it uses
+  the bare path, which loads a shared file's first plug-in. The wrapper reloads
+  once per stored state: if the restore unloads the plug-in again, loading it
+  again only repeats that, several times a second.
 - **Verify every load.** Loading by name goes wrong silently:
   `plug_vst3 "Serum 2 FX"` loads the AU, `plug_au Serum2` loads the VST3, a
   failed load keeps the old plug-in or loads nothing, and a wrong `subname`
