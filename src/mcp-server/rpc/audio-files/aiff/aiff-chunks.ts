@@ -18,6 +18,17 @@ export interface AiffChunk {
   next: number;
 }
 
+/** What a COMM chunk says about the samples. */
+export interface AiffFormat {
+  channels: number;
+  frames: number;
+  bitsPerSample: number;
+}
+
+export interface AifcFormat extends AiffFormat {
+  compression: string;
+}
+
 /**
  * @param header - The start of any file
  * @returns Which kind of AIFF it is, or null when it isn't one
@@ -50,9 +61,24 @@ export function parseAiffChunk(header: Buffer, position: number): AiffChunk {
 }
 
 /**
- * @param comm - An AIFC COMM chunk's body
- * @returns Its compression type
+ * @param comm - A COMM chunk's body, AIFF or AIFC
+ * @returns The fields both kinds have
  */
-export function aifcCompression(comm: Buffer): string {
-  return comm.toString("latin1", 18, AIFC_COMM_BYTES);
+export function parseAiffComm(comm: Buffer): AiffFormat {
+  return {
+    channels: comm.readUInt16BE(0),
+    frames: comm.readUInt32BE(2),
+    bitsPerSample: comm.readUInt16BE(6),
+  };
+}
+
+/**
+ * @param comm - An AIFC COMM chunk's body
+ * @returns Its fields, with the compression type
+ */
+export function parseAifcComm(comm: Buffer): AifcFormat {
+  return {
+    ...parseAiffComm(comm),
+    compression: comm.toString("latin1", 18, AIFC_COMM_BYTES),
+  };
 }

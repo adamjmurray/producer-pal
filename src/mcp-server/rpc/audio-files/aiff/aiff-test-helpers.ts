@@ -76,7 +76,14 @@ export function aiff(form: string, ...chunks: Buffer[]): Buffer {
   return chunk("FORM", Buffer.concat([Buffer.from(form, "latin1"), ...chunks]));
 }
 
-/** @returns A minimal file in Ableton's own encoding */
-export function abletonAiff(): Buffer {
-  return aiff("AIFC", comm({ compression: "able" }), ssnd([1, 2, 3, 4]));
+/**
+ * @param options - What the file says about its samples
+ * @returns A minimal file in Ableton's own encoding
+ */
+export function abletonAiff(options: CommOptions = {}): Buffer {
+  return aiff(
+    "AIFC",
+    comm({ ...options, compression: "able" }),
+    ssnd([1, 2, 3, 4]),
+  );
 }

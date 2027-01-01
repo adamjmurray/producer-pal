@@ -4,7 +4,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
 import { REQUEST_TIMEOUT_MS } from "#src/live-api-adapter/protocols/request-channel.ts";
-import { SAMPLE_AUDIO_ROUTE } from "#src/shared/max/contracts/sample-audio-contract.ts";
+import {
+  SAMPLE_AUDIO_ROUTE,
+  type SampleAudioDecode,
+} from "#src/shared/max/contracts/sample-audio-contract.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { publishedEnumValues } from "#src/test/helpers/enum-options-test-helpers.ts";
 import { mockNonExistentObjects } from "#src/test/mocks/mock-registry.ts";
@@ -12,6 +15,7 @@ import { resolveToolSchema } from "#src/tools/shared/tool-framework/resolve-tool
 import { toolDefReadClip } from "../../read-clip.def.ts";
 import { readClip, readOneClip, type ReadClipResult } from "../../read-clip.ts";
 import { attachClipAudio } from "../clip-sample-audio.ts";
+import { decodeEncryptedAiff } from "../encrypted-aiff-decoding.ts";
 import {
   createClipProps44,
   setupAudioClipMock,
@@ -26,6 +30,10 @@ vi.mock(
   }),
 );
 
+vi.mock(import("../encrypted-aiff-decoding.ts"), () => ({
+  decodeEncryptedAiff: vi.fn(),
+}));
+
 const NOT_AUDIO = "not attached: not an audio clip";
 
 function audioClip(sceneIndex: number, file: string | null): void {
@@ -39,10 +47,11 @@ function audioClip(sceneIndex: number, file: string | null): void {
 function answerCheck(
   problems: Array<string | null>,
   cautions: Array<string | null> = problems.map(() => null),
+  decodes: Array<SampleAudioDecode | null> = problems.map(() => null),
 ): void {
   vi.mocked(requestNode).mockResolvedValue({
     success: true,
-    result: { problems, cautions },
+    result: { problems, cautions, decodes },
   });
 }
 
@@ -59,6 +68,7 @@ async function readAudio(
 describe("readClip include sample-audio", () => {
   beforeEach(() => {
     vi.mocked(requestNode).mockReset();
+    vi.mocked(decodeEncryptedAiff).mockReset();
   });
 
   it("marks the clip attached and hands its file to the request", async () => {
@@ -98,11 +108,11 @@ describe("readClip include sample-audio", () => {
   });
 
   it("gives every clip on a refused file the reason, and sends the rest", async () => {
-    const problem = "Ableton's compressed AIFF, which models can't read";
+    const problem = "can't read the file";
 
-    audioClip(0, "/packs/able.aif");
+    audioClip(0, "/packs/locked.aif");
     audioClip(1, "/takes/ok.wav");
-    audioClip(2, "/packs/able.aif");
+    audioClip(2, "/packs/locked.aif");
     answerCheck([problem, null]);
 
     const { result, context } = await readAudio("t0/s0,t0/s1,t0/s2");
@@ -273,6 +283,101 @@ describe("readClip include sample-audio", () => {
       "not attached: the request ran out of time",
     ]);
     expect(requestNode).not.toHaveBeenCalled();
+  });
+
+  describe("with Ableton's encrypted AIFFs", () => {
+    const decodeA: SampleAudioDecode = {
+      tempFile: "/tmp/a.wav",
+      sampleType: "int16",
+    };
+    const decodeB: SampleAudioDecode = {
+      tempFile: "/tmp/b.wav",
+      sampleType: "int24",
+    };
+
+    it("sends the decoded WAV in the file's place, once", async () => {
+      audioClip(0, "/takes/first.wav");
+      audioClip(1, "/packs/a.aif");
+      audioClip(2, "/packs/a.aif");
+      audioClip(3, "/packs/b.aif");
+      answerCheck([null, null, null], undefined, [null, decodeA, decodeB]);
+      vi.mocked(decodeEncryptedAiff).mockReturnValue(true);
+
+      const { result, context } = await readAudio("t0/s0,t0/s1,t0/s2,t0/s3");
+      const entries = result as ReadClipResult[];
+
+      expect(entries.map((e) => e.sampleAudio)).toStrictEqual([
+        "attached",
+        "attached",
+        `attached: same file as clip ${entries[1]!.id}`,
+        "attached",
+      ]);
+      expect(context.audioFiles).toStrictEqual([
+        "/takes/first.wav",
+        "/tmp/a.wav",
+        "/tmp/b.wav",
+      ]);
+      expect(vi.mocked(decodeEncryptedAiff).mock.calls).toStrictEqual([
+        ["/packs/a.aif", decodeA],
+        ["/packs/b.aif", decodeB],
+      ]);
+    });
+
+    it("says so on every clip when Live can't decode it, and sends the rest", async () => {
+      const failed =
+        "not attached: Live couldn't decode Ableton's encrypted AIFF";
+
+      audioClip(0, "/packs/a.aif");
+      audioClip(1, "/packs/b.aif");
+      audioClip(2, "/packs/a.aif");
+      answerCheck([null, null], undefined, [decodeA, decodeB]);
+      vi.mocked(decodeEncryptedAiff)
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(true);
+
+      const { result, context } = await readAudio("t0/s0,t0/s1,t0/s2");
+
+      expect(
+        (result as ReadClipResult[]).map((e) => e.sampleAudio),
+      ).toStrictEqual([failed, "attached", failed]);
+      expect(context.audioFiles).toStrictEqual(["/tmp/b.wav"]);
+    });
+
+    it("stops decoding once the request is out of time", async () => {
+      const late = "not attached: the request ran out of time";
+
+      vi.useFakeTimers();
+
+      try {
+        audioClip(0, "/packs/a.aif");
+        audioClip(1, "/packs/b.aif");
+        audioClip(2, "/takes/ok.wav");
+        audioClip(3, "/packs/b.aif");
+        answerCheck([null, null, null], undefined, [decodeA, decodeB, null]);
+        vi.mocked(decodeEncryptedAiff).mockImplementation(() => {
+          vi.advanceTimersByTime(1500);
+
+          return true;
+        });
+
+        const { result, context } = await readAudio(
+          "t0/s0,t0/s1,t0/s2,t0/s3",
+          undefined,
+          { deadline: Date.now() + 1500 },
+        );
+
+        expect(
+          (result as ReadClipResult[]).map((e) => e.sampleAudio),
+        ).toStrictEqual(["attached", late, "attached", late]);
+        expect(decodeEncryptedAiff).toHaveBeenCalledTimes(1);
+        expect(context.audioFiles).toStrictEqual([
+          "/tmp/a.wav",
+          "/takes/ok.wav",
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("is left out of '*'", async () => {

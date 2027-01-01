@@ -3,11 +3,12 @@
 
 import {
   AIFC_COMM_BYTES,
-  aifcCompression,
   AIFF_HEADER_BYTES,
   aiffForm,
   CHUNK_HEADER_BYTES,
+  parseAifcComm,
   parseAiffChunk,
+  parseAiffComm,
 } from "./aiff-chunks.ts";
 import { buildWav, WAV_FLOAT, WAV_PCM } from "../build-wav.ts";
 
@@ -66,10 +67,9 @@ export function aiffToWav(file: Buffer): Buffer | null {
   }
 
   const encoding = ENCODINGS.get(
-    form === "AIFC" ? aifcCompression(comm) : "NONE",
+    form === "AIFC" ? parseAifcComm(comm).compression : "NONE",
   );
-  const channels = comm.readUInt16BE(0);
-  const bitsPerSample = comm.readUInt16BE(6);
+  const { channels, frames, bitsPerSample } = parseAiffComm(comm);
   const sampleRate = Math.round(readExtendedFloat(comm.subarray(8, 18)));
 
   if (encoding?.bitDepths.includes(bitsPerSample) !== true) {
@@ -77,7 +77,7 @@ export function aiffToWav(file: Buffer): Buffer | null {
   }
 
   const frameSize = (channels * bitsPerSample) / 8;
-  const size = comm.readUInt32BE(2) * frameSize;
+  const size = frames * frameSize;
   const start = 8 + ssnd.readUInt32BE(0);
 
   // The upper limits are what the WAV header's fields can hold.

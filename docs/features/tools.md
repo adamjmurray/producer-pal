@@ -432,6 +432,9 @@ Claude Code, and Antigravity (CLI and desktop) don't pass audio to the model.
 
 - The AI gets the whole file, not what the clip sounds like: no warp, pitch,
   gain, effects or cropping
+- The file is sent to your AI app, which passes it to its model provider. That
+  includes your own recordings and samples from factory and third-party packs,
+  so only turn this on if you're happy to share them
 - Up to 10 MB of files per call. Clips that share a file send it once. A clip
   that doesn't fit, or whose file can't be read, says so in its result
 
@@ -443,8 +446,8 @@ Which files the model understands (tested with GPT-6.3 Astra in Codex, December
   Lossless
 - **Not understood:** FLAC, compressed AIFF and raw AAC. They are sent as they
   are, and the clip's result says the model may not be able to read them
-- **Skipped:** Ableton's own compressed AIFF, which many factory samples use.
-  The clip's result says so
+- **Decoded by Live:** Ableton's own encrypted AIFF, which many factory samples
+  use. It is sent as WAV
 
 Turn it on for one MCP client with `npx producer-pal --sample-audio`, or for all
 of them with **Sample Audio** on the

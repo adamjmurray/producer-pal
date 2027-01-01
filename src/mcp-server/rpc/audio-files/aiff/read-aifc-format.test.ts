@@ -3,13 +3,14 @@
 
 import { describe, expect, it } from "vitest";
 import { abletonAiff, aiff, chunk, comm, ssnd } from "./aiff-test-helpers.ts";
-import { readAifcCompression } from "./read-aifc-compression.ts";
+import { type AifcFormat } from "./aiff-chunks.ts";
+import { readAifcFormat } from "./read-aifc-format.ts";
 
 async function check(
   file: Buffer,
-): Promise<{ type: string | null; read: number }> {
+): Promise<{ format: AifcFormat | null; read: number }> {
   let read = 0;
-  const type = await readAifcCompression(async (position, length) => {
+  const format = await readAifcFormat(async (position, length) => {
     const bytes = file.subarray(position, position + length);
 
     read += bytes.length;
@@ -17,13 +18,17 @@ async function check(
     return bytes;
   });
 
-  return { type, read };
+  return { format, read };
 }
 
-describe("readAifcCompression", () => {
-  it("reads the compression type and no further", async () => {
-    expect(await check(abletonAiff())).toStrictEqual({
-      type: "able",
+describe("readAifcFormat", () => {
+  it("reads the format and no further", async () => {
+    const samples = { channels: 2, frames: 70_000, bitsPerSample: 24 };
+
+    expect(
+      await check(abletonAiff({ channels: 2, frames: 70_000, bits: 24 })),
+    ).toStrictEqual({
+      format: { ...samples, compression: "able" },
       read: 12 + 8 + 22,
     });
   });
@@ -37,7 +42,7 @@ describe("readAifcCompression", () => {
 
     // The FORM header, two chunk headers and COMM's fields.
     expect(await check(file)).toStrictEqual({
-      type: "able",
+      format: expect.objectContaining({ compression: "able" }),
       read: 12 + 8 + 8 + 22,
     });
   });
@@ -49,7 +54,7 @@ describe("readAifcCompression", () => {
 
     expect(
       await check(aiff("AIFC", ...chunks, comm({ compression: "able" }))),
-    ).toStrictEqual({ type: null, read: 12 + 8 * 100 });
+    ).toStrictEqual({ format: null, read: 12 + 8 * 100 });
   });
 
   it.each([
@@ -62,7 +67,7 @@ describe("readAifcCompression", () => {
     ["a file cut off inside a chunk header", abletonAiff().subarray(0, 16)],
   ])("finds none in %s", async (_name, file) => {
     expect(await check(file)).toStrictEqual(
-      expect.objectContaining({ type: null }),
+      expect.objectContaining({ format: null }),
     );
   });
 });

@@ -15,6 +15,7 @@ import {
   type McpErrorCode,
 } from "#src/shared/mcp-responses.ts";
 import { attachSampleAudio } from "./rpc/audio-files/attach-sample-audio.ts";
+import { deleteDecodedWavs } from "./rpc/audio-files/decoded-wavs/decoded-wav-files.ts";
 import { ensureSilenceWav } from "./rpc/audio-files/silent-wav-generator.ts";
 import { markChangedNothing } from "./rpc/remote-script/forwarded/changed-nothing.ts";
 import {
@@ -67,7 +68,8 @@ export interface McpResponse {
   warnings?: string[];
   /**
    * Paths of the audio files V8 wants attached, already checked by the
-   * sample-audio route. Consumed and deleted in attachSampleAudio.
+   * sample-audio route. Consumed and deleted in attachSampleAudio, except on an
+   * answer that came too late to use.
    */
   audioFiles?: string[];
 }
@@ -364,12 +366,23 @@ function handleLiveApiResult(...args: unknown[]): void {
     pendingRequests.delete(requestId);
   }
 
+  const answer = parseLiveApiResult(params);
+
   if (resolve) {
-    resolve(parseLiveApiResult(params));
-  } else if (lateRequests.has(requestId)) {
+    resolve(answer);
+
+    return;
+  }
+
+  // No one is left to attach its files.
+  void deleteDecodedWavs(answer.audioFiles ?? []);
+
+  const takeLateAnswer = lateRequests.get(requestId);
+
+  if (takeLateAnswer) {
     // Its caller already got the timeout; only the write queue is waiting.
     nodeInfo(`Late answer for timed-out request ${requestId}`);
-    lateRequests.get(requestId)?.(parseLiveApiResult(params));
+    takeLateAnswer(answer);
   } else {
     nodeInfo(`Received response for unknown request ID: ${requestId}`);
   }

@@ -3,15 +3,17 @@
 
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
   truncateSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { type FileHandle, open } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import Max from "max-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -22,6 +24,10 @@ import {
 import { dispatchNodeRoute } from "../../tests/config-dir-test-helpers.ts";
 import { clearNodeRoutes } from "../node-request-protocol.ts";
 import { abletonAiff, aiff, comm, ssnd } from "./aiff/aiff-test-helpers.ts";
+import {
+  stubTempFolder,
+  writeDecodedWav,
+} from "./decoded-wavs/decoded-wav-test-helpers.ts";
 import { registerSampleAudioRoute } from "./sample-audio-route.ts";
 
 vi.mock(import("node:fs/promises"), async (original) => {
@@ -60,16 +66,18 @@ async function openedFiles(): Promise<FileHandle[]> {
 
 describe("sampleAudio.check route", () => {
   let dir: string;
+  let decodedFolder: string;
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "ppal-sample-audio-"));
+    decodedFolder = stubTempFolder(dir);
     clearNodeRoutes();
     registerSampleAudioRoute();
-    vi.mocked(Max.outlet).mockClear();
     vi.mocked(open).mockClear();
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true });
   });
 
@@ -83,6 +91,9 @@ describe("sampleAudio.check route", () => {
   }
 
   async function check(files: string[]): Promise<SampleAudioCheckResult> {
+    // The response read back is the first one sent.
+    vi.mocked(Max.outlet).mockClear();
+
     const response = (await dispatchNodeRoute(SAMPLE_AUDIO_ROUTE, {
       files,
     })) as unknown as { result: SampleAudioCheckResult };
@@ -163,18 +174,115 @@ describe("sampleAudio.check route", () => {
     ]);
   });
 
-  it("refuses Ableton's own encoding, outside the limit, and takes the rest", async () => {
-    const able = audioFile("able.aif", 9);
+  /**
+   * @param name - File name
+   * @param format - What its header says about its samples
+   * @param megabytes - Its size on disk
+   * @returns The path of a file in Ableton's own encoding
+   */
+  function encryptedAiff(
+    name: string,
+    format: Parameters<typeof abletonAiff>[0],
+    megabytes = 0.001,
+  ): string {
+    const file = audioFile(name, megabytes);
 
-    writeFileSync(able, abletonAiff(), { flag: "r+" });
+    writeFileSync(file, abletonAiff(format), { flag: "r+" });
+
+    return file;
+  }
+
+  it("plans how to decode Ableton's own encoding", async () => {
+    const result = await check([
+      encryptedAiff("8.aif", { bits: 8 }),
+      audioFile("a.wav"),
+      encryptedAiff("16.aif", { bits: 16 }),
+      encryptedAiff("24.aif", { bits: 24 }),
+      encryptedAiff("32.aif", { bits: 32 }),
+    ]);
+
+    expect(result.problems).toStrictEqual([null, null, null, null, null]);
+    expect(result.cautions).toStrictEqual([null, null, null, null, null]);
+    expect(
+      result.decodes.map((decode) => decode?.sampleType ?? null),
+    ).toStrictEqual(["int16", null, "int16", "int24", "int24"]);
+
+    const tempFiles = result.decodes.flatMap((decode) =>
+      decode == null ? [] : [decode.tempFile],
+    );
+
+    expect(new Set(tempFiles).size).toBe(4);
+    expect(new Set(tempFiles.map(dirname))).toStrictEqual(
+      new Set([decodedFolder]),
+    );
+    expect(tempFiles.every((file) => file.endsWith(".wav"))).toBe(true);
+    expect(existsSync(decodedFolder)).toBe(true);
+  });
+
+  it("counts one at the size of its WAV, not its own", async () => {
+    // 2 channels of 24 bits: 6 bytes a frame, after the header's 104.
+    const frames = 1_000_000;
+    const wavMegabytes = (frames * 6 + 104) / 1_000_000;
+    const stereo = encryptedAiff("a.aif", { channels: 2, frames, bits: 24 });
 
     expect(
-      await problems([able, audioFile("a.wav", 9), audioFile("b.wav", 1)]),
-    ).toStrictEqual([
-      "Ableton's compressed AIFF, which models can't read",
-      null,
-      null,
+      await problems([stereo, audioFile("fits.wav", 10 - wavMegabytes)]),
+    ).toStrictEqual([null, null]);
+    expect(
+      await problems([stereo, audioFile("over.wav", 10.000001 - wavMegabytes)]),
+    ).toStrictEqual([null, expect.stringContaining("would pass the 10 MB")]);
+  });
+
+  it("gives no plan for one whose WAV is over the limit", async () => {
+    const result = await check([
+      encryptedAiff("big.aif", { frames: 6_000_000, bits: 16 }),
+      audioFile("a.wav", 5),
+      encryptedAiff("late.aif", { frames: 3_000_000, bits: 16 }),
     ]);
+
+    expect(result).toStrictEqual({
+      problems: [
+        "the file is 12.1 MB, over the 10 MB limit per call",
+        null,
+        "its 6.1 MB would pass the 10 MB limit per call; read this clip in another call",
+      ],
+      cautions: [null, null, null],
+      decodes: [null, null, null],
+    });
+  });
+
+  it("takes one over the limit whose WAV isn't", async () => {
+    const file = encryptedAiff("a.aif", { frames: 3_250_000, bits: 32 }, 13);
+
+    expect(await problems([file])).toStrictEqual([null]);
+  });
+
+  /** @returns Paths of a leftover old enough to sweep, and a recent file */
+  function decodedWavs(): { old: string; recent: string } {
+    const old = writeDecodedWav(decodedFolder, "old.wav");
+
+    utimesSync(old, 0, 0);
+
+    return { old, recent: writeDecodedWav(decodedFolder, "recent.wav") };
+  }
+
+  it("sweeps old leftovers at startup, but not what another Live may be using", async () => {
+    const { old, recent } = decodedWavs();
+
+    clearNodeRoutes();
+    registerSampleAudioRoute();
+
+    await vi.waitFor(() => expect(existsSync(old)).toBe(false));
+    expect(existsSync(recent)).toBe(true);
+  });
+
+  it("sweeps old leftovers on each check", async () => {
+    const { old, recent } = decodedWavs();
+
+    await check([audioFile("a.wav")]);
+
+    expect(existsSync(old)).toBe(false);
+    expect(existsSync(recent)).toBe(true);
   });
 
   it("takes an AIFF whose header is cut off", async () => {
@@ -228,7 +336,7 @@ describe("sampleAudio.check route", () => {
     await problems([
       audioFile("a.wav"),
       audioFile("b.mp3"),
-      audioFile("big.aif", 10.01),
+      audioFile("big.aif", 13.4),
       audioFile("c.aifc"),
     ]);
 
@@ -268,14 +376,10 @@ describe("sampleAudio.check route", () => {
       audioFile("e.aac"),
       audioFile("f.m4a"),
       audioFile("g.mp4"),
-      aiffFile("h.aif", "able"),
     ];
 
     expect(await check(files)).toStrictEqual({
-      problems: [
-        ...files.slice(1).map(() => null),
-        "Ableton's compressed AIFF, which models can't read",
-      ],
+      problems: files.map(() => null),
       cautions: [
         null,
         "FLAC, which your model may not be able to read",
@@ -284,8 +388,8 @@ describe("sampleAudio.check route", () => {
         "raw AAC, which your model may not be able to read",
         null,
         null,
-        null,
       ],
+      decodes: files.map(() => null),
     });
   });
 
@@ -303,6 +407,7 @@ describe("sampleAudio.check route", () => {
         null,
       ],
       cautions: ["FLAC, which your model may not be able to read", null, null],
+      decodes: [null, null, null],
     });
   });
 
@@ -314,6 +419,7 @@ describe("sampleAudio.check route", () => {
     expect(await check([aiffFile("a.aif", "ima4")])).toStrictEqual({
       problems: [null],
       cautions: [null],
+      decodes: [null],
     });
     timeout.mockRestore();
   });

@@ -11,15 +11,20 @@ import {
   SAMPLE_AUDIO_ROUTE,
   type SampleAudioCheckArgs,
   type SampleAudioCheckResult,
+  type SampleAudioDecode,
 } from "#src/shared/max/contracts/sample-audio-contract.ts";
 import { registerNodeRoute } from "../node-request-protocol.ts";
 import { isUncompressedAifc } from "./aiff/aiff-to-wav.ts";
+import { type AifcFormat } from "./aiff/aiff-chunks.ts";
 import {
-  ABLETON_AIFF_PROBLEM,
   ABLETON_COMPRESSION,
-  readAifcCompression,
-} from "./aiff/read-aifc-compression.ts";
+  readAifcFormat,
+} from "./aiff/read-aifc-format.ts";
 import { AIFF_MIME_TYPE, audioMimeType } from "./audio-mime-type.ts";
+import {
+  deleteOldDecodedWavs,
+  newDecodedWav,
+} from "./decoded-wavs/decoded-wav-files.ts";
 import { unlessAborted } from "./unless-aborted.ts";
 
 const BYTES_PER_MB = 1_000_000;
@@ -30,13 +35,31 @@ const CAUTIONED_TYPES = new Map([
   ["audio/aac", "raw AAC"],
 ]);
 
-type FileCheck = { problem: string } | { size: number; caution: string | null };
+/**
+ * The biggest AIFF worth opening. One of Ableton's can shrink to fit when it is
+ * decoded: 32-bit samples become 24-bit.
+ */
+const AIFF_OPEN_LIMIT_BYTES = (SAMPLE_AUDIO_LIMIT_BYTES * 4) / 3;
+
+/** What `buffer~` writes before the samples: it pads the header with a JUNK chunk. */
+const WAV_HEADER_BYTES = 104;
+
+type FileCheck =
+  | { problem: string }
+  | {
+      /** The bytes it will send */
+      size: number;
+      caution: string | null;
+      /** Set when Live has to decode it first */
+      decodeAs?: SampleAudioDecode["sampleType"];
+    };
 
 /**
  * Register the route V8 asks before it says a clip's file is attached. The
  * bytes are read later, when the result comes back (attach-sample-audio.ts).
  */
 export function registerSampleAudioRoute(): void {
+  void deleteOldDecodedWavs();
   registerNodeRoute(SAMPLE_AUDIO_ROUTE, (args) =>
     checkSampleAudio(args as SampleAudioCheckArgs),
   );
@@ -47,19 +70,28 @@ export function registerSampleAudioRoute(): void {
  * and a later, smaller one can still fit.
  * @param args - The files to check
  * @param args.files - Absolute paths, in result order
- * @returns Why each file can't be attached, and a caution for some that can
+ * @returns Why each file can't be attached, and for those that can, any caution
+ * and how to decode it
  */
 async function checkSampleAudio({
   files,
 }: SampleAudioCheckArgs): Promise<SampleAudioCheckResult> {
-  const result: SampleAudioCheckResult = { problems: [], cautions: [] };
+  const result: SampleAudioCheckResult = {
+    problems: [],
+    cautions: [],
+    decodes: [],
+  };
+
   const headerLimit = AbortSignal.timeout(SAMPLE_AUDIO_HEADER_TIMEOUT_MS);
   let total = 0;
+
+  await deleteOldDecodedWavs();
 
   for (const file of files) {
     const checked = await checkFile(file, headerLimit);
     let problem: string | null = null;
     let caution: string | null = null;
+    let decode: SampleAudioDecode | null = null;
 
     if ("problem" in checked) {
       problem = checked.problem;
@@ -68,10 +100,18 @@ async function checkSampleAudio({
     } else {
       total += checked.size;
       caution = checked.caution;
+
+      if (checked.decodeAs != null) {
+        decode = {
+          tempFile: await newDecodedWav(),
+          sampleType: checked.decodeAs,
+        };
+      }
     }
 
     result.problems.push(problem);
     result.cautions.push(caution);
+    result.decodes.push(decode);
   }
 
   return result;
@@ -80,7 +120,7 @@ async function checkSampleAudio({
 /**
  * @param file - Absolute path
  * @param headerLimit - Aborts when there's no more time to read headers
- * @returns Its size in bytes and any caution, or why it can't be attached
+ * @returns What it will send, or why it can't be attached
  */
 async function checkFile(
   file: string,
@@ -105,14 +145,14 @@ async function checkFile(
 
     // Reading can stall, or download an online-only file, so read no more than
     // it takes: never a file that can't be sent anyway.
-    if (mimeType === AIFF_MIME_TYPE && stats.size <= SAMPLE_AUDIO_LIMIT_BYTES) {
-      const compression = await compressionInTime(file, headerLimit);
+    if (mimeType === AIFF_MIME_TYPE && stats.size <= AIFF_OPEN_LIMIT_BYTES) {
+      const aifc = await aifcFormatInTime(file, headerLimit);
 
-      if (compression === ABLETON_COMPRESSION) {
-        return { problem: ABLETON_AIFF_PROBLEM };
+      if (aifc?.compression === ABLETON_COMPRESSION) {
+        return checkEncryptedAiff(aifc);
       }
 
-      if (compression != null && !isUncompressedAifc(compression)) {
+      if (aifc != null && !isUncompressedAifc(aifc.compression)) {
         format = "compressed AIFF";
       }
     }
@@ -135,17 +175,34 @@ async function checkFile(
 }
 
 /**
+ * @param format - What the file's header says about its samples
+ * @returns What it will send once Live decodes it to a WAV
+ */
+function checkEncryptedAiff(format: AifcFormat): FileCheck {
+  const { channels, frames, bitsPerSample } = format;
+  // `buffer~` holds 32-bit floats, so more than 24 bits would gain nothing.
+  const decodeAs = bitsPerSample <= 16 ? "int16" : "int24";
+  const bytesPerSample = decodeAs === "int16" ? 2 : 3;
+
+  return {
+    size: frames * channels * bytesPerSample + WAV_HEADER_BYTES,
+    caution: null,
+    decodeAs,
+  };
+}
+
+/**
  * @param file - Absolute path; rejects when it can't be read
  * @param limit - Aborts when there's no more time to read
- * @returns Its AIFC compression type. Null when it has none or time runs out:
+ * @returns What its AIFC header says. Null when it has none or time runs out:
  * the file is checked again when it is read to be sent.
  */
-async function compressionInTime(
+async function aifcFormatInTime(
   file: string,
   limit: AbortSignal,
-): Promise<string | null> {
+): Promise<AifcFormat | null> {
   try {
-    return await unlessAborted(compressionOf(file, limit), limit);
+    return await unlessAborted(aifcFormatOf(file, limit), limit);
   } catch (error) {
     if (limit.aborted) {
       return null;
@@ -158,18 +215,18 @@ async function compressionInTime(
 /**
  * @param file - Absolute path
  * @param limit - Stops it between reads, so an abandoned one closes its file
- * @returns Its AIFC compression type, or null
+ * @returns What its AIFC header says, or null
  */
-async function compressionOf(
+async function aifcFormatOf(
   file: string,
   limit: AbortSignal,
-): Promise<string | null> {
+): Promise<AifcFormat | null> {
   limit.throwIfAborted();
 
   const handle = await open(file);
 
   try {
-    return await readAifcCompression(async (position, length) => {
+    return await readAifcFormat(async (position, length) => {
       limit.throwIfAborted();
 
       const { buffer, bytesRead } = await handle.read({
