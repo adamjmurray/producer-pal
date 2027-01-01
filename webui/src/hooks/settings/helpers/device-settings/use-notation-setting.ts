@@ -6,7 +6,7 @@ import { DEFAULT_NOTATION, type Notation } from "#src/shared/notation";
 import {
   loadBrowserNotation,
   saveBrowserNotation,
-} from "./browser-only-settings";
+} from "#webui/hooks/settings/helpers/browser-only-settings";
 
 export interface UseNotationSettingReturn {
   notation: Notation;
