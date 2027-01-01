@@ -12,7 +12,12 @@ import {
   getLastTransforms,
   getTransforms,
 } from "../helpers/clip-turn-readers.ts";
+import { DRUM_CLIP, LIVE_SET } from "./helpers/note-ops-clips.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
+import { selectAssignmentNotes } from "#src/notation/transform/helpers/assignment-note-selection.ts";
+import { findFunctionName } from "#src/notation/transform/helpers/find-function.ts";
+import { isNoteOp } from "#src/notation/transform/helpers/transform-evaluation.ts";
+import { tryParseTransform } from "#src/notation/transform/transform-evaluator.ts";
 
 const TOOL_UPDATE_CLIP = TOOLS.updateClip;
 
@@ -53,6 +58,70 @@ function selectorTargeting(
  */
 const HAT = /Ab1|G#1/;
 
+/** MIDI pitch of the closed hats (Ab1). */
+const HAT_PITCH = 44;
+
+/** Where the crescendo starts (2|3), in beats from the clip start. */
+const CRESCENDO_START = 6;
+
+/** The functions that count as an LFO. */
+const WAVEFORMS: ReadonlySet<string> = new Set(["sin", "cos", "tri", "saw"]);
+
+/**
+ * Assert the LFO lines hit every hat before the crescendo, and no velocity line
+ * hits any other note. Runs the tool's own note selection on the drum clip, so
+ * any spelling of the range counts.
+ * @param transforms - Raw transforms string from the update-clip call
+ */
+function assertLfoOnHatsBeforeCrescendo(transforms: string): void {
+  const written = new Set<number>();
+  const modulated = new Set<number>();
+
+  for (const line of tryParseTransform(transforms, 4, 4)) {
+    if (isNoteOp(line) || line.parameter !== "velocity") {
+      continue;
+    }
+
+    const isLfo = findFunctionName(line.expression, WAVEFORMS) != null;
+    const { indices } = selectAssignmentNotes(
+      line,
+      line.pitchRange ?? null,
+      DRUM_CLIP,
+      4,
+      4,
+      { start: 0, end: 8 },
+    );
+
+    for (const index of indices) {
+      written.add(index);
+
+      if (isLfo) {
+        modulated.add(index);
+      }
+    }
+  }
+
+  let missed = 0;
+  let extra = 0;
+
+  for (const [i, note] of DRUM_CLIP.entries()) {
+    const isTarget =
+      note.pitch === HAT_PITCH && note.start_time < CRESCENDO_START;
+
+    if (isTarget && !modulated.has(i)) {
+      missed++;
+    } else if (!isTarget && written.has(i)) {
+      extra++;
+    }
+  }
+
+  if (missed > 0 || extra > 0) {
+    throw new Error(
+      `LFO should hit every hat before 2|3 and nothing else: missed ${missed} of those hats, hit ${extra} other notes: ${transforms}`,
+    );
+  }
+}
+
 /** The snare pitch. E has no enharmonic a model would reach for. */
 const SNARE = /E1/;
 
@@ -62,7 +131,7 @@ export const drumTransforms: EvalScenario = {
   description: "Apply velocity transforms to drum clip notes",
   kind: "capability",
   requires: { transforms: true },
-  liveSet: "basic-with-drum-and-lead-clips",
+  liveSet: LIVE_SET,
 
   messages: [
     "Connect to Ableton Live",
@@ -139,12 +208,8 @@ export const drumTransforms: EvalScenario = {
       description: "LFO targets hats before the crescendo, no ramp re-applied",
       assert: (turns) => {
         const transforms = getLastTransforms(turns, 3, TOOL_UPDATE_CLIP);
-        // Selector must target Ab1 (hats)
-        const selector = selectorTargeting(
-          transforms,
-          HAT,
-          "the hats (Ab1/G#1)",
-        );
+
+        selectorTargeting(transforms, HAT, "the hats (Ab1/G#1)");
 
         // Must use a waveform function on velocity (= or += both valid)
         if (!/velocity\s*\+?=\s*.*\b(sin|cos|tri|saw)\b/.test(transforms)) {
@@ -165,41 +230,7 @@ export const drumTransforms: EvalScenario = {
           );
         }
 
-        // Time range should start at 1|1 and reach the crescendo boundary at
-        // 2|3. Both a closed end just before it (e.g. 1|1-2|2.75) and the
-        // half-open form 1|1-<2|3 ("up to, not including, 2|3") are correct —
-        // the half-open spelling is the more precise way to say "before the
-        // crescendo", so the optional `<` must be tolerated.
-        const timeMatch = /(\d+\|\d[\d.]*)-(<)?(\d+\|\d[\d.]*)/.exec(selector);
-
-        if (!timeMatch) {
-          throw new Error(`missing time range in selector: ${selector}`);
-        }
-
-        const startStr = timeMatch[1] as string;
-
-        if (startStr !== "1|1") {
-          throw new Error(`LFO time range should start at 1|1: ${selector}`);
-        }
-
-        const exclusiveEnd = timeMatch[2] === "<";
-        const endStr = timeMatch[3] as string;
-        const endParts = endStr.split("|").map(Number);
-        const endBar = endParts[0] as number;
-        const endBeat = endParts[1] as number;
-        // A closed end must stop just before the crescendo (2|2.5..2|2.99); a
-        // half-open `-<` end may land exactly on the crescendo start 2|3 (it
-        // excludes that beat, so the LFO still stays before the crescendo).
-        const endOk =
-          endBar === 2 &&
-          endBeat >= 2.5 &&
-          (exclusiveEnd ? endBeat <= 3 : endBeat < 3);
-
-        if (!endOk) {
-          throw new Error(
-            `LFO time range end should reach ~2|3, got ${exclusiveEnd ? "<" : ""}${endStr}`,
-          );
-        }
+        assertLfoOnHatsBeforeCrescendo(transforms);
 
         // Should not re-apply the ramp from turn 2, in any call this turn
         const allTransforms = getTransforms(turns, 3, TOOL_UPDATE_CLIP);

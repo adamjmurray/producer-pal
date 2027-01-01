@@ -61,4 +61,88 @@ describe("drumTransforms graders", () => {
       "should not re-apply ramp",
     );
   });
+
+  it.each([
+    "1|*-<2|3",
+    "1|1-<2|3",
+    "1|1-2|2.5",
+    "1|1-2|2.75",
+    "1|1-2|2.99",
+    "1|1-<2|3-n/16",
+  ])("turn 3 accepts %s as the hats before the crescendo", (range) => {
+    const calls = [update(`Ab1 ${range}: velocity = 64 + 63*sin(1bar)`)];
+
+    expect(grader(lfo).assert(turnsWithCalls(3, calls))).toBe(true);
+  });
+
+  it("turn 3 accepts the range split over two lines, or before the pitch", () => {
+    const calls = [
+      update(
+        "1|* G#1: velocity += 20*sin(1bar)\nG#1 2|1-<2|3: velocity += 20*sin(1bar)",
+      ),
+    ];
+
+    expect(grader(lfo).assert(turnsWithCalls(3, calls))).toBe(true);
+  });
+
+  it.each([
+    ["no time range", "Ab1", 0, 8],
+    ["a closed end on the crescendo", "Ab1 1|1-2|3", 0, 1],
+    ["whole bars through the crescendo", "Ab1 1|*-2|*", 0, 8],
+    ["only bar 1", "Ab1 1|*", 4, 0],
+    ["a late start", "Ab1 1|2-<2|3", 2, 0],
+  ])("turn 3 fails %s", (_, selector, missed, extra) => {
+    const calls = [update(`${selector}: velocity = 64 + 63*sin(1bar)`)];
+
+    expect(() => grader(lfo).assert(turnsWithCalls(3, calls))).toThrow(
+      `missed ${missed} of those hats, hit ${extra} other notes`,
+    );
+  });
+
+  it("turn 3 fails when a later line reaches into the crescendo", () => {
+    const calls = [
+      update(
+        "Ab1 1|*-<2|3: velocity = 64 + 63*sin(1bar)\nAb1: velocity += 10*sin(n/4)",
+      ),
+    ];
+
+    expect(() => grader(lfo).assert(turnsWithCalls(3, calls))).toThrow(
+      "missed 0 of those hats, hit 8 other notes",
+    );
+  });
+
+  it("turn 3 accepts a where() that picks the hats before the crescendo", () => {
+    const calls = [
+      update("Ab1 where(note.start < 6): velocity = 64 + 63*sin(1bar)"),
+    ];
+
+    expect(grader(lfo).assert(turnsWithCalls(3, calls))).toBe(true);
+  });
+
+  it.each([
+    [
+      "an exclusive end on the last hat",
+      "Ab1 1|1-<2|2.5: velocity = 64 + 63*sin(1bar)",
+      "missed 1",
+    ],
+    [
+      "a later line with no pitch, which also hits the kick and snare",
+      "Ab1 1|*: velocity = 64 + 63*sin(1bar)\n2|1-<2|3: velocity = 64 + 63*sin(1bar)",
+      "hit 3",
+    ],
+    [
+      "a flat velocity on some of the hats",
+      "Ab1 1|*: velocity = 64 + 63*sin(1bar)\nAb1 2|1-<2|3: velocity = 80",
+      "missed 4",
+    ],
+    [
+      "a flat velocity over the crescendo",
+      "Ab1 1|*-<2|3: velocity = 64 + 63*sin(1bar)\nAb1 2|3-2|*: velocity = 80",
+      "hit 8",
+    ],
+  ])("turn 3 fails %s", (_, transforms, message) => {
+    const calls = [update(transforms)];
+
+    expect(() => grader(lfo).assert(turnsWithCalls(3, calls))).toThrow(message);
+  });
 });
