@@ -81,12 +81,13 @@ same as an empty `v8`, so they don't use the workaround.
 
 ### What the workaround saves
 
-| Test                                        | Before                               | After                                  |
-| ------------------------------------------- | ------------------------------------ | -------------------------------------- |
-| Full device, 18 loads, Live 12.4.17         | 0.68 MB per load                     | Level                                  |
-| Full MCP e2e run, about 1,470 Sets, Live 13 | 1.36 MB per Set, crashed at 1,534 MB | 0.28 MB per Set, peak 566 MB, no crash |
-| Full MCP e2e run, 1,460 Sets, Live 12.4.17  | Not measured                         | 0.30 MB per Set, peak 454 MB, no crash |
-| 30 copies of the script per Set, Live 13    | Crashed after 48 loads               | Still running after 102 loads          |
+| Test                                         | Before                               | After                                  |
+| -------------------------------------------- | ------------------------------------ | -------------------------------------- |
+| Full device, 18 loads, Live 12.4.17          | 0.68 MB per load                     | Level                                  |
+| Full MCP e2e run, about 1,470 Sets, Live 13  | 1.36 MB per Set, crashed at 1,534 MB | 0.28 MB per Set, peak 566 MB, no crash |
+| Full MCP e2e run, 1,460 Sets, Live 12.4.17   | Not measured                         | 0.30 MB per Set, peak 454 MB, no crash |
+| Two full devices per Set, 150 loads, 12.4.17 | Not measured                         | 0.26 MB per load; one device, 0.13 MB  |
+| 30 copies of the script per Set, Live 13     | Crashed after 48 loads               | Still running after 102 loads          |
 
 The last row used a prototype of the workaround.
 
