@@ -283,9 +283,9 @@ scenario time.
 **Run 50 is Qwen 4 on Ollama, as an 8-bit MLX build** (`qwen4-35b-a3b-8bit`,
 `mxfp8` with the attention weights kept at BF16, in Ollama 0.40.26 at 128K
 context, one parallel slot; Live 12.4.17). It is the first local Qwen 4 setup
-that lost no tool calls. Run through the `local/` provider at
-`-b http://localhost:11434/v1`. Debug build of `a79994143`, on a fresh remote
-script and a freshly started Live. `--decider jev` with Haiku judging
-escalations; Jev decided 90 of 146 judged replies. One trial errored on a tool
-call the model malformed, and isn't counted. The same 8 scenarios skipped. Wall
-is first to last trial.
+that lost no tool calls; [local-model-builds.md](local-model-builds.md) has the
+recipe. Run through the `local/` provider at `-b http://localhost:11434/v1`.
+Debug build of `a79994143`, on a fresh remote script and a freshly started Live.
+`--decider jev` with Haiku judging escalations; Jev decided 90 of 146 judged
+replies. One trial errored on a tool call the model malformed, and isn't
+counted. The same 8 scenarios skipped. Wall is first to last trial.
