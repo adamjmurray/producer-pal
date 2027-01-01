@@ -30,6 +30,9 @@ import {
 } from "#src/tools/track/read/read-track.ts";
 import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
 
+/** Count-In lengths by `count_in_duration` index */
+const COUNT_IN_LENGTHS = ["none", "1bar", "2bar", "4bar"];
+
 interface ReadLiveSetArgs {
   include?: string[];
 }
@@ -110,11 +113,7 @@ export function readLiveSet(
   }
 
   if (includeFlags.includeRecording) {
-    const mode = liveSet.getProperty("record_mode");
-
-    if (mode === 0 || mode === 1) {
-      result.recordMode = mode === 1;
-    }
+    Object.assign(result, recordingFields(liveSet));
   }
 
   // Tracks: full details or counts
@@ -180,6 +179,22 @@ export function readLiveSet(
   }
 
   return result;
+}
+
+/**
+ * Read the Arrangement Record switch and the Count-In length.
+ * @param liveSet - LiveAPI instance for live_set
+ * @returns `recordMode` and `countIn`, each left out when it can't be read
+ */
+function recordingFields(liveSet: LiveAPI): Record<string, unknown> {
+  const mode = liveSet.getProperty("record_mode");
+  const countIn =
+    COUNT_IN_LENGTHS[liveSet.getProperty("count_in_duration") as number];
+
+  return {
+    ...(mode === 0 || mode === 1 ? { recordMode: mode === 1 } : {}),
+    ...(countIn == null ? {} : { countIn }),
+  };
 }
 
 /**

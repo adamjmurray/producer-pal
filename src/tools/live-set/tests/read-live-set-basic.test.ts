@@ -265,6 +265,27 @@ describe("readLiveSet - basic reading", () => {
     );
   });
 
+  it.each([
+    [0, "none"],
+    [1, "1bar"],
+    [2, "2bar"],
+    [3, "4bar"],
+  ])("reports count_in_duration %i as %s on request", (index, countIn) => {
+    setupTracklessLiveSet({ count_in_duration: index });
+
+    expect(readLiveSet()).not.toHaveProperty("countIn");
+    expect(readLiveSet({ include: ["recording"] }).countIn).toBe(countIn);
+  });
+
+  it.each([null, 4])("leaves out a Count-In it can't read (%s)", (index) => {
+    setupTracklessLiveSet({ count_in_duration: index, record_mode: 0 });
+
+    const result = readLiveSet({ include: ["recording"] });
+
+    expect(result).not.toHaveProperty("countIn");
+    expect(result.recordMode).toBe(false);
+  });
+
   it("reports an all-digit Live Set name as a string", () => {
     // Live hands back an all-digit project name as a number, not a string.
     setupTracklessLiveSet({ name: 5678, scale_mode: 0, tempo: 100 });

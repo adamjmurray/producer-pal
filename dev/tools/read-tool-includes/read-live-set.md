@@ -38,8 +38,10 @@ reports.
 - `mixer` — propagated: adds gain, pan, sends to tracks
 - `color` — propagated: adds hex color to tracks and scenes
 - `recording` — adds `recordMode`, the Arrangement Record switch (true or
-  false). Omitted if unreadable. Check it independently of `isPlaying` during
-  Count-In.
+  false), and `countIn`, Live's Count-In setting (`"none"`, `"1bar"`, `"2bar"`
+  or `"4bar"`). Each is omitted if unreadable. Check `recordMode` independently
+  of `isPlaying` during Count-In. `ppal-playback` refuses `record` while
+  Count-In is on (any `countIn` but `"none"`).
 - `locators` — adds arrangement cue points with names and bar|beat positions
 
 For device details, use `ppal-read-track` with `devices` include. For clip

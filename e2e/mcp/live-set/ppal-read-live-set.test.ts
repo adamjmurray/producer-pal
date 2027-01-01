@@ -40,13 +40,18 @@ describe("ppal-read-live-set", () => {
     expect(defaultParsed.regularTrackCount).toBe(12);
     expect(defaultParsed.tracks).toBeUndefined();
     expect(defaultParsed).not.toHaveProperty("recordMode");
+    expect(defaultParsed).not.toHaveProperty("countIn");
 
     const recording = await ctx.client!.callTool({
       name: "ppal-read-live-set",
       arguments: { include: ["recording"] },
     });
 
-    expect(parseToolResult(recording)).toHaveProperty("recordMode", false);
+    const recordingParsed = parseToolResult<ReadLiveSetResult>(recording);
+
+    expect(recordingParsed).toHaveProperty("recordMode", false);
+    // Count-In is a per-machine preference the API can't set.
+    expect(["none", "1bar", "2bar", "4bar"]).toContain(recordingParsed.countIn);
 
     // Test 2: With include: ["tracks"] - returns full track array
     const tracksResult = await ctx.client!.callTool({
@@ -203,6 +208,7 @@ interface ReadLiveSetResult {
   tempo: number;
   timeSignature: string;
   sceneCount?: number;
+  countIn?: string;
   regularTrackCount?: number;
   scenes?: Array<{ id: string; name: string; path: string }>;
   tracks?: Array<{

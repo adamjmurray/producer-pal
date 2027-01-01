@@ -167,7 +167,9 @@ position, so `startTime` and `endTime` record an exact range.
 - **Refused up front with Live's Count-In on**: the transport counts in with
   `is_playing` 0 and the playhead still, so the `endTime` stop would give up and
   the recording run on. The API can't turn Count-In off, so the refusal asks the
-  user to.
+  user to. `ppal-read-live-set` with `include: ["recording"]` reports the
+  setting as `countIn`: `"none"`, `"1bar"`, `"2bar"` or `"4bar"`, left out when
+  it can't be read.
 - **It starts at the `startTime` asked for or refuses.** Live ignores a start
   position past the end of the song, and the take would go over what is at the
   old one. So past the end, a temp clip on the first armed track gets Live there
