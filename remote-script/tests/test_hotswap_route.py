@@ -231,6 +231,61 @@ class HotswapDevicePathTest(unittest.TestCase):
 
         self.assertEqual(result["device"]["name"], "Abdominal Bass")
 
+    def test_selects_target_track_and_device_before_loading(self):
+        device = FakeDevice("Wavetable", INSTRUMENT)
+        rack_track = FakeTrack([FakeRack([FakeChain([device])])])
+        other_track = FakeTrack([])
+        events = []
+
+        class FakeView:
+            def __init__(self):
+                self._selected_track = other_track
+
+            @property
+            def selected_track(self):
+                return self._selected_track
+
+            @selected_track.setter
+            def selected_track(self, track):
+                self._selected_track = track
+                events.append(("select_track", track))
+
+            def select_device(self, dev):
+                events.append(("select_device", dev))
+
+        view = FakeView()
+        item = FakeItem("Abdominal Bass.adv", device_type=INSTRUMENT)
+        browser = FakeBrowser(FakeItem("Presets", [item]))
+        orig_load = browser.load_item
+
+        def record_load(loaded):
+            events.append(("load_item", browser.hotswap_target))
+            orig_load(loaded)
+
+        browser.load_item = record_load
+        bridge = types.SimpleNamespace(
+            app=types.SimpleNamespace(browser=browser),
+            song=types.SimpleNamespace(tracks=[other_track, rack_track], view=view),
+        )
+
+        routes.hotswap_device(
+            bridge,
+            {
+                "type": "file",
+                "path": "/Users/me/Presets/Abdominal Bass.adv",
+                "device_path": "live_set tracks 1 devices 0 chains 0 devices 0",
+            },
+        )
+
+        self.assertEqual(
+            events,
+            [
+                ("select_track", rack_track),
+                ("select_device", device),
+                ("load_item", device),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

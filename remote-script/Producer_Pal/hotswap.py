@@ -81,6 +81,7 @@ def hotswap(browser, item, device, device_path, song):
     device, a rack) replaces it. Live does nothing for a different kind of
     device, so check kinds first.
     """
+    _select_target(song, device_path, device)
     browser.hotswap_target = device
     try:
         browser.load_item(item)
@@ -91,6 +92,37 @@ def hotswap(browser, item, device, device_path, song):
     # Live 12.3 and 12.4 finish a plug-in or Max device load inside load_item,
     # so the device is already in place here.
     return device_at(song, device_path)
+
+
+def _select_target(song, device_path, device):
+    """Select the target track and device in Live's view before hotswapping.
+
+    Live 12.4 can segfault inside browser.load_item() during a hotswap when
+    the target track/device isn't selected in song.view.
+    """
+    view = getattr(song, "view", None)
+    if view is None:
+        return
+    track = _track_for_path(song, device_path)
+    if track is not None:
+        view.selected_track = track
+    select_device = getattr(view, "select_device", None)
+    if select_device is not None:
+        select_device(device)
+
+
+def _track_for_path(song, device_path):
+    """The track, return track, or master track named by `device_path`."""
+    words = str(device_path or "").replace('"', " ").split()
+    if words[:1] == ["live_set"]:
+        words = words[1:]
+    if not words:
+        return None
+    if words[0] == "master_track":
+        return getattr(song, "master_track", None)
+    if words[0] in ("tracks", "return_tracks") and len(words) >= 2:
+        return _nth(getattr(song, words[0]), words[0], words[1])[1]
+    return None
 
 
 def _nth(items, word, index_word):
