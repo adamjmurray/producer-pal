@@ -31,7 +31,7 @@ import {
   resolveParamsByName,
 } from "./helpers/params/param-name-resolution.ts";
 import { setParamValue } from "./helpers/params/param-value-interpretation.ts";
-import { paramOutcomes } from "./helpers/params/superseded-params.ts";
+import { paramOutcomes } from "./helpers/params/order/superseded-params.ts";
 import { type ParamWriteOutcome } from "./helpers/params/param-write-verification.ts";
 import { normalizeParamValue } from "./update-device-param-parser.ts";
 
@@ -41,9 +41,10 @@ import { normalizeParamValue } from "./update-device-param-parser.ts";
  * dispatched via the specialized-device registry before falling through to
  * DeviceParameter resolution.
  *
- * Every entry comes back as one result entry, in the order sent: what the write
- * landed on, or the reason nothing was written. Nothing here warns — the param's
- * own entry is where the caller reads what happened to it.
+ * Every entry comes back as one result entry, in the order sent, whatever order
+ * they were written in (see `paramWriteOrder`): what the write landed on, or the
+ * reason nothing was written. Nothing here warns — the param's own entry is
+ * where the caller reads what happened to it.
  *
  * When entries reach one param, only the last is written; each earlier one
  * comes back with a detail naming the entry that overrides it, and no `ok`
@@ -54,6 +55,8 @@ import { normalizeParamValue } from "./update-device-param-parser.ts";
  * @param notes - What the device's entry has to say, added to; left out where
  *   the caller keeps no entry for this write
  * @param settled - Entries the caller already wrote, with what each came to
+ * @param afterFirst - Runs between the entries that have to go first and the
+ *   rest, with what those came to
  * @returns One entry per param named, in order
  */
 export function setParamValues(
@@ -62,6 +65,7 @@ export function setParamValues(
   force = false,
   notes?: TargetNotes,
   settled?: Map<ParamEntry, ParamOutcome[]>,
+  afterFirst?: (written: ParamOutcome[]) => void,
 ): ParamOutcome[] {
   // Read once per device, not per param: it only names the device for the
   // recorded-unit lookup.
@@ -69,7 +73,7 @@ export function setParamValues(
     | string
     | undefined;
 
-  return paramOutcomes(device, params, (entry) => {
+  const writeEntry = (entry: ParamEntry): ParamOutcome[] => {
     // Malformed entries were refused up front, so both sides are non-empty.
     const { key, byId } = paramEntryKey(entry);
     const rawValue = entry.value.trim();
@@ -94,7 +98,9 @@ export function setParamValues(
     } catch (e) {
       return [skippedParam(key, errorMessage(e))];
     }
-  });
+  };
+
+  return paramOutcomes(device, params, writeEntry, undefined, afterFirst);
 }
 
 /**

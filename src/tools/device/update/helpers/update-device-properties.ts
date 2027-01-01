@@ -10,6 +10,7 @@ import { refreshParamValues } from "#src/tools/device/update/helpers/params/para
 import { noteNameToMidi } from "#src/shared/pitch.ts";
 import { type ParamEntry } from "#src/tools/device/update/device-params-schema.ts";
 import {
+  type ParamOutcome,
   type ParamResult,
   type UnresolvedParam,
   paramResultLanded,
@@ -174,17 +175,40 @@ export function updateDeviceProperties(
 
   const ignored: string[] = [];
 
-  // Before `params`, so a param the call names wins over the copy.
-  const copied =
-    early != null || copyParamsFrom == null
-      ? early?.copied
-      : copyDeviceParams(target, copyParamsFrom, notes, params);
+  let copied = early?.copied;
+
+  // Before the rest of `params`, so a param the call names wins over the copy.
+  // The copy leaves alone what is already written.
+  const copy = (written: ParamOutcome[]): void => {
+    if (early != null || copyParamsFrom == null) {
+      return;
+    }
+
+    const alreadySet = written.filter((outcome) => "read" in outcome);
+
+    if (alreadySet.length > 0) {
+      noteLanded(notes, "params");
+    }
+
+    copied = copyDeviceParams(
+      target,
+      copyParamsFrom,
+      notes,
+      params,
+      new Set(alreadySet.map(({ name }) => name)),
+    );
+  };
 
   // Written first so a macroVariation "create" stores what was just set. The
   // values are read at the end instead: an A/B swap, a variation recall or a
   // specialized action below rewrites them.
-  const paramResults =
-    params != null ? setParamValues(target, params, force, notes, settled) : [];
+  let paramResults: ParamOutcome[] = [];
+
+  if (params == null) {
+    copy([]);
+  } else {
+    paramResults = setParamValues(target, params, force, notes, settled, copy);
+  }
 
   if (paramResults.some(paramWritten)) {
     noteLanded(notes, "params");

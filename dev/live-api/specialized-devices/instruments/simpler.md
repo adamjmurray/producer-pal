@@ -168,6 +168,12 @@ Actions via `update-device`'s new `actions: string[]` arg:
    after loading a sample; `can_warp_double/half` stayed `0`.)
 5. **`estimatedPlaybackLength` should be omitted from read output when `sample`
    is null** — `guess_playback_length` returns garbage / 0 with no sample.
+6. **Writing `voices` undoes the DeviceParameter written just before it** in the
+   same request, sometimes the last two (12.4.17, about half the time). It
+   happens after the request, so a read-back in it still shows the new value.
+   Params written after `voices` are kept, and so are writes in other requests.
+   No other Simpler setting does this. The spec marks `voices` `writeFirst`, so
+   it is written ahead of the call's other params.
 
 ## Slicing
 

@@ -62,6 +62,8 @@ interface ParamPair {
  * @param params - The call's `params`: on a hosted plug-in, a slot driving a
  *   param they name is left as it is, since a slot's change reaches the plug-in
  *   after the call's own write
+ * @param alreadySet - Settings the call has already written on the target, by
+ *   name, left as they are
  * @returns What changed, or undefined when the copy was refused
  */
 export function copyDeviceParams(
@@ -69,6 +71,7 @@ export function copyDeviceParams(
   sourceId: string,
   notes: TargetNotes,
   params?: ParamEntry[],
+  alreadySet?: ReadonlySet<string>,
 ): CopiedParams | undefined {
   const source = LiveAPI.from(sourceId);
   const seen: { targetSlots?: SlotMap } = {};
@@ -81,7 +84,7 @@ export function copyDeviceParams(
   }
 
   const skipped: string[] = [];
-  const settings = copySettings(source, target, skipped, notes);
+  const settings = copySettings(source, target, skipped, notes, alreadySet);
   // Only a wrapper's slots were read, by the refusal check above.
   const leave =
     seen.targetSlots == null
@@ -140,6 +143,7 @@ function copyRefusal(
  * @param target - The device to copy onto
  * @param skipped - Settings that did not copy, added to with the reason
  * @param notes - Marked when a setting that did not copy lost its old value
+ * @param alreadySet - Settings to leave as the call wrote them
  * @returns The settings that took a new value
  */
 function copySettings(
@@ -147,10 +151,15 @@ function copySettings(
   target: LiveAPI,
   skipped: string[],
   notes: TargetNotes,
+  alreadySet: ReadonlySet<string> | undefined,
 ): string[] {
   const changed: string[] = [];
 
   for (const setting of getSpecForDevice(target)?.params ?? []) {
+    if (alreadySet?.has(setting.name)) {
+      continue;
+    }
+
     if (setting.write == null || NOT_COPIED.has(setting.name)) {
       const left = setting.notCopied?.(source, target);
 

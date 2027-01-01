@@ -50,6 +50,12 @@ export interface PseudoParam {
    */
   write?: (device: LiveAPI, value: string | number) => string | null;
   /**
+   * Write this ahead of the call's other params, because writing it makes Live
+   * undo a param written just before it in the same request. The undo comes
+   * after the call, so a read-back can't catch it.
+   */
+  writeFirst?: true;
+  /**
    * Why a write that ran did not land, or undefined when it did. Only for a
    * param a device takes whole or ignores — Simpler's `sample`, where a path
    * naming no loadable file leaves the old sample in place, so the read-back

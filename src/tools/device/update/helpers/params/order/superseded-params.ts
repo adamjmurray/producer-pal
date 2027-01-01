@@ -13,7 +13,8 @@ import { linkReplacer } from "#src/tools/shared/helpers/entry-details.ts";
 import { isSpecializedParamKey } from "#src/tools/shared/device/specialized/specialized-device-registry.ts";
 import { namedAgain } from "#src/shared/max/named-again-wording.ts";
 import { lastWins } from "#src/tools/shared/write-pipeline/plans/last-wins.ts";
-import { matchParamsByName } from "./param-name-resolution.ts";
+import { matchParamsByName } from "../param-name-resolution.ts";
+import { paramWriteOrder } from "./param-write-order.ts";
 
 /** An entry a later one overrides: what it says, and the later entry. */
 interface Overridden {
@@ -25,11 +26,13 @@ interface Overridden {
 }
 
 /**
- * One outcome per param entry, in order. An entry a later one overrides isn't
- * written: its outcome says which entry overrides it, and is linked to that
- * entry's outcome, so `refreshParamValues` can fail it if the later one landed
- * nothing. Every other entry's outcome comes from `outcomesFor`, which must
- * give it at least one.
+ * One outcome per param entry, in the order sent. They are written in that
+ * order too, apart from those that go first (`paramWriteOrder`).
+ *
+ * An entry a later one overrides isn't written: its outcome says which entry
+ * overrides it, and is linked to that entry's outcome, so `refreshParamValues`
+ * can fail it if the later one landed nothing. Every other entry's outcome
+ * comes from `outcomesFor`, which must give it at least one.
  *
  * Entries match when their keys are the same text (any case), or when they
  * reach the same parameter on `device` (an id and a name, or a macro's two
@@ -41,6 +44,8 @@ interface Overridden {
  * @param outcomesFor - Writes one entry that nothing overrides
  * @param applies - Whether an entry competes at all; one that doesn't is never
  *   overridden and overrides no one
+ * @param afterFirst - Runs once the entries that go first are written, before
+ *   the rest, with what those came to
  * @returns The outcomes, in the order the entries were named
  */
 export function paramOutcomes(
@@ -48,35 +53,43 @@ export function paramOutcomes(
   params: ParamEntry[],
   outcomesFor: (entry: ParamEntry, index: number) => ParamOutcome[],
   applies: (entry: ParamEntry) => boolean = () => true,
+  afterFirst?: (written: ParamOutcome[]) => void,
 ): ParamOutcome[] {
   const overridden = overriddenParams(device, params, applies);
-  const outcomes: ParamOutcome[] = [];
-  // Where each entry's first outcome sits.
-  const firstOutcome: number[] = [];
+  const { first, rest } = paramWriteOrder(device, params);
+  const outcomes = new Map<number, ParamOutcome[]>();
 
-  for (const [index, entry] of params.entries()) {
-    const skip = overridden.get(index);
+  const write = (indexes: number[]): void => {
+    for (const index of indexes) {
+      const entry = params[index] as ParamEntry;
+      const skip = overridden.get(index);
 
-    firstOutcome.push(outcomes.length);
+      if (skip == null) {
+        outcomes.set(index, outcomesFor(entry, index));
+        continue;
+      }
 
-    if (skip == null) {
-      outcomes.push(...outcomesFor(entry, index));
-      continue;
+      const { key, byId } = paramEntryKey(entry);
+
+      outcomes.set(index, [supersededParam(key, byId, skip.detail)]);
     }
+  };
 
-    const { key, byId } = paramEntryKey(entry);
+  write(first);
+  afterFirst?.([...outcomes.values()].flat());
+  write(rest);
 
-    outcomes.push(supersededParam(key, byId, skip.detail));
-  }
+  const outcomesOf = (index: number): ParamOutcome[] =>
+    outcomes.get(index) as ParamOutcome[];
 
   for (const [index, { by, label }] of overridden) {
-    linkReplacer(outcomes[firstOutcome[index] as number] as ParamOutcome, {
-      entry: outcomes[firstOutcome[by] as number] as ParamOutcome,
+    linkReplacer(outcomesOf(index)[0] as ParamOutcome, {
+      entry: outcomesOf(by)[0] as ParamOutcome,
       by: label,
     });
   }
 
-  return outcomes;
+  return params.flatMap((_, index) => outcomesOf(index));
 }
 
 /**

@@ -23,7 +23,7 @@ import {
 } from "#src/tools/shared/device/helpers/nested-param-target.ts";
 import { isSampleParam } from "#src/tools/shared/device/pad-sample-messages.ts";
 import { setParamValues } from "../../update-device-param-setters.ts";
-import { paramOutcomes } from "../params/superseded-params.ts";
+import { paramOutcomes } from "../params/order/superseded-params.ts";
 import { type UpdatePropertyOptions } from "../update-device-properties.ts";
 import {
   type TargetNotes,

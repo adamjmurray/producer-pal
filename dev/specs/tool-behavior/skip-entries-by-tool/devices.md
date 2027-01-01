@@ -73,8 +73,8 @@ Part of [Skip entries, tool by tool](README.md).
   (`copyParamsFrom must name a device, not a chain: "t0/d0/c0"`), and so does
   `wrapInRack` beside it. Each target then gets its settings first (the named
   settings `params` also takes, such as `globalMode` or a Simpler's `sample`),
-  then its params, both ahead of `params`, so a param the call names wins. A
-  target's entry says
+  then its params, both ahead of `params`, so a param the call names wins (a
+  Simpler's `voices` goes ahead of the copy: see below). A target's entry says
   `copied: { params: <how many changed>, settings?: [...], skipped?: [...] }`; a
   target that already matches is `copied: { params: 0 }`, a success. Values
   within about six significant digits count as matching, since that is all Max
@@ -135,6 +135,11 @@ Part of [Skip entries, tool by tool](README.md).
   to re-run. Where the sync param write is all there is (create-device, a rack's
   `pC1/d0/` shortcut) the entry says to use update-device on the Simpler's own
   path.
+- **A Simpler's `voices` is written before the other `params`, wherever the call
+  lists it.** Writing it makes Live undo a param written just before it. Entries
+  still come back in the order sent. The same holds in create-device. Beside
+  `copyParamsFrom` it goes ahead of the copy, which then leaves `voices` out; if
+  it was refused, the copy sets `voices` as usual.
 - **A Simpler `sample` write says whether the file loaded.** Live reports
   success for a path it can't load, so the entry goes by the path read back. The
   same holds through a pad's `sample`, create-device and `copyParamsFrom` (which
