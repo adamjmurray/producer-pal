@@ -104,7 +104,8 @@ class ProducerPalBridge:
             )
         except ValueError as err:
             return 400, {"error": str(err)}
-        job = _Job(handler, self, params, expires_at)
+        yield_after = path in getattr(routes, "YIELD_AFTER", ())
+        job = _Job(handler, self, params, expires_at, yield_after=yield_after)
         self._jobs.put(job)
         return job.wait()
 
@@ -120,7 +121,8 @@ class ProducerPalBridge:
         was_busy = False
         quiet = 0
         while True:
-            self._run_queued_jobs()
+            if self._run_queued_jobs():
+                return
             if self._server.busy():
                 was_busy = True
                 quiet = 0
@@ -133,12 +135,15 @@ class ProducerPalBridge:
             time.sleep(YIELD_SLEEP)
 
     def _run_queued_jobs(self):
+        """Run queued jobs; return True when a job asks to yield the tick."""
         while True:
             try:
                 job = self._jobs.get_nowait()
             except queue.Empty:
-                return
+                return False
             job.run()
+            if getattr(job, "yield_after", False):
+                return True
 
     def run_cleanups(self):
         """Run and forget every registered cleanup. Main thread only.
@@ -217,12 +222,13 @@ class ProducerPalBridge:
 class _Job:
     """One HTTP request, waiting to be run on Live's main thread."""
 
-    def __init__(self, handler, bridge, params, expires_at=None):
+    def __init__(self, handler, bridge, params, expires_at=None, yield_after=False):
         self._handler = handler
         self._bridge = bridge
         self._params = params
         # Monotonic time Live must start it by, or None for no limit.
         self._expires_at = expires_at
+        self.yield_after = yield_after
         self._reply = queue.Queue(1)
         # A job either starts or is given up on, never both.
         self._lock = threading.Lock()

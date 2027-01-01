@@ -526,3 +526,12 @@ POST_ONLY = (
     *_GEN_UI_POST_ONLY,
     *_GENERATED_DEVICE_POST_ONLY,
 )
+
+# Routes that call browser.load_item(). Yield back to Live's main runloop after
+# running one so Live and control surfaces (e.g. Push 3) finish processing the
+# device swap before another job runs in the same update_display() tick.
+YIELD_AFTER = (
+    "/load",
+    "/hotswap",
+    "/replace-producer-pal",
+)

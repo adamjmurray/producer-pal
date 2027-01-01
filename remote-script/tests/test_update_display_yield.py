@@ -55,8 +55,9 @@ class FakeServer:
 
 
 class FakeJob:
-    def __init__(self, ran):
+    def __init__(self, ran, yield_after=False):
         self.ran = ran
+        self.yield_after = yield_after
 
     def run(self):
         self.ran.append(self)
@@ -153,6 +154,43 @@ class UpdateDisplayTest(unittest.TestCase):
 
                 self.assertEqual(self.ran, [job])
                 self.assertTrue(surface._jobs.empty())
+
+    def test_yield_after_job_returns_without_running_next_job_or_sleeping(self):
+        server = FakeServer([True, True])
+        surface = self.surface(server)
+        first = FakeJob(self.ran, yield_after=True)
+        second = FakeJob(self.ran, yield_after=True)
+        surface._jobs.put(first)
+        surface._jobs.put(second)
+
+        surface.update_display()
+
+        self.assertEqual(self.ran, [first])
+        self.assertEqual(server.checks, 0)
+        self.assertEqual(self.clock.sleeps, [])
+
+        surface.update_display()
+
+        self.assertEqual(self.ran, [first, second])
+        self.assertTrue(surface._jobs.empty())
+
+    def test_dispatch_sets_yield_after_only_for_browser_load_routes(self):
+        surface = self.surface(FakeServer([]))
+        queued = []
+
+        def fake_wait(job_self):
+            queued.append(job_self)
+            return 200, {}
+
+        with mock.patch.object(bridge._Job, "wait", fake_wait):
+            for path in ("/load", "/hotswap", "/replace-producer-pal", "/ping"):
+                method = "GET" if path == "/ping" else "POST"
+                surface._dispatch(method, path, {})
+
+        self.assertEqual(
+            [job.yield_after for job in queued],
+            [True, True, True, False],
+        )
 
 
 if __name__ == "__main__":
