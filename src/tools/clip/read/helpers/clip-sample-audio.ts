@@ -4,15 +4,20 @@
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
 import { REQUEST_TIMEOUT_MS } from "#src/live-api-adapter/protocols/request-channel.ts";
 import {
+  ABLETON_AIFF_NOT_DECODED,
   SAMPLE_AUDIO_ROUTE,
   type SampleAudioCheckResult,
+  type SampleAudioDecode,
 } from "#src/shared/max/contracts/sample-audio-contract.ts";
+import { isDeadlineExceeded } from "#src/shared/max/v8-request-deadline.ts";
 import { REQUEST_OUT_OF_TIME } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { type ReadClipResult } from "../read-clip.ts";
+import { decodeEncryptedAiff } from "./encrypted-aiff-decoding.ts";
 
 /**
  * Say on each clip's entry whether its source file is attached, or why not.
- * Node decides, since only it can see the files.
+ * Node decides, since only it can see the files. Ableton's encrypted AIFFs are
+ * decoded here, since only Live can, and go as the WAV that makes.
  * @param entries - The clips the call read, in result order
  * @param deadline - The request deadline from ToolContext, if any
  * @returns The files to attach, each once, in result order
@@ -45,15 +50,20 @@ export async function attachClipAudio(
     { files: [...clipsByFile.keys()] },
     waitMs,
   );
-  const { problems, cautions } = response.result ?? {};
+  const { problems, cautions, decodes } = response.result ?? {};
   const attached: string[] = [];
 
   for (const [i, [file, clips]] of [...clipsByFile].entries()) {
-    const problem =
+    const decode = decodes?.[i];
+    let problem =
       problems == null ? `${response.error}` : (problems[i] ?? null);
 
+    if (problem == null && decode != null) {
+      problem = decodeProblem(file, decode, deadline);
+    }
+
     if (problem == null) {
-      attached.push(file);
+      attached.push(decode?.tempFile ?? file);
     }
 
     for (const entry of clips) {
@@ -65,6 +75,25 @@ export async function attachClipAudio(
   }
 
   return attached;
+}
+
+/**
+ * Decode one file, if there is time.
+ * @param file - Absolute path of an encrypted AIFF
+ * @param decode - Where the WAV goes, and its sample format
+ * @param deadline - The request deadline, if any
+ * @returns Why there is no WAV, or null when there is one
+ */
+function decodeProblem(
+  file: string,
+  decode: SampleAudioDecode,
+  deadline?: number | null,
+): string | null {
+  if (isDeadlineExceeded(deadline ?? null)) {
+    return REQUEST_OUT_OF_TIME;
+  }
+
+  return decodeEncryptedAiff(file, decode) ? null : ABLETON_AIFF_NOT_DECODED;
 }
 
 /**

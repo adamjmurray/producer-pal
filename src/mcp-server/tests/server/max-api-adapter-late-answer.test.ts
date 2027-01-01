@@ -1,6 +1,9 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import Max from "max-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_TIMEOUT_MS } from "#src/shared/config.ts";
@@ -13,6 +16,10 @@ import {
   LATE_ANSWER_CAP_MS,
   registerV8StartedRoute,
 } from "../../max-api-adapter.ts";
+import {
+  stubTempFolder,
+  writeDecodedWav,
+} from "#src/mcp-server/rpc/audio-files/decoded-wavs/decoded-wav-test-helpers.ts";
 import {
   clearNodeRoutes,
   handleNodeRequest,
@@ -134,6 +141,43 @@ describe("Max API Adapter: a timed-out write", () => {
       result,
     );
   });
+
+  it.each([
+    ["late", 0],
+    ["for a call Node gave up on", LATE_ANSWER_CAP_MS],
+  ])(
+    "deletes the decoded WAVs of an answer that comes %s",
+    async (_when, wait) => {
+      const dir = mkdtempSync(join(tmpdir(), "ppal-late-"));
+
+      try {
+        const wav = writeDecodedWav(stubTempFolder(dir), "a.wav");
+        const users = join(dir, "user.wav");
+
+        writeFileSync(users, "wav");
+        setTimeoutForTesting(FIRST_TIMEOUT_MS);
+        Max.outlet = vi.fn().mockResolvedValue(undefined);
+
+        const read = callLiveApi("ppal-read-clip", {});
+
+        await vi.advanceTimersByTimeAsync(FIRST_TIMEOUT_MS);
+        await read;
+        await vi.advanceTimersByTimeAsync(wait);
+        handleLiveApiResult(
+          vi.mocked(Max.outlet).mock.calls[0]![1],
+          JSON.stringify({ content: [], audioFiles: [users, wav] }),
+          END_OF_CHUNKS,
+        );
+        vi.useRealTimers();
+
+        await vi.waitFor(() => expect(existsSync(wav)).toBe(false));
+        expect(existsSync(users)).toBe(true);
+      } finally {
+        vi.unstubAllEnvs();
+        rmSync(dir, { recursive: true });
+      }
+    },
+  );
 
   it("stops waiting for the late answer when V8's script loads again", async () => {
     clearNodeRoutes();

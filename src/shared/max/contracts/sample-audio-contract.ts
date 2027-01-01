@@ -22,10 +22,22 @@ export const SAMPLE_AUDIO_READ_TIMEOUT_MS = 4_000;
  */
 export const SAMPLE_AUDIO_HEADER_TIMEOUT_MS = 1_000;
 
+/** Why a file in Ableton's encoding isn't attached when Live gives no audio. */
+export const ABLETON_AIFF_NOT_DECODED =
+  "Live couldn't decode Ableton's encrypted AIFF";
+
 /** Args of {@link SAMPLE_AUDIO_ROUTE}. */
 export interface SampleAudioCheckArgs {
   /** Absolute paths, each listed once, in result order */
   files: string[];
+}
+
+/** How V8 has Live decode one of Ableton's encrypted AIFFs. */
+export interface SampleAudioDecode {
+  /** Where to write the WAV. V8 lists it, not the source, for attaching */
+  tempFile: string;
+  /** The WAV's sample format, as `buffer~` names it */
+  sampleType: "int16" | "int24";
 }
 
 /** Answer of {@link SAMPLE_AUDIO_ROUTE}. */
@@ -34,4 +46,6 @@ export interface SampleAudioCheckResult {
   problems: Array<string | null>;
   /** Per file: what to say about one that is attached, or null for nothing */
   cautions: Array<string | null>;
+  /** Per file: how to decode it before attaching it, or null to send it as is */
+  decodes: Array<SampleAudioDecode | null>;
 }

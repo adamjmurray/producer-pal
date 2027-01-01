@@ -3,10 +3,11 @@
 
 import {
   AIFC_COMM_BYTES,
-  aifcCompression,
+  type AifcFormat,
   AIFF_HEADER_BYTES,
   aiffForm,
   CHUNK_HEADER_BYTES,
+  parseAifcComm,
   parseAiffChunk,
 } from "./aiff-chunks.ts";
 
@@ -15,20 +16,20 @@ export const ABLETON_COMPRESSION = "able";
 
 /** Why a file in Ableton's encoding isn't sent. */
 export const ABLETON_AIFF_PROBLEM =
-  "Ableton's compressed AIFF, which models can't read";
+  "Ableton's encrypted AIFF, which models can't read";
 
 /** Real files hold a handful. This only bounds a broken one. */
 const MAX_CHUNKS = 100;
 
 /**
- * Find an AIFF-C file's compression type. Reads chunk headers, never the
- * samples.
+ * Find what an AIFF-C file says about its samples. Reads chunk headers, never
+ * the samples.
  * @param read - Reads bytes at a position, fewer at the end of the file
- * @returns The type, or null when the file is anything else or is cut off
+ * @returns Its format, or null when the file is anything else or is cut off
  */
-export async function readAifcCompression(
+export async function readAifcFormat(
   read: (position: number, length: number) => Promise<Buffer>,
-): Promise<string | null> {
+): Promise<AifcFormat | null> {
   if (aiffForm(await read(0, AIFF_HEADER_BYTES)) !== "AIFC") {
     return null;
   }
@@ -49,7 +50,7 @@ export async function readAifcCompression(
 
       return Math.min(size, comm.length) < AIFC_COMM_BYTES
         ? null
-        : aifcCompression(comm);
+        : parseAifcComm(comm);
     }
 
     position = next;
