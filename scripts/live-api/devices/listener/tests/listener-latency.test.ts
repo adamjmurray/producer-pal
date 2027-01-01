@@ -227,17 +227,18 @@ describe("listener timing behind latency", () => {
     });
 
     it("lets no older reading stand in for the last bar when asked right after a stop", () => {
-      const setup = { ...SONG, latency: 0 };
+      // A fast song has fewer samples to work out, which is the slow part.
+      const setup = { ...SONG, tempo: 240, latency: 0 };
       const listener = clockedListener(setup);
 
-      listener.play({ startMs: 1000, endMs: 9000, fromBeats: 0 });
-      listener.runTo(10_000);
-      listener.play({ startMs: 11_000, endMs: 19_000, fromBeats: 0 });
-      listener.runTo(14_000);
+      listener.play({ startMs: 1000, endMs: 4000, fromBeats: 0 });
+      listener.runTo(4500);
+      listener.play({ startMs: 5000, endMs: 8000, fromBeats: 0 });
+      listener.runTo(6500);
       setup.latency = 4410;
-      listener.runTo(19_028);
+      listener.runTo(8028);
       listener.ask({ deviceId: DEVICE_ID, op: "listener_read" });
-      listener.runTo(21_000);
+      listener.runTo(9000);
 
       expect(listener.filed()).toStrictEqual([]);
     });

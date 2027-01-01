@@ -162,23 +162,31 @@ describe("topUpPool", () => {
 
   // A fill that runs out of time leaves the code after the await building for a
   // wrapper while later fills catch up. Those builds were counted already.
-  it.each([130, 1000])(
-    "settles the reserve at exactly what the code after the await needs (%i)",
-    (demand) => {
+  // Slow builds make it take several fills without many mock objects, which are
+  // slow to make.
+  it.each([
+    { demand: 130, buildMs: 13, fills: 1 },
+    { demand: 100, buildMs: 130, fills: 7 },
+  ])(
+    "settles the reserve at exactly what the code after the await needs ($demand, fills: $fills)",
+    ({ demand, buildMs, fills }) => {
       let now = 0;
+      let calls = 0;
 
-      // A build reads the clock once: 13 ms each, about 150 per fill.
-      vi.spyOn(Date, "now").mockImplementation(() => (now += 13));
+      // A build reads the clock once.
+      vi.spyOn(Date, "now").mockImplementation(() => (now += buildMs));
 
       let wrapperBuilds = Infinity;
 
-      for (let call = 0; call < 20 && wrapperBuilds > 0; call++) {
+      for (; calls < 20 && wrapperBuilds > 0; calls++) {
         wrapperBuilds = callNeeding(demand);
 
         expect(poolReserveSize()).toBe(demand);
       }
 
       expect(wrapperBuilds).toBe(0);
+      // The first call finds nothing to fill.
+      expect(calls - 1).toBe(fills);
     },
   );
 
