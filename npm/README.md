@@ -1,30 +1,47 @@
-# <sub><img src="./producer-pal-logo.svg" height="40"/></sub> Producer Pal
+# <sub><img src="https://producer-pal.org/producer-pal-logo.svg" height="40"/></sub> Producer Pal
 
-AI music production assistant for Ableton Live via the Model Context Protocol
-(MCP).
+Control Ableton Live with words. Producer Pal is an Ableton MCP server that
+brings AI to Ableton Live, and works with Claude, Gemini, ChatGPT, local models
+and more.
+
+This package is the bridge MCP clients use to reach it. It also ships the
+Producer Pal Max for Live device and installs it for you.
 
 ## Quick Start
 
-Run the Producer Pal MCP bridge to connect any MCP client to Ableton Live:
+Add this as the MCP server command in your AI app (see
+[Configuration](#configuration)):
 
 ```bash
-npx producer-pal@latest
+npx -y producer-pal@latest
 ```
 
-This starts a stdio-to-HTTP bridge that enables MCP clients (Claude Desktop,
-Claude Code, Antigravity CLI, Codex CLI, VS Code with Cline, LM Studio, etc.) to
-communicate with the Producer Pal Max for Live device running in Ableton Live.
+Open Ableton Live and say **"connect to ableton"**. The first time, the AI sets
+up Live for you:
 
-## Prerequisites
+1. It installs the Producer Pal remote script and device into your User Library.
+2. You restart Live and choose **Producer Pal** as a Control Surface in
+   **Settings → Tempo & MIDI**, with Input and Output left as **None**.
+3. Tell the AI when you're done. It adds the device to your Live Set (it asks
+   first).
 
-- **Ableton Live 12.3+** with Max for Live (e.g., Ableton Live Suite)
-- **Producer Pal Max for Live device** - Download
-  [`Producer_Pal.amxd`](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd)
-  and add it to a MIDI track in Ableton Live
-- **Node.js 20+**
+Don't want to restart Live yet? Drag Producer Pal from your User Library
+(**Presets → MIDI Effects → Max MIDI Effect**) onto a MIDI track instead.
 
-> **Version Note:** The npm package version is independent of the Max for Live
-> device version. Always use the latest of both.
+## Requirements
+
+- **[Ableton Live 12.3+](https://www.ableton.com/live/)** with
+  [Max for Live](https://www.ableton.com/live/max-for-live/). Live 12.4 or later
+  is recommended: a few features don't work on 12.3.
+- **[Node.js 20+](https://nodejs.org/en/download)**. Codex needs 22+.
+
+## No AI app?
+
+Download
+[`Producer_Pal.amxd`](https://github.com/adamjmurray/producer-pal/releases/latest/download/Producer_Pal.amxd)
+and drop it on a MIDI track. It has a built-in chat that works with API keys and
+local models, and a [REST API](https://producer-pal.org/guide/rest-api) that
+anything able to make an HTTP request can use, with no AI at all.
 
 ## Configuration
 
@@ -75,12 +92,8 @@ agy mcp add producer-pal npx -y producer-pal@latest
 <details>
 <summary>Codex CLI</summary>
 
-Edit `~/.codex/config.toml`:
-
-```toml
-[mcp_servers.producer-pal]
-command = "npx"
-args = ["-y", "producer-pal@latest"]
+```bash
+codex mcp add producer-pal -- npx -y producer-pal@latest
 ```
 
 </details>
