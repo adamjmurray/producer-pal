@@ -65,8 +65,9 @@ Part of [Skip entries, tool by tool](README.md).
   place or a device moved into a chain there keeps its clip envelopes. Not
   measured: arrangement lanes in those two cases, a move between two chains, and
   moves to or from return and main tracks, which the rule treats like any other
-  track. A drum pad move says nothing either. `ppal-duplicate` and
-  `copyParamsFrom` say nothing: the original keeps its automation.
+  track. A drum pad move says nothing either, nor does `copyParamsFrom`: the
+  original keeps its automation. `ppal-duplicate` says it of the copy; see
+  [delete and duplicate](delete-and-duplicate.md).
 - **update-device's `copyParamsFrom` copies one device's settings onto each
   target.** It takes an id or a path, resolved before anything is written; a
   source that doesn't exist, or is a chain or drum pad, refuses the call

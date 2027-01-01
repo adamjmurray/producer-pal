@@ -29,6 +29,7 @@ vi.mock(import("#src/shared/max/v8-max-console.ts"), () => ({
 }));
 
 import { type DeviceMove } from "#src/tools/device/update/helpers/move-device.ts";
+import { CHAIN_COPY_NOTE } from "./chain-copy-fixtures.ts";
 
 const RACK = livePath.track(0).device(0);
 
@@ -84,7 +85,11 @@ describe("duplicate type=chain — c+ as a destination", () => {
 
     await expect(
       duplicate({ type: "chain", id: "chain-0", toPath: "t0/d0/c+" }),
-    ).resolves.toStrictEqual({ id: "chain-new", path: "t0/d0/c1" });
+    ).resolves.toStrictEqual({
+      id: "chain-new",
+      path: "t0/d0/c1",
+      detail: CHAIN_COPY_NOTE,
+    });
   });
 
   // A copy brings its source's in_note along, so a Drum Rack destination lands

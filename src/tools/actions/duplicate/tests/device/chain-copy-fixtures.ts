@@ -15,6 +15,10 @@ import {
 /** The rack under test. */
 export const CHAIN_COPY_RACK = livePath.track(0).device(0);
 
+/** What every chain copy's entry says. */
+export const CHAIN_COPY_NOTE =
+  "any automation on the chain and its devices wasn't copied";
+
 /**
  * Register the live_set the carry runs on: duplicate_track parks a copy of
  * track 0 at track 1, the devices move out of it, and it is deleted after.

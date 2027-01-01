@@ -122,7 +122,7 @@ describe("ppal-duplicate type=device through the remote script", () => {
     const copy = await duplicateDevice({ path: inner, toPath: `t${target}` });
 
     expect(copy.ok).toBeUndefined();
-    expect(copy.detail).toBeUndefined();
+    expect(copy.detail).toBe("any automation on the device wasn't copied");
     expect(copy.path).toMatch(new RegExp(`^t${target}/d\\d+$`));
 
     const copied = await readDevice(copy.path!);

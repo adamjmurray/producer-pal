@@ -10,6 +10,7 @@ import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-pro
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import {
+  DEVICE_COPY_NOTE,
   children,
   registerMockObject,
   registerPendingMockObject,
@@ -93,6 +94,7 @@ describe("duplicate device - through the remote script, from anywhere", () => {
     expect(await duplicate({ type: "device", id: "fx" })).toStrictEqual({
       id: "fx-copy",
       path: "rt0/d1",
+      detail: DEVICE_COPY_NOTE,
     });
     expect(requestNode).toHaveBeenCalledWith(
       REMOTE_SCRIPT_ROUTES.duplicateDevice,
@@ -114,6 +116,7 @@ describe("duplicate device - through the remote script, from anywhere", () => {
     expect(await duplicate({ type: "device", id: "fx" })).toStrictEqual({
       id: "fx-copy",
       path: "mt/d1",
+      detail: DEVICE_COPY_NOTE,
     });
   });
 
@@ -129,8 +132,8 @@ describe("duplicate device - through the remote script, from anywhere", () => {
     remoteScriptCopiesTo(1);
 
     expect(await duplicate({ type: "device", id: "fx0,fx1" })).toStrictEqual([
-      { id: "fx0-copy", path: "t0/d1" },
-      { id: "fx1-copy", path: "t1/d1" },
+      { id: "fx0-copy", path: "t0/d1", detail: DEVICE_COPY_NOTE },
+      { id: "fx1-copy", path: "t1/d1", detail: DEVICE_COPY_NOTE },
     ]);
     expect(
       vi.mocked(requestNode).mock.calls.map((call) => call[1]),

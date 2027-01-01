@@ -13,6 +13,7 @@ import {
 } from "#src/shared/max/v8-warning-capture.ts";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import {
+  DEVICE_COPY_NOTE,
   children,
   registerMockObject,
   type RegisteredMockObject,
@@ -258,8 +259,7 @@ describe("duplicate device - a copy the remote script didn't make", () => {
     expect(result).toStrictEqual({
       id: "reverb-copy",
       path: "t0/d2",
-      detail:
-        "the device was copied, but the remote script's answer was: no answer",
+      detail: `the device was copied, but the remote script's answer was: no answer; ${DEVICE_COPY_NOTE}`,
     });
   });
 

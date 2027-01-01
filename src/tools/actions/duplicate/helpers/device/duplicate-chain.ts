@@ -27,6 +27,7 @@ import {
 } from "#src/tools/shared/validation/object-path.ts";
 import { joinDetails } from "#src/tools/shared/helpers/entry-details.ts";
 import {
+  automationNotCopied,
   newTargetNotes,
   noteTarget,
   type TargetNotes,
@@ -39,11 +40,11 @@ import {
 } from "./temp-track-copy.ts";
 import { copyChainMixerTo } from "./copy-chain-mixer.ts";
 
-/** A chain copy: the new chain, and what didn't finish when something didn't. */
+/** A chain copy's entry. */
 export interface ChainCopy {
   id: string;
   path?: string;
-  /** What the copy is missing, when the chain exists but isn't a full copy. */
+  /** What went wrong, if anything, and what the copy came without. */
   detail?: string;
 }
 
@@ -128,7 +129,8 @@ export function duplicateChain(
     noteTarget(notes, errorMessage(error));
   }
 
-  const detail = joinDetails(notes.said);
+  // The chain is a new one, and its devices changed tracks to get here.
+  noteTarget(notes, automationNotCopied("the chain and its devices"));
 
   return {
     id: created.id,
@@ -138,7 +140,7 @@ export function duplicateChain(
         ? undefined
         : { container: () => destinationRack, path: canonicalPath(toPath) },
     ),
-    ...(detail == null ? {} : { detail }),
+    detail: joinDetails(notes.said),
   };
 }
 

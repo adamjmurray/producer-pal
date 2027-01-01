@@ -205,6 +205,22 @@ return and main tracks like any other (`changes-track.ts`).
 Converting a track to a Drum Rack doesn't go through `move_device` and keeps it:
 see [conversions.md](conversions.md#track-devices-to-a-drum-rack-pad).
 
+### Copying a device
+
+A copy made by `ppal-duplicate` has no automation, and the original keeps its
+own. Measured on Live 12.4.17 with the remote script running:
+
+- **An effect**: Live's own `duplicate_device` leaves the copy without
+  automation, arrangement lanes and clip envelopes alike. Lanes were checked
+  next to the original and on another track, clip envelopes next to it.
+- **An instrument to another track**, through a temp track: no arrangement lane.
+- **A chain into its own rack**, its devices through a temp track: no
+  arrangement lane on the device.
+
+Not measured: racks and devices on return or main tracks through
+`duplicate_device`, drum pad copies (`copy_pad`, and a pad's copy to a new
+track), and any copy without the remote script.
+
 ## Dead ends
 
 - **Ableton's own remote scripts** read and write session clip envelopes only.

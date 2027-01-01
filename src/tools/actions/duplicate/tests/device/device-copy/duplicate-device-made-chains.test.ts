@@ -6,7 +6,10 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
-import { setupDeviceDuplicationMocks } from "#src/tools/actions/duplicate/helpers/duplicate-test-helpers.ts";
+import {
+  DEVICE_COPY_NOTE,
+  setupDeviceDuplicationMocks,
+} from "#src/tools/actions/duplicate/helpers/duplicate-test-helpers.ts";
 import { remoteScriptDown } from "#src/tools/actions/duplicate/helpers/device/remote-script-down-test-helpers.ts";
 
 vi.mock(
@@ -49,6 +52,7 @@ describe("duplicate - a device copy to a destination that makes chains", () => {
     ).toStrictEqual({
       id: "live_set/tracks/1/devices/0",
       path: "t1/d0",
+      detail: DEVICE_COPY_NOTE,
       created: "c1-c2",
     });
   });

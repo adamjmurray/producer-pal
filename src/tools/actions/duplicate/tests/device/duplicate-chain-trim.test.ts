@@ -17,7 +17,10 @@ import {
   registerPendingMockObject,
 } from "#src/test/mocks/mock-registry.ts";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
-import { registerCarryLiveSet } from "./chain-copy-fixtures.ts";
+import {
+  CHAIN_COPY_NOTE,
+  registerCarryLiveSet,
+} from "./chain-copy-fixtures.ts";
 
 const RACK = livePath.track(0).device(0);
 const SOURCE_CHAIN = `${RACK} chains 0`;
@@ -162,7 +165,11 @@ async function expectTrimCarried(
 
   const result = await duplicate({ type: "chain", id: "chain-0" });
 
-  expect(result).toStrictEqual({ id: "chain-new", path: expectedPath });
+  expect(result).toStrictEqual({
+    id: "chain-new",
+    path: expectedPath,
+    detail: CHAIN_COPY_NOTE,
+  });
   expect(copy.volume.set).toHaveBeenCalledWith("display_value", GAIN_DB);
   expect(copy.panning.set).toHaveBeenCalledWith("value", PAN);
 

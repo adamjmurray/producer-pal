@@ -3,7 +3,8 @@
 
 /**
  * E2E tests for the automation a device loses when update-device moves it to
- * another track or wraps it in a rack. Live says nothing, so the entry does.
+ * another track or wraps it in a rack, and that a copy made by duplicate comes
+ * without. Live says nothing, so the entry does.
  *
  * Each test makes its own MIDI tracks, so they share one Live session.
  *
@@ -147,6 +148,20 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("device moves and automation", () => {
 
     expect(moved.path).not.toBe(device);
     expect(moved).not.toHaveProperty("detail");
+    expect(await envelopesOf(clip)).toHaveLength(1);
+  });
+
+  it("says a copy beside the original has no automation, and it hasn't", async () => {
+    const { device, clip } = await automatedDevice("Auto Filter", "Frequency");
+    const copy = await call<Entry>("ppal-duplicate", {
+      type: "device",
+      path: device,
+    });
+
+    await sleep(150);
+
+    expect(copy.detail).toBe("any automation on the device wasn't copied");
+    // The original's own, and none for the copy.
     expect(await envelopesOf(clip)).toHaveLength(1);
   });
 

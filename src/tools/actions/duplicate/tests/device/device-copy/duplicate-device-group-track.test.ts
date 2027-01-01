@@ -5,7 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import { registerMockObject } from "#src/test/mocks/mock-registry.ts";
-import { registerTrackCopySet } from "#src/tools/actions/duplicate/helpers/duplicate-test-helpers.ts";
+import {
+  DEVICE_COPY_NOTE,
+  registerTrackCopySet,
+} from "#src/tools/actions/duplicate/helpers/duplicate-test-helpers.ts";
 import { remoteScriptDown } from "#src/tools/actions/duplicate/helpers/device/remote-script-down-test-helpers.ts";
 
 vi.mock(
@@ -49,7 +52,11 @@ describe("duplicate - device on a group track", () => {
 
     const result = await duplicate({ type: "device", id: "fx", toPath: "t3" });
 
-    expect(result).toStrictEqual({ id: "fx-copy", path: "t3/d0" });
+    expect(result).toStrictEqual({
+      id: "fx-copy",
+      path: "t3/d0",
+      detail: DEVICE_COPY_NOTE,
+    });
     expect(moveDeviceToPathMock).toHaveBeenCalledWith(
       expect.objectContaining({ _path: String(livePath.track(3).device(0)) }),
       "t6",

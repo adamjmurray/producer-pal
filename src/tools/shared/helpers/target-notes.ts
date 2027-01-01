@@ -23,6 +23,15 @@ import {
 export const automationGone = (what: string): string =>
   `any automation on ${what} is gone`;
 
+/**
+ * That a copy came without the original's automation, which the original still
+ * has. Said every time, for the same reason.
+ * @param what - What was copied, as the entry's reader knows it ("the device")
+ * @returns The phrase
+ */
+export const automationNotCopied = (what: string): string =>
+  `any automation on ${what} wasn't copied`;
+
 /** What became of a device a new one took the place of. */
 export const OLD_AUTOMATION_GONE = automationGone("the old device");
 

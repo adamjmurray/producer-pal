@@ -91,8 +91,9 @@ call.
 
 Returns the copy's `name` and `index`. Live puts it right after the original
 (`index` is the original's plus one), keeping its name, parameter values and,
-for a rack, its chains and macros. Works on tracks, rack chains and drum chains,
-including return and main tracks.
+for a rack, its chains and macros. Automation isn't kept: the copy has no
+arrangement lanes or clip envelopes. Works on tracks, rack chains and drum
+chains, including return and main tracks.
 
 Before Live 12.4.15, Max reads no name or class for a CC Control, so when one of
 two adjacent CC Controls is copied, Producer Pal's check of the copy can't tell

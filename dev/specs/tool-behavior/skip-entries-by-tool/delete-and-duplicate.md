@@ -307,6 +307,13 @@ Part of [Skip entries, tool by tool](README.md).
   like the copy), the detail says where it may be left. A request that timed out
   is checked the same way: a copy that landed keeps its entry plus a `detail`,
   otherwise the entry says Live may have made it anyway.
+- **duplicate: a device or chain copy says it has no automation.** The original
+  keeps its own. Every device copy gets the `detail`
+  `any automation on the device wasn't copied`, by either route, and every chain
+  copy `any automation on the chain and its devices wasn't copied`, after
+  anything that went wrong with the copy. As with a move, it is said whether or
+  not there was any, since Live can't always tell. A drum pad copy says nothing:
+  what Live does with its automation isn't measured.
 - **duplicate: devices on return and main tracks.** With the remote script they
   copy like any other device. Without it they are refused
   (`cannot duplicate devices on return and main tracks`), since the temp-track
