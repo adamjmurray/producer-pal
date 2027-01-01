@@ -9,7 +9,7 @@
  * Run with: npm run e2e:mcp -- ppal-read-clip-encrypted-aiff
  */
 import { type Dirent } from "node:fs";
-import { open, readdir, stat } from "node:fs/promises";
+import { open, readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -20,6 +20,7 @@ import {
   ABLETON_COMPRESSION,
   readAifcFormat,
 } from "#src/mcp-server/rpc/audio-files/aiff/read-aifc-format.ts";
+import { libraryCfgFiles } from "#src/mcp-server/live-library/query/user-library-path.ts";
 import { SAMPLE_AUDIO_HEADER } from "#src/shared/config.ts";
 import {
   callToolAndSettle,
@@ -31,9 +32,12 @@ import {
 } from "../../mcp-test-helpers.ts";
 
 /** Live's default packs folder: under Music on macOS, Documents on Windows. */
-const PACK_FOLDERS = ["Music", "Documents"].map((parent) =>
+const DEFAULT_PACK_FOLDERS = ["Music", "Documents"].map((parent) =>
   join(homedir(), parent, "Ableton", "Factory Packs"),
 );
+
+/** The packs folder in Library.cfg, set when the user has moved it. */
+const PACKS_PATH = /<PreferredFactoryPacksInstallationPath Value="([^"]+)"/;
 
 /** Keeps the test quick, and well under the 10 MB limit. */
 const MAX_SAMPLE_BYTES = 2_000_000;
@@ -137,7 +141,10 @@ async function readTempo(client: Client): Promise<number> {
  * @returns A small encrypted AIFF from the installed packs, or null
  */
 async function findInPackFolders(): Promise<string | null> {
-  for (const folder of PACK_FOLDERS) {
+  for (const folder of [
+    ...DEFAULT_PACK_FOLDERS,
+    ...(await movedPackFolders()),
+  ]) {
     const found = await findEncryptedAiff(folder);
 
     if (found != null) {
@@ -146,6 +153,24 @@ async function findInPackFolders(): Promise<string | null> {
   }
 
   return null;
+}
+
+/**
+ * @returns The packs folders named in the preferences of every installed Live
+ */
+async function movedPackFolders(): Promise<string[]> {
+  const folders = new Set<string>();
+
+  for (const file of await libraryCfgFiles()) {
+    const xml = await readFile(file, "utf8").catch(() => "");
+    const folder = PACKS_PATH.exec(xml)?.[1];
+
+    if (folder != null) {
+      folders.add(folder);
+    }
+  }
+
+  return [...folders];
 }
 
 /**
