@@ -34,3 +34,4 @@ model the newest directory wins, and refused or errored trials never count.
 | [runs-45.md](runs-45.md)       | qwen4-35b-a3b in a scratch config folder, every failure     |
 | [runs-46-47.md](runs-46-47.md) | Luna without and with high thinking, every failure          |
 | [runs-48-49.md](runs-48-49.md) | Luna and haiku, every failure                               |
+| [runs-50.md](runs-50.md)       | qwen4-35b-a3b 8-bit on Ollama, every failure                |

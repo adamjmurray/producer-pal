@@ -74,6 +74,7 @@ so it is a caveat on those runs, not a reason to discard them.
 | 47  | gpt-6-luna         | `thinking:high`   | `9ceddc04b`  | 3      | 441 | 429 (97%) | 203.2M | 4h16m  |
 | 48  | gpt-6-luna         | `thinking:high`   | `0db4e1dfe`  | 3      | 471 | 441 (94%) | 345.4M | 4h25m  |
 | 49  | claude-haiku-5-5   | default           | `0db4e1dfe`  | 3      | 470 | 458 (97%) | 139.3M | 2h20m  |
+| 50  | qwen4-35b-a3b      | default, Ollama   | `a79994143`  | 3      | 470 | 426 (91%) | 113.7M | 6h25m  |
 
 **Run 6 was stopped after 22 of 101 scenarios** and is not a suite result — the
 70% is over the scenarios it reached, which are the expensive front of the list.
@@ -278,3 +279,13 @@ crashed during one haiku trial (`path-arrangement-covers`), which isn't counted;
 `57a9bad76` fixes that leak. The 7 `live-13-*` scenarios and
 `live-api-escape-hatch` skipped. Input covers the main run only; wall is
 scenario time.
+
+**Run 50 is Qwen 4 on Ollama, as an 8-bit MLX build** (`qwen4-35b-a3b-8bit`,
+`mxfp8` with the attention weights kept at BF16, in Ollama 0.40.26 at 128K
+context, one parallel slot; Live 12.4.17). It is the first local Qwen 4 setup
+that lost no tool calls. Run through the `local/` provider at
+`-b http://localhost:11434/v1`. Debug build of `a79994143`, on a fresh remote
+script and a freshly started Live. `--decider jev` with Haiku judging
+escalations; Jev decided 90 of 146 judged replies. One trial errored on a tool
+call the model malformed, and isn't counted. The same 8 scenarios skipped. Wall
+is first to last trial.
