@@ -432,6 +432,9 @@ Claude Code, and Antigravity (CLI and desktop) don't pass audio to the model.
 
 - The AI gets the whole file, not what the clip sounds like: no warp, pitch,
   gain, effects or cropping
+- The file is sent to your AI app, which passes it to its model provider. That
+  includes your own recordings and samples from factory and third-party packs,
+  so only turn this on if you're happy to share them
 - Up to 10 MB of files per call. Clips that share a file send it once. A clip
   that doesn't fit, or whose file can't be read, says so in its result
 
