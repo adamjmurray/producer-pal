@@ -138,6 +138,7 @@ Merci à toutes les personnes qui ont contribué à Producer Pal :
 - Jeferson Araujo ([@jepharaujo](https://github.com/jepharaujo))
 - Diego ([@DailyDisco](https://github.com/DailyDisco))
 - [@egemenkaraokhiroba](https://github.com/egemenkaraokhiroba)
+- Ilan Gitter ([@gitteri](https://github.com/gitteri))
 - Eike Haß ([@eike-hass](https://github.com/eike-hass))
 - Taylor Haun ([@taylorhaun](https://github.com/taylorhaun))
 - Guido Macchi (contributeur externe)
