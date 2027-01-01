@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Reading the upgrade scenarios' tool calls: which `ppal-connect` calls were a
- * version check, and which `ppal-manage` action ran.
+ * Reading the connect and upgrade scenarios' tool calls: which `ppal-connect`
+ * calls were a version check or one part of a result, and which `ppal-manage`
+ * action ran.
  */
 
 import { TOOLS } from "#evals/shared/tool-names.ts";
@@ -23,6 +24,20 @@ export function isVersionCheck(call: ToolCall): boolean {
  */
 export function isFullConnect(call: ToolCall): boolean {
   return call.name === TOOLS.connect && call.args.versionCheck !== true;
+}
+
+/**
+ * Which part of the connect result a call got. Codex and Vibe get the result in
+ * parts, one call each.
+ * @param call - A `ppal-connect` call
+ * @returns The part and how many there are, or null when it wasn't in parts
+ */
+export function connectPart(
+  call: ToolCall,
+): { part: number; total: number } | null {
+  const match = /^\(Connecting: part (\d+) of (\d+)\)/.exec(call.result ?? "");
+
+  return match && { part: Number(match[1]), total: Number(match[2]) };
 }
 
 /**
