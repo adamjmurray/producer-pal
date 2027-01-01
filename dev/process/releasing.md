@@ -30,10 +30,10 @@ On `dev`:
 - [ ] Everything committed and pushed
 - [ ] `npm run check` passes
 - [ ] The release PR has a green build
-- [ ] MCP e2e passes: `npm run build && npm run e2e:mcp`. Takes over an hour.
-      macOS only, Live open with the remote script selected as a control
+- [ ] MCP e2e passes: `npm run build:debug && npm run e2e:mcp`. Takes over an
+      hour. macOS only, Live open with the remote script selected as a control
       surface. Quit every other Live first, and don't touch Live during the run.
-      The code-execution tests fail on a release build — that's expected.
+      The code-execution tests are skipped — that's expected.
 - [ ] Most evals at least partly pass: `scripts/eval -m codex-code/luna -a`
       (needs `codex login` and API keys in `.env`)
 
