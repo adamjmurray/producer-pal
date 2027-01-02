@@ -65,6 +65,16 @@ export const toolDefReadDevice = defineTool("ppal-read-device", {
       smallModel:
         "Device tree depth for chains. 0=chains only with deviceCount, 1=direct devices, 2+=deeper",
     }),
+    presetSearch: param(z.string().optional(), {
+      default:
+        'Hosted plug-ins only. Search names, banks, categories and tags, ignoring case. Includes common prefixes like LD for lead. "" lists all. Pass a returned preset to ppal-update-device on the same device.',
+      smallModel: null,
+    }),
+    presetOffset: param(z.coerce.number().int().min(0).optional(), {
+      default:
+        "Matches to skip. Continue with the same presetSearch and nextPresetOffset.",
+      smallModel: null,
+    }),
     paramSearch: z
       .string()
       .optional()

@@ -23,6 +23,8 @@ import { registerMemoryNodeRoutes } from "./helpers/memory/memory-node-routes.ts
 import { loadBlockedPluginParams } from "./helpers/request-overrides/blocked-plugin-params.ts";
 import { loadToolTimeouts } from "./helpers/request-overrides/tool-timeouts.ts";
 import { registerCustomSkillsNodeRoutes } from "./helpers/skills-custom/custom-skills-node-routes.ts";
+import { registerNodeRoute } from "./rpc/node-request-protocol.ts";
+import { pluginPresetRoute } from "./live-library/query/plugin-presets/plugin-preset-route.ts";
 import { registerLibraryRoutes } from "./live-library/library-routes.ts";
 import {
   nodeError,
@@ -39,6 +41,7 @@ import { registerSampleAudioRoute } from "./rpc/audio-files/sample-audio-route.t
 import { registerRemoteScriptRoutes } from "./rpc/remote-script/remote-script-routes.ts";
 
 registerLibraryRoutes();
+registerNodeRoute("pluginPresets", pluginPresetRoute, 30000);
 registerRemoteScriptRoutes();
 registerDeviceReportRoute();
 registerHostDeviceRoute();

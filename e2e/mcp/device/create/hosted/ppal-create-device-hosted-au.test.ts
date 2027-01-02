@@ -59,6 +59,29 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("hosted Audio Units", () => {
     expect(device.parameters?.length).toBeGreaterThan(0);
   });
 
+  it("keeps the AU unchanged across a search and a foreign preset id", async () => {
+    const { path } = await hostOnNewTrack("AUDelay");
+    const name = "Dry/Wet Mix";
+    const before = await readParam(path, name);
+    const { id } = await call<HostedDevice>("ppal-read-device", {
+      path,
+      presetSearch: "",
+    });
+
+    expect(await readParam(path, name)).toBe(before);
+    const refused = await ctx.client!.callTool({
+      name: "ppal-update-device",
+      arguments: {
+        id,
+        preset: "ppal:bank:1:Other:Lead",
+        params: [{ name, value: "25" }],
+      },
+    });
+
+    expect(JSON.stringify(refused)).toMatch(/Unknown preset|no named programs/);
+    expect(await readParam(path, name)).toBe(before);
+  });
+
   it("sets a param by its display text, and keeps it after a reload", async () => {
     const { track, path } = await hostOnNewTrack("AUDelay");
     // AUDelay shows its mix as a bare number, 50 by default

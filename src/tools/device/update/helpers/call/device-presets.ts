@@ -6,10 +6,17 @@ import {
   presetScopeForTarget,
   resolveBrowserPreset,
 } from "#src/tools/device/create/helpers/browser-presets.ts";
+import {
+  checkHostedPreset,
+  loadHostedPreset,
+  type HostedPreset,
+} from "#src/tools/shared/device/helpers/params/hosted-presets.ts";
 import { type BrowserItem } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import { isDeviceClass } from "#src/tools/shared/device/is-device-class.ts";
 import { isProducerPalDevice } from "#src/tools/shared/device/is-producer-pal-device.ts";
 import { type ResolvedTarget } from "./resolve-device-target.ts";
+
+export type DevicePreset = BrowserItem | HostedPreset;
 
 /**
  * What loading a target's preset did: replaced the device or kept it, or why
@@ -55,15 +62,20 @@ export async function lookUpPresets(
   presets: Array<string | undefined>,
   deadline: number | null | undefined,
   manage: boolean,
-): Promise<Array<BrowserItem | undefined>> {
+): Promise<Array<DevicePreset | undefined>> {
   const cache = new Map<string, BrowserItem>();
-  const found: Array<BrowserItem | undefined> = [];
+  const found: Array<DevicePreset | undefined> = [];
 
   for (const [i, device] of devices.entries()) {
     const preset = presets[i];
 
     if (device == null || preset == null) {
       found.push(undefined);
+      continue;
+    }
+
+    if (preset.startsWith("ppal:")) {
+      found.push(await checkHostedPreset(device.id, preset, deadline));
       continue;
     }
 
@@ -92,7 +104,7 @@ export async function lookUpPresets(
  */
 export async function loadPreset(
   device: LiveAPI,
-  item: BrowserItem,
+  item: DevicePreset,
   deadline: number | null | undefined,
   manage: boolean,
 ): Promise<PresetLoad> {
@@ -101,6 +113,10 @@ export async function loadPreset(
     return {
       outcome: { error: "the Producer Pal device can't load a preset" },
     };
+  }
+
+  if ("expectedLoaded" in item) {
+    return { outcome: await loadHostedPreset(device.id, item, deadline) };
   }
 
   const swapped = await hotswapPreset(device, item, deadline, manage);

@@ -1,6 +1,7 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { addHostedPresets } from "#src/tools/shared/device/helpers/params/hosted-presets.ts";
 import {
   idDoesNotExist,
   idOrPathRequired,
@@ -57,6 +58,8 @@ interface ReadDeviceArgs {
   targetNames?: TargetNames;
   include?: string[];
   maxDepth?: number;
+  presetSearch?: string;
+  presetOffset?: number;
   paramSearch?: string;
   paramOffset?: number;
 }
@@ -99,6 +102,15 @@ export async function readDevice(
       context.deadline,
       args.paramSearch,
       args.paramOffset,
+    );
+  }
+
+  if (args.presetSearch != null || args.presetOffset != null) {
+    await addHostedPresets(
+      results,
+      args.presetSearch ?? "",
+      args.presetOffset ?? 0,
+      context.deadline,
     );
   }
 
