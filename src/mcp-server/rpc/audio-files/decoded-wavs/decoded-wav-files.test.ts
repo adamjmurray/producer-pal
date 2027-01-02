@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deleteDecodedWavs,
   deleteOldDecodedWavs,
+  isDecodedFlac,
   isDecodedWav,
   newDecodedWav,
 } from "./decoded-wav-files.ts";
@@ -36,8 +37,8 @@ describe("decoded WAV files", () => {
   });
 
   it("names a new WAV each time, in a folder that exists", async () => {
-    const first = await newDecodedWav();
-    const second = await newDecodedWav();
+    const first = await newDecodedWav("live.drop");
+    const second = await newDecodedWav("live.drop");
 
     expect(first).toMatch(/\.wav$/);
     expect(first).not.toBe(second);
@@ -49,7 +50,16 @@ describe("decoded WAV files", () => {
   it("still names one when the folder can't be made", async () => {
     writeFileSync(folder, "in the way");
 
-    expect(isDecodedWav(await newDecodedWav())).toBe(true);
+    expect(isDecodedWav(await newDecodedWav("live.drop"))).toBe(true);
+  });
+
+  it("tells a FLAC's WAV from an encrypted AIFF's, and from a user's file", async () => {
+    const flac = await newDecodedWav("buffer~");
+
+    expect(isDecodedWav(flac)).toBe(true);
+    expect(isDecodedFlac(flac)).toBe(true);
+    expect(isDecodedFlac(await newDecodedWav("live.drop"))).toBe(false);
+    expect(isDecodedFlac(join(dir, "flac-loop.wav"))).toBe(false);
   });
 
   it("deletes only decoded files", async () => {

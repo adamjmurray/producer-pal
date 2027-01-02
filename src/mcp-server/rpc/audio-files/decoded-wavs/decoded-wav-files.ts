@@ -1,29 +1,38 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-// The temp folder Live decodes encrypted AIFFs into. Node names each file, Max
-// writes it, and Node deletes it. Cleanup failures are ignored: the next sweep
-// tries again.
+// The temp folder that encrypted AIFFs and FLACs are decoded into. Node names
+// each file, Max writes it, and Node deletes it. Cleanup failures are ignored:
+// the next sweep tries again.
 
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { type SampleAudioDecode } from "#src/shared/max/contracts/sample-audio-contract.ts";
 
 /** A call attaches its files seconds after it writes them. */
 const MAX_AGE_MS = 120_000;
 
+/** Starts the name of a WAV made from a FLAC, so a warning can say so. */
+const FLAC_PREFIX = "flac-";
+
 /**
  * Pick a path for Max to write one decoded file to.
+ * @param decoder - What decodes it
  * @returns An unused absolute path, in a folder that exists
  */
-export async function newDecodedWav(): Promise<string> {
+export async function newDecodedWav(
+  decoder: SampleAudioDecode["decoder"],
+): Promise<string> {
   const folder = decodedWavFolder();
 
   // Without the folder nothing gets written, and attaching reports that.
   await ignoreFailure(mkdir(folder, { recursive: true }));
 
-  return join(folder, `${randomUUID()}.wav`);
+  const prefix = decoder === "buffer~" ? FLAC_PREFIX : "";
+
+  return join(folder, `${prefix}${randomUUID()}.wav`);
 }
 
 /**
@@ -32,6 +41,14 @@ export async function newDecodedWav(): Promise<string> {
  */
 export function isDecodedWav(file: string): boolean {
   return dirname(file) === decodedWavFolder();
+}
+
+/**
+ * @param file - Absolute path
+ * @returns Whether it is a decoded WAV that was made from a FLAC
+ */
+export function isDecodedFlac(file: string): boolean {
+  return isDecodedWav(file) && basename(file).startsWith(FLAC_PREFIX);
 }
 
 /**

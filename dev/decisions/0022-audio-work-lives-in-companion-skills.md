@@ -25,8 +25,9 @@ record. Neither reads or writes a file from the device, and what the audio is
 One exception to "never reads": on request, and with a setting that is off by
 default, `ppal-read-clip` passes a clip's source file through to the client as
 stored, except that uncompressed AIFF is repackaged as WAV (same samples) so
-more models can understand it, and Ableton's encrypted AIFF is decoded by Live
-and sent as WAV. Producer Pal itself doesn't decode or analyze anything.
+more models can understand it, and Ableton's encrypted AIFF and FLAC are decoded
+by Live and Max and sent as WAV. Producer Pal itself doesn't decode or analyze
+anything.
 
 This is stated as settled in the Features and Extending docs. Reversing it means
 updating both.

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
 import { REQUEST_TIMEOUT_MS } from "#src/live-api-adapter/protocols/request-channel.ts";
 import {
+  FLAC_CAUTION,
   SAMPLE_AUDIO_ROUTE,
   type SampleAudioDecode,
 } from "#src/shared/max/contracts/sample-audio-contract.ts";
@@ -16,6 +17,7 @@ import { toolDefReadClip } from "../../read-clip.def.ts";
 import { readClip, readOneClip, type ReadClipResult } from "../../read-clip.ts";
 import { attachClipAudio } from "../clip-sample-audio.ts";
 import { decodeEncryptedAiff } from "../encrypted-aiff-decoding.ts";
+import { decodeFlac } from "../flac-decoding.ts";
 import {
   createClipProps44,
   setupAudioClipMock,
@@ -33,6 +35,8 @@ vi.mock(
 vi.mock(import("../encrypted-aiff-decoding.ts"), () => ({
   decodeEncryptedAiff: vi.fn(),
 }));
+
+vi.mock(import("../flac-decoding.ts"), () => ({ decodeFlac: vi.fn() }));
 
 const NOT_AUDIO = "not attached: not an audio clip";
 
@@ -69,6 +73,7 @@ describe("readClip include sample-audio", () => {
   beforeEach(() => {
     vi.mocked(requestNode).mockReset();
     vi.mocked(decodeEncryptedAiff).mockReset();
+    vi.mocked(decodeFlac).mockReset();
   });
 
   it("marks the clip attached and hands its file to the request", async () => {
@@ -287,10 +292,12 @@ describe("readClip include sample-audio", () => {
 
   describe("with Ableton's encrypted AIFFs", () => {
     const decodeA: SampleAudioDecode = {
+      decoder: "live.drop",
       tempFile: "/tmp/a.wav",
       sampleType: "int16",
     };
     const decodeB: SampleAudioDecode = {
+      decoder: "live.drop",
       tempFile: "/tmp/b.wav",
       sampleType: "int24",
     };
@@ -374,6 +381,89 @@ describe("readClip include sample-audio", () => {
           "/tmp/a.wav",
           "/takes/ok.wav",
         ]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe("with FLACs", () => {
+    const decode: SampleAudioDecode = {
+      decoder: "buffer~",
+      tempFile: "/tmp/flac-a.wav",
+      sampleType: "int16",
+    };
+
+    beforeEach(() => {
+      audioClip(0, "/takes/a.flac");
+      audioClip(1, "/takes/ok.wav");
+      audioClip(2, "/takes/a.flac");
+      answerCheck([null, null], undefined, [decode, null]);
+    });
+
+    async function readAll(
+      context?: Partial<ToolContext>,
+    ): Promise<{ notes: unknown[]; files: unknown; firstId: unknown }> {
+      const read = await readAudio("t0/s0,t0/s1,t0/s2", undefined, context);
+      const entries = read.result as ReadClipResult[];
+
+      return {
+        notes: entries.map((e) => e.sampleAudio),
+        files: read.context.audioFiles,
+        firstId: entries[0]!.id,
+      };
+    }
+
+    it("sends the WAV Max makes in the file's place", async () => {
+      vi.mocked(decodeFlac).mockReturnValue(true);
+
+      const { notes, files, firstId } = await readAll();
+
+      expect(notes).toStrictEqual([
+        "attached",
+        "attached",
+        `attached: same file as clip ${String(firstId)}`,
+      ]);
+      expect(files).toStrictEqual(["/tmp/flac-a.wav", "/takes/ok.wav"]);
+      expect(decodeFlac).toHaveBeenCalledExactlyOnceWith(
+        "/takes/a.flac",
+        decode,
+      );
+      expect(decodeEncryptedAiff).not.toHaveBeenCalled();
+    });
+
+    it("sends the file as stored, with a caution, when Max can't decode it", async () => {
+      vi.mocked(decodeFlac).mockReturnValue(false);
+
+      const { notes, files, firstId } = await readAll();
+
+      expect(notes).toStrictEqual([
+        `attached: ${FLAC_CAUTION}`,
+        "attached",
+        `attached: same file as clip ${String(firstId)}`,
+      ]);
+      expect(files).toStrictEqual(["/takes/a.flac", "/takes/ok.wav"]);
+    });
+
+    it("decodes nothing once the request is out of time", async () => {
+      const late = "not attached: the request ran out of time";
+
+      vi.useFakeTimers();
+
+      try {
+        const answer = { problems: [null, null], decodes: [decode, null] };
+
+        vi.mocked(requestNode).mockImplementation(async () => {
+          vi.advanceTimersByTime(1500);
+
+          return { success: true, result: answer };
+        });
+
+        const { notes, files } = await readAll({ deadline: Date.now() + 1500 });
+
+        expect(notes).toStrictEqual([late, "attached", late]);
+        expect(files).toStrictEqual(["/takes/ok.wav"]);
+        expect(decodeFlac).not.toHaveBeenCalled();
       } finally {
         vi.useRealTimers();
       }

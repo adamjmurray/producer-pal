@@ -4,24 +4,16 @@
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { type SampleAudioDecode } from "#src/shared/max/contracts/sample-audio-contract.ts";
 import { maxError } from "#src/shared/max/v8-max-console.ts";
+import {
+  emptyBuffer,
+  type PatchObject,
+  patchObject,
+  sampleDecodeBuffer,
+  writeBuffer,
+} from "./sample-decode-buffer.ts";
 
 /** Scripting name of the device's `live.drop`, which decrypts a file. */
 export const SAMPLE_DECODER = "sample-decoder";
-
-/** Scripting name of the `buffer~` that `live.drop` loads the audio into. */
-export const SAMPLE_DECODE_BUFFER = "sample-decode-buffer";
-
-/** The name of that `buffer~`'s audio. */
-export const SAMPLE_DECODE_BUFFER_NAME = "ppal-sample-decode";
-
-/** An object in the device's patch. */
-interface MaxObject {
-  message: (name: string, ...args: unknown[]) => void;
-  getvalueof: () => string | string[] | null | undefined;
-}
-
-// Max's own Buffer, a view of a `buffer~`. Not Node's.
-declare const Buffer: new (name: string) => { framecount: () => number };
 
 /**
  * Have Live decrypt one of Ableton's AIFFs and Max write it as a WAV. It all
@@ -36,7 +28,7 @@ export function decodeEncryptedAiff(
   decode: SampleAudioDecode,
 ): boolean {
   const drop = patchObject(SAMPLE_DECODER);
-  const buffer = patchObject(SAMPLE_DECODE_BUFFER);
+  const buffer = sampleDecodeBuffer();
 
   // A Set can hold an older device, whose patch has neither.
   if (drop == null || buffer == null) {
@@ -60,15 +52,13 @@ export function decodeEncryptedAiff(
  * @param buffer - The `buffer~` it loads
  * @param sourceFile - Absolute path of the encrypted file
  * @param decode - Where to write the WAV, and its sample format
- * @param decode.tempFile - Absolute path
- * @param decode.sampleType - What `buffer~` calls the format
  * @returns Whether Live decoded it
  */
 function decodeThenUndo(
-  drop: MaxObject,
-  buffer: MaxObject,
+  drop: PatchObject,
+  buffer: PatchObject,
   sourceFile: string,
-  { tempFile, sampleType }: SampleAudioDecode,
+  decode: SampleAudioDecode,
 ): boolean {
   let steps = 0;
 
@@ -92,14 +82,7 @@ function decodeThenUndo(
 
     steps++;
 
-    if (new Buffer(SAMPLE_DECODE_BUFFER_NAME).framecount() <= 1) {
-      return false;
-    }
-
-    buffer.message("samptype", sampleType);
-    buffer.message("writewave", tempFile);
-
-    return true;
+    return writeBuffer(buffer, decode);
   } finally {
     try {
       undoSteps(drop, steps);
@@ -110,31 +93,12 @@ function decodeThenUndo(
 }
 
 /**
- * @param name - Scripting name
- * @returns The object in the device's patch, if it has one
- */
-function patchObject(name: string): MaxObject | null | undefined {
-  const { patcher } = globalThis as {
-    patcher?: { getnamed?: (name: string) => MaxObject | null | undefined };
-  };
-
-  return patcher?.getnamed?.(name);
-}
-
-/**
  * @param drop - The `live.drop`
  * @returns Whether it holds a file
  */
-function holdsFile(drop: MaxObject): boolean {
+function holdsFile(drop: PatchObject): boolean {
   // No value means no file. Counting one would undo an edit of the user's.
   return String(drop.getvalueof() ?? "") !== "";
-}
-
-/**
- * @param buffer - The `buffer~` to shrink to one sample
- */
-function emptyBuffer(buffer: MaxObject): void {
-  buffer.message("sizeinsamps", 1);
 }
 
 /**
@@ -145,7 +109,7 @@ function emptyBuffer(buffer: MaxObject): void {
  * @param drop - The `live.drop`
  * @param count - How many of Live's undo steps to take back
  */
-function undoSteps(drop: MaxObject, count: number): void {
+function undoSteps(drop: PatchObject, count: number): void {
   if (count === 0) {
     return;
   }
@@ -176,7 +140,7 @@ function undoSteps(drop: MaxObject, count: number): void {
  * @param drop - The `live.drop`
  * @returns The file it holds, "" for none, or null when it can't be read
  */
-function heldFile(drop: MaxObject): string | null {
+function heldFile(drop: PatchObject): string | null {
   try {
     return String(drop.getvalueof() ?? "");
   } catch {

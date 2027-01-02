@@ -5,6 +5,9 @@ import { constants } from "node:fs";
 import { access, open, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import {
+  COMPRESSED_AIFF_CAUTION,
+  FLAC_CAUTION,
+  RAW_AAC_CAUTION,
   SAMPLE_AUDIO_HEADER_TIMEOUT_MS,
   SAMPLE_AUDIO_LIMIT_BYTES,
   SAMPLE_AUDIO_LIMIT_MB,
@@ -15,24 +18,29 @@ import {
 } from "#src/shared/max/contracts/sample-audio-contract.ts";
 import { registerNodeRoute } from "../node-request-protocol.ts";
 import { isUncompressedAifc } from "./aiff/aiff-to-wav.ts";
-import { type AifcFormat } from "./aiff/aiff-chunks.ts";
+import { type AiffFormat } from "./aiff/aiff-chunks.ts";
 import {
   ABLETON_COMPRESSION,
   readAifcFormat,
 } from "./aiff/read-aifc-format.ts";
-import { AIFF_MIME_TYPE, audioMimeType } from "./audio-mime-type.ts";
+import {
+  AIFF_MIME_TYPE,
+  audioMimeType,
+  FLAC_MIME_TYPE,
+} from "./audio-mime-type.ts";
 import {
   deleteOldDecodedWavs,
   newDecodedWav,
 } from "./decoded-wavs/decoded-wav-files.ts";
+import { type FlacFormat, readFlacFormat } from "./flac/read-flac-format.ts";
 import { unlessAborted } from "./unless-aborted.ts";
 
 const BYTES_PER_MB = 1_000_000;
 
 /** Types sent with a caution: GPT-6.3 Astra didn't understand them. */
 const CAUTIONED_TYPES = new Map([
-  ["audio/flac", "FLAC"],
-  ["audio/aac", "raw AAC"],
+  [FLAC_MIME_TYPE, FLAC_CAUTION],
+  ["audio/aac", RAW_AAC_CAUTION],
 ]);
 
 /**
@@ -40,6 +48,15 @@ const CAUTIONED_TYPES = new Map([
  * decoded: 32-bit samples become 24-bit.
  */
 const AIFF_OPEN_LIMIT_BYTES = (SAMPLE_AUDIO_LIMIT_BYTES * 4) / 3;
+
+/**
+ * The biggest FLAC worth opening. A bigger one almost always makes a WAV over
+ * the limit too, and couldn't be sent as stored if it doesn't decode.
+ */
+const FLAC_OPEN_LIMIT_BYTES = SAMPLE_AUDIO_LIMIT_BYTES;
+
+/** More channels than this are sent as stored: decoding them is untested. */
+const FLAC_MAX_CHANNELS = 2;
 
 /** What `buffer~` writes before the samples: it pads the header with a JUNK chunk. */
 const WAV_HEADER_BYTES = 104;
@@ -50,9 +67,14 @@ type FileCheck =
       /** The bytes it will send */
       size: number;
       caution: string | null;
-      /** Set when Live has to decode it first */
-      decodeAs?: SampleAudioDecode["sampleType"];
+      /** Set when it has to be decoded first */
+      decode?: Omit<SampleAudioDecode, "tempFile">;
     };
+
+/** Reads a file's header, given a way to read bytes at a position. */
+type HeaderReader<T> = (
+  read: (position: number, length: number) => Promise<Buffer>,
+) => Promise<T | null>;
 
 /**
  * Register the route V8 asks before it says a clip's file is attached. The
@@ -87,8 +109,9 @@ async function checkSampleAudio({
 
   await deleteOldDecodedWavs();
 
-  for (const file of files) {
-    const checked = await checkFile(file, headerLimit);
+  const checks = await checkFiles(files, headerLimit);
+
+  for (const checked of checks) {
     let problem: string | null = null;
     let caution: string | null = null;
     let decode: SampleAudioDecode | null = null;
@@ -101,10 +124,10 @@ async function checkSampleAudio({
       total += checked.size;
       caution = checked.caution;
 
-      if (checked.decodeAs != null) {
+      if (checked.decode != null) {
         decode = {
-          tempFile: await newDecodedWav(),
-          sampleType: checked.decodeAs,
+          ...checked.decode,
+          tempFile: await newDecodedWav(checked.decode.decoder),
         };
       }
     }
@@ -115,6 +138,31 @@ async function checkSampleAudio({
   }
 
   return result;
+}
+
+/**
+ * Check every file, FLACs last. A FLAC whose header is slow to read must not
+ * use up the time an encrypted AIFF needs: without its header that one can't be
+ * sent at all, while a FLAC can go as stored.
+ * @param files - Absolute paths
+ * @param headerLimit - Aborts when there's no more time to read headers
+ * @returns Each file's check, in the order given
+ */
+async function checkFiles(
+  files: string[],
+  headerLimit: AbortSignal,
+): Promise<FileCheck[]> {
+  const checks: FileCheck[] = [];
+
+  for (const flacs of [false, true]) {
+    for (const [i, file] of files.entries()) {
+      if ((audioMimeType(file) === FLAC_MIME_TYPE) === flacs) {
+        checks[i] = await checkFile(file, headerLimit);
+      }
+    }
+  }
+
+  return checks;
 }
 
 /**
@@ -141,29 +189,42 @@ async function checkFile(
 
     await access(file, constants.R_OK);
 
-    let format = CAUTIONED_TYPES.get(mimeType);
+    let caution = CAUTIONED_TYPES.get(mimeType) ?? null;
 
     // Reading can stall, or download an online-only file, so read no more than
     // it takes: never a file that can't be sent anyway.
     if (mimeType === AIFF_MIME_TYPE && stats.size <= AIFF_OPEN_LIMIT_BYTES) {
-      const aifc = await aifcFormatInTime(file, headerLimit);
+      const aifc = await formatInTime(file, headerLimit, readAifcFormat);
 
       if (aifc?.compression === ABLETON_COMPRESSION) {
-        return checkEncryptedAiff(aifc);
+        return checkDecoded(aifc, "live.drop");
       }
 
       if (aifc != null && !isUncompressedAifc(aifc.compression)) {
-        format = "compressed AIFF";
+        caution = COMPRESSED_AIFF_CAUTION;
       }
     }
 
-    return {
-      size: stats.size,
-      caution:
-        format == null
-          ? null
-          : `${format}, which your model may not be able to read`,
-    };
+    if (mimeType === FLAC_MIME_TYPE && stats.size <= FLAC_OPEN_LIMIT_BYTES) {
+      const flac = await formatInTime(file, headerLimit, readFlacFormat);
+
+      if (
+        flac != null &&
+        flac.frames > 0 &&
+        flac.channels <= FLAC_MAX_CHANNELS
+      ) {
+        const decoded = checkDecoded(flac, "buffer~");
+
+        // One whose WAV is too big for any call still goes as stored. And it
+        // is counted at the bigger of the two sizes, since it goes as stored
+        // when the decode fails.
+        if (decoded.size <= SAMPLE_AUDIO_LIMIT_BYTES) {
+          return { ...decoded, size: Math.max(decoded.size, stats.size) };
+        }
+      }
+    }
+
+    return { size: stats.size, caution };
   } catch (error) {
     return {
       problem:
@@ -176,33 +237,39 @@ async function checkFile(
 
 /**
  * @param format - What the file's header says about its samples
- * @returns What it will send once Live decodes it to a WAV
+ * @param decoder - What turns it into a WAV
+ * @returns What it will send once it is decoded
  */
-function checkEncryptedAiff(format: AifcFormat): FileCheck {
+function checkDecoded(
+  format: AiffFormat | FlacFormat,
+  decoder: SampleAudioDecode["decoder"],
+): Exclude<FileCheck, { problem: string }> {
   const { channels, frames, bitsPerSample } = format;
   // `buffer~` holds 32-bit floats, so more than 24 bits would gain nothing.
-  const decodeAs = bitsPerSample <= 16 ? "int16" : "int24";
-  const bytesPerSample = decodeAs === "int16" ? 2 : 3;
+  const sampleType = bitsPerSample <= 16 ? "int16" : "int24";
+  const bytesPerSample = sampleType === "int16" ? 2 : 3;
 
   return {
     size: frames * channels * bytesPerSample + WAV_HEADER_BYTES,
     caution: null,
-    decodeAs,
+    decode: { decoder, sampleType },
   };
 }
 
 /**
  * @param file - Absolute path; rejects when it can't be read
  * @param limit - Aborts when there's no more time to read
- * @returns What its AIFC header says. Null when it has none or time runs out:
+ * @param readHeader - Reads the header of this kind of file
+ * @returns What its header says. Null when it has none or time runs out:
  * the file is checked again when it is read to be sent.
  */
-async function aifcFormatInTime(
+async function formatInTime<T>(
   file: string,
   limit: AbortSignal,
-): Promise<AifcFormat | null> {
+  readHeader: HeaderReader<T>,
+): Promise<T | null> {
   try {
-    return await unlessAborted(aifcFormatOf(file, limit), limit);
+    return await unlessAborted(formatOf(file, limit, readHeader), limit);
   } catch (error) {
     if (limit.aborted) {
       return null;
@@ -215,18 +282,20 @@ async function aifcFormatInTime(
 /**
  * @param file - Absolute path
  * @param limit - Stops it between reads, so an abandoned one closes its file
- * @returns What its AIFC header says, or null
+ * @param readHeader - Reads the header of this kind of file
+ * @returns What its header says, or null
  */
-async function aifcFormatOf(
+async function formatOf<T>(
   file: string,
   limit: AbortSignal,
-): Promise<AifcFormat | null> {
+  readHeader: HeaderReader<T>,
+): Promise<T | null> {
   limit.throwIfAborted();
 
   const handle = await open(file);
 
   try {
-    return await readAifcFormat(async (position, length) => {
+    return await readHeader(async (position, length) => {
       limit.throwIfAborted();
 
       const { buffer, bytesRead } = await handle.read({

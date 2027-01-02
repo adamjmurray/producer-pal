@@ -72,6 +72,12 @@ export const DRUM_LOOP_FILE = resolve(
   "../live-sets/samples/drum-loop-1bar.wav",
 );
 
+/** {@link DRUM_LOOP_FILE} as FLAC: the same samples. */
+export const DRUM_LOOP_FLAC_FILE = resolve(
+  __dirname,
+  "../live-sets/samples/drum-loop-1bar.flac",
+);
+
 // Live reports a Windows path with forward slashes, while the paths above are
 // native, so tools are fed backslashes there. Compare read-backs with these.
 export const SAMPLE_FILE_REPORTED = reportedPath(SAMPLE_FILE);

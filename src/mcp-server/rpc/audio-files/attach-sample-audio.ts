@@ -22,17 +22,20 @@ import {
 import { audioMimeType } from "./audio-mime-type.ts";
 import {
   deleteDecodedWavs,
+  isDecodedFlac,
   isDecodedWav,
 } from "./decoded-wavs/decoded-wav-files.ts";
 import { unlessAborted } from "./unless-aborted.ts";
+
+const DECODED_AIFF_NAME = "an encrypted AIFF that Live decoded";
 
 /**
  * Append the audio files V8 listed on the response as MCP audio blocks, in
  * result order, and drop the list so no client sees it. Files go as stored,
  * except uncompressed AIFF, which goes as WAV: some models that hear WAV can't
  * hear AIFF. A file that can't be sent after all gets a warning in its place, so
- * the rest of the result still reaches the client. A WAV that Live decoded for
- * this call is deleted, sent or not.
+ * the rest of the result still reaches the client. A WAV decoded for this
+ * call is deleted, sent or not.
  * @param response - V8's response, changed in place
  * @param requestSignal - Aborts when the caller goes away
  * @returns The same response
@@ -108,9 +111,7 @@ async function readAudio(
   signal: AbortSignal,
 ): Promise<AudioBytes | { problem: string }> {
   const mimeType = audioMimeType(file);
-  const decoded = isDecodedWav(file);
-  // The temp path would mean nothing to the reader.
-  const name = decoded ? "an encrypted AIFF that Live decoded" : file;
+  const name = nameFor(file);
 
   if (mimeType == null) {
     return { problem: `unsupported file type: ${file}` };
@@ -144,9 +145,25 @@ async function readAudio(
     }
 
     return {
-      problem: decoded ? ABLETON_AIFF_NOT_DECODED : `can't read ${file}`,
+      problem:
+        name === DECODED_AIFF_NAME
+          ? ABLETON_AIFF_NOT_DECODED
+          : `can't read ${name}`,
     };
   }
+}
+
+/**
+ * @param file - Absolute path
+ * @returns What a warning calls it. A temp path would mean nothing to the
+ * reader.
+ */
+function nameFor(file: string): string {
+  if (isDecodedFlac(file)) {
+    return "a FLAC that Max decoded";
+  }
+
+  return isDecodedWav(file) ? DECODED_AIFF_NAME : file;
 }
 
 /**

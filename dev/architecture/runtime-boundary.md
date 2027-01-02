@@ -190,7 +190,8 @@ repackaged as WAV there.
 Ableton's encrypted AIFF takes a temp file, since only Live can decode it. The
 check's answer names a WAV in Node's temp folder, V8 has Live and Max write it
 and lists it in place of the source, and Node deletes it once read. See
-[encrypted-aiff-sample-audio.md](../tools/encrypted-aiff-sample-audio.md).
+[encrypted-aiff-sample-audio.md](../tools/encrypted-aiff-sample-audio.md). FLAC
+goes the same way, decoded by Max alone.
 
 ## Per-request assembly
 

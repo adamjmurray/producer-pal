@@ -12,7 +12,7 @@ Planned for 2.8:
 
 - **Hearing Live's output:** models that accept audio, such as GPT-6.3 Astra,
   can listen to the processed sound of one or more tracks directly, and compare
-  it before and after a change. Audio clips in FLAC can be heard too
+  it before and after a change
 - **Plug-in presets:** search and load presets for select plug-ins such as Serum
   2, Omnisphere, Diva, Nexus, Vital, DUNE 3, EZkeys 2 and EZdrummer 3
 - **Skills loaded on demand,** for far lower token use when first connected

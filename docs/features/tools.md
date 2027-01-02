@@ -444,10 +444,13 @@ Which files the model understands (tested with GPT-6.3 Astra in Codex, December
 - **Understood:** WAV (including 24-bit and 32-bit float), uncompressed AIFF
   (sent as WAV, same samples), MP3, Ogg Vorbis, and M4A with AAC or Apple
   Lossless
-- **Not understood:** FLAC, compressed AIFF and raw AAC. They are sent as they
-  are, and the clip's result says the model may not be able to read them
+- **Not understood:** compressed AIFF and raw AAC. They are sent as they are,
+  and the clip's result says the model may not be able to read them
 - **Decoded by Live:** Ableton's own encrypted AIFF, which many factory samples
   use. It is sent as WAV
+- **Decoded by Max:** FLAC. It is sent as WAV, same samples. One that can't be
+  decoded, such as surround, is sent as it is, and the clip's result says the
+  model may not be able to read it
 
 Turn it on for one MCP client with `npx producer-pal --sample-audio`, or for all
 of them with **Sample Audio** on the

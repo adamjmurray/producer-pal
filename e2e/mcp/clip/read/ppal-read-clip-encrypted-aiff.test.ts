@@ -14,22 +14,22 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { beforeEach, describe, expect, it } from "vitest";
-import { connectMcp } from "#evals/chat/mcp.ts";
-import { MCP_URL } from "#evals/shared/mcp-url.ts";
 import {
   ABLETON_COMPRESSION,
   readAifcFormat,
 } from "#src/mcp-server/rpc/audio-files/aiff/read-aifc-format.ts";
 import { libraryCfgFiles } from "#src/mcp-server/live-library/query/user-library-path.ts";
-import { SAMPLE_AUDIO_HEADER } from "#src/shared/config.ts";
 import {
   callToolAndSettle,
-  type CreateTrackResult,
   parseToolResult,
   setConfig,
   setupMcpTestContext,
-  trackIndexFromPath,
 } from "../../mcp-test-helpers.ts";
+import {
+  createSampleClip,
+  expectOneWav,
+  readSampleAudio,
+} from "./sample-audio-test-helpers.ts";
 
 /** Live's default packs folder: under Music on macOS, Documents on Windows. */
 const DEFAULT_PACK_FOLDERS = ["Music", "Documents"].map((parent) =>
@@ -56,18 +56,7 @@ describe.skipIf(sample == null)("sample-audio on an encrypted AIFF", () => {
 
   it("attaches it as WAV, and leaves the undo history as it was", async () => {
     const client = ctx.client!;
-    const track = parseToolResult<CreateTrackResult>(
-      await callToolAndSettle(client, "ppal-create-track", {
-        path: "t+",
-        type: "audio",
-      }),
-    );
-    const path = `t${trackIndexFromPath(track.path)}/s0`;
-
-    await callToolAndSettle(client, "ppal-create-clip", {
-      path,
-      sampleFile: sample,
-    });
+    const path = await createSampleClip(client, sample!);
 
     // The edit that one undo has to take back after the read.
     const before = await readTempo(client);
@@ -76,21 +65,8 @@ describe.skipIf(sample == null)("sample-audio on an encrypted AIFF", () => {
     await callToolAndSettle(client, "ppal-update-live-set", { tempo: edited });
     expect(await readTempo(client)).toBe(edited);
 
-    const result = await readSampleAudio(path);
+    const wav = expectOneWav(await readSampleAudio(path));
 
-    expect(parseToolResult<{ sampleAudio?: string }>(result).sampleAudio).toBe(
-      "attached",
-    );
-
-    const [audio, ...others] = result.content.filter(
-      ({ type }) => type === "audio",
-    );
-    const wav = Buffer.from(audio?.data ?? "", "base64");
-
-    expect(others).toStrictEqual([]);
-    expect(audio?.mimeType).toBe("audio/wav");
-    expect(wav.toString("latin1", 0, 4)).toBe("RIFF");
-    expect(wav.toString("latin1", 8, 12)).toBe("WAVE");
     // Decoded, not silence.
     expect(wav.subarray(200).some((byte) => byte !== 0)).toBe(true);
 
@@ -101,31 +77,6 @@ describe.skipIf(sample == null)("sample-audio on an encrypted AIFF", () => {
     expect(await readTempo(client)).toBe(before);
   });
 });
-
-interface AudioResult {
-  content: Array<{ type: string; data?: string; mimeType?: string }>;
-}
-
-/**
- * Read a clip with sample-audio, turned on by header for this connection alone:
- * the setting itself is saved for the whole machine.
- * @param path - The clip's path
- * @returns The raw tool result
- */
-async function readSampleAudio(path: string): Promise<AudioResult> {
-  const { client } = await connectMcp(MCP_URL, {
-    headers: { [SAMPLE_AUDIO_HEADER]: "true" },
-  });
-
-  try {
-    return (await client.callTool({
-      name: "ppal-read-clip",
-      arguments: { path, include: ["sample-audio"] },
-    })) as AudioResult;
-  } finally {
-    await client.close();
-  }
-}
 
 /**
  * @param client - Connected MCP client

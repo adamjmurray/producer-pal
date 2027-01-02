@@ -340,6 +340,21 @@ describe("attachSampleAudio", () => {
       expect(readdirSync(decodedFolder)).toStrictEqual([]);
     });
 
+    it("calls a FLAC's WAV what it is when it can't be sent", async () => {
+      const big = Buffer.alloc(SAMPLE_AUDIO_LIMIT_BYTES + 1);
+
+      expect(
+        await attachAll([
+          join(decodedFolder, "flac-gone.wav"),
+          writeDecodedWav(decodedFolder, "flac-big.wav", big),
+        ]),
+      ).toStrictEqual([
+        "WARNING: sample-audio not attached: can't read a FLAC that Max decoded",
+        "WARNING: sample-audio not attached: over the 10 MB limit per call: a FLAC that Max decoded",
+      ]);
+      expect(readdirSync(decodedFolder)).toStrictEqual([]);
+    });
+
     it("deletes every one when attaching throws partway", async () => {
       const response = {
         content: Object.freeze([]) as unknown as [],

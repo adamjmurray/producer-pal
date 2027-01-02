@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import Max from "max-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  FLAC_CAUTION,
   SAMPLE_AUDIO_HEADER_TIMEOUT_MS,
   SAMPLE_AUDIO_ROUTE,
   type SampleAudioCheckResult,
@@ -28,6 +29,7 @@ import {
   stubTempFolder,
   writeDecodedWav,
 } from "./decoded-wavs/decoded-wav-test-helpers.ts";
+import { flacHeader } from "./flac/flac-test-helpers.ts";
 import { registerSampleAudioRoute } from "./sample-audio-route.ts";
 
 vi.mock(import("node:fs/promises"), async (original) => {
@@ -206,6 +208,7 @@ describe("sampleAudio.check route", () => {
     expect(
       result.decodes.map((decode) => decode?.sampleType ?? null),
     ).toStrictEqual(["int16", null, "int16", "int24", "int24"]);
+    expect(result.decodes[0]?.decoder).toBe("live.drop");
 
     const tempFiles = result.decodes.flatMap((decode) =>
       decode == null ? [] : [decode.tempFile],
@@ -255,6 +258,138 @@ describe("sampleAudio.check route", () => {
     const file = encryptedAiff("a.aif", { frames: 3_250_000, bits: 32 }, 13);
 
     expect(await problems([file])).toStrictEqual([null]);
+  });
+
+  describe("with a FLAC", () => {
+    /**
+     * @param name - File name
+     * @param header - What its header says about its samples
+     * @param megabytes - Its size on disk
+     * @returns Its path
+     */
+    function flacFile(
+      name: string,
+      header: Parameters<typeof flacHeader>[0],
+      megabytes = 0.001,
+    ): string {
+      const file = audioFile(name, megabytes);
+
+      writeFileSync(file, flacHeader(header), { flag: "r+" });
+
+      return file;
+    }
+
+    it("plans how to decode it, with no caution", async () => {
+      const result = await check([
+        flacFile("mono.flac", { channels: 1, bits: 16 }),
+        flacFile("8.FLAC", { bits: 8 }),
+        flacFile("24.flac", { channels: 2, bits: 24 }),
+        flacFile("32.flac", { channels: 2, bits: 32 }),
+      ]);
+      const plan = (sampleType: string): unknown => ({
+        decoder: "buffer~",
+        sampleType,
+        tempFile: expect.stringMatching(/\.wav$/),
+      });
+
+      expect(result).toStrictEqual({
+        problems: [null, null, null, null],
+        cautions: [null, null, null, null],
+        decodes: [plan("int16"), plan("int16"), plan("int24"), plan("int24")],
+      });
+      expect(
+        result.decodes.map((decode) => dirname(decode!.tempFile)),
+      ).toStrictEqual(Array.from({ length: 4 }, () => decodedFolder));
+    });
+
+    it("sends one it can't plan for as stored, with a caution", async () => {
+      const files = [
+        flacFile("tagged.flac", { magic: "ID3\u0004" }),
+        flacFile("unknown-length.flac", { frames: 0 }),
+        flacFile("surround.flac", { channels: 3 }),
+      ];
+
+      expect(await check(files)).toStrictEqual({
+        problems: files.map(() => null),
+        cautions: files.map(() => FLAC_CAUTION),
+        decodes: files.map(() => null),
+      });
+    });
+
+    it("sends it as stored, with a caution, when there's no time to read the header", async () => {
+      const timeout = vi
+        .spyOn(AbortSignal, "timeout")
+        .mockReturnValue(AbortSignal.abort());
+
+      expect(await check([flacFile("a.flac", {})])).toStrictEqual({
+        problems: [null],
+        cautions: [FLAC_CAUTION],
+        decodes: [null],
+      });
+      timeout.mockRestore();
+    });
+
+    it("counts it at the size of its WAV, not its own", async () => {
+      // 2 channels of 24 bits: 6 bytes a frame, after the header's 104.
+      const wavMegabytes = (1_000_000 * 6 + 104) / 1_000_000;
+      const stereo = flacFile(
+        "a.flac",
+        { channels: 2, frames: 1_000_000, bits: 24 },
+        3,
+      );
+
+      expect(
+        await problems([stereo, audioFile("fits.wav", 10 - wavMegabytes)]),
+      ).toStrictEqual([null, null]);
+      expect(
+        await problems([
+          stereo,
+          audioFile("over.wav", 10.000001 - wavMegabytes),
+        ]),
+      ).toStrictEqual([null, expect.stringContaining("would pass the 10 MB")]);
+    });
+
+    it("sends a small one as stored when its WAV is over the limit", async () => {
+      const file = flacFile("a.flac", { channels: 2, frames: 3_000_000 }, 2);
+
+      expect(await check([file])).toStrictEqual({
+        problems: [null],
+        cautions: [FLAC_CAUTION],
+        decodes: [null],
+      });
+    });
+
+    it("counts one bigger than its WAV at its own size, which a failed decode sends", async () => {
+      // A WAV of about 2 KB from a 6 MB file, as with a big embedded picture.
+      const file = flacFile("art.flac", {}, 6);
+
+      expect(await problems([file, audioFile("b.wav", 4)])).toStrictEqual([
+        null,
+        null,
+      ]);
+      expect(await problems([file, audioFile("c.wav", 4.1)])).toStrictEqual([
+        null,
+        expect.stringContaining("would pass the 10 MB"),
+      ]);
+    });
+
+    it("reads its header after the other files', whatever the order", async () => {
+      const first = flacFile("a.flac", {});
+      const second = audioFile("b.aif");
+
+      await check([first, second]);
+
+      expect(vi.mocked(open).mock.calls.map(([file]) => file)).toStrictEqual([
+        second,
+        first,
+      ]);
+    });
+
+    it("refuses one over the limit at its own size", async () => {
+      expect(await problems([flacFile("a.flac", {}, 10.1)])).toStrictEqual([
+        "the file is 10.1 MB, over the 10 MB limit per call",
+      ]);
+    });
   });
 
   /** @returns Paths of a leftover old enough to sweep, and a recent file */
@@ -332,15 +467,20 @@ describe("sampleAudio.check route", () => {
     timeout.mockRestore();
   });
 
-  it("opens only AIFFs that could fit in a call", async () => {
+  it("opens only AIFFs and FLACs that could fit in a call", async () => {
     await problems([
       audioFile("a.wav"),
       audioFile("b.mp3"),
       audioFile("big.aif", 13.4),
       audioFile("c.aifc"),
+      audioFile("big.flac", 10.1),
+      audioFile("d.flac"),
     ]);
 
-    expect(vi.mocked(open).mock.calls).toStrictEqual([[join(dir, "c.aifc")]]);
+    expect(vi.mocked(open).mock.calls).toStrictEqual([
+      [join(dir, "c.aifc")],
+      [join(dir, "d.flac")],
+    ]);
   });
 
   it("closes a file whose read fails, and checks the next", async () => {

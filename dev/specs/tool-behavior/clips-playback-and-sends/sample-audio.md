@@ -13,13 +13,13 @@ clips.
   clip with no file to send is still read, and the others still get theirs. A
   target that can't be read keeps its usual skip entry, with no `sampleAudio`.
 - **Audio blocks follow the text, in entry order**, one per file sent.
-- **Files are sent as stored, except two kinds of AIFF.** Uncompressed AIFF is
-  repackaged as WAV (same samples, `audio/wav`) so more models can understand
-  it. That covers plain AIFF, and AIFF-C of type `NONE`, `twos`, `sowt`, `in24`,
-  `in32`, `fl32`, `FL32`, `fl64` or `FL64`, at 8, 16, 24 or 32 bits (64 for
-  `fl64` and `FL64`). Other bit depths go as stored, with no caution. Any other
-  AIFF-C but `able`, and a malformed file, also goes as stored. The entry
-  doesn't mention the change.
+- **Files are sent as stored, except FLAC and two kinds of AIFF.** Uncompressed
+  AIFF is repackaged as WAV (same samples, `audio/wav`) so more models can
+  understand it. That covers plain AIFF, and AIFF-C of type `NONE`, `twos`,
+  `sowt`, `in24`, `in32`, `fl32`, `FL32`, `fl64` or `FL64`, at 8, 16, 24 or 32
+  bits (64 for `fl64` and `FL64`). Other bit depths go as stored, with no
+  caution. Any other AIFF-C but `able`, and a malformed file, also goes as
+  stored. The entry doesn't mention the change.
 - **Files aren't shrunk or cropped.** Converting to 16-bit mono WAV or to MP3
   was rejected, to keep stereo and bit depth. Only the size limit holds a file
   back.
@@ -30,11 +30,24 @@ clips.
   then can't decode it. An AIFF file on disk more than a third over the limit is
   refused by its own size, without opening it. How it works is in
   [encrypted-aiff-sample-audio.md](../../../tools/encrypted-aiff-sample-audio.md).
-- **FLAC, raw AAC (`.aac`) and any other compressed AIFF-C are sent with a
-  caution**: GPT-6.3 Astra in Codex didn't understand them, but another model
-  may. An AIFF whose header there was no time to read gets no caution. Astra did
-  understand WAV, uncompressed AIFF, MP3, Ogg Vorbis, and M4A with AAC or Apple
-  Lossless (tested December 2026).
+- **FLAC is decoded by Max and sent as WAV**, with the same samples. The WAV's
+  bit depth follows the same rule as above, so a 32-bit FLAC loses 8 bits. The
+  entry doesn't mention the change. The file counts toward the limit at the size
+  of its WAV or its own size, whichever is bigger, since it goes as stored if
+  Max can't decode it. One over the limit on disk is refused by its own size,
+  without opening it.
+- **A FLAC that can't be decoded is sent as stored, with a caution.** That is
+  one with more than 2 channels, with no length in its header, or with an ID3
+  tag first; one whose WAV alone would be over the limit; one whose header there
+  was no time to read; and one Max gives no audio for, as when the Set holds an
+  older device.
+- **FLAC headers are read after every other file's.** A slow one then can't use
+  up the time an encrypted AIFF needs, which can't be sent without its header.
+- **Raw AAC (`.aac`) and any other compressed AIFF-C are sent with a caution**,
+  like a FLAC sent as stored: GPT-6.3 Astra in Codex didn't understand them, but
+  another model may. An AIFF whose header there was no time to read gets no
+  caution. Astra did understand WAV, uncompressed AIFF, MP3, Ogg Vorbis, and M4A
+  with AAC or Apple Lossless (tested December 2026).
 - **A file is sent once per call**, however many clips use it. It counts once
   toward the limit, and later entries name the first clip that uses it.
 - **One call sends at most 10 MB of files**, counted before base64 (1 MB =
@@ -44,7 +57,7 @@ clips.
 | `sampleAudio`                                                                                | When                                          |
 | -------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `attached`                                                                                   | The file is in the result                     |
-| `attached: FLAC, which your model may not be able to read`                                   | A `.flac` file                                |
+| `attached: FLAC, which your model may not be able to read`                                   | A `.flac` file that couldn't be decoded       |
 | `attached: raw AAC, which your model may not be able to read`                                | An `.aac` file                                |
 | `attached: compressed AIFF, which your model may not be able to read`                        | AIFF-C that neither we nor Live convert       |
 | `attached: same file as clip 123`                                                            | An earlier entry, clip 123, has the same file |
@@ -65,14 +78,14 @@ Node checks each file again as it reads it, after the entries are written. A
 file it can't send then is the one case an entry can't carry: its block is
 replaced by `WARNING: sample-audio not attached: ` and one of these.
 
-In place of `<file>`, a WAV that Live decoded says
-`an encrypted AIFF that Live decoded`.
+In place of `<file>`, a decoded WAV says `an encrypted AIFF that Live decoded`
+or `a FLAC that Max decoded`.
 
 | Warning                                                     | When                                                                          |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `can't read <file>`                                         | It went away, or can't be read                                                |
+| `can't read <file>`                                         | It went away, or can't be read. Also a FLAC's WAV that isn't there            |
 | `unsupported file type: <file>`                             | We have no type for its extension                                             |
-| `Live couldn't decode Ableton's encrypted AIFF`             | The decoded WAV isn't there, or can't be read                                 |
+| `Live couldn't decode Ableton's encrypted AIFF`             | An encrypted AIFF's WAV isn't there, or can't be read                         |
 | `Ableton's encrypted AIFF, which models can't read: <file>` | It changed since the check, or the check had no time or saw no AIFF extension |
 | `over the 10 MB limit per call: <file>`                     | It grew past what is left of the limit                                        |
 | `ran out of time reading <file>`                            | Reading the call's files took over 4 seconds, or the client went away         |

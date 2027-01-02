@@ -5,6 +5,8 @@ Most factory-pack samples are Ableton's own AIFF: AIFF-C with compression type
 `sample-audio` meets one, Live decrypts it, Max writes a temp WAV, and Node
 attaches that WAV and deletes it.
 
+A FLAC takes the same path without Live: see [FLAC](#flac).
+
 What the tool answers is in the
 [sample audio spec](../specs/tool-behavior/clips-playback-and-sends/sample-audio.md).
 
@@ -52,6 +54,24 @@ that only Max objects can open. The patch loads it into the `buffer~`, and V8
 sends the `buffer~` `samptype` and `writewave`. The whole chain finishes inside
 one V8 call, in 10 to 30 ms for a small file, so nothing is awaited.
 
+## FLAC
+
+Max's `buffer~` reads FLAC by itself, so `live.drop` stays out of it. The plan's
+`decoder` field says which one to use: `live.drop` or `buffer~`.
+
+- **Node plans** from the `STREAMINFO` block (`flac/read-flac-format.ts`). The
+  temp WAV's name starts with `flac-`, so a warning can say what it was.
+- **V8 decodes** (`flac-decoding.ts`) by sending the `buffer~` a `replace` with
+  the FLAC's path, then `samptype` and `writewave`. It all finishes inside one
+  V8 call.
+- **There is no undo step to take back.** `buffer~` isn't a Live parameter.
+- **When it fails, the FLAC is sent as stored**, with a caution, since some
+  models can read it.
+
+In Live 12.4.17 on macOS, the WAVs had the same samples as a reference decode:
+mono and stereo, 16 and 24 bits, at 44.1, 48 and 96 kHz. Not tested: Windows, 8
+and 32 bits, and more than 2 channels, which are sent as stored.
+
 ## Undo
 
 `live.drop` is a Live parameter, so each `set` of a file that exists adds a step
@@ -82,7 +102,8 @@ edit is then the next undo again.
 
 - **Never send `buffer~` a `replace` with no file name.** It opens an Open
   dialog that blocks all of Max, and Producer Pal's server with it. `live.drop`
-  outputs `none` when emptied, which is what `route none` is for.
+  outputs `none` when emptied, which is what `route none` is for. The FLAC
+  decode sends its own `replace`, and refuses an empty path first.
 - **`buffer~` keeps its old audio when a load fails.** V8 sets it to one sample
   first, and takes more than one frame after as success.
 - **`live.drop` must be saved in the patch with its parameter on.** One made by

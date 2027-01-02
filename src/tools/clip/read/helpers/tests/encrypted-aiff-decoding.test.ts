@@ -12,13 +12,16 @@ import {
 } from "#src/test/mocks/mock-registry.ts";
 import {
   decodeEncryptedAiff,
-  SAMPLE_DECODE_BUFFER,
-  SAMPLE_DECODE_BUFFER_NAME,
   SAMPLE_DECODER,
 } from "../encrypted-aiff-decoding.ts";
+import {
+  SAMPLE_DECODE_BUFFER,
+  SAMPLE_DECODE_BUFFER_NAME,
+} from "../sample-decode-buffer.ts";
 
 const SOURCE = "/packs/Kick 1.aif";
 const DECODE: SampleAudioDecode = {
+  decoder: "live.drop",
   tempFile: "/tmp/a.wav",
   sampleType: "int24",
 };

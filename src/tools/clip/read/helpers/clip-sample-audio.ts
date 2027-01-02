@@ -5,6 +5,7 @@ import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-pro
 import { REQUEST_TIMEOUT_MS } from "#src/live-api-adapter/protocols/request-channel.ts";
 import {
   ABLETON_AIFF_NOT_DECODED,
+  FLAC_CAUTION,
   SAMPLE_AUDIO_ROUTE,
   type SampleAudioCheckResult,
   type SampleAudioDecode,
@@ -13,11 +14,15 @@ import { isDeadlineExceeded } from "#src/shared/max/v8-request-deadline.ts";
 import { REQUEST_OUT_OF_TIME } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { type ReadClipResult } from "../read-clip.ts";
 import { decodeEncryptedAiff } from "./encrypted-aiff-decoding.ts";
+import { decodeFlac } from "./flac-decoding.ts";
+
+/** The file a clip sends, with any caution about it, or why it sends none. */
+type SentFile = { file: string; caution?: string | null } | { problem: string };
 
 /**
  * Say on each clip's entry whether its source file is attached, or why not.
- * Node decides, since only it can see the files. Ableton's encrypted AIFFs are
- * decoded here, since only Live can, and go as the WAV that makes.
+ * Node decides, since only it can see the files. Ableton's encrypted AIFFs and
+ * FLACs are decoded here, by Live and Max, and go as the WAV that makes.
  * @param entries - The clips the call read, in result order
  * @param deadline - The request deadline from ToolContext, if any
  * @returns The files to attach, each once, in result order
@@ -55,22 +60,24 @@ export async function attachClipAudio(
 
   for (const [i, [file, clips]] of [...clipsByFile].entries()) {
     const decode = decodes?.[i];
-    let problem =
+    const problem =
       problems == null ? `${response.error}` : (problems[i] ?? null);
+    let sent: SentFile =
+      problem == null ? { file, caution: cautions?.[i] } : { problem };
 
     if (problem == null && decode != null) {
-      problem = decodeProblem(file, decode, deadline);
+      sent = decodeFile(file, decode, deadline);
     }
 
-    if (problem == null) {
-      attached.push(decode?.tempFile ?? file);
+    if ("file" in sent) {
+      attached.push(sent.file);
     }
 
     for (const entry of clips) {
       entry.sampleAudio =
-        problem == null
-          ? attachedNote(entry, clips[0] as ReadClipResult, cautions?.[i])
-          : notAttached(problem);
+        "file" in sent
+          ? attachedNote(entry, clips[0] as ReadClipResult, sent.caution)
+          : notAttached(sent.problem);
     }
   }
 
@@ -78,22 +85,31 @@ export async function attachClipAudio(
 }
 
 /**
- * Decode one file, if there is time.
- * @param file - Absolute path of an encrypted AIFF
- * @param decode - Where the WAV goes, and its sample format
+ * Decode one file, if there is time. A FLAC that won't decode goes as stored,
+ * since some models can read it. None can read an encrypted AIFF.
+ * @param file - Absolute path of an encrypted AIFF or a FLAC
+ * @param decode - How to decode it, and where the WAV goes
  * @param deadline - The request deadline, if any
- * @returns Why there is no WAV, or null when there is one
+ * @returns What to send
  */
-function decodeProblem(
+function decodeFile(
   file: string,
   decode: SampleAudioDecode,
   deadline?: number | null,
-): string | null {
+): SentFile {
   if (isDeadlineExceeded(deadline ?? null)) {
-    return REQUEST_OUT_OF_TIME;
+    return { problem: REQUEST_OUT_OF_TIME };
   }
 
-  return decodeEncryptedAiff(file, decode) ? null : ABLETON_AIFF_NOT_DECODED;
+  if (decode.decoder === "buffer~") {
+    return decodeFlac(file, decode)
+      ? { file: decode.tempFile }
+      : { file, caution: FLAC_CAUTION };
+  }
+
+  return decodeEncryptedAiff(file, decode)
+    ? { file: decode.tempFile }
+    : { problem: ABLETON_AIFF_NOT_DECODED };
 }
 
 /**
