@@ -157,7 +157,7 @@ describe("provider wire conformance", () => {
   });
 
   describe("anthropic thinking Off", () => {
-    // The 5.6 ids aren't presets, and the SDK table is wrong about them.
+    // The 5.6 ids aren't presets.
     const models = [
       ...presetModels("anthropic"),
       "claude-opus-5-6",
@@ -171,11 +171,12 @@ describe("provider wire conformance", () => {
       );
 
     it.each(models.filter((model) => isAlwaysOnThinkingModel(model)))(
-      "asks always-on %s for the lowest effort, with no thinking field",
+      "asks always-on %s for the lowest effort, without turning thinking off",
       async (model) => {
         const body = await offBody(model);
 
-        expect(body.thinking).toBeUndefined();
+        // The SDK fills in adaptive thinking for the 5.6 models.
+        expect([undefined, "adaptive"]).toContain(body.thinking?.type);
         expect(body.output_config?.effort).toBe("low");
       },
     );

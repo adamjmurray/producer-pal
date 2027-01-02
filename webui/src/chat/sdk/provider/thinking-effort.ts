@@ -232,10 +232,8 @@ export interface AnthropicOptionsRoute {
   summarized: boolean;
 }
 
-// Listed by name because the SDK table can't be trusted for them: it may not know
-// a newer Fable or Mythos id yet, and it wrongly says Opus and Sonnet 5.6 accept
-// `disabled` (the API 400s).
-const ALWAYS_ON_THINKING_MODEL = /fable|mythos|(opus|sonnet)-5[.-]6(?!\d)/;
+// Listed by name because the SDK table may not know a newer Fable or Mythos id yet.
+const ALWAYS_ON_THINKING_MODEL = /fable|mythos/;
 
 /**
  * Asks the AI SDK's own model table about an Anthropic id. Its ids use dashes
@@ -252,8 +250,8 @@ function sdkCapabilities(
 /**
  * Checks if an Anthropic model has always-on thinking that cannot be disabled.
  * Opus 5.5, Opus and Sonnet 5.6, Fable and Mythos run thinking unconditionally
- * and reject any `thinking: {type: "disabled"}` with a 400 — `thinking` must be
- * omitted for these, so "Off" cannot fully turn thinking off. The SDK table is
+ * and reject any `thinking: {type: "disabled"}` with a 400, so "Off" cannot
+ * fully turn thinking off: the app omits `thinking` for these. The SDK table is
  * the source for the ones not listed by name.
  * @param model - Model identifier
  * @returns True if the model's thinking cannot be disabled
