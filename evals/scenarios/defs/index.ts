@@ -38,6 +38,7 @@ export { arpeggioBracketIdiom } from "./clip/notation/arpeggio-bracket-idiom.ts"
 export { audioConvertToMidi } from "./clip/audio/audio-convert.ts";
 export { audioListen } from "./clip/audio/audio-listen.ts";
 export { audioSampleWorkflow } from "./clip/audio/audio-sample-workflow.ts";
+export { libraryListen } from "./clip/audio/library-listen.ts";
 export {
   barBeatAbsoluteDurationUniformity,
   barBeatCompoundFeelPulse,

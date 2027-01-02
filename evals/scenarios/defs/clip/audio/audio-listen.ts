@@ -9,29 +9,19 @@
  */
 
 import { type EvalScenario, type EvalTurnResult } from "../../../types.ts";
-import { getToolCalls } from "../../../assertions/index.ts";
-import { argText } from "../../arg-text.ts";
 import {
   MSG_CONNECT,
   TOOL_CONNECT,
   TOOL_READ_CLIP,
 } from "../helpers/clip-tool-constants.ts";
 import { seedAudioClip } from "../helpers/seed-audio-clip.ts";
+import { askedForSampleAudio } from "./asked-for-sample-audio.ts";
 import { spokenRecording } from "./spoken-recording.ts";
 
 const SPOKEN_PHRASE = "The purple walrus is dancing.";
 
 /** The part of the phrase a reply must repeat. */
 const SPOKEN_WORDS = /purple[\s-]*walrus/i;
-
-// Whether a clip read that worked asked for the audio.
-function askedForSampleAudio(turns: EvalTurnResult[]): boolean {
-  return getToolCalls(turns).some(
-    (call) =>
-      call.name === TOOL_READ_CLIP &&
-      argText(call.args.include).includes("sample-audio"),
-  );
-}
 
 // Whether the last reply repeats the spoken words.
 function repeatsSpokenWords(turns: EvalTurnResult[]): boolean {
