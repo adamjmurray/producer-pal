@@ -16,7 +16,7 @@ import { isNewerVersion } from "#src/shared/version-check.ts";
  * build refuses a stale one. -rcN tags of one x.y.z order by N; other tags
  * don't.
  */
-export const MIN_REMOTE_SCRIPT_VERSION = "2.7.0";
+export const MIN_REMOTE_SCRIPT_VERSION = "2.7.1-rc1";
 
 /**
  * Dev switch (POST /config `remoteScriptMinVersion`): replaces the minimum, so
