@@ -69,34 +69,44 @@ Max's `buffer~` reads FLAC by itself, so `live.drop` stays out of it. The plan's
   models can read it.
 
 In Live 12.4.17 on macOS, the WAVs had the same samples as a reference decode:
-mono and stereo, 16 and 24 bits, at 44.1, 48 and 96 kHz. Not tested: Windows, 8
-and 32 bits, and more than 2 channels, which are sent as stored.
+mono and stereo, 16 and 24 bits, at 44.1, 48 and 96 kHz. On Windows a 16-bit
+mono file was attached, from a path with spaces and non-ASCII characters too.
+Not tested: 8 and 32 bits, and more than 2 channels, which are sent as stored.
 
 ## Undo
 
 `live.drop` is a Live parameter, so each `set` of a file that exists adds a step
-to the user's undo history, and so does each `clear`. V8 counts its steps and
-calls `undo` on the Live Set that many times before it returns. The user's last
-edit is then the next undo again.
+to the user's undo history. V8 calls `undo` on the Live Set once before it
+returns. The user's last edit is then the next undo again.
 
 - It must be the same V8 call. After an await, the top step could be someone
   else's.
-- `getvalueof()` is non-empty after a `set` exactly when the `set` added a step.
-  A missing file leaves it empty and adds none.
-- Undoing the `set` also empties `live.drop`, so no `clear` is needed after.
-- **The undo of our `set` is checked.** It empties `live.drop`, and
-  `getvalueof()` shows that as soon as `undo` returns. If a file is still there,
-  the undo took back someone else's step, so V8 calls `redo` once and stops.
-  Nothing is known to cause that. Forced in Live, the redo put the user's edit
-  back whole.
-- The undo of our `clear` can't be checked the same way: when the old file has
-  been deleted, it leaves `live.drop` empty.
-- V8 undoes nothing while `can_undo` is 0. A redo after an undo that did nothing
-  would bring back an edit the user had undone.
+- **One `set`, one undo, whatever the drop held.** A `set` over a file already
+  there, the same one or another, loads the audio and adds one step.
+- **A step was added when audio arrived in the `buffer~`, or the drop's value
+  changed.** A missing file does neither and adds no step. When neither sign is
+  there, V8 undoes nothing: a step left behind costs less than an edit of the
+  user's taken back.
+- **The drop's value alone can't say.** On macOS undoing the `set` empties it.
+  On Windows it keeps showing the file, seconds later too, so every read after
+  the first finds its own file there.
+- V8 undoes nothing while `can_undo` is 0.
 - **The user's redo history is replaced by our `set`** (`can_redo` is 1 after
   the call). A Redo right after a read loads the file into `live.drop` instead
-  of redoing the user's own edit. That is harmless: the next decode clears a
-  file it finds there.
+  of redoing the user's own edit. That is harmless: the next decode sets over
+  it.
+
+### How it got here
+
+The first version sent a `clear` before the `set` when the drop held a file,
+counted both steps, and checked each undo: if the drop still showed the file
+after the undo of our `set`, the undo was taken for someone else's step and
+redone. The `clear` was there only to make that check possible.
+
+Both were written on macOS. On Windows the drop never stops showing the file, so
+the check redid every undo and each read left a step in the user's history.
+Nothing was ever known to trip the check for real, so it went, and the `clear`
+with it.
 
 ## Traps
 
@@ -116,14 +126,20 @@ edit is then the next undo again.
 
 ## Untested
 
-- Checked on Live 12.4.17 on macOS only. Not tested: Windows, including the path
-  forms `set` and `writewave` take there, and the oldest Live we support.
-- Not tested: whether Live marks the Set as changed.
-- A read while Live records into the arrangement was checked once on macOS: the
-  take kept running, and undo afterwards took back the take, then the edit
-  before it. Not tested: Session recording.
+- The one-`set` decode was checked on Live 12.4.17, on macOS and Windows: over
+  an empty drop, the same file, another file, a file a Redo loaded, and after a
+  `set` of a missing file. Not tested: the oldest Live we support.
+  `ppal-read-clip-encrypted-aiff` in the MCP e2e suite covers those cases but
+  the missing file.
+- On Windows: 16, 24 and 32-bit sources in mono and stereo, paths with spaces
+  and non-ASCII characters, and a pack on another drive than the temp folder.
+  The temp WAV was gone after every call.
+- **A read marks the Set as changed**, seen on Windows: Live keeps the mark when
+  the step is undone. A FLAC read doesn't.
+- A read while Live records, into the arrangement or a Session slot: the take
+  kept running, and undo afterwards took back the take, then the edit before it.
 - A write call that arrives during the check can be running when the decode
-  starts. Our steps are still the ones undone, but that write may end up as two
+  starts. Our step is still the one undone, but that write may end up as two
   undo steps. Not tested.
 
 ## Rejected
@@ -133,7 +149,7 @@ edit is then the next undo again.
 - **Passing samples from V8 to Node over Max messages.** It avoids the temp
   file, but 10 MB of floats is slow that way, and needs a second WAV writer.
 - **Rendering or resampling in Live.** Slow, and it changes the Set.
-- **Setting the new file over one already in `live.drop`, without the `clear`.**
-  It is one undo step, but after that step is undone `getvalueof()` still gives
-  the new file. So the undo can't be checked, and the `clear` stays.
+- **A `clear` before the `set`, and a check after each undo.** See
+  [How it got here](#how-it-got-here). The check can't work on Windows, and a
+  check on one platform only is two code paths for a case nobody has seen.
 - **Leaving the undo steps.** A read tool must not fill the user's undo history.

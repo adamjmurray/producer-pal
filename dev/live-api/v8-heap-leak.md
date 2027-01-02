@@ -2,7 +2,8 @@
 
 Max never frees a closed `v8` object's script. This covers how we found that,
 what our build does about it, the measurements, and how to reproduce it. All of
-it was measured on macOS in December 2026; Windows is untested.
+it was measured on macOS in December 2026. V8's heap can't be read by itself on
+Windows: see [Windows](#windows).
 
 ## The problem
 
@@ -98,6 +99,16 @@ device was loading:
   crashed after 1,348 loads, with the heap at about 1,400 MB.
 - 12.4.16: after about 2,500 loads across e2e runs.
 - 12.4.5: after 2.5 days of eval runs.
+
+### Windows
+
+Checked on Live 12.4.17 in January 2027. The tools still answered after the
+device was deleted and the delete undone, after it was moved to another track,
+and after a second Set was opened and the first reopened.
+
+All of Live grew about 3.3 MB per load over 20 loads of the e2e test Set. That
+is the whole process, so it doesn't say what V8's share was. Not measured: a
+build without the workaround to compare against, and a full e2e run.
 
 ### Measuring it reliably
 

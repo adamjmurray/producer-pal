@@ -57,7 +57,7 @@ export function writeBuffer(
   buffer: PatchObject,
   { tempFile, sampleType }: SampleAudioDecode,
 ): boolean {
-  if (new Buffer(SAMPLE_DECODE_BUFFER_NAME).framecount() <= 1) {
+  if (!bufferHasAudio()) {
     return false;
   }
 
@@ -65,4 +65,11 @@ export function writeBuffer(
   buffer.message("writewave", tempFile);
 
   return true;
+}
+
+/**
+ * @returns Whether a load put audio in the `buffer~`, emptied before it
+ */
+export function bufferHasAudio(): boolean {
+  return new Buffer(SAMPLE_DECODE_BUFFER_NAME).framecount() > 1;
 }

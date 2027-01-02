@@ -32,7 +32,7 @@ const DEVICE = join(
 
 /**
  * The device's `live.drop` and `buffer~`, acting as they do in Live: the drop
- * loads the buffer as it is set, and each change to it is one undo step.
+ * loads the buffer as it is set, and each `set` that takes is one undo step.
  */
 class FakePatch {
   /** Every message and undo, in order. */
@@ -44,25 +44,19 @@ class FakePatch {
   readonly files = new Map<string, number | null>([[SOURCE, 1000]]);
   /** What `live.drop` answers when it holds nothing. */
   emptyValue: unknown = [""];
-  /** The user's steps, under ours or (`userStepOnTop`) over them. */
+  /** The user's steps, under ours. */
   userSteps = 1;
-  userStepOnTop = false;
-  /** A `set` that loads the file but adds no undo step. */
-  setAddsNoStep = false;
+  /** As on Windows: the drop keeps showing a file whose `set` was undone. */
+  keepsValueAfterUndo = false;
   /** A message that throws. */
   broken?: string;
   /** Which reading of `live.drop`'s value throws, counting from 1. */
   brokenReading?: number;
   #readings = 0;
-
-  /** Deleted files: the drop shows one it holds, but an undo can't load it. */
-  readonly deleted = new Set<string>();
-  #unloadable = new Set<string>();
+  #shown = "";
 
   get held(): string {
-    const file = this.history.at(-1) as string;
-
-    return this.#unloadable.has(file) ? "" : file;
+    return this.history.at(-1) as string;
   }
 
   getnamed(name: string): object | null {
@@ -87,16 +81,11 @@ class FakePatch {
       throw new Error("no undo");
     }
 
-    if (this.history.length > 1 && !this.userStepOnTop) {
-      this.history.pop();
+    if (this.history.length > 1) {
+      this.#shown = this.history.pop() as string;
     } else {
       this.userSteps--;
     }
-  }
-
-  redo(): void {
-    this.log.push("redo");
-    this.userSteps++;
   }
 
   #value(): unknown {
@@ -106,7 +95,10 @@ class FakePatch {
       throw new Error("no value");
     }
 
-    return this.held === "" ? this.emptyValue : [this.held];
+    const value =
+      this.keepsValueAfterUndo && this.held === "" ? this.#shown : this.held;
+
+    return value === "" ? this.emptyValue : [value];
   }
 
   #message(target: string, name: string, value?: string | number): void {
@@ -120,14 +112,7 @@ class FakePatch {
 
     if (name === "sizeinsamps") {
       this.bufferFrames = value as number;
-    } else if (name === "clear") {
-      this.#unloadable = new Set(this.deleted);
-      this.history.push("");
     } else if (name === "set" && this.files.has(value as string)) {
-      if (this.setAddsNoStep) {
-        this.history.pop();
-      }
-
       this.history.push(value as string);
       // A load that fails leaves the audio as it was.
       this.bufferFrames = this.files.get(value as string) ?? this.bufferFrames;
@@ -145,7 +130,7 @@ describe("decodeEncryptedAiff", () => {
     globals.patcher = patch;
     liveSet = registerMockObject("live_set", {
       path: livePath.liveSet,
-      methods: { undo: () => patch.undo(), redo: () => patch.redo() },
+      methods: { undo: () => patch.undo() },
     });
     vi.stubGlobal(
       "Buffer",
@@ -172,6 +157,11 @@ describe("decodeEncryptedAiff", () => {
     delete globals.patcher;
   });
 
+  /** How many times Live was told to undo. */
+  function undos(): number {
+    return patch.log.filter((entry) => entry === "undo").length;
+  }
+
   it("writes the WAV, then undoes its own step", () => {
     expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
     expect(patch.log).toStrictEqual([
@@ -183,26 +173,39 @@ describe("decodeEncryptedAiff", () => {
       "buffer sizeinsamps 1",
     ]);
     expect(patch.history).toStrictEqual([""]);
+    expect(patch.userSteps).toBe(1);
   });
 
-  it("clears a file left in the drop, and undoes both steps", () => {
-    patch.history = ["/packs/old.aif"];
+  it.each([
+    { what: "another file", old: "/packs/old.aif" },
+    { what: "the same file", old: SOURCE },
+  ])("sets over $what left in the drop, in one step", ({ old }) => {
+    patch.history = [old];
 
     expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
-    expect(patch.log).toStrictEqual([
-      "drop clear",
-      "buffer sizeinsamps 1",
-      `drop set ${SOURCE}`,
-      "buffer samptype int24",
-      "buffer writewave /tmp/a.wav",
-      "undo",
-      "undo",
-      "buffer sizeinsamps 1",
-    ]);
-    expect(patch.history).toStrictEqual(["/packs/old.aif"]);
+    expect(patch.log).not.toContain("drop clear");
+    expect(undos()).toBe(1);
+    expect(patch.history).toStrictEqual([old]);
+    expect(patch.userSteps).toBe(1);
   });
 
-  it("undoes nothing for a missing file, which adds no step", () => {
+  // Seen in Live on Windows: every read after the first finds its own file.
+  it("undoes one step each time when the drop keeps showing the file", () => {
+    patch.keepsValueAfterUndo = true;
+
+    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
+    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
+    expect(undos()).toBe(2);
+    expect(patch.history).toStrictEqual([""]);
+    expect(patch.userSteps).toBe(1);
+  });
+
+  it.each([
+    { what: "an empty drop", old: "" },
+    { what: "a drop holding a file", old: "/packs/old.aif" },
+  ])("undoes nothing for a missing file, set in $what", ({ old }) => {
+    patch.history = [old];
+
     expect(decodeEncryptedAiff("/packs/gone.aif", DECODE)).toBe(false);
     expect(patch.log).toStrictEqual([
       "buffer sizeinsamps 1",
@@ -218,12 +221,11 @@ describe("decodeEncryptedAiff", () => {
       patch.emptyValue = emptyValue;
 
       expect(decodeEncryptedAiff("/packs/gone.aif", DECODE)).toBe(false);
-      expect(patch.log).not.toContain("drop clear");
       expect(liveSet.call).not.toHaveBeenCalled();
     },
   );
 
-  it("writes nothing when the buffer stays empty, whatever it held before", () => {
+  it("undoes a file the drop took but couldn't load", () => {
     patch.files.set(SOURCE, null);
     patch.bufferFrames = 500;
 
@@ -236,6 +238,15 @@ describe("decodeEncryptedAiff", () => {
     ]);
   });
 
+  // No audio and the same value: it can't be told from a missing file.
+  it("undoes nothing when the file it already showed loads no audio", () => {
+    patch.history = [SOURCE];
+    patch.files.set(SOURCE, null);
+
+    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(false);
+    expect(liveSet.call).not.toHaveBeenCalled();
+  });
+
   it("still undoes and frees the audio when a message throws", () => {
     patch.broken = "writewave";
 
@@ -246,65 +257,41 @@ describe("decodeEncryptedAiff", () => {
   });
 
   it.each([
-    // The steps it took before the throw, in a drop that held an old file.
-    { what: "clear", broken: "clear", undos: 0 },
-    { what: "set", broken: "set", undos: 1 },
-    { what: "the first value", brokenReading: 1, undos: 0 },
-    { what: "the value after set", brokenReading: 2, undos: 1 },
+    { what: "set throws", broken: "set", frames: 1000, count: 0 },
+    // Audio arrived, so the step is ours whatever the value was.
+    {
+      what: "the value can't be read",
+      brokenReading: 1,
+      frames: 1000,
+      count: 1,
+    },
+    // No audio, and no value to compare.
+    {
+      what: "the first value is missing",
+      brokenReading: 1,
+      frames: null,
+      count: 0,
+    },
+    {
+      what: "the second value is missing",
+      brokenReading: 2,
+      frames: null,
+      count: 0,
+    },
   ])(
-    "undoes the steps it counted when $what throws",
-    ({ broken, brokenReading, undos }) => {
-      patch.history = ["/packs/old.aif"];
+    "undoes $count step(s) when $what",
+    ({ broken, brokenReading, frames, count }) => {
+      patch.files.set(SOURCE, frames);
       patch.bufferFrames = 500;
       Object.assign(patch, { broken, brokenReading });
 
-      expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(false);
-      expect(patch.log.filter((entry) => entry === "undo")).toHaveLength(undos);
+      decodeEncryptedAiff(SOURCE, DECODE);
+
+      expect(undos()).toBe(count);
       expect(patch.log.at(-1)).toBe("buffer sizeinsamps 1");
       expect(patch.bufferFrames).toBe(1);
     },
   );
-
-  // Seen in Live with an undo too many forced: the redo put the edit back.
-  it.each([
-    { what: "a set that added no step", flag: "setAddsNoStep" },
-    { what: "a step on top of ours", flag: "userStepOnTop" },
-  ])("redoes an undo that took back $what, and stops", ({ flag }) => {
-    Object.assign(patch, { [flag]: true });
-
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
-    expect(patch.log.slice(-3)).toStrictEqual([
-      "undo",
-      "redo",
-      "buffer sizeinsamps 1",
-    ]);
-    expect(patch.userSteps).toBe(1);
-    expect(patch.held).toBe(SOURCE);
-  });
-
-  it("stops at the redo, with a step of its own still to undo", () => {
-    patch.history = ["/packs/old.aif"];
-    patch.userStepOnTop = true;
-
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
-    expect(patch.log.slice(-3)).toStrictEqual([
-      "undo",
-      "redo",
-      "buffer sizeinsamps 1",
-    ]);
-    expect(patch.log.filter((entry) => entry === "undo")).toHaveLength(1);
-  });
-
-  // Seen in Live: undoing the clear leaves the drop empty then.
-  it("undoes both steps when the file it cleared is gone", () => {
-    patch.history = ["/packs/old.aif"];
-    patch.deleted.add("/packs/old.aif");
-
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
-    expect(patch.log.filter((entry) => entry === "undo")).toHaveLength(2);
-    expect(patch.log).not.toContain("redo");
-    expect(patch.held).toBe("");
-  });
 
   it("undoes nothing when Live has nothing to undo", () => {
     liveSet.get.mockImplementation((property: string) =>
@@ -314,17 +301,6 @@ describe("decodeEncryptedAiff", () => {
     expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
     expect(liveSet.call).not.toHaveBeenCalled();
   });
-
-  it.each([3, 4])(
-    "undoes as counted when reading %i of the value throws",
-    (brokenReading) => {
-      patch.brokenReading = brokenReading;
-
-      expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
-      expect(patch.log).not.toContain("redo");
-      expect(patch.history).toStrictEqual([""]);
-    },
-  );
 
   it("frees the audio even when the undo throws", () => {
     patch.broken = "undo";

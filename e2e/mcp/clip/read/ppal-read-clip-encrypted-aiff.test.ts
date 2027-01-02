@@ -45,38 +45,108 @@ const MAX_SAMPLE_BYTES = 2_000_000;
 /** Packs hold a few near-empty placeholder files, which decode to silence. */
 const MIN_SAMPLE_BYTES = 20_000;
 
-const sample = await findInPackFolders();
+/** Two files, so one can be read with the other still showing in the drop. */
+const SAMPLES_WANTED = 2;
 
-describe.skipIf(sample == null)("sample-audio on an encrypted AIFF", () => {
-  const ctx = setupMcpTestContext();
+const samples = await findInPackFolders();
 
-  beforeEach(async () => {
-    await setConfig({ liveApiEnabled: true });
-  });
+describe.skipIf(samples.length < SAMPLES_WANTED)(
+  "sample-audio on an encrypted AIFF",
+  () => {
+    const ctx = setupMcpTestContext();
 
-  it("attaches it as WAV, and leaves the undo history as it was", async () => {
-    const client = ctx.client!;
-    const path = await createSampleClip(client, sample!);
-
-    // The edit that one undo has to take back after the read.
-    const before = await readTempo(client);
-    const edited = before === 120 ? 130 : 120;
-
-    await callToolAndSettle(client, "ppal-update-live-set", { tempo: edited });
-    expect(await readTempo(client)).toBe(edited);
-
-    const wav = expectOneWav(await readSampleAudio(path));
-
-    // Decoded, not silence.
-    expect(wav.subarray(200).some((byte) => byte !== 0)).toBe(true);
-
-    await callToolAndSettle(client, "ppal-live-api", {
-      path: "live_set",
-      operations: [{ type: "call", method: "undo" }],
+    beforeEach(async () => {
+      await setConfig({ liveApiEnabled: true });
     });
-    expect(await readTempo(client)).toBe(before);
+
+    it("attaches it as WAV, and leaves the undo history as it was", async () => {
+      const client = ctx.client!;
+      const path = await createSampleClip(client, samples[0]!);
+      const edit = await editTempo(client);
+
+      const wav = expectOneWav(await readSampleAudio(path));
+
+      // Decoded, not silence.
+      expect(wav.subarray(200).some((byte) => byte !== 0)).toBe(true);
+
+      await expectUndoTakesBack(client, edit);
+    });
+
+    // The drop can still show the last file read: always on Windows, and on
+    // macOS once a Redo has loaded it back.
+    it.each([
+      { what: "the same file", other: 0, redo: false },
+      { what: "another file", other: 1, redo: false },
+      { what: "the same file, after a Redo", other: 0, redo: true },
+      { what: "another file, after a Redo", other: 1, redo: true },
+    ])("leaves the undo history alone reading over $what", async (scenario) => {
+      const client = ctx.client!;
+      const first = await createSampleClip(client, samples[scenario.other]!);
+      const path =
+        scenario.other === 0
+          ? first
+          : await createSampleClip(client, samples[0]!);
+
+      expectOneWav(await readSampleAudio(first));
+
+      if (scenario.redo) {
+        await callLiveSet(client, "redo");
+      }
+
+      const edit = await editTempo(client);
+
+      expectOneWav(await readSampleAudio(path));
+      await expectUndoTakesBack(client, edit);
+    });
+  },
+);
+
+interface TempoEdit {
+  before: number;
+  edited: number;
+}
+
+/**
+ * Make the edit that one undo has to take back after a read.
+ * @param client - Connected MCP client
+ * @returns The tempo before and after
+ */
+async function editTempo(client: Client): Promise<TempoEdit> {
+  const before = await readTempo(client);
+  const edited = before === 120 ? 130 : 120;
+
+  await callToolAndSettle(client, "ppal-update-live-set", { tempo: edited });
+  expect(await readTempo(client)).toBe(edited);
+
+  return { before, edited };
+}
+
+/**
+ * Check the read left the edit in place, and on top of the undo history.
+ * @param client - Connected MCP client
+ * @param edit - From {@link editTempo}
+ * @param edit.before - The tempo one undo brings back
+ * @param edit.edited - The tempo the read must leave
+ */
+async function expectUndoTakesBack(
+  client: Client,
+  { before, edited }: TempoEdit,
+): Promise<void> {
+  expect(await readTempo(client)).toBe(edited);
+  await callLiveSet(client, "undo");
+  expect(await readTempo(client)).toBe(before);
+}
+
+/**
+ * @param client - Connected MCP client
+ * @param method - `undo` or `redo`
+ */
+async function callLiveSet(client: Client, method: string): Promise<void> {
+  await callToolAndSettle(client, "ppal-live-api", {
+    path: "live_set",
+    operations: [{ type: "call", method }],
   });
-});
+}
 
 /**
  * @param client - Connected MCP client
@@ -89,21 +159,19 @@ async function readTempo(client: Client): Promise<number> {
 }
 
 /**
- * @returns A small encrypted AIFF from the installed packs, or null
+ * @returns Small encrypted AIFFs from the installed packs, as many as wanted
  */
-async function findInPackFolders(): Promise<string | null> {
+async function findInPackFolders(): Promise<string[]> {
+  const found: string[] = [];
+
   for (const folder of [
     ...DEFAULT_PACK_FOLDERS,
     ...(await movedPackFolders()),
   ]) {
-    const found = await findEncryptedAiff(folder);
-
-    if (found != null) {
-      return found;
-    }
+    await findEncryptedAiffs(folder, found);
   }
 
-  return null;
+  return found;
 }
 
 /**
@@ -125,30 +193,35 @@ async function movedPackFolders(): Promise<string[]> {
 }
 
 /**
- * Find a small encrypted AIFF, stopping at the first.
+ * Collect small encrypted AIFFs, stopping once there are enough.
  * @param folder - Where to look, subfolders included
- * @returns Its path, or null when there is none
+ * @param found - Paths so far, added to in place
  */
-async function findEncryptedAiff(folder: string): Promise<string | null> {
+async function findEncryptedAiffs(
+  folder: string,
+  found: string[],
+): Promise<void> {
   const entries = await readdir(folder, { withFileTypes: true }).catch(
     (): Dirent[] => [],
   );
 
   for (const entry of entries) {
+    if (found.length >= SAMPLES_WANTED) {
+      return;
+    }
+
     const path = join(folder, entry.name);
 
     if (entry.isDirectory()) {
-      const found = await findEncryptedAiff(path);
-
-      if (found != null) {
-        return found;
-      }
-    } else if (/\.aiff?$/i.test(entry.name) && (await isEncrypted(path))) {
-      return path;
+      await findEncryptedAiffs(path, found);
+    } else if (
+      /\.aiff?$/i.test(entry.name) &&
+      !found.includes(path) &&
+      (await isEncrypted(path))
+    ) {
+      found.push(path);
     }
   }
-
-  return null;
 }
 
 /**

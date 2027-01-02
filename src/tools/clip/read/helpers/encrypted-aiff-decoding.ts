@@ -5,6 +5,7 @@ import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { type SampleAudioDecode } from "#src/shared/max/contracts/sample-audio-contract.ts";
 import { maxError } from "#src/shared/max/v8-max-console.ts";
 import {
+  bufferHasAudio,
   emptyBuffer,
   type PatchObject,
   patchObject,
@@ -45,9 +46,9 @@ export function decodeEncryptedAiff(
 }
 
 /**
- * `live.drop` is a Live parameter, so setting or clearing it adds a step to the
- * user's undo history. Undoing those steps before this returns leaves the
- * history as it was, and `live.drop` holding what it held before.
+ * `live.drop` is a Live parameter, so a `set` that takes adds a step to the
+ * user's undo history. Undoing it before this returns leaves the history as it
+ * was.
  * @param drop - The `live.drop`
  * @param buffer - The `buffer~` it loads
  * @param sourceFile - Absolute path of the encrypted file
@@ -60,13 +61,10 @@ function decodeThenUndo(
   sourceFile: string,
   decode: SampleAudioDecode,
 ): boolean {
-  let steps = 0;
+  let addedStep = false;
 
   try {
-    if (holdsFile(drop)) {
-      drop.message("clear");
-      steps++;
-    }
+    const before = heldFile(drop);
 
     // `buffer~` keeps its old audio when a load fails, so drop that first.
     emptyBuffer(buffer);
@@ -74,18 +72,14 @@ function decodeThenUndo(
     // The patch sends `buffer~` its `replace`. Never send one from here: with
     // no file name it opens a dialog that blocks all of Max.
     drop.message("set", sourceFile);
-
-    // A missing file leaves it empty, and adds no undo step.
-    if (!holdsFile(drop)) {
-      return false;
-    }
-
-    steps++;
+    addedStep = tookFile(drop, before);
 
     return writeBuffer(buffer, decode);
   } finally {
     try {
-      undoSteps(drop, steps);
+      if (addedStep) {
+        undoStep();
+      }
     } finally {
       emptyBuffer(buffer);
     }
@@ -93,47 +87,37 @@ function decodeThenUndo(
 }
 
 /**
+ * Whether the `set` added an undo step. A missing file adds none, loads no
+ * audio and leaves the drop's value as it was. The value alone can't say: the
+ * drop may already show this file, since on Windows it keeps showing a file
+ * whose `set` was undone. When neither sign is there, nothing is undone: a step
+ * left behind costs less than an edit of the user's taken back.
  * @param drop - The `live.drop`
- * @returns Whether it holds a file
+ * @param before - What it held before the `set`, or null when unknown
+ * @returns Whether there is a step of ours to undo
  */
-function holdsFile(drop: PatchObject): boolean {
-  // No value means no file. Counting one would undo an edit of the user's.
-  return String(drop.getvalueof() ?? "") !== "";
+function tookFile(drop: PatchObject, before: string | null): boolean {
+  if (bufferHasAudio()) {
+    return true;
+  }
+
+  const after = heldFile(drop);
+
+  return before != null && after != null && after !== before;
 }
 
 /**
- * Take back our own steps, and only ours. Undoing our `set` empties
- * `live.drop`, so an undo that leaves a file there took back someone else's
- * step: that one is redone, and ours are left in the history. Undoing our
- * `clear` isn't checked: it leaves the drop empty when the old file is gone.
- * @param drop - The `live.drop`
- * @param count - How many of Live's undo steps to take back
+ * Take back our `set`, unless Live has nothing to undo.
  */
-function undoSteps(drop: PatchObject, count: number): void {
-  if (count === 0) {
+function undoStep(): void {
+  const liveSet = LiveAPI.from(livePath.liveSet);
+
+  // With nothing to undo, the step isn't there to take back.
+  if ((liveSet.getProperty("can_undo") as number) <= 0) {
     return;
   }
 
-  const liveSet = LiveAPI.from(livePath.liveSet);
-
-  for (let i = 0; i < count; i++) {
-    // With nothing to undo, a redo below would bring back an edit the user
-    // had undone.
-    if ((liveSet.getProperty("can_undo") as number) <= 0) {
-      return;
-    }
-
-    const file = heldFile(drop);
-
-    liveSet.call("undo");
-
-    if (file != null && file !== "" && heldFile(drop) === file) {
-      liveSet.call("redo");
-      maxError("Sample decode left a step in the undo history");
-
-      return;
-    }
-  }
+  liveSet.call("undo");
 }
 
 /**
