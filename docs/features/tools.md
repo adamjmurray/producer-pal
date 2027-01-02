@@ -426,9 +426,10 @@ for how it reads under [MIDI JSON](/features/midi-notation#midi-json) and
 
 **Off by default.** Lets the AI ask for an audio clip's source file, so a model
 that accepts audio can listen to it. Your AI app has to pass MCP audio on to the
-model, and many don't. Tested in December 2026: with GPT-6.3 Astra, Codex CLI
-and Codex in the ChatGPT desktop app understand it. Codex with other models,
-Claude Code, and Antigravity (CLI and desktop) don't pass audio to the model.
+model, and many don't. Tested in December 2026 and January 2027: with GPT-6.3
+Astra, Codex CLI and Codex in the ChatGPT desktop app understand it. Codex with
+other models, Claude Desktop, Claude Code, and Antigravity (CLI and desktop)
+don't pass audio to the model.
 
 - The AI gets the whole file, not what the clip sounds like: no warp, pitch,
   gain, effects or cropping
@@ -436,7 +437,8 @@ Claude Code, and Antigravity (CLI and desktop) don't pass audio to the model.
   includes your own recordings and samples from factory and third-party packs,
   so only turn this on if you're happy to share them
 - Up to 10 MB of files per call. Clips that share a file send it once. A clip
-  that doesn't fit, or whose file can't be read, says so in its result
+  that doesn't fit, is still recording, or whose file can't be read, says so in
+  its result
 
 Which files the model understands (tested with GPT-6.3 Astra in Codex, December
 2026):
