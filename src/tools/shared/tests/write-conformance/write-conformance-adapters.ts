@@ -3,6 +3,7 @@
 
 import { deleteAdapter } from "./adapters/actions/delete-adapter.ts";
 import { duplicateAdapter } from "./adapters/actions/duplicate-adapter.ts";
+import { listenAdapter } from "./adapters/actions/listen-adapter.ts";
 import { playbackAdapter } from "./adapters/actions/playback-adapter.ts";
 import { selectAdapter } from "./adapters/actions/select-adapter.ts";
 import { createClipAdapter } from "./adapters/create/create-clip-adapter.ts";
@@ -29,6 +30,7 @@ export const ADAPTERS: WriteToolAdapter[] = [
   updateTrackAdapter,
   updateSceneAdapter,
   updateLiveSetAdapter,
+  listenAdapter,
   playbackAdapter,
   selectAdapter,
 ];

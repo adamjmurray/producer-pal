@@ -25,7 +25,11 @@ import {
 } from "#src/skills/fragments/getting-help.ts";
 import { history } from "#src/skills/fragments/history.ts";
 import { library } from "#src/skills/fragments/library.ts";
-import { clipListening } from "#src/skills/fragments/clip-listening.ts";
+import {
+  captureListening,
+  clipAndCaptureListening,
+  clipListening,
+} from "#src/skills/fragments/clip-listening.ts";
 import { mixListening } from "#src/skills/fragments/devices/mix-listening.ts";
 import { pluginsAndMaxDevices } from "#src/skills/fragments/devices/plugins-and-max-devices.ts";
 import {
@@ -315,9 +319,9 @@ export const SKILL_SLOTS: Record<SkillSlotName, SkillSlotDef> = {
   },
 
   "clip-listening": {
-    title: "Hearing a clip (sample-audio)",
+    title: "Hearing a clip or the Arrangement",
     description:
-      "When to listen to a clip's audio file (sample audio) and when to measure it with the PPal Listener or code. Sent only while Send sample audio to MCP clients is on, and never in small-model mode.",
+      "How to hear source files or processed tracks. Each needs its own audio opt-in. Omitted in small-model mode.",
     builtIn: clipListening,
   },
 
@@ -507,4 +511,12 @@ export function isSkillSlotName(value: unknown): value is SkillSlotName {
  */
 export function isDisableableSkillSlot(name: SkillSlotName): boolean {
   return SKILL_SLOTS[name].alwaysOn !== true;
+}
+
+/**
+ * @param samples - Whether the caller can also hear source files
+ * @returns Listening guidance when processed audio is enabled
+ */
+export function captureListeningSlot(samples: boolean): string {
+  return samples ? clipAndCaptureListening : captureListening;
 }

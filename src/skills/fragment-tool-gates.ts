@@ -28,6 +28,7 @@ const READ_TRACK = "ppal-read-track";
 const READ_SCENE = "ppal-read-scene";
 const UPDATE_CLIP = "ppal-update-clip";
 const READ_CLIP = "ppal-read-clip";
+const LISTEN = "ppal-listen";
 const DUPLICATE = "ppal-duplicate";
 const CREATE_DEVICE = "ppal-create-device";
 
@@ -38,6 +39,7 @@ const CREATE_DEVICE = "ppal-create-device";
  * know what it means.
  */
 const TRACK_SCENE_PATH_TOOLS = [
+  LISTEN,
   READ_TRACK,
   READ_SCENE,
   "ppal-create-track",
@@ -221,8 +223,8 @@ export const FRAGMENT_GATES: Record<string, FragmentGate> = {
   // DEVICE_PATH_TOOLS: select/delete/duplicate address a device, they never
   // touch its parameters. A subset of the `devices` gate it requires.
   "specialized-devices": DEVICE_TOOLS,
-  // Also needs the sample audio setting (see sampleAudioGatedFragments).
-  "clip-listening": [READ_CLIP],
+  // Each listening mode also needs its own opt-in.
+  "clip-listening": [READ_CLIP, LISTEN],
   // The audio include is a track read.
   "mix-listening": [READ_TRACK],
   arrangement: ARRANGEMENT_TOOLS,
@@ -375,13 +377,9 @@ export function remoteScriptGatedFragments(
 }
 
 /**
- * The fragments to drop when `ppal-read-clip` doesn't offer `sample-audio`.
- *
- * @param sampleAudio - Whether the setting is on; omitted counts as no
+ * @param enabled - Whether the caller opted into sample or processed audio
  * @returns Names of the fragments to omit
  */
-export function sampleAudioGatedFragments(
-  sampleAudio?: boolean,
-): ReadonlySet<string> {
-  return new Set(sampleAudio === true ? [] : ["clip-listening"]);
+export function listeningGatedFragments(enabled: boolean): ReadonlySet<string> {
+  return new Set(enabled ? [] : ["clip-listening"]);
 }

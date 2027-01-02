@@ -20,6 +20,7 @@ import {
 } from "../plugin-host-install.ts";
 import { PLUGIN_HOST_WRAPPERS } from "../plugin-host-wrappers.ts";
 import {
+  CAPTURE,
   EFFECT,
   INSTRUMENT,
   LISTENER,
@@ -45,6 +46,8 @@ const adapterPath = (): string =>
   join(library, "Presets/MIDI Effects/Max MIDI Effect", MPE_ADAPTER);
 const listenerPath = (): string =>
   join(library, "Presets/Audio Effects/Max Audio Effect", LISTENER);
+const capturePath = (): string =>
+  join(library, "Presets/Audio Effects/Max Audio Effect", CAPTURE);
 
 describe("installPluginHostWrappers", () => {
   it("creates the folders and installs every companion device", () => {
@@ -75,11 +78,18 @@ describe("installPluginHostWrappers", () => {
         path: listenerPath(),
         outcome: "installed",
       },
+      {
+        name: "PPal Capture",
+        fileName: CAPTURE,
+        path: capturePath(),
+        outcome: "installed",
+      },
     ]);
     expect(readFileSync(effectPath(), "utf8")).toBe(`v1 ${EFFECT}`);
     expect(readFileSync(instrumentPath(), "utf8")).toBe(`v1 ${INSTRUMENT}`);
     expect(readFileSync(adapterPath(), "utf8")).toBe(`v1 ${MPE_ADAPTER}`);
     expect(readFileSync(listenerPath(), "utf8")).toBe(`v1 ${LISTENER}`);
+    expect(readFileSync(capturePath(), "utf8")).toBe(`v1 ${CAPTURE}`);
   });
 
   it("reports an identical wrapper as current and leaves it alone", () => {
@@ -88,6 +98,7 @@ describe("installPluginHostWrappers", () => {
     const results = installPluginHostWrappers(library, fakeSource());
 
     expect(results.map((r) => r.outcome)).toStrictEqual([
+      "current",
       "current",
       "current",
       "current",
@@ -109,10 +120,11 @@ describe("installPluginHostWrappers", () => {
       "current",
       "current",
       "current",
+      "current",
     ]);
     expect(readFileSync(effectPath(), "utf8")).toBe("v2");
-    // The listener shares the effect's folder.
     expect(readdirSync(dirname(effectPath())).toSorted()).toStrictEqual([
+      CAPTURE,
       LISTENER,
       EFFECT,
     ]);
@@ -203,6 +215,7 @@ describe("pluginHostStatus", () => {
       },
       { name: "PPal MPE Adapter", path: adapterPath(), state: "current" },
       { name: "PPal Listener", path: listenerPath(), state: "current" },
+      { name: "PPal Capture", path: capturePath(), state: "current" },
     ]);
     expect(existsSync(effectPath())).toBe(false);
     expect(readFileSync(instrumentPath(), "utf8")).toBe("something else");
@@ -213,7 +226,7 @@ describe("pluginHostStatus", () => {
 
     expect(
       pluginHostStatus(library, fakeSource()).map((s) => s.state),
-    ).toStrictEqual(["current", "current", "current", "current"]);
+    ).toStrictEqual(["current", "current", "current", "current", "current"]);
   });
 
   it("says differs when the source lacks the wrapper or the path is a folder", () => {
@@ -222,6 +235,7 @@ describe("pluginHostStatus", () => {
     mkdirSync(effectPath());
 
     expect(pluginHostStatus(library, {}).map((s) => s.state)).toStrictEqual([
+      "differs",
       "differs",
       "differs",
       "differs",

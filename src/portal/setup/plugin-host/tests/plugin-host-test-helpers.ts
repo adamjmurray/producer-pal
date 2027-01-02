@@ -7,6 +7,7 @@ export const EFFECT = "PPal Plug-in Effect.amxd";
 export const INSTRUMENT = "PPal Plug-in Instrument.amxd";
 export const MPE_ADAPTER = "PPal MPE Adapter.amxd";
 export const LISTENER = "PPal Listener.amxd";
+export const CAPTURE = "PPal Capture.amxd";
 
 /**
  * @param version - Text that makes the bytes differ between "versions"

@@ -21,13 +21,12 @@ include manifest. The **fragments** it names are the task sections, plus one
   while a current remote script answers, on top of their tool gate.
   `ppal-connect` pings it (small-model mode skips the ping). See
   [remote-script.md](remote-script.md).
-- **Gated by sample audio** (`sampleAudio` in `BuildSkillsOptions`, from the
-  same per-request setting that puts `sample-audio` in read-clip's schema):
-  `clip-listening` ships only while it is on, on top of its tool gate, and
-  `getting-help` renders as `gettingHelpSampleAudio`, which points at listening
-  first. REST and small-model mode never get either. That measuring audio isn't
-  hearing it is said in `getting-help` with or without sample audio, but not in
-  its small-model twin, and subagents don't get `getting-help`.
+- **Audio opt-ins** select the built-in `clip-listening` text. Source audio
+  needs `sampleAudio` and `ppal-read-clip`. It also switches `getting-help` to
+  `gettingHelpSampleAudio`. Processed audio needs `ppal-listen` in the caller's
+  toolset. With both, the guide covers both. Small-model mode gets neither.
+  `getting-help` distinguishes measuring from hearing even with audio off.
+  Subagents don't get `getting-help`.
 - **Gated by the user** (`newUser` in `BuildSkillsOptions`): when connect knows
   the user is not new, the built-in `context-standard` renders without its New
   user paragraph (`contextStandardKnownUser`). It stays inside the guide, not a

@@ -35,6 +35,7 @@ const WRITE_TOOLS = [
   "ppal-update-track",
   "ppal-update-scene",
   "ppal-update-live-set",
+  "ppal-listen",
   "ppal-playback",
   "ppal-select",
 ];

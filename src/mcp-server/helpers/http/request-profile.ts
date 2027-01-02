@@ -9,6 +9,7 @@ import {
   FORMAT_HEADER,
   isBooleanHeaderSet,
   LIVE_API_HEADER,
+  LISTEN_HEADER,
   PORTAL_VERSION_HEADER,
   SAMPLE_AUDIO_HEADER,
   SMALL_MODEL_MODE_HEADER,
@@ -97,13 +98,22 @@ export function resolveRequestProfile(
     ? withLiveApiTool(defaults.tools, liveApiEnabled)
     : defaults.tools;
 
+  const smallModelMode = resolveSmallModelMode(
+    req.get(SMALL_MODEL_MODE_HEADER),
+    defaults.smallModelMode,
+  );
+  const listen =
+    !smallModelMode &&
+    req.get(LISTEN_HEADER) === "true" &&
+    !req.path.startsWith("/api/");
+
   return {
-    tools: resolveEnabledTools(req.get(DISABLED_TOOLS_HEADER), baseTools),
-    notation: resolveNotation(req.get(NOTATION_HEADER), defaults.notation),
-    smallModelMode: resolveSmallModelMode(
-      req.get(SMALL_MODEL_MODE_HEADER),
-      defaults.smallModelMode,
+    tools: resolveEnabledTools(
+      req.get(DISABLED_TOOLS_HEADER),
+      listen ? [...baseTools, "ppal-listen"] : baseTools,
     ),
+    notation: resolveNotation(req.get(NOTATION_HEADER), defaults.notation),
+    smallModelMode,
     liveApiEnabled,
     sampleAudioEnabled: resolveSampleAudioEnabled(
       req.get(SAMPLE_AUDIO_HEADER),

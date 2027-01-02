@@ -3,17 +3,21 @@
 
 import { join } from "node:path";
 
+const audioEffectFolder = [
+  "Presets",
+  "Audio Effects",
+  "Max Audio Effect",
+] as const;
+
 /**
- * The companion devices every install copies into the User Library: the plug-in
- * host wrappers, the MPE adapter and the listener. `name` is what Live's browser calls each
- * one (`WRAPPER_NAMES` in the tools for the wrappers), `folder` is where Live
- * files it, and `repoDir` is its folder under `max-for-live-device/`.
+ * Companion devices installed into the User Library. `name` matches Live's
+ * browser, `folder` is in the library and `repoDir` is in max-for-live-device/.
  */
 export const PLUGIN_HOST_WRAPPERS = [
   {
     name: "PPal Plug-in Effect",
     fileName: "PPal Plug-in Effect.amxd",
-    folder: ["Presets", "Audio Effects", "Max Audio Effect"],
+    folder: audioEffectFolder,
     repoDir: "plugin-host",
   },
   {
@@ -31,8 +35,14 @@ export const PLUGIN_HOST_WRAPPERS = [
   {
     name: "PPal Listener",
     fileName: "PPal Listener.amxd",
-    folder: ["Presets", "Audio Effects", "Max Audio Effect"],
+    folder: audioEffectFolder,
     repoDir: "listener",
+  },
+  {
+    name: "PPal Capture",
+    fileName: "PPal Capture.amxd",
+    folder: audioEffectFolder,
+    repoDir: "capture",
   },
 ] as const;
 

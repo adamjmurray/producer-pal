@@ -142,3 +142,52 @@ describe("buildSkills - sample audio", () => {
     expect(dropped(WITHOUT_READ_CLIP, true)).toContain("clip-listening");
   });
 });
+
+describe("buildSkills - processed audio", () => {
+  const tools = [...ALL_TOOLS, "ppal-listen"];
+
+  it("teaches processed listening independently of the sample audio switch", () => {
+    for (const sampleAudio of [false, true]) {
+      const skills = buildSkills({ tools, sampleAudio });
+
+      expect(skills).toContain("ppal-listen");
+      expect(skills).toContain("sessionId");
+      expect(skills).toContain("captureId");
+      expect(skills.includes("sample-audio")).toBe(sampleAudio);
+      expect(skills).not.toContain("record a short section to an audio track");
+    }
+  });
+
+  it("omits sample guidance when only processed listening is available", () => {
+    const skills = buildSkills({ tools: ["ppal-listen"], sampleAudio: true });
+
+    expect(skills).toContain("ppal-listen");
+    expect(skills).not.toContain("sample-audio");
+  });
+
+  it("doesn't advertise a disabled or unknown tool", () => {
+    for (const options of [
+      {},
+      { tools: ALL_TOOLS },
+      { tools, smallModelMode: true },
+    ]) {
+      expect(buildSkills({ ...options, sampleAudio: true })).not.toContain(
+        "ppal-listen",
+      );
+    }
+  });
+
+  it("respects a user's own listening fragment and off switch", () => {
+    const overrides = {
+      fragments: { "clip-listening": "My own listening guide." },
+    };
+
+    expect(buildSkills({ tools }, overrides)).toContain(
+      "My own listening guide.",
+    );
+    expect(buildSkills({ tools }, overrides)).not.toContain("ppal-listen");
+    expect(
+      buildSkills({ tools }, { disabled: ["clip-listening"] }),
+    ).not.toContain("ppal-listen");
+  });
+});

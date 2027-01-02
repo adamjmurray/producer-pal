@@ -33,7 +33,11 @@ describe("the ppal-plugin-host debug tool", { timeout: 30_000 }, () => {
 
     const { mcp, v8 } = await loadNames();
 
-    expect(mcp).toStrictEqual(["ppal-live-api", "ppal-plugin-host"]);
+    expect(mcp).toStrictEqual([
+      "ppal-live-api",
+      "ppal-plugin-host",
+      "ppal-listen",
+    ]);
     expect(v8).toContain("ppal-plugin-host");
   });
 
@@ -42,7 +46,7 @@ describe("the ppal-plugin-host debug tool", { timeout: 30_000 }, () => {
 
     const { mcp, v8 } = await loadNames();
 
-    expect(mcp).toStrictEqual(["ppal-live-api"]);
+    expect(mcp).toStrictEqual(["ppal-live-api", "ppal-listen"]);
     expect(v8).not.toContain("ppal-plugin-host");
   });
 });
