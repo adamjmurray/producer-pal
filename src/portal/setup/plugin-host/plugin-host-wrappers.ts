@@ -34,7 +34,7 @@ export const PLUGIN_HOST_WRAPPERS = [
     name: "PPal Analyzer",
     fileName: "PPal Analyzer.amxd",
     folder: MAX_AUDIO_EFFECTS,
-    repoDir: "listener",
+    repoDir: "analyzer",
   },
 ] as const;
 

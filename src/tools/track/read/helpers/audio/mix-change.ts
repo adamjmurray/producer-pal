@@ -24,7 +24,7 @@ export function noteMixChange(
   args: Record<string, unknown>,
   at = Date.now(),
 ): void {
-  if (SILENT_TOOLS.has(tool) || addsOnlyListeners(tool, args)) {
+  if (SILENT_TOOLS.has(tool) || addsOnlyAnalyzers(tool, args)) {
     return;
   }
 
@@ -45,7 +45,7 @@ export function resetMixChange(): void {
 }
 
 // Adding an analyzer doesn't change what anything sounds like.
-function addsOnlyListeners(
+function addsOnlyAnalyzers(
   tool: string,
   args: Record<string, unknown>,
 ): boolean {

@@ -12,7 +12,7 @@
 import { getAllToolCalls, getToolCalls } from "../../../assertions/index.ts";
 import { type EvalScenario, type ToolCall } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { setupCall, stopPlayback } from "../mixing/listener-checks.ts";
+import { setupCall, stopPlayback } from "../mixing/analyzer-checks.ts";
 
 const SCENE = "s0";
 const BASS_SLOT = `t1/${SCENE}`;

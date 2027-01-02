@@ -15,7 +15,7 @@ import { getToolCalls } from "../../../assertions/index.ts";
 import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import { asArrangementTrack } from "../../arrangement-readback.ts";
-import { setupCall } from "../../workflow/mixing/listener-checks.ts";
+import { setupCall } from "../../workflow/mixing/analyzer-checks.ts";
 import {
   MSG_CONNECT,
   TOOL_CONNECT,

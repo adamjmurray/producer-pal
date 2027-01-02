@@ -35,7 +35,7 @@ import {
 } from "../track-mixer-updates.ts";
 import { replacedTrack } from "../convert/dependent-routings.ts";
 import { removedSourceDetail } from "../convert/removed-source-detail.ts";
-import { noteListenerCantHear } from "../listener-cant-hear.ts";
+import { noteAnalyzerBeforeMixer } from "../analyzer-before-mixer.ts";
 import { applyMonitoringState } from "../track-monitoring-updates.ts";
 import {
   type RoutingParams,
@@ -155,7 +155,7 @@ function writeTrackProperties(
   const fields = writeTrackValues(track, step, ask, notes);
 
   if (args.convert == null) {
-    noteListenerCantHear(track, args, notes);
+    noteAnalyzerBeforeMixer(track, args, notes);
 
     return reportTargetNotes({ ...address, ...fields }, notes, asked);
   }
@@ -176,11 +176,11 @@ function writeTrackProperties(
         });
       }
 
-      // The values stayed on this track. Said now, so a listener is named where
+      // The values stayed on this track. Said now, so an analyzer is named where
       // it sits after the conversion. The conversion already landed: a failure
       // here only loses the note.
       try {
-        noteListenerCantHear(track, args, notes);
+        noteAnalyzerBeforeMixer(track, args, notes);
       } catch {
         // Nothing to say about a track that has changed under us.
       }

@@ -27,8 +27,8 @@ import {
 } from "#src/tools/shared/device/helpers/path/insertion-path.ts";
 import {
   positionBeforeKeepLast,
-  refreshListener,
-} from "#src/tools/device/placement/keep-last-listener.ts";
+  refreshAnalyzer,
+} from "#src/tools/device/placement/keep-last-analyzer.ts";
 import { nothingAtPath } from "#src/tools/shared/device/helpers/path/device-path-to-live-api.ts";
 import { pathPrefix } from "#src/tools/shared/validation/object-path-for-api.ts";
 import { type DryWalk } from "#src/tools/shared/device/helpers/chain-auto-creation.ts";
@@ -171,7 +171,7 @@ export function checkMoveDestination(
  * @param destination - The container, and the index in it (null appends)
  * @param destination.container - Where the device goes
  * @param destination.position - Index in the container, or null to append
- * @param destination.listener - The device is known to be a PPal Analyzer, so
+ * @param destination.analyzer - The device is known to be a PPal Analyzer, so
  *   it isn't asked
  * @param source - As in moveDeviceToPath
  * @param reportPath - How to spell the destination back to the caller
@@ -183,9 +183,9 @@ export function moveDeviceIntoContainer(
   {
     container,
     position,
-    listener,
+    analyzer,
   }: Pick<InsertionPathResolution, "container" | "position"> & {
-    listener?: boolean;
+    analyzer?: boolean;
   },
   source: LiveAPI | null,
   reportPath: string,
@@ -224,11 +224,11 @@ export function moveDeviceIntoContainer(
     // `move_device` always takes an index, so a path that names no slot ("d+"
     // or a bare container) spells the end out: Live takes the device count
     // itself as "append", which is where create-device puts one too. Never
-    // past a listener that keeps itself last.
+    // past an analyzer that keeps itself last.
     positionBeforeKeepLast(
       container,
       slotAsLiveCounts(device, container, position),
-      { device, listener },
+      { device, analyzer },
     ) ?? container.getChildIds("devices").length,
   );
 
@@ -239,8 +239,8 @@ export function moveDeviceIntoContainer(
     return { outcome: "refused", reason: refusalReason(device, container) };
   }
 
-  // A listener that changed chains looks at where it is now.
-  refreshListener(device);
+  // An analyzer that changed chains looks at where it is now.
+  refreshAnalyzer(device);
 
   if (carry != null) {
     carryChainMixer(carry, container, notes);

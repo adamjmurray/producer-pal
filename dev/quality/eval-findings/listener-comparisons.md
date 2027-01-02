@@ -2,7 +2,7 @@
 
 The evidence behind the listener's rule that a reading is for comparing with
 another, not for judging a mix alone
-([listener.md](../../live-api/listener.md)). The index is
+([analyzer.md](../../live-api/analyzer.md)). The index is
 [README.md](README.md).
 
 An offline eval from the listener spike (Dec 2026): readings taken from four

@@ -7,17 +7,17 @@ import { trackApiAtPath } from "#src/tools/shared/validation/path-target-lookup.
 import {
   type AudioMetrics,
   type BarRange,
-  barsHeard,
-  unheard,
-  findListenerReading,
-  FROZEN_UNHEARD,
+  barsMeasured,
+  noBarsMessage,
+  findAnalyzerReading,
+  FROZEN_UNMEASURED,
   isCeiling,
-  LISTENER_BANDS,
-  type ListenerBand,
+  ANALYZER_BANDS,
+  type AnalyzerBand,
   parseBarRange,
   playBars,
   SILENCE_LUFS,
-} from "./listener-reading.ts";
+} from "./analyzer-reading.ts";
 import { groupsOf, mixMuteOf, muteReason } from "./not-in-mix.ts";
 import {
   type Contributor,
@@ -26,7 +26,7 @@ import {
 } from "./track-audio-contributors.ts";
 import { notCountedLines } from "./track-audio-shares.ts";
 
-const BAND_RANGES: Record<ListenerBand, string> = {
+const BAND_RANGES: Record<AnalyzerBand, string> = {
   sub: "20-60 Hz",
   bass: "60-250 Hz",
   lmid: "250-500 Hz",
@@ -43,7 +43,7 @@ const BAND_LIMIT_DB = 1.5;
 const TOP_CONTRIBUTORS = 3;
 
 /**
- * Compare a track (the mix) with a reference track's listener: which bands
+ * Compare a track (the mix) with a reference track's analyzer: which bands
  * differ, level-matched by the median band shift, and which tracks make up
  * most of each such band.
  * @param mixId - The mix's track id
@@ -77,10 +77,10 @@ export function compareToReference(
   }
 
   if (isFrozenTrack(refTrack)) {
-    return `Reference ${reference}: ${FROZEN_UNHEARD}`;
+    return `Reference ${reference}: ${FROZEN_UNMEASURED}`;
   }
 
-  const listener = findListenerReading(refTrack.getChildren("devices"), [
+  const analyzer = findAnalyzerReading(refTrack.getChildren("devices"), [
     rFrom,
     rTo,
   ]);
@@ -91,29 +91,29 @@ export function compareToReference(
           `Reference ${reference} isn't muted, so this track includes it: mute it.`,
         ]
       : []),
-    ...(listener == null
+    ...(analyzer == null
       ? [
           `No analyzer on reference ${reference}: ask the user before adding one there.`,
         ]
       : []),
   ];
 
-  if (problems.length > 0 || listener == null) {
+  if (problems.length > 0 || analyzer == null) {
     return [...problems, `Then ${playBars(canPlay, "the reference")}.`].join(
       " ",
     );
   }
 
-  // The reference isn't the mix, so when it was heard doesn't matter.
-  const heard = barsHeard(listener.reading, "none");
-  const ref = listener.reading.metrics;
+  // The reference isn't the mix, so when it was measured doesn't matter.
+  const measured = barsMeasured(analyzer.reading, "none");
+  const ref = analyzer.reading.metrics;
 
   if (ref == null) {
-    return `Reference ${unheard(listener.reading, canPlay)}`;
+    return `Reference ${noBarsMessage(analyzer.reading, canPlay)}`;
   }
 
   if (ref.lufs < SILENCE_LUFS) {
-    return `Reference ${reference} ${heard} is silent. Set analysisReferenceRange to bars where it has audio.`;
+    return `Reference ${reference} ${measured} is silent. Set analysisReferenceRange to bars where it has audio.`;
   }
 
   if (mine.lufs < SILENCE_LUFS) {
@@ -121,7 +121,7 @@ export function compareToReference(
   }
 
   const lines = [
-    `vs reference ${reference} ${heard}: lufs ${mine.lufs} vs ${ref.lufs}, peak ${mine.peak} vs ${ref.peak}, crest ${mine.crest} vs ${ref.crest}.`,
+    `vs reference ${reference} ${measured}: lufs ${mine.lufs} vs ${ref.lufs}, peak ${mine.peak} vs ${ref.peak}, crest ${mine.crest} vs ${ref.crest}.`,
   ];
   const flagged = differingBands(mine, ref);
 
@@ -185,15 +185,15 @@ function mixHearsReference(mixId: string, refTrack: LiveAPI): boolean {
 function differingBands(
   mine: AudioMetrics,
   ref: AudioMetrics,
-): [band: ListenerBand, diff: number, atLeast: boolean][] {
-  const shifts = LISTENER_BANDS.map(
+): [band: AnalyzerBand, diff: number, atLeast: boolean][] {
+  const shifts = ANALYZER_BANDS.map(
     (band) => mine.absBands[band] - ref.absBands[band],
   );
   const sorted = shifts.toSorted((x, y) => x - y);
   const median = sorted[Math.floor(sorted.length / 2)] as number;
-  const out: [ListenerBand, number, boolean][] = [];
+  const out: [AnalyzerBand, number, boolean][] = [];
 
-  for (const [i, band] of LISTENER_BANDS.entries()) {
+  for (const [i, band] of ANALYZER_BANDS.entries()) {
     const diff = Math.round(((shifts[i] as number) - median) * 10) / 10;
     const mineCeiling = isCeiling(mine, band);
     const refCeiling = isCeiling(ref, band);
@@ -210,7 +210,7 @@ function differingBands(
   return out;
 }
 
-function shares(parts: Contributor[], band: ListenerBand): string {
+function shares(parts: Contributor[], band: AnalyzerBand): string {
   if (parts.length === 0) {
     return "No track in the mix has a reading, so none can be named.";
   }

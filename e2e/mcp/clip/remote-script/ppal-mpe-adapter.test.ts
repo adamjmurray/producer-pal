@@ -118,7 +118,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("PPal MPE Adapter", () => {
 
   /**
    * Play the two-bar clip once through and measure each of its bars.
-   * @param track - The track, with a listener on it
+   * @param track - The track, with an analyzer on it
    * @returns For each bar, whether it sounded in `bass` or in `mid`
    */
   async function hearBars(track: string): Promise<string[]> {
@@ -233,7 +233,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("PPal MPE Adapter", () => {
 
 /**
  * Which of the two bands these tests move a note between is louder.
- * @param audio - A listener's reading
+ * @param audio - An analyzer's reading
  * @returns The band
  */
 function loudestOf(audio: string): "bass" | "mid" {

@@ -108,7 +108,7 @@ describe("changedNothing sidecar", () => {
   });
 });
 
-// A listener read says when its bars predate Producer Pal's last change.
+// An analyzer read says when its bars predate Producer Pal's last change.
 describe("last mix change", () => {
   it("is noted for a write that may have changed the Set, not a proven no-op", async () => {
     resetMixChange();

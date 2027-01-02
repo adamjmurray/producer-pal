@@ -78,7 +78,7 @@ part is a file beside it.
 - [live-api/mpe-adapter.md](live-api/mpe-adapter.md) — a Max MIDI effect,
   shipped with Producer Pal, whose per-pitch parameters, automated by clip
   envelopes, become per-note pitch bend, pressure and slide.
-- [live-api/listener.md](live-api/listener.md) — a Max audio effect that
+- [live-api/analyzer.md](live-api/analyzer.md) — a Max audio effect that
   measures a track's audio bar by bar for mixing advice.
 
 ## Clients

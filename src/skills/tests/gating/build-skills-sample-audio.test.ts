@@ -98,7 +98,7 @@ describe("buildSkills - sample audio", () => {
     );
   });
 
-  it("puts it right before measuring with the listener", () => {
+  it("puts it right before measuring with the analyzer", () => {
     expect(
       buildSkills({ tools: ALL_TOOLS, sampleAudio: true, remoteScript: true }),
     ).toContain(`${clipListening}\n\n### Mixing with the PPal Analyzer`);

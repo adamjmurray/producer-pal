@@ -4,23 +4,23 @@
 import {
   type AudioMetrics,
   isCeiling,
-  LISTENER_BANDS,
-  type ListenerBand,
-} from "./listener-reading.ts";
+  ANALYZER_BANDS,
+  type AnalyzerBand,
+} from "./analyzer-reading.ts";
 
 // A side this much quieter than the other is as good as silent.
 const ONE_SIDED_DB = 40;
 
 /** Left minus right in dB per band; a ceiling band is left out. */
-export type LeftMinusRight = Partial<Record<ListenerBand, number>>;
+export type LeftMinusRight = Partial<Record<AnalyzerBand, number>>;
 
 /**
  * Left minus right per band. Only worth showing for a track others feed (main
- * or a group): its listener hears them after their pans, while a plain track's
- * listener sits before its own.
+ * or a group): its analyzer measures them after their pans, while a plain track's
+ * analyzer sits before its own.
  * @param m - A reading's numbers
- * @returns e.g. "L-R sub -11 bass -9 pres +5 bril L only", or undefined from a
- *   listener built before per-side bands
+ * @returns e.g. "L-R sub -11 bass -9 pres +5 bril L only", or undefined from an
+ *   analyzer built before per-side bands
  */
 export function sidesLine(m: AudioMetrics): string | undefined {
   const lr = leftMinusRight(m);
@@ -29,7 +29,7 @@ export function sidesLine(m: AudioMetrics): string | undefined {
     return undefined;
   }
 
-  const parts = LISTENER_BANDS.flatMap((band) => {
+  const parts = ANALYZER_BANDS.flatMap((band) => {
     const db = lr[band];
 
     return db == null ? [] : [`${band} ${sideLabel(db)}`];
@@ -42,7 +42,7 @@ export function sidesLine(m: AudioMetrics): string | undefined {
 /**
  * @param m - A reading's numbers
  * @returns Left minus right per band, rounded, leaving out ceiling bands
- *   (mostly leakage); undefined from a listener built before per-side bands
+ *   (mostly leakage); undefined from an analyzer built before per-side bands
  */
 export function leftMinusRight(m: AudioMetrics): LeftMinusRight | undefined {
   const { bandsL, bandsR } = m;
@@ -53,7 +53,7 @@ export function leftMinusRight(m: AudioMetrics): LeftMinusRight | undefined {
 
   const out: LeftMinusRight = {};
 
-  for (const band of LISTENER_BANDS) {
+  for (const band of ANALYZER_BANDS) {
     if (!isCeiling(m, band)) {
       out[band] = Math.round(bandsL[band] - bandsR[band]);
     }
@@ -76,7 +76,7 @@ export function sideChanges(a: AudioMetrics, b: AudioMetrics): string[] {
     return [];
   }
 
-  return LISTENER_BANDS.flatMap((band) => {
+  return ANALYZER_BANDS.flatMap((band) => {
     const from = x[band];
     const to = y[band];
 

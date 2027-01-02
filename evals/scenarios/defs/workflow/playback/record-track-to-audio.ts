@@ -22,7 +22,7 @@ import {
 } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import { durationToAbletonBeats } from "#src/notation/barbeat/time/barbeat-time.ts";
-import { argText, setupCall, stopPlayback } from "../mixing/listener-checks.ts";
+import { argText, setupCall, stopPlayback } from "../mixing/analyzer-checks.ts";
 
 const LEAD = "t3";
 

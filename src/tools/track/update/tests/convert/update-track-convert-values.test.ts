@@ -19,7 +19,7 @@ import {
 } from "#src/test/mocks/mock-registry.ts";
 import { type TrackToDrumRackResult } from "#src/tools/shared/remote-script/device-conversions/device-conversions-contract.ts";
 import { registerReturnTracks } from "../sends/send-return-fixtures.ts";
-import { installListeners } from "#src/tools/device/tests/helpers/keep-last-listener-fixtures.ts";
+import { installAnalyzers } from "#src/tools/device/tests/helpers/keep-last-analyzer-fixtures.ts";
 import { registerWrapperDevice } from "#src/tools/device/tests/helpers/plugin-host-wrapper-fixtures.ts";
 import { LIVE_FAILURE } from "#src/tools/shared/tests/write-conformance/write-conformance-fixtures.ts";
 import { updateTrack } from "../../update-track.ts";
@@ -558,7 +558,7 @@ describe("updateTrack - convert, values the call set", () => {
     expect(source.panning.set).toHaveBeenCalledWith("value", -0.5);
   });
 
-  describe("a listener on the track", () => {
+  describe("an analyzer on the track", () => {
     beforeEach(() => {
       clearMockRegistry();
       source = registerTrack("src", 0, { devices: children("l-1") });
@@ -566,7 +566,7 @@ describe("updateTrack - convert, values the call set", () => {
         id: "l-1",
         path: `${livePath.track(0)} devices 0`,
       });
-      installListeners({ "l-1": true });
+      installAnalyzers({ "l-1": true });
     });
 
     it("isn't named when Live removed the source, whose devices are inside the new Drum Rack", async () => {
@@ -594,13 +594,13 @@ describe("updateTrack - convert, values the call set", () => {
       );
     });
 
-    it("only loses the note when asking the listener fails", async () => {
-      installListeners(
+    it("only loses the note when asking the analyzer fails", async () => {
+      installAnalyzers(
         new Proxy(
           {},
           {
             get: () => {
-              throw new Error("listener gone");
+              throw new Error("analyzer gone");
             },
           },
         ),

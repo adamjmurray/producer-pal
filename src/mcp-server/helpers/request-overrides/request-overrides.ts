@@ -36,7 +36,7 @@ export interface RequestOverrides {
    */
   manageAvailable?: boolean;
   /**
-   * Whether this caller can use ppal-playback. A listener reading tells the
+   * Whether this caller can use ppal-playback. An analyzer reading tells the
    * caller to play the bars itself only when it is true.
    */
   playbackAvailable?: boolean;

@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearAutoStop } from "#src/tools/session/helpers/playback/auto-stop/auto-stop.ts";
 import { playback } from "#src/tools/session/playback.ts";
-import { DONE, FILING, setupListeners } from "./listener-test-helpers.ts";
+import { DONE, FILING, setupAnalyzers } from "./analyzer-test-helpers.ts";
 import { setupTransport, type Transport } from "./auto-stop-test-helpers.ts";
 
 const PLAY = {
@@ -98,11 +98,11 @@ describe("playback - a stop during another call's hold", () => {
     });
   });
 
-  it("waits for the listeners after the stop, in both calls", async () => {
+  it("waits for the analyzers after the stop, in both calls", async () => {
     const world = setupTransport();
 
     // Never done, so a call that waited for them says so.
-    setupListeners(world, [FILING]);
+    setupAnalyzers(world, [FILING]);
 
     const stop = stopOnce(world, () => world.songTime() >= 8);
     const played = await playback(PLAY);
@@ -115,10 +115,10 @@ describe("playback - a stop during another call's hold", () => {
     expect(stopped.analyzers).toMatch(/^still measuring/);
   });
 
-  it("keeps how the play ended when the stop comes while its listeners finish", async () => {
+  it("keeps how the play ended when the stop comes while its analyzers finish", async () => {
     const world = setupTransport();
 
-    setupListeners(world, [FILING, FILING, FILING, FILING, DONE]);
+    setupAnalyzers(world, [FILING, FILING, FILING, FILING, DONE]);
 
     const stop = stopOnce(
       world,
@@ -162,13 +162,13 @@ describe("playback - a stop during another call's hold", () => {
     expect(await stopped).toStrictEqual({ playing: false });
   });
 
-  it("answers a later wait-for-stop at once, whatever the listeners do", async () => {
+  it("answers a later wait-for-stop at once, whatever the analyzers do", async () => {
     const world = setupTransport({ playing: true });
 
-    setupListeners(world, [DONE]);
+    setupAnalyzers(world, [DONE]);
     await playback({ action: "stop" });
     world.stall(60_000);
-    setupListeners(world, [FILING]);
+    setupAnalyzers(world, [FILING]);
 
     const before = world.now();
 

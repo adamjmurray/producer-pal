@@ -8,7 +8,7 @@
  */
 
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { addListenedTake, type Take } from "../helpers/listened-take.ts";
+import { addMeasuredTake, type Take } from "../helpers/measured-take.ts";
 
 // The recordings land after the Set's four MIDI tracks and the Producer Pal
 // track.
@@ -52,7 +52,7 @@ const SHAPES: Take[] = [
  * @param client - The MCP client
  */
 export async function addLoudHitTake(client: Client): Promise<void> {
-  await addListenedTake(client, HITS, SECONDS);
+  await addMeasuredTake(client, HITS, SECONDS);
 }
 
 /**
@@ -63,7 +63,7 @@ export async function addLoudHitTake(client: Client): Promise<void> {
  */
 export async function addLevelShapeTakes(client: Client): Promise<void> {
   for (const take of SHAPES) {
-    await addListenedTake(client, take, SECONDS);
+    await addMeasuredTake(client, take, SECONDS);
   }
 }
 

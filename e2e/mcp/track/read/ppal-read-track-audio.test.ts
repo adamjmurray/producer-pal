@@ -4,11 +4,11 @@
 /**
  * E2E test for ppal-read-track's `audio-analysis` include: a PPal Analyzer
  * measures a drum loop while the arrangement plays, the read reports it (a
- * range, a compare, a reference), and ppal-delete takes the listener off again. A
- * listener keeps itself last: devices of any kind added with `d+` land before
+ * range, a compare, a reference), and ppal-delete takes the analyzer off again.
+ * An analyzer keeps itself last: devices of any kind added with `d+` land before
  * it. Moved to another track, it leaves its old track's bars behind.
  * Needs the companion devices installed and the remote script, which loads
- * the listener by its browser name.
+ * the analyzer by its browser name.
  *
  * Uses: e2e-test-set (t5 "Audio 2", plus new audio and MIDI tracks)
  *
@@ -36,7 +36,7 @@ import {
   requireRemoteScript,
 } from "../../device/helpers/remote-script-test-helpers";
 
-const LISTENER = "PPal Analyzer";
+const ANALYZER = "PPal Analyzer";
 
 // One bar of 4/4 at the test Set's 108 BPM.
 const BAR_MS = (4 * 60_000) / 108;
@@ -70,7 +70,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
   }
 
   // A new track comes with the machine's default track preset, and a device
-  // ahead of the listener changes what it hears: take them off.
+  // ahead of the analyzer changes what it hears: take them off.
   async function createBareTrack(args: object = {}): Promise<string> {
     const path = (
       await call<CreateTrackResult>("ppal-create-track", {
@@ -93,7 +93,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     return path;
   }
 
-  // Each device by id, a listener as LISTENER: a read leaves a device's name
+  // Each device by id, an analyzer as ANALYZER: a read leaves a device's name
   // out when it matches its type.
   async function deviceOrder(path: string): Promise<string[]> {
     const { devices = [] } = await call<TrackRead>("ppal-read-track", {
@@ -102,7 +102,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     });
 
     return devices.map((device) =>
-      device.name === LISTENER ? LISTENER : (device.id ?? "?"),
+      device.name === ANALYZER ? ANALYZER : (device.id ?? "?"),
     );
   }
 
@@ -136,28 +136,28 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     await call("ppal-update-clip", { path, looping: true });
   }
 
-  it("measures a playing track, reads it, and deletes the listener", async () => {
+  it("measures a playing track, reads it, and deletes the analyzer", async () => {
     const mix = `t${AUDIO_TRACK}`;
     const reference = await createBareTrack();
 
     await addLoop(mix);
     await addLoop(reference);
 
-    const listener = await createTestDeviceAt(ctx.client!, LISTENER, mix);
+    const analyzer = await createTestDeviceAt(ctx.client!, ANALYZER, mix);
 
-    await createTestDeviceAt(ctx.client!, LISTENER, reference);
+    await createTestDeviceAt(ctx.client!, ANALYZER, reference);
 
-    // A track read lists the listener like any device.
+    // A track read lists the analyzer like any device.
     const devices = await call<TrackRead>("ppal-read-track", {
       path: mix,
       include: ["devices"],
     });
 
     expect(devices.devices).toContainEqual(
-      expect.objectContaining({ name: LISTENER, path: listener }),
+      expect.objectContaining({ name: ANALYZER, path: analyzer }),
     );
 
-    // The listener answers a moment after it loads.
+    // The analyzer answers a moment after it loads.
     await expect
       .poll(async () => await readAudio(mix), { timeout: 10_000 })
       .toMatch(/^Analyzer has measured nothing yet/);
@@ -174,7 +174,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
       /^bars 1-4 \([\d.]+ s\): pk \S+ lufs -[\d.]+ cr /,
     );
 
-    // It says where a change goes, since the fader comes after the listener.
+    // It says where a change goes, since the fader comes after the analyzer.
     expect(await readAudio(mix)).toContain(
       "use a device before it (a Utility for level or pan): the track's fader, pan and mute come after it.",
     );
@@ -271,7 +271,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     expect(stale).toContain("play them again (ppal-playback");
 
     // ppal-delete takes it off, and the read asks for one again.
-    await call("ppal-delete", { path: listener, type: "device" });
+    await call("ppal-delete", { path: analyzer, type: "device" });
 
     const after = await call<TrackRead>("ppal-read-track", {
       path: mix,
@@ -279,7 +279,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     });
 
     expect(after.devices ?? []).not.toContainEqual(
-      expect.objectContaining({ name: LISTENER }),
+      expect.objectContaining({ name: ANALYZER }),
     );
     expect(after.audioAnalysis).toMatch(/^No analyzer on this track/);
   });
@@ -310,7 +310,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     }
 
     for (const path of ["mt", loop, inner, `t${PARENT_TRACK}`, reference]) {
-      await createTestDeviceAt(ctx.client!, LISTENER, path);
+      await createTestDeviceAt(ctx.client!, ANALYZER, path);
     }
 
     await expect
@@ -338,7 +338,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
       analysisReference: reference,
     });
 
-    // The Parent group's listener already hears Inner Loop.
+    // The Parent group's analyzer already hears Inner Loop.
     expect(referenced).toMatch(/contributors in the mix: .*Parent/);
     expect(referenced).not.toContain("Inner Loop");
     expect(referenced).toMatch(
@@ -372,7 +372,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     await addLoop(silenced);
 
     for (const path of ["mt", soloed, silenced]) {
-      await createTestDeviceAt(ctx.client!, LISTENER, path);
+      await createTestDeviceAt(ctx.client!, ANALYZER, path);
     }
 
     await expect
@@ -389,11 +389,11 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
         interval: 100,
       })
       .toMatch(/^bars 1-2 /m);
-    // Into bar 3, so mt's listener has filed bar 2 too.
+    // Into bar 3, so mt's analyzer has filed bar 2 too.
     await sleep(BAR_MS / 2);
     await call("ppal-playback", { action: "stop" });
 
-    // Its listener heard the loop, but the mix didn't.
+    // Its analyzer heard the loop, but the mix didn't.
     expect(await readAudio(silenced, { analysisRange: "1-2" })).toMatch(
       /^Not in the mix right now: another track is soloed\./,
     );
@@ -419,7 +419,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     });
 
     for (const path of [plain, flipped]) {
-      await createTestDeviceAt(ctx.client!, LISTENER, path);
+      await createTestDeviceAt(ctx.client!, ANALYZER, path);
     }
 
     await expect
@@ -464,7 +464,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
       await createLoopingClip(`${track}/${slot}`);
     }
 
-    await createTestDeviceAt(ctx.client!, LISTENER, track);
+    await createTestDeviceAt(ctx.client!, ANALYZER, track);
 
     await expect
       .poll(async () => await readAudio(track), { timeout: 10_000 })
@@ -495,7 +495,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     expect(lines[2]).toMatch(/^clip s1 → clip s2 \(each change shown/);
   });
 
-  it("reads a Session clip that was playing before the listener was added", async () => {
+  it("reads a Session clip that was playing before the analyzer was added", async () => {
     const track = `t${AUDIO_TRACK}`;
 
     await createLoopingClip(`${track}/s1`);
@@ -505,7 +505,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     });
     // create-device loads it onto a temp track and then moves it here, so it
     // has to find this track's playing clip after the move.
-    await createTestDeviceAt(ctx.client!, LISTENER, track);
+    await createTestDeviceAt(ctx.client!, ANALYZER, track);
 
     await expect
       .poll(async () => await readAudio(track, { analysisRange: "s1" }), {
@@ -526,7 +526,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     await addLoop(from);
     await addLoop(to);
 
-    const listener = await createTestDeviceAt(ctx.client!, LISTENER, from);
+    const analyzer = await createTestDeviceAt(ctx.client!, ANALYZER, from);
 
     await expect
       .poll(async () => await readAudio(from), { timeout: 10_000 })
@@ -544,7 +544,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
         interval: 100,
       })
       .toMatch(/^bars 1-2 /m);
-    await call("ppal-update-device", { path: listener, toPath: `${to}/d+` });
+    await call("ppal-update-device", { path: analyzer, toPath: `${to}/d+` });
 
     expect(await readAudio(to)).toMatch(
       /^Analyzer has measured nothing since it moved here/m,
@@ -563,10 +563,10 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     );
   });
 
-  it("tells a fader change the listener won't show, only on a track that has one", async () => {
+  it("tells a fader change the analyzer won't show, only on a track that has one", async () => {
     const heard = await createBareTrack();
     const other = await createBareTrack();
-    const listener = await createTestDeviceAt(ctx.client!, LISTENER, heard);
+    const analyzer = await createTestDeviceAt(ctx.client!, ANALYZER, heard);
     const update = async (path: string, args: object) =>
       await call<{ path?: string; detail?: string }>("ppal-update-track", {
         path,
@@ -574,32 +574,32 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
       });
 
     expect((await update(heard, { gainDb: -3 })).detail).toBe(
-      `the PPal Analyzer at ${listener} comes before the track's gainDb, so this change won't show in its readings`,
+      `the PPal Analyzer at ${analyzer} comes before the track's gainDb, so this change won't show in its readings`,
     );
     expect((await update(other, { gainDb: -3 })).detail).toBeUndefined();
   });
 
-  it("keeps the listener last, in Producer Pal's writes and on its own", async () => {
+  it("keeps the analyzer last, in Producer Pal's writes and on its own", async () => {
     const track = `t${AUDIO_TRACK}`;
     const order = async (): Promise<string[]> => await deviceOrder(track);
 
-    const listener = await createTestDeviceAt(ctx.client!, LISTENER, track);
+    const analyzer = await createTestDeviceAt(ctx.client!, ANALYZER, track);
     const utility = await create("Utility", `${track}/d+`);
 
-    // d+ would be after the listener; the result says where it landed.
-    expect(utility.path).toBe(`${track}/d${listener.split("/d")[1]}`);
-    expect((await order()).slice(-2)).toStrictEqual([utility.id, LISTENER]);
+    // d+ would be after the analyzer; the result says where it landed.
+    expect(utility.path).toBe(`${track}/d${analyzer.split("/d")[1]}`);
+    expect((await order()).slice(-2)).toStrictEqual([utility.id, ANALYZER]);
 
     const first = await create("EQ Eight", `${track}/d0`);
 
     expect((await order())[0]).toBe(first.id);
 
-    // A second listener goes last, after the first.
-    const second = await createTestDeviceAt(ctx.client!, LISTENER, track);
+    // A second analyzer goes last, after the first.
+    const second = await createTestDeviceAt(ctx.client!, ANALYZER, track);
 
     expect(second).toBe(`${track}/d${(await order()).length - 1}`);
 
-    // A move from the front to d+ stops before the listeners.
+    // A move from the front to d+ stops before the analyzers.
     await call("ppal-update-device", {
       id: first.id,
       toPath: `${track}/d+`,
@@ -608,11 +608,11 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     expect((await order()).slice(-4)).toStrictEqual([
       utility.id,
       first.id,
-      LISTENER,
-      LISTENER,
+      ANALYZER,
+      ANALYZER,
     ]);
 
-    // A device added outside Producer Pal: both listeners, placed through a
+    // A device added outside Producer Pal: both analyzers, placed through a
     // temp track, still follow their chain and move back to the end.
     const count = (await order()).length;
     const loaded = await fetch(
@@ -630,7 +630,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     expect(loaded.ok).toBe(true);
     await expect
       .poll(async () => (await order()).slice(-2), { timeout: 10_000 })
-      .toStrictEqual([LISTENER, LISTENER]);
+      .toStrictEqual([ANALYZER, ANALYZER]);
     expect(await order()).toHaveLength(count + 1);
   });
 
@@ -644,7 +644,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
 
     await addLoop(track);
 
-    const older = await create(LISTENER, `${track}/d+`);
+    const older = await create(ANALYZER, `${track}/d+`);
 
     await call("ppal-update-device", { id: older.id, name: "PPal Listener" });
 
@@ -652,7 +652,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
 
     expect(await deviceOrder(track)).toStrictEqual([utility.id, older.id]);
 
-    await create(LISTENER, `${track}/d+`);
+    await create(ANALYZER, `${track}/d+`);
 
     const eq = await create("EQ Eight", `${track}/d+`);
 
@@ -661,7 +661,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
       utility.id,
       eq.id,
       older.id,
-      LISTENER,
+      ANALYZER,
     ]);
 
     await expect
@@ -684,23 +684,23 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
       utility.id,
       eq.id,
       older.id,
-      LISTENER,
+      ANALYZER,
     ]);
   });
 
-  it("appends a MIDI effect, a wrapped one and an instrument beside a listener", async () => {
+  it("appends a MIDI effect, a wrapped one and an instrument beside an analyzer", async () => {
     const track = await createBareTrack({ type: "midi" });
     const synth = await create("Operator", track);
 
-    await createTestDeviceAt(ctx.client!, LISTENER, track);
+    await createTestDeviceAt(ctx.client!, ANALYZER, track);
 
-    // Live puts these in front of the synth, not at the listener's index.
+    // Live puts these in front of the synth, not at the analyzer's index.
     const arp = await create("Arpeggiator", `${track}/d+`);
 
     expect(await deviceOrder(track)).toStrictEqual([
       arp.id,
       synth.id,
-      LISTENER,
+      ANALYZER,
     ]);
 
     const rack = await call<{ id: string }>("ppal-update-device", {
@@ -712,21 +712,21 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     expect(await deviceOrder(track)).toStrictEqual([
       rack.id,
       synth.id,
-      LISTENER,
+      ANALYZER,
     ]);
 
     // An instrument goes in front of an audio effect the same way.
     const other = await createBareTrack({ type: "midi" });
     const utility = await create("Utility", other);
 
-    await createTestDeviceAt(ctx.client!, LISTENER, other);
+    await createTestDeviceAt(ctx.client!, ANALYZER, other);
 
     const instrument = await create("Operator", `${other}/d+`);
 
     expect(await deviceOrder(other)).toStrictEqual([
       instrument.id,
       utility.id,
-      LISTENER,
+      ANALYZER,
     ]);
   });
 });

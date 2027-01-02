@@ -142,8 +142,8 @@ export function probePluginHost(
 }
 
 /** Where one PPal Analyzer is in measuring a play. */
-interface ListenerStatus {
-  /** It hasn't heard the transport stop */
+interface AnalyzerStatus {
+  /** It hasn't noticed the transport stop */
   playing: boolean;
   /** The last bar is still to be filed */
   filing: boolean;
@@ -153,9 +153,9 @@ interface ListenerStatus {
  * Ask every PPal Analyzer in the Set where it is. The request names no device,
  * so plug-in host wrappers ignore it, and a Set with none answers with nothing
  * at once.
- * @returns One status per listener
+ * @returns One status per analyzer
  */
-export function askListenerStatus(): ListenerStatus[] {
+export function askAnalyzerStatus(): AnalyzerStatus[] {
   // The old name stays: 2.7.0 devices answer only this op.
   return channel
     .probeAll(JSON.stringify({ op: "listener_status" }))

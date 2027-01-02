@@ -28,7 +28,7 @@ import {
 } from "#src/tools/shared/remote-script/outdated-remote-script.ts";
 import { manageOffered } from "#src/tools/shared/remote-script/remote-script-setup.ts";
 import { errorWithChainsLeft } from "#src/tools/shared/device/helpers/path/chains-left.ts";
-import { isListenerItem } from "#src/tools/device/placement/keep-last-listener.ts";
+import { isAnalyzerItemName } from "#src/tools/device/placement/analyzer-device-name.ts";
 import { moveDeviceIntoContainer } from "#src/tools/device/update/helpers/move-device.ts";
 import {
   remoteScriptExpiry,
@@ -272,7 +272,8 @@ async function loadAndMove(
         target,
         deviceName,
         path,
-        isListenerItem(item.name),
+        // By name: its script may not be up to answer yet.
+        isAnalyzerItemName(item.name),
       );
 
       const placed: CreatedDevice = {
@@ -566,7 +567,7 @@ function loadFailure(
  * @param target - Where it goes
  * @param deviceName - The device as the call named it
  * @param path - The path as the call wrote it
- * @param listener - Whether the item is the PPal Analyzer, which can't be
+ * @param analyzer - Whether the item is the PPal Analyzer, which can't be
  *   asked yet
  */
 function moveIntoPlace(
@@ -574,14 +575,14 @@ function moveIntoPlace(
   target: CreationTarget,
   deviceName: string,
   path: string,
-  listener: boolean,
+  analyzer: boolean,
 ): void {
   const { position } = insertionPosition(target);
   // No source chain: the device comes off a temp track, so there is no chain
   // mixer to carry or leave behind.
   const move = moveDeviceIntoContainer(
     device,
-    { container: target.container, position, listener },
+    { container: target.container, position, analyzer },
     null,
     path,
   );

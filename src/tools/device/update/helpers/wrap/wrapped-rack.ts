@@ -9,8 +9,8 @@ import {
 import { appendChain } from "#src/tools/shared/device/helpers/chain-auto-creation.ts";
 import {
   positionBeforeKeepLast,
-  refreshListener,
-} from "#src/tools/device/placement/keep-last-listener.ts";
+  refreshAnalyzer,
+} from "#src/tools/device/placement/keep-last-analyzer.ts";
 import { nativeDeviceKind } from "#src/tools/shared/device/helpers/path/device-fit.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { automationGone } from "#src/tools/shared/helpers/target-notes.ts";
@@ -79,7 +79,7 @@ export function insertRack(
   // for "no index" — that puts the rack first.
   const asked =
     position === container.getChildCount("devices") ? null : position;
-  // Never past a listener that keeps itself last.
+  // Never past an analyzer that keeps itself last.
   const slot = positionBeforeKeepLast(container, asked, {
     leaving,
     kind: nativeDeviceKind(rackName),
@@ -159,7 +159,7 @@ export function moveDevicesIntoChain(
     const end = chain.getChildCount("devices");
 
     liveSet.call("move_device", toLiveApiId(device.id), chainId, end);
-    refreshListener(device);
+    refreshAnalyzer(device);
   }
 
   for (const { param, value, device } of ordered) {

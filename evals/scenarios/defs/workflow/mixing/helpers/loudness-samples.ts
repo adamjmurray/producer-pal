@@ -3,8 +3,8 @@
 
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { setupCall as call } from "../listener-checks.ts";
-import { removeDevices } from "./listened-take.ts";
+import { setupCall as call } from "../analyzer-checks.ts";
+import { removeDevices } from "./measured-take.ts";
 import { type Frame, writeWav } from "./wav-file.ts";
 
 // Two bars at 120 BPM.

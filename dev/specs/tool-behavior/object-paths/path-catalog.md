@@ -124,7 +124,7 @@ places a device in a chain: `ppal-create-device` (native, browser and plug-in
 loads), `toPath` of `ppal-update-device` (a move, or a `wrapInRack` rack) and
 `ppal-duplicate`. An analyzer placed itself goes last as asked, since analyzers
 ignore each other. With Keep Last off, or for an analyzer built before the
-setting, devices go exactly where asked. See `dev/live-api/listener.md`.
+setting, devices go exactly where asked. See `dev/live-api/analyzer.md`.
 
 Live's `insert_chain` only ever appends, so neither `c+` nor `c<n>` can mean
 "insert at n": `c<n>` fills in the chains up to n, and `c+` adds one past the

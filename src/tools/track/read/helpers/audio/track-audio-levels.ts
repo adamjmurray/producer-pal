@@ -1,9 +1,9 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { type AudioMetrics } from "./listener-reading.ts";
+import { type AudioMetrics } from "./analyzer-reading.ts";
 
-// listener.js sends `above` for these levels: -3 dBFS, then every 3 dB down.
+// analyzer.js sends `above` for these levels: -3 dBFS, then every 3 dB down.
 const ABOVE_STEP_DB = 3;
 const ABOVE_COUNT = 8;
 // A share under this reads as none: under a sample in ten thousand.
@@ -12,7 +12,7 @@ const MIN_PERCENT = 0.01;
 /**
  * The fields that say how a reading's level is spread: the loudness a part
  * mostly sits at, how much of it is near full scale, and how far its highest
- * peaks stand out. For setting a compressor, limiter or clipper. Listeners
+ * peaks stand out. For setting a compressor, limiter or clipper. Analyzers
  * built before a field don't send it, and one that doesn't look right is left
  * out.
  * @param m - A reading's numbers
@@ -42,7 +42,7 @@ function loudnessSpread(spread: unknown): string | undefined {
 }
 
 // Only the levels some of the samples are above, with two significant digits.
-// A valid field with none says so: leaving it out reads like an old listener.
+// A valid field with none says so: leaving it out reads like an old analyzer.
 function timeAbove(counts: unknown): string | undefined {
   if (
     !Array.isArray(counts) ||

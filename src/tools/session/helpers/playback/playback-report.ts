@@ -8,7 +8,7 @@ import {
   type Done,
   type MaybePromise,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
-import { awaitListeners } from "#src/tools/track/read/helpers/audio/listener-settling.ts";
+import { awaitAnalyzers } from "#src/tools/track/read/helpers/audio/analyzer-settling.ts";
 import {
   PLAY_ARRANGEMENT,
   readStartTime,
@@ -111,13 +111,13 @@ export function reportPlayback(
   const { action, heldStop, liveSet } = checked;
   const forStop = waitsForStop(checked);
   const landedAt = forStop ? autoStopLandedAt(heldStop) : null;
-  // Before the listener wait: a stop that runs during it clears how the last
+  // Before the analyzer wait: a stop that runs during it clears how the last
   // armed stop ended, which wait-for-stop repeats.
   const stopLine =
     (forStop ? autoStopLine(liveSet, heldStop) : null) ?? noStopLine(checked);
   const stoppedAt = action === STOP ? Date.now() : landedAt;
   const replayed = stoppedAt == null ? null : playingAgain(liveSet, stoppedAt);
-  const waited = replayed == null || awaitListeners(replayed);
+  const waited = replayed == null || awaitAnalyzers(replayed);
 
   // A hold outlasts Live's lag in is_playing, so it is read, not predicted. A
   // stop still armed can be moments from its start, which Live answers late on.

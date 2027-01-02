@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { addListenedTake, type Take } from "./listened-take.ts";
+import { addMeasuredTake, type Take } from "./measured-take.ts";
 
 // The two recordings land after the Set's four MIDI tracks and the Producer
 // Pal track.
@@ -35,7 +35,7 @@ const TAKES: Take[] = [
  */
 export async function addPeakShapeTakes(client: Client): Promise<void> {
   for (const take of TAKES) {
-    await addListenedTake(client, take, SECONDS);
+    await addMeasuredTake(client, take, SECONDS);
   }
 }
 

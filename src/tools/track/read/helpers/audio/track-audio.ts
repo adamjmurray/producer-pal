@@ -2,25 +2,25 @@
 // SPDX-License-Identifier: MIT
 
 import {
-  askListener,
+  askAnalyzer,
   type AudioMetrics,
   type AudioTarget,
-  barsHeard,
-  unheard,
-  findListenerReading,
-  FROZEN_UNHEARD,
-  heardVsChange,
+  barsMeasured,
+  noBarsMessage,
+  findAnalyzerReading,
+  FROZEN_UNMEASURED,
+  measuredVsChange,
   isCeiling,
-  LISTENER_BANDS,
-  type ListenerBand,
-  type ListenerReading,
+  ANALYZER_BANDS,
+  type AnalyzerBand,
+  type AnalyzerReading,
   parseAudioTarget,
   parseBarRange,
   playBars,
   SILENCE_LUFS,
   sentence,
   type SideMid,
-} from "./listener-reading.ts";
+} from "./analyzer-reading.ts";
 import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
 import { isFrozenTrack } from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
 import { ANALYZER_NAME } from "#src/tools/device/placement/analyzer-device-name.ts";
@@ -37,12 +37,12 @@ const CLEAN_UP =
   "When the user is done, delete the analyzers you added (ppal-delete): they cost CPU while Live plays.";
 
 // It measures what reaches it, so it goes last in the chain.
-const ADD_LISTENER = `No analyzer on this track. Each one costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="${ANALYZER_NAME}" path="<track path>/d+".`;
+const ADD_ANALYZER = `No analyzer on this track. Each one costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="${ANALYZER_NAME}" path="<track path>/d+".`;
 
 const NOT_LAST =
   "This analyzer isn't last in the chain, so it misses the devices after it: move it to the end (ppal-update-device toPath), unless you're measuring the input to the device after it.";
 
-// The fader comes after the listener, so a model that turns it sees no change.
+// The fader comes after the analyzer, so a model that turns it sees no change.
 const FADER_AFTER =
   "To change an analyzer's readings, use a device before it (a Utility for level or pan): the track's fader, pan and mute come after it.";
 
@@ -87,23 +87,23 @@ function audioReport(
   }
 
   if (isFrozenTrack(track)) {
-    return sentence(FROZEN_UNHEARD);
+    return sentence(FROZEN_UNMEASURED);
   }
 
   const devices = track.getChildren("devices");
-  const listener = findListenerReading(
+  const analyzer = findAnalyzerReading(
     devices,
     parseAudioTarget(analysisParam(args, "analysisRange").value),
   );
 
-  if (listener == null) {
-    return `${ADD_LISTENER} Then ${playBars(canPlay, TO_MEASURE)}.`;
+  if (analyzer == null) {
+    return `${ADD_ANALYZER} Then ${playBars(canPlay, TO_MEASURE)}.`;
   }
 
   const lines = [
     notInMix(track, category),
-    measuredReport(track, listener, args, canPlay, category),
-    devices.at(-1)?.id === listener.id ? undefined : NOT_LAST,
+    measuredReport(track, analyzer, args, canPlay, category),
+    devices.at(-1)?.id === analyzer.id ? undefined : NOT_LAST,
     FADER_AFTER,
     CLEAN_UP,
   ];
@@ -113,14 +113,14 @@ function audioReport(
 
 function measuredReport(
   track: LiveAPI,
-  listener: { id: string; reading: ListenerReading },
+  analyzer: { id: string; reading: AnalyzerReading },
   args: ReadTrackArgs,
   canPlay: boolean,
   category: string,
 ): string {
-  const mine = listener.reading;
-  // Others feed it, so its listener hears their pans: left vs right means
-  // something. A plain track's listener sits before its own pan.
+  const mine = analyzer.reading;
+  // Others feed it, so its analyzer measures them after their pans: left vs
+  // right means something. A plain track's analyzer sits before its own pan.
   const mix = category === "master" || isGroupTrack(track);
 
   if (mine.allBars === "") {
@@ -130,7 +130,7 @@ function measuredReport(
   }
 
   if (mine.metrics == null) {
-    return unheard(mine, canPlay, category === "regular");
+    return noBarsMessage(mine, canPlay, category === "regular");
   }
 
   const compareRange = parseAudioTarget(
@@ -139,10 +139,10 @@ function measuredReport(
   const other =
     compareRange == null
       ? undefined
-      : (askListener(listener.id, compareRange) ?? unmeasured(compareRange));
+      : (askAnalyzer(analyzer.id, compareRange) ?? unmeasured(compareRange));
   // Before and after a change, name both sides so the pair reads as one.
   const timing =
-    other?.metrics != null && [mine, other].some(heardBefore)
+    other?.metrics != null && [mine, other].some(measuredBefore)
       ? "all"
       : "before";
   const lines = [describe(mine, mine.metrics, timing, mix)];
@@ -153,8 +153,8 @@ function measuredReport(
       `${span(mine)} → ${span(other)} (each change shown as first value → second value): ${diff(mine.metrics, other.metrics, mix)}`,
     );
   } else if (other != null) {
-    lines.push(unheard(other, canPlay, category === "regular"));
-  } else if (heardBefore(mine)) {
+    lines.push(noBarsMessage(other, canPlay, category === "regular"));
+  } else if (measuredBefore(mine)) {
     lines.push(`${REPLAY}: ${playBars(canPlay, "them again")}, then read.`);
   }
 
@@ -208,13 +208,13 @@ function badRange(args: ReadTrackArgs): string | undefined {
   return undefined;
 }
 
-function unmeasured(target: AudioTarget): ListenerReading {
+function unmeasured(target: AudioTarget): AnalyzerReading {
   return "slot" in target
     ? { range: [1, 1], measuredBars: "", allBars: "", slot: target.slot }
     : { range: target, measuredBars: "", allBars: "" };
 }
 
-function span({ range: [from, to], slot }: ListenerReading): string {
+function span({ range: [from, to], slot }: AnalyzerReading): string {
   if (slot != null) {
     return `clip s${slot}`;
   }
@@ -223,7 +223,7 @@ function span({ range: [from, to], slot }: ListenerReading): string {
 }
 
 function describe(
-  reading: ListenerReading,
+  reading: AnalyzerReading,
   m: AudioMetrics,
   timing: "before" | "all",
   mix: boolean,
@@ -231,13 +231,13 @@ function describe(
   const sideMid = Object.entries(m.width)
     .map(([band, db]) => `${band} ${sideMidLabel(db)}`)
     .join(" ");
-  const dbfs = LISTENER_BANDS.map(
+  const dbfs = ANALYZER_BANDS.map(
     (band) => `${band} ${bandLevel(m, band, m.absBands)}`,
   ).join(" ");
   const flags = flagsOf(m).join(",") || "none";
 
   return [
-    `${barsHeard(reading, timing)}: pk ${m.peak} lufs ${m.lufs} cr ${m.crest}`,
+    `${barsMeasured(reading, timing)}: pk ${m.peak} lufs ${m.lufs} cr ${m.crest}`,
     ...levelFields(m),
     `corr ${m.corr} low ${m.lowCorr}`,
     `S/M ${sideMid}`,
@@ -319,7 +319,7 @@ function diff(a: AudioMetrics, b: AudioMetrics, mix: boolean): string {
     }
   }
 
-  for (const band of LISTENER_BANDS) {
+  for (const band of ANALYZER_BANDS) {
     for (const [label, key] of [
       ["dBFS", "absBands"],
       ["rel", "bands"],
@@ -345,16 +345,16 @@ function diff(a: AudioMetrics, b: AudioMetrics, mix: boolean): string {
 
 function bandLevel(
   m: AudioMetrics,
-  band: ListenerBand,
-  levels: Record<ListenerBand, number>,
+  band: AnalyzerBand,
+  levels: Record<AnalyzerBand, number>,
 ): string {
   const level = Math.round(levels[band]);
 
   return isCeiling(m, band) ? `≤${level}` : `${level}`;
 }
 
-function heardBefore(reading: ListenerReading): boolean {
-  const when = heardVsChange(reading);
+function measuredBefore(reading: AnalyzerReading): boolean {
+  const when = measuredVsChange(reading);
 
   return when === "before" || when === "partly before";
 }

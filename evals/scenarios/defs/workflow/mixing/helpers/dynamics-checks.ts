@@ -4,7 +4,7 @@
 import { TOOLS } from "#evals/shared/tool-names.ts";
 import { getToolCalls } from "../../../../assertions/index.ts";
 import { type EvalTurnResult } from "../../../../types.ts";
-import { argText, readsAudioOf } from "../listener-checks.ts";
+import { argText, readsAudioOf } from "../analyzer-checks.ts";
 
 // Stock devices that limit, compress or clip.
 const DYNAMICS =

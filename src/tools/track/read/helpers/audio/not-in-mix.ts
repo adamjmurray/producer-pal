@@ -13,7 +13,7 @@ export interface MixMute {
 
 /**
  * Why a track isn't heard in the mix right now, for the top of its audio
- * reading: a listener sits before the mute, so a muted track still reads in
+ * reading: an analyzer sits before the mute, so a muted track still reads in
  * full. Mute is read now, not when the bars played.
  * @param track - The track read
  * @param category - "regular", "return" or "master"
