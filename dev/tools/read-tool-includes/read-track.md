@@ -71,15 +71,17 @@ Adds track-level mixer properties. Fields are merged into the track object.
 | `leftPan`     | `number`   | Left split pan (split mode only)                               |
 | `rightPan`    | `number`   | Right split pan (split mode only)                              |
 | `sends`       | `Send[]`   | Send levels; each `{ gainDb, return }` (omitted when no sends) |
-| `automation`  | `string[]` | Mixer fields with an arrangement lane (see below)              |
+| `automation`  | `string[]` | Mixer fields and mute with an arrangement lane (see below)     |
 
 `automation` names fields as the result does (`gainDb`, `pan` or
 `leftPan`/`rightPan`, `send <return name>`), with ` (overridden)` after one the
-user overrode: `["gainDb", "pan (overridden)", "send A-Echo"]`. Omitted when
-nothing is automated. A regular track that plays from Session (a session clip
-playing, or stopped in Session) reports no lane state, so the field is omitted
-and the track's `detail` says the automation is unknown. Return and main tracks
-always report.
+user overrode: `["gainDb", "pan (overridden)", "send A-Echo", "mute"]`. `mute`
+is the track's on/off button: while it's listed, `state` only says whether the
+track is muted right now. The main track has no mute. Omitted when nothing is
+automated. A regular track that plays from Session (a session clip playing, or
+stopped in Session) reports no lane state, so the field is omitted and the
+track's `detail` says the automation is unknown. Return and main tracks always
+report.
 
 Device-structural includes (`chains`, `return-chains`, `drum-pads`) are not
 available at this level. Use `ppal-read-device` for chain/drum-pad detail.

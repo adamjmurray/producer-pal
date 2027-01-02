@@ -35,6 +35,9 @@ interface SetupTrackMixerMocksOptions {
   rightSplitId?: string;
   rightSplitExists?: boolean;
   rightSplitProperties?: Record<string, unknown>;
+  activatorId?: string;
+  activatorExists?: boolean;
+  activatorProperties?: Record<string, unknown>;
   sendIds?: string[];
   sendValues?: number[];
   sendProperties?: Record<string, unknown>[];
@@ -60,6 +63,9 @@ interface ResolvedTrackMixerMocksOptions {
   rightSplitId: string;
   rightSplitExists: boolean;
   rightSplitProperties: Record<string, unknown>;
+  activatorId: string;
+  activatorExists: boolean;
+  activatorProperties: Record<string, unknown>;
   sendIds: string[];
   sendValues: number[];
   sendProperties: Record<string, unknown>[];
@@ -97,6 +103,9 @@ const DEFAULT_TRACK_MIXER_OPTIONS: ResolvedTrackMixerMocksOptions = {
   rightSplitId: "right_split_param_1",
   rightSplitExists: true,
   rightSplitProperties: {},
+  activatorId: "activator_param_1",
+  activatorExists: true,
+  activatorProperties: {},
   sendIds: [],
   sendValues: [],
   sendProperties: [],
@@ -148,6 +157,9 @@ export function setupTrackMock(
  * @param options.rightSplitId - Right split parameter ID
  * @param options.rightSplitExists - Whether right split parameter exists
  * @param options.rightSplitProperties - Right split property overrides
+ * @param options.activatorId - Track activator parameter ID
+ * @param options.activatorExists - Whether track activator parameter exists
+ * @param options.activatorProperties - Track activator property overrides
  * @param options.sendIds - Send parameter IDs
  * @param options.sendValues - Send parameter values in dB
  * @param options.sendProperties - Per-send property overrides, by send index
@@ -220,6 +232,14 @@ export function setupTrackMixerMocks(
     rightSplitId: resolved.rightSplitId,
     rightSplitPath,
     rightSplitProperties: resolved.rightSplitProperties,
+  });
+
+  setupDeviceParameter({
+    exists: resolved.activatorExists,
+    id: resolved.activatorId,
+    path: `${mixerPath} track_activator`,
+    defaultProperties: { value: 1 },
+    properties: resolved.activatorProperties,
   });
 
   sends.push(

@@ -44,8 +44,9 @@ interface MixerResult {
   leftPan?: unknown;
   rightPan?: unknown;
   sends?: SendInfo[];
-  /** The mixer fields with an arrangement lane, "(overridden)" where the user
-   * overrode it. Omitted when none, or when the track plays from Session. */
+  /** The mixer fields (and mute) with an arrangement lane, "(overridden)" where
+   * the user overrode it. Omitted when none, or when the track plays from
+   * Session. */
   automation?: string[];
   /** What the mixer read couldn't line up; goes on the track's own entry */
   detail?: string;
@@ -249,6 +250,16 @@ export function readMixerProperties(
         ...(info == null ? {} : { returnId: info.id }),
       };
     });
+  }
+
+  // Mute drives the track activator, which can carry an arrangement lane. The
+  // main track has no mute.
+  if (track.category !== "master") {
+    const activator = mixer.child("track_activator");
+
+    if (activator.exists()) {
+      automatable.push(["mute", activator]);
+    }
   }
 
   addAutomation(result, track, automatable);

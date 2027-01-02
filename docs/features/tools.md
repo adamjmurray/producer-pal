@@ -298,8 +298,8 @@ be copied when the Producer Pal remote script is running.
   Rack: `Instrument Rack (Operator, Wavetable)`
 - Check track states (muted, soloed, armed)
 - View mixer properties: gain, pan, panning mode, and send levels
-- See which mixer fields have arrangement automation. Left out, with a reason,
-  while the track plays from Session
+- See which mixer fields, mute included, have arrangement automation. Left out,
+  with a reason, while the track plays from Session
 - With a PPal Analyzer on the track, measure it while Live plays: level, stereo
   width, phase and frequency balance. On the main track or a group, also see
   left vs right per band, and which tracks make up each band after their faders
