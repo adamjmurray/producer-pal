@@ -32,7 +32,9 @@ track's automation lane over exactly the span of the clip. A few things follow:
 - **It can't read the points back or clear it.** Live's API doesn't show a
   track's arrangement automation (Producer Pal can tell which parameters have a
   lane). To change it, write it again: that overwrites the lane over the clip's
-  span. After the clip ends, the lane returns to its old value.
+  span. After the clip ends, the lane returns to its old value. A coding agent
+  can read the points of the last saved file with the
+  [`ableton-read-als` skill](/guide/skills#companion-skills).
 - **The automation stays on the track.** If you move the clip, the automation
   stays where it was. Automate the arrangement last, once the clips stop moving.
 - **The clip gets a new ID.** The clip itself (notes, audio, settings) is kept.
