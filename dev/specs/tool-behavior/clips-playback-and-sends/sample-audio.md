@@ -16,12 +16,17 @@ clips.
   when the take ends, so a partial file can't be played. The clip's `recording`
   flag goes away once the file is complete. An arrangement take isn't a clip
   until it ends.
+- **A locked file is read by Live and sent as WAV.** On Windows, Live keeps a
+  new take locked after it ends. The WAV is always 24-bit, since the file's
+  header can't be read. The entry doesn't mention the change. The file counts
+  toward the limit at its size on disk; a 16-bit one makes a WAV half as big
+  again, so it can still be refused as it is read.
 - **Audio blocks follow the text, in entry order**, one per file sent.
-- **Files are sent as stored, except FLAC and two kinds of AIFF.** Uncompressed
-  AIFF is repackaged as WAV (same samples, `audio/wav`) so more models can
-  understand it. That covers plain AIFF, and AIFF-C of type `NONE`, `twos`,
-  `sowt`, `in24`, `in32`, `fl32`, `FL32`, `fl64` or `FL64`, at 8, 16, 24 or 32
-  bits (64 for `fl64` and `FL64`). Other bit depths go as stored, with no
+- **Other files are sent as stored, except FLAC and two kinds of AIFF.**
+  Uncompressed AIFF is repackaged as WAV (same samples, `audio/wav`) so more
+  models can understand it. That covers plain AIFF, and AIFF-C of type `NONE`,
+  `twos`, `sowt`, `in24`, `in32`, `fl32`, `FL32`, `fl64` or `FL64`, at 8, 16, 24
+  or 32 bits (64 for `fl64` and `FL64`). Other bit depths go as stored, with no
   caution. Any other AIFF-C but `able`, and a malformed file, also goes as
   stored. The entry doesn't mention the change.
 - **Files aren't shrunk or cropped.** Converting to 16-bit mono WAV or to MP3
@@ -45,8 +50,9 @@ clips.
   tag first; one whose WAV alone would be over the limit; one whose header there
   was no time to read; and one Max gives no audio for, as when the Set holds an
   older device.
-- **FLAC headers are read after every other file's.** A slow one then can't use
-  up the time an encrypted AIFF needs, which can't be sent without its header.
+- **Files are checked two at a time, AIFFs first, for up to a second.** One slow
+  file then doesn't use up the time an encrypted AIFF needs, which can't be sent
+  without its header. Two slow ones at once can.
 - **Raw AAC (`.aac`) and any other compressed AIFF-C are sent with a caution**,
   like a FLAC sent as stored: GPT-6.3 Astra in Codex didn't understand them, but
   another model may. An AIFF whose header there was no time to read gets no
@@ -74,6 +80,7 @@ clips.
 | `not attached: the file is 12 MB, over the 10 MB limit per call`                             | Too big for any call                          |
 | `not attached: its 4 MB would pass the 10 MB limit per call; read this clip in another call` | Fits alone, but not with the files before it  |
 | `not attached: Live couldn't decode Ableton's encrypted AIFF`                                | AIFF-C of type `able`, and Live gave no audio |
+| `not attached: the file is in use, and Live couldn't read it`                                | It is locked, and Live gave no audio          |
 | `not attached: the request ran out of time`                                                  | No time is left to check or decode the file   |
 
 If Node can't answer the check, each audio clip gets `not attached: ` and the
@@ -83,14 +90,14 @@ Node checks each file again as it reads it, after the entries are written. A
 file it can't send then is the one case an entry can't carry: its block is
 replaced by `WARNING: sample-audio not attached: ` and one of these.
 
-In place of `<file>`, a decoded WAV says `an encrypted AIFF that Live decoded`
-or `a FLAC that Max decoded`.
+In place of `<file>`, a decoded WAV says `an encrypted AIFF that Live decoded`,
+`a file in use that Live decoded` or `a FLAC that Max decoded`.
 
-| Warning                                                     | When                                                                          |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `can't read <file>`                                         | It went away, or can't be read. Also a FLAC's WAV that isn't there            |
-| `unsupported file type: <file>`                             | We have no type for its extension                                             |
-| `Live couldn't decode Ableton's encrypted AIFF`             | An encrypted AIFF's WAV isn't there, or can't be read                         |
-| `Ableton's encrypted AIFF, which models can't read: <file>` | It changed since the check, or the check had no time or saw no AIFF extension |
-| `over the 10 MB limit per call: <file>`                     | It grew past what is left of the limit                                        |
-| `ran out of time reading <file>`                            | Reading the call's files took over 4 seconds, or the client went away         |
+| Warning                                                     | When                                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `can't read <file>`                                         | It went away, or can't be read. Also a locked file's or a FLAC's WAV that isn't there |
+| `unsupported file type: <file>`                             | We have no type for its extension                                                     |
+| `Live couldn't decode Ableton's encrypted AIFF`             | An encrypted AIFF's WAV isn't there, or can't be read                                 |
+| `Ableton's encrypted AIFF, which models can't read: <file>` | It changed since the check, or the check had no time or saw no AIFF extension         |
+| `over the 10 MB limit per call: <file>`                     | It grew past what is left of the limit, or is a locked 16-bit file's WAV              |
+| `ran out of time reading <file>`                            | Reading the call's files took over 4 seconds, or the client went away                 |

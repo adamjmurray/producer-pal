@@ -21,13 +21,17 @@ import {
 } from "./aiff/read-aifc-format.ts";
 import { audioMimeType } from "./audio-mime-type.ts";
 import {
+  decodedKind,
   deleteDecodedWavs,
-  isDecodedFlac,
-  isDecodedWav,
 } from "./decoded-wavs/decoded-wav-files.ts";
 import { unlessAborted } from "./unless-aborted.ts";
 
-const DECODED_AIFF_NAME = "an encrypted AIFF that Live decoded";
+/** What a warning calls a decoded WAV: its temp path would mean nothing. */
+const DECODED_NAMES = {
+  "encrypted-aiff": "an encrypted AIFF that Live decoded",
+  "in-use": "a file in use that Live decoded",
+  flac: "a FLAC that Max decoded",
+};
 
 /**
  * Append the audio files V8 listed on the response as MCP audio blocks, in
@@ -146,7 +150,7 @@ async function readAudio(
 
     return {
       problem:
-        name === DECODED_AIFF_NAME
+        decodedKind(file) === "encrypted-aiff"
           ? ABLETON_AIFF_NOT_DECODED
           : `can't read ${name}`,
     };
@@ -155,15 +159,12 @@ async function readAudio(
 
 /**
  * @param file - Absolute path
- * @returns What a warning calls it. A temp path would mean nothing to the
- * reader.
+ * @returns What a warning calls it
  */
 function nameFor(file: string): string {
-  if (isDecodedFlac(file)) {
-    return "a FLAC that Max decoded";
-  }
+  const kind = decodedKind(file);
 
-  return isDecodedWav(file) ? DECODED_AIFF_NAME : file;
+  return kind == null ? file : DECODED_NAMES[kind];
 }
 
 /**

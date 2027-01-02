@@ -33,7 +33,7 @@ part is a file beside it.
 - [tools/read-tool-includes/](tools/read-tool-includes/README.md) — what the
   read tools return, and their `include` param.
 - [tools/encrypted-aiff-sample-audio.md](tools/encrypted-aiff-sample-audio.md) —
-  how `sample-audio` has Live decode Ableton's encrypted AIFF.
+  how `sample-audio` has Live decode Ableton's encrypted AIFF and locked files.
 - [tools/memory-system/](tools/memory-system/README.md) — the LLM-managed memory
   and the `ppal-context` tool.
 

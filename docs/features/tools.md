@@ -449,7 +449,8 @@ Which files the model understands (tested with GPT-6.3 Astra in Codex, December
 - **Not understood:** compressed AIFF and raw AAC. They are sent as they are,
   and the clip's result says the model may not be able to read them
 - **Decoded by Live:** Ableton's own encrypted AIFF, which many factory samples
-  use. It is sent as WAV
+  use, and a new recording that Windows won't let other programs open yet. Both
+  are sent as WAV
 - **Decoded by Max:** FLAC. It is sent as WAV, same samples. One that can't be
   decoded, such as surround, is sent as it is, and the clip's result says the
   model may not be able to read it

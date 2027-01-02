@@ -10,10 +10,7 @@ import {
   type RegisteredMockObject,
   registerMockObject,
 } from "#src/test/mocks/mock-registry.ts";
-import {
-  decodeEncryptedAiff,
-  SAMPLE_DECODER,
-} from "../encrypted-aiff-decoding.ts";
+import { decodeWithLive, SAMPLE_DECODER } from "../live-decoding.ts";
 import {
   SAMPLE_DECODE_BUFFER,
   SAMPLE_DECODE_BUFFER_NAME,
@@ -21,7 +18,7 @@ import {
 
 const SOURCE = "/packs/Kick 1.aif";
 const DECODE: SampleAudioDecode = {
-  decoder: "live.drop",
+  kind: "encrypted-aiff",
   tempFile: "/tmp/a.wav",
   sampleType: "int24",
 };
@@ -120,7 +117,7 @@ class FakePatch {
   }
 }
 
-describe("decodeEncryptedAiff", () => {
+describe("decodeWithLive", () => {
   const globals = globalThis as { patcher?: unknown };
   let patch: FakePatch;
   let liveSet: RegisteredMockObject;
@@ -163,7 +160,7 @@ describe("decodeEncryptedAiff", () => {
   }
 
   it("writes the WAV, then undoes its own step", () => {
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
+    expect(decodeWithLive(SOURCE, DECODE)).toBe(true);
     expect(patch.log).toStrictEqual([
       "buffer sizeinsamps 1",
       `drop set ${SOURCE}`,
@@ -182,7 +179,7 @@ describe("decodeEncryptedAiff", () => {
   ])("sets over $what left in the drop, in one step", ({ old }) => {
     patch.history = [old];
 
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
+    expect(decodeWithLive(SOURCE, DECODE)).toBe(true);
     expect(patch.log).not.toContain("drop clear");
     expect(undos()).toBe(1);
     expect(patch.history).toStrictEqual([old]);
@@ -193,8 +190,8 @@ describe("decodeEncryptedAiff", () => {
   it("undoes one step each time when the drop keeps showing the file", () => {
     patch.keepsValueAfterUndo = true;
 
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
+    expect(decodeWithLive(SOURCE, DECODE)).toBe(true);
+    expect(decodeWithLive(SOURCE, DECODE)).toBe(true);
     expect(undos()).toBe(2);
     expect(patch.history).toStrictEqual([""]);
     expect(patch.userSteps).toBe(1);
@@ -206,7 +203,7 @@ describe("decodeEncryptedAiff", () => {
   ])("undoes nothing for a missing file, set in $what", ({ old }) => {
     patch.history = [old];
 
-    expect(decodeEncryptedAiff("/packs/gone.aif", DECODE)).toBe(false);
+    expect(decodeWithLive("/packs/gone.aif", DECODE)).toBe(false);
     expect(patch.log).toStrictEqual([
       "buffer sizeinsamps 1",
       "drop set /packs/gone.aif",
@@ -220,7 +217,7 @@ describe("decodeEncryptedAiff", () => {
     (emptyValue) => {
       patch.emptyValue = emptyValue;
 
-      expect(decodeEncryptedAiff("/packs/gone.aif", DECODE)).toBe(false);
+      expect(decodeWithLive("/packs/gone.aif", DECODE)).toBe(false);
       expect(liveSet.call).not.toHaveBeenCalled();
     },
   );
@@ -229,7 +226,7 @@ describe("decodeEncryptedAiff", () => {
     patch.files.set(SOURCE, null);
     patch.bufferFrames = 500;
 
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(false);
+    expect(decodeWithLive(SOURCE, DECODE)).toBe(false);
     expect(patch.log).toStrictEqual([
       "buffer sizeinsamps 1",
       `drop set ${SOURCE}`,
@@ -243,14 +240,14 @@ describe("decodeEncryptedAiff", () => {
     patch.history = [SOURCE];
     patch.files.set(SOURCE, null);
 
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(false);
+    expect(decodeWithLive(SOURCE, DECODE)).toBe(false);
     expect(liveSet.call).not.toHaveBeenCalled();
   });
 
   it("still undoes and frees the audio when a message throws", () => {
     patch.broken = "writewave";
 
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(false);
+    expect(decodeWithLive(SOURCE, DECODE)).toBe(false);
     expect(patch.log.slice(-2)).toStrictEqual(["undo", "buffer sizeinsamps 1"]);
     expect(patch.history).toStrictEqual([""]);
     expect(patch.bufferFrames).toBe(1);
@@ -285,7 +282,7 @@ describe("decodeEncryptedAiff", () => {
       patch.bufferFrames = 500;
       Object.assign(patch, { broken, brokenReading });
 
-      decodeEncryptedAiff(SOURCE, DECODE);
+      decodeWithLive(SOURCE, DECODE);
 
       expect(undos()).toBe(count);
       expect(patch.log.at(-1)).toBe("buffer sizeinsamps 1");
@@ -298,14 +295,14 @@ describe("decodeEncryptedAiff", () => {
       property === "can_undo" ? [0] : [1],
     );
 
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
+    expect(decodeWithLive(SOURCE, DECODE)).toBe(true);
     expect(liveSet.call).not.toHaveBeenCalled();
   });
 
   it("frees the audio even when the undo throws", () => {
     patch.broken = "undo";
 
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(false);
+    expect(decodeWithLive(SOURCE, DECODE)).toBe(false);
     expect(patch.log.slice(-2)).toStrictEqual(["undo", "buffer sizeinsamps 1"]);
     expect(patch.bufferFrames).toBe(1);
   });
@@ -324,7 +321,7 @@ describe("decodeEncryptedAiff", () => {
   ])("decodes nothing when %s", (_what, patcher) => {
     globals.patcher = patcher;
 
-    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(false);
+    expect(decodeWithLive(SOURCE, DECODE)).toBe(false);
     expect(patch.log).toStrictEqual([]);
   });
 });

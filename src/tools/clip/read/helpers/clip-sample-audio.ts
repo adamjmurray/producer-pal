@@ -5,6 +5,7 @@ import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-pro
 import { REQUEST_TIMEOUT_MS } from "#src/live-api-adapter/protocols/request-channel.ts";
 import {
   ABLETON_AIFF_NOT_DECODED,
+  FILE_IN_USE_NOT_READ,
   FLAC_CAUTION,
   SAMPLE_AUDIO_ROUTE,
   type SampleAudioCheckResult,
@@ -13,16 +14,17 @@ import {
 import { isDeadlineExceeded } from "#src/shared/max/v8-request-deadline.ts";
 import { REQUEST_OUT_OF_TIME } from "#src/tools/shared/validation/lists/named-targets.ts";
 import { type ReadClipResult } from "../read-clip.ts";
-import { decodeEncryptedAiff } from "./encrypted-aiff-decoding.ts";
 import { decodeFlac } from "./flac-decoding.ts";
+import { decodeWithLive } from "./live-decoding.ts";
 
 /** The file a clip sends, with any caution about it, or why it sends none. */
 type SentFile = { file: string; caution?: string | null } | { problem: string };
 
 /**
  * Say on each clip's entry whether its source file is attached, or why not.
- * Node decides, since only it can see the files. Ableton's encrypted AIFFs and
- * FLACs are decoded here, by Live and Max, and go as the WAV that makes.
+ * Node decides, since only it can see the files. Ableton's encrypted AIFFs,
+ * files in use and FLACs are decoded here, by Live and Max, and go as the WAV
+ * that makes.
  * @param entries - The clips the call read, in result order
  * @param deadline - The request deadline from ToolContext, if any
  * @returns The files to attach, each once, in result order
@@ -86,8 +88,8 @@ export async function attachClipAudio(
 
 /**
  * Decode one file, if there is time. A FLAC that won't decode goes as stored,
- * since some models can read it. None can read an encrypted AIFF.
- * @param file - Absolute path of an encrypted AIFF or a FLAC
+ * since some models can read it. The others can't be sent any other way.
+ * @param file - Absolute path
  * @param decode - How to decode it, and where the WAV goes
  * @param deadline - The request deadline, if any
  * @returns What to send
@@ -101,15 +103,22 @@ function decodeFile(
     return { problem: REQUEST_OUT_OF_TIME };
   }
 
-  if (decode.decoder === "buffer~") {
+  if (decode.kind === "flac") {
     return decodeFlac(file, decode)
       ? { file: decode.tempFile }
       : { file, caution: FLAC_CAUTION };
   }
 
-  return decodeEncryptedAiff(file, decode)
-    ? { file: decode.tempFile }
-    : { problem: ABLETON_AIFF_NOT_DECODED };
+  if (decodeWithLive(file, decode)) {
+    return { file: decode.tempFile };
+  }
+
+  return {
+    problem:
+      decode.kind === "in-use"
+        ? FILE_IN_USE_NOT_READ
+        : ABLETON_AIFF_NOT_DECODED,
+  };
 }
 
 /**

@@ -5,7 +5,8 @@ Most factory-pack samples are Ableton's own AIFF: AIFF-C with compression type
 `sample-audio` meets one, Live decrypts it, Max writes a temp WAV, and Node
 attaches that WAV and deletes it.
 
-A FLAC takes the same path without Live: see [FLAC](#flac).
+A file Live has locked takes the same path: see [Locked files](#locked-files). A
+FLAC takes it without Live: see [FLAC](#flac).
 
 What the tool answers is in the
 [sample audio spec](../specs/tool-behavior/clips-playback-and-sends/sample-audio.md).
@@ -17,8 +18,8 @@ What the tool answers is in the
    it answers with a decode plan: a temp WAV path and a sample type. The file
    counts toward the 10 MB limit at its WAV's size: frames × channels × bytes
    per sample, plus 104, since Max pads the WAV header with a `JUNK` chunk.
-2. **V8 decodes** (`src/tools/clip/read/helpers/encrypted-aiff-decoding.ts`),
-   one file at a time, while the request has time left. It lists the temp WAV in
+2. **V8 decodes** (`src/tools/clip/read/helpers/live-decoding.ts`), one file at
+   a time, while the request has time left. It lists the temp WAV in
    `audioFiles` in place of the source.
 3. **Node attaches** (`attach-sample-audio.ts`) the WAV like any other file,
    then deletes it, sent or not.
@@ -47,17 +48,36 @@ In the top level of `Producer_Pal.amxd`:
 | `buffer~ ppal-sample-decode` | `sample-decode-buffer` |
 
 V8 reaches both with `patcher.getnamed()`. A device whose patch lacks them
-answers `Live couldn't decode Ableton's encrypted AIFF`.
+answers as when Live gives no audio.
 
 Sending `set <path>` to `live.drop` decrypts the file and outputs a temp name
 that only Max objects can open. The patch loads it into the `buffer~`, and V8
 sends the `buffer~` `samptype` and `writewave`. The whole chain finishes inside
 one V8 call, in 10 to 30 ms for a small file, so nothing is awaited.
 
+## Locked files
+
+On Windows, Live keeps a take it recorded locked after the take ends. Every
+other open fails with `EBUSY`, including Max's own: a `buffer~` `replace` loads
+nothing. `live.drop` does load it.
+
+- **Node plans** kind `in-use` when opening a file fails with `EBUSY`. `stat`
+  and `access` both pass on a locked file, so the check has to open it.
+- **The header can't be read**, so the plan is always `int24`, and the size is
+  the one on disk.
+- In Live 12.4.17, a 24-bit mono take came out with the same samples as its
+  file, compared once deleting the track had unlocked it. It was still locked 30
+  seconds after the take ended, and after disarming the track.
+- **Another program can't lock a loaded clip's file**: Live holds it open, and
+  Windows refused the lock.
+
+Not tested: whether saving the Set unlocks it, 16 and 32-bit takes, and takes
+recorded as AIFF.
+
 ## FLAC
 
 Max's `buffer~` reads FLAC by itself, so `live.drop` stays out of it. The plan's
-`decoder` field says which one to use: `live.drop` or `buffer~`.
+`kind` field says which way to go.
 
 - **Node plans** from the `STREAMINFO` block (`flac/read-flac-format.ts`). The
   temp WAV's name starts with `flac-`, so a warning can say what it was.

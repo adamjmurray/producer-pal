@@ -11,7 +11,7 @@ import {
 
 const SOURCE = "/takes/Loop 1.flac";
 const DECODE: SampleAudioDecode = {
-  decoder: "buffer~",
+  kind: "flac",
   tempFile: "/tmp/a.wav",
   sampleType: "int24",
 };

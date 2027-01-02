@@ -13,18 +13,19 @@ import {
   writeBuffer,
 } from "./sample-decode-buffer.ts";
 
-/** Scripting name of the device's `live.drop`, which decrypts a file. */
+/** Scripting name of the device's `live.drop`, which has Live read a file. */
 export const SAMPLE_DECODER = "sample-decoder";
 
 /**
- * Have Live decrypt one of Ableton's AIFFs and Max write it as a WAV. It all
- * finishes inside this call: `live.drop` loads the `buffer~` through the patch,
- * and the WAV is written before `writewave` returns.
- * @param sourceFile - Absolute path of the encrypted file
+ * Have Live read a file only it can open, one of Ableton's encrypted AIFFs or
+ * one it has locked, and Max write it as a WAV. It all finishes inside this
+ * call: `live.drop` loads the `buffer~` through the patch, and the WAV is
+ * written before `writewave` returns.
+ * @param sourceFile - Absolute path of the file
  * @param decode - Where to write the WAV, and its sample format
  * @returns Whether Live decoded it
  */
-export function decodeEncryptedAiff(
+export function decodeWithLive(
   sourceFile: string,
   decode: SampleAudioDecode,
 ): boolean {
@@ -51,7 +52,7 @@ export function decodeEncryptedAiff(
  * was.
  * @param drop - The `live.drop`
  * @param buffer - The `buffer~` it loads
- * @param sourceFile - Absolute path of the encrypted file
+ * @param sourceFile - Absolute path of the file
  * @param decode - Where to write the WAV, and its sample format
  * @returns Whether Live decoded it
  */

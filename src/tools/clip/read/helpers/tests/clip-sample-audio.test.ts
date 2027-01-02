@@ -16,7 +16,7 @@ import { resolveToolSchema } from "#src/tools/shared/tool-framework/resolve-tool
 import { toolDefReadClip } from "../../read-clip.def.ts";
 import { readClip, readOneClip, type ReadClipResult } from "../../read-clip.ts";
 import { attachClipAudio } from "../clip-sample-audio.ts";
-import { decodeEncryptedAiff } from "../encrypted-aiff-decoding.ts";
+import { decodeWithLive } from "../live-decoding.ts";
 import { decodeFlac } from "../flac-decoding.ts";
 import {
   createClipProps44,
@@ -32,8 +32,8 @@ vi.mock(
   }),
 );
 
-vi.mock(import("../encrypted-aiff-decoding.ts"), () => ({
-  decodeEncryptedAiff: vi.fn(),
+vi.mock(import("../live-decoding.ts"), () => ({
+  decodeWithLive: vi.fn(),
 }));
 
 vi.mock(import("../flac-decoding.ts"), () => ({ decodeFlac: vi.fn() }));
@@ -72,7 +72,7 @@ async function readAudio(
 describe("readClip include sample-audio", () => {
   beforeEach(() => {
     vi.mocked(requestNode).mockReset();
-    vi.mocked(decodeEncryptedAiff).mockReset();
+    vi.mocked(decodeWithLive).mockReset();
     vi.mocked(decodeFlac).mockReset();
   });
 
@@ -319,14 +319,14 @@ describe("readClip include sample-audio", () => {
     expect(requestNode).not.toHaveBeenCalled();
   });
 
-  describe("with Ableton's encrypted AIFFs", () => {
+  describe("with files only Live can open", () => {
     const decodeA: SampleAudioDecode = {
-      decoder: "live.drop",
+      kind: "encrypted-aiff",
       tempFile: "/tmp/a.wav",
       sampleType: "int16",
     };
     const decodeB: SampleAudioDecode = {
-      decoder: "live.drop",
+      kind: "encrypted-aiff",
       tempFile: "/tmp/b.wav",
       sampleType: "int24",
     };
@@ -337,7 +337,7 @@ describe("readClip include sample-audio", () => {
       audioClip(2, "/packs/a.aif");
       audioClip(3, "/packs/b.aif");
       answerCheck([null, null, null], undefined, [null, decodeA, decodeB]);
-      vi.mocked(decodeEncryptedAiff).mockReturnValue(true);
+      vi.mocked(decodeWithLive).mockReturnValue(true);
 
       const { result, context } = await readAudio("t0/s0,t0/s1,t0/s2,t0/s3");
       const entries = result as ReadClipResult[];
@@ -353,7 +353,7 @@ describe("readClip include sample-audio", () => {
         "/tmp/a.wav",
         "/tmp/b.wav",
       ]);
-      expect(vi.mocked(decodeEncryptedAiff).mock.calls).toStrictEqual([
+      expect(vi.mocked(decodeWithLive).mock.calls).toStrictEqual([
         ["/packs/a.aif", decodeA],
         ["/packs/b.aif", decodeB],
       ]);
@@ -367,7 +367,7 @@ describe("readClip include sample-audio", () => {
       audioClip(1, "/packs/b.aif");
       audioClip(2, "/packs/a.aif");
       answerCheck([null, null], undefined, [decodeA, decodeB]);
-      vi.mocked(decodeEncryptedAiff)
+      vi.mocked(decodeWithLive)
         .mockReturnValueOnce(false)
         .mockReturnValueOnce(true);
 
@@ -377,6 +377,27 @@ describe("readClip include sample-audio", () => {
         (result as ReadClipResult[]).map((e) => e.sampleAudio),
       ).toStrictEqual([failed, "attached", failed]);
       expect(context.audioFiles).toStrictEqual(["/tmp/b.wav"]);
+    });
+
+    it("has Live decode a file in use too, and says when it can't", async () => {
+      const inUse: SampleAudioDecode = { ...decodeA, kind: "in-use" };
+
+      audioClip(0, "/takes/a.wav");
+      audioClip(1, "/takes/b.wav");
+      answerCheck([null, null], undefined, [inUse, inUse]);
+      vi.mocked(decodeWithLive)
+        .mockReturnValueOnce(true)
+        .mockReturnValueOnce(false);
+
+      const { result, context } = await readAudio("t0/s0,t0/s1");
+
+      expect(
+        (result as ReadClipResult[]).map((e) => e.sampleAudio),
+      ).toStrictEqual([
+        "attached",
+        "not attached: the file is in use, and Live couldn't read it",
+      ]);
+      expect(context.audioFiles).toStrictEqual(["/tmp/a.wav"]);
     });
 
     it("stops decoding once the request is out of time", async () => {
@@ -390,7 +411,7 @@ describe("readClip include sample-audio", () => {
         audioClip(2, "/takes/ok.wav");
         audioClip(3, "/packs/b.aif");
         answerCheck([null, null, null], undefined, [decodeA, decodeB, null]);
-        vi.mocked(decodeEncryptedAiff).mockImplementation(() => {
+        vi.mocked(decodeWithLive).mockImplementation(() => {
           vi.advanceTimersByTime(1500);
 
           return true;
@@ -405,7 +426,7 @@ describe("readClip include sample-audio", () => {
         expect(
           (result as ReadClipResult[]).map((e) => e.sampleAudio),
         ).toStrictEqual(["attached", late, "attached", late]);
-        expect(decodeEncryptedAiff).toHaveBeenCalledTimes(1);
+        expect(decodeWithLive).toHaveBeenCalledTimes(1);
         expect(context.audioFiles).toStrictEqual([
           "/tmp/a.wav",
           "/takes/ok.wav",
@@ -418,7 +439,7 @@ describe("readClip include sample-audio", () => {
 
   describe("with FLACs", () => {
     const decode: SampleAudioDecode = {
-      decoder: "buffer~",
+      kind: "flac",
       tempFile: "/tmp/flac-a.wav",
       sampleType: "int16",
     };
@@ -458,7 +479,7 @@ describe("readClip include sample-audio", () => {
         "/takes/a.flac",
         decode,
       );
-      expect(decodeEncryptedAiff).not.toHaveBeenCalled();
+      expect(decodeWithLive).not.toHaveBeenCalled();
     });
 
     it("sends the file as stored, with a caution, when Max can't decode it", async () => {

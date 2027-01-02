@@ -14,9 +14,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  decodedKind,
   deleteDecodedWavs,
   deleteOldDecodedWavs,
-  isDecodedFlac,
   isDecodedWav,
   newDecodedWav,
 } from "./decoded-wav-files.ts";
@@ -37,8 +37,8 @@ describe("decoded WAV files", () => {
   });
 
   it("names a new WAV each time, in a folder that exists", async () => {
-    const first = await newDecodedWav("live.drop");
-    const second = await newDecodedWav("live.drop");
+    const first = await newDecodedWav("encrypted-aiff");
+    const second = await newDecodedWav("encrypted-aiff");
 
     expect(first).toMatch(/\.wav$/);
     expect(first).not.toBe(second);
@@ -50,16 +50,19 @@ describe("decoded WAV files", () => {
   it("still names one when the folder can't be made", async () => {
     writeFileSync(folder, "in the way");
 
-    expect(isDecodedWav(await newDecodedWav("live.drop"))).toBe(true);
+    expect(isDecodedWav(await newDecodedWav("encrypted-aiff"))).toBe(true);
   });
 
-  it("tells a FLAC's WAV from an encrypted AIFF's, and from a user's file", async () => {
-    const flac = await newDecodedWav("buffer~");
+  it.each(["encrypted-aiff", "in-use", "flac"] as const)(
+    "tells what a WAV was made from: %s",
+    async (kind) => {
+      expect(decodedKind(await newDecodedWav(kind))).toBe(kind);
+    },
+  );
 
-    expect(isDecodedWav(flac)).toBe(true);
-    expect(isDecodedFlac(flac)).toBe(true);
-    expect(isDecodedFlac(await newDecodedWav("live.drop"))).toBe(false);
-    expect(isDecodedFlac(join(dir, "flac-loop.wav"))).toBe(false);
+  it("gives no kind for a user's file, or one it didn't name", () => {
+    expect(decodedKind(join(dir, "flac-loop.wav"))).toBeNull();
+    expect(decodedKind(join(folder, "loop.wav"))).toBeNull();
   });
 
   it("deletes only decoded files", async () => {

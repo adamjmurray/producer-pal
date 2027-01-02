@@ -43,6 +43,9 @@ const CAUTIONED_TYPES = new Map([
   ["audio/aac", RAW_AAC_CAUTION],
 ]);
 
+/** Types whose header is read. The others are only opened. */
+const HEADER_TYPES = new Set([AIFF_MIME_TYPE, FLAC_MIME_TYPE]);
+
 /**
  * The biggest AIFF worth opening. One of Ableton's can shrink to fit when it is
  * decoded: 32-bit samples become 24-bit.
@@ -61,15 +64,22 @@ const FLAC_MAX_CHANNELS = 2;
 /** What `buffer~` writes before the samples: it pads the header with a JUNK chunk. */
 const WAV_HEADER_BYTES = 104;
 
-type FileCheck =
-  | { problem: string }
-  | {
-      /** The bytes it will send */
-      size: number;
-      caution: string | null;
-      /** Set when it has to be decoded first */
-      decode?: Omit<SampleAudioDecode, "tempFile">;
-    };
+/**
+ * How many files are checked at once. More than one, so a slow file doesn't
+ * hold up the rest. But Node does all its file work on 4 threads, and a hung
+ * file keeps its thread after we give up on it: 4 would block the whole server.
+ */
+const CHECKS_AT_ONCE = 2;
+
+interface ReadableFile {
+  /** The bytes it will send */
+  size: number;
+  caution: string | null;
+  /** Set when it has to be decoded first */
+  decode?: Omit<SampleAudioDecode, "tempFile">;
+}
+
+type FileCheck = { problem: string } | ReadableFile;
 
 /** Reads a file's header, given a way to read bytes at a position. */
 type HeaderReader<T> = (
@@ -88,8 +98,8 @@ export function registerSampleAudioRoute(): void {
 }
 
 /**
- * Check each file in order. One that would pass the call's limit is left out,
- * and a later, smaller one can still fit.
+ * Check each file, then count them in order. One that would pass the call's
+ * limit is left out, and a later, smaller one can still fit.
  * @param args - The files to check
  * @param args.files - Absolute paths, in result order
  * @returns Why each file can't be attached, and for those that can, any caution
@@ -127,7 +137,7 @@ async function checkSampleAudio({
       if (checked.decode != null) {
         decode = {
           ...checked.decode,
-          tempFile: await newDecodedWav(checked.decode.decoder),
+          tempFile: await newDecodedWav(checked.decode.kind),
         };
       }
     }
@@ -141,11 +151,10 @@ async function checkSampleAudio({
 }
 
 /**
- * Check every file, FLACs last. A FLAC whose header is slow to read must not
- * use up the time an encrypted AIFF needs: without its header that one can't be
- * sent at all, while a FLAC can go as stored.
+ * Check every file, AIFFs first: an encrypted one can't be sent unless its
+ * header is read before time runs out.
  * @param files - Absolute paths
- * @param headerLimit - Aborts when there's no more time to read headers
+ * @param headerLimit - Aborts when there's no more time to open files
  * @returns Each file's check, in the order given
  */
 async function checkFiles(
@@ -153,14 +162,26 @@ async function checkFiles(
   headerLimit: AbortSignal,
 ): Promise<FileCheck[]> {
   const checks: FileCheck[] = [];
+  const aiffs: Array<[number, string]> = [];
+  const others: Array<[number, string]> = [];
 
-  for (const flacs of [false, true]) {
-    for (const [i, file] of files.entries()) {
-      if ((audioMimeType(file) === FLAC_MIME_TYPE) === flacs) {
-        checks[i] = await checkFile(file, headerLimit);
-      }
-    }
+  for (const entry of files.entries()) {
+    const isAiff = audioMimeType(entry[1]) === AIFF_MIME_TYPE;
+
+    (isAiff ? aiffs : others).push(entry);
   }
+
+  const queue = [...aiffs, ...others];
+
+  const checkQueued = async (): Promise<void> => {
+    for (let next = queue.shift(); next != null; next = queue.shift()) {
+      const [i, file] = next;
+
+      checks[i] = await checkFile(file, headerLimit);
+    }
+  };
+
+  await Promise.all(Array.from({ length: CHECKS_AT_ONCE }, checkQueued));
 
   return checks;
 }
@@ -189,42 +210,7 @@ async function checkFile(
 
     await access(file, constants.R_OK);
 
-    let caution = CAUTIONED_TYPES.get(mimeType) ?? null;
-
-    // Reading can stall, or download an online-only file, so read no more than
-    // it takes: never a file that can't be sent anyway.
-    if (mimeType === AIFF_MIME_TYPE && stats.size <= AIFF_OPEN_LIMIT_BYTES) {
-      const aifc = await formatInTime(file, headerLimit, readAifcFormat);
-
-      if (aifc?.compression === ABLETON_COMPRESSION) {
-        return checkDecoded(aifc, "live.drop");
-      }
-
-      if (aifc != null && !isUncompressedAifc(aifc.compression)) {
-        caution = COMPRESSED_AIFF_CAUTION;
-      }
-    }
-
-    if (mimeType === FLAC_MIME_TYPE && stats.size <= FLAC_OPEN_LIMIT_BYTES) {
-      const flac = await formatInTime(file, headerLimit, readFlacFormat);
-
-      if (
-        flac != null &&
-        flac.frames > 0 &&
-        flac.channels <= FLAC_MAX_CHANNELS
-      ) {
-        const decoded = checkDecoded(flac, "buffer~");
-
-        // One whose WAV is too big for any call still goes as stored. And it
-        // is counted at the bigger of the two sizes, since it goes as stored
-        // when the decode fails.
-        if (decoded.size <= SAMPLE_AUDIO_LIMIT_BYTES) {
-          return { ...decoded, size: Math.max(decoded.size, stats.size) };
-        }
-      }
-    }
-
-    return { size: stats.size, caution };
+    return await checkContents(file, mimeType, stats.size, headerLimit);
   } catch (error) {
     return {
       problem:
@@ -236,14 +222,85 @@ async function checkFile(
 }
 
 /**
+ * Reading can stall, or download an online-only file, so this reads no more
+ * than it takes: never a file that can't be sent anyway.
+ * @param file - Absolute path; rejects when it can't be read
+ * @param mimeType - Its type
+ * @param size - Its size in bytes
+ * @param headerLimit - Aborts when there's no more time to read headers
+ * @returns What it will send
+ */
+async function checkContents(
+  file: string,
+  mimeType: string,
+  size: number,
+  headerLimit: AbortSignal,
+): Promise<ReadableFile> {
+  let caution = CAUTIONED_TYPES.get(mimeType) ?? null;
+
+  try {
+    if (mimeType === AIFF_MIME_TYPE && size <= AIFF_OPEN_LIMIT_BYTES) {
+      const aifc = await formatInTime(file, headerLimit, readAifcFormat);
+
+      if (aifc?.compression === ABLETON_COMPRESSION) {
+        return checkDecoded(aifc, "encrypted-aiff");
+      }
+
+      if (aifc != null && !isUncompressedAifc(aifc.compression)) {
+        caution = COMPRESSED_AIFF_CAUTION;
+      }
+    }
+
+    if (mimeType === FLAC_MIME_TYPE && size <= FLAC_OPEN_LIMIT_BYTES) {
+      const flac = await formatInTime(file, headerLimit, readFlacFormat);
+
+      if (
+        flac != null &&
+        flac.frames > 0 &&
+        flac.channels <= FLAC_MAX_CHANNELS
+      ) {
+        const decoded = checkDecoded(flac, "flac");
+
+        // One whose WAV is too big for any call still goes as stored. And it
+        // is counted at the bigger of the two sizes, since it goes as stored
+        // when the decode fails.
+        if (decoded.size <= SAMPLE_AUDIO_LIMIT_BYTES) {
+          return { ...decoded, size: Math.max(decoded.size, size) };
+        }
+      }
+    }
+
+    if (!HEADER_TYPES.has(mimeType) && size <= SAMPLE_AUDIO_LIMIT_BYTES) {
+      // Opened only to find out whether it is in use.
+      await formatInTime(file, headerLimit, () => Promise.resolve(null));
+    }
+
+    return { size, caution };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EBUSY") {
+      throw error;
+    }
+
+    // On Windows, Live keeps a new take locked long after it ends. Its header
+    // can't be read, so this takes the deepest format and the size on disk. A
+    // 16-bit file's WAV is bigger: the limit is checked again as it is read.
+    return {
+      size,
+      caution: null,
+      decode: { kind: "in-use", sampleType: "int24" },
+    };
+  }
+}
+
+/**
  * @param format - What the file's header says about its samples
- * @param decoder - What turns it into a WAV
+ * @param kind - Why it needs decoding
  * @returns What it will send once it is decoded
  */
 function checkDecoded(
   format: AiffFormat | FlacFormat,
-  decoder: SampleAudioDecode["decoder"],
-): Exclude<FileCheck, { problem: string }> {
+  kind: SampleAudioDecode["kind"],
+): ReadableFile {
   const { channels, frames, bitsPerSample } = format;
   // `buffer~` holds 32-bit floats, so more than 24 bits would gain nothing.
   const sampleType = bitsPerSample <= 16 ? "int16" : "int24";
@@ -252,7 +309,7 @@ function checkDecoded(
   return {
     size: frames * channels * bytesPerSample + WAV_HEADER_BYTES,
     caution: null,
-    decode: { decoder, sampleType },
+    decode: { kind, sampleType },
   };
 }
 

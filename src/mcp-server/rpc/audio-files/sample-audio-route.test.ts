@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { type FileHandle, open } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import Max from "max-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -38,15 +38,27 @@ vi.mock(import("node:fs/promises"), async (original) => {
   return { ...fs, open: vi.fn(fs.open) };
 });
 
+const realOpen = vi.mocked(open).getMockImplementation() as typeof open;
+
 /**
- * Change how the next file opened is read, and watch it close.
+ * Change how one file opens, and leave the others alone.
+ * @param file - Its path
+ * @param openIt - Stands in for opening it
+ */
+function replaceOpen(file: string, openIt: () => Promise<FileHandle>): void {
+  vi.mocked(open).mockImplementation((...args) =>
+    args[0] === file ? openIt() : realOpen(...args),
+  );
+}
+
+/**
+ * Change how one file is read, and watch it close.
+ * @param file - Its path
  * @param read - Stands in for the handle's own read
  */
-function replaceNextRead(read: () => Promise<never>): void {
-  const realOpen = vi.mocked(open).getMockImplementation() as typeof open;
-
-  vi.mocked(open).mockImplementationOnce(async (...args) => {
-    const handle = await realOpen(...args);
+function replaceRead(file: string, read: () => Promise<never>): void {
+  replaceOpen(file, async () => {
+    const handle = await realOpen(file);
 
     vi.spyOn(handle, "read").mockImplementation(read);
     vi.spyOn(handle, "close");
@@ -54,6 +66,10 @@ function replaceNextRead(read: () => Promise<never>): void {
     return handle;
   });
 }
+
+/** Fails the way a file another handle has locked does on Windows. */
+const failLocked = (): Promise<never> =>
+  Promise.reject(Object.assign(new Error("locked"), { code: "EBUSY" }));
 
 /**
  * @returns Every file opened so far
@@ -76,6 +92,7 @@ describe("sampleAudio.check route", () => {
     clearNodeRoutes();
     registerSampleAudioRoute();
     vi.mocked(open).mockClear();
+    vi.mocked(open).mockImplementation(realOpen);
   });
 
   afterEach(() => {
@@ -208,7 +225,7 @@ describe("sampleAudio.check route", () => {
     expect(
       result.decodes.map((decode) => decode?.sampleType ?? null),
     ).toStrictEqual(["int16", null, "int16", "int24", "int24"]);
-    expect(result.decodes[0]?.decoder).toBe("live.drop");
+    expect(result.decodes[0]?.kind).toBe("encrypted-aiff");
 
     const tempFiles = result.decodes.flatMap((decode) =>
       decode == null ? [] : [decode.tempFile],
@@ -287,7 +304,7 @@ describe("sampleAudio.check route", () => {
         flacFile("32.flac", { channels: 2, bits: 32 }),
       ]);
       const plan = (sampleType: string): unknown => ({
-        decoder: "buffer~",
+        kind: "flac",
         sampleType,
         tempFile: expect.stringMatching(/\.wav$/),
       });
@@ -373,18 +390,6 @@ describe("sampleAudio.check route", () => {
       ]);
     });
 
-    it("reads its header after the other files', whatever the order", async () => {
-      const first = flacFile("a.flac", {});
-      const second = audioFile("b.aif");
-
-      await check([first, second]);
-
-      expect(vi.mocked(open).mock.calls.map(([file]) => file)).toStrictEqual([
-        second,
-        first,
-      ]);
-    });
-
     it("refuses one over the limit at its own size", async () => {
       expect(await problems([flacFile("a.flac", {}, 10.1)])).toStrictEqual([
         "the file is 10.1 MB, over the 10 MB limit per call",
@@ -428,48 +433,140 @@ describe("sampleAudio.check route", () => {
     expect(await problems([file])).toStrictEqual([null]);
   });
 
-  it("doesn't let a stalled AIFF cost the other files theirs", async () => {
-    const limit = new AbortController();
-    const timeout = vi
-      .spyOn(AbortSignal, "timeout")
-      .mockReturnValue(limit.signal);
-    let settle = (): void => {};
-    const stalled = new Promise<never>((_resolve, reject) => {
-      settle = () => reject(new Error("EIO"));
+  describe("with files that stall", () => {
+    let limit: AbortController;
+    let timeout: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      limit = new AbortController();
+      timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
     });
-    const read = vi.fn(() => stalled);
 
-    replaceNextRead(read);
+    afterEach(() => {
+      timeout.mockRestore();
+    });
 
-    const checking = problems([
-      audioFile("a.wav"),
-      audioFile("stalled.aif"),
-      audioFile("later.aif"),
-      audioFile("b.wav"),
-    ]);
+    it.each(["stalled.wav", "stalled.aif"])(
+      "still checks the others while one does: %s",
+      async (name) => {
+        const stalled = audioFile(name);
+        const locked = audioFile("locked.wav");
 
-    await vi.waitFor(() => expect(read).toHaveBeenCalled());
-    limit.abort();
+        vi.mocked(open).mockImplementation((...args) => {
+          if (args[0] === stalled) {
+            return new Promise(() => {});
+          }
 
-    expect(await checking).toStrictEqual([null, null, null, null]);
-    expect(timeout).toHaveBeenCalledExactlyOnceWith(
-      SAMPLE_AUDIO_HEADER_TIMEOUT_MS,
+          return args[0] === locked ? failLocked() : realOpen(...args);
+        });
+
+        const checking = check([
+          stalled,
+          locked,
+          encryptedAiff("a.aif", { bits: 16 }),
+        ]);
+
+        // The encrypted AIFF is done by the time the last file is opened.
+        await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(3));
+        limit.abort();
+
+        const { problems: refused, decodes } = await checking;
+
+        expect(refused).toStrictEqual([null, null, null]);
+        expect(decodes.map((decode) => decode?.kind)).toStrictEqual([
+          undefined,
+          "in-use",
+          "encrypted-aiff",
+        ]);
+        expect(timeout).toHaveBeenCalledExactlyOnceWith(
+          SAMPLE_AUDIO_HEADER_TIMEOUT_MS,
+        );
+      },
     );
-    // No time was left to open the later AIFF.
-    expect(open).toHaveBeenCalledTimes(1);
 
-    // The abandoned read still closes its file when it settles.
-    const [handle] = (await openedFiles()) as [FileHandle];
+    // Each one holds one of the 4 threads Node does all its file work on.
+    it("opens two at most, and no more once time is up", async () => {
+      vi.mocked(open).mockImplementation(() => new Promise(() => {}));
 
-    expect(handle.close).not.toHaveBeenCalled();
-    settle();
-    await vi.waitFor(() => expect(handle.close).toHaveBeenCalledTimes(1));
-    timeout.mockRestore();
+      const checking = problems(
+        ["a.wav", "b.aif", "c.aif", "d.mp3"].map((name) => audioFile(name)),
+      );
+
+      await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+      limit.abort();
+
+      expect(await checking).toStrictEqual([null, null, null, null]);
+      expect(
+        vi
+          .mocked(open)
+          .mock.calls.map(([file]) => basename(file as string))
+          .toSorted(),
+      ).toStrictEqual(["b.aif", "c.aif"]);
+    });
+
+    it("closes an abandoned file once its read settles", async () => {
+      let settle = (): void => {};
+      const stalled = new Promise<never>((_resolve, reject) => {
+        settle = () => reject(new Error("EIO"));
+      });
+      const read = vi.fn(() => stalled);
+      const file = audioFile("stalled.aif");
+
+      replaceRead(file, read);
+
+      const checking = problems([file]);
+
+      await vi.waitFor(() => expect(read).toHaveBeenCalled());
+      limit.abort();
+      expect(await checking).toStrictEqual([null]);
+
+      const [handle] = (await openedFiles()) as [FileHandle];
+
+      expect(handle.close).not.toHaveBeenCalled();
+      settle();
+      await vi.waitFor(() => expect(handle.close).toHaveBeenCalledTimes(1));
+    });
   });
 
-  it("opens only AIFFs and FLACs that could fit in a call", async () => {
+  it("counts a locked file at its size on disk", async () => {
+    const locked = audioFile("take.wav", 6);
+
+    replaceOpen(locked, failLocked);
+
+    expect(await problems([locked, audioFile("b.wav", 4.1)])).toStrictEqual([
+      null,
+      expect.stringContaining("would pass the 10 MB"),
+    ]);
+  });
+
+  it.each(["take.wav", "take.aif", "take.flac"])(
+    "has Live decode a file it has locked, and takes the others: %s",
+    async (name) => {
+      const locked = audioFile(name);
+
+      replaceOpen(locked, failLocked);
+
+      const result = await check([locked, audioFile("free.mp3")]);
+
+      expect(result).toStrictEqual({
+        problems: [null, null],
+        cautions: [null, null],
+        decodes: [
+          {
+            kind: "in-use",
+            sampleType: "int24",
+            tempFile: expect.stringContaining("in-use-"),
+          },
+          null,
+        ],
+      });
+    },
+  );
+
+  it("opens only files that could fit in a call", async () => {
     await problems([
       audioFile("a.wav"),
+      audioFile("big.wav", 10.1),
       audioFile("b.mp3"),
       audioFile("big.aif", 13.4),
       audioFile("c.aifc"),
@@ -477,22 +574,28 @@ describe("sampleAudio.check route", () => {
       audioFile("d.flac"),
     ]);
 
-    expect(vi.mocked(open).mock.calls).toStrictEqual([
-      [join(dir, "c.aifc")],
-      [join(dir, "d.flac")],
-    ]);
+    // In no set order: two are opened at a time.
+    expect(
+      vi
+        .mocked(open)
+        .mock.calls.map(([file]) => basename(file as string))
+        .toSorted(),
+    ).toStrictEqual(["a.wav", "b.mp3", "c.aifc", "d.flac"]);
   });
 
   it("closes a file whose read fails, and checks the next", async () => {
-    replaceNextRead(() => Promise.reject(new Error("EIO")));
+    const bad = audioFile("bad.aif");
 
-    expect(
-      await problems([audioFile("bad.aif"), audioFile("ok.aif")]),
-    ).toStrictEqual(["can't read the file", null]);
+    replaceRead(bad, () => Promise.reject(new Error("EIO")));
 
-    const [handle] = (await openedFiles()) as [FileHandle];
+    expect(await problems([bad, audioFile("ok.aif")])).toStrictEqual([
+      "can't read the file",
+      null,
+    ]);
 
-    expect(handle.close).toHaveBeenCalledTimes(1);
+    const handles = await openedFiles();
+
+    expect(handles.map(({ fd }) => fd)).toStrictEqual([-1, -1]);
   });
 
   it("closes every file it opens", async () => {

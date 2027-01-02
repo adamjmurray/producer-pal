@@ -17,7 +17,7 @@ export const SAMPLE_AUDIO_LIMIT_BYTES = SAMPLE_AUDIO_LIMIT_MB * 1_000_000;
 export const SAMPLE_AUDIO_READ_TIMEOUT_MS = 4_000;
 
 /**
- * How long the check may spend reading file headers, over all its files. Far
+ * How long the check may spend opening files and reading headers, in all. Far
  * below V8's wait for the check: a stalled file must not cost the others theirs.
  */
 export const SAMPLE_AUDIO_HEADER_TIMEOUT_MS = 1_000;
@@ -25,6 +25,10 @@ export const SAMPLE_AUDIO_HEADER_TIMEOUT_MS = 1_000;
 /** Why a file in Ableton's encoding isn't attached when Live gives no audio. */
 export const ABLETON_AIFF_NOT_DECODED =
   "Live couldn't decode Ableton's encrypted AIFF";
+
+/** Why a file another handle has locked isn't attached when Live gives no audio. */
+export const FILE_IN_USE_NOT_READ =
+  "the file is in use, and Live couldn't read it";
 
 const MAY_NOT_READ = "which your model may not be able to read";
 
@@ -46,10 +50,10 @@ export interface SampleAudioCheckArgs {
 /** How V8 turns one file into a WAV. */
 export interface SampleAudioDecode {
   /**
-   * The Max object that decodes it: `live.drop` for Ableton's encrypted AIFF,
-   * which only Live can open, or `buffer~` for FLAC, which Max reads itself
+   * Why it needs decoding. Only Live can open Ableton's encrypted AIFF, or a
+   * file it has locked (a new take on Windows). Max reads FLAC itself
    */
-  decoder: "live.drop" | "buffer~";
+  kind: "encrypted-aiff" | "in-use" | "flac";
   /** Where to write the WAV. V8 lists it, not the source, for attaching */
   tempFile: string;
   /** The WAV's sample format, as `buffer~` names it */

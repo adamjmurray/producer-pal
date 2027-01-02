@@ -1,9 +1,9 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-// The temp folder that encrypted AIFFs and FLACs are decoded into. Node names
-// each file, Max writes it, and Node deletes it. Cleanup failures are ignored:
-// the next sweep tries again.
+// The temp folder that files are decoded into. Node names each file, Max writes
+// it, and Node deletes it. Cleanup failures are ignored: the next sweep tries
+// again.
 
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm, stat } from "node:fs/promises";
@@ -14,25 +14,27 @@ import { type SampleAudioDecode } from "#src/shared/max/contracts/sample-audio-c
 /** A call attaches its files seconds after it writes them. */
 const MAX_AGE_MS = 120_000;
 
-/** Starts the name of a WAV made from a FLAC, so a warning can say so. */
-const FLAC_PREFIX = "flac-";
+type DecodedKind = SampleAudioDecode["kind"];
+
+// A record, so a kind left out doesn't compile.
+const KINDS = Object.keys({
+  "encrypted-aiff": true,
+  "in-use": true,
+  flac: true,
+} satisfies Record<DecodedKind, true>) as DecodedKind[];
 
 /**
  * Pick a path for Max to write one decoded file to.
- * @param decoder - What decodes it
+ * @param kind - What is decoded. It starts the name, so a warning can say it
  * @returns An unused absolute path, in a folder that exists
  */
-export async function newDecodedWav(
-  decoder: SampleAudioDecode["decoder"],
-): Promise<string> {
+export async function newDecodedWav(kind: DecodedKind): Promise<string> {
   const folder = decodedWavFolder();
 
   // Without the folder nothing gets written, and attaching reports that.
   await ignoreFailure(mkdir(folder, { recursive: true }));
 
-  const prefix = decoder === "buffer~" ? FLAC_PREFIX : "";
-
-  return join(folder, `${prefix}${randomUUID()}.wav`);
+  return join(folder, `${kind}-${randomUUID()}.wav`);
 }
 
 /**
@@ -45,10 +47,14 @@ export function isDecodedWav(file: string): boolean {
 
 /**
  * @param file - Absolute path
- * @returns Whether it is a decoded WAV that was made from a FLAC
+ * @returns What a decoded WAV was made from, or null for any other file
  */
-export function isDecodedFlac(file: string): boolean {
-  return isDecodedWav(file) && basename(file).startsWith(FLAC_PREFIX);
+export function decodedKind(file: string): DecodedKind | null {
+  if (!isDecodedWav(file)) {
+    return null;
+  }
+
+  return KINDS.find((kind) => basename(file).startsWith(`${kind}-`)) ?? null;
 }
 
 /**

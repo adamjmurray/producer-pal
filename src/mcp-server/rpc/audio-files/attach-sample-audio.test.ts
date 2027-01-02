@@ -280,7 +280,10 @@ describe("attachSampleAudio", () => {
 
       const { content } = await attachSampleAudio({
         content: [text],
-        audioFiles: [writeDecodedWav(decodedFolder, "a.wav", "abc"), users],
+        audioFiles: [
+          writeDecodedWav(decodedFolder, "encrypted-aiff-a.wav", "abc"),
+          users,
+        ],
       });
 
       expect(content).toStrictEqual([
@@ -303,8 +306,8 @@ describe("attachSampleAudio", () => {
     it("says Live couldn't decode one that was never written", async () => {
       expect(
         await attachAll([
-          join(decodedFolder, "gone.wav"),
-          writeDecodedWav(decodedFolder, "b.wav"),
+          join(decodedFolder, "encrypted-aiff-gone.wav"),
+          writeDecodedWav(decodedFolder, "encrypted-aiff-b.wav"),
         ]),
       ).toStrictEqual([
         "WARNING: sample-audio not attached: Live couldn't decode Ableton's encrypted AIFF",
@@ -317,7 +320,9 @@ describe("attachSampleAudio", () => {
       const big = Buffer.alloc(SAMPLE_AUDIO_LIMIT_BYTES + 1);
 
       expect(
-        await attachAll([writeDecodedWav(decodedFolder, "a.wav", big)]),
+        await attachAll([
+          writeDecodedWav(decodedFolder, "encrypted-aiff-a.wav", big),
+        ]),
       ).toStrictEqual([
         "WARNING: sample-audio not attached: over the 10 MB limit per call: an encrypted AIFF that Live decoded",
       ]);
@@ -331,8 +336,8 @@ describe("attachSampleAudio", () => {
       expect(
         await attachAll(
           [
-            writeDecodedWav(decodedFolder, "a.wav"),
-            writeDecodedWav(decodedFolder, "b.wav"),
+            writeDecodedWav(decodedFolder, "encrypted-aiff-a.wav"),
+            writeDecodedWav(decodedFolder, "encrypted-aiff-b.wav"),
           ],
           AbortSignal.abort(),
         ),
@@ -355,12 +360,20 @@ describe("attachSampleAudio", () => {
       expect(readdirSync(decodedFolder)).toStrictEqual([]);
     });
 
+    it("calls a locked file's WAV what it is when it isn't there", async () => {
+      expect(
+        await attachAll([join(decodedFolder, "in-use-gone.wav")]),
+      ).toStrictEqual([
+        "WARNING: sample-audio not attached: can't read a file in use that Live decoded",
+      ]);
+    });
+
     it("deletes every one when attaching throws partway", async () => {
       const response = {
         content: Object.freeze([]) as unknown as [],
         audioFiles: [
-          writeDecodedWav(decodedFolder, "a.wav"),
-          writeDecodedWav(decodedFolder, "b.wav"),
+          writeDecodedWav(decodedFolder, "encrypted-aiff-a.wav"),
+          writeDecodedWav(decodedFolder, "encrypted-aiff-b.wav"),
         ],
       };
 
