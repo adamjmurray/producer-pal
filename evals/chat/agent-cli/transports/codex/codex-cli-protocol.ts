@@ -68,7 +68,7 @@ export function codexTurnArgs(input: AgentCliTurnArgsInput): string[] {
     "-c",
     `mcp_servers.${MCP_SERVER_NAME}.url=${JSON.stringify(input.mcpUrl)}`,
     "-c",
-    `mcp_servers.${MCP_SERVER_NAME}.http_headers=${evalMcpHeadersToml()}`,
+    `mcp_servers.${MCP_SERVER_NAME}.http_headers=${evalMcpHeadersToml(input.sampleAudio)}`,
     "-c",
     `mcp_servers.${MCP_SERVER_NAME}.required=true`,
     "-c",

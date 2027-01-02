@@ -8,14 +8,18 @@
  * assumes a position.
  */
 
-import { type EvalScenario } from "../../types.ts";
+import { type EvalScenario } from "../../../types.ts";
 import {
   MSG_CONNECT,
   TOOL_CONNECT,
   TOOL_UPDATE_CLIP,
-} from "./helpers/clip-tool-constants.ts";
-import { convertedTrackPath } from "./helpers/converted-track.ts";
-import { seedAudioClip } from "./helpers/seed-audio-clip.ts";
+} from "../helpers/clip-tool-constants.ts";
+import { convertedTrackPath } from "../helpers/converted-track.ts";
+import {
+  requireRemoteScript,
+  seedAudioClip,
+} from "../helpers/seed-audio-clip.ts";
+import { resolveSamplesPath } from "../../../run-scenario/scenario-config.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 
 /** basic-midi-4-track has five tracks, and the seed adds an audio one. */
@@ -65,8 +69,14 @@ export const audioConvertToMidi: EvalScenario = {
     params: ["convert"],
   },
 
-  setup: (mcpClient) =>
-    seedAudioClip(mcpClient, "Melody Sample", "sample.aiff"),
+  setup: async (mcpClient) => {
+    await requireRemoteScript();
+    await seedAudioClip(
+      mcpClient,
+      "Melody Sample",
+      `${resolveSamplesPath("samples")}/sample.aiff`,
+    );
+  },
 
   messages: [
     MSG_CONNECT,

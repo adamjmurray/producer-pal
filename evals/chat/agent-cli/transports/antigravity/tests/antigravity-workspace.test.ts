@@ -44,6 +44,16 @@ describe("antigravityAgentFile", () => {
     );
   });
 
+  it("turns sample audio on when asked", () => {
+    expect(
+      antigravityAgentFile({
+        instructions: "Be helpful.",
+        mcpUrl: MCP_URL,
+        sampleAudio: true,
+      }),
+    ).toContain('"x-producer-pal-sample-audio": "true"');
+  });
+
   it("gives a judge no tools and no MCP server", () => {
     const file = antigravityAgentFile({ instructions: "Grade it." });
 

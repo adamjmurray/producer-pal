@@ -148,6 +148,7 @@ describe.each(CASES)(
     async function openSession(
       usage = false,
       thinking?: string,
+      sampleAudio?: boolean,
     ): ReturnType<typeof createAgentCliSession> {
       return await createAgentCliSession(transport, {
         instructions: INSTRUCTIONS,
@@ -155,6 +156,7 @@ describe.each(CASES)(
         model: transport.judgeModel,
         usage,
         ...(thinking != null ? { thinking } : {}),
+        ...(sampleAudio != null ? { sampleAudio } : {}),
       });
     }
 
@@ -207,6 +209,28 @@ describe.each(CASES)(
         expect(prepared).toHaveLength(preparedArg == null ? 0 : 1);
       }
     });
+
+    it.each([undefined, true])(
+      "sends the sample-audio header on every turn (sampleAudio: %s)",
+      async (sampleAudio) => {
+        const session = await openSession(false, undefined, sampleAudio);
+
+        try {
+          await session.sendMessage("Connect to Ableton Live", 1);
+          await session.sendMessage("Listen to the clip", 2);
+        } finally {
+          await session.close();
+        }
+
+        const value = sampleAudio === true ? "true" : "false";
+
+        for (const { argv } of readInvocations(fixture.recordFile)) {
+          expect(argv.join(" ")).toMatch(
+            new RegExp(`x-producer-pal-sample-audio"[ :=]+"${value}"`),
+          );
+        }
+      },
+    );
 
     it("refuses a level the CLI can't express", async () => {
       await expect(openSession(false, "off")).rejects.toThrow(

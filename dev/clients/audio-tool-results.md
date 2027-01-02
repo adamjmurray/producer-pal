@@ -23,6 +23,10 @@ out for a new client: a few seconds of audio would fill the context.
 Not tested: Claude Desktop, Gemini CLI, LM Studio, an HTTP MCP server for the
 external clients (the throwaway server was stdio).
 
+The client and model pairs the evals treat as able to hear are in
+`evals/scenarios/run-env/hears-audio.ts`. Add a new one there once it passes the
+test below.
+
 ## How to test a client
 
 Point the client at a throwaway stdio MCP server whose one tool returns a text

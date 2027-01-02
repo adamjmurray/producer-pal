@@ -5,8 +5,8 @@
  * Scenario: Search the library, create audio clip, modify audio properties
  */
 
-import { sampleBrowseAssertionHead } from "../helpers/sample-browse-setup.ts";
-import { type EvalScenario } from "../../types.ts";
+import { sampleBrowseAssertionHead } from "../../helpers/sample-browse-setup.ts";
+import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
 
 export const audioSampleWorkflow: EvalScenario = {

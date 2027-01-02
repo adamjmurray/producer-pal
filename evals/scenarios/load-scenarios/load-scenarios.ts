@@ -170,6 +170,10 @@ function requirementLabels(scenario: EvalScenario): string[] {
     labels.push("memory");
   }
 
+  if (req.hearsAudio) {
+    labels.push("hearsAudio");
+  }
+
   if (req.largeModel) {
     labels.push("largeModel");
   }

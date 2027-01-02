@@ -31,6 +31,8 @@ export interface AgentCliChatResume {
   session: AgentCliSessionRef;
   /** The trial's tool-override proxy, if it had one */
   mcpUrl?: string;
+  /** Whether the trial had sample audio on */
+  sampleAudio?: boolean;
 }
 
 /** AI SDK knobs the spawned CLIs expose no equivalent for. */
@@ -62,6 +64,7 @@ export async function runAgentCliChat(
     logTurns: false,
     ...(resume != null && { resume: resume.session }),
     ...(resume?.mcpUrl != null && { mcpUrl: resume.mcpUrl }),
+    ...(resume?.sampleAudio != null && { sampleAudio: resume.sampleAudio }),
   });
 
   const rl = createReadline();

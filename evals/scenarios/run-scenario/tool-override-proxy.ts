@@ -20,7 +20,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { getAgentCliTransport } from "#evals/chat/agent-cli/agent-cli-registry.ts";
 import { connectMcp } from "#evals/chat/mcp.ts";
-import { EVAL_MCP_HEADERS } from "#evals/chat/eval-mcp-headers.ts";
+import { evalMcpHeaders } from "#evals/chat/eval-mcp-headers.ts";
 import {
   BUILT_IN_CLIENT_HEADER,
   CLIENT_TOOL_TIMEOUT_MS,
@@ -65,6 +65,7 @@ export type ToolOverrides = Record<string, ToolOverride>;
  * @param provider - Who runs the scenario. An agent CLI has its own tool-call
  *   limit, so only the others get the longer built-in timeout, as they do
  *   without a proxy
+ * @param sampleAudio - Whether the scenario turns sample audio on
  * @returns The proxy's URL, and a close that also drops the upstream connection
  */
 export async function startToolOverrideProxy(
@@ -72,10 +73,11 @@ export async function startToolOverrideProxy(
   overrides: ToolOverrides,
   smallModelMode: boolean,
   provider: EvalProvider,
+  sampleAudio?: boolean,
 ): Promise<StatelessMcpServer> {
   const { client } = await connectMcp(upstreamUrl, {
     headers: {
-      ...EVAL_MCP_HEADERS,
+      ...evalMcpHeaders(sampleAudio),
       ...(getAgentCliTransport(provider) == null && {
         [BUILT_IN_CLIENT_HEADER]: "true",
       }),

@@ -46,6 +46,7 @@ describe("startResumeToolOverrides", () => {
       OVERRIDES,
       true,
       "local",
+      undefined,
     );
   });
 

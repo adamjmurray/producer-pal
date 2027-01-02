@@ -44,5 +44,6 @@ export async function startResumeToolOverrides(
     scenario.toolOverrides,
     saved.config.smallModelMode === true,
     saved.provider,
+    saved.sampleAudio,
   );
 }

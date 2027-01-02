@@ -12,7 +12,7 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { EVAL_MCP_HEADERS } from "#evals/chat/eval-mcp-headers.ts";
+import { evalMcpHeaders } from "#evals/chat/eval-mcp-headers.ts";
 import {
   type AgentCliPrepareInput,
   type AgentCliTransport,
@@ -87,7 +87,7 @@ export function antigravityAgentFile(input: AgentCliPrepareInput): string {
           `  - name: ${ANTIGRAVITY_MCP_SERVER}`,
           `    url: ${JSON.stringify(input.mcpUrl)}`,
           "    headers:",
-          ...Object.entries(EVAL_MCP_HEADERS).map(
+          ...Object.entries(evalMcpHeaders(input.sampleAudio)).map(
             ([name, value]) => `      "${name}": "${value}"`,
           ),
         ]),
