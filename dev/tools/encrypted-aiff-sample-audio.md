@@ -165,7 +165,9 @@ with it.
 
 - The one-`set` decode was checked on Live 12.4.17, on macOS and Windows: over
   an empty drop, the same file, another file, a file a Redo loaded, and after a
-  `set` of a missing file. Not tested: the oldest Live we support.
+  `set` of a missing file. On Live 12.3.8 on macOS, all but the missing file
+  were checked too. Some samples there come out 1 lower than on 12.4.17, in
+  FLACs as well. Not tested: 12.3.0, and a `set` of a missing file on 12.3.
   `ppal-read-clip-encrypted-aiff` in the MCP e2e suite covers those cases but
   the missing file.
 - On Windows: 16, 24 and 32-bit sources in mono and stereo, paths with spaces

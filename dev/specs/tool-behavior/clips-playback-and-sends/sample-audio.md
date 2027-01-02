@@ -39,12 +39,12 @@ clips.
   then can't decode it. An AIFF file on disk more than a third over the limit is
   refused by its own size, without opening it. How it works is in
   [encrypted-aiff-sample-audio.md](../../../tools/encrypted-aiff-sample-audio.md).
-- **FLAC is decoded by Max and sent as WAV**, with the same samples. The WAV's
-  bit depth follows the same rule as above, so a 32-bit FLAC loses 8 bits. The
-  entry doesn't mention the change. The file counts toward the limit at the size
-  of its WAV or its own size, whichever is bigger, since it goes as stored if
-  Max can't decode it. One over the limit on disk is refused by its own size,
-  without opening it.
+- **FLAC is decoded by Max and sent as WAV**, with the same samples. On Live
+  12.3 some come out 1 lower, which can't be heard. The WAV's bit depth follows
+  the same rule as above, so a 32-bit FLAC loses 8 bits. The entry doesn't
+  mention the change. The file counts toward the limit at the size of its WAV or
+  its own size, whichever is bigger, since it goes as stored if Max can't decode
+  it. One over the limit on disk is refused by its own size, without opening it.
 - **A FLAC that can't be decoded is sent as stored, with a caution.** That is
   one with more than 2 channels, with no length in its header, or with an ID3
   tag first; one whose WAV alone would be over the limit; one whose header there

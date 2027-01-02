@@ -9,7 +9,11 @@
  */
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { DRUM_LOOP_FILE, DRUM_LOOP_FLAC_FILE } from "../../e2e-test-set.ts";
+import {
+  DRUM_LOOP_FILE,
+  DRUM_LOOP_FLAC_FILE,
+  LIVE_12_3,
+} from "../../e2e-test-set.ts";
 import { setupMcpTestContext } from "../../mcp-test-helpers.ts";
 import {
   createSampleClip,
@@ -27,14 +31,33 @@ describe("sample-audio on a FLAC", () => {
 
     expect(wavFormat(wav)).toStrictEqual(wavFormat(source));
 
-    // Compared as a whole: a diff of this many bytes would be unreadable.
     const samples = wavChunk(wav, "data");
     const sourceSamples = wavChunk(source, "data");
 
     expect(samples).toHaveLength(sourceSamples.length);
-    expect(samples.equals(sourceSamples)).toBe(true);
+    // On Live 12.3 some samples come out 1 too low, which can't be heard.
+    expect(largestDifference(samples, sourceSamples)).toBeLessThanOrEqual(
+      LIVE_12_3 ? 1 : 0,
+    );
   });
 });
+
+/**
+ * @param a - 16-bit samples
+ * @param b - As many 16-bit samples
+ * @returns The most any sample differs by
+ */
+function largestDifference(a: Buffer, b: Buffer): number {
+  let largest = 0;
+
+  for (let position = 0; position + 1 < b.length; position += 2) {
+    const difference = a.readInt16LE(position) - b.readInt16LE(position);
+
+    largest = Math.max(largest, Math.abs(difference));
+  }
+
+  return largest;
+}
 
 /**
  * @param wav - A whole WAV file
