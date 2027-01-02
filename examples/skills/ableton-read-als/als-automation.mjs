@@ -41,19 +41,26 @@ const CURVE_ATTRS = [
 ];
 
 /**
- * Prepares to read the automation of a Set's tracks. The returned function
- * shares one point budget, so call it once per track.
+ * Prepares to read the automation of a Set's tracks. `read` shares one point
+ * budget, so call it once per track, the most important track first.
  * @param {object} mainTrack - The main track's node
  * @param {object[]} tracks - The other tracks' nodes
  * @param {{ bars?: string, maxPoints?: number }} options
- * @returns {(track: object) => object[]} Reads one track's lanes
+ * @returns {{ read: (track: object) => object[] } | { error: string }} Reads
+ *   one track's lanes, or why this Set's automation can't be read
  */
 export function automationReader(mainTrack, tracks, options) {
-  const meter = meterMap(mainTrack);
   const bars = parseBars(options.bars);
   const perLane = options.maxPoints ?? MAX_POINTS_PER_LANE;
   if (!Number.isInteger(perLane) || perLane < 1) {
     throw new Error("maxPoints must be a whole number, 1 or more");
+  }
+  const meter = meterMap(mainTrack);
+  if (!meter) {
+    return {
+      error:
+        "Automation not read: the file doesn't say the opening time signature, so bars can't be numbered.",
+    };
   }
   const context = {
     meter,
@@ -66,7 +73,7 @@ export function automationReader(mainTrack, tracks, options) {
       .filter((t) => t.tag === "ReturnTrack")
       .map((t) => text(t, "Name", "EffectiveName")),
   };
-  return (track) => readLanes(track, context);
+  return { read: (track) => readLanes(track, context) };
 }
 
 // Live stores a time signature as denominatorIndex * 99 + numerator - 1, where
@@ -111,9 +118,7 @@ function meterMap(mainTrack) {
     ? events.findLast((e) => e.time <= 0)?.value
     : value(signature, "Manual");
   if (opening == null) {
-    throw new Error(
-      "Can't number bars: the file doesn't say the opening time signature",
-    );
+    return undefined;
   }
 
   const segments = [{ beat: 0, bar: 1, ...meterOf(opening) }];
@@ -340,7 +345,10 @@ function deviceLabel(device) {
     return text(info, "Name") || text(info, "PlugName") || device.tag;
   }
   if (device.tag.startsWith("MxDevice")) {
-    const ref = [...iterate(device)].find((n) => n.tag === "FileRef");
+    // Only PatchSlot's file is the one loaded. The references before it are the
+    // preset (a folder for a stock device) and where the device came from.
+    const slot = child(device, "PatchSlot");
+    const ref = slot && [...iterate(slot)].find((n) => n.tag === "FileRef");
     const file = /([^/\\]+)\.amxd$/i.exec(text(ref, "Path") ?? "");
     return file?.[1] ?? device.tag;
   }
@@ -376,10 +384,6 @@ function describeMixer(node, place, context) {
     parameter,
     ...(node.tag === "Tempo" && { unit: "BPM" }),
     ...(parameter === SIGNATURE && { kind: "signature" }),
-    // A tempo's stored range is only what a MIDI mapping covers.
-    ...(node.tag !== "Tempo" &&
-      parameter !== SIGNATURE &&
-      parameterRange(node)),
   };
 }
 
@@ -406,7 +410,6 @@ function describeDeviceParameter(node, place) {
     const name = text(plugin, "ParameterName");
     return {
       parameter: name || `unnamed plug-in parameter (slot ${plugin.attrs.Id})`,
-      ...parameterRange(node),
     };
   }
   const max = place.path.find((n) => /^MxD\w*Parameter$/.test(n.tag));
@@ -417,34 +420,19 @@ function describeDeviceParameter(node, place) {
   if (macro) {
     const index = Number(macro[1]);
     const name = text(place.owner, `MacroDisplayNames.${index}`);
-    return {
-      parameter: name || `Macro ${index + 1}`,
-      ...parameterRange(node),
-    };
+    return { parameter: name || `Macro ${index + 1}` };
   }
   const name = place.path
     .map((n) => n.tag)
     .filter((tag) => tag !== "Timeable")
     .join(".");
-  return {
-    parameter: name === "On" ? "Device On" : name,
-    ...parameterRange(node),
-  };
+  return { parameter: name === "On" ? "Device On" : name };
 }
 
 function describeMaxParameter(max) {
   const names = children(max, "Names").map((n) => text(n, "Name"));
-  const min = value(max, "MinValue");
   return {
     parameter: text(max, "Name"),
     ...(names.length > 0 && { values: names }),
-    ...(names.length === 0 &&
-      min != null && { range: [min, value(max, "MaxValue")] }),
   };
-}
-
-function parameterRange(node) {
-  const min = value(node, "MidiControllerRange", "Min");
-  const max = value(node, "MidiControllerRange", "Max");
-  return min == null || max == null ? undefined : { range: [min, max] };
 }

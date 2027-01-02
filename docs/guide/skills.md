@@ -266,7 +266,8 @@ The `producer-pal` skill is the connection. Six more skills come with it:
   racks and macros, parameters, clips, mixer, routing, scenes, and arrangement
   automation breakpoints as of the last save. Point it at a whole projects
   folder to compare many Sets at once, like "what master chain do I usually
-  use?". Live 11 and 12 files, any platform, read-only.
+  use?". Live 11 and 12 files (automation has only been tested on Live 12
+  files), any platform, read-only.
 - **`ableton-open-live-set`**: open a Live Set by path, or create a new one, and
   wait until it has loaded, answering the dialogs in the way. It never throws
   away unsaved changes or crash-recovered work unless you agree. It can also add

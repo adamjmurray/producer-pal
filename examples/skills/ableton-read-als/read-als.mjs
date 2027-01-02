@@ -259,8 +259,13 @@ export function readAls(file, options = {}) {
   const tracks = children(liveSet, "Tracks");
   let readAutomation;
   if (include.has("automation")) {
-    result.automationNote = automationNote(statSync(file).mtime);
-    readAutomation = automationReader(mainTrack, tracks, options);
+    const reader = automationReader(mainTrack, tracks, options);
+    if (reader.error) {
+      result.automationError = reader.error;
+    } else {
+      result.automationNote = automationNote(statSync(file).mtime);
+      readAutomation = reader.read;
+    }
   }
 
   const groupNames = new Map(
@@ -268,12 +273,17 @@ export function readAls(file, options = {}) {
       .filter((t) => t.tag === "GroupTrack")
       .map((t) => [t.attrs.Id, text(t, "Name", "EffectiveName")]),
   );
-  const read = (t) => ({
-    ...readTrack(t, include, groupNames),
-    ...(readAutomation && { automation: readAutomation(t) }),
-  });
+  const read = (t) => {
+    const lanes = readAutomation?.(t);
+    return {
+      ...readTrack(t, include, groupNames),
+      ...(lanes?.length > 0 && { automation: lanes }),
+    };
+  };
+  // Read first, so tempo and time signature keep their points; listed last.
+  const mainResult = read(mainTrack);
   result.tracks = tracks.map(read);
-  result.mainTrack = read(mainTrack);
+  result.mainTrack = mainResult;
   return result;
 }
 

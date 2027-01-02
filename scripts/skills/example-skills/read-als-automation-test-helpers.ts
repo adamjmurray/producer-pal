@@ -29,7 +29,6 @@ export interface Lane {
   parameter: string;
   to?: string;
   unit?: string;
-  range?: [number, number];
   values?: string[];
   stepped?: boolean;
   before: Point;
@@ -45,9 +44,10 @@ export interface Point {
 }
 
 export interface Result {
-  automationNote: string;
-  tracks: { name: string; group?: string; automation: Lane[] }[];
-  mainTrack: { automation: Lane[] };
+  automationNote?: string;
+  automationError?: string;
+  tracks: { name: string; group?: string; automation?: Lane[] }[];
+  mainTrack: { automation?: Lane[] };
 }
 
 let dir: string;
@@ -91,22 +91,13 @@ export function envelope(
 }
 
 /**
- * A parameter record.
+ * A parameter record, with the range a MIDI mapping covers, as Live stores it.
  * @param tag - Element name
  * @param target - AutomationTarget id
- * @param range - MidiControllerRange, when the parameter stores one
  * @returns The record's XML
  */
-export function record(
-  tag: string,
-  target: number,
-  range?: [number, number],
-): string {
-  const rangeXml = range
-    ? `<MidiControllerRange><Min Value="${range[0]}" /><Max Value="${range[1]}" /></MidiControllerRange>`
-    : "";
-
-  return `<${tag}><Manual Value="0" />${rangeXml}<AutomationTarget Id="${target}" /></${tag}>`;
+export function record(tag: string, target: number): string {
+  return `<${tag}><Manual Value="0" /><MidiControllerRange><Min Value="0" /><Max Value="1" /></MidiControllerRange><AutomationTarget Id="${target}" /></${tag}>`;
 }
 
 /**
@@ -166,7 +157,7 @@ export function writeSet(
 ): string {
   const main = track("Main", {
     tag: "MainTrack",
-    mixer: record("Tempo", 8, [60, 200]) + record("TimeSignature", 10),
+    mixer: record("Tempo", 8) + record("TimeSignature", 10),
     envelopes: [
       envelope(8, 120, tempo),
       envelope(10, meterOpening, meter, "EnumEvent"),

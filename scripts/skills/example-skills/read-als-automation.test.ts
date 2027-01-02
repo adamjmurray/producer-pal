@@ -43,12 +43,14 @@ afterAll(() => {
 });
 
 describe("readAls automation", () => {
-  it("lists no lanes where nothing is automated, and says when it was saved", () => {
+  it("leaves automation off a track with no lanes, but says it was read", () => {
     const set = read(writeSet([track("Keys")]));
 
-    expect(set.tracks[0]?.automation).toStrictEqual([]);
+    expect(set.tracks[0]).not.toHaveProperty("automation");
     // The tempo and time signature envelopes hold only the Set's values.
-    expect(set.mainTrack.automation).toStrictEqual([]);
+    expect(set.mainTrack).not.toHaveProperty("automation");
+    expect(set.automationNote).toBeDefined();
+    expect(set.automationError).toBeUndefined();
   });
 
   it("says the data is as of the last save, with the file's modified time", () => {
@@ -73,10 +75,10 @@ describe("readAls automation", () => {
   });
 
   it("reads volume in dB, pan, and sends named after their return tracks", () => {
-    const sends = `<Sends><TrackSendHolder>${record("Send", 3, [SILENCE, 1])}</TrackSendHolder></Sends>`;
+    const sends = `<Sends><TrackSendHolder>${record("Send", 3)}</TrackSendHolder></Sends>`;
     const file = writeSet([
       track("Keys", {
-        mixer: record("Volume", 1) + record("Pan", 2, [-1, 1]) + sends,
+        mixer: record("Volume", 1) + record("Pan", 2) + sends,
         envelopes: [
           envelope(1, 1, [
             [0, 0.251188606],
@@ -101,7 +103,6 @@ describe("readAls automation", () => {
       },
       {
         parameter: "Pan",
-        range: [-1, 1],
         before: { value: 0 },
         points: [{ at: "1|1", value: -0.5 }],
       },
@@ -130,7 +131,9 @@ describe("readAls automation", () => {
       ]),
     );
 
-    expect(set.tracks.map((t) => t.automation.length)).toStrictEqual([1, 1, 1]);
+    expect(set.tracks.map((t) => t.automation?.length)).toStrictEqual([
+      1, 1, 1,
+    ]);
     expect(set.tracks[1]?.group).toBe("Band");
   });
 
@@ -242,9 +245,9 @@ describe("readAls automation", () => {
     ]);
     // In 6/8 a beat is an eighth, and a time a hair short of a bar line
     // reads as the bar line.
-    expect(set.tracks[0]?.automation[0]?.points.map((p) => p.at)).toStrictEqual(
-      ["4|1", "5|4", "6|1", "7|1"],
-    );
+    expect(
+      set.tracks[0]?.automation?.[0]?.points.map((p) => p.at),
+    ).toStrictEqual(["4|1", "5|4", "6|1", "7|1"]);
     expect(
       lanes(file, { bars: "5-6" })[0]?.points.map((p) => p.at),
     ).toStrictEqual(["5|4", "6|1"]);
@@ -271,9 +274,15 @@ describe("readAls automation", () => {
   it("reads device switches, parameters and Max for Live choices", () => {
     const eq = `<Eq8 Id="0"><LastPresetRef><Value><Copy>${record("On", 9)}</Copy></Value></LastPresetRef>
       ${record("On", 1)}
-      <Bands.0><ParameterA>${record("Freq", 2, [10, 22000])}</ParameterA></Bands.0></Eq8>`;
+      <Bands.0><ParameterA>${record("Freq", 2)}</ParameterA></Bands.0></Eq8>`;
+    // The preset (a folder for a stock device) and the source come first.
+    // Only PatchSlot's file is the device.
+    const folder = '<FileRef><Path Value="/devices/MIDI Effects" /></FileRef>';
     const max = `<MxDeviceMidiEffect Id="1">
-      <PatchSlot><FileRef><Path Value="/devices/Gate Seq.amxd" /></FileRef></PatchSlot>
+      <LastPresetRef><Value><AbletonDefaultPresetRef>${folder}</AbletonDefaultPresetRef></Value></LastPresetRef>
+      <UserName Value="" />
+      <SourceContext><Value><BranchSourceContext><OriginalFileRef><FileRef><Path Value="/pack/Original Seq.amxd" /></FileRef></OriginalFileRef></BranchSourceContext></Value></SourceContext>
+      <PatchSlot><Value><MxPatchRef><FileRef><Path Value="/devices/Gate Seq.amxd" /></FileRef></MxPatchRef></Value></PatchSlot>
       <ParameterList><ParameterList>
         <MxDEnumParameter Id="0"><Name Value="Mode" />
           <Timeable><AutomationTarget Id="3" /></Timeable>
@@ -308,7 +317,6 @@ describe("readAls automation", () => {
       {
         device: "Eq8",
         parameter: "Bands.0.ParameterA.Freq",
-        range: [10, 22000],
         before: { value: 100 },
         points: [{ at: "2|1", value: 2500 }],
       },
@@ -323,7 +331,6 @@ describe("readAls automation", () => {
       {
         device: "Gate Seq",
         parameter: "Rate",
-        range: [0, 4],
         before: { value: 1 },
         points: [{ at: "2|1", value: 2 }],
       },
@@ -376,13 +383,13 @@ describe("readAls automation", () => {
       <Branches />
     </AudioEffectGroupDevice>`;
     const rack = `<DrumGroupDevice Id="0">
-      ${record("MacroControls.1", 1, [0, 127])}
+      ${record("MacroControls.1", 1)}
       <Branches><DrumBranch><Name><EffectiveName Value="Kick" /></Name>
         <DeviceChain><MidiToAudioDeviceChain><Devices>
           <OriginalSimpler Id="0">${record("VolumeAndPan", 2)}</OriginalSimpler>${inner}
         </Devices></MidiToAudioDeviceChain></DeviceChain>
         <MixerDevice>${record("Speaker", 3)}${record("Volume", 4)}
-          ${record("Panorama", 5, [-1, 1])}
+          ${record("Panorama", 5)}
           <SendInfos><AudioBranchSendInfo>${record("Send", 6)}</AudioBranchSendInfo></SendInfos>
         </MixerDevice>
       </DrumBranch></Branches>
@@ -418,7 +425,7 @@ describe("readAls automation", () => {
   it("reads plug-in parameters, named or not, and unknown targets", () => {
     const slot = (id: number, name: string, target: number): string =>
       `<PluginFloatParameter Id="${id}"><ParameterName Value="${name}" />
-        ${record("ParameterValue", target, [-30, 30])}</PluginFloatParameter>`;
+        ${record("ParameterValue", target)}</PluginFloatParameter>`;
     const plugin = `<PluginDevice Id="0">
       <PluginDesc><Vst3PluginInfo><Name Value="Synth" /></Vst3PluginInfo></PluginDesc>
       <ParameterList>${slot(0, "Gain", 1)}${slot(1, "", 2)}${slot(2, "Gain", 3)}</ParameterList>
@@ -433,16 +440,12 @@ describe("readAls automation", () => {
     ]);
 
     expect(
-      lanes(file).map(({ device, parameter, range }) => [
-        device,
-        parameter,
-        range,
-      ]),
+      lanes(file).map(({ device, parameter }) => [device, parameter]),
     ).toStrictEqual([
-      ["Synth", "Gain", [-30, 30]],
-      ["Synth", "unnamed plug-in parameter (slot 1)", [-30, 30]],
-      ["Synth", "Gain (2)", [-30, 30]],
-      [undefined, "unknown parameter (target 99)", undefined],
+      ["Synth", "Gain"],
+      ["Synth", "unnamed plug-in parameter (slot 1)"],
+      ["Synth", "Gain (2)"],
+      [undefined, "unknown parameter (target 99)"],
     ]);
   });
 
@@ -567,12 +570,29 @@ describe("readAls automation", () => {
     });
   });
 
-  it("won't number bars without the opening time signature", () => {
-    const file = writeSet([], { meterOpening: null, meter: [[8, THREE_FOUR]] });
-
-    expect(() => read(file)).toThrow(
-      "Can't number bars: the file doesn't say the opening time signature",
+  it("reads the rest of a Set whose bars can't be numbered", () => {
+    const file = writeSet(
+      [
+        track("Keys", {
+          devices: `<Eq8 Id="0">${record("On", 1)}</Eq8>`,
+          envelopes: [envelope(1, true, [[4, false]], "BoolEvent")],
+        }),
+      ],
+      { meterOpening: null, meter: [[8, THREE_FOUR]] },
     );
+    const set = readAls(file, { include: ["all"] }) as Result & {
+      tracks: { devices: { type: string }[] }[];
+    };
+
+    expect(set.automationError).toBe(
+      "Automation not read: the file doesn't say the opening time signature, so bars can't be numbered.",
+    );
+    expect(set.automationNote).toBeUndefined();
+    expect(set.tracks[0]).not.toHaveProperty("automation");
+    expect(set.mainTrack).not.toHaveProperty("automation");
+    expect(set.tracks[0]?.devices[0]?.type).toBe("Eq8");
+    // A bad option is still the caller's error.
+    expect(() => read(file, { bars: "5-3" })).toThrow('Invalid bars "5-3"');
   });
 
   it("cuts a long lane short and sums up the rest", () => {
@@ -611,6 +631,35 @@ describe("readAls automation", () => {
     expect(all.at(-1)?.points).toStrictEqual([]);
     // Switches have no low and high worth naming.
     expect(all.at(-1)?.omitted).toStrictEqual({ count: 100, from: "1|1" });
+  });
+
+  it("spends the point budget on tempo and time signature first", () => {
+    const targets = Array.from({ length: 22 }, (_, i) => i + 1);
+    const events = Array.from({ length: 100 }, (_, i): Event => [i, true]);
+    const file = writeSet(
+      [
+        track("Keys", {
+          devices: targets
+            .map((t) => `<Eq8 Id="${t}">${record("On", 100 + t)}</Eq8>`)
+            .join(""),
+          envelopes: targets.map((t) =>
+            envelope(100 + t, true, events, "BoolEvent"),
+          ),
+        }),
+      ],
+      { tempo: [[4, 90]], meter: [[8, THREE_FOUR]] },
+    );
+    const set = read(file);
+
+    expect(set.mainTrack.automation?.map((lane) => lane.points)).toStrictEqual([
+      [{ at: "2|1", value: 90 }],
+      [{ at: "3|1", value: "3/4" }],
+    ]);
+    expect(
+      set.tracks[0]?.automation?.flatMap((lane) => lane.points),
+    ).toHaveLength(1998);
+    // The main track is still listed after the others.
+    expect(Object.keys(set).slice(-2)).toStrictEqual(["tracks", "mainTrack"]);
   });
 
   it.each([
@@ -659,7 +708,7 @@ describe("readAls automation", () => {
     const set = JSON.parse(run.stdout) as Result;
 
     expect(set.automationNote).toContain("as of the last save");
-    expect(set.tracks[0]?.automation[0]).toStrictEqual(
+    expect(set.tracks[0]?.automation?.[0]).toStrictEqual(
       expect.objectContaining({
         before: { at: "1|1", value: 0 },
         points: [{ at: "2|1", value: 0 }],
