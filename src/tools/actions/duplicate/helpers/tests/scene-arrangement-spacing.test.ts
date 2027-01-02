@@ -17,6 +17,7 @@ vi.mock(import("../sources/scene-clips.ts"), () => ({
   readScene: vi.fn(() => ({
     sceneIndex: 0,
     clips: [],
+    recordingClips: [],
     returnClips: [],
     length: 16,
   })),

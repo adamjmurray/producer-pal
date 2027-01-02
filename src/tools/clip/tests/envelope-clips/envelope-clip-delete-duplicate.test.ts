@@ -269,6 +269,25 @@ describe("ppal-duplicate - envelope clips", () => {
     );
   });
 
+  it("skips a clip that is still recording", async () => {
+    world.withEnv.properties.is_recording = 1;
+
+    expect(
+      await duplicate({
+        type: "clip",
+        id: "no-envs,with-env",
+        toPath: "rt0/s1,rt1/s1",
+      }),
+    ).toStrictEqual([
+      { id: "copy-1", path: "rt0/s1" },
+      {
+        path: "rt1/s1",
+        ok: false,
+        detail: "the clip is still recording; try again once it stops",
+      },
+    ]);
+  });
+
   it("copies several clips, one slot each", async () => {
     const result = (await duplicate({
       type: "clip",

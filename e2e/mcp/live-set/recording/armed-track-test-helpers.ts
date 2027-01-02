@@ -115,3 +115,24 @@ export function usePlaybackTestTracks(
 
   return tracks;
 }
+
+/**
+ * Set up a playback suite, as usePlaybackTestTracks does, for tests that make
+ * their own tracks.
+ * @param ctx - The MCP test context the suite set up
+ * @returns Makes a track of a type, armed unless told not to, and gives its
+ *   path; it is deleted after the test
+ */
+export function playbackTrackMaker(
+  ctx: McpTestContext,
+): (type: "audio" | "midi", arm?: boolean) => Promise<string> {
+  const tracks = usePlaybackTestTracks(ctx);
+
+  return async (type, arm = true) => {
+    const created = await createTestTrack(ctx.client!, type, { arm });
+
+    tracks.push(created);
+
+    return created.path!;
+  };
+}

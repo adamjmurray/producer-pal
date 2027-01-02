@@ -100,6 +100,26 @@ describe("update-clip - moving an envelope clip", () => {
     expect(vi.mocked(requestNode)).not.toHaveBeenCalled();
   });
 
+  it("doesn't move a clip that is still recording, nor lets it cover the slot", async () => {
+    world.withEnv.properties.is_recording = 1;
+
+    const result = await updateClip({
+      ids: "no-envs,with-env",
+      toPath: "rt0/s2,rt0/s2",
+    });
+
+    expect(result).toStrictEqual([
+      { id: "copy-1", path: "rt0/s2" },
+      {
+        id: "with-env",
+        ok: false,
+        detail:
+          "not moved: the clip is still recording; try again once it stops",
+      },
+    ]);
+    expect(slotCalls(world, 1, 0)).toStrictEqual([]);
+  });
+
   it("says when the move replaced the clip in the destination", async () => {
     const result = (await updateClip({
       ids: "no-envs",

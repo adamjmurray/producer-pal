@@ -174,6 +174,27 @@ Part of [Skip entries, tool by tool](README.md).
   lane's copy skips just those clips. Copies Live makes itself (slot to slot,
   anything to the arrangement's main lane, split, lengthen) keep the clip a step
   sequencer clip.
+- **duplicate: a clip that is still recording isn't copied.** Live reports such
+  a session clip as millions of bars long and declines most copies of it, so
+  every destination of it is a skip before anything changes (no lane or scene is
+  made): `the clip is still recording; try again once it stops`. A reason that
+  trying again won't fix (wrong track type, a frozen track, a clip that can't be
+  re-created, the lane or scene cap) is given instead when there is one. A
+  finished MIDI clip that is being overdubbed reads as `recording: true` too,
+  but has its real length, so it copies and moves as usual (here and in
+  update-clip).
+  - A scene copied to the arrangement copies its other clips and leaves the
+    recording one out of `clips` and of the scene's length. Its `detail` says
+    `the clip at t13/s0 was not copied: it is still recording`, or
+    `the 2 clips (t13/s0, t14/s0) were not copied: they are still recording`.
+    With no other regular-track clip to copy, the position is a skip:
+    `no clip landed: the clip at t13/s0 is still recording; try again once it stops`.
+  - A session scene copy and a track copy (the temp track of a device, chain or
+    pad copy too) are left to Live, which makes no copy and throws nothing. The
+    skip names the clip, on any track inside a group track too:
+    `Live can't copy t13 while the clip at t13/s0 is still recording; try again once it stops`.
+    With no such clip it says `Live made no copy of t13`. An error Live threw is
+    passed on as it is.
 - **duplicate: a copy from partway into a clip (`sourceStart`).** A clip copy to
   the arrangement can start at a bar|beat position inside the clip, in the
   clip's own time and meter whether the source is a session or an arrangement

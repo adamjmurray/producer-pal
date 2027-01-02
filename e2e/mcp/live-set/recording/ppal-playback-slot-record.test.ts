@@ -24,9 +24,8 @@ import {
 } from "../../clip/read/sample-audio-test-helpers.ts";
 import { playbackCalls } from "../../control/helpers/playback-test-helpers.ts";
 import {
-  createTestTrack,
+  playbackTrackMaker,
   skipWithCountIn,
-  usePlaybackTestTracks,
 } from "./armed-track-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
@@ -36,21 +35,7 @@ const TEST_MS = 30_000;
 const PLAY = "play-session-clips";
 const UNARMED = "empty slot not recorded: its track isn't armed";
 
-const tracks = usePlaybackTestTracks(ctx);
-
-/**
- * Make a track for this test, deleted after it.
- * @param type - The track's type
- * @param arm - Whether to arm it
- * @returns The track's path
- */
-async function track(type: "audio" | "midi", arm = true): Promise<string> {
-  const created = await createTestTrack(ctx.client!, type, { arm });
-
-  tracks.push(created);
-
-  return created.path!;
-}
+const track = playbackTrackMaker(ctx);
 
 /**
  * A session clip, as read-clip has it, with its length in beats.

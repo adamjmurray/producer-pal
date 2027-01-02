@@ -3,6 +3,12 @@
 
 import { errorMessage } from "#src/shared/error-message.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
+import {
+  isGroupTrack,
+  tracksInside,
+} from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
+import { noCopyReason } from "#src/tools/shared/clip/slot-contents/recording-clip.ts";
+import { regularSessionClips } from "#src/tools/shared/clip/slot-contents/track-clips-listing.ts";
 import { formatObjectPath } from "#src/tools/shared/validation/object-path.ts";
 
 /** Where Live put a track copy. */
@@ -44,9 +50,7 @@ export function landTrackCopy(trackIndex: number): LandedTrackCopy {
   const first = newIds[0];
 
   if (first == null) {
-    const source = formatObjectPath({ kind: "track", trackIndex });
-
-    throw new Error(threw ?? `Live made no copy of ${source}`);
+    throw new Error(threw ?? noTrackCopyReason(trackIndex));
   }
 
   return {
@@ -54,4 +58,22 @@ export function landTrackCopy(trackIndex: number): LandedTrackCopy {
     added: newIds.length,
     ...(threw != null && { threw }),
   };
+}
+
+// --- Helpers below main export ---
+
+/**
+ * Why Live made no copy of a track and threw nothing.
+ * @param trackIndex - The track, or the group track, it was to copy
+ * @returns The reason
+ */
+function noTrackCopyReason(trackIndex: number): string {
+  const track = LiveAPI.from(livePath.track(trackIndex));
+  // Live copies a group with the tracks inside it, so their clips hold it up.
+  const copied = isGroupTrack(track) ? tracksInside(track) : [track];
+
+  return noCopyReason(
+    formatObjectPath({ kind: "track", trackIndex }),
+    copied.flatMap(regularSessionClips),
+  );
 }

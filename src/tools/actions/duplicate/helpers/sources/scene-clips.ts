@@ -6,6 +6,7 @@
 // the scene once and shares the pass.
 
 import { idDoesNotExist } from "#src/tools/shared/validation/id-validation.ts";
+import { isUnfinishedTake } from "#src/tools/shared/clip/slot-contents/recording-clip.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import {
   regularSceneClips,
@@ -23,12 +24,16 @@ export interface SceneClip {
 /** What a scene holds, read once. */
 export interface ScenePass {
   sceneIndex: number;
-  /** Its clips on regular tracks, in track order */
+  /** Its clips on regular tracks that a copy takes, in track order */
   clips: SceneClip[];
+  /** Where its regular-track clips that are still recording sit ("t0/s1"):
+   * their length means nothing yet, so a copy to the arrangement leaves them
+   * out */
+  recordingClips: string[];
   /** Where its Live 13 return-track clips sit ("rt0/s1"): they have no
    * arrangement lane, so a copy there leaves them out */
   returnClips: string[];
-  /** The longest clip copy (pre-roll included), never under 4 beats, in Ableton beats */
+  /** The longest copy of `clips` (pre-roll included), never under 4 beats, in Ableton beats */
   length: number;
 }
 
@@ -58,20 +63,26 @@ export function readSceneClips(sceneIndex: number): ScenePass {
     "tracks",
   ).length;
   const clips: SceneClip[] = [];
+  const recordingClips: string[] = [];
   // A scene is never shorter than 4 beats.
   let length = 4;
 
-  for (const { clip, trackIndex } of regularSceneClips(
+  for (const { clip, path, trackIndex } of regularSceneClips(
     sceneIndex,
     trackCount,
   )) {
+    if (isUnfinishedTake(clip)) {
+      recordingClips.push(path);
+      continue;
+    }
+
     clips.push({ clip, trackIndex: trackIndex as number });
     length = Math.max(length, copyLengthBeats(clip));
   }
 
   const returnClips = returnSceneClips(sceneIndex).map(({ path }) => path);
 
-  return { sceneIndex, clips, returnClips, length };
+  return { sceneIndex, clips, recordingClips, returnClips, length };
 }
 
 /**
