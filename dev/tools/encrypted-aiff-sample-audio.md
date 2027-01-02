@@ -112,4 +112,7 @@ edit is then the next undo again.
 - **Passing samples from V8 to Node over Max messages.** It avoids the temp
   file, but 10 MB of floats is slow that way, and needs a second WAV writer.
 - **Rendering or resampling in Live.** Slow, and it changes the Set.
+- **Setting the new file over one already in `live.drop`, without the `clear`.**
+  It is one undo step, but after that step is undone `getvalueof()` still gives
+  the new file. So the undo can't be checked, and the `clear` stays.
 - **Leaving the undo steps.** A read tool must not fill the user's undo history.
