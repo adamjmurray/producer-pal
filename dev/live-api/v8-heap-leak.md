@@ -106,9 +106,26 @@ Checked on Live 12.4.17 in January 2027. The tools still answered after the
 device was deleted and the delete undone, after it was moved to another track,
 and after a second Set was opened and the first reopened.
 
-All of Live grew about 3.3 MB per load over 20 loads of the e2e test Set. That
-is the whole process, so it doesn't say what V8's share was. Not measured: a
-build without the workaround to compare against, and a full e2e run.
+A full MCP e2e run didn't crash: one Live process opened 1,502 Sets in 2 h 42
+min, with the harness's restart turned off. On macOS, Live 12.4.17 without the
+workaround crashed after 1,348.
+
+Windows shows only the memory of all of Live, so V8's share is unknown:
+
+| Set loads        | Private memory | Open handles |
+| ---------------- | -------------: | -----------: |
+| 2 (start)        |       1,081 MB |        2,725 |
+| 1,424 (the peak) |       4,250 MB |        4,582 |
+| 1,502 (end)      |       4,184 MB |        4,647 |
+
+- **Memory wasn't level.** It grew fast for the first 300 loads, then about 1.5
+  MB per load. On macOS, all of Live 13 grew about 1.4 MB per load with the
+  workaround, and V8 was only 0.28 MB of that.
+- **Handles grew about 1.3 per load.** That is close to the
+  [socket leak](#a-separate-leak-node-for-max-sockets) below, but nobody has
+  checked that it is the same one.
+
+Not measured: a build without the workaround to compare against.
 
 ### Measuring it reliably
 
