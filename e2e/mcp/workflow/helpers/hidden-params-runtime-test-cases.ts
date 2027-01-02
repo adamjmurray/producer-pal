@@ -24,6 +24,7 @@ export interface AnyResult {
   loopStart?: string;
   loopEnd?: string;
   takeLanes?: { path: string; name: string }[];
+  audioAnalysis?: string;
 }
 
 /** Calls a tool and parses its result, the way the suite does. */
@@ -99,6 +100,7 @@ export const CASES: Case[] = [
     args: () => ({ trackType: "master" }),
     verify: (d) => expect(d.path).toBe("mt"),
   },
+  ...analysisCases(),
   {
     tool: CREATE_TRACK,
     param: "trackIndex",
@@ -579,6 +581,29 @@ export const CASES: Case[] = [
 ];
 
 // --- Helpers below main exports ---
+
+/**
+ * The old names of read-track's audio-analysis params, on a track with no
+ * analyzer.
+ * @returns A case per name
+ */
+function analysisCases(): Case[] {
+  const analysisCase = (param: string, value: string, says: string): Case => ({
+    tool: READ_TRACK,
+    param,
+    args: () => ({ path: "t0", include: ["audio-analysis"], [param]: value }),
+    verify: (d) => expect(d.audioAnalysis).toContain(says),
+  });
+
+  return [
+    // A range that can't be read is quoted back under the name it was sent as.
+    ...["audioRange", "audioCompare", "audioReferenceRange"].map((param) =>
+      analysisCase(param, "soon", `${param} "soon"`),
+    ),
+    // Only an analyzer with measured bars looks at this one.
+    analysisCase("audioReference", "t1", "No analyzer"),
+  ];
+}
 
 /**
  * Read the arrangement loop back with a second call, then stop. A call that
