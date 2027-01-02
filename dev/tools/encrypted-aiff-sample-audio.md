@@ -74,6 +74,23 @@ nothing. `live.drop` does load it.
 Not tested: whether saving the Set unlocks it, 16 and 32-bit takes, and takes
 recorded as AIFF.
 
+## Many files in one call
+
+Healthy files are quick. On Windows, one call read 24 encrypted AIFFs (6.7 MB)
+in about half a second, sent them all, and took under 0.1 seconds for one. After
+six in one call, one undo still took back the user's last edit.
+
+The check guards against files that are slow to open, on any platform: a drive
+that is asleep, unplugged or on a network.
+
+- **All of a call's files share one second.** An encrypted AIFF whose header
+  isn't read in time can't be sent. The rest of the call goes on.
+- **Files are checked two at a time, AIFFs first**, so one slow file doesn't
+  hold up the others. Two at once still can.
+- **Don't check them all at once.** Node does its file work on 4 threads, and a
+  hung file keeps its thread after the check gives up on it. Four would block
+  all of the server's file work until the drive answers.
+
 ## FLAC
 
 Max's `buffer~` reads FLAC by itself, so `live.drop` stays out of it. The plan's
@@ -161,6 +178,13 @@ with it.
 - A write call that arrives during the check can be running when the decode
   starts. Our step is still the one undone, but that write may end up as two
   undo steps. Not tested.
+
+- **The locked-file check on macOS.** It now opens every file it might send, two
+  at a time; before, it opened only AIFFs and FLACs. `EBUSY` isn't expected
+  there, so new takes should go as stored, as before. Worth trying: a new take,
+  several files in one call, and files that are online-only or on a network
+  drive.
+- A drive that really hangs, on either platform. Only simulated.
 
 ## Rejected
 
