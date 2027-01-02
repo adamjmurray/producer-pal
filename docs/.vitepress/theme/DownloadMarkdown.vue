@@ -18,6 +18,7 @@ const filename = computed(() => {
     <a
       :href="url"
       :download="filename"
+      rel="nofollow"
       :title="theme.downloadMarkdown ?? 'Download as Markdown'"
     >
       <svg
