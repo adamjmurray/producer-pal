@@ -29,6 +29,9 @@ holding Producer Pal loads without it, as
   under the device's plug-in counts as loaded: Live keeps the device and never
   renames it, so there's nothing to check. Onto another plug-in or a native
   device, Live replaces the device with the preset's plug-in.
+- **The target's track and device are selected first, and stay selected.** On
+  macOS with a Push connected, Live can crash loading onto a device that isn't
+  selected.
 - **Hotswap mode is turned off afterwards.** Left on, Live keeps filtering the
   browser to that device, and the next `/load` would replace it.
 - **Producer Pal itself, or a target that is or holds it, is a 409**, checked
@@ -91,8 +94,9 @@ call.
 
 Returns the copy's `name` and `index`. Live puts it right after the original
 (`index` is the original's plus one), keeping its name, parameter values and,
-for a rack, its chains and macros. Works on tracks, rack chains and drum chains,
-including return and main tracks.
+for a rack, its chains and macros. Automation isn't kept: the copy has no
+arrangement lanes or clip envelopes. Works on tracks, rack chains and drum
+chains, including return and main tracks.
 
 Before Live 12.4.15, Max reads no name or class for a CC Control, so when one of
 two adjacent CC Controls is copied, Producer Pal's check of the copy can't tell

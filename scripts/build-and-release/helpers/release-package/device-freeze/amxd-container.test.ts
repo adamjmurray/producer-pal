@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AMXD_META_FROZEN,
+  AMXD_META_GENERATED,
   AMXD_META_UNFROZEN,
   buildAmxd,
   isFrozenAmxd,
@@ -22,6 +23,13 @@ describe("buildAmxd", () => {
         "0000",
     );
     expect(bytes.subarray(32).toString()).toBe("abc");
+  });
+
+  it("writes another device type's code", () => {
+    const bytes = buildAmxd(AMXD_META_GENERATED, Buffer.from("abc"), "aaaa");
+
+    expect(bytes.toString("latin1", 8, 16)).toBe("aaaameta");
+    expect(bytes.readUInt32LE(20)).toBe(0);
   });
 });
 

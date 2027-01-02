@@ -44,8 +44,9 @@ import {
 import { beatsForClip } from "../arrangement/update-clip-arrangement-params.ts";
 import {
   arrangementToSlotBlocker,
-  destinationTrack,
+  sessionToSlotBlocker,
 } from "../slot-move/clip-slot-move.ts";
+import { returnSlotBlocker } from "../slot-move/return-slot-move.ts";
 import { type ClipCall } from "./parse-clip-call.ts";
 
 /** The path kind a return track's clip slot has. */
@@ -371,19 +372,15 @@ function coversOf(
 
   // Its own slot is the no-op the move already handles.
   if (returnSlot != null) {
-    return clip.returnTrackIndex === returnSlot.returnIndex &&
-      clip.returnClipSlotIndex === returnSlot.sceneIndex
+    return (clip.returnTrackIndex === returnSlot.returnIndex &&
+      clip.returnClipSlotIndex === returnSlot.sceneIndex) ||
+      returnSlotBlocker(clip, returnSlot) != null
       ? undefined
       : [{ slot: formatObjectPath(returnSlot) }];
   }
 
   if (destination?.kind === "slot") {
-    return slotCovers(
-      clip,
-      destination,
-      (clip.getProperty("is_midi_clip") as number) > 0,
-      destinationTracks,
-    );
+    return slotCovers(clip, destination, destinationTracks);
   }
 
   return span == null ? undefined : laneCovers(payload, destination, span);
@@ -454,14 +451,12 @@ function laneCovers(
  * nowhere.
  * @param clip - The clip being moved
  * @param destination - The slot it moves to
- * @param isMidi - Whether the clip is MIDI
  * @param destinationTracks - Destination tracks already resolved
  * @returns The slot as ground to cover, or undefined
  */
 function slotCovers(
   clip: LiveAPI,
   destination: Extract<ClipPath, { kind: "slot" }>,
-  isMidi: boolean,
   destinationTracks: Map<number, LiveAPI>,
 ): Cover[] | undefined {
   const isArrangementClip =
@@ -482,11 +477,7 @@ function slotCovers(
 
   const blocker = isArrangementClip
     ? arrangementToSlotBlocker(clip, toSlot)
-    : clipCopyBlocker(
-        isMidi,
-        toSlot.trackIndex,
-        destinationTrack(toSlot.trackIndex, destinationTracks),
-      );
+    : sessionToSlotBlocker(clip, toSlot, destinationTracks);
 
   return blocker == null
     ? [{ slot: slotPath(toSlot.trackIndex, toSlot.sceneIndex) }]

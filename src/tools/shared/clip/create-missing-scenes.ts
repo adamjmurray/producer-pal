@@ -20,10 +20,10 @@ export function createMissingScenes(
   sceneIndex: number,
   liveSet: LiveAPI = LiveAPI.from(livePath.liveSet),
 ): string | null {
-  if (sceneIndex >= MAX_AUTO_CREATED_SCENES) {
-    throw new Error(
-      `scene "s${sceneIndex}" is out of range: scenes auto-create only through "s${MAX_AUTO_CREATED_SCENES - 1}"`,
-    );
+  const pastCap = sceneCapReason(sceneIndex);
+
+  if (pastCap != null) {
+    throw new Error(pastCap);
   }
 
   const sceneCount = liveSet.getChildIds("scenes").length;
@@ -39,6 +39,17 @@ export function createMissingScenes(
   }
 
   return createdRange("s", sceneCount, sceneIndex);
+}
+
+/**
+ * Why a clip destination's scene can't be reached, or null when it can.
+ * @param sceneIndex - The scene the destination names (0-based)
+ * @returns The reason when it is past the auto-create cap, else null
+ */
+export function sceneCapReason(sceneIndex: number): string | null {
+  return sceneIndex >= MAX_AUTO_CREATED_SCENES
+    ? `scene "s${sceneIndex}" is out of range: scenes auto-create only through "s${MAX_AUTO_CREATED_SCENES - 1}"`
+    : null;
 }
 
 /**

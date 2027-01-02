@@ -3,6 +3,7 @@
 
 import { createReadStream } from "node:fs";
 import {
+  ABLETON_AIFF_NOT_DECODED,
   SAMPLE_AUDIO_LIMIT_BYTES,
   SAMPLE_AUDIO_LIMIT_MB,
   SAMPLE_AUDIO_READ_TIMEOUT_MS,
@@ -16,17 +17,29 @@ import { aiffToWav } from "./aiff/aiff-to-wav.ts";
 import {
   ABLETON_AIFF_PROBLEM,
   ABLETON_COMPRESSION,
-  readAifcCompression,
-} from "./aiff/read-aifc-compression.ts";
+  readAifcFormat,
+} from "./aiff/read-aifc-format.ts";
 import { audioMimeType } from "./audio-mime-type.ts";
+import {
+  decodedKind,
+  deleteDecodedWavs,
+} from "./decoded-wavs/decoded-wav-files.ts";
 import { unlessAborted } from "./unless-aborted.ts";
+
+/** What a warning calls a decoded WAV: its temp path would mean nothing. */
+const DECODED_NAMES = {
+  "encrypted-aiff": "an encrypted AIFF that Live decoded",
+  "in-use": "a file in use that Live decoded",
+  flac: "a FLAC that Max decoded",
+};
 
 /**
  * Append the audio files V8 listed on the response as MCP audio blocks, in
  * result order, and drop the list so no client sees it. Files go as stored,
  * except uncompressed AIFF, which goes as WAV: some models that hear WAV can't
  * hear AIFF. A file that can't be sent after all gets a warning in its place, so
- * the rest of the result still reaches the client.
+ * the rest of the result still reaches the client. A WAV decoded for this
+ * call is deleted, sent or not.
  * @param response - V8's response, changed in place
  * @param requestSignal - Aborts when the caller goes away
  * @returns The same response
@@ -43,6 +56,25 @@ export async function attachSampleAudio(
     return response;
   }
 
+  try {
+    await attachFiles(files, response, requestSignal);
+  } finally {
+    await deleteDecodedWavs(files);
+  }
+
+  return response;
+}
+
+/**
+ * @param files - The files to attach, in result order
+ * @param response - The response they are appended to
+ * @param requestSignal - Aborts when the caller goes away
+ */
+async function attachFiles(
+  files: string[],
+  response: McpResponse,
+  requestSignal?: AbortSignal,
+): Promise<void> {
   const timeLimit = AbortSignal.timeout(SAMPLE_AUDIO_READ_TIMEOUT_MS);
   const signal =
     requestSignal == null
@@ -63,8 +95,6 @@ export async function attachSampleAudio(
       response.content.push(audioBlock(audio));
     }
   }
-
-  return response;
 }
 
 interface AudioBytes {
@@ -85,6 +115,7 @@ async function readAudio(
   signal: AbortSignal,
 ): Promise<AudioBytes | { problem: string }> {
   const mimeType = audioMimeType(file);
+  const name = nameFor(file);
 
   if (mimeType == null) {
     return { problem: `unsupported file type: ${file}` };
@@ -95,15 +126,15 @@ async function readAudio(
 
     if (bytes == null) {
       return {
-        problem: `over the ${SAMPLE_AUDIO_LIMIT_MB} MB limit per call: ${file}`,
+        problem: `over the ${SAMPLE_AUDIO_LIMIT_MB} MB limit per call: ${name}`,
       };
     }
 
-    const compression = await readAifcCompression(async (position, length) =>
+    const aifc = await readAifcFormat(async (position, length) =>
       bytes.subarray(position, position + length),
     );
 
-    if (compression === ABLETON_COMPRESSION) {
+    if (aifc?.compression === ABLETON_COMPRESSION) {
       return { problem: `${ABLETON_AIFF_PROBLEM}: ${file}` };
     }
 
@@ -113,12 +144,27 @@ async function readAudio(
       ? { bytes, mimeType }
       : { bytes: wav, mimeType: "audio/wav" };
   } catch {
+    if (signal.aborted) {
+      return { problem: `ran out of time reading ${name}` };
+    }
+
     return {
-      problem: signal.aborted
-        ? `ran out of time reading ${file}`
-        : `can't read ${file}`,
+      problem:
+        decodedKind(file) === "encrypted-aiff"
+          ? ABLETON_AIFF_NOT_DECODED
+          : `can't read ${name}`,
     };
   }
+}
+
+/**
+ * @param file - Absolute path
+ * @returns What a warning calls it
+ */
+function nameFor(file: string): string {
+  const kind = decodedKind(file);
+
+  return kind == null ? file : DECODED_NAMES[kind];
 }
 
 /**

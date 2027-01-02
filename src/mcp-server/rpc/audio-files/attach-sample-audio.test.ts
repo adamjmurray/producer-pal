@@ -1,7 +1,13 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { createReadStream, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  createReadStream,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Readable } from "node:stream";
@@ -12,6 +18,10 @@ import {
 } from "#src/shared/max/contracts/sample-audio-contract.ts";
 import { abletonAiff } from "./aiff/aiff-test-helpers.ts";
 import { attachSampleAudio } from "./attach-sample-audio.ts";
+import {
+  stubTempFolder,
+  writeDecodedWav,
+} from "./decoded-wavs/decoded-wav-test-helpers.ts";
 
 vi.mock(import("node:fs"), async (original) => {
   const fs = await original();
@@ -33,12 +43,15 @@ function hangNextRead(): void {
 describe("attachSampleAudio", () => {
   const text = { type: "text", text: "{}" };
   let dir: string;
+  let decodedFolder: string;
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "ppal-attach-"));
+    decodedFolder = stubTempFolder(dir);
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true });
   });
 
@@ -86,7 +99,7 @@ describe("attachSampleAudio", () => {
       text,
       {
         type: "text",
-        text: `WARNING: sample-audio not attached: Ableton's compressed AIFF, which models can't read: ${file}`,
+        text: `WARNING: sample-audio not attached: Ableton's encrypted AIFF, which models can't read: ${file}`,
       },
     ]);
   });
@@ -243,6 +256,130 @@ describe("attachSampleAudio", () => {
       `WARNING: sample-audio not attached: ran out of time reading ${file}`,
     );
     expect(createReadStream).not.toHaveBeenCalled();
+  });
+
+  describe("with a WAV that Live decoded", () => {
+    async function attachAll(
+      files: string[],
+      signal?: AbortSignal,
+    ): Promise<string[]> {
+      const { content } = await attachSampleAudio(
+        { content: [], audioFiles: files },
+        signal,
+      );
+
+      return content.map(({ type, text: words }) =>
+        type === "text" ? words : type,
+      );
+    }
+
+    it("sends it as a WAV and deletes it, but no file of the user's", async () => {
+      const users = join(dir, "user.wav");
+
+      writeFileSync(users, "user");
+
+      const { content } = await attachSampleAudio({
+        content: [text],
+        audioFiles: [
+          writeDecodedWav(decodedFolder, "encrypted-aiff-a.wav", "abc"),
+          users,
+        ],
+      });
+
+      expect(content).toStrictEqual([
+        text,
+        {
+          type: "audio",
+          data: Buffer.from("abc").toString("base64"),
+          mimeType: "audio/wav",
+        },
+        {
+          type: "audio",
+          data: Buffer.from("user").toString("base64"),
+          mimeType: "audio/wav",
+        },
+      ]);
+      expect(readdirSync(decodedFolder)).toStrictEqual([]);
+      expect(readdirSync(dir)).toContain("user.wav");
+    });
+
+    it("says Live couldn't decode one that was never written", async () => {
+      expect(
+        await attachAll([
+          join(decodedFolder, "encrypted-aiff-gone.wav"),
+          writeDecodedWav(decodedFolder, "encrypted-aiff-b.wav"),
+        ]),
+      ).toStrictEqual([
+        "WARNING: sample-audio not attached: Live couldn't decode Ableton's encrypted AIFF",
+        "audio",
+      ]);
+      expect(readdirSync(decodedFolder)).toStrictEqual([]);
+    });
+
+    it("deletes one over the limit, without showing its path", async () => {
+      const big = Buffer.alloc(SAMPLE_AUDIO_LIMIT_BYTES + 1);
+
+      expect(
+        await attachAll([
+          writeDecodedWav(decodedFolder, "encrypted-aiff-a.wav", big),
+        ]),
+      ).toStrictEqual([
+        "WARNING: sample-audio not attached: over the 10 MB limit per call: an encrypted AIFF that Live decoded",
+      ]);
+      expect(readdirSync(decodedFolder)).toStrictEqual([]);
+    });
+
+    it("deletes every one when the request is aborted", async () => {
+      const late =
+        "WARNING: sample-audio not attached: ran out of time reading an encrypted AIFF that Live decoded";
+
+      expect(
+        await attachAll(
+          [
+            writeDecodedWav(decodedFolder, "encrypted-aiff-a.wav"),
+            writeDecodedWav(decodedFolder, "encrypted-aiff-b.wav"),
+          ],
+          AbortSignal.abort(),
+        ),
+      ).toStrictEqual([late, late]);
+      expect(readdirSync(decodedFolder)).toStrictEqual([]);
+    });
+
+    it("calls a FLAC's WAV what it is when it can't be sent", async () => {
+      const big = Buffer.alloc(SAMPLE_AUDIO_LIMIT_BYTES + 1);
+
+      expect(
+        await attachAll([
+          join(decodedFolder, "flac-gone.wav"),
+          writeDecodedWav(decodedFolder, "flac-big.wav", big),
+        ]),
+      ).toStrictEqual([
+        "WARNING: sample-audio not attached: can't read a FLAC that Max decoded",
+        "WARNING: sample-audio not attached: over the 10 MB limit per call: a FLAC that Max decoded",
+      ]);
+      expect(readdirSync(decodedFolder)).toStrictEqual([]);
+    });
+
+    it("calls a locked file's WAV what it is when it isn't there", async () => {
+      expect(
+        await attachAll([join(decodedFolder, "in-use-gone.wav")]),
+      ).toStrictEqual([
+        "WARNING: sample-audio not attached: can't read a file in use that Live decoded",
+      ]);
+    });
+
+    it("deletes every one when attaching throws partway", async () => {
+      const response = {
+        content: Object.freeze([]) as unknown as [],
+        audioFiles: [
+          writeDecodedWav(decodedFolder, "encrypted-aiff-a.wav"),
+          writeDecodedWav(decodedFolder, "encrypted-aiff-b.wav"),
+        ],
+      };
+
+      await expect(attachSampleAudio(response)).rejects.toThrow(TypeError);
+      expect(readdirSync(decodedFolder)).toStrictEqual([]);
+    });
   });
 
   it("leaves a response without files alone", async () => {

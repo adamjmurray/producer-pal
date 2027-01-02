@@ -32,12 +32,12 @@ export const toolDefReadLiveSet = defineTool("ppal-read-live-set", {
         .default([]),
       {
         default:
-          'tracks, scenes = lists. routings, mixer, color = detail (use with tracks/scenes). locators = arrangement markers. recording = Arrangement Record switch. "*" = all',
+          'tracks, scenes = lists. routings, mixer, color = detail (use with tracks/scenes). locators = arrangement markers. recording = Arrangement Record switch, Count-In. "*" = all',
         // `routings` propagates to the nested track reads, so it goes for the
         // same reason it goes on read-track.
         smallModel: {
           description:
-            "tracks, scenes = lists. mixer, color = detail (use with tracks/scenes). recording = Arrangement Record switch",
+            "tracks, scenes = lists. mixer, color = detail (use with tracks/scenes). recording = Arrangement Record switch, Count-In",
           excludeEnumValues: ["routings", "locators", "*"],
         },
       },

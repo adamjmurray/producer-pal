@@ -245,6 +245,21 @@ describe("hidden params", () => {
     );
   });
 
+  it("publishes read-track's analysis params and accepts their old names", () => {
+    for (const [canonical, old] of [
+      ["analysisRange", "audioRange"],
+      ["analysisCompare", "audioCompare"],
+      ["analysisReference", "audioReference"],
+      ["analysisReferenceRange", "audioReferenceRange"],
+    ] as const) {
+      const aliases: Array<[string, string]> = [["ppal-read-track", old]];
+
+      expect(aliasShapes(aliases, canonical)).toStrictEqual(
+        foldedShapes(aliases, canonical),
+      );
+    }
+  });
+
   it("stops offering the searchBatch action without refusing it", () => {
     const def = STANDARD_TOOL_DEFS.find(
       (td: ToolDefFunction) => td.toolName === "ppal-library",

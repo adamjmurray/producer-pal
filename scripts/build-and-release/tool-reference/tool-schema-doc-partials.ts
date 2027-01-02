@@ -192,8 +192,10 @@ function findNotationKeyedParams(
 
     for (const notation of NOTATIONS) {
       const { published } = resolveToolSchema(inputSchema, { notation });
+      // Sample audio on, so its off-mode text doesn't count as a notation's.
       const { descriptionOverrides } = resolveParamModes(inputSchema, {
         notation,
+        sampleAudioEnabled: true,
       });
 
       for (const key of Object.keys(descriptionOverrides)) {

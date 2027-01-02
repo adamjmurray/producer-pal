@@ -13,7 +13,7 @@ export interface MixMute {
 
 /**
  * Why a track isn't heard in the mix right now, for the top of its audio
- * reading: a listener sits before the mute, so a muted track still reads in
+ * reading: an analyzer sits before the mute, so a muted track still reads in
  * full. Mute is read now, not when the bars played.
  * @param track - The track read
  * @param category - "regular", "return" or "master"
@@ -31,7 +31,7 @@ export function notInMix(track: LiveAPI, category: string): string | undefined {
 
   return reason == null
     ? undefined
-    : `Not in the mix right now: ${reason}. A listener hears it before the mute, so these numbers aren't what the mix gets from it.`;
+    : `Not in the mix right now: ${reason}. The analyzer comes before the track's mute, so it still reads the track in full: these numbers aren't what the mix gets.`;
 }
 
 /**

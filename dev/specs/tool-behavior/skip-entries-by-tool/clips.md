@@ -60,6 +60,12 @@ Part of [Skip entries, tool by tool](README.md).
   the clip it would land on named. Known gap: when a target throws partway,
   notes gathered for that clip before the throw are not carried onto its failure
   entry.
+- **update-clip: a clip that is still recording doesn't move to another slot.**
+  It stays where it is, no scene is made, and its entry says
+  `not moved: the clip is still recording; try again once it stops`. The rest of
+  the call still lands on it. A reason that trying again won't fix (wrong track
+  type, a frozen track, a scene past the cap) is given instead when there is
+  one.
 - **update-clip: a resized clip is read back.** A clip an `arrangementLength`
   shortens or lengthens that doesn't land at the length asked for, in either
   direction, says

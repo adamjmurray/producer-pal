@@ -31,6 +31,14 @@ export type DeviceInstallProblem =
   | "not-frozen"
   | "no-user-library";
 
+/** A companion device file from a release that named it differently. */
+export interface OldDeviceFile {
+  fileName: string;
+  path: string;
+  /** The companion device that took its place */
+  replacedBy: string;
+}
+
 /** What the chat UI and the device notice need to offer an install. */
 export interface DeviceInstallStatus {
   /** The running device's file, or null before it has said where it is */

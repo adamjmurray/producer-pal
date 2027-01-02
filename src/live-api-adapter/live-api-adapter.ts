@@ -405,19 +405,12 @@ export function reportDevice(): void {
   reportDeviceFile();
 }
 
-/**
- * The server's `linkCheck` config key lands here. Declared here, not
- * re-exported: Max calls the bundle's global by this name, and a renaming
- * re-export leaves only the original name in the bundle.
- */
+/** The server's `linkCheck` config key lands here. */
 export function linkCheck(): void {
   answerLinkCheck();
 }
 
-/**
- * The server's `reportHostDevice` config key lands here, declared here for the
- * same reason as linkCheck.
- */
+/** The server's `reportHostDevice` config key lands here. */
 export function reportHostDevice(): void {
   answerHostDevice();
 }

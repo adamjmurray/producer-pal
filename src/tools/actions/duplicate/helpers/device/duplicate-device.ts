@@ -3,7 +3,11 @@
 
 import { isProducerPalDevice } from "#src/tools/shared/device/is-producer-pal-device.ts";
 import { joinDetails } from "#src/tools/shared/helpers/entry-details.ts";
-import { newTargetNotes } from "#src/tools/shared/helpers/target-notes.ts";
+import {
+  automationNotCopied,
+  newTargetNotes,
+  noteTarget,
+} from "#src/tools/shared/helpers/target-notes.ts";
 import { targetLabel } from "#src/tools/shared/validation/object-path-for-api.ts";
 import { type DeviceCopy } from "./device-copy-entry.ts";
 import { checkDeviceCopyDestination } from "./device-copy-finish.ts";
@@ -22,12 +26,13 @@ import { copyThroughTempTrack } from "./temp-track-device-copy.ts";
  * What only Live's refusal shows, once the copy is moved, still deletes it.
  *
  * Once the copy is placed, the device exists: a name that won't take, or a
- * temp track that won't go, is on its entry rather than a throw.
+ * temp track that won't go, is on its entry rather than a throw. Neither route
+ * brings the device's automation, so the entry says that too.
  * @param device - LiveAPI device object to duplicate
  * @param toPath - Destination path (e.g., "t1/d0", "t0/d0/c0/d1")
  * @param name - Optional name for the duplicated device
  * @param deadline - The request deadline from ToolContext
- * @returns The new device's id
+ * @returns The new device's entry
  * @throws Error when no copy was made, including a destination that can't
  *   take it
  */
@@ -66,7 +71,8 @@ export async function duplicateDevice(
       notes,
       deadline,
     )) ?? copyThroughTempTrack(device, toPath, name, sourceLabel, notes);
-  const detail = joinDetails(notes.said);
 
-  return detail == null ? copy : { ...copy, detail };
+  noteTarget(notes, automationNotCopied("the device"));
+
+  return { ...copy, detail: joinDetails(notes.said) };
 }

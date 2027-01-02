@@ -17,7 +17,7 @@ API exposes no audio content, Live has no render API, and V8 has no filesystem.
 Generation is possible (a sample is arithmetic and a WAV header), so it needed a
 real decision.
 
-Two later features stay inside this: a PPal Listener device measures a track's
+Two later features stay inside this: a PPal Analyzer device measures a track's
 level, width, phase and band balance while Live plays, and `ppal-playback` can
 record. Neither reads or writes a file from the device, and what the audio is
 (key, tempo, how it sounds) still takes a companion skill.
@@ -25,7 +25,9 @@ record. Neither reads or writes a file from the device, and what the audio is
 One exception to "never reads": on request, and with a setting that is off by
 default, `ppal-read-clip` passes a clip's source file through to the client as
 stored, except that uncompressed AIFF is repackaged as WAV (same samples) so
-more models can understand it. Producer Pal doesn't decode or analyze it.
+more models can understand it, and Ableton's encrypted AIFF and FLAC are decoded
+by Live and Max and sent as WAV. Producer Pal itself doesn't decode or analyze
+anything.
 
 This is stated as settled in the Features and Extending docs. Reversing it means
 updating both.

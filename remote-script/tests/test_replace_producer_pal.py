@@ -14,9 +14,12 @@ import unittest
 # Keep __pycache__ out of the checkout.
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# For the fakes shared between test files.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # Only Live's own Python has this module; the package imports it on load.
 sys.modules.setdefault("Live", types.ModuleType("Live"))
 
+from fake_view import FakeView  # noqa: E402
 from Producer_Pal import routes, undo  # noqa: E402
 
 DEVICE_FILE = "/Users/me/Presets/Producer_Pal.amxd"
@@ -98,6 +101,7 @@ def bridge_for(browser, tracks, return_tracks, master):
             tracks=tracks,
             return_tracks=return_tracks,
             master_track=master,
+            view=FakeView(),
             end_undo_step=lambda: browser.events.append("end_undo_step"),
         ),
     )

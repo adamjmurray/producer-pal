@@ -3,8 +3,8 @@
 
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { setupCall as call } from "../listener-checks.ts";
-import { removeDevices } from "./listened-take.ts";
+import { setupCall as call } from "../analyzer-checks.ts";
+import { removeDevices } from "./measured-take.ts";
 import { type Frame, writeWav } from "./wav-file.ts";
 
 // The four recordings land after the Set's four MIDI tracks and the Producer
@@ -14,8 +14,8 @@ export const CELLO = "t6";
 export const VIOLINS_2 = "t7";
 export const VIOLINS_1 = "t8";
 
-/** Every track with a listener: the four recordings and the main track. */
-export const LISTENER_TRACKS = [CLARINET, CELLO, VIOLINS_2, VIOLINS_1, "mt"];
+/** Every track with an analyzer: the four recordings and the main track. */
+export const ANALYZER_TRACKS = [CLARINET, CELLO, VIOLINS_2, VIOLINS_1, "mt"];
 
 // 4/4 at 120 BPM, the eval Sets' tempo.
 const BAR_SECONDS = 2;
@@ -77,7 +77,7 @@ const PARTS: Part[] = [
 ];
 
 /**
- * Add an eight-bar arrangement of four recordings, each with a PPal Listener,
+ * Add an eight-bar arrangement of four recordings, each with a PPal Analyzer,
  * plus one on the main track. Violins I enters at bar 5, panned left.
  * @param client - The MCP client
  */
@@ -104,9 +104,9 @@ export async function addViolinEntrance(client: Client): Promise<void> {
     });
   }
 
-  for (const track of LISTENER_TRACKS) {
+  for (const track of ANALYZER_TRACKS) {
     await call(client, TOOLS.createDevice, {
-      deviceName: "PPal Listener",
+      deviceName: "PPal Analyzer",
       path: `${track}/d+`,
     });
   }

@@ -592,8 +592,8 @@ export function wouldLoopBack(message) {
 }
 
 /**
- * Refuse when Session clips are playing or launching: recording writes them
- * into the user's Arrangement on their own tracks.
+ * Refuse when Session clips are playing or launching: recording stops them
+ * and cancels queued launches, which the user may not want.
  * @param {object} set - ppal-read-live-set result with tracks.
  */
 function refuseSessionClips(set) {
@@ -602,9 +602,9 @@ function refuseSessionClips(set) {
   );
   if (playing.length > 0) {
     throw new Error(
-      `Session clips are playing on ${names(playing)}. Recording would write ` +
-        "them into the Arrangement. Stop them first (ppal-playback " +
-        "stop-all-session-clips), then run this again.",
+      `Session clips are playing on ${names(playing)}. Recording would stop ` +
+        "them, and their sound wouldn't be in it. Stop them first " +
+        "(ppal-playback stop-all-session-clips), then run this again.",
     );
   }
 }

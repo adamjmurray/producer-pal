@@ -78,18 +78,21 @@ afterEach(async () => {
  * @param overrides - The proxy's overrides
  * @param smallModelMode - Whether the run is in small-model mode
  * @param provider - Who runs the scenario
+ * @param sampleAudio - Whether the scenario turns sample audio on
  * @returns A client connected to a proxy in front of the fake server
  */
 async function clientFor(
   overrides: ToolOverrides,
   smallModelMode = false,
   provider: EvalProvider = "local",
+  sampleAudio?: boolean,
 ): Promise<Awaited<ReturnType<typeof connectMcp>>["client"]> {
   proxy = await startToolOverrideProxy(
     upstream.url,
     overrides,
     smallModelMode,
     provider,
+    sampleAudio,
   );
 
   const { client } = await connectMcp(proxy.url);
@@ -193,6 +196,14 @@ describe("startToolOverrideProxy", () => {
     expect(received).toHaveLength(1);
     expect(builtInHeader).toBe(header);
     expect(sampleAudioHeader).toBe("false");
+  });
+
+  it("turns sample audio on upstream when asked", async () => {
+    const client = await clientFor({}, false, "codex-code", true);
+
+    await client.callTool({ name: "a-tool", arguments: {} });
+
+    expect(sampleAudioHeader).toBe("true");
   });
 
   it("stops serving on close", async () => {

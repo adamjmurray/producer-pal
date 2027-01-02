@@ -215,6 +215,23 @@ describe("withTrialConfig", () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it.each([undefined, true])(
+    "keeps the trial's sample audio setting (%s)",
+    async (sampleAudio) => {
+      let resumed: boolean | undefined;
+
+      await withTrialConfig(
+        "c.json",
+        { ...SAVED, ...(sampleAudio != null && { sampleAudio }) },
+        async (resume) => {
+          resumed = resume.sampleAudio;
+        },
+      );
+
+      expect(resumed).toBe(sampleAudio);
+    },
+  );
+
   it("uses the real server when the scenario has no overrides", async () => {
     let mcpUrl: string | undefined = "unset";
 

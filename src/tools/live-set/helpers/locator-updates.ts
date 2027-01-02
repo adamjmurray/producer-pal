@@ -19,13 +19,13 @@ import {
   type MaybePromise,
   type Step,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
-import { awaitListeners } from "#src/tools/track/read/helpers/audio/listener-settling.ts";
+import { awaitAnalyzers } from "#src/tools/track/read/helpers/audio/analyzer-settling.ts";
 import { cleanupTempClip, extendSongIfNeeded } from "./song-extension.ts";
 
 /**
  * Stop playback if currently playing (required for locator modifications)
  * @param liveSet - The live_set LiveAPI object
- * @returns Nothing, as a promise only when a listener still has a bar to save
+ * @returns Nothing, as a promise only when an analyzer still has a bar to save
  */
 export function stopPlaybackIfNeeded(liveSet: LiveAPI): MaybePromise<void> {
   if (!((liveSet.getProperty("is_playing") as number) > 0)) {
@@ -35,7 +35,7 @@ export function stopPlaybackIfNeeded(liveSet: LiveAPI): MaybePromise<void> {
   liveSet.call("stop_playing");
   emitWarning("Playback stopped to modify locators");
 
-  const waited = awaitListeners();
+  const waited = awaitAnalyzers();
 
   return waited instanceof Promise ? waited.then(() => {}) : undefined;
 }

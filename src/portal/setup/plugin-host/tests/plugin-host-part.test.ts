@@ -49,7 +49,7 @@ describe("installPluginHostParts", () => {
       ["PPal Plug-in Effect", undefined, "installed"],
       ["PPal Plug-in Instrument", undefined, "installed"],
       ["PPal MPE Adapter", undefined, "installed"],
-      ["PPal Listener", undefined, "installed"],
+      ["PPal Analyzer", undefined, "installed"],
     ]);
 
     for (const wrapper of PLUGIN_HOST_WRAPPERS) {

@@ -47,7 +47,7 @@ features:
       son bienvenidas.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Ver en GitHub
-sourceHash: "cc89467c00afc4b6"
+sourceHash: "c07ef7945140a6c6"
 ---
 
 <div class="quick-install">
@@ -186,8 +186,8 @@ Va más allá de lo que puede hacer un solo dispositivo Max for Live. Un
 Live) añade automatización de clips, deshacer y la carga de plug-ins y presets.
 Pequeños dispositivos complementarios dan
 [control total de plug-ins de terceros](/guide/plugins), añaden
-[expresión por nota (MPE)](/guide/automation#mpe) y escuchan una pista para
-medir su nivel, su imagen estéreo y su espectro y darte consejos de mezcla.
+[expresión por nota (MPE)](/guide/automation#mpe) y miden el nivel, la imagen
+estéreo y el espectro de una pista para darte consejos de mezcla.
 
 Producer Pal es gratis, de código abierto (MIT) y se desarrolla en abierto. Se
 actualiza con regularidad para admitir las nuevas funciones de Ableton Live.

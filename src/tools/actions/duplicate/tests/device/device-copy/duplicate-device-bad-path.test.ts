@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import {
+  DEVICE_COPY_NOTE,
   registerMockObject,
   registerPendingMockObject,
 } from "#src/tools/actions/duplicate/helpers/duplicate-test-helpers.ts";
@@ -58,7 +59,11 @@ describe("duplicate device - a toPath entry that names nowhere", () => {
     // The good destination still reports its copy, and the bad one keeps its
     // slot, naming the path the caller sent rather than the shifted t100.
     expect(result).toStrictEqual([
-      { id: "live_set/tracks/1/devices/0", path: "t2/d0" },
+      {
+        id: "live_set/tracks/1/devices/0",
+        path: "t2/d0",
+        detail: DEVICE_COPY_NOTE,
+      },
       {
         path: "t99/d0/c0",
         ok: false,

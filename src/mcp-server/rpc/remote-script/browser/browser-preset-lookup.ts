@@ -12,24 +12,22 @@
 
 import { isAbsolutePath } from "#src/tools/shared/remote-script/absolute-path.ts";
 import {
+  normalizedName,
+  pathSegments,
+  SECTIONS,
+  type Section,
+  sectionPrefixed,
+} from "#src/tools/device/create/helpers/browser-item-name.ts";
+import {
   type BrowserItemResolution,
   type PresetScope,
 } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import {
   type Candidate,
-  SECTIONS,
-  type Section,
   candidateList,
   pooledCandidates,
 } from "./browser-candidates.ts";
-import {
-  findAtPath,
-  found,
-  listBrowser,
-  normalizedName,
-  pathSegments,
-  sectionPrefixed,
-} from "./browser-device-lookup.ts";
+import { findAtPath, found, listBrowser } from "./browser-device-lookup.ts";
 import {
   drumKitFilesAt,
   duplicatePresetFiles,

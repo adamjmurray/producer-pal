@@ -22,7 +22,7 @@ import {
   selectPluginDb,
 } from "../../list-plugins.ts";
 import { openLiveDb } from "../../live-db.ts";
-import { pathSegment } from "../../reconstruct-path.ts";
+import { pathSegment } from "#src/tools/device/create/helpers/browser-item-name.ts";
 import { pluginFolderFilter } from "./plugin-folder-filter.ts";
 import { distinctPlugins } from "./distinct-plugins.ts";
 import { parsePluginPath } from "./plugin-path.ts";

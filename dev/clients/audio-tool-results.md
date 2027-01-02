@@ -6,7 +6,7 @@ model hears it depends on the client and the model.
 
 ## How each client handles it
 
-Tested December 2026.
+Tested December 2026; Claude Desktop, January 2027.
 
 | Client                                  | What the model gets                                                                |
 | --------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -14,14 +14,19 @@ Tested December 2026.
 | Codex in the ChatGPT desktop app, Astra | The audio                                                                          |
 | Codex CLI, a model with no audio input  | `<audio content omitted because you do not support audio input>` in place of it    |
 | Claude Code 2.x                         | A note that the audio was saved to a `.wav` in the session's `tool-results` folder |
+| Claude Desktop 20.12914.0               | A note that the audio was saved to a `.wav` in a temp folder                       |
 | Antigravity CLI 1.6.4                   | Only the text. The block is dropped                                                |
 | Producer Pal chat UI                    | A note in place of the block (`mcp-content.ts`)                                    |
 
 None of them put the base64 into the context as text. That is the case to rule
 out for a new client: a few seconds of audio would fill the context.
 
-Not tested: Claude Desktop, Gemini CLI, LM Studio, an HTTP MCP server for the
-external clients (the throwaway server was stdio).
+Not tested: Gemini CLI, LM Studio, an HTTP MCP server for the external clients
+(the throwaway server was stdio).
+
+The client and model pairs the evals treat as able to hear are in
+`evals/scenarios/run-env/hears-audio.ts`. Add a new one there once it passes the
+test below.
 
 ## How to test a client
 

@@ -102,13 +102,14 @@ describe("runChat", () => {
 
       expect(createMcpTools).toHaveBeenLastCalledWith(
         "http://127.0.0.1:5555/mcp",
+        undefined,
       );
     });
 
     it("connects to the real server otherwise", async () => {
       await runChat("", { provider: "local", model: "m", sequence: ["hi"] });
 
-      expect(createMcpTools).toHaveBeenLastCalledWith(undefined);
+      expect(createMcpTools).toHaveBeenLastCalledWith(undefined, undefined);
     });
   });
 });

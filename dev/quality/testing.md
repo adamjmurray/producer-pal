@@ -40,6 +40,22 @@ step.
 - **Layering**: test files are exempt from the `src/` layering contract, which
   only governs the shipped dependency graph.
 
+## Node version
+
+**Run tests on Node 24**, the version in `.nvmrc` and CI. `package.json` allows
+newer versions, but on Node 26 tests can fail at random through no fault of the
+code.
+
+V8 in Node 26.10 (14.6.202.34) sometimes miscompiles a hot loop and gives a
+wrong number, with no error. It was found in `hitsAt()`
+(`evals/scenarios/defs/workflow/mixing/within-bar/within-bar-takes.ts`), where
+`loud ? 10 ** (LOUD_DB / 20) : 1` acted as if `loud` were false. Running the
+same math in fresh processes on Windows, 11% came out wrong on Node 26.10, and
+none of 1,764 on Node 24.22. It stops with any one of `--no-maglev`,
+`--no-turbofan`, `--no-concurrent-recompilation` or `--no-use-osr`, so if a math
+test fails only now and then on a newer Node, try one of those before changing
+the test.
+
 ## Assertions
 
 Assert the whole result with `toStrictEqual`. Both `toEqual` and `toMatchObject`

@@ -25,6 +25,8 @@ export interface ChatResume {
   /** The MCP endpoint to use instead of the real one: the trial's tool-override
    *  proxy */
   mcpUrl?: string;
+  /** Whether the trial had sample audio on */
+  sampleAudio?: boolean;
   /** Writes the longer conversation back, so the next --resume continues it. */
   save: (messages: ModelMessage[]) => Promise<void>;
 }
@@ -103,6 +105,7 @@ export async function withTrialConfig(
     await chat({
       messages: saved.messages ?? [],
       ...(proxy != null && { mcpUrl: proxy.url }),
+      ...(saved.sampleAudio != null && { sampleAudio: saved.sampleAudio }),
       save: (messages) => writeSavedConversation(path, { ...saved, messages }),
     });
   } finally {

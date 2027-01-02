@@ -17,7 +17,7 @@ include manifest. The **fragments** it names are the task sections, plus one
   its tools is enabled. Disabling a tool drops its guidance. Enabling one does
   not force a fragment in.
 - **Gated by the remote script** (`remoteScriptGatedFragments`): `automation`,
-  `automation-write`, `plugins-and-max-devices` and `mix-listening` ship only
+  `automation-write`, `plugins-and-max-devices` and `audio-analysis` ship only
   while a current remote script answers, on top of their tool gate.
   `ppal-connect` pings it (small-model mode skips the ping). See
   [remote-script.md](remote-script.md).

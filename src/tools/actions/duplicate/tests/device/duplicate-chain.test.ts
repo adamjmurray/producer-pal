@@ -26,6 +26,7 @@ import {
 } from "#src/tools/device/update/helpers/move-device.ts";
 import * as consoleMock from "#src/shared/max/v8-max-console.ts";
 import {
+  CHAIN_COPY_NOTE,
   registerSourceChain,
   registerSourceRack,
 } from "./chain-copy-fixtures.ts";
@@ -116,7 +117,11 @@ describe("duplicate - chain", () => {
 
     expect(rack.call).toHaveBeenCalledWith("insert_chain");
     expect(created.set).toHaveBeenCalledWith("name", "Source");
-    expect(result).toStrictEqual({ id: "chain-new", path: "t0/d0/c1" });
+    expect(result).toStrictEqual({
+      id: "chain-new",
+      path: "t0/d0/c1",
+      detail: CHAIN_COPY_NOTE,
+    });
   });
 
   it("names the copy when a name is given", async () => {
@@ -216,7 +221,7 @@ describe("duplicate - chain", () => {
     });
 
     expect(result).toStrictEqual([
-      { id: "chain-new", path: "t0/d0/c1" },
+      { id: "chain-new", path: "t0/d0/c1", detail: CHAIN_COPY_NOTE },
       {
         path: "t1/d0",
         ok: false,
@@ -428,7 +433,7 @@ describe("duplicate - chain", () => {
 
     const result = await duplicate({ type: "chain", id: "chain-0" });
 
-    expect(result).not.toHaveProperty("detail");
+    expect(result).toHaveProperty("detail", CHAIN_COPY_NOTE);
   });
 
   it("refuses a count, since a chain copy goes one per toPath", async () => {
@@ -578,8 +583,7 @@ describe("duplicate - chain", () => {
     expect(result).toStrictEqual({
       id: "chain-new",
       path: "t0/d0/c1",
-      detail:
-        "t0/d0/c0/d0 could not be copied into the new chain: no chain there",
+      detail: `t0/d0/c0/d0 could not be copied into the new chain: no chain there; ${CHAIN_COPY_NOTE}`,
     });
   });
 
@@ -601,8 +605,7 @@ describe("duplicate - chain", () => {
     expect(result).toStrictEqual({
       id: "chain-new",
       path: "t0/d0/c1",
-      detail:
-        "the temporary track copy at t1 couldn't be deleted: Live is busy",
+      detail: `the temporary track copy at t1 couldn't be deleted: Live is busy; ${CHAIN_COPY_NOTE}`,
     });
   });
 
@@ -620,8 +623,7 @@ describe("duplicate - chain", () => {
     expect(result).toStrictEqual({
       id: "chain-new",
       path: "t0/d0/c1",
-      detail:
-        "t0/d0/c0/d0 could not be copied into the new chain: it is not on the temp track",
+      detail: `t0/d0/c0/d0 could not be copied into the new chain: it is not on the temp track; ${CHAIN_COPY_NOTE}`,
     });
     expect(moveDeviceToPathMock).not.toHaveBeenCalled();
   });
@@ -692,6 +694,10 @@ describe("duplicate - chain on a return or main track", () => {
     const result = await duplicate({ type: "chain", id: "chain-0" });
 
     expect(rack.call).toHaveBeenCalledWith("insert_chain");
-    expect(result).toStrictEqual({ id: "chain-new", path: "rt0/d0/c1" });
+    expect(result).toStrictEqual({
+      id: "chain-new",
+      path: "rt0/d0/c1",
+      detail: CHAIN_COPY_NOTE,
+    });
   });
 });

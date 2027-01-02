@@ -216,6 +216,8 @@ export interface UseSettingsReturn extends VoiceModeSettingsFields {
   resetBehaviorToDefaults: () => void;
   smallModelMode: boolean;
   setSmallModelMode: (enabled: boolean) => void;
+  /** Takes the device's value, which cancelSettings then goes back to. */
+  seedSmallModelMode: (enabled: boolean) => void;
   /** The preset a spawned subagent runs under: its model/inference and, when the
    * preset saved them, its toolset and notation (a preset without them keeps the
    * orchestrator's). The system instruction always inherits. Null = "inherit current

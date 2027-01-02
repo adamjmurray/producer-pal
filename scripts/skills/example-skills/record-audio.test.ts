@@ -552,7 +552,7 @@ describe("record-audio", () => {
     });
 
     await expect(recordAudio(RECORD)).rejects.toThrow(
-      /Session clips are playing on "Bass"/,
+      /Session clips are playing on "Bass"\. Recording would stop them/,
     );
     expect(steps(calls)).toStrictEqual(["ppal-read-live-set"]);
   });

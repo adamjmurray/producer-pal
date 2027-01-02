@@ -182,6 +182,19 @@ export function isSpecializedParamKey(device: LiveAPI, key: string): boolean {
 }
 
 /**
+ * Whether a `params` key names a pseudo-param of this device that has to be
+ * written ahead of its other params.
+ * @param device - LiveAPI device object
+ * @param key - Param name from the `params` input
+ * @returns True when it goes first
+ */
+export function isWriteFirstParam(device: LiveAPI, key: string): boolean {
+  return (
+    findParam(getSpecForDevice(device)?.params ?? [], key)?.writeFirst === true
+  );
+}
+
+/**
  * Read the specialized read-pseudo-params for a device (returned alongside
  * DeviceParameters in the `parameters` output).
  * @param device - LiveAPI device object

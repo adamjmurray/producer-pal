@@ -9,6 +9,7 @@ import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-pro
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import {
+  DEVICE_COPY_NOTE,
   children,
   registerMockObject,
   type RegisteredMockObject,
@@ -97,6 +98,7 @@ describe("duplicate device - through the remote script", () => {
     expect(await duplicate({ type: "device", id: "reverb" })).toStrictEqual({
       id: "reverb-copy",
       path: "t0/d2",
+      detail: DEVICE_COPY_NOTE,
     });
     expect(requestNode).toHaveBeenCalledTimes(1);
     expect(requestNode).toHaveBeenCalledWith(
@@ -177,7 +179,7 @@ describe("duplicate device - through the remote script", () => {
     expect(result).toHaveProperty("id", "reverb-copy");
     expect(result).toHaveProperty(
       "detail",
-      "the device was copied, but naming it failed: read-only",
+      `the device was copied, but naming it failed: read-only; ${DEVICE_COPY_NOTE}`,
     );
   });
 
@@ -202,6 +204,7 @@ describe("duplicate device - through the remote script", () => {
     expect(await duplicate({ type: "device", id: "delay" })).toStrictEqual({
       id: "delay-copy",
       path: "t0/d0/c1/d1",
+      detail: DEVICE_COPY_NOTE,
     });
     expect(requestNode).toHaveBeenCalledWith(
       REMOTE_SCRIPT_ROUTES.duplicateDevice,

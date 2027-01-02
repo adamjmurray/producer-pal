@@ -31,7 +31,8 @@ turn it off when you're done. Changing the port (default: 3350) makes accidental
 discovery less likely, but it is not real access control.
 
 A connected client can also turn on [sample audio](/features/tools#sample-audio)
-and receive the audio files used in your Live Set.
+and receive audio files from your computer: the ones used in your Live Set, and
+any other it loads into a clip by its path.
 
 :::
 
@@ -125,7 +126,8 @@ Ableton Live. Keep the URL secret and only share with trusted collaborators. If
 someone discovers it, restart your tunnel to get a new URL.
 
 A connected client can also turn on [sample audio](/features/tools#sample-audio)
-and receive the audio files used in your Live Set.
+and receive audio files from your computer: the ones used in your Live Set, and
+any other it loads into a clip by its path.
 
 :::
 

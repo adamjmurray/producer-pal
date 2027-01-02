@@ -150,6 +150,7 @@ describe("SettingsScreen", () => {
     resetBehaviorToDefaults: vi.fn(),
     smallModelMode: false,
     setSmallModelMode: vi.fn(),
+    seedSmallModelMode: vi.fn(),
     subagentPresetId: null,
     setSubagentPresetId: vi.fn(),
     savedSubagentPresetId: null,

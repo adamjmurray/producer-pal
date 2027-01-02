@@ -17,6 +17,7 @@ import { type ClipReporter } from "#src/tools/shared/arrangement/helpers/clip-re
 import {
   createAndDeleteTempClip,
   type ScratchClipContext,
+  trimHoldingCopyEnd,
 } from "#src/tools/shared/arrangement/helpers/scratch-clips.ts";
 import {
   holdingAreaStartAfter,
@@ -65,7 +66,10 @@ export const ARRANGEMENT_SPLIT_MODE: SplitMode = {
 /** Deprecated `split`: positions measured from each clip's own start. */
 export const LEGACY_SPLIT_MODE: SplitMode = { param: "split", origin: "clip" };
 
-/** Gap between the work copies a single clip's split stages side by side. */
+/**
+ * Gap between the work copies a single clip's split stages side by side. More
+ * than trimHoldingCopyEnd reaches past one.
+ */
 const WORK_CLIP_GAP_BEATS = 4;
 
 interface SplitSingleClipArgs {
@@ -400,13 +404,11 @@ function extractMiddleSegments(args: ExtractMiddleSegmentsArgs): number {
       }
 
       // Right-trim to remove content after this segment
-      const rightTrim = clipLength - segEnd;
-
-      if (rightTrim > SAME_TIME_EPSILON) {
-        createAndDeleteTempClip(
+      if (clipLength - segEnd > SAME_TIME_EPSILON) {
+        trimHoldingCopyEnd(
           track,
           workPos + segEnd,
-          rightTrim,
+          workPos + clipLength,
           isMidiClip,
           context,
         );

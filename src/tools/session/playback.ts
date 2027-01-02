@@ -47,12 +47,12 @@ import {
   type WriteSpec,
 } from "#src/tools/shared/write-pipeline/write-pipeline-types.ts";
 import {
-  armedTracks,
   endArrangementRecording,
   handlePlayArrangement,
   isArrangementRecordOn,
   planArrangementTimeline,
   PLAY_ARRANGEMENT,
+  planRecording,
   refuseRecordWithCountIn,
   startArrangementRecording,
   writeArrangementTimeline,
@@ -129,7 +129,7 @@ export function playback(
  * @param ctx - Internal context object, for the request deadline
  * @returns Result with transport state, as a promise only when the call had
  *   to wait: a synced launch for its loop start, a hold for the stop, or a
- *   PPal Listener to save what it heard before the stop
+ *   PPal Analyzer to save what it measured before the stop
  */
 export function playback(
   args: PlaybackArgs = {},
@@ -162,7 +162,7 @@ function playbackResult(
     scene,
     sync,
     autoStop,
-    listeners,
+    analyzers,
     loop,
   } = run.outcome ?? {};
 
@@ -174,7 +174,7 @@ function playbackResult(
     ...(scene && { scene }),
     ...(sync != null && { sync }),
     ...(autoStop != null && { autoStop }),
-    ...(listeners != null && { listeners }),
+    ...(analyzers != null && { analyzers }),
     // One entry per clip slot the call named, in the order it named them
     ...(Array.isArray(clip) && clip.length === 0 ? {} : { clip }),
     ...loop,
@@ -265,9 +265,7 @@ function checkPlayback(
     plan,
     ...(call.action === PLAY_ARRANGEMENT && {
       end: planArrangementEnd(liveSet, call.run.args.endTime, plan),
-      ...(call.record && {
-        recording: { record: true, armed: armedTracks(liveSet) },
-      }),
+      ...(call.record && { recording: planRecording(liveSet) }),
     }),
     isPlayingBefore: false,
     isTakeRunning: false,
@@ -291,18 +289,27 @@ function beforeTargets(
 ): MaybePromise<void> {
   const { action, liveSet, plan, sceneIndex, launch, endAfter } = checked;
 
-  // Whatever runs next, the transport has moved on from the last stop.
-  if (action !== WAIT_FOR_STOP) {
-    forgetEndedAutoStop();
-  }
-
   // Before the timeline write, so a take ends before anything moves. A call
   // that records already has its report.
   checked.recording ??= endArrangementRecording(liveSet, action, call.landed);
   checked.writes =
     action === STOP
       ? { wroteLoop: false }
-      : writeArrangementTimeline(liveSet, plan, call.landed);
+      : writeArrangementTimeline(
+          liveSet,
+          plan,
+          call.landed,
+          checked.recording?.record && {
+            armed: checked.recording.armed,
+            silenceWavPath: call.ctx.silenceWavPath,
+          },
+        );
+
+  // Whatever runs next, the transport has moved on from the last stop. After
+  // the timeline write, which can refuse a recording.
+  if (action !== WAIT_FOR_STOP) {
+    forgetEndedAutoStop();
+  }
 
   // Read before the action: Live updates is_playing asynchronously, so an
   // action that starts the transport can't read it after, and predicts the new
@@ -317,8 +324,8 @@ function beforeTargets(
     case PLAY_ARRANGEMENT:
       // A new play replaces a stop armed by an earlier one.
       clearAutoStop();
-      checked.state = checked.record
-        ? startArrangementRecording(liveSet, call.landed)
+      checked.state = checked.recording?.record
+        ? startArrangementRecording(liveSet, checked.recording, call.landed)
         : handlePlayArrangement(liveSet, call.landed);
 
       return holdForStop(checked, call, null);

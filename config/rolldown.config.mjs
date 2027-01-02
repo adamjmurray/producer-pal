@@ -15,6 +15,7 @@ import { bundleDevice } from "./rolldown-plugin-bundle-device.mjs";
 import { copyFiles } from "./rolldown-plugin-copy.mjs";
 import { embedPluginHost } from "./rolldown-plugin-embed-plugin-host.mjs";
 import { embedRemoteScript } from "./rolldown-plugin-embed-remote-script.mjs";
+import { freeOnClose } from "./rolldown-plugin-free-on-close.mjs";
 import { inlineChatUI } from "./rolldown-plugin-inline-chat-ui.mjs";
 import {
   stubBuildStats,
@@ -84,9 +85,6 @@ const devBuildHeader = hasDevBuildFlags(process.env)
   ? `/* ${DEV_BUILD_MARKER} */\n`
   : "";
 
-// Rolldown's re-export trailer, always the last statement in the chunk.
-const EXPORT_TRAILER = /\nexport\s*\{[^{}]*\};?\s*$/;
-
 const addLicenseHeader = (options = {}) => ({
   name: "add-license-header",
   renderChunk(code) {
@@ -113,28 +111,7 @@ export default defineConfig([
     plugins: [
       ...stubPlugins,
       replacePlugin(envVarReplacements, { preventAssignment: true }),
-      {
-        // Max's V8 runs this as a plain script, not a module, so rolldown's
-        // export trailer is a SyntaxError at device load. Match it anchored to
-        // the END of the chunk: an unanchored /\nexport.*/ eats the FIRST line
-        // starting with "export", which a bundled string can supply (a JS
-        // example in a tool description), leaving the real trailer behind.
-        // Nothing downstream parses the result, so a miss has to throw here.
-        name: "strip-top-level-exports",
-        renderChunk: (code) => {
-          const stripped = code.replace(EXPORT_TRAILER, "\n");
-
-          if (stripped === code) {
-            throw new Error(
-              "strip-top-level-exports: no `export { … };` trailer at the end " +
-                "of live-api-adapter.js — check what rolldown emitted before " +
-                "shipping it to Max.",
-            );
-          }
-
-          return stripped;
-        },
-      },
+      freeOnClose(), // Also makes it a plain script, which is what Max runs
       addLicenseHeader(),
     ],
   },

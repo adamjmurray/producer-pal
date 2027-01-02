@@ -27,6 +27,9 @@ export interface SavedConversation {
   scenarioId?: string;
   /** Server config the trial ran with (notation, tools, small model mode) */
   config: ConfigOptions;
+  /** True when the trial had sample audio on, which goes by request header
+   *  rather than `config` */
+  sampleAudio?: boolean;
   /** The conversation, on an AI SDK provider */
   messages?: ModelMessage[];
   /** The CLI's own session, on an agent CLI, which keeps the conversation */

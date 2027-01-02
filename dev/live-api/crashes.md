@@ -33,10 +33,10 @@ All in [plugin-hosting.md](plugin-hosting.md):
 
 ### Running out of memory
 
-- V8's heap grows with every Set load and request until Live quits
-  ([performance.md](performance.md#v8-heap-grows-per-set-load)). Seen after
-  about 1,350 Set loads in one e2e run, and after days of evals, not in normal
-  use.
+- V8's heap grows with every Set load until Live quits
+  ([v8-heap-leak.md](v8-heap-leak.md)). Before the device freed its script on
+  close, seen after about 1,350 Set loads in one e2e run, and after days of
+  evals, not in normal use.
 - On Windows, each Analog leaks about 9.5 MB per Set load
   ([performance.md](performance.md#lives-own-memory-per-set-load-windows)).
 

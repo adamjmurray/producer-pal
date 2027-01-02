@@ -13,6 +13,9 @@ import { duplicate } from "../duplicate.ts";
 
 const NEW_TRACK_ID = "live_set/tracks/1";
 
+/** What every device copy's entry says. */
+export const DEVICE_COPY_NOTE = "any automation on the device wasn't copied";
+
 export { children };
 export {
   registerTrackCopySet,

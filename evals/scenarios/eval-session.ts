@@ -82,6 +82,8 @@ interface EvalSessionOptions {
   outputTokens?: number;
   /** MCP endpoint to use instead of the real one (a tool-override proxy). */
   mcpUrl?: string;
+  /** Turn sample audio on for the model (see `EvalScenario.sampleAudio`). */
+  sampleAudio?: boolean;
 }
 
 /**
@@ -98,6 +100,9 @@ export async function createEvalSession(
   if (agentCli != null) {
     return await createAgentCliSession(agentCli, {
       ...(options.mcpUrl != null ? { mcpUrl: options.mcpUrl } : {}),
+      ...(options.sampleAudio != null
+        ? { sampleAudio: options.sampleAudio }
+        : {}),
       ...(options.model != null ? { model: options.model } : {}),
       ...(options.instructions != null
         ? { instructions: options.instructions }
@@ -116,6 +121,7 @@ export async function createEvalSession(
   );
   const { tools, mcpClient, erroredToolCallIds } = await createMcpTools(
     options.mcpUrl,
+    options.sampleAudio,
   );
   const contextLength = await localContextLength(
     options.provider,

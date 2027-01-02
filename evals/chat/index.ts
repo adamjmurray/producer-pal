@@ -163,6 +163,9 @@ program
           runAgentCliChat(initialText, options, {
             session,
             ...(resume.mcpUrl != null && { mcpUrl: resume.mcpUrl }),
+            ...(resume.sampleAudio != null && {
+              sampleAudio: resume.sampleAudio,
+            }),
           }),
         );
 

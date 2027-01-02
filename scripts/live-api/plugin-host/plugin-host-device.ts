@@ -1,7 +1,11 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-import { amxdFile, HEADER_SIZE } from "../devices/generated-device.ts";
+import {
+  AMXD_META_GENERATED,
+  buildAmxd,
+  HEADER_BYTES,
+} from "../../build-and-release/helpers/release-package/device-freeze/amxd-container.ts";
 import {
   isPanelBox,
   panelBoxes,
@@ -126,7 +130,7 @@ export function buildPluginHostDevice(
   p.parameters ??= { parameterbanks: {}, inherited_shortname: 1 };
 
   const body = Buffer.from(`${patcherText(json)}\0`);
-  const header = Buffer.from(amxd.subarray(0, HEADER_SIZE));
+  const header = Buffer.from(amxd.subarray(0, HEADER_BYTES));
 
   header.writeUInt32LE(body.length, 28);
 
@@ -165,7 +169,11 @@ export function extractTemplate(amxd: Buffer): string {
  * @returns An unbuilt device file
  */
 export function templateDevice(template: string, type: DeviceType): Buffer {
-  return amxdFile(TYPE_CODES[type], Buffer.from(`${template}\0`));
+  return buildAmxd(
+    AMXD_META_GENERATED,
+    Buffer.from(`${template}\0`),
+    TYPE_CODES[type],
+  );
 }
 
 /**
@@ -190,11 +198,11 @@ export function extractWrapperCode(amxd: Buffer): string {
 function readPatcher(amxd: Buffer): Patcher {
   const tag = amxd.toString("latin1", 24, 28);
 
-  if (tag !== "ptch" || amxd.readUInt32LE(28) !== amxd.length - HEADER_SIZE) {
+  if (tag !== "ptch" || amxd.readUInt32LE(28) !== amxd.length - HEADER_BYTES) {
     throw new Error("not an .amxd patcher");
   }
 
-  const text = amxd.toString("utf8", HEADER_SIZE).replace(/\0+$/, "");
+  const text = amxd.toString("utf8", HEADER_BYTES).replace(/\0+$/, "");
 
   return RawJson.parse(text, (_key, value, context) =>
     typeof value === "number" ? RawJson.rawJSON(context.source) : value,

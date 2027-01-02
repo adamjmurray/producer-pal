@@ -46,6 +46,8 @@ export interface AgentCliArgsInput {
 /** Inputs for one turn of an MCP-connected session. */
 export interface AgentCliTurnArgsInput extends AgentCliArgsInput {
   mcpUrl: string;
+  /** Whether the session turns sample audio on. */
+  sampleAudio?: boolean;
   /** Session id captured from an earlier turn; absent on the first turn. */
   resumeSessionId?: string;
 }
@@ -56,6 +58,8 @@ export interface AgentCliPrepareInput {
   instructions: string;
   /** Producer Pal's MCP endpoint; absent for a judge call, which has no tools. */
   mcpUrl?: string;
+  /** Whether the session turns sample audio on. */
+  sampleAudio?: boolean;
 }
 
 /** One parsed turn, in the shape the scenario runner grades. */

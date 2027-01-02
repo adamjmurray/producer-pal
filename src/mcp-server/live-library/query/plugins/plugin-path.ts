@@ -4,7 +4,7 @@
 import {
   pathSegments,
   sectionPrefixed,
-} from "../../../rpc/remote-script/browser/browser-device-lookup.ts";
+} from "#src/tools/device/create/helpers/browser-item-name.ts";
 import { pluginPathFormat } from "../../../rpc/remote-script/browser/plugin-folder-format.ts";
 import { type PluginFormat } from "../../library-types.ts";
 

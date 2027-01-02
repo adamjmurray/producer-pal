@@ -203,7 +203,7 @@ These work too: converting an audio clip to a MIDI track, copying a clip to
 another track, duplicating the track (the copy is frozen), converting it to a
 Drum Rack track, deleting it, firing a clip and playing the arrangement.
 
-A PPal Listener on the track reads silent while the track sounds, since it is in
+A PPal Analyzer on the track reads silent while the track sounds, since it is in
 the device chain. `output_meter_level` still shows signal.
 
 ## The Song Loop Doesn't Read Back In The Same Request

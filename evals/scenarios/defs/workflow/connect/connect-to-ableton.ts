@@ -9,6 +9,7 @@ import { getAllToolCalls } from "../../../assertions/index.ts";
 import { CONNECT_MESSAGE } from "../../../helpers/seed-connect/seed-connect.ts";
 import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
+import { connectPart } from "./helpers/connect-calls.ts";
 
 export const connectToAbleton: EvalScenario = {
   id: "connect-to-ableton",
@@ -44,11 +45,12 @@ export const connectToAbleton: EvalScenario = {
         // Every attempt, errors included — reaching for the wrong tool is the
         // violation whether or not the call came back clean.
         const calls = getAllToolCalls(turns);
-        // Tools that may be called at most once
-        const onceOnly = [TOOLS.connect, TOOLS.readLiveSet];
-        // Tools that may be called multiple times
-        const repeatable = [TOOLS.readTrack, TOOLS.readScene];
-        const allowed = new Set<string>([...onceOnly, ...repeatable]);
+        const allowed = new Set<string>([
+          TOOLS.connect,
+          TOOLS.readLiveSet,
+          TOOLS.readTrack,
+          TOOLS.readScene,
+        ]);
 
         for (const call of calls) {
           if (!allowed.has(call.name)) {
@@ -56,10 +58,17 @@ export const connectToAbleton: EvalScenario = {
           }
         }
 
-        for (const name of onceOnly) {
-          if (calls.filter((c) => c.name === name).length > 1) {
-            throw new Error(`${name} called more than once`);
-          }
+        if (calls.filter((c) => c.name === TOOLS.readLiveSet).length > 1) {
+          throw new Error(`${TOOLS.readLiveSet} called more than once`);
+        }
+
+        // One call per part is how a client served in parts connects.
+        const parts = calls
+          .filter((c) => c.name === TOOLS.connect)
+          .map((c) => connectPart(c)?.part ?? 1);
+
+        if (new Set(parts).size < parts.length) {
+          throw new Error(`${TOOLS.connect} called more than once`);
         }
 
         return true;

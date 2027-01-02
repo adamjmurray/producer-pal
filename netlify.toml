@@ -15,7 +15,7 @@ publish = "docs/.vitepress/dist"
 # doing here: it is zipped into the downloads and inlined into the skills guide.
 # This file is the one path only Netlify watches, so a change to it gets a
 # preview that tests it.
-ignore = "test \"$CONTEXT\" = production || git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF docs/ src/ examples/skills/ scripts/build-and-release/generate-docs-markdown.ts scripts/build-and-release/generate-skill-downloads.ts scripts/build-and-release/tool-reference/ netlify.toml"
+ignore = "test \"$CONTEXT\" = production || git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF docs/ src/ examples/skills/ scripts/build-and-release/generate-docs-markdown.ts scripts/build-and-release/generate-skill-downloads.ts scripts/build-and-release/desktop-extension/build-codex-plugin.ts scripts/build-and-release/desktop-extension/codex-plugin-zip.ts scripts/build-and-release/helpers/zip-archive.ts scripts/build-and-release/tool-reference/ netlify.toml"
 
 [build.environment]
 NODE_VERSION = "24"

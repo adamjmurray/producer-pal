@@ -2,10 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  lookUpBrowserDevice,
-  normalizedName,
-} from "../../browser-device-lookup.ts";
+import { normalizedName } from "#src/tools/device/create/helpers/browser-item-name.ts";
+import { lookUpBrowserDevice } from "../../browser-device-lookup.ts";
 import { RemoteScriptTimeout } from "../../../remote-script-errors.ts";
 import {
   type FakeAnswer,

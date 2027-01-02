@@ -15,11 +15,9 @@ import { useApplyPreset } from "./presets/preset-apply";
 import {
   loadEnabledTools,
   loadMaxToolSteps,
-  loadSmallModelMode,
   loadSubagentPresetId,
   saveCurrentSettings,
   saveMaxToolSteps,
-  saveSmallModelMode,
   saveSubagentPresetId,
 } from "./helpers/chat-settings-storage";
 import {
@@ -32,8 +30,9 @@ import {
   type ProviderSettingsApplier,
   type ProviderStateSetters,
 } from "./helpers/provider-settings";
-import { useServerFlag } from "./helpers/use-server-flag";
-import { useNotationSetting } from "./helpers/use-notation-setting";
+import { useServerFlag } from "./helpers/device-settings/use-server-flag";
+import { useNotationSetting } from "./helpers/device-settings/use-notation-setting";
+import { useSmallModelSetting } from "./helpers/device-settings/use-small-model-setting";
 import { useProviderSlices } from "./use-provider-connections";
 import { useVoiceModeSettings } from "./use-voice-mode-settings";
 
@@ -118,8 +117,11 @@ export function useSettings(): UseSettingsReturn {
   );
   const [enabledTools, setEnabledToolsState] =
     useState<Record<string, boolean>>(loadEnabledTools);
-  const [smallModelMode, setSmallModelModeState] =
-    useState<boolean>(loadSmallModelMode);
+  const {
+    commit: commitSmallModel,
+    revert: revertSmallModel,
+    ...smallModelState
+  } = useSmallModelSetting();
   // Which preset a spawned subagent runs under (null = inherit the orchestrator
   // config). A modal-local buffer like smallModelMode: persisted on Save,
   // reverted on Cancel.
@@ -174,7 +176,7 @@ export function useSettings(): UseSettingsReturn {
   const applyPreset = useApplyPreset(
     providerStateSetters,
     setProviderState,
-    setSmallModelModeState,
+    smallModelState.setSmallModelMode,
     setEnabledToolsState,
     notationState.setNotation,
   );
@@ -226,7 +228,6 @@ export function useSettings(): UseSettingsReturn {
         provider,
         enabledTools,
         providerSettings,
-        smallModelMode,
         subagentPresetId,
         maxToolSteps,
       );
@@ -237,6 +238,7 @@ export function useSettings(): UseSettingsReturn {
       return false;
     }
 
+    commitSmallModel();
     commitNotation();
     voiceModeSettings.commit();
     setSavedSubagentPresetId(subagentPresetId);
@@ -256,9 +258,9 @@ export function useSettings(): UseSettingsReturn {
     settingsLoaded,
     provider,
     enabledTools,
-    smallModelMode,
     subagentPresetId,
     maxToolSteps,
+    commitSmallModel,
     commitNotation,
     voiceModeSettings,
     providerSettings,
@@ -269,7 +271,7 @@ export function useSettings(): UseSettingsReturn {
   const cancelSettings = useCallback(() => {
     setProviderState(loadCurrentProvider());
     setEnabledToolsState(loadEnabledTools());
-    setSmallModelModeState(loadSmallModelMode());
+    revertSmallModel();
     setSubagentPresetId(loadSubagentPresetId());
     setSavedSubagentPresetId(loadSubagentPresetId());
     setMaxToolSteps(loadMaxToolSteps());
@@ -293,6 +295,7 @@ export function useSettings(): UseSettingsReturn {
   }, [
     applyLoadedSettings,
     voiceModeSettings,
+    revertSmallModel,
     revertNotation,
     clearLiveApiDirty,
     clearSampleAudioDirty,
@@ -373,8 +376,7 @@ export function useSettings(): UseSettingsReturn {
     enabledTools,
     setEnabledTools: setEnabledToolsState,
     resetBehaviorToDefaults,
-    smallModelMode,
-    setSmallModelMode: setSmallModelModeState,
+    ...smallModelState,
     subagentPresetId,
     setSubagentPresetId,
     savedSubagentPresetId,
@@ -446,19 +448,17 @@ function warnIfNotLoaded(settingsLoaded: boolean): boolean {
 }
 
 /**
- * Persist encrypted provider settings and the small-model-mode flag. Rejects
+ * Persist encrypted provider settings and the localStorage ones. Rejects
  * when the encrypted write fails so saveSettings can keep the modal open and
  * surface the error instead of committing the in-memory saved* snapshots
  * against an empty at-rest envelope.
  *
- * The encrypted write goes first because it's the one that can fail. The two
- * localStorage flags after it are what cancelSettings reads back, so writing
- * them first would leave a failed Save already applied — and Cancel would then
- * restore the values the user was trying to abandon.
+ * The encrypted write goes first because it's the one that can fail. Writing the
+ * localStorage flags before it would leave a failed Save partly applied: Cancel
+ * or a reload would read back values the user was trying to abandon.
  * @param {Provider} provider - Currently selected provider
  * @param {Record<string, boolean>} enabledTools - Tool enabled states
  * @param {AllProviderSettings} allSettings - Settings for every provider
- * @param {boolean} smallModelMode - Small-model-mode flag
  * @param {string | null} subagentPresetId - Subagent preset id (null = inherit)
  * @param {number} maxToolSteps - Per-turn tool-step budget
  * @returns {Promise<boolean>} Whether this save set chat up
@@ -467,7 +467,6 @@ async function persistAllSettings(
   provider: Provider,
   enabledTools: Record<string, boolean>,
   allSettings: AllProviderSettings,
-  smallModelMode: boolean,
   subagentPresetId: string | null,
   maxToolSteps: number,
 ): Promise<boolean> {
@@ -477,7 +476,6 @@ async function persistAllSettings(
     allSettings,
   );
 
-  saveSmallModelMode(smallModelMode);
   saveSubagentPresetId(subagentPresetId);
   saveMaxToolSteps(maxToolSteps);
 

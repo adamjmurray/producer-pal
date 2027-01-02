@@ -3,6 +3,7 @@
 
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { keepClip } from "#src/tools/clip/helpers/clip-results.ts";
+import { recordingSlotBlocker } from "#src/tools/shared/clip/slot-contents/recording-clip.ts";
 import { returnSlotPath } from "#src/tools/shared/validation/helpers/object-paths.ts";
 import { type ReturnSlotPosition } from "#src/tools/shared/validation/position-parsing.ts";
 import {
@@ -43,10 +44,10 @@ export function handleReturnSlotMove(args: ReturnSlotMoveArgs): void {
   }
 
   // Checked before the slot, so no scene is made to reach a missing track.
-  const destinationText = returnSlotPath(toSlot.returnIndex, toSlot.sceneIndex);
+  const blocker = returnSlotBlocker(clip, toSlot);
 
-  if (!LiveAPI.from(livePath.returnTrack(toSlot.returnIndex)).exists()) {
-    refuseSlotMove(args, `destination ${destinationText} does not exist`);
+  if (blocker != null) {
+    refuseSlotMove(args, blocker);
 
     return;
   }
@@ -58,7 +59,23 @@ export function handleReturnSlotMove(args: ReturnSlotMoveArgs): void {
   );
 }
 
-// --- Helpers below main export ---
+/**
+ * Says why an envelope clip can't move into another return slot, or null when
+ * it can.
+ * @param clip - The envelope clip to move
+ * @param toSlot - Destination slot on a return track
+ * @returns The reason, worded for a warning, or null
+ */
+export function returnSlotBlocker(
+  clip: LiveAPI,
+  toSlot: ReturnSlotPosition,
+): string | null {
+  return LiveAPI.from(livePath.returnTrack(toSlot.returnIndex)).exists()
+    ? recordingSlotBlocker(clip, toSlot.sceneIndex)
+    : `destination ${returnSlotPath(toSlot.returnIndex, toSlot.sceneIndex)} does not exist`;
+}
+
+// --- Helpers below main exports ---
 
 /**
  * A return track's slot, as a move reads it.

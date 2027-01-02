@@ -35,8 +35,16 @@ For audio clips, the temp clip is created via session (since arrangement audio
 creation doesn't support length control). For MIDI, `create_midi_clip` is used
 directly.
 
-Files: `scratch-clips.ts` (`createAndDeleteTempClip`), `clear-ahead-of-clip.ts`
-(`clearAheadOfClip`)
+Live rounds clip times, so a temp clip meant to end exactly where the clip under
+it does can end a hair short, and the hair left over becomes a clip of its own.
+Seen on every cut of more than four beats off a recorded take, and on none of a
+shorter one; clips sized through the tools didn't show it. In the holding area
+nothing sits past the copy, so cut its end with `trimHoldingCopyEnd`, which
+reaches a beat further. Never do that in place: it would cut into the next clip,
+and trims there left nothing behind when probed (Live 12.4.17).
+
+Files: `scratch-clips.ts` (`createAndDeleteTempClip`, `trimHoldingCopyEnd`),
+`clear-ahead-of-clip.ts` (`clearAheadOfClip`)
 
 ## Session-Based Audio Clips at a Length
 

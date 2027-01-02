@@ -38,7 +38,7 @@ export function pluginHostWrappers(state: "current" | "missing"): Body[] {
     "PPal Plug-in Effect",
     "PPal Plug-in Instrument",
     "PPal MPE Adapter",
-    "PPal Listener",
+    "PPal Analyzer",
   ].map((name) => ({
     name,
     path: `${USER_LIBRARY}/Presets/${name}.amxd`,

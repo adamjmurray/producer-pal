@@ -60,7 +60,11 @@ export interface ToolOptions {
 export interface McpOptions {
   smallModelMode?: boolean;
   notation?: Notation;
-  /** Whether ppal-read-clip offers `sample-audio` (off when omitted). */
+  /**
+   * Whether ppal-read-clip offers `sample-audio` (off when omitted). False too
+   * for a small model or when that tool is withheld, so no other tool points
+   * at it.
+   */
   sampleAudioEnabled?: boolean;
 }
 
@@ -142,6 +146,7 @@ export function defineTool(
     const finalDescription = resolveModalDescription(description, {
       notation,
       smallModelMode,
+      sampleAudioEnabled,
     });
 
     server.registerTool(

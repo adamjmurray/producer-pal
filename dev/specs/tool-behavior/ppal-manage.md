@@ -50,7 +50,7 @@ script.
   `add-producer-pal` later looks. Both files go to the same library.
 - **The script** is replaced whole, whatever is there.
 - **The companion devices** (the plug-in host wrappers `PPal Plug-in Effect` and
-  `PPal Plug-in Instrument`, plus `PPal MPE Adapter` and `PPal Listener`) go in
+  `PPal Plug-in Instrument`, plus `PPal MPE Adapter` and `PPal Analyzer`) go in
   beside them, in the folders Live files Max audio effects, instruments and MIDI
   effects under. They are embedded in the bundle like the script. Bytes decide:
   one that differs is replaced, one that matches is left (`current`). They are

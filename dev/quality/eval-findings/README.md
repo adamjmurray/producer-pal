@@ -19,6 +19,7 @@ not doing a day of work and doing it twice.
 | [decider-comparisons.md](decider-comparisons.md)     | Decision models compared as the first eval judge (`--decider`)             |
 | [transport-comparisons.md](transport-comparisons.md) | One model reached two ways: Luna through Codex and through the OpenAI API  |
 | [listener-comparisons.md](listener-comparisons.md)   | Why a listener reading is for comparing: one snapshot against a diff       |
+| [local-model-builds.md](local-model-builds.md)       | How to rebuild a local model that can't be downloaded ready-made           |
 
 ## Scenarios that are red on purpose
 

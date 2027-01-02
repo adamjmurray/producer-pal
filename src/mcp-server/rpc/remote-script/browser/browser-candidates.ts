@@ -3,6 +3,7 @@
 
 // What a browser listing found, and how an error spells those candidates.
 
+import { type Section } from "#src/tools/device/create/helpers/browser-item-name.ts";
 import { type BrowserItemResolution } from "#src/tools/device/create/helpers/remote-script-contract.ts";
 import {
   type RemoteScriptAnswer,
@@ -10,17 +11,6 @@ import {
   replyError,
   unavailableReply,
 } from "../remote-script-client.ts";
-
-/** Browser sections, as the remote script's `type` and as Live labels them. */
-export const SECTIONS = [
-  { type: "plugin", label: "Plug-Ins" },
-  { type: "mfl-device", label: "Max for Live" },
-  { type: "instrument", label: "Instruments" },
-  { type: "audio-effect", label: "Audio Effects" },
-  { type: "midi-effect", label: "MIDI Effects" },
-] as const;
-
-export type Section = (typeof SECTIONS)[number];
 
 /** How many candidates an ambiguity error names. */
 const MAX_LISTED = 10;

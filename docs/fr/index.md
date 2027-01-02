@@ -48,7 +48,7 @@ features:
       bienvenues.
     link: https://github.com/adamjmurray/producer-pal
     linkText: Voir sur GitHub
-sourceHash: "a8b498b7fb275e3b"
+sourceHash: "dd95d64735c41dd6"
 ---
 
 <div class="quick-install">
@@ -186,9 +186,8 @@ Il va au-delà de ce qu'un seul périphérique Max for Live peut faire. Un
 ajoute l'automation des clips, l'annulation, et le chargement de plug-ins et de
 presets. De petits périphériques compagnons offrent un
 [contrôle complet des plug-ins tiers](/guide/plugins), ajoutent
-l'[expression par note (MPE)](/guide/automation#mpe), et écoutent une piste pour
-mesurer son niveau, son image stéréo et son spectre afin de donner des conseils
-de mixage.
+l'[expression par note (MPE)](/guide/automation#mpe), et mesurent le niveau,
+l'image stéréo et le spectre d'une piste pour donner des conseils de mixage.
 
 Producer Pal est gratuit, open source (MIT) et développé de façon ouverte. Il
 est régulièrement mis à jour pour prendre en charge les nouvelles

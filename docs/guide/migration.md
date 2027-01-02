@@ -1018,6 +1018,31 @@ into one step, so a script that sends writes in parallel now needs an undo for
 each call that changed something.
 [A few calls are two steps](/support/known-issues#undo-redo-behavior).
 
+## Results changed in 2.7.1
+
+- **`ppal-read-track`'s `audio` is now `audioAnalysis`.** The include that asks
+  for it is `audio-analysis`; `audio` still works.
+- **Its params are renamed to match:** `analysisRange`, `analysisCompare`,
+  `analysisReference` and `analysisReferenceRange`. The old names (`audioRange`,
+  `audioCompare`, `audioReference`, `audioReferenceRange`) still work, with a
+  warning, but sending both names of one param is refused.
+- **`ppal-playback`'s `listeners` is now `analyzers`.**
+- **The PPal Listener device is now PPal Analyzer.** After upgrading, the
+  Producer Pal device shows **Finish installation…** until you install it.
+  - Your Live Sets keep working: a PPal Listener already on a track is still
+    read. The install leaves the old file in your User Library, so Live's
+    browser lists both. Delete `PPal Listener.amxd` once no Live Set uses it.
+    **Settings → Installation** says where it is.
+  - In a saved prompt or custom Skill, change "PPal Listener" to "PPal
+    Analyzer". The old name loads the old device while its file is there, and is
+    not found on a new install.
+- **The `mix-listening` Skill is now `audio-analysis`.** If you customized it or
+  switched it off, that stops applying, with a warning: rename
+  `~/.producer-pal/skills/mix-listening.md` to `audio-analysis.md`. If you
+  customized the Full skills document, also change its
+  `@include "./mix-listening.md"` line to `@include "./audio-analysis.md"`, or
+  the section is left out.
+
 ## Deprecated params
 
 Every param below still works and emits a deprecation warning saying what to use

@@ -187,6 +187,13 @@ field off and appends one `audio` content block per file, in entry order
 (`src/mcp-server/rpc/audio-files/attach-sample-audio.ts`). Uncompressed AIFF is
 repackaged as WAV there.
 
+Ableton's encrypted AIFF and a file Live has locked take a temp file, since only
+Live can read them. The check's answer names a WAV in Node's temp folder, V8 has
+Live and Max write it and lists it in place of the source, and Node deletes it
+once read. See
+[encrypted-aiff-sample-audio.md](../tools/encrypted-aiff-sample-audio.md). FLAC
+goes the same way, decoded by Max alone.
+
 ## Per-request assembly
 
 These settings vary per caller rather than per device. Each rides an HTTP

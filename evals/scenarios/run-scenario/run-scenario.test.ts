@@ -131,6 +131,21 @@ describe("runScenario local model build", () => {
     expect(result.conversation?.scenarioId).toBe("s");
   });
 
+  it.each([undefined, true])(
+    "passes the scenario's sampleAudio (%s) to the session and the saved conversation",
+    async (sampleAudio) => {
+      const result = await run("local", undefined, {
+        ...SCENARIO,
+        ...(sampleAudio != null && { sampleAudio }),
+      });
+
+      expect(
+        vi.mocked(createEvalSession).mock.calls.at(-1)?.[0].sampleAudio,
+      ).toBe(sampleAudio === true);
+      expect(result.conversation?.sampleAudio).toBe(sampleAudio);
+    },
+  );
+
   it("saves no instructions as empty, not as the default", async () => {
     const result = await run("local", undefined, {
       ...SCENARIO,

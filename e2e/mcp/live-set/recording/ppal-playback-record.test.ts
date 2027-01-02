@@ -30,11 +30,13 @@ import {
 } from "../../control/helpers/playback-test-helpers.ts";
 
 const ctx = setupMcpTestContext();
-const { callPlayback, playback, isPlaying, clipPlaying } = playbackCalls(ctx);
+const { callPlayback, playback, isPlaying, readClip, clipPlaying } =
+  playbackCalls(ctx);
 
 type RecordResult = PlaybackResult & {
   record?: boolean;
   armed?: Array<{ id: string; path?: string }>;
+  stoppedSessionClips?: Array<{ id?: string; path?: string }>;
   autoStop?: string;
 };
 
@@ -166,6 +168,7 @@ describe("ppal-playback play-arrangement with record", () => {
       expect(result.armed).toContainEqual({ id: track.id, path: track.path });
       expect(result.autoStop).toBe("stopped at 4|1");
       expect(result.playing).toBe(false);
+      expect(result).not.toHaveProperty("stoppedSessionClips");
 
       await sleep(500);
       expect(await isPlaying()).toBeFalsy();
@@ -200,6 +203,97 @@ describe("ppal-playback play-arrangement with record", () => {
 
       await sleep(500);
       await expectOneTakeAtBar3(track.path!);
+    },
+    TEST_MS,
+  );
+
+  // Live ignores a start position past song_length, so this would record over
+  // the first take, where the start position was.
+  it.for([
+    ["stopped", "audio"],
+    ["playing", "midi"],
+  ] as const)(
+    "records past the end of the song from a %s transport, on an armed %s track",
+    { timeout: TEST_MS },
+    async ([transport, type], testCtx) => {
+      await skipWithCountIn(ctx.client!, testCtx);
+      track = await createTestTrack(ctx.client!, type);
+
+      await playback({
+        action: "play-arrangement",
+        startTime: "3|1",
+        endTime: "3|3",
+        record: true,
+      });
+      await sleep(500);
+      const firstTake = await expectOneTakeAtBar3(track.path!);
+
+      const songLength = await readSongNumber("song_length");
+      const barsBefore = Math.ceil(songLength / 4) + 2;
+
+      if (transport === "playing") {
+        await playback({ action: "play-arrangement" });
+        await sleep(300);
+      }
+
+      expect((await isPlaying()) ?? false).toBe(transport === "playing");
+
+      const result: RecordResult = await playback({
+        action: "play-arrangement",
+        startTime: `${barsBefore + 1}|1`,
+        endTime: `${barsBefore + 1}|3`,
+        record: true,
+      });
+
+      expect(result.record).toBe(true);
+      expect(result).not.toHaveProperty("startTime");
+      expect(result.autoStop).toBe(`stopped at ${barsBefore + 1}|3`);
+
+      await sleep(500);
+      const takes = await readTakes(track.path!);
+
+      // Only the two takes: the temp clip that got Live there is gone.
+      expect(takes).toHaveLength(2);
+      expect(takes[0]).toStrictEqual(firstTake);
+      expect(takes[1]!.startBeats).toBeCloseTo(barsBefore * 4, 2);
+      expect(takes[1]!.endBeats - takes[1]!.startBeats).toBeGreaterThan(1.9);
+    },
+  );
+
+  it(
+    "stops a playing session clip, and names it",
+    async (testCtx) => {
+      await skipWithCountIn(ctx.client!, testCtx);
+      track = await createArmedAudioTrack();
+
+      const launched = await playback({
+        action: "play-session-clips",
+        path: "t0/s0",
+      });
+      const { id } = launched.clip as { id: string };
+
+      await sleep(1000);
+      expect((await readClip("t0/s0")).playing).toBe(true);
+
+      const before = await readTakes("t0");
+
+      expect(before).not.toHaveLength(0);
+
+      const result: RecordResult = await playback({
+        action: "play-arrangement",
+        startTime: "3|1",
+        endTime: "4|1",
+        record: true,
+      });
+
+      // The Set can open with other clips set to play.
+      expect(result.stoppedSessionClips).toContainEqual({ id, path: "t0/s0" });
+      expect(result.autoStop).toBe("stopped at 4|1");
+
+      await sleep(500);
+      await expectOneTakeAtBar3(track.path!);
+      // Left playing, the clip would have been written over t0's own bar 3.
+      expect(await readTakes("t0")).toStrictEqual(before);
     },
     TEST_MS,
   );

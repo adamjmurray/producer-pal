@@ -179,6 +179,7 @@ export const simplerSpec: SpecializedDeviceSpec = {
       read: readVoices,
       write: (device, value) =>
         writeIntFromSet(device, "voices", value, VOICES, "voices"),
+      writeFirst: true,
     },
     {
       name: "pitchBendRange",

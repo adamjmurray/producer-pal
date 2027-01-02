@@ -15,7 +15,7 @@
  * instructions. What survives is a plain Producer Pal assistant.
  */
 
-import { EVAL_MCP_HEADERS } from "#evals/chat/eval-mcp-headers.ts";
+import { evalMcpHeaders } from "#evals/chat/eval-mcp-headers.ts";
 import { type StepTiming, type TokenUsage } from "#webui/chat/sdk/types.ts";
 import {
   type AgentStreamState,
@@ -76,7 +76,7 @@ export function claudeCodeTurnArgs(input: AgentCliTurnArgsInput): string[] {
       [MCP_SERVER_NAME]: {
         type: "http",
         url: input.mcpUrl,
-        headers: EVAL_MCP_HEADERS,
+        headers: evalMcpHeaders(input.sampleAudio),
       },
     },
   };

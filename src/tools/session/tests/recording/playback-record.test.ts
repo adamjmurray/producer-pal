@@ -17,6 +17,7 @@ import { playback } from "#src/tools/session/playback.ts";
 import { setupTransport } from "../auto-stop/auto-stop-test-helpers.ts";
 import {
   expectAllClipSlotsFired,
+  keepStartTime,
   registerClipSlot,
   setupPlaybackLiveSet,
 } from "../playback/playback-test-helpers.ts";
@@ -54,7 +55,8 @@ function track(
 
 /**
  * A Set with an armed track, an unarmed one, a group track (can't be armed)
- * and an armed return track.
+ * and an armed return track. It starts at the top, and keeps the start
+ * position written.
  * @param isPlaying - Whether the transport plays before the call
  * @param overrides - More live_set properties
  * @returns The live_set and the group track
@@ -68,12 +70,13 @@ function setupRecordingSet(
 } {
   const liveSet = setupPlaybackLiveSet({
     is_playing: isPlaying ? 1 : 0,
-    start_time: 16,
+    start_time: 0,
     tracks: children("armed", "unarmed", "group"),
     return_tracks: children("ret"),
     ...overrides,
   });
 
+  keepStartTime(liveSet);
   track("armed", livePath.track(0), { can_be_armed: 1, arm: 1 });
   track("unarmed", livePath.track(1), { can_be_armed: 1, arm: 0 });
   const group = track("group", livePath.track(2), { can_be_armed: 0 });
@@ -286,7 +289,7 @@ describe("playback - record failing after Live changed", () => {
   });
 
   it("names the start position when turning recording on fails", () => {
-    liveSet.set.mockImplementation((property: string) => {
+    keepStartTime(liveSet, (property) => {
       if (property === "record_mode") {
         throw new Error("Live refused record_mode");
       }

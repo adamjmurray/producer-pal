@@ -25,6 +25,7 @@ interface Box {
 
 interface Patcher {
   is_mpe: number;
+  dependency_cache?: unknown[];
   boxes: { box: Box }[];
   lines: { patchline: { source: string[]; destination: string[] } }[];
 }
@@ -68,6 +69,10 @@ describe("buildMpeAdapterDevice", () => {
     expect(patcher.boxes.map((b) => b.box.code).filter(Boolean)).toStrictEqual([
       "// code\n",
     ]);
+  });
+
+  it("lists no dependencies, since it has no files inside", () => {
+    expect(patcher.dependency_cache).toStrictEqual([]);
   });
 
   it("wires MIDI through the code and nothing else", () => {

@@ -81,6 +81,17 @@ describe("generateNotationParamsPartial", () => {
     }
   });
 
+  it("lists only params that vary by notation, not by sample audio", () => {
+    for (const notation of NOTATIONS) {
+      const markdown = generateNotationParamsPartial(
+        [toolDef("ppal-read-clip"), toolDef("ppal-read-track")],
+        notation,
+      );
+
+      expect(markdown).not.toContain("`include`");
+    }
+  });
+
   it("shows a published param's text for the notation asked for", () => {
     const createClip = [toolDef("ppal-create-clip")];
 

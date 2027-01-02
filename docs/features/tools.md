@@ -106,7 +106,7 @@ gives you this shape.
   seconds for that loop start
 - Play one section of the arrangement and stop at its end (`endTime`), so the AI
   can play bars for itself, for example to measure them with a
-  [PPal Listener](#ppal-read-track). A long section answers while it still
+  [PPal Analyzer](#ppal-read-track). A long section answers while it still
   plays; `wait-for-stop` waits for the rest
 - Play the arrangement, a scene or Session clips for a set time and stop
   (`endAfter`, such as `4bar`), counting each pass of a loop
@@ -114,7 +114,9 @@ gives you this shape.
   change is already waiting for its turn, or it is a synced launch, the stop
   waits too
 - Record armed tracks into the arrangement over an exact range (`record` with
-  `startTime` and `endTime`), for example to bounce a track to audio
+  `startTime` and `endTime`), for example to bounce a track to audio. Session
+  clips that are playing stop, so copy one into the arrangement first to record
+  it
 - Record into empty Session slots on armed tracks, each for its own length
   (`record` with `slotRecordLength`), like a looper
 - Set loop points and playback position
@@ -298,10 +300,10 @@ be copied when the Producer Pal remote script is running.
 - View mixer properties: gain, pan, panning mode, and send levels
 - See which mixer fields have arrangement automation. Left out, with a reason,
   while the track plays from Session
-- With a PPal Listener on the track, see how it sounds while Live plays: level,
-  stereo width, phase and frequency balance. On the main track or a group, also
-  see left vs right per band, and which tracks make up each band after their
-  faders and pans
+- With a PPal Analyzer on the track, measure it while Live plays: level, stereo
+  width, phase and frequency balance. On the main track or a group, also see
+  left vs right per band, and which tracks make up each band after their faders
+  and pans
 
 <!--@include: ../_generated/ppal-read-track-schema.md-->
 
@@ -424,14 +426,19 @@ for how it reads under [MIDI JSON](/features/midi-notation#midi-json) and
 
 **Off by default.** Lets the AI ask for an audio clip's source file, so a model
 that accepts audio can listen to it. Your AI app has to pass MCP audio on to the
-model, and many don't. Tested in December 2026: with GPT-6.3 Astra, Codex CLI
-and Codex in the ChatGPT desktop app understand it. Codex with other models,
-Claude Code, and Antigravity (CLI and desktop) don't pass audio to the model.
+model, and many don't. Tested in December 2026 and January 2027: with GPT-6.3
+Astra, Codex CLI and Codex in the ChatGPT desktop app understand it. Codex with
+other models, Claude Desktop, Claude Code, and Antigravity (CLI and desktop)
+don't pass audio to the model.
 
 - The AI gets the whole file, not what the clip sounds like: no warp, pitch,
   gain, effects or cropping
+- The file is sent to your AI app, which passes it to its model provider. That
+  includes your own recordings and samples from factory and third-party packs,
+  so only turn this on if you're happy to share them
 - Up to 10 MB of files per call. Clips that share a file send it once. A clip
-  that doesn't fit, or whose file can't be read, says so in its result
+  that doesn't fit, is still recording, or whose file can't be read, says so in
+  its result
 
 Which files the model understands (tested with GPT-6.3 Astra in Codex, December
 2026):
@@ -439,10 +446,14 @@ Which files the model understands (tested with GPT-6.3 Astra in Codex, December
 - **Understood:** WAV (including 24-bit and 32-bit float), uncompressed AIFF
   (sent as WAV, same samples), MP3, Ogg Vorbis, and M4A with AAC or Apple
   Lossless
-- **Not understood:** FLAC, compressed AIFF and raw AAC. They are sent as they
-  are, and the clip's result says the model may not be able to read them
-- **Skipped:** Ableton's own compressed AIFF, which many factory samples use.
-  The clip's result says so
+- **Not understood:** compressed AIFF and raw AAC. They are sent as they are,
+  and the clip's result says the model may not be able to read them
+- **Decoded by Live:** Ableton's own encrypted AIFF, which many factory samples
+  use, and a new recording that Windows won't let other programs open yet. Both
+  are sent as WAV
+- **Decoded by Max:** FLAC. It is sent as WAV, same samples. One that can't be
+  decoded, such as surround, is sent as it is, and the clip's result says the
+  model may not be able to read it
 
 Turn it on for one MCP client with `npx producer-pal --sample-audio`, or for all
 of them with **Sample Audio** on the

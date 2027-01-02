@@ -25,7 +25,7 @@ import {
   pastTheEndReason,
   resolveInsertionPath,
 } from "#src/tools/shared/device/helpers/path/insertion-path.ts";
-import { positionBeforeKeepLast } from "#src/tools/device/placement/keep-last-listener.ts";
+import { positionBeforeKeepLast } from "#src/tools/device/placement/keep-last-analyzer.ts";
 import { invalidateDevicePathCache } from "#src/tools/shared/device/helpers/path/with-device-path-cache.ts";
 import {
   type WrittenContainer,
@@ -119,7 +119,7 @@ function insertInto(
 ): CreatedDevice {
   const { container } = target;
   const { position: asked, deviceCount } = insertionPosition(target);
-  // A native device is never a listener, so it always lands before one.
+  // A native device is never an analyzer, so it always lands before one.
   const position = positionBeforeKeepLast(container, asked, {
     kind: nativeDeviceKind(deviceName),
   });

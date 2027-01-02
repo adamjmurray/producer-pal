@@ -8,9 +8,9 @@
  * reported. Arming one is refused the same way. Clip and device edits, and
  * monitoring, land; the ones Live rendered into the freeze audio (notes, device
  * changes) say they aren't heard, and a trim or a rename doesn't.
- * ppal-read-track flags the frozen tracks, and its audio reading says a
- * listener can't hear one. Freezing has no Live API, so the frozen tracks come
- * from the Set.
+ * ppal-read-track flags the frozen tracks, and its audio reading says an
+ * analyzer can't measure one. Freezing has no Live API, so the frozen tracks
+ * come from the Set.
  * Uses: tracks-test (t0 "Source MIDI" and t1 "Source Audio" hold a clip in s0
  * and at 1|1; t2 "Frozen MIDI" and t3 "Frozen Audio" are frozen, with a clip in
  * s0, and at 1|1 and 2|1 on t2 and 1|1 on t3)
@@ -100,15 +100,15 @@ describe("monitoring on a frozen track", () => {
 });
 
 describe("ppal-read-track audio on a frozen track", () => {
-  it("says a listener can't hear it", async () => {
-    const { audio } = parseToolResult<{ audio: string }>(
+  it("says it can't be measured", async () => {
+    const { audioAnalysis } = parseToolResult<{ audioAnalysis: string }>(
       await call("ppal-read-track", {
         path: `t${FROZEN_AUDIO}`,
-        include: ["audio"],
+        include: ["audio-analysis"],
       }),
     );
 
-    expect(audio).toMatch(/^A listener can't hear a frozen track/);
+    expect(audioAnalysis).toMatch(/^A frozen track can't be measured/);
   });
 });
 

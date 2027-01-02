@@ -47,7 +47,7 @@ and the playhead is moving anyway once playback runs.
 ## Stop at `endTime`
 
 `play-arrangement` with `endTime` plays one section and stops the transport
-there, so a caller can play bars for a listener without the user. How:
+there, so a caller can play bars for an analyzer without the user. How:
 `dev/live-api/auto-stop.md`.
 
 - **The stop is armed, and lands whether or not a call is waiting for it.** A
@@ -59,11 +59,11 @@ there, so a caller can play bars for a listener without the user. How:
   more than 30 s, then answers `autoStop`: `"stopped at 9|1"`, or
   `"playing, about 12s left; wait-for-stop holds until it stops"`. The time left
   is beats left at the current tempo, so a tempo change makes it wrong.
-- **A call that stopped the transport waits for the PPal Listeners to save their
+- **A call that stopped the transport waits for the PPal Analyzers to save their
   last bar**, so a read sent after it, or along with it, finds this play. It
-  takes a moment (a buffer of audio, plus any latency ahead of the listener),
-  and nothing in a Set with no listener. After about a second it answers anyway,
-  with `listeners` saying the last bar can read as an earlier play. `stop` waits
+  takes a moment (a buffer of audio, plus any latency ahead of the analyzer),
+  and nothing in a Set with no analyzer. After about a second it answers anyway,
+  with `analyzers` saying the last bar can read as an earlier play. `stop` waits
   the same way. The wait ends at once when Live plays again.
 - **`wait-for-stop` holds the same way on a stop already armed** and gives the
   same answer. With none armed it answers at once: `"no stop armed"`, with
@@ -167,16 +167,44 @@ position, so `startTime` and `endTime` record an exact range.
 - **Refused up front with Live's Count-In on**: the transport counts in with
   `is_playing` 0 and the playhead still, so the `endTime` stop would give up and
   the recording run on. The API can't turn Count-In off, so the refusal asks the
-  user to.
+  user to. `ppal-read-live-set` with `include: ["recording"]` reports the
+  setting as `countIn`: `"none"`, `"1bar"`, `"2bar"` or `"4bar"`, left out when
+  it can't be read.
+- **It starts at the `startTime` asked for or refuses.** Live ignores a start
+  position past the end of the song, and the take would go over what is at the
+  old one. So past the end, a temp clip on the first armed track gets Live there
+  and is removed again. If the start still doesn't land, the call says
+  `nothing recorded` and why, and changes nothing: a running take and an armed
+  stop carry on. With no audio or MIDI track armed there is nowhere to put the
+  clip, so that is refused too. So is a start past the end while that track is
+  recording MIDI: Live adds no clip to it then. A clip that can't be removed is
+  a warning. A play that doesn't record isn't refused: its `startTime` says
+  where it began.
 - **The result says `record: true` and lists `armed`** (`{id, path}` per track):
   every regular and return track that can be armed and is, read before anything
-  is written. With none armed the call still runs, and `armed` is empty.
+  is written. With none armed the call still runs (unless the start is refused,
+  above), and `armed` is empty.
+- **It stops the Session clips that are playing** (`back_to_arranger`), so their
+  sound isn't in the take. On purpose: left playing, Live would write them into
+  the arrangement over what the user has on their tracks. To record one's sound,
+  copy it into the arrangement and record that range. A clip launched from
+  another call can't join a take that has an `endTime` or `endAfter` while its
+  call holds the queue: the launch waits until it answers.
+- **The result names them in `stoppedSessionClips`** (`{id, path}` per clip),
+  read before anything is written, and has no such field when none was playing.
+  Only a clip that is playing counts: not one Live would resume while the
+  transport is stopped. A queued launch is cancelled and isn't listed. A clip
+  recording into its slot counts, since its take ends there. A group track's
+  slot isn't listed, the clips inside are, and on Live 13 so are return tracks'
+  clips. A track that can't be read doesn't fail the recording: its entry is
+  `{path, detail}` with the track's path.
 - **A take is a new arrangement clip.** An audio take's file is its sample
   (`sampleFile` with read-clip's `sample` include), which may be outside the
   project folder. Every take also leaves a copy on a take lane, which the API
   can't delete. With the loop on, each pass is its own take lane, all in one
   file, and the main lane shows the latest pass over the earlier ones. Session
-  clips launched while recording are written into the arrangement too.
+  clips launched while recording (a take with no set end, or one whose call has
+  answered) are written into the arrangement too.
 - **Launching Session clips doesn't end a running take.** Several slots in one
   `play-session-clips` normally restart a playing transport so the clips start
   together, but the stop would turn recording off. So while the transport plays
@@ -186,8 +214,9 @@ position, so `startTime` and `endTime` record an exact range.
   arrangement clip there is cut.
 - **The `endTime` stop lands about 20 to 80 ms late**, so a take runs that much
   past the range. On purpose: a plain play stops just before its end instead.
-- **After the action lands, an error names it**: `arrangement record on`, then
-  `recording started` once the transport is started.
+- **After the action lands, an error names it**: `session clips stopped` when it
+  stopped any, `arrangement record on`, then `recording started` once the
+  transport is started.
 - **Without `record: true`, `play-arrangement` plays without recording.** With
   arrangement record on, whether the transport plays or not and whoever turned
   it on, it turns it off first, in the same request, and answers

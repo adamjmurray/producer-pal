@@ -4,7 +4,7 @@ description:
   nel browser web: cronologia, modalità vocale, subagenti, preset e
   impostazioni."
 outline: [2, 3]
-sourceHash: "7c9549a3909916f9"
+sourceHash: "38378eb31d05aec9"
 ---
 
 # Interfaccia di chat {#chat-ui}
@@ -688,7 +688,7 @@ in cima alla scheda.
   si avvia. Salva poi il tuo Live Set, così continua a usare la copia nella
   Libreria Utente. La scheda indica anche se i dispositivi complementari (i due
   [dispositivi contenitori per i plug-in](/guide/plugins), l'adattatore MPE e il
-  [PPal Listener](/features/tools#ppal-read-track)) sono nella tua Libreria
+  [PPal Analyzer](/features/tools#ppal-read-track)) sono nella tua Libreria
   Utente, e li installa insieme al dispositivo.
 - **Control Surface remote script:** installa il
   [Remote Script](/guide/remote-script) di Producer Pal, che aggiunge

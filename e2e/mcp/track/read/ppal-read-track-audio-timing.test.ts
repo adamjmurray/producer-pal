@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * E2E test for where a PPal Listener splits what it hears: each bar, and each
+ * E2E test for where a PPal Analyzer splits what it measures: each bar, and each
  * beat played by itself, reads its own level with nothing from its neighbours.
  * The gen~ code that splits the audio runs only in Live, so this is the one test
  * that shows it agrees with the model the unit tests use
- * (scripts/live-api/devices/listener/tests/helpers/listener-audio-model.ts).
+ * (scripts/live-api/devices/analyzer/tests/helpers/analyzer-audio-model.ts).
  * Run it at more than one audio buffer size and sample rate after changing either.
  *
  * Uses: e2e-test-set (a new audio track)
@@ -77,8 +77,8 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio timing", () => {
   function readBar(bar: number): Promise<string> {
     return call("ppal-read-track", {
       path,
-      include: ["audio"],
-      audioRange: String(bar),
+      include: ["audio-analysis"],
+      analysisRange: String(bar),
     });
   }
 
@@ -97,7 +97,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio timing", () => {
       }),
     ).path!;
 
-    // The machine's default track preset can hold devices ahead of the listener.
+    // The machine's default track preset can hold devices ahead of the analyzer.
     const { devices = [] } = parseToolResult<{ devices?: { id: string }[] }>(
       await ctx.client!.callTool({
         name: "ppal-read-track",
@@ -114,14 +114,14 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio timing", () => {
 
     await call("ppal-create-clip", {
       path: `${path}[1|1]`,
-      sampleFile: writeWav("listener-timing.wav", BEATS_BAR * BAR, (t) => [
+      sampleFile: writeWav("analyzer-timing.wav", BEATS_BAR * BAR, (t) => [
         sampleAt(t),
         sampleAt(t),
       ]),
       warping: false,
     });
     await call("ppal-create-device", {
-      deviceName: "PPal Listener",
+      deviceName: "PPal Analyzer",
       path: `${path}/d+`,
     });
   }, 60_000);
@@ -131,7 +131,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio timing", () => {
 
     for (const [i, level] of BARS.entries()) {
       expect(await peakOf(i + 1), `bar ${i + 1}`).toBeCloseTo(level, 0);
-      expect(await readBar(i + 1)).not.toContain("heard in part");
+      expect(await readBar(i + 1)).not.toContain("partial");
     }
   });
 

@@ -26,6 +26,7 @@ import {
   MOVED_OFF_TRACK,
   mockWorkingDeviceMoves,
 } from "#src/tools/device/update/tests/update-device-test-helpers.ts";
+import { DEVICE_COPY_NOTE } from "#src/tools/actions/duplicate/helpers/duplicate-test-helpers.ts";
 import { updateDevice } from "#src/tools/device/update/update-device.ts";
 import { updateTrack } from "#src/tools/track/update/update-track.ts";
 
@@ -262,7 +263,11 @@ describe("a write on a frozen track says it isn't heard", () => {
     [
       "duplicate",
       () => duplicate({ type: "device", path: "t2/d0" }),
-      { id: "t2-second", path: "t2/d1" },
+      {
+        id: "t2-second",
+        path: "t2/d1",
+        detail: `${DEVICE_COPY_NOTE}; ${NOTE}`,
+      },
     ],
     [
       "delete",

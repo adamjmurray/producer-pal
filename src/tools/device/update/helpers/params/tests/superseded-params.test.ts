@@ -16,7 +16,7 @@ import {
   type ParamOutcome,
   skippedParam,
 } from "#src/tools/shared/device/helpers/param-reading.ts";
-import { paramOutcomes } from "../superseded-params.ts";
+import { paramOutcomes } from "../order/superseded-params.ts";
 
 /**
  * Register a Roar at t0/d0, whose `routingMode` is a pseudo-param, holding

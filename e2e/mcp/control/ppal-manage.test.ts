@@ -334,7 +334,7 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
       "PPal Plug-in Effect",
       "PPal Plug-in Instrument",
       "PPal MPE Adapter",
-      "PPal Listener",
+      "PPal Analyzer",
     ]);
     expect(first.pluginHost?.map((part) => part.status)).toStrictEqual([
       "installed",
@@ -370,7 +370,7 @@ describe("ppal-manage install-producer-pal and add-producer-pal", () => {
       existsSync(
         join(
           userLibrary,
-          "Presets/Audio Effects/Max Audio Effect/PPal Listener.amxd",
+          "Presets/Audio Effects/Max Audio Effect/PPal Analyzer.amxd",
         ),
       ),
     ).toBe(true);

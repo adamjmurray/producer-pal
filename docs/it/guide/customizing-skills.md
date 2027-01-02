@@ -4,7 +4,7 @@ description:
   Sostituisci o riduci le skill di Producer Pal, le istruzioni che insegnano
   all'AI a fare musica in Ableton Live. Risparmia token o adattale a come
   lavori.
-sourceHash: "ac4fb45147f28841"
+sourceHash: "b078df68ecd79922"
 ---
 
 # Personalizzare le skill {#customizing-skills}
@@ -68,8 +68,8 @@ eliminare un'intera area che non usi mai:
 | `plugins-and-max-devices`                        | Caricare plug-in VST/AU, dispositivi Max for Live e preset, inviato solo mentre il [Remote Script](/guide/remote-script) di Producer Pal è in esecuzione      |
 | `devices-write`                                  | Come i valori dei parametri si agganciano in scrittura, costruire strumenti Simpler e Drum Rack, caricare campioni e raggiungere i MIDI CC tramite CC Control |
 | `specialized-devices`                            | I controlli extra esposti da specifici dispositivi nativi (Drift, Wavetable, EQ Eight…)                                                                       |
-| `clip-listening`                                 | Quando ascoltare una clip e quando misurarla con il PPal Listener o con il codice, inviato solo mentre [sample audio](/features/tools#sample-audio) è attivo  |
-| `mix-listening`                                  | Misurare le tracce con il PPal Listener per consigli sul mix, inviato solo mentre il [Remote Script](/guide/remote-script) di Producer Pal è in esecuzione    |
+| `clip-listening`                                 | Quando ascoltare una clip e quando misurarla con il PPal Analyzer o con il codice, inviato solo mentre [sample audio](/features/tools#sample-audio) è attivo  |
+| `audio-analysis`                                 | Misurare le tracce con il PPal Analyzer per consigli sul mix, inviato solo mentre il [Remote Script](/guide/remote-script) di Producer Pal è in esecuzione    |
 | `arrangement`                                    | Cosa significa una posizione nell'Arrangiamento: divisione metrica del brano o della clip                                                                     |
 | `arrangement-write`                              | Spostare e dividere le clip sulla timeline dell'Arrangiamento, e le take lane                                                                                 |
 | `arrangement-basic`                              | Cos'è una take lane e come la indica un percorso, in small model mode                                                                                         |

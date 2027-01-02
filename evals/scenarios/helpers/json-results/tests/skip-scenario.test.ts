@@ -255,6 +255,36 @@ describe("shouldSkipScenario", () => {
   });
 });
 
+describe("hearsAudio requirement", () => {
+  const scenario = makeScenario({ hearsAudio: true });
+  const astra = { provider: "codex-code", model: "gpt-6.3-astra" } as const;
+  const luna = { provider: "codex-code", model: "luna" } as const;
+
+  it("runs for a client and model that hear", () => {
+    expect(shouldSkipScenario(scenario, fullEnv, astra)).toBeNull();
+  });
+
+  it("skips one that doesn't, naming it", () => {
+    expect(shouldSkipScenario(scenario, fullEnv, luna)).toBe(
+      "requires a model that hears audio in tool results (codex-code/luna isn't known to)",
+    );
+  });
+
+  it("skips every model in small-model mode", () => {
+    expect(shouldSkipScenario(scenario, smallModelEnv, astra)).toMatch(
+      /not offered in small-model mode/,
+    );
+  });
+
+  it("isn't decided before a model is chosen", () => {
+    expect(shouldSkipScenario(scenario, fullEnv)).toBeNull();
+  });
+
+  it("leaves a scenario without the requirement alone", () => {
+    expect(shouldSkipScenario(makeScenario({}), fullEnv, luna)).toBeNull();
+  });
+});
+
 describe("vst3 requirement", () => {
   const scenario = makeScenario({ vst3: "ValhallaSupermassive.vst3" });
 

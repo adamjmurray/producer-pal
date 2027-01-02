@@ -1,11 +1,25 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import {
+  AMXD_META_FROZEN,
+  AMXD_META_GENERATED,
+  buildAmxd,
+} from "../../build-and-release/helpers/release-package/device-freeze/amxd-container.ts";
+import {
+  buildFrozenBody,
+  FLAG_MAIN_PATCHER,
+  frozenFileType,
+} from "../../build-and-release/helpers/release-package/device-freeze/frozen-body.ts";
+
 /** A patcher box or patch cord, as the .amxd JSON spells it. */
 export type Box = Record<string, unknown>;
 
 /** The four-letter device type: `mmmm` a MIDI effect, `aaaa` an audio effect. */
 export type DeviceType = "mmmm" | "aaaa";
+
+/** Where a box sits: left, top, width, height. */
+export type Rect = [number, number, number, number];
 
 interface GeneratedDevice {
   type: DeviceType;
@@ -13,7 +27,22 @@ interface GeneratedDevice {
   lines: Box[];
   /** Without this a MIDI effect gets every note on channel 1. */
   isMpe?: boolean;
+  /**
+   * Files the boxes use by name, such as a picture. They go inside the .amxd,
+   * as Max's Freeze button does, so the device still installs as one file.
+   */
+  frozen?: {
+    /** The device's own file name. */
+    fileName: string;
+    files: { name: string; data: Buffer }[];
+  };
 }
+
+/**
+ * The date written into every device, in seconds since 1904. Fixed, so the same
+ * source always builds the same bytes: an install compares them.
+ */
+export const DEVICE_DATE = 3_590_052_786;
 
 /**
  * Build an .amxd whose whole patch comes from code, so there is nothing to
@@ -35,7 +64,9 @@ export function buildGeneratedDevice(device: GeneratedDevice): Buffer {
     gridsize: [8, 8],
     boxes: device.boxes.map((box) => ({ box })),
     lines: device.lines,
-    dependency_cache: [],
+    // An empty list beside embedded files would say there are none. Max's own
+    // frozen devices list them here or leave it out.
+    ...(device.frozen == null ? { dependency_cache: [] } : {}),
     latency: 0,
     is_mpe: device.isMpe === true ? 1 : 0,
     minimum_live_version: "12.2",
@@ -43,8 +74,8 @@ export function buildGeneratedDevice(device: GeneratedDevice): Buffer {
     // Live crashes on a project block with fields missing.
     project: {
       version: 1,
-      creationdate: 3590052786,
-      modificationdate: 3590052786,
+      creationdate: DEVICE_DATE,
+      modificationdate: DEVICE_DATE,
       viewrect: [0, 0, 300, 500],
       autoorganize: 1,
       hideprojectwindow: 1,
@@ -67,31 +98,22 @@ export function buildGeneratedDevice(device: GeneratedDevice): Buffer {
   };
   const body = Buffer.from(`${JSON.stringify({ patcher }, null, 2)}\n\0`);
 
-  return amxdFile(device.type, body);
-}
+  if (device.frozen == null) {
+    return buildAmxd(AMXD_META_GENERATED, body, device.type);
+  }
 
-/** Size of the .amxd file header, in bytes. */
-export const HEADER_SIZE = 32;
+  const { fileName, files } = device.frozen;
+  const entries = [{ name: fileName, data: body }, ...files].map(
+    ({ name, data }, i) => ({
+      name,
+      type: frozenFileType(name),
+      data,
+      flag: i === 0 ? FLAG_MAIN_PATCHER : 0,
+      mdat: DEVICE_DATE,
+    }),
+  );
 
-/**
- * Wrap a patcher in the .amxd file header.
- *
- * @param typeCode - The four-letter device type code
- * @param body - The patcher JSON, null-terminated
- * @returns The device file
- */
-export function amxdFile(typeCode: string, body: Buffer): Buffer {
-  const header = Buffer.alloc(HEADER_SIZE);
-
-  header.write("ampf", 0, "latin1");
-  header.writeUInt32LE(4, 4);
-  header.write(typeCode, 8, "latin1");
-  header.write("meta", 12, "latin1");
-  header.writeUInt32LE(4, 16);
-  header.write("ptch", 24, "latin1");
-  header.writeUInt32LE(body.length, 28);
-
-  return Buffer.concat([header, body]);
+  return buildAmxd(AMXD_META_FROZEN, buildFrozenBody(entries), device.type);
 }
 
 /** The Max version a generated patcher claims to be saved from. */
@@ -176,6 +198,116 @@ export function deviceLabel(text: string): Box {
     patching_rect: [20, 240, 200, 20],
     presentation: 1,
     presentation_rect: [8, 8, 160, 20],
+  };
+}
+
+/**
+ * The device's name in large left-aligned type, in the main device's font.
+ *
+ * @param lines - The name, one entry per line
+ * @param presentation - Where it sits on the device face
+ * @returns A comment shown in presentation mode
+ */
+export function deviceTitle(lines: string[], presentation: Rect): Box {
+  return {
+    id: "title",
+    maxclass: "comment",
+    text: lines.join("\n"),
+    linecount: lines.length,
+    fontface: 1,
+    fontname: "Ableton Sans Bold",
+    fontsize: 12,
+    textjustification: 0,
+    numinlets: 1,
+    numoutlets: 0,
+    patching_rect: [20, 240, presentation[2], presentation[3]],
+    presentation: 1,
+    presentation_linecount: lines.length,
+    presentation_rect: presentation,
+  };
+}
+
+/**
+ * @param id - The box id
+ * @param pic - The picture's file name; list the file in the device's `frozen`
+ * @param position - Where it sits in the patcher
+ * @param presentation - Where it sits on the device face
+ * @returns An fpic box
+ */
+export function picture(
+  id: string,
+  pic: string,
+  position: [number, number],
+  presentation: Rect,
+): Box {
+  return {
+    id,
+    maxclass: "fpic",
+    pic,
+    autofit: 1,
+    forceaspect: 1,
+    numinlets: 1,
+    numoutlets: 1,
+    outlettype: ["jit_matrix"],
+    patching_rect: [...position, presentation[2], presentation[3]],
+    presentation: 1,
+    presentation_rect: presentation,
+  };
+}
+
+/**
+ * A button on the device face. It is not a Live parameter, so a click adds no
+ * undo step and nothing is saved with the Set.
+ *
+ * @param id - The box id
+ * @param text - The words on it
+ * @param annotation - What Live's Info View says about it
+ * @param position - Where it sits in the patcher
+ * @param presentation - Where it sits on the device face
+ * @returns A textbutton box; its first outlet bangs on a click
+ */
+export function textButton(
+  id: string,
+  text: string,
+  annotation: string,
+  position: [number, number],
+  presentation: Rect,
+): Box {
+  return {
+    id,
+    maxclass: "textbutton",
+    text,
+    annotation,
+    parameter_enable: 0,
+    numinlets: 1,
+    numoutlets: 3,
+    outlettype: ["", "", "int"],
+    patching_rect: [...position, presentation[2], presentation[3]],
+    presentation: 1,
+    presentation_rect: presentation,
+  };
+}
+
+/**
+ * @param id - The box id
+ * @param url - The page to open
+ * @param position - Where it sits in the patcher
+ * @returns A message box that opens the page in the web browser when banged
+ */
+export function launchBrowserMessage(
+  id: string,
+  url: string,
+  position: [number, number],
+): Box {
+  return {
+    id,
+    maxclass: "message",
+    text: `;\rmax launchbrowser ${url}`,
+    linecount: 2,
+    numinlets: 2,
+    numoutlets: 1,
+    outlettype: [""],
+    patching_rect: [...position, 335, 35],
   };
 }
 

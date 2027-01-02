@@ -4,7 +4,7 @@ description:
   Überschreibe oder kürze die eingebauten Skills von Producer Pal, die der KI
   Musikmachen in Ableton Live beibringen. Spar Tokens oder pass sie an deinen
   Workflow an.
-sourceHash: "282bfa284820c1f0"
+sourceHash: "6afd892ef9aee9ba"
 ---
 
 # Skills anpassen {#customizing-skills}
@@ -68,8 +68,8 @@ ganzen Bereich weglassen kannst, den du nie nutzt:
 | `plugins-and-max-devices`                        | VST/AU-Plug-ins, Max-for-Live-Geräte und Presets laden; wird nur gesendet, solange das [Remote Script](/guide/remote-script) von Producer Pal läuft                          |
 | `devices-write`                                  | Wie Parameterwerte beim Schreiben einrasten, Simpler- und Drum-Rack-Instrumente bauen, Samples laden und MIDI-CCs über CC Control erreichen                                  |
 | `specialized-devices`                            | Die zusätzlichen Regler, die bestimmte native Geräte bieten (Drift, Wavetable, EQ Eight…)                                                                                    |
-| `clip-listening`                                 | Wann ein Clip angehört und wann er mit dem PPal Listener oder Code gemessen werden soll; wird nur gesendet, solange [Sample Audio](/features/tools#sample-audio) an ist      |
-| `mix-listening`                                  | Spuren mit dem PPal Listener messen, für Tipps zum Mixing; wird nur gesendet, solange das [Remote Script](/guide/remote-script) von Producer Pal läuft                       |
+| `clip-listening`                                 | Wann ein Clip angehört und wann er mit dem PPal Analyzer oder Code gemessen werden soll; wird nur gesendet, solange [Sample Audio](/features/tools#sample-audio) an ist      |
+| `audio-analysis`                                 | Spuren mit dem PPal Analyzer messen, für Tipps zum Mixing; wird nur gesendet, solange das [Remote Script](/guide/remote-script) von Producer Pal läuft                       |
 | `arrangement`                                    | Was eine Position im Arrangement bedeutet: Taktart des Songs vs. Taktart des Clips                                                                                           |
 | `arrangement-write`                              | Clips auf der Arrangement-Zeitleiste verschieben und teilen, und Take-Lanes                                                                                                  |
 | `arrangement-basic`                              | Was eine Take-Lane ist und wie ein Pfad sie benennt, im Small Model Mode                                                                                                     |

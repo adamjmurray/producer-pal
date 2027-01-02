@@ -35,8 +35,10 @@ export {
 } from "./clip/automation/automation-write.ts";
 export { arrangementClipWorkflow } from "./clip/arrangement/arrangement-clip-workflow.ts";
 export { arpeggioBracketIdiom } from "./clip/notation/arpeggio-bracket-idiom.ts";
-export { audioConvertToMidi } from "./clip/audio-convert.ts";
-export { audioSampleWorkflow } from "./clip/audio-sample-workflow.ts";
+export { audioConvertToMidi } from "./clip/audio/audio-convert.ts";
+export { audioListen } from "./clip/audio/audio-listen.ts";
+export { audioSampleWorkflow } from "./clip/audio/audio-sample-workflow.ts";
+export { libraryListen } from "./clip/audio/library-listen.ts";
 export {
   barBeatAbsoluteDurationUniformity,
   barBeatCompoundFeelPulse,
@@ -110,15 +112,15 @@ export { devicePresetSwapByName } from "./device/presets/device-preset-swap-by-n
 export { deviceLibraryPadSamples } from "./device/device-library-pad-samples.ts";
 export { drumPadForceGuard } from "./device/pads/drum-pad-force-guard.ts";
 export { deviceSoundDesign } from "./device/device-sound-design.ts";
-export { listenerLoudnessBalance } from "./workflow/mixing/listener-loudness-balance.ts";
-export { listenerMutedTrack } from "./workflow/mixing/listener-muted-track.ts";
-export { listenerReferenceSong } from "./workflow/mixing/listener-reference-song.ts";
-export { listenerArrangementSection } from "./workflow/mixing/listener-arrangement-section.ts";
-export { listenerThinLowEnd } from "./workflow/mixing/listener-thin-low-end.ts";
-export { listenerOneSidedEntrance } from "./workflow/mixing/listener-one-sided-entrance.ts";
-export { listenerPeakShape } from "./workflow/mixing/listener-peak-shape.ts";
-export { listenerLoudHit } from "./workflow/mixing/within-bar/listener-loud-hit.ts";
-export { listenerLevelShape } from "./workflow/mixing/within-bar/listener-level-shape.ts";
+export { analyzerLoudnessBalance } from "./workflow/mixing/analyzer-loudness-balance.ts";
+export { analyzerMutedTrack } from "./workflow/mixing/analyzer-muted-track.ts";
+export { analyzerReferenceSong } from "./workflow/mixing/analyzer-reference-song.ts";
+export { analyzerArrangementSection } from "./workflow/mixing/analyzer-arrangement-section.ts";
+export { analyzerThinLowEnd } from "./workflow/mixing/analyzer-thin-low-end.ts";
+export { analyzerOneSidedEntrance } from "./workflow/mixing/analyzer-one-sided-entrance.ts";
+export { analyzerPeakShape } from "./workflow/mixing/analyzer-peak-shape.ts";
+export { analyzerLoudHit } from "./workflow/mixing/within-bar/analyzer-loud-hit.ts";
+export { analyzerLevelShape } from "./workflow/mixing/within-bar/analyzer-level-shape.ts";
 export { createAndEditClip } from "./clip/create-and-edit-clip.ts";
 export { duplicate, duplicateLoop } from "./clip/duplicate.ts";
 export { mutedNotesHidden } from "./clip/muted-notes-hidden.ts";

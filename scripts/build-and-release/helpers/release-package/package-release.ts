@@ -175,8 +175,9 @@ function printNextSteps(version: string, commit: string): void {
   console.log("1. Test the files work correctly");
   console.log("2. Tag the release: npm run tag");
   console.log(
-    "3. Create the GitHub release, test, and proceed per dev/process/releasing.md",
+    "3. Push the tag, then draft the GitHub release: npm run release:github",
   );
+  console.log("4. Publish it, test, and proceed per dev/process/releasing.md");
   console.log(
     `\n🔖 These files call themselves ${version} (build ${commit}). If step 1 turns up\n` +
       "   anything, don't rebuild under the same number — npm run version:bump:rc,\n" +

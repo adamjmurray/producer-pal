@@ -236,7 +236,7 @@ export function useChatModeState(params: UseChatModeStateParams) {
   useSyncSmallModelMode(
     remoteConfig.serverSmallModelMode,
     chat.activeSmallModelMode,
-    settings.setSmallModelMode,
+    settings.seedSmallModelMode,
     remoteConfig.postSmallModelMode,
   );
 

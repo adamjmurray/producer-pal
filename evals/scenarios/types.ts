@@ -102,6 +102,13 @@ export interface EvalScenario {
   /** Optional config to apply before running scenario */
   config?: ConfigOptions;
 
+  /** Turn on the opt-in sample audio setting, so `ppal-read-clip` offers the
+   *  model `include: ["sample-audio"]`. Sent as a header on the model's own
+   *  connection (see `evalMcpHeaders`); not a `config` key, since that would
+   *  change the user's saved setting. Every other scenario forces it off. Pair
+   *  it with `requires: { hearsAudio: true }` when the model has to listen. */
+  sampleAudio?: boolean;
+
   /** Capability requirements gating this scenario. When the active run
    *  environment (CLI flags — small-model mode, the `--tools` subset) can't
    *  satisfy them, the scenario is SKIPPED (reported as `skipped`, not `fail`)
@@ -169,6 +176,11 @@ export interface ScenarioRequirements {
   /** Needs the memory layer (memory entries, onboarding). Small-model mode has
    *  none, so skipped there. */
   memory?: boolean;
+
+  /** Needs to hear audio in a tool result. Skipped for a client and model that
+   *  aren't in the `hearsAudio` list, and under `smallModelMode`, which never
+   *  offers sample audio. */
+  hearsAudio?: boolean;
 
   /** Explicit frontier-only escape hatch. Skipped under `smallModelMode`. */
   largeModel?: boolean;

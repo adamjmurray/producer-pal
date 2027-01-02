@@ -117,8 +117,10 @@ describe("ppal-duplicate type=chain", () => {
     expect(made?.name).toBe("Copied");
     expect(made?.deviceCount).toBe(sourceDevices);
 
-    // Outer has no macro mappings, so a copy out of it has nothing to report.
-    expect(copy.detail).toBeUndefined();
+    // Outer has no macro mappings, so a copy out of it has nothing else to say.
+    expect(copy.detail).toBe(
+      "any automation on the chain and its devices wasn't copied",
+    );
     expect(warnings).toStrictEqual([]);
   });
 
@@ -321,7 +323,6 @@ describe("ppal-duplicate type=chain", () => {
       { type: "chain", id: source.id, name: "Trimmed Clap" },
     );
 
-    // The Kit's macro mappings are the only thing this copy has to report.
     expectOnlyReasons(data as ChainResult, warnings, ["has macro mappings"]);
 
     const copy = (await readChains(`${KIT}/pE1`, 1)).find(

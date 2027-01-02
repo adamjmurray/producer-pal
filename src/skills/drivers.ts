@@ -78,7 +78,7 @@ export const standardDriver = `${SKILLS_HEADER}
 
 @include "./clip-listening.md"
 
-@include "./mix-listening.md"
+@include "./audio-analysis.md"
 
 @include "./arrangement.md"
 

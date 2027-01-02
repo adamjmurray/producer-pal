@@ -44,6 +44,7 @@ import {
   stripRedundantClipType,
 } from "./helpers/track-clips.ts";
 import { getInstrumentName } from "./helpers/instrument-name.ts";
+import { refuseDoubledAnalysisParams } from "./helpers/audio/analysis-params.ts";
 import { readTrackAudio } from "./helpers/audio/track-audio.ts";
 import {
   addOptionalBooleanProperties,
@@ -102,6 +103,8 @@ export function readTrack(
   args: ReadTrackArgs = {},
   context: Partial<ToolContext> = {},
 ): ReadResult<Record<string, unknown>> {
+  refuseDoubledAnalysisParams(args);
+
   return readFanOut(
     args,
     {

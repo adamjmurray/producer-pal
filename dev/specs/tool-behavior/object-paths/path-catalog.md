@@ -115,16 +115,16 @@ or `d+` is in range there. A path earlier in the list that creates a chain
 counts toward later indices; a refused path inserts nothing. Index 0 on an empty
 chain is an append, since it is the end.
 
-**A device never lands after a PPal Listener whose Keep Last is on.** A `d+`, or
-an index past the listener, puts the device just before it instead, and the
+**A device never lands after a PPal Analyzer whose Keep Last is on.** A `d+`, or
+an index past the analyzer, puts the device just before it instead, and the
 entry's `path` is where it landed. A native MIDI effect or instrument created
 (or wrapped into a rack) at `d+` goes where Live sorts its type, ahead of every
-audio effect and so ahead of the listener. The rule holds for every route that
+audio effect and so ahead of the analyzer. The rule holds for every route that
 places a device in a chain: `ppal-create-device` (native, browser and plug-in
 loads), `toPath` of `ppal-update-device` (a move, or a `wrapInRack` rack) and
-`ppal-duplicate`. A listener placed itself goes last as asked, since listeners
-ignore each other. With Keep Last off, or for a listener built before the
-setting, devices go exactly where asked. See `dev/live-api/listener.md`.
+`ppal-duplicate`. An analyzer placed itself goes last as asked, since analyzers
+ignore each other. With Keep Last off, or for an analyzer built before the
+setting, devices go exactly where asked. See `dev/live-api/analyzer.md`.
 
 Live's `insert_chain` only ever appends, so neither `c+` nor `c<n>` can mean
 "insert at n": `c<n>` fills in the chains up to n, and `c+` adds one past the

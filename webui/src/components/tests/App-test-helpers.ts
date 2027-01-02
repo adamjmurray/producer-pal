@@ -62,6 +62,7 @@ export const mockSettingsHook = {
 
   smallModelMode: false,
   setSmallModelMode: vi.fn(),
+  seedSmallModelMode: vi.fn(),
 
   liveApiEnabled: false,
   liveApiEnabledDirty: false,

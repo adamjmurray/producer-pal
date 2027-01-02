@@ -138,6 +138,21 @@ describe("the request headers", () => {
     });
   });
 
+  it("turn sample audio on when asked", async () => {
+    await createMcpTools("http://localhost:3350/mcp", true);
+
+    expect(transportOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        requestInit: {
+          headers: {
+            [BUILT_IN_CLIENT_HEADER]: "true",
+            [SAMPLE_AUDIO_HEADER]: "true",
+          },
+        },
+      }),
+    );
+  });
+
   it("come with a client whose direct calls wait as long, unless told otherwise", async () => {
     const { mcpClient } = await createMcpTools("http://localhost:3350/mcp");
     const call = { name: "ppal-read-track", arguments: {} };

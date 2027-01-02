@@ -72,6 +72,21 @@ describe("codexTurnArgs", () => {
     expect(args.at(-1)).toBe("-");
   });
 
+  it.each(["", "thread-123"])(
+    "turns sample audio on for initial and resumed turns (%s)",
+    (resumeSessionId) => {
+      const args = codexTurnArgs({
+        ...input,
+        sampleAudio: true,
+        ...(resumeSessionId !== "" ? { resumeSessionId } : {}),
+      });
+
+      expect(args).toContain(
+        'mcp_servers.producer-pal.http_headers={ "x-producer-pal-sample-audio" = "true" }',
+      );
+    },
+  );
+
   it("sets no reasoning effort unless asked", () => {
     expect(codexTurnArgs(input).join(" ")).not.toContain("reasoning_effort");
   });

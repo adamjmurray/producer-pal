@@ -12,7 +12,8 @@
 
 import { type DatabaseSync } from "node:sqlite";
 import { PACK_FOLDER_KIND } from "../library-filters.ts";
-import { pathSegment, resolveAbsolutePaths } from "../reconstruct-path.ts";
+import { pathSegment } from "#src/tools/device/create/helpers/browser-item-name.ts";
+import { resolveAbsolutePaths } from "../reconstruct-path.ts";
 import { withLiveDb } from "./live-db-query.ts";
 
 /**

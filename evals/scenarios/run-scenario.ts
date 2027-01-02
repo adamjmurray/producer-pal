@@ -139,6 +139,7 @@ export async function runScenario(
       thinking: options.thinking,
       outputTokens: options.outputTokens,
       ...(proxy != null && { mcpUrl: proxy.url }),
+      sampleAudio: scenario.sampleAudio ?? false,
     });
 
     // 3b. Scenario-specific setup (e.g. clear stale clip slots, so a run
@@ -171,7 +172,7 @@ export async function runScenario(
       options,
       model: effectiveModel,
       instructions,
-      scenarioId: scenario.id,
+      scenario,
       config: mergedConfig,
     });
 
@@ -244,6 +245,7 @@ async function startProxy(
         scenario.toolOverrides,
         smallModelMode,
         provider,
+        scenario.sampleAudio,
       );
 }
 
@@ -381,7 +383,7 @@ async function openScenarioLiveSet(liveSetPath: string): Promise<void> {
  * @param trial.options - The run options
  * @param trial.model - The model that ran
  * @param trial.instructions - The system instructions, if any
- * @param trial.scenarioId - The scenario that ran
+ * @param trial.scenario - The scenario that ran
  * @param trial.config - The server config the trial set
  * @returns The conversation, or null when there is none to save
  */
@@ -391,7 +393,7 @@ function trialConversation(
     options: RunScenarioOptions;
     model: string;
     instructions: string | undefined;
-    scenarioId: string;
+    scenario: EvalScenario;
     config: ConfigOptions;
   },
 ): SavedConversation | null {
@@ -415,10 +417,13 @@ function trialConversation(
     model: trial.model,
     ...(provider === "local" && { baseUrl: process.env.LOCAL_BASE_URL }),
     ...(instructions != null && { instructions }),
-    scenarioId: trial.scenarioId,
+    scenarioId: trial.scenario.id,
     ...(thinking != null && { thinking }),
     ...(outputTokens != null && { outputTokens }),
     config: trial.config,
+    ...(trial.scenario.sampleAudio != null && {
+      sampleAudio: trial.scenario.sampleAudio,
+    }),
     ...(messages != null && { messages }),
     ...(agentSession != null && { agentSession }),
   };

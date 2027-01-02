@@ -27,6 +27,8 @@ import { formatAgentTurn } from "./format-agent-turn.ts";
 export interface AgentCliSessionOptions {
   instructions?: string;
   mcpUrl?: string;
+  /** Turn sample audio on for the model (see `EvalScenario.sampleAudio`). */
+  sampleAudio?: boolean;
   model?: string;
   /** Thinking level to run the eval turns at (never the judge). Throws when the
    *  CLI can't express it; callers check up front. Absent keeps the CLI's own
@@ -69,6 +71,7 @@ export async function createAgentCliSession(
   const model =
     options.model ?? PROVIDER_CONFIGS[transport.provider].defaultModel;
   const mcpUrl = options.mcpUrl ?? MCP_URL;
+  const sampleAudio = options.sampleAudio ?? false;
   const instructions = options.instructions ?? DEFAULT_AGENT_CLI_SYSTEM_PROMPT;
   const effort = resolveEffort(transport, options.thinking);
   const { sessionDir, createdDir } = await openSessionDir(
@@ -86,6 +89,7 @@ export async function createAgentCliSession(
       (await transport.prepareArgs?.(transport, sessionDir, {
         instructions,
         mcpUrl,
+        sampleAudio,
       })) ?? [];
     ({ client: mcpClient } = await connectMcp(mcpUrl));
   } catch (error) {
@@ -110,6 +114,7 @@ export async function createAgentCliSession(
         instructions,
         instructionsFile,
         mcpUrl,
+        sampleAudio,
         model,
         preparedArgs,
         ...(effort != null ? { effort } : {}),

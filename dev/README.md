@@ -32,6 +32,8 @@ part is a file beside it.
   per-tool catalogs.
 - [tools/read-tool-includes/](tools/read-tool-includes/README.md) — what the
   read tools return, and their `include` param.
+- [tools/encrypted-aiff-sample-audio.md](tools/encrypted-aiff-sample-audio.md) —
+  how `sample-audio` has Live decode Ableton's encrypted AIFF and locked files.
 - [tools/memory-system/](tools/memory-system/README.md) — the LLM-managed memory
   and the `ppal-context` tool.
 
@@ -41,6 +43,8 @@ part is a file beside it.
   can and can't be reused.
 - [live-api/performance.md](live-api/performance.md) — what object lifetime
   costs, and how to measure it.
+- [live-api/v8-heap-leak.md](live-api/v8-heap-leak.md) — why V8's memory grows
+  with every Set load, and what the build does about it.
 - [live-api/crashes.md](live-api/crashes.md) — what is known to crash Live, and
   how to diagnose a new crash.
 - [live-api/arrangement-operations/](live-api/arrangement-operations/README.md)
@@ -74,7 +78,7 @@ part is a file beside it.
 - [live-api/mpe-adapter.md](live-api/mpe-adapter.md) — a Max MIDI effect,
   shipped with Producer Pal, whose per-pitch parameters, automated by clip
   envelopes, become per-note pitch bend, pressure and slide.
-- [live-api/listener.md](live-api/listener.md) — a Max audio effect that
+- [live-api/analyzer.md](live-api/analyzer.md) — a Max audio effect that
   measures a track's audio bar by bar for mixing advice.
 
 ## Clients

@@ -29,6 +29,8 @@ import {
   type DeviceMove,
   moveDeviceToPath as moveDeviceToPathMock,
 } from "#src/tools/device/update/helpers/move-device.ts";
+import { DEVICE_COPY_NOTE } from "#src/tools/actions/duplicate/helpers/duplicate-test-helpers.ts";
+import { CHAIN_COPY_NOTE } from "./chain-copy-fixtures.ts";
 
 const DRUM_RACK = livePath.track(0).device(0);
 
@@ -50,7 +52,11 @@ describe("duplicate — drum chain path spelling", () => {
         id: "source-device",
         toPath: "t0/d0/pC1/c1",
       }),
-    ).toStrictEqual({ id: "copy-0", path: "t0/d0/pC1/c1/d0" });
+    ).toStrictEqual({
+      id: "copy-0",
+      path: "t0/d0/pC1/c1/d0",
+      detail: DEVICE_COPY_NOTE,
+    });
   });
 
   it("reports a drum chain copy where a later copy pushed it", async () => {
@@ -64,8 +70,8 @@ describe("duplicate — drum chain path spelling", () => {
         toPath: "t0/d0/pC1/c1,t0/d0/pC1/c1",
       }),
     ).toStrictEqual([
-      { id: "copy-0", path: "t0/d0/pC1/c1/d1" },
-      { id: "copy-1", path: "t0/d0/pC1/c1/d0" },
+      { id: "copy-0", path: "t0/d0/pC1/c1/d1", detail: DEVICE_COPY_NOTE },
+      { id: "copy-1", path: "t0/d0/pC1/c1/d0", detail: DEVICE_COPY_NOTE },
     ]);
   });
 
@@ -80,7 +86,11 @@ describe("duplicate — drum chain path spelling", () => {
         id: "source-device",
         toPath: "t0/d0/pC1/c+",
       }),
-    ).toStrictEqual({ id: "copy-0", path: "t0/d0/pC1/c1/d0" });
+    ).toStrictEqual({
+      id: "copy-0",
+      path: "t0/d0/pC1/c1/d0",
+      detail: DEVICE_COPY_NOTE,
+    });
   });
 
   it("spells every copy in one response the same way", async () => {
@@ -94,8 +104,8 @@ describe("duplicate — drum chain path spelling", () => {
         toPath: "t0/d0/pC1/d+,t0/d0/pC1/d+",
       }),
     ).toStrictEqual([
-      { id: "copy-0", path: "t0/d0/pC1/c0/d0" },
-      { id: "copy-1", path: "t0/d0/pC1/c0/d1" },
+      { id: "copy-0", path: "t0/d0/pC1/c0/d0", detail: DEVICE_COPY_NOTE },
+      { id: "copy-1", path: "t0/d0/pC1/c0/d1", detail: DEVICE_COPY_NOTE },
     ]);
   });
 
@@ -137,7 +147,11 @@ describe("duplicate — drum chain path spelling", () => {
         id: "nested-chain-0",
         toPath: "t0/d0/pC1/c1/d0",
       }),
-    ).toStrictEqual({ id: "chain-new", path: "t0/d0/pC1/c1/d0/c1" });
+    ).toStrictEqual({
+      id: "chain-new",
+      path: "t0/d0/pC1/c1/d0/c1",
+      detail: CHAIN_COPY_NOTE,
+    });
   });
 });
 

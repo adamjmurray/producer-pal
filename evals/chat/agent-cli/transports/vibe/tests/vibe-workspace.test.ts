@@ -27,6 +27,12 @@ describe("vibeConfig", () => {
     );
   });
 
+  it("turns sample audio on when asked", () => {
+    expect(vibeConfig(MCP_URL, true)).toContain(
+      'headers = { "x-producer-pal-sample-audio" = "true" }',
+    );
+  });
+
   it("has no MCP server for a judge", () => {
     expect(vibeConfig()).toBe(
       "include_project_context = false\nenable_subagents = false\n",

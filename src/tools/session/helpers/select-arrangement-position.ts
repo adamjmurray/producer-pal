@@ -5,18 +5,22 @@
 // take lane. The spot itself is the Live Set's arrangement start marker, and a
 // clip covering it is selected the way any other clip is.
 
+import { abletonBeatsToBarBeat } from "#src/notation/barbeat/time/barbeat-time.ts";
 import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { arrangementPositionTarget } from "#src/tools/shared/arrangement/helpers/arrangement-clip-at-position.ts";
 import { type CompleteArrangementPosition } from "#src/tools/shared/validation/helpers/object-path-position.ts";
+import { songMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
+import { isPastSongEnd, moveStartMarker } from "./start-marker.ts";
 
 /** What a position path names, before any of it is written. */
 export interface ArrangementPositionTargets {
   /** Where the start marker goes, in Ableton beats. */
   beats: number;
+  /** The same spot, as the path spelled it. */
+  position: string;
   /** The clip covering the spot, if one does. */
   clipId?: string;
-  /** Why a lane the track doesn't have still did something, for the caller to
-   * warn once the rest of the call has landed. */
+  /** Says the track doesn't have the lane, when it doesn't. */
   missingTakeLane?: string;
 }
 
@@ -37,6 +41,7 @@ export function resolveArrangementPosition(
 
   return {
     beats,
+    position: position.position,
     clipId: clip?.id,
     missingTakeLane: missingTakeLaneReason(position),
   };
@@ -45,13 +50,51 @@ export function resolveArrangementPosition(
 /**
  * Move the arrangement start marker, where the next play begins. Not
  * `current_song_time`: that jumps playback itself, which navigating shouldn't.
- * @param beats - The spot, in Ableton beats
+ * Call it once the track is selected: what it says about a missing lane claims
+ * that too.
+ * @param targets - What the path named
+ * @returns What the call couldn't reach, or undefined when it reached it all
  */
-export function applyArrangementStart(beats: number): void {
-  LiveAPI.from(livePath.liveSet).set("start_time", beats);
+export function applyArrangementStart(
+  targets: ArrangementPositionTargets,
+): string | undefined {
+  const { beats, position, missingTakeLane } = targets;
+  const notMoved = moveStartOrSayWhy(beats);
+
+  if (missingTakeLane == null) {
+    return notMoved;
+  }
+
+  const did =
+    notMoved == null
+      ? `selected the track and moved the start marker to ${position}`
+      : `selected the track, but ${notMoved}`;
+
+  return `${missingTakeLane}; ${did}`;
 }
 
 // --- Helpers below main exports ---
+
+/**
+ * Move the start marker, and check it went.
+ * @param beats - The spot, in Ableton beats
+ * @returns Where the marker is instead, or undefined when it moved
+ */
+function moveStartOrSayWhy(beats: number): string | undefined {
+  const liveSet = LiveAPI.from(livePath.liveSet);
+
+  if (moveStartMarker(liveSet, beats)) {
+    return undefined;
+  }
+
+  const { numerator, denominator } = songMeter();
+  const [asked, now] = [beats, liveSet.getProperty("start_time") as number].map(
+    (at) => abletonBeatsToBarBeat(at, numerator, denominator),
+  );
+  const why = isPastSongEnd(liveSet, beats) ? ", past the end of the song" : "";
+
+  return `the start marker did not move to ${asked}${why}; it is at ${now}`;
+}
 
 /**
  * Why a lane that isn't there is worth saying something about. The spot on the
@@ -76,8 +119,5 @@ function missingTakeLaneReason(
     return undefined;
   }
 
-  return (
-    `take lane "l${lane.laneIndex}" does not exist on track "t${lane.trackIndex}"; ` +
-    `selected the track and moved the start marker to ${position.position}`
-  );
+  return `take lane "l${lane.laneIndex}" does not exist on track "t${lane.trackIndex}"`;
 }

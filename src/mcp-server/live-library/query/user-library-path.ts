@@ -119,7 +119,7 @@ async function fromPreferences(): Promise<string[]> {
  *
  * @returns Paths to Library.cfg files that may exist
  */
-async function libraryCfgFiles(): Promise<string[]> {
+export async function libraryCfgFiles(): Promise<string[]> {
   const root = preferencesRoot();
 
   if (root == null) {

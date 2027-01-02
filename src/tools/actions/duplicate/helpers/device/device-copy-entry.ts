@@ -9,7 +9,7 @@ export interface DeviceCopy {
   path?: string;
   /** The rack chains the destination had to make first ("c2-c3") */
   created?: string;
-  /** What didn't finish after the device was copied, when something didn't */
+  /** What went wrong after the copy, if anything, and what it came without */
   detail?: string;
 }
 

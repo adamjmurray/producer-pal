@@ -59,8 +59,8 @@ export const OPT_IN_ONLY_INCLUDE_OPTIONS: Partial<
   Record<IncludeToolType, string[]>
 > = {
   clip: [ENVELOPES, SAMPLE_AUDIO],
-  // Every track would answer, mostly "add a listener first".
-  track: ["audio"],
+  // Every track would answer, mostly "add an analyzer first".
+  track: ["audio-analysis"],
 };
 
 export interface IncludeFlags {

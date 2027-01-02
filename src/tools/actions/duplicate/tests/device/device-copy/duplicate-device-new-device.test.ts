@@ -5,7 +5,10 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
-import { setupDeviceDuplicationMocks } from "#src/tools/actions/duplicate/helpers/duplicate-test-helpers.ts";
+import {
+  DEVICE_COPY_NOTE,
+  setupDeviceDuplicationMocks,
+} from "#src/tools/actions/duplicate/helpers/duplicate-test-helpers.ts";
 import { remoteScriptDown } from "#src/tools/actions/duplicate/helpers/device/remote-script-down-test-helpers.ts";
 
 vi.mock(
@@ -51,6 +54,7 @@ describe("duplicate type=device — d+ as a destination", () => {
     expect(result).toStrictEqual({
       id: "live_set/tracks/1/devices/1",
       path: "t1/d1",
+      detail: DEVICE_COPY_NOTE,
     });
     // The temp track sits before t2, so the move is aimed a track along — and
     // the "d+" rides through that adjustment like any other segment.

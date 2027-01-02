@@ -9,9 +9,9 @@
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { clipFromDuplicateResult } from "./helpers/arrangement-duplicate-result.ts";
 import {
-  createAndDeleteTempClip,
   removeTempArrangementClip,
   type ScratchClipContext,
+  trimHoldingCopyEnd,
 } from "./helpers/scratch-clips.ts";
 import { SAME_TIME_EPSILON } from "#src/shared/config.ts";
 
@@ -63,16 +63,15 @@ export function createShortenedClipInHolding(
   // Shorten holding clip to target length using temp clip technique
   const holdingClipEnd = holdingClip.getProperty("end_time") as number;
   const newHoldingEnd = holdingAreaStart + targetLength;
-  const tempLength = holdingClipEnd - newHoldingEnd;
 
   // Only create temp clip if there's actually something to truncate
   // Use small epsilon to handle floating-point precision
-  if (tempLength > SAME_TIME_EPSILON) {
+  if (holdingClipEnd - newHoldingEnd > SAME_TIME_EPSILON) {
     try {
-      createAndDeleteTempClip(
+      trimHoldingCopyEnd(
         track,
         newHoldingEnd,
-        tempLength,
+        holdingClipEnd,
         isMidiClip,
         context,
       );

@@ -4,7 +4,7 @@ description:
   Ableton Live dans le navigateur web : historique, mode vocal, sous-agents,
   presets, réglages."
 outline: [2, 3]
-sourceHash: "7416ef37c2646c8b"
+sourceHash: "58a0aa8cef733e8c"
 ---
 
 # Interface de chat {#chat-ui}
@@ -701,7 +701,7 @@ utilisateur, en haut de l'onglet.
   votre Set Live pour qu'il continue d'utiliser la copie de la Bibliothèque
   utilisateur. La carte indique aussi si les périphériques compagnons (les deux
   [périphériques d'encapsulation de plug-ins](/guide/plugins), l'adaptateur MPE
-  et le [PPal Listener](/features/tools#ppal-read-track)) sont dans votre
+  et le [PPal Analyzer](/features/tools#ppal-read-track)) sont dans votre
   Bibliothèque utilisateur, et les installe avec le périphérique.
 - **Control Surface remote script :** installe le
   [Remote Script](/guide/remote-script) de Producer Pal, qui ajoute l'automation

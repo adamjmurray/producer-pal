@@ -9,6 +9,11 @@ import {
 } from "#src/tools/shared/clip/slot-contents/scene-slot-clips.ts";
 import { type LaneLedger } from "#src/tools/shared/arrangement/helpers/arrangement-lane-ledger.ts";
 import { type ScratchClipContext } from "#src/tools/shared/arrangement/helpers/scratch-clips.ts";
+import {
+  noCopyReason,
+  recordingClipsLeftOut,
+  stillRecording,
+} from "#src/tools/shared/clip/slot-contents/recording-clip.ts";
 import { joinDetails } from "#src/tools/shared/helpers/entry-details.ts";
 import {
   landedColor,
@@ -82,7 +87,7 @@ function landSceneCopy(sceneIndex: number): LandedSceneCopy {
   if (made === -1) {
     const source = formatObjectPath({ kind: "scene", sceneIndex });
 
-    throw new Error(threw ?? `Live made no copy of ${source}`);
+    throw new Error(threw ?? noCopyReason(source, sceneClips(sceneIndex)));
   }
 
   return { index: made, ...(threw != null && { threw }) };
@@ -235,11 +240,11 @@ export async function duplicateSceneToArrangement(
 
   const {
     clips: regularClips,
+    recordingClips,
     returnClips,
     length: ownLength,
   } = read ?? readSceneClips(sceneIndex);
-  // They have no arrangement lane, so only the regular tracks' clips are copied.
-  const leftOut = returnClipsLeftOut(returnClips);
+  const recordingLeftOut = recordingClipsLeftOut(recordingClips);
   // The length asked for, or the longest clip in the scene.
   const arrangementLengthBeats =
     arrangementLength == null
@@ -249,10 +254,15 @@ export async function duplicateSceneToArrangement(
           songTimeSigNumerator,
           songTimeSigDenominator,
         );
+  const refused = (why: string | undefined): TargetSkip =>
+    refusedCopy(
+      { beats: arrangementStartBeats },
+      { songTimeSigNumerator, songTimeSigDenominator },
+      `no clip landed: ${why}`,
+    );
 
-  // Nothing to copy is not a failure: the position is done.
   if (regularClips.length === 0) {
-    return { clips: [], detail: noClipsToCopy(returnClips) };
+    return nothingToCopy(recordingClips, returnClips, refused);
   }
 
   const duplicatedClips: MinimalClipInfo[] = [];
@@ -308,19 +318,38 @@ export async function duplicateSceneToArrangement(
 
   // Nothing landed and nothing changed: the position got nothing.
   if (duplicatedClips.length === 0 && !changedAny) {
-    return refusedCopy(
-      { beats: arrangementStartBeats },
-      { songTimeSigNumerator, songTimeSigDenominator },
-      `no clip landed: ${detail}`,
-    );
+    return refused(joinDetails([detail, recordingLeftOut]));
   }
 
-  const said = joinDetails([detail, leftOut]);
+  // Return-track clips have no arrangement lane, so they are never copied.
+  const said = joinDetails([
+    detail,
+    recordingLeftOut,
+    returnClipsLeftOut(returnClips),
+  ]);
 
   return { clips: duplicatedClips, ...(said != null && { detail: said }) };
 }
 
 // --- Helpers below main exports ---
+
+/**
+ * The entry of a scene that has no clip a copy to the arrangement can take.
+ * @param recordingClips - Where its clips that are still recording sit
+ * @param returnClips - Where its return-track clips sit
+ * @param refused - Makes the skip, from why no clip landed
+ * @returns A skip when a clip can be copied once it stops recording. Otherwise
+ *   nothing to copy is not a failure: the position is done.
+ */
+function nothingToCopy(
+  recordingClips: string[],
+  returnClips: string[],
+  refused: (why: string) => TargetSkip,
+): { clips: MinimalClipInfo[]; detail: string } | TargetSkip {
+  return recordingClips.length > 0
+    ? refused(stillRecording(recordingClips))
+    : { clips: [], detail: noClipsToCopy(returnClips) };
+}
 
 /**
  * Why a scene copied to the arrangement had nothing to copy.

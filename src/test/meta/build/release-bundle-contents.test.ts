@@ -324,7 +324,7 @@ describe("gen-UI remote script files", () => {
 });
 
 // Hosting ships in every build: the `hosted` param, the companion devices'
-// bytes (wrappers, MPE adapter, listener) and the code that installs them.
+// bytes (wrappers, MPE adapter, analyzer) and the code that installs them.
 describe("hosted plug-ins", () => {
   const NODE_BUNDLES = ["mcp-server", "portal"] as const;
   // The start of each file, which differs by device type.
@@ -345,9 +345,9 @@ describe("hosted plug-ins", () => {
     expect(chunkCode["live-api-adapter"]).toContain("detectHostedPlugin");
   });
 
-  it("reads the listener", () => {
+  it("reads the analyzer", () => {
     expect(chunkCode["live-api-adapter"]).toContain("listener_read");
-    expect(chunkCode["mcp-server"]).toContain("audioReference");
+    expect(chunkCode["mcp-server"]).toContain("analysisReference");
   });
 
   it.each(NODE_BUNDLES)("%s: embeds every companion device", (name) => {

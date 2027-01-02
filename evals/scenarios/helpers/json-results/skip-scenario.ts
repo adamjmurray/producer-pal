@@ -6,8 +6,8 @@
  * and build the synthetic `skipped` result for runs that are.
  *
  * A scenario declares `requires` (transforms DSL, bracket notation, memory,
- * specific tools, a small-model-excluded param, a large model, a Live version,
- * a plug-in). When the run environment can't satisfy a requirement — e.g.
+ * specific tools, a small-model-excluded param, a large model, a model that
+ * hears audio, a Live version, a plug-in). When the run can't satisfy one — e.g.
  * small-model mode doesn't teach the transforms DSL or hides a needed tool, the
  * `--tools` subset omits it, or `ABLETON_APP` is an older Live — the scenario
  * is reported as `skipped` instead of being run and failed, so scores stay
@@ -18,6 +18,8 @@ import {
   SMALL_MODEL_EXCLUDED_PARAMS,
   SMALL_MODEL_HIDDEN_TOOLS,
 } from "#src/mcp-server/create-mcp-server.ts";
+import { hearsAudio } from "#evals/scenarios/run-env/hears-audio.ts";
+import { type ModelSpec } from "#evals/shared/parse-model-arg.ts";
 import { hasVst3 } from "#evals/scenarios/run-env/has-vst3.ts";
 import { toFullToolName } from "../../run-env/run-env.ts";
 import { type EvalScenario } from "../../types.ts";
@@ -37,11 +39,14 @@ interface SkipEnv {
  *
  * @param scenario - The scenario to check
  * @param env - The active run environment (small-model mode, tool subset, Live version)
+ * @param model - The model to run; absent when no model is chosen yet
+ *   (`--list`), which leaves what depends on the model undecided
  * @returns A human-readable skip reason, or null if the scenario should run
  */
 export function shouldSkipScenario(
   scenario: EvalScenario,
   env: SkipEnv,
+  model?: ModelSpec,
 ): string | null {
   const req = scenario.requires;
 
@@ -99,9 +104,37 @@ export function shouldSkipScenario(
   }
 
   return (
+    hearsAudioSkipReason(req.hearsAudio, smallModel, model) ??
     vst3SkipReason(req.vst3) ??
     liveVersionSkipReason(req.liveVersion, env.liveMajorVersion)
   );
+}
+
+/**
+ * Skip reason for a scenario whose model has to hear a tool's audio.
+ *
+ * @param required - Whether the scenario needs it
+ * @param smallModel - Whether small-model mode is on
+ * @param model - The model to run, if one is chosen
+ * @returns A skip reason, or null if the model hears audio, isn't chosen yet, or
+ *   doesn't have to
+ */
+function hearsAudioSkipReason(
+  required: boolean | undefined,
+  smallModel: boolean,
+  model: ModelSpec | undefined,
+): string | null {
+  if (!required) {
+    return null;
+  }
+
+  if (smallModel) {
+    return "requires sample audio (not offered in small-model mode)";
+  }
+
+  return model == null || hearsAudio(model)
+    ? null
+    : `requires a model that hears audio in tool results (${model.provider}/${model.model} isn't known to)`;
 }
 
 /**

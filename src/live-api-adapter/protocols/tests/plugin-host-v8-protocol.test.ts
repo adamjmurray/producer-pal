@@ -9,7 +9,7 @@ import {
   plugin_host_response,
 } from "#src/live-api-adapter/live-api-adapter.ts";
 import {
-  askListenerStatus,
+  askAnalyzerStatus,
   probePluginHost,
   requestPluginHost,
   setBlockedPluginParams,
@@ -217,8 +217,8 @@ describe("plugin-host-v8-protocol", () => {
     });
   });
 
-  describe("askListenerStatus", () => {
-    it("returns every listener's answer, and names no device", () => {
+  describe("askAnalyzerStatus", () => {
+    it("returns every analyzer's answer, and names no device", () => {
       vi.mocked(globalThis.messnamed).mockImplementationOnce(
         (_bus: string, ...args: unknown[]) => {
           for (const status of [
@@ -232,7 +232,7 @@ describe("plugin-host-v8-protocol", () => {
         },
       );
 
-      expect(askListenerStatus()).toStrictEqual([
+      expect(askAnalyzerStatus()).toStrictEqual([
         { playing: true, filing: false },
         { playing: false, filing: true },
       ]);
@@ -241,8 +241,8 @@ describe("plugin-host-v8-protocol", () => {
       });
     });
 
-    it("returns nothing at once when no listener answers", () => {
-      expect(askListenerStatus()).toStrictEqual([]);
+    it("returns nothing at once when no analyzer answers", () => {
+      expect(askAnalyzerStatus()).toStrictEqual([]);
     });
   });
 

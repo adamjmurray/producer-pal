@@ -29,6 +29,7 @@ Four tiers, in order of preference.
    param it folds onto; only the fix teaches the published spelling. A plain
    rename is no different: `paths`, `ids`, `trackId`, `clipId`, `sceneId`,
    `deviceId`, `device` (for `deviceName`), `queries` (for `searches`),
+   `audioRange` and read-track's other `audio*` params (for `analysis*`),
    `toSlot`, `slot` and the routing `*Id` params are quoted as the caller sent
    them (`invalid paths "t0,,t1" - it has an empty entry`,
    `trackId "999" does not exist`), not as `path`, `id`, `deviceName`,

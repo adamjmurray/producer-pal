@@ -140,4 +140,49 @@ describe("wrapper restore after a Set reload", () => {
       [PATH, 7],
     ]);
   });
+
+  describe("of a shared file's second plug-in, loaded by its name", () => {
+    /** The plug-in id of the file's first plug-in; the second's is 7 */
+    const FIRST = 8;
+
+    // What load() stores then: no "sub" and no "id".
+    beforeEach(() => {
+      rig.storedName.dict = {
+        name: "Serum 2 FX",
+        file: "Serum 2 FX",
+        format: "VST3",
+        path: PATH,
+      };
+      rig.mirror.state = snapshot(BY_PATH, FIRST, "defaults");
+    });
+
+    it("loads it by the id in the stored state", () => {
+      restore();
+      replug();
+
+      expect(sent.filter((args) => args[1] === "plug_vst3")).toStrictEqual([
+        [0, "plug_vst3", "Serum 2 FX"],
+      ]);
+      expect(plugs()).toStrictEqual([[PATH, 7]]);
+      expect(rig.plug.current).toBe(`${BY_PATH} 7`);
+      expect(rig.run("pluginName()")).toBe("Serum 2 FX");
+    });
+
+    it("loads the bare path when the id loads nothing", () => {
+      loads.withId = null;
+      restore();
+      replug();
+
+      expect(plugs()).toStrictEqual([[PATH, 7], [PATH]]);
+      expect(rig.run("pluginName()")).toBe("Serum2");
+    });
+
+    it("loads only the bare path when the stored id is 0", () => {
+      rig.stored.state = snapshot(BY_NAME, 0, "saved");
+      restore();
+      replug();
+
+      expect(plugs()).toStrictEqual([[PATH]]);
+    });
+  });
 });

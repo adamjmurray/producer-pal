@@ -5,9 +5,9 @@ import {
   type AudioMetrics,
   type BarRange,
   isCeiling,
-  LISTENER_BANDS,
-  type ListenerBand,
-} from "./listener-reading.ts";
+  ANALYZER_BANDS,
+  type AnalyzerBand,
+} from "./analyzer-reading.ts";
 import {
   allPerSide,
   type Contributor,
@@ -27,7 +27,7 @@ const LOPSIDED_DB = 3;
 
 /**
  * Which tracks make up each band of a mix (main or a group), from their
- * listeners, after their faders and pans. Models found the track behind a
+ * analyzers, after their faders and pans. Models found the track behind a
  * jump only by muting tracks one by one; a track that plays where nothing else
  * does can stand out while adding little to the mix's level.
  * @param mixId - The mix's track id
@@ -53,7 +53,7 @@ export function bandShares(
   }
 
   const lr = leftMinusRight(m);
-  const bands = LISTENER_BANDS.filter((band) => !isCeiling(m, band)).map(
+  const bands = ANALYZER_BANDS.filter((band) => !isCeiling(m, band)).map(
     (band) => {
       const db = lr?.[band];
       const side =
@@ -79,8 +79,8 @@ export function bandShares(
  */
 export function notCountedLines(mix: MixParts): string[] {
   return [
-    notCounted("nothing measured", mix.unheard),
-    notCounted("frozen, so a listener can't hear it", mix.frozen),
+    notCounted("nothing measured", mix.unmeasured),
+    notCounted("frozen, so it can't be measured", mix.frozen),
   ].filter((line) => line != null);
 }
 
@@ -94,7 +94,7 @@ function notCounted(why: string, tracks: string[]): string | undefined {
 // e.g. "Violins I 60%, Violas 15%; L Violins I 75%"
 function shareText(
   parts: Contributor[],
-  band: ListenerBand,
+  band: AnalyzerBand,
   side: "l" | "r" | undefined,
 ): string {
   const all = rankContributors(parts, band);

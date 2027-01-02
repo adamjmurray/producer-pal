@@ -40,7 +40,7 @@ features:
       共有された知識の上に作られ、みんなに還元されています。サブスクリプションも、ペイウォールも、プレミアムプランもありません。MITライセンスで、開発はすべてオープンに行われています。コントリビューションを歓迎します。
     link: https://github.com/adamjmurray/producer-pal
     linkText: GitHubで見る
-sourceHash: "5101b5f3042360f2"
+sourceHash: "300d2324ecc98afd"
 ---
 
 <div class="quick-install">
@@ -164,7 +164,7 @@ Code、Codex CLI、Antigravity
 CLI、そしてSKILL.md対応のあらゆるランタイムで使えるポータブルな[Agent Skill](/guide/skills)もあります。
 
 1つのMax for
-Liveデバイスでできることを超える機能もあります。Pythonの[Remote Script](/guide/remote-script)（Liveのコントロールサーフェス）が、クリップのオートメーション、取り消し、プラグインやプリセットの読み込みを可能にします。小さなコンパニオンデバイスは、[サードパーティ製プラグインのフルコントロール](/guide/plugins)を実現し、[ノートごとの（MPE）エクスプレッション](/guide/automation#mpe)を追加し、トラックを聴いてレベル、ステレオイメージ、スペクトラムを測定してミキシングのアドバイスに活かします。
+Liveデバイスでできることを超える機能もあります。Pythonの[Remote Script](/guide/remote-script)（Liveのコントロールサーフェス）が、クリップのオートメーション、取り消し、プラグインやプリセットの読み込みを可能にします。小さなコンパニオンデバイスは、[サードパーティ製プラグインのフルコントロール](/guide/plugins)を実現し、[ノートごとの（MPE）エクスプレッション](/guide/automation#mpe)を追加し、トラックのレベル、ステレオイメージ、スペクトラムを測定してミキシングのアドバイスに活かします。
 
 Producer Palは無料のオープンソース（MIT）で、オープンに開発されています。Ableton
 Liveの新機能に対応するため、定期的にアップデートされています。

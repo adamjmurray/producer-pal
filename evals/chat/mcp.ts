@@ -9,7 +9,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { type ToolSet, jsonSchema } from "ai";
-import { EVAL_MCP_HEADERS } from "#evals/chat/eval-mcp-headers.ts";
+import { evalMcpHeaders } from "#evals/chat/eval-mcp-headers.ts";
 import { MCP_URL } from "#evals/shared/mcp-url.ts";
 import {
   BUILT_IN_CLIENT_HEADER,
@@ -89,14 +89,21 @@ export async function connectMcp(
  * Each tool's execute function delegates to mcpClient.callTool().
  *
  * @param url - MCP server URL
+ * @param sampleAudio - Whether to turn sample audio on
  * @returns AI SDK tools, the underlying MCP client, and the errored-call id set
  */
-export async function createMcpTools(url: string = MCP_URL): Promise<McpTools> {
+export async function createMcpTools(
+  url: string = MCP_URL,
+  sampleAudio?: boolean,
+): Promise<McpTools> {
   // Asks for the longer built-in timeout, which BuiltInClient's calls outlast.
   // connectMcp doesn't send it: its callers use the SDK's 60s default.
   const transport = new StreamableHTTPClientTransport(new URL(url), {
     requestInit: {
-      headers: { ...EVAL_MCP_HEADERS, [BUILT_IN_CLIENT_HEADER]: "true" },
+      headers: {
+        ...evalMcpHeaders(sampleAudio),
+        [BUILT_IN_CLIENT_HEADER]: "true",
+      },
     },
     fetch: inOrderFetch(),
   });

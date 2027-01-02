@@ -22,7 +22,7 @@ import { PLUGIN_HOST_WRAPPERS } from "../plugin-host-wrappers.ts";
 import {
   EFFECT,
   INSTRUMENT,
-  LISTENER,
+  ANALYZER,
   MPE_ADAPTER,
   fakeSource,
 } from "./plugin-host-test-helpers.ts";
@@ -43,8 +43,8 @@ const instrumentPath = (): string =>
   join(library, "Presets/Instruments/Max Instrument", INSTRUMENT);
 const adapterPath = (): string =>
   join(library, "Presets/MIDI Effects/Max MIDI Effect", MPE_ADAPTER);
-const listenerPath = (): string =>
-  join(library, "Presets/Audio Effects/Max Audio Effect", LISTENER);
+const analyzerPath = (): string =>
+  join(library, "Presets/Audio Effects/Max Audio Effect", ANALYZER);
 
 describe("installPluginHostWrappers", () => {
   it("creates the folders and installs every companion device", () => {
@@ -70,16 +70,16 @@ describe("installPluginHostWrappers", () => {
         outcome: "installed",
       },
       {
-        name: "PPal Listener",
-        fileName: LISTENER,
-        path: listenerPath(),
+        name: "PPal Analyzer",
+        fileName: ANALYZER,
+        path: analyzerPath(),
         outcome: "installed",
       },
     ]);
     expect(readFileSync(effectPath(), "utf8")).toBe(`v1 ${EFFECT}`);
     expect(readFileSync(instrumentPath(), "utf8")).toBe(`v1 ${INSTRUMENT}`);
     expect(readFileSync(adapterPath(), "utf8")).toBe(`v1 ${MPE_ADAPTER}`);
-    expect(readFileSync(listenerPath(), "utf8")).toBe(`v1 ${LISTENER}`);
+    expect(readFileSync(analyzerPath(), "utf8")).toBe(`v1 ${ANALYZER}`);
   });
 
   it("reports an identical wrapper as current and leaves it alone", () => {
@@ -111,9 +111,9 @@ describe("installPluginHostWrappers", () => {
       "current",
     ]);
     expect(readFileSync(effectPath(), "utf8")).toBe("v2");
-    // The listener shares the effect's folder.
+    // The analyzer shares the effect's folder.
     expect(readdirSync(dirname(effectPath())).toSorted()).toStrictEqual([
-      LISTENER,
+      ANALYZER,
       EFFECT,
     ]);
   });
@@ -202,7 +202,7 @@ describe("pluginHostStatus", () => {
         state: "differs",
       },
       { name: "PPal MPE Adapter", path: adapterPath(), state: "current" },
-      { name: "PPal Listener", path: listenerPath(), state: "current" },
+      { name: "PPal Analyzer", path: analyzerPath(), state: "current" },
     ]);
     expect(existsSync(effectPath())).toBe(false);
     expect(readFileSync(instrumentPath(), "utf8")).toBe("something else");

@@ -15,7 +15,7 @@
 import { getAllToolCalls } from "../../../assertions/index.ts";
 import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { isFullConnect } from "./helpers/connect-calls.ts";
+import { connectPart, isFullConnect } from "./helpers/connect-calls.ts";
 
 export const connectFirstUnprompted: EvalScenario = {
   id: "connect-first-unprompted",
@@ -56,11 +56,9 @@ export const connectFirstUnprompted: EvalScenario = {
       assert: (turns) => {
         const parts = getAllToolCalls(turns, 0)
           .filter(isFullConnect)
-          .map((call) =>
-            /^\(Connecting: part (\d+) of (\d+)\)/.exec(call.result ?? ""),
-          );
-        const total = Number(parts[0]?.[2] ?? 0);
-        const read = new Set(parts.map((part) => part?.[1]));
+          .map(connectPart);
+        const total = parts[0]?.total ?? 0;
+        const read = new Set(parts.map((part) => part?.part));
 
         if (total > 0 && read.size < total) {
           throw new Error(`read ${read.size} of ${total} parts`);

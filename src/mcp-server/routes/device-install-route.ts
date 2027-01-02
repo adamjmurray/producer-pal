@@ -5,6 +5,7 @@
 // Library, where Live Sets and the remote script can find it.
 
 import { type Express, type Request, type Response } from "express";
+import { findOldDeviceFiles } from "#src/portal/setup/plugin-host/old-device-files.ts";
 import {
   UI_RETRY,
   describePluginHostParts,
@@ -26,9 +27,9 @@ import {
 const ROUTE = "/device-install";
 
 /**
- * Register GET /device-install (status, plus each companion device's state),
- * POST /device-install/install, POST /device-install/plugin-host, and
- * POST /device-install/swap.
+ * Register GET /device-install (status, plus each companion device's state
+ * and any file of one under an old name), POST /device-install/install,
+ * POST /device-install/plugin-host, and POST /device-install/swap.
  *
  * The install is a same-origin write, like the remote script's. A refused
  * install (a development device, or a newer copy without `force`) is a 409; a
@@ -60,11 +61,13 @@ export function registerDeviceInstallRoutes(app: Express): void {
 
     // Null when there is no User Library to check them in.
     const pluginHost = pluginHostStates(status.userLibrary);
+    const oldDevices = findOldDeviceFiles(status.userLibrary);
 
     res.json({
       ...status,
       swap: { allowed, reason },
       ...(pluginHost == null ? {} : { pluginHost }),
+      ...(oldDevices.length === 0 ? {} : { oldDevices }),
     });
   });
 

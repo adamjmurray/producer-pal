@@ -15,6 +15,7 @@ import { slotPath } from "#src/tools/shared/validation/helpers/object-paths.ts";
 import { trackTypeField } from "#src/tools/track/helpers/track-type-field.ts";
 import { fromLiveApiView } from "#src/tools/shared/helpers/live-api-values.ts";
 import { type SelectResult } from "../select.ts";
+import { type ArrangementPositionTargets } from "./select-arrangement-position.ts";
 import { type TrackCategory } from "./selection-updates.ts";
 
 /**
@@ -141,10 +142,8 @@ export interface ResolvedArgs {
   trackIndex?: number;
   category: TrackCategory;
   sceneIndex?: number;
-  /** Where a song position puts the arrangement start marker, in beats. */
-  arrangementStartBeats?: number;
-  /** Why a take lane the path named isn't there, warned once the rest lands. */
-  missingTakeLane?: string;
+  /** The arrangement spot the path named. */
+  arrangement?: ArrangementPositionTargets;
   parsedClipSlot?: AnySlotPosition;
   devicePath?: string;
   devicePathParam?: "path" | "devicePath";

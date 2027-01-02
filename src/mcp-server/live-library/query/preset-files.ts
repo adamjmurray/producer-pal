@@ -11,10 +11,8 @@
 import { type DatabaseSync } from "node:sqlite";
 import { deviceTypeForKind, fourCCsForKind } from "../library-filters.ts";
 import { type LibraryDeviceKind } from "../library-types.ts";
-import {
-  nameFromPathSegment,
-  resolveAbsolutePaths,
-} from "../reconstruct-path.ts";
+import { nameFromPathSegment } from "#src/tools/device/create/helpers/browser-item-name.ts";
+import { resolveAbsolutePaths } from "../reconstruct-path.ts";
 import { isDrumRackScope } from "./drum-rack-scope.ts";
 import { withLiveDb } from "./live-db-query.ts";
 import { IN_A_PLACE, IN_LIBRARY_VIEWS } from "./candidate-query.ts";

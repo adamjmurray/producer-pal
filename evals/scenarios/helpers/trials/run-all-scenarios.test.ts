@@ -8,7 +8,7 @@ import { type EvalScenario } from "../../types.ts";
 import { shouldSkipScenario } from "../json-results/skip-scenario.ts";
 import { type JsonEvalResult } from "../json-results/types.ts";
 import { printTrialSummary } from "./multi-trial-runs.ts";
-import { runAllScenarios } from "./run-all-scenarios.ts";
+import { plannedTrialKeys, runAllScenarios } from "./run-all-scenarios.ts";
 import { dropReplacedError, trialKey } from "./resume/resumed-trials.ts";
 import { MAX_CONSECUTIVE_ERRORED_TRIALS } from "./run-abort.ts";
 import { emitSkipped, runTrial, type RunContext } from "./run-trials.ts";
@@ -208,6 +208,37 @@ describe("runAllScenarios skipped scenarios", () => {
     expect(order().every((entry) => entry.startsWith("s2/"))).toBe(true);
     expect(results.get("s1")?.get("openai/a")?.get("default")).toHaveLength(1);
     expect(results.get("s2")?.get("openai/a")?.get("default")).toHaveLength(3);
+  });
+
+  it("skips a scenario only for the models that can't run it", async () => {
+    vi.mocked(shouldSkipScenario).mockImplementation((_s, _env, model) =>
+      model?.model === "b" ? "can't hear" : null,
+    );
+
+    const results = await runAllScenarios(
+      [scenario("s1")],
+      [A, B],
+      RUN_ENV,
+      "default",
+      ctx(3),
+    );
+    const trialsOf = (model: string) =>
+      results
+        .get("s1")
+        ?.get(model)
+        ?.get("default")
+        ?.map((trial) => trial.result);
+
+    expect(order()).toStrictEqual(["s1/a/1", "s1/a/2", "s1/a/3"]);
+    expect(trialsOf("openai/a")).toStrictEqual(["pass", "pass", "pass"]);
+    expect(trialsOf("openai/b")).toStrictEqual(["skipped"]);
+    expect(
+      plannedTrialKeys([scenario("s1")], [A, B], RUN_ENV, "default", 2),
+    ).toStrictEqual([
+      trialKey("s1", "openai/a", "default", 1),
+      trialKey("s1", "openai/b", "default", 1),
+      trialKey("s1", "openai/a", "default", 2),
+    ]);
   });
 
   it("leaves the clean Live Set alone across a skipped scenario", async () => {

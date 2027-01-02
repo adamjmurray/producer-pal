@@ -68,7 +68,7 @@ play-session-clips-synced: same, but they come in at the next loop start of the 
 stop-session-clips: by id(s) or path(s); stops each slot's whole track (a group track: all inside it)
 (all three answer with clip: {id, path} per target, in order; {id|path, ok:false, detail} for one not reached)
 stop-all-session-clips: all
-stop: session and arrangement; takes startTime to park the next play
+stop: session and arrangement, at once, so one sent along with a timed play cuts it short (a synced one: the stop waits for it); takes startTime to park the next play
 wait-for-stop: no other args; holds again for a stop that answered still playing
 (a call with endTime or endAfter holds up to ~30s and answers autoStop: stopped, or still playing with the time left)`,
       ),
@@ -101,9 +101,10 @@ wait-for-stop: no other args; holds again for a stop that answered still playing
       .describe(
         "record armed tracks. play-arrangement: into the arrangement until " +
           "the transport stops or a play-arrangement without record, each " +
-          "take a new arrangement clip (audio: its sample file is the " +
-          "recording) replacing what was in the range; session clips launched " +
-          "meanwhile are recorded too. " +
+          "take a new clip (audio: its sample file is the recording) " +
+          "replacing what was in the range. Playing session clips stop (copy " +
+          "one to the arrangement first to capture it); in a take with no " +
+          "set end, ones launched later are recorded too. " +
           "play-session-clips: into each empty slot named on an armed track " +
           "(a slot with a clip just plays)",
       ),

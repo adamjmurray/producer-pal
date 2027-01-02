@@ -21,6 +21,10 @@ import {
   canRecreateClip,
   recreateBlocker,
 } from "#src/tools/shared/clip/recreate-clip.ts";
+import {
+  recordingBlocker,
+  recordingSlotBlocker,
+} from "#src/tools/shared/clip/slot-contents/recording-clip.ts";
 import { arrangementPositionPath } from "#src/tools/shared/validation/helpers/object-paths.ts";
 import { refuseNamedTwice } from "#src/tools/shared/helpers/param-presence.ts";
 import { type SongMeter } from "#src/tools/shared/validation/helpers/song-meter.ts";
@@ -162,7 +166,11 @@ function slotDrafts(
 
   return slots.map((slot): CopyDraft => {
     const path = slotPositionText(slot);
-    const blocker = clip == null ? null : slotBlocker(clip, slot, params);
+    const blocker =
+      clip == null
+        ? null
+        : (slotBlocker(clip, slot, params) ??
+          recordingSlotBlocker(clip, slot.sceneIndex));
 
     if (source.skip != null || blocker != null) {
       return {
@@ -185,6 +193,8 @@ function slotDrafts(
 interface ArrangementSource {
   share: SourceShare;
   clip: LiveAPI | null;
+  /** Why the clip can't be copied for now, or null when it can. */
+  recordingBlocker: string | null;
   /** Why the clip can't be re-created, or null when it can. Read on demand:
    * a copy Live's own duplicate makes never asks. */
   rebuildBlocker: () => string | null;
@@ -243,6 +253,7 @@ function arrangementDrafts(
   const source: ArrangementSource = {
     share,
     clip,
+    recordingBlocker: clip == null ? null : recordingBlocker(clip),
     rebuildBlocker: () => (clip == null ? null : recreateBlocker(clip)),
     canPromote:
       clip != null &&
@@ -286,7 +297,9 @@ function arrangementDrafts(
       return { named, skip: ofCopy(resolved.refusals, request) as string };
     }
 
-    const refused = arrangementRefusal(source, target, dropped);
+    // Last, since trying again won't fix the other reasons.
+    const refused =
+      arrangementRefusal(source, target, dropped) ?? source.recordingBlocker;
 
     if (refused != null) {
       return { named, skip: refused };

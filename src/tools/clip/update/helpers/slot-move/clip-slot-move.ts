@@ -24,6 +24,7 @@ import {
   recreatedClipLosses,
   recreateLossesNote,
 } from "#src/tools/shared/clip/recreate-clip.ts";
+import { recordingSlotBlocker } from "#src/tools/shared/clip/slot-contents/recording-clip.ts";
 import { recreateIntoSlot } from "#src/tools/shared/clip/recreate-into-slot.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 import { type ClipSlotPosition } from "#src/tools/shared/validation/position-parsing.ts";
@@ -106,12 +107,7 @@ export function handleClipSlotMove(args: SlotMoveArgs): void {
   // of failing, and the source is deleted right after — check first rather than
   // destroying the clip and reporting it moved. Before the slot, too: a missing
   // track is the track's own reason, and no scene should be made to reach it.
-  const clipIsMidi = (clip.getProperty("is_midi_clip") as number) > 0;
-  const blocker = clipCopyBlocker(
-    clipIsMidi,
-    toSlot.trackIndex,
-    destinationTrack(toSlot.trackIndex, destinationTracks),
-  );
+  const blocker = sessionToSlotBlocker(clip, toSlot, destinationTracks);
 
   if (blocker != null) {
     refuseSlotMove(args, blocker);
@@ -356,6 +352,28 @@ function deleteMovedSource({
       `the original at ${source} could not be deleted (${errorMessage(error)}); delete it in Live`,
     );
   }
+}
+
+/**
+ * Says why a session clip can't move into another slot of a regular track, or
+ * null when it can.
+ * @param clip - The session clip to move
+ * @param toSlot - Destination slot position
+ * @param destinationTracks - Destination tracks the batch already resolved
+ * @returns The reason, worded for a warning, or null
+ */
+export function sessionToSlotBlocker(
+  clip: LiveAPI,
+  toSlot: ClipSlotPosition,
+  destinationTracks: Map<number, LiveAPI> | undefined,
+): string | null {
+  return (
+    clipCopyBlocker(
+      (clip.getProperty("is_midi_clip") as number) > 0,
+      toSlot.trackIndex,
+      destinationTrack(toSlot.trackIndex, destinationTracks),
+    ) ?? recordingSlotBlocker(clip, toSlot.sceneIndex)
+  );
 }
 
 /**

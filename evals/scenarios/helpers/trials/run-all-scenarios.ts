@@ -111,14 +111,12 @@ export function plannedTrialKeys(
 
   for (let round = 1; round <= repeatCount; round++) {
     for (const scenario of scenarios) {
-      if (
-        !isRoundPlanned(shouldSkipScenario(scenario, runEnv) != null, round)
-      ) {
-        continue;
-      }
-
       for (const spec of modelSpecs) {
-        keys.push(trialKey(scenario.id, specKey(spec), label, round));
+        const skipped = shouldSkipScenario(scenario, runEnv, spec) != null;
+
+        if (isRoundPlanned(skipped, round)) {
+          keys.push(trialKey(scenario.id, specKey(spec), label, round));
+        }
       }
     }
   }
@@ -164,17 +162,15 @@ async function runScenarioRound(
   ctx: RunContext,
   state: RunState,
 ): Promise<void> {
-  // The skip decision depends only on the scenario + run env, so it is the
-  // same for every model and every round.
-  const skipReason = shouldSkipScenario(scenario, runEnv);
-
-  if (!isRoundPlanned(skipReason != null, round)) {
-    return;
-  }
-
   const latest: ModelResults = new Map();
 
   for (const spec of state.activeSpecs) {
+    const skipReason = shouldSkipScenario(scenario, runEnv, spec);
+
+    if (!isRoundPlanned(skipReason != null, round)) {
+      continue;
+    }
+
     const modelKey = specKey(spec);
     const results = modelResults.get(modelKey)?.get(label) ?? [];
 
@@ -270,7 +266,7 @@ function dropStalledModels(
  * Whether a round has a trial of a scenario: a skipped scenario is reported
  * once, in round 1.
  *
- * @param skipped - Whether the run environment skips the scenario
+ * @param skipped - Whether the scenario is skipped for the model
  * @param round - Round number, 1-indexed
  * @returns True when the round has a trial
  */

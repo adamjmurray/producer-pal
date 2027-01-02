@@ -69,9 +69,13 @@ Part of [Skip entries, tool by tool](README.md).
   switches to the session view, highlights the return track's slot and reports
   `selectedClip` with `path: "rt0/s0"`. A path to a spot on a take lane the
   track doesn't have still selects the track and moves the start marker; the
-  result's own `detail` says the lane isn't there. A blank `id` or `path` beside
-  one that names the selection warns once (`blank id ignored`), like every tool
-  that takes both.
+  result's own `detail` says the lane isn't there. Live ignores a start marker
+  position past the end of the song. The marker is read back, and when it didn't
+  move the rest of the selection still happens and `detail` says so
+  (`the start marker did not move to 125|1, past the end of the song; it is at 3|1`),
+  after the missing lane if there is one. A blank `id` or `path` beside one that
+  names the selection warns once (`blank id ignored`), like every tool that
+  takes both.
 - **The read tools answer per target named, through one `readFanOut`.** A target
   that can't be read holds its slot as `{id | path, ok: false, detail}`, and a
   lone one throws. A multi-target read checks the deadline before each target;
@@ -80,43 +84,55 @@ Part of [Skip entries, tool by tool](README.md).
   is a miss: a lone `read-clip` throws `no clip at <path>` (or the group-track
   wording, for a group track's slot), a listed one is a skip, and `read-scene`
   and `read-track` leave it out of their clip lists.
-- **read-track's `audio` reading says how the level is spread, in three fields
-  after `cr`.** `spread` is the 10th, 50th and 95th percentile of the 400 ms
-  loudness in whole LUFS, windows under -70 LUFS left out. `above` is the share
-  of samples whose peak (either channel) is over -3, -6, ... -24 dBFS, with two
-  significant digits, listing only levels at 0.01% or more; with none it reads
-  `above none`. `spike` is the crest at the highest peaks in whole dB: the
-  median peak minus K-weighted level of the ~100 ms slices whose peak is within
-  3 dB of the range's highest. All always show on a reading from a listener that
-  sends them: there is no opt-in, and each range of an `audioCompare` shows its
-  own. A field is left out, and nothing else changes, only when the listener
-  didn't send a valid one: it is older, it sent the wrong shape, (`spread`)
-  under two windows are over the gate, or (`spike`) there are no slices or only
-  digital silence. A missing field alone never says a part is quiet: go by
-  `lufs` and the `silent` flag. None is part of the `audioCompare` differences.
-- **read-track's `audioReference` names tracks missing from contributor shares**
-  once after all differing bands. Only measured tracks count toward percentages.
-  `Not counted (nothing measured)` and frozen tracks stay separate, even when no
-  tracks were measured.
-- **read-track's `audio` on a frozen track says a listener can't hear it**, with
-  or without a listener there, in place of a reading: Live plays the freeze
-  audio in place of the devices, so a listener reads silence. A frozen
-  `audioReference` gets the same line, and a mix's shares list a frozen track as
-  `Not counted (frozen, so a listener can't hear it)`.
-- **read-track skips comparison with a silent `audioReference`** (below -70
+- **read-track's `include: ["audio-analysis"]` adds `audioAnalysis`**, a report
+  of what the track's PPal Analyzer measured. `analysisRange` picks the bars,
+  `analysisCompare` adds a second range, and `analysisReference` (with
+  `analysisReferenceRange`) compares with another track. The names they had
+  before (include `audio`, `audioRange`, `audioCompare`, `audioReference`,
+  `audioReferenceRange`) are still accepted but unlisted: the include silently,
+  a param with the usual alias warning, and a param beside its old name is
+  refused. Over MCP, small-model mode leaves out the include and the params, old
+  names too; REST still accepts them all.
+- **read-track's `audioAnalysis` reading says how the level is spread, in three
+  fields after `cr`.** `spread` is the 10th, 50th and 95th percentile of the 400
+  ms loudness in whole LUFS, windows under -70 LUFS left out. `above` is the
+  share of samples whose peak (either channel) is over -3, -6, ... -24 dBFS,
+  with two significant digits, listing only levels at 0.01% or more; with none
+  it reads `above none`. `spike` is the crest at the highest peaks in whole dB:
+  the median peak minus K-weighted level of the ~100 ms slices whose peak is
+  within 3 dB of the range's highest. All always show on a reading from an
+  analyzer that sends them: there is no opt-in, and each range of an
+  `analysisCompare` shows its own. A field is left out, and nothing else
+  changes, only when the analyzer didn't send a valid one: it is older, it sent
+  the wrong shape, (`spread`) under two windows are over the gate, or (`spike`)
+  there are no slices or only digital silence. A missing field alone never says
+  a part is quiet: go by `lufs` and the `silent` flag. None is part of the
+  `analysisCompare` differences.
+- **read-track's `analysisReference` names tracks missing from contributor
+  shares** once after all differing bands. Only measured tracks count toward
+  percentages. `Not counted (nothing measured)` and frozen tracks stay separate,
+  even when no tracks were measured.
+- **read-track's `audioAnalysis` on a frozen track says it can't be measured**,
+  with or without an analyzer there, in place of a reading: Live plays the
+  freeze audio in place of the devices, so an analyzer reads silence. A frozen
+  `analysisReference` gets the same line, and a mix's shares list a frozen track
+  as `Not counted (frozen, so it can't be measured)`.
+- **read-track skips comparison with a silent `analysisReference`** (below -70
   LUFS). It identifies the silent bars and gives no band differences or
   contributors. A silent mix is skipped the same way, with a line pointing at
-  `audioRange`. `audioCompare` still compares silent ranges.
-- **read-track's `audio` flags a crest under 6 dB as `low_crest`.** It says what
-  was measured, not why: a steady part reads low without any compression.
-- **read-track's `audio` reads a side over 100 dB under the mid as `mono`**, the
-  same as no side at all, in a reading and in the `audioCompare` differences.
-- **read-track's `audioCompare` differences name a band's side vs mid as the
+  `analysisRange`. `analysisCompare` still compares silent ranges.
+- **read-track's `audioAnalysis` flags a crest under 6 dB as `low_crest`.** It
+  says what was measured, not why: a steady part reads low without any
+  compression.
+- **read-track's `audioAnalysis` reads a side over 100 dB under the mid as
+  `mono`**, the same as no side at all, in a reading and in the
+  `analysisCompare` differences.
+- **read-track's `analysisCompare` differences name a band's side vs mid as the
   readings do**: `S/M lo mono→-10`, `S/M lo -10→all-side`. Going to or from
   `mono` always counts as a change; anything else (`all-side` included) must
   differ by 1.5 dB. A band that reads the same both times, or is `silent` in
   either range, is left out.
-- **read-track's `audio` band levels are the mean of left and right power**, so
-  a band whose sides cancel (`all-side`) reads its real level, not the floor.
-  Tilt, the reference compare and its contributor shares follow the same rule.
-  An older listener sends mid only, and its levels are shown as sent.
+- **read-track's `audioAnalysis` band levels are the mean of left and right
+  power**, so a band whose sides cancel (`all-side`) reads its real level, not
+  the floor. Tilt, the reference compare and its contributor shares follow the
+  same rule. An older analyzer sends mid only, and its levels are shown as sent.

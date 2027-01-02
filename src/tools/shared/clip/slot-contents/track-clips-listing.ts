@@ -59,7 +59,7 @@ export function listTrackClips(track: LiveAPI): ListedClip[] {
   const meter = timed.length > 0 ? songMeter() : undefined;
 
   return [
-    ...sessionClips(track, (scene) => slotPath(trackIndex, scene)),
+    ...regularSessionClips(track),
     ...timed.map(({ lane, clip, start }) => ({
       path: arrangementPositionPath(lane, start, meter),
       clip,
@@ -67,7 +67,19 @@ export function listTrackClips(track: LiveAPI): ListedClip[] {
   ];
 }
 
-// --- Helpers below main export ---
+/**
+ * The session clips of a regular track, by scene. A group track's slots hold
+ * none.
+ * @param track - A regular track
+ * @returns The clips
+ */
+export function regularSessionClips(track: LiveAPI): ListedClip[] {
+  return sessionClips(track, (scene) =>
+    slotPath(track.trackIndex as number, scene),
+  );
+}
+
+// --- Helpers below main exports ---
 
 // The track's clip slots in scene order; only a slot that holds a clip has its
 // clip built.

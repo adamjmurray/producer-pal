@@ -191,9 +191,10 @@ export function resolveParamModes(
 /**
  * Resolves a tool `description` for the active context via the same
  * most-specific-first key ladder as {@link resolveParamModes} (compound cell →
- * notation → smallModel → default). A plain-string description is returned as-is.
+ * notation → smallModel → sampleAudioOff → default). A plain-string description
+ * is returned as-is.
  * @param description - The tool's modal or plain description
- * @param context - The active notation and small-model flag
+ * @param context - The active notation, small-model and sample audio settings
  * @returns The resolved description string
  */
 export function resolveModalDescription(

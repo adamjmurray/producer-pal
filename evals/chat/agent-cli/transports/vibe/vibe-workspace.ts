@@ -53,7 +53,7 @@ export async function prepareVibeWorkspace(
   await mkdir(configDir, { recursive: true });
   await writeFile(
     join(configDir, "config.toml"),
-    vibeConfig(input.mcpUrl),
+    vibeConfig(input.mcpUrl, input.sampleAudio),
     "utf8",
   );
 
@@ -71,9 +71,10 @@ export async function prepareVibeWorkspace(
  * Build the project `config.toml`.
  *
  * @param mcpUrl - Producer Pal's MCP endpoint; absent for a judge call
+ * @param sampleAudio - Whether the session turns sample audio on
  * @returns The config text
  */
-export function vibeConfig(mcpUrl?: string): string {
+export function vibeConfig(mcpUrl?: string, sampleAudio?: boolean): string {
   const lines = ["include_project_context = false", "enable_subagents = false"];
 
   if (mcpUrl != null) {
@@ -83,7 +84,7 @@ export function vibeConfig(mcpUrl?: string): string {
       `name = ${JSON.stringify(VIBE_MCP_SERVER)}`,
       'transport = "streamable-http"',
       `url = ${JSON.stringify(mcpUrl)}`,
-      `headers = ${evalMcpHeadersToml()}`,
+      `headers = ${evalMcpHeadersToml(sampleAudio)}`,
     );
   }
 

@@ -257,7 +257,7 @@ export const barBeatAbsoluteDurationUniformity: EvalScenario = {
 
   messages: [
     MSG_CONNECT,
-    "On the Drums track, create three 1-bar clips, one per scene: scene 1 in 4/4, scene 2 in 6/8, scene 3 in 5/4. Each clip has a kick (C1) on every quarter note that fills the bar.",
+    "On the Drums track, create three 1-bar clips, one per scene: scene 1 in 4/4, scene 2 in 6/8, scene 3 in 5/4. Fill each bar with quarter-note kicks (C1): a kick on every quarter note, each a quarter note long.",
   ],
 
   // Clear the three target slots so a run against an already-open Live Set

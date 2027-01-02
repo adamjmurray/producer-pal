@@ -83,6 +83,14 @@ describe("claudeCodeTurnArgs", () => {
     expect(args).not.toContain("--resume");
   });
 
+  it("turns sample audio on when asked", () => {
+    const args = claudeCodeTurnArgs({ ...input, sampleAudio: true });
+
+    expect(JSON.stringify(mcpConfig(args))).toContain(
+      '"x-producer-pal-sample-audio":"true"',
+    );
+  });
+
   it("sets no effort unless asked", () => {
     expect(claudeCodeTurnArgs(input)).not.toContain("--effort");
   });

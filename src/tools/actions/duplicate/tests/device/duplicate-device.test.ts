@@ -6,6 +6,7 @@ import { livePath } from "#src/shared/live-api-path-builders.ts";
 import { LIVE_API_DEVICE_TYPE_AUDIO_EFFECT } from "#src/tools/constants.ts";
 import { duplicate } from "#src/tools/actions/duplicate/duplicate.ts";
 import {
+  DEVICE_COPY_NOTE,
   registerMockObject,
   registerPendingMockObject,
   setupDeviceDuplicationMocks,
@@ -112,6 +113,7 @@ describe("duplicate - device duplication", () => {
     expect(result).toStrictEqual({
       id: "live_set/tracks/1/devices/2",
       path: "t1/d2",
+      detail: DEVICE_COPY_NOTE,
     });
 
     // Default count (1) and no name → neither the count warn nor the name set fire.
@@ -149,6 +151,7 @@ describe("duplicate - device duplication", () => {
     expect(result).toStrictEqual({
       id: "live_set/tracks/1/devices/1",
       path: "t1/d1",
+      detail: DEVICE_COPY_NOTE,
     });
 
     // Should move device to t3/d0 (adjusted because temp track inserted before t2)
@@ -184,6 +187,7 @@ describe("duplicate - device duplication", () => {
     expect(result).toStrictEqual({
       id: "live_set/tracks/2/devices/0/chains/0/devices/1",
       path: "t2/d0/c0/d1",
+      detail: DEVICE_COPY_NOTE,
     });
 
     // Should duplicate track 1
@@ -414,13 +418,13 @@ describe("duplicate - device duplication", () => {
     // The mocked moves leave each device on the temp track, which is deleted
     // by the time paths are read, so only the ids are there to check.
     expect(result).toStrictEqual([
-      { id: "live_set/tracks/1/devices/1" },
+      { id: "live_set/tracks/1/devices/1", detail: DEVICE_COPY_NOTE },
       {
         path: "t3/d0",
         ok: false,
         detail: 'the copy of t0/d1 (id device1) could not be moved to "t3/d0"',
       },
-      { id: "live_set/tracks/1/devices/1" },
+      { id: "live_set/tracks/1/devices/1", detail: DEVICE_COPY_NOTE },
     ]);
     expect(moveDeviceToPathMock).toHaveBeenCalledTimes(3);
     expect(consoleMock.emitWarning).not.toHaveBeenCalled();
@@ -438,6 +442,7 @@ describe("duplicate - device duplication", () => {
     expect(result).toStrictEqual({
       id: "live_set/tracks/1/devices/1",
       path: "t1/d1",
+      detail: DEVICE_COPY_NOTE,
     });
     // Omitted means "after the original on the source track".
     expect(moveDeviceToPathMock).toHaveBeenCalledWith(
@@ -534,6 +539,7 @@ describe("duplicate - device duplication", () => {
     expect(result).toStrictEqual({
       id: "live_set/tracks/13/devices/0",
       path: "t13/d0",
+      detail: DEVICE_COPY_NOTE,
     });
     // Default destination places the copy after the original on the source track.
     expect(moveDeviceToPathMock).toHaveBeenCalledWith(
@@ -684,8 +690,8 @@ describe("duplicate - device duplication", () => {
     // The mocked moves leave each device on its temp track, which is deleted
     // by the time paths are read, so only the ids are there to check.
     expect(result).toStrictEqual([
-      { id: "live_set/tracks/1/devices/0" },
-      { id: "live_set/tracks/3/devices/0" },
+      { id: "live_set/tracks/1/devices/0", detail: DEVICE_COPY_NOTE },
+      { id: "live_set/tracks/3/devices/0", detail: DEVICE_COPY_NOTE },
     ]);
     expect(
       vi.mocked(moveDeviceToPathMock).mock.calls.map((c) => c[3]),
@@ -743,8 +749,8 @@ describe("duplicate - device copies pushed by later copies", () => {
     expect(
       await duplicate({ type: "device", id: "src", toPath: "t1/d2,t1/d0" }),
     ).toStrictEqual([
-      { id: "copyA", path: "t1/d3" },
-      { id: "copyB", path: "t1/d0" },
+      { id: "copyA", path: "t1/d3", detail: DEVICE_COPY_NOTE },
+      { id: "copyB", path: "t1/d0", detail: DEVICE_COPY_NOTE },
     ]);
   });
 
@@ -773,8 +779,8 @@ describe("duplicate - device copies pushed by later copies", () => {
         toPath: "t1/d+,t1/d0",
       }),
     ).toStrictEqual([
-      { id: "copyA", path: "t1/d1" },
-      { id: "copyB", path: "t1/d0" },
+      { id: "copyA", path: "t1/d1", detail: DEVICE_COPY_NOTE },
+      { id: "copyB", path: "t1/d0", detail: DEVICE_COPY_NOTE },
     ]);
   });
 });
@@ -798,7 +804,7 @@ describe("duplicate - a device copy that landed before something failed", () => 
       name: "A,B",
     });
 
-    const detail = `the device was copied, but naming it failed: ${LIVE_FAILURE}`;
+    const detail = `the device was copied, but naming it failed: ${LIVE_FAILURE}; ${DEVICE_COPY_NOTE}`;
 
     expect(result).toStrictEqual([
       { id: "live_set/tracks/1/devices/0", path: "t2/d0", detail },
@@ -821,8 +827,7 @@ describe("duplicate - a device copy that landed before something failed", () => 
       toPath: "t2/d0,t3/d0",
     });
 
-    const detail =
-      "the device was copied, but the temporary track copy at t1 couldn't be deleted: Live is busy";
+    const detail = `the device was copied, but the temporary track copy at t1 couldn't be deleted: Live is busy; ${DEVICE_COPY_NOTE}`;
 
     expect(result).toStrictEqual([
       { id: "live_set/tracks/1/devices/0", path: "t2/d0", detail },

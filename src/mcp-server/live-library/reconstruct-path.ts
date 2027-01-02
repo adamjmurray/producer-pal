@@ -19,6 +19,7 @@
  */
 
 import { type DatabaseSync } from "node:sqlite";
+import { pathSegment } from "#src/tools/device/create/helpers/browser-item-name.ts";
 
 /** Cap walk depth (defends against pathological cycles) */
 const MAX_PARENT_DEPTH = 30;
@@ -151,29 +152,4 @@ function joinPathSegments(segs: string[]): string {
   const tail = root === "/" ? rest : [pathSegment(root), ...rest];
 
   return `/${tail.join("/")}`;
-}
-
-// Live's database and browser show a ":" in a macOS file name as "/", so a "/"
-// in a name isn't a folder break. Paths write it back as ":", which keeps "/"
-// for separators only and gives the real file name on disk. Windows names hold
-// neither character. The remote script's browser.py follows the same rule.
-// Accents stay as stored: some file systems treat composed and decomposed
-// accents as different names, so compose only to compare.
-
-/**
- * A name as a path segment, "/" written as ":".
- * @param name - A name from Live's database or browser
- * @returns The segment
- */
-export function pathSegment(name: string): string {
-  return name.replaceAll("/", ":");
-}
-
-/**
- * The name Live's database stores for a path segment.
- * @param segment - One segment of a path, not a drive root
- * @returns The name, with ":" as Live shows it
- */
-export function nameFromPathSegment(segment: string): string {
-  return segment.replaceAll(":", "/");
 }

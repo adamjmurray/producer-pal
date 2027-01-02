@@ -9,7 +9,7 @@ const SLICE = RATE / 10;
 
 const dB = (level: number): number => 20 * Math.log10(level);
 
-// The listener's `spike`, with a plain RMS in place of its K-weighted one:
+// The analyzer's `spike`, with a plain RMS in place of its K-weighted one:
 // under 1 dB apart for these two sounds.
 function measure(sampleAt: (t: number) => number): {
   peak: number;

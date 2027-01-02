@@ -4,9 +4,15 @@
 import { z } from "zod";
 import { addressingAliases } from "#src/tools/shared/schema/addressing-params.ts";
 import { defineTool } from "#src/tools/shared/tool-framework/define-tool.ts";
-import { deprecatedParam } from "#src/tools/shared/tool-framework/hidden-param.ts";
+import { aliasedEnum } from "#src/tools/shared/tool-framework/enum-aliases.ts";
+import {
+  aliasParam,
+  deprecatedParam,
+} from "#src/tools/shared/tool-framework/hidden-param.ts";
 import { param } from "#src/tools/shared/tool-framework/modal-config.ts";
 import { trackPathFromIndex } from "#src/tools/shared/validation/helpers/path-from-index.ts";
+
+const AUDIO_ANALYSIS = "audio-analysis";
 
 export const toolDefReadTrack = defineTool("ppal-read-track", {
   title: "Read Track",
@@ -43,27 +49,32 @@ export const toolDefReadTrack = defineTool("ppal-read-track", {
     include: param(
       z
         .array(
-          z.enum([
-            "session-clips",
-            "arrangement-clips",
-            "notes",
-            "timing",
-            "sample",
-            "warp",
-            "devices",
-            "drum-map",
-            "routings",
-            "available-routings",
-            "mixer",
-            "color",
-            "audio",
-            "*",
-          ]),
+          aliasedEnum(
+            [
+              "session-clips",
+              "arrangement-clips",
+              "notes",
+              "timing",
+              "sample",
+              "warp",
+              "devices",
+              "drum-map",
+              "routings",
+              "available-routings",
+              "mixer",
+              "color",
+              AUDIO_ANALYSIS,
+              "*",
+            ],
+            { audio: AUDIO_ANALYSIS },
+          ),
         )
         .default([]),
       {
-        default:
-          "session-clips, arrangement-clips = clip lists (arrangement-clips also lists take lanes). notes, timing, sample, warp = clip detail (use with clips). devices, routings, available-routings, mixer = track data. drum-map = the kit's actual pad pitches and names, plus drumRackPath (a pad path is <drumRackPath>/p<note>); read it before writing drums. color = track + clip color. audio = measurements from the track's PPal Listener device (not part of *). \"*\" = all",
+        default: includeDescription(
+          "; to hear a clip's sample instead, use ppal-read-clip with include sample-audio",
+        ),
+        sampleAudioOff: includeDescription(""),
         // `routings` joins `available-routings`: small mode hides all four
         // routing write params, so it could see the state, not the choices, and
         // change neither. `warp` is dropped to match read-clip.
@@ -74,31 +85,54 @@ export const toolDefReadTrack = defineTool("ppal-read-track", {
             "routings",
             "available-routings",
             "warp",
-            "audio",
+            AUDIO_ANALYSIS,
             "*",
           ],
         },
       },
     ),
-    audioRange: param(z.coerce.string().optional(), {
+    analysisRange: param(z.coerce.string().optional(), {
       default:
-        'with include audio: bars to measure, "1-8" or "5", or a Session clip slot "s2" (its latest run of bars). Default: every measured bar',
+        'with include audio-analysis: bars to measure, "1-8" or "5", or a Session clip slot "s2" (its latest run of bars). Default: every measured bar',
       smallModel: null,
     }),
-    audioCompare: param(z.coerce.string().optional(), {
+    analysisCompare: param(z.coerce.string().optional(), {
       default:
-        "with include audio: a second bar range or clip slot; adds its differences from audioRange",
+        "with include audio-analysis: a second bar range or clip slot; adds its differences from analysisRange",
       smallModel: null,
     }),
-    audioReference: param(z.coerce.string().optional(), {
+    analysisReference: param(z.coerce.string().optional(), {
       default:
-        "with include audio: path of a reference track with a listener; compares this track to it and names the tracks behind each band that differs. For a song file: load it onto a muted audio track and read mt against it",
+        "with include audio-analysis: path of a reference track with an analyzer; compares this track to it and names the tracks behind each band that differs. For a song file: load it onto a muted audio track and read mt against it",
       smallModel: null,
     }),
-    audioReferenceRange: param(z.coerce.string().optional(), {
+    analysisReferenceRange: param(z.coerce.string().optional(), {
       default:
-        "with audioReference: the reference's bars (default: audioRange)",
+        "with analysisReference: the reference's bars (default: analysisRange)",
       smallModel: null,
     }),
+    audioRange: oldAnalysisParam("analysisRange"),
+    audioCompare: oldAnalysisParam("analysisCompare"),
+    audioReference: oldAnalysisParam("analysisReference"),
+    audioReferenceRange: oldAnalysisParam("analysisReferenceRange"),
   },
 });
+
+/**
+ * @param canonical - The param an old name became
+ * @returns The old name's schema, accepted in the same modes but not published
+ */
+function oldAnalysisParam(canonical: string): z.ZodType<string | undefined> {
+  return param(aliasParam(z.coerce.string().optional(), { canonical }), {
+    default: `alias for ${canonical}`,
+    smallModel: null,
+  });
+}
+
+/**
+ * @param sampleAudio - Where to hear a clip, or "" when sample-audio isn't offered
+ * @returns The `include` description for a large model
+ */
+function includeDescription(sampleAudio: string): string {
+  return `session-clips, arrangement-clips = clip lists (arrangement-clips also lists take lanes). notes, timing, sample, warp = clip detail (use with clips). devices, routings, available-routings, mixer = track data. drum-map = the kit's actual pad pitches and names, plus drumRackPath (a pad path is <drumRackPath>/p<note>); read it before writing drums. color = track + clip color. audio-analysis = measurements from the track's PPal Analyzer device (not part of *)${sampleAudio}. "*" = all`;
+}

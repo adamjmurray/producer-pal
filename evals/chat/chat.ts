@@ -41,6 +41,7 @@ export async function runChat(
   const model = createProviderModel(options.provider, options.model);
   const { tools, mcpClient, erroredToolCallIds } = await createMcpTools(
     resume?.mcpUrl,
+    resume?.sampleAudio,
   );
   const providerOptions = buildProviderOptions(
     options.provider,

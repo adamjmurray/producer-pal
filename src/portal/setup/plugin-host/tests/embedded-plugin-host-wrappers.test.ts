@@ -39,7 +39,7 @@ describe("the companion device table", () => {
       WRAPPER_NAMES.effect,
       WRAPPER_NAMES.instrument,
       "PPal MPE Adapter",
-      "PPal Listener",
+      "PPal Analyzer",
     ]);
     expect(PLUGIN_HOST_WRAPPERS.map(({ fileName }) => fileName)).toStrictEqual(
       PLUGIN_HOST_WRAPPERS.map(({ name }) => `${name}.amxd`),

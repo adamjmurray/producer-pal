@@ -406,4 +406,22 @@ describe("resolveModalDescription", () => {
       ),
     ).toBe("large stark");
   });
+
+  it.each([
+    [{}, "off"],
+    [{ sampleAudioEnabled: false, notation: "stark" }, "off"],
+    [{ sampleAudioEnabled: true }, "base"],
+    [{ sampleAudioEnabled: false, smallModelMode: true }, "short"],
+    [{ sampleAudioEnabled: true, smallModelMode: true }, "short"],
+  ] as const)(
+    "resolves sampleAudioOff below the other modes (%j)",
+    (context, expected) => {
+      expect(
+        resolveModalDescription(
+          { default: "base", sampleAudioOff: "off", smallModel: "short" },
+          context,
+        ),
+      ).toBe(expected);
+    },
+  );
 });

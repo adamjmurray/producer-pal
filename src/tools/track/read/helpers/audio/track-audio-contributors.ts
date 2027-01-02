@@ -13,22 +13,22 @@ import {
 import {
   type AudioMetrics,
   type BarRange,
-  findListenerReading,
-  LISTENER_BANDS,
-  type ListenerBand,
-} from "./listener-reading.ts";
+  findAnalyzerReading,
+  ANALYZER_BANDS,
+  type AnalyzerBand,
+} from "./analyzer-reading.ts";
 import { type MixMute, mixMuteOf, muteReason } from "./not-in-mix.ts";
 
-/** A track's part in the mix, as its listener heard it. */
+/** A track's part in the mix, as its analyzer measured it. */
 export interface Contributor {
   name: string;
   /** Mid dBFS per band, after the faders and pans it passes through */
-  bands: Record<ListenerBand, number>;
-  /** Power per band and side after them; absent from older listeners */
-  sides?: Record<ListenerBand, SidePower>;
+  bands: Record<AnalyzerBand, number>;
+  /** Power per band and side after them; absent from older analyzers */
+  sides?: Record<AnalyzerBand, SidePower>;
 }
 
-/** A part whose listener sent left and right. */
+/** A part whose analyzer sent left and right. */
 export type PerSideContributor = Contributor &
   Required<Pick<Contributor, "sides">>;
 
@@ -36,8 +36,8 @@ export type PerSideContributor = Contributor &
 export interface MixParts {
   parts: Contributor[];
   /** Tracks it hears whose part wasn't measured */
-  unheard: string[];
-  /** Tracks it hears that are frozen, so their listener can't */
+  unmeasured: string[];
+  /** Tracks it hears that are frozen, so their analyzer can't measure them */
   frozen: string[];
 }
 
@@ -49,18 +49,18 @@ interface MixTrack extends MixMute {
   /** Fader gain in dB */
   fader: number;
   pan: PanStage;
-  /** Its listener's numbers; absent with no listener or bars */
+  /** Its analyzer's numbers; absent with no analyzer or bars */
   metrics?: AudioMetrics;
   frozen: boolean;
 }
 
 /**
- * The tracks with a listener that the mix hears: every track and return for
+ * The tracks with an analyzer that the mix hears: every track and return for
  * the main track, the tracks inside it for a group. One muted or silenced by a
- * solo, itself or a group between it and the mix, is left out. A listener sits
+ * solo, itself or a group between it and the mix, is left out. An analyzer sits
  * before the mixer, so the track's fader and pan are applied, then those of
  * the groups between it and the mix. A track inside a measured group is left
- * out: the group's listener already hears it. A group with no listener is
+ * out: the group's analyzer already measures it. A group with no analyzer is
  * counted through its members. Sends are not counted.
  * @param range - The bars to read
  * @param mixId - The mix's track id
@@ -76,7 +76,7 @@ export function contributors(
   const groupIds = new Set([...tracks.values()].map((t) => t.groupId));
   const isMain = mixId === LiveAPI.from(livePath.masterTrack()).id;
   const out: Contributor[] = [];
-  const unheard: string[] = [];
+  const unmeasured: string[] = [];
   const frozen: string[] = [];
   let fed = isMain;
 
@@ -90,7 +90,7 @@ export function contributors(
 
     fed = true;
 
-    // Groups past the mix don't change what its listener hears.
+    // Groups past the mix don't change what its analyzer measures.
     const groups = isMain ? chain : chain.slice(0, mixAt);
     const silent = muteReason(track, groups) != null;
     const heldByGroup = groups.some((g) => g.metrics != null);
@@ -103,16 +103,16 @@ export function contributors(
       out.push(throughMixers(track.name, track.metrics, [track, ...groups]));
     } else if (!groupIds.has(id)) {
       // An unmeasured group's members are counted or named on their own.
-      (track.frozen ? frozen : unheard).push(track.name);
+      (track.frozen ? frozen : unmeasured).push(track.name);
     }
   }
 
-  return fed ? { parts: out, unheard, frozen } : null;
+  return fed ? { parts: out, unmeasured, frozen } : null;
 }
 
 /**
  * Each part's share of a band, biggest first: by both sides' power, or by mid
- * when any listener predates per-side bands, so every part is weighed the same
+ * when any analyzer predates per-side bands, so every part is weighed the same
  * way.
  * @param parts - The parts of a mix
  * @param band - The band
@@ -120,7 +120,7 @@ export function contributors(
  */
 export function rankContributors(
   parts: Contributor[],
-  band: ListenerBand,
+  band: AnalyzerBand,
 ): [name: string, share: number][] {
   return allPerSide(parts)
     ? rankBy(parts, ({ sides }) => sides[band].l + sides[band].r)
@@ -136,7 +136,7 @@ export function rankContributors(
  */
 export function rankSideContributors(
   parts: PerSideContributor[],
-  band: ListenerBand,
+  band: AnalyzerBand,
   side: "l" | "r",
 ): [name: string, share: number][] {
   return rankBy(parts, ({ sides }) => sides[band][side]);
@@ -177,7 +177,7 @@ function throughMixers(
   const { bandsL, bandsR, bandCorr } = m;
 
   if (bandsL == null || bandsR == null || bandCorr == null) {
-    // A listener from before per-side bands: only the faders can be applied.
+    // An analyzer from before per-side bands: only the faders can be applied.
     const gain = mixers.reduce((sum, g) => sum + g.fader, 0);
 
     return {
@@ -206,13 +206,13 @@ function throughMixers(
   };
 }
 
-function mapBands<T>(fn: (band: ListenerBand) => T): Record<ListenerBand, T> {
+function mapBands<T>(fn: (band: AnalyzerBand) => T): Record<AnalyzerBand, T> {
   return Object.fromEntries(
-    LISTENER_BANDS.map((band) => [band, fn(band)]),
-  ) as Record<ListenerBand, T>;
+    ANALYZER_BANDS.map((band) => [band, fn(band)]),
+  ) as Record<AnalyzerBand, T>;
 }
 
-// Floored at -200 dB, like the listener's own readings.
+// Floored at -200 dB, like the analyzer's own readings.
 function dbOf(power: number): number {
   return 10 * Math.log10(Math.max(power, 1e-20));
 }
@@ -227,11 +227,11 @@ function mixTracks(range: BarRange): Map<string, MixTrack> {
   ]) {
     const mixer = track.child("mixer_device");
     const gain = Number(mixer.child("volume").getProperty("display_value"));
-    // A frozen track sounds while its listener reads silence.
+    // A frozen track sounds while its analyzer reads silence.
     const frozen = isFrozenTrack(track);
     const metrics = frozen
       ? undefined
-      : findListenerReading(track.getChildren("devices"), range)?.reading
+      : findAnalyzerReading(track.getChildren("devices"), range)?.reading
           .metrics;
 
     out.set(track.id, {

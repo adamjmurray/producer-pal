@@ -81,6 +81,7 @@ def hotswap(browser, item, device, device_path, song):
     device, a rack) replaces it. Live does nothing for a different kind of
     device, so check kinds first.
     """
+    _select_target(song, device_path, device)
     browser.hotswap_target = device
     try:
         browser.load_item(item)
@@ -91,6 +92,27 @@ def hotswap(browser, item, device, device_path, song):
     # Live 12.3 and 12.4 finish a plug-in or Max device load inside load_item,
     # so the device is already in place here.
     return device_at(song, device_path)
+
+
+def _select_target(song, device_path, device):
+    """Select the target's track and device, and leave them selected.
+
+    On macOS with a Push connected, Live can crash in load_item when the
+    hotswap target isn't selected. Not putting the old selection back is on
+    purpose: it matches Live's own UI and saves Live API calls.
+    """
+    song.view.selected_track = _track_for_path(song, device_path)
+    song.view.select_device(device)
+
+
+def _track_for_path(song, device_path):
+    """The track, return track or master track a valid `device_path` is on."""
+    words = str(device_path).replace('"', " ").split()
+    if words[0] == "live_set":
+        words = words[1:]
+    if words[0] == "master_track":
+        return song.master_track
+    return _nth(getattr(song, words[0]), words[0], words[1])[1]
 
 
 def _nth(items, word, index_word):

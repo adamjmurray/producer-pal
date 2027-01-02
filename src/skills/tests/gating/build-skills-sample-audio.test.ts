@@ -17,7 +17,7 @@ const MEASURING =
   "Numbers from it, or from analyzing a file with code, are measurements: don't describe how audio sounds as if you heard it unless you did.";
 const AUDIO_SENTENCES = [
   "**Audio:** what Producer Pal **can** do is set gain/pitch/warp settings, change clip length, place and arrange audio clips in the Arrangement, record armed tracks to new audio clips, and load/manage samples on Simpler instruments (including Drum Rack pads).",
-  "With a PPal Listener on a track it can measure level, stereo width, phase and frequency balance.",
+  "With a PPal Analyzer on a track it can measure level, stereo width, phase and frequency balance.",
   MEASURING,
   "What it **can't** (yet): recognize musical content in audio (no detecting key/tempo from a waveform), or synthesize/generate audio from scratch.",
   "Coding-agent users can get analysis and generation from the companion skills `ableton-analyze-audio`, `ableton-audio-generator`, `ableton-export-audio` and `ableton-record-audio`.",
@@ -98,10 +98,10 @@ describe("buildSkills - sample audio", () => {
     );
   });
 
-  it("puts it right before measuring with the listener", () => {
+  it("puts it right before measuring with the analyzer", () => {
     expect(
       buildSkills({ tools: ALL_TOOLS, sampleAudio: true, remoteScript: true }),
-    ).toContain(`${clipListening}\n\n### Mixing with the PPal Listener`);
+    ).toContain(`${clipListening}\n\n### Mixing with the PPal Analyzer`);
   });
 
   it.each([

@@ -5,7 +5,7 @@
  * E2E tests for the PPal MPE Adapter: a clip envelope on `E2 Bend` bends that
  * pitch and no other, and the curves follow the clip through copies and undo.
  *
- * The bend is heard, not only read back: a PPal Listener on the track measures
+ * The bend is measured, not only read back: a PPal Analyzer on the track measures
  * each bar. C2 (131 Hz) and E2 (165 Hz) are both in its `bass` band, and E2 up
  * 36 semitones (1319 Hz) is in `mid`.
  *
@@ -118,7 +118,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("PPal MPE Adapter", () => {
 
   /**
    * Play the two-bar clip once through and measure each of its bars.
-   * @param track - The track, with a listener on it
+   * @param track - The track, with an analyzer on it
    * @returns For each bar, whether it sounded in `bass` or in `mid`
    */
   async function hearBars(track: string): Promise<string[]> {
@@ -143,20 +143,26 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("PPal MPE Adapter", () => {
     ];
   }
 
-  async function readAudio(track: string, audioRange: string): Promise<string> {
-    const { audio } = await call<{ audio?: string }>("ppal-read-track", {
-      path: track,
-      include: ["audio"],
-      audioRange,
-    });
+  async function readAudio(
+    track: string,
+    analysisRange: string,
+  ): Promise<string> {
+    const { audioAnalysis } = await call<{ audioAnalysis?: string }>(
+      "ppal-read-track",
+      {
+        path: track,
+        include: ["audio-analysis"],
+        analysisRange,
+      },
+    );
 
-    return audio ?? "";
+    return audioAnalysis ?? "";
   }
 
   it("bends the pitch its curve names, and no other", async () => {
     const { track, adapter } = await createMpeTrack();
 
-    await createTestDeviceAt(ctx.client!, "PPal Listener", `${track}/d+`);
+    await createTestDeviceAt(ctx.client!, "PPal Analyzer", `${track}/d+`);
 
     // With no curve, the adapter passes both notes through as they are.
     expect(await hearBars(track)).toStrictEqual(["bass", "bass"]);
@@ -227,7 +233,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("PPal MPE Adapter", () => {
 
 /**
  * Which of the two bands these tests move a note between is louder.
- * @param audio - A listener's reading
+ * @param audio - An analyzer's reading
  * @returns The band
  */
 function loudestOf(audio: string): "bass" | "mid" {

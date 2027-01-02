@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runModelTurn } from "#evals/chat/shared/model-turn.ts";
+import { createAgentCliSession } from "#evals/chat/agent-cli/agent-cli-session.ts";
 import { createMcpTools } from "#evals/chat/mcp.ts";
 import { localContextLength } from "#evals/shared/local-context/local-context-length.ts";
 import { createEvalSession } from "../eval-session.ts";
@@ -17,6 +18,9 @@ vi.mock(import("#evals/chat/mcp.ts"), () => ({
     erroredToolCallIds: new Set<string>(),
   })) as never,
   connectMcp: vi.fn(),
+}));
+vi.mock(import("#evals/chat/agent-cli/agent-cli-session.ts"), () => ({
+  createAgentCliSession: vi.fn(async () => ({})) as never,
 }));
 vi.mock(import("#evals/chat/shared/model-turn.ts"), () => ({
   runModelTurn: vi.fn(async () => ({
@@ -129,6 +133,29 @@ describe("createEvalSession tool server", () => {
 
     expect(createMcpTools).toHaveBeenLastCalledWith(
       "http://127.0.0.1:5555/mcp",
+      undefined,
     );
+  });
+
+  it("turns sample audio on when asked", async () => {
+    await createEvalSession({
+      provider: "local",
+      model: "m",
+      sampleAudio: true,
+    });
+
+    expect(createMcpTools).toHaveBeenLastCalledWith(undefined, true);
+  });
+
+  it("turns sample audio on for an agent CLI", async () => {
+    await createEvalSession({
+      provider: "codex-code",
+      model: "m",
+      sampleAudio: true,
+    });
+
+    expect(
+      vi.mocked(createAgentCliSession).mock.calls.at(-1)?.[1],
+    ).toStrictEqual(expect.objectContaining({ sampleAudio: true }));
   });
 });
