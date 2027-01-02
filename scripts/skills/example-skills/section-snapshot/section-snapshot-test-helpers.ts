@@ -3,6 +3,8 @@
 
 import { parse } from "node:path";
 import { vi } from "vitest";
+import { formatNotation } from "#src/notation/barbeat/barbeat-format-notation.ts";
+import { interpretNotation } from "#src/notation/barbeat/interpreter/barbeat-interpreter.ts";
 
 type Args = Record<string, unknown>;
 
@@ -37,6 +39,8 @@ export interface FakeTrack {
   name: string;
   type: "midi" | "audio";
   clips: FakeClip[];
+  /** Whether the track has a Drum Rack, which changes how notes read */
+  drumRack?: boolean;
   isFrozen?: boolean;
   gainDb?: number | string;
   pan?: number;
@@ -189,7 +193,7 @@ function answer(live: FakeLive, tool: string, args: Args): unknown {
         ids.map((id) => {
           const { track, clip } = find(live, id);
 
-          return { ...shown(live, track, clip), notes: clip.notes };
+          return { ...shown(live, track, clip), notes: printed(track, clip) };
         }),
       );
     case "ppal-delete":
@@ -256,6 +260,16 @@ function find(
   }
 
   throw new Error(`no clip ${id}`);
+}
+
+// As ppal-read-clip prints them: by pitch with a Drum Rack, by time without.
+function printed(track: FakeTrack, clip: FakeClip): string | undefined {
+  const meter = { timeSigNumerator: 4, timeSigDenominator: 4 };
+  const notes = interpretNotation(clip.notes ?? "", meter);
+
+  return (
+    formatNotation(notes, { ...meter, drumMode: track.drumRack }) || undefined
+  );
 }
 
 function shown(live: FakeLive, track: FakeTrack, clip: FakeClip): object {

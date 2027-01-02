@@ -34,7 +34,7 @@ export async function ppal(tool, args) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        // Notes are saved and compared as text, so pin how they're spelled.
+        // Notes are saved as text and parsed by notes.mjs, so pin the notation.
         "x-producer-pal-notation": "barbeat",
       },
       body: JSON.stringify(args),

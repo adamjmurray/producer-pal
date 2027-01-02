@@ -14,13 +14,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   lengthInQuarters,
   positionInQuarters,
-} from "../../../examples/skills/ableton-section-snapshot/lib/time.mjs";
+} from "../../../../examples/skills/ableton-section-snapshot/lib/time.mjs";
 import {
   diff,
   parseArgs,
   restore,
   save,
-} from "../../../examples/skills/ableton-section-snapshot/section-snapshot.mjs";
+} from "../../../../examples/skills/ableton-section-snapshot/section-snapshot.mjs";
 import {
   type FakeClip,
   type FakeLive,
@@ -163,7 +163,7 @@ describe("section-snapshot restore", () => {
 
     expect(report).toStrictEqual(having({ ok: true, restored: 1 }));
     expect(clip("Chords")).toStrictEqual(
-      having({ id: "11", notes: "E3 1|1", handEdited: true }),
+      having({ id: "11", notes: "v100 n/4 E3 1|1", handEdited: true }),
     );
   });
 
@@ -224,7 +224,7 @@ describe("section-snapshot restore", () => {
 
     await restore({ folder: undo });
 
-    expect(clip("Chords").notes).toBe("F3 1|1");
+    expect(clip("Chords").notes).toBe("v100 n/4 F3 1|1");
   });
 
   it("puts a name with a comma back as one name", async () => {
@@ -325,7 +325,7 @@ describe("section-snapshot restore", () => {
       }),
     );
     expect(report.problems[0]).toContain("Live said no");
-    expect(clip("Chords").notes).toBe("E3 1|1");
+    expect(clip("Chords").notes).toBe("v100 n/4 E3 1|1");
   });
 
   it("finishes an interrupted restore when run again", async () => {
@@ -368,7 +368,7 @@ describe("section-snapshot restore safety", () => {
     clip("Chords").notes = "F3 1|1";
 
     expect(await restore({ folder, "set-renamed": true })).toStrictEqual(OK);
-    expect(clip("Chords").notes).toBe("E3 1|1");
+    expect(clip("Chords").notes).toBe("v100 n/4 E3 1|1");
   });
 
   it("can't tell unnamed Sets apart, so changes nothing", async () => {
@@ -444,30 +444,38 @@ describe("section-snapshot restore safety", () => {
     expect(layout(track("Keys"))).toContain("Chords 24-26");
   });
 
+  // So that it has to be made again
+  const cantBeCorrected = (args: Record<string, unknown>): string | undefined =>
+    args.id === "11" && args.notes != null ? "notes not set" : undefined;
+
   it("keeps a clip it can't make again", async () => {
-    clip("Chords").muted = true;
+    clip("Chords").notes = "F3 1|1";
+    live.refuse = (_, args) => cantBeCorrected(args);
     live.fail = (tool) =>
       tool === "ppal-create-clip" ? "Live said no" : undefined;
 
     expect(await restore({ folder })).toStrictEqual(
       having({
         ok: false,
-        stillDifferent: [having({ fields: { muted: [null, true] } })],
+        stillDifferent: [
+          having({ fields: { notes: "different" }, detail: "notes not set" }),
+        ],
+        problems: [expect.stringContaining("Live said no")],
       }),
     );
     expect(clip("Chords").id).toBe("11");
   });
 
   it("keeps the new clip when it can't take the old one's place", async () => {
-    clip("Chords").muted = true;
+    clip("Chords").notes = "F3 1|1";
     live.refuse = (_, args) =>
-      args.toPath === "[5|1]" ? "not moved: refused" : undefined;
+      args.toPath === "[5|1]" ? "not moved: refused" : cantBeCorrected(args);
 
     await expect(restore({ folder })).rejects.toThrow(
       /"Chords" was left past the end of the song, at bar 17/,
     );
     expect(track("Keys").clips.find((c) => c.from === 64)).toStrictEqual(
-      having({ notes: "E3 1|1" }),
+      having({ notes: "v100 n/4 E3 1|1" }),
     );
   });
 
@@ -675,7 +683,7 @@ describe("after the Set was reopened or its samples moved", () => {
     clip("Chords").notes = "F3 1|1";
 
     expect(await restore({ folder })).toStrictEqual(OK);
-    expect(clip("Chords").notes).toBe("E3 1|1");
+    expect(clip("Chords").notes).toBe("v100 n/4 E3 1|1");
   });
 
   it("won't guess between tracks that share a name", async () => {

@@ -35,6 +35,7 @@ import {
   touches,
   withScale,
 } from "./lib/live.mjs";
+import { saidKey } from "./lib/past-the-end.mjs";
 import { clear, restoreTrack } from "./lib/restore-clips.mjs";
 import { findSample } from "./lib/samples.mjs";
 import { barsAt, positionInQuarters } from "./lib/time.mjs";
@@ -129,7 +130,9 @@ function requireArgs(opts) {
 
 /**
  * Save a section to a folder.
- * @param {{start: string, end: string, out?: string}} opts - From parseArgs.
+ * @param {{start: string, end: string, out?: string, only?: string[]}} opts -
+ *   From parseArgs. Only is set for an undo: the ids of the tracks the restore
+ *   may change. All are saved, since matching tracks by name needs them.
  * @returns {Promise<object>} What was saved, and where.
  */
 export async function save(opts) {
@@ -149,6 +152,7 @@ export async function save(opts) {
     set: { name, tempo, timeSignature, scale },
     start: opts.start,
     end: opts.end,
+    ...(opts.only && { only: opts.only }),
     tracks,
     buses,
   };
@@ -200,10 +204,12 @@ function rangeOf({ start, end }, meter) {
 /**
  * Compare a snapshot with the Live Set.
  * @param {{folder: string, tracks?: string[]}} opts - From parseArgs.
+ * @param {Map<string, string[]>} [said] - What Live said when a restore tried
+ *   to fix each clip, by saidKey.
  * @returns {Promise<{report: Record<string, any>, plan: object}>} The report to
  *   print, and the plan restore uses.
  */
-export async function diff(opts) {
+export async function diff(opts, said = new Map()) {
   const dir = resolve(opts.folder);
   const snapshot = load(dir);
   const set = await readSet();
@@ -215,8 +221,10 @@ export async function diff(opts) {
   }
   const range = rangeOf(snapshot, set.meter);
   const wanted = selectTracks(snapshot, opts.tracks);
-  const { pairs, missing } = matchTracks(wanted, set.tracks);
-  const { added } = matchTracks(snapshot.tracks, set.tracks);
+  const matched = matchTracks(snapshot.tracks, set.tracks);
+  const pairs = matched.pairs.filter((p) => wanted.includes(p.saved));
+  const missing = matched.missing.filter((t) => wanted.includes(t));
+  const { added } = matched;
   const read = [...pairs.map((p) => p.live), ...added];
   const clips = await readAllClips(read, set.meter, range);
 
@@ -232,9 +240,10 @@ export async function diff(opts) {
     };
     const live = withScale(clips.get(pair.live.id), liveScale);
     pair.diff = compareClips(pair.saved.clips, live, range, pair.sameId);
-    changes.push(...describe(pair));
+    changes.push(...describe(pair, said));
   }
-  const mixers = mixerChanges(pairs, snapshot, set, opts.tracks != null);
+  const onlySome = (opts.tracks ?? snapshot.only) != null;
+  const mixers = mixerChanges(pairs, snapshot, set, onlySome);
   const skipped = mixers
     .filter((m) => Object.keys(m.skipped).length > 0)
     .map((m) => ({ track: m.live.name, controls: m.skipped }));
@@ -244,6 +253,7 @@ export async function diff(opts) {
     savedName: snapshot.set.name,
     liveScale,
     range,
+    onlySome,
     pairs,
     inSet: [...clips.values()].flat(),
     newTracks: added
@@ -299,9 +309,9 @@ function load(dir) {
   return snapshot;
 }
 
-function selectTracks({ tracks }, names) {
+function selectTracks({ tracks, only }, names) {
   if (names == null) {
-    return tracks;
+    return only == null ? tracks : tracks.filter((t) => only.includes(t.id));
   }
   const unknown = names.filter((n) => !tracks.some((t) => t.name === n));
   if (unknown.length > 0) {
@@ -313,19 +323,25 @@ function selectTracks({ tracks }, names) {
   return tracks.filter((t) => names.includes(t.name));
 }
 
-function describe({ saved, live, diff: { changed, missing, extra } }) {
+function describe({ saved, live, diff: { changed, missing, extra } }, said) {
   const line = (change, clip, more) => ({
     track: live.name,
     at: clip.at,
     clip: clip.name ?? "",
     change,
+    ...(change !== "changed" && clip.muted && { muted: true }),
     ...more,
   });
+  const detail = (clip) => {
+    const why = new Set(said.get(saidKey(live, clip)));
+    return why.size > 0 && { detail: [...why].join("; ") };
+  };
   const lines = [
     // Notes run to pages, so say only that they differ.
     ...changed.map(({ saved: clip, fields }) =>
       line("changed", clip, {
         fields: { ...fields, ...(fields.notes && { notes: "different" }) },
+        ...detail(clip),
       }),
     ),
     ...missing.map((clip) => line("gone", clip)),
@@ -365,14 +381,19 @@ export async function restore(opts, { signal } = {}) {
     signal: signal ?? new AbortController().signal,
     stageBar: stageBar(plan),
     samples: refuseIfBlocked(plan),
-    kept: new Set(),
+    said: new Map(),
     recreated: [],
     problems: [],
     leftBehind: [],
   };
   run.sampleFor = (clip) => run.samples.get(clip);
 
-  const backup = await save(backupRange(plan));
+  // Undoing a restore of some tracks mustn't touch the others.
+  const touched = [...plan.pairs.map((p) => p.live), ...clearing];
+  const backup = await save({
+    ...backupRange(plan),
+    ...(plan.onlySome && { only: touched.map((t) => t.id) }),
+  });
   process.stderr.write(`Saved the section as it is now: ${backup.snapshot}\n`);
   let failure;
   try {
@@ -397,14 +418,11 @@ export async function restore(opts, { signal } = {}) {
     );
   }
 
-  const { report: after } = await diff(opts);
+  const { report: after } = await diff(opts, run.said);
   const left = after.clips.length;
   const unfinished = new Set(after.clips.map(place));
   return {
-    ok:
-      left === 0 &&
-      run.leftBehind.length === 0 &&
-      (!opts.mixer || after.mixer.length === 0),
+    ok: run.leftBehind.length === 0 && isDone(after, opts),
     undo: backup.snapshot,
     restored: before.clips.filter((c) => !unfinished.has(place(c))).length,
     ...(run.recreated.length > 0 && { recreated: run.recreated }),
@@ -413,6 +431,15 @@ export async function restore(opts, { signal } = {}) {
     ...(run.problems.length > 0 && { problems: run.problems }),
     ...leftovers(after, opts),
   };
+}
+
+/** Whether a diff shows nothing left of what a restore was asked to do. */
+function isDone({ clips, newTracks, mixer }, opts) {
+  return (
+    clips.length === 0 &&
+    (!opts["clear-new-tracks"] || newTracks == null) &&
+    (!opts.mixer || mixer.length === 0)
+  );
 }
 
 /** A report line's track and position. */
@@ -533,6 +560,11 @@ async function clearTrack(track, run) {
   if (track.isFrozen) {
     run.problems.push(`"${track.name}" is frozen, so its clips stay`);
     return;
+  }
+  for (const clip of track.clips.filter((c) => c.muted)) {
+    run.problems.push(
+      `"${track.name}" at ${clip.at}: "${clip.name ?? ""}" is muted, so it stays`,
+    );
   }
   // Twice: the first pass splits clips that cross an edge, the second deletes
   // the pieces inside.

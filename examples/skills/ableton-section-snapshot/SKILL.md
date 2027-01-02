@@ -46,7 +46,7 @@ take a few seconds, or longer while Live is busy.
    `newTracks` too. Then `restore`.
 4. Read the `restore` result. `ok: false` (exit code 1) means something is still
    different or was left behind: `stillDifferent`, `leftPastTheEnd` and
-   `problems` say what.
+   `problems` say what. A `detail` is what Live said when it refused a change.
 
 **Ask before using `--mixer` or `--clear-new-tracks`.** The first reaches
 outside the section. The second deletes clips the user may want. Without them,
@@ -57,7 +57,8 @@ section may still sound different.
 restore deletes clips, and another Set can have tracks with the same names.
 
 `restore` saves the section as it is first. To undo a restore, restore the
-folder in `undo`.
+folder in `undo`. After a restore with `--tracks`, that only changes the tracks
+it worked on.
 
 ## What restore does
 
@@ -65,9 +66,16 @@ folder in `undo`.
   its length, it is fixed past the end of the song and moved back, so it can't
   overwrite what follows it. If that fails it stays where it was.
 - A clip that is gone is made again. `recreated` lists these. So is one that
-  can't be corrected, and the old one is deleted only once the new one is ready.
-- A clip that wasn't there is deleted. One that crosses the edge of the section
-  is split there, and the part outside stays.
+  can't be corrected, and the old one is deleted only once the new one matches
+  the saved clip. If it never does, the old one stays and is reported.
+- A clip that wasn't there is deleted, once every saved clip on its track is
+  back. Until then it stays, since it may be a saved clip that was moved. One
+  that crosses the edge of the section is split there, and the part outside
+  stays.
+- **A muted clip is never deleted or overwritten**, because nothing can mute a
+  new one. One that wasn't there, or was moved, stays and is reported, so `ok`
+  is false. A clip whose place it takes isn't put back. The user can move or
+  delete it in Live and restore again.
 - A saved clip that crosses the edge is put back whole, so that one can reach
   outside the section.
 
@@ -80,7 +88,7 @@ sample can't be found, or the open Set has another name than the saved one. An
 unnamed Set is refused too. The name is all Producer Pal says about which Set is
 open, so two Sets with one name look alike.
 
-An interrupt stops it after the clip in progress; run the same command again to
+An interrupt stops it after the clips in progress; run the same command again to
 finish.
 
 ## What it can't bring back
@@ -105,14 +113,18 @@ keeps all of it.
 - **On a recreated clip**: fades, warp markers set by hand, per-note expression
   (MPE) and muted notes. Check a recreated vocal or loop by ear. A clip that was
   moved inside the section is usually recreated too, not moved back.
-- **Fades, warp markers and MPE on a resized clip** are not confirmed safe. A
-  corrected clip whose length may change is moved past the end of the song and
-  back, and nobody has checked in Live that these survive the trip. Check such a
-  clip too.
+- **A fade lost when a clip was shortened.** In Live 12.4.6 with Producer Pal
+  2.6.1, three shortened clips were restored. Their fades, a moved warp marker,
+  and per-note pressure and slide came through the restore unchanged, but one
+  warped clip had already lost its fade-out when it was shortened, and that
+  didn't come back. Per-note pitch bend wasn't tested.
 - **An end marker set past the end of an unlooped clip.** If a restore has to
   reset the clip, the marker comes back where the clip ends.
-- **Muted clips that were deleted.** Nothing can mute a clip again, so it would
-  play. They are left out and reported.
+- **Muted clips that were deleted or moved.** Nothing can mute a clip again, so
+  a new one would play. They are not made again, and are reported. The clips
+  that weren't there then stay on that track, since one may be the muted clip,
+  unmuted and moved. If the user doesn't want them, they can delete them in Live
+  and restore again.
 - **Having no name.** Producer Pal can't clear a clip's name. A clip saved
   without one keeps any name it was given since, and a recreated audio clip is
   named after its file. `stillDifferent` lists both, so `ok` is false.

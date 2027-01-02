@@ -1,5 +1,6 @@
 // compare.mjs - what changed between a saved section and the Live Set now.
 
+import { sameNotes } from "./notes.mjs";
 import { basename } from "./samples.mjs";
 import { lengthInQuarters, meterOf, positionInQuarters } from "./time.mjs";
 import { touches } from "./live.mjs";
@@ -158,7 +159,7 @@ export function clipDiff(saved, live) {
     check("firstStart", samePosition(saved, live, "firstStart"));
   }
   if (saved.type === "midi") {
-    equal("notes", "");
+    check("notes", sameNotes(saved, live));
     equal("mutedNotes", 0);
     equal("scale");
   } else {

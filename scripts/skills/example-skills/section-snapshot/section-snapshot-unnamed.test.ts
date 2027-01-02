@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   restore,
   save,
-} from "../../../examples/skills/ableton-section-snapshot/section-snapshot.mjs";
+} from "../../../../examples/skills/ableton-section-snapshot/section-snapshot.mjs";
 import {
   type FakeClip,
   type FakeLive,
@@ -114,7 +114,9 @@ describe("section-snapshot restore of unnamed clips", () => {
       "Outro 32-48",
       ...elsewhere,
     ]);
-    expect(track(0).clips.find((c) => c.from === 16)?.notes).toBe("E3 1|1");
+    expect(track(0).clips.find((c) => c.from === 16)?.notes).toBe(
+      "v100 n/4 E3 1|1",
+    );
   });
 
   it("corrects one that was named since, and says it keeps the name", async () => {
@@ -134,7 +136,7 @@ describe("section-snapshot restore of unnamed clips", () => {
     );
     expect(report).not.toHaveProperty("recreated");
     expect(clip("11")).toStrictEqual(
-      having({ name: "Pad", notes: "E3 1|1", handEdited: true }),
+      having({ name: "Pad", notes: "v100 n/4 E3 1|1", handEdited: true }),
     );
   });
 
@@ -177,7 +179,9 @@ describe("section-snapshot restore of unnamed clips", () => {
 
     expect(await restore({ folder: undo })).toStrictEqual(OK);
     expect(keys()).toStrictEqual(["Verse 0-16", " 20-28", "Outro 32-48"]);
-    expect(track(0).clips.find((c) => c.from === 20)?.notes).toBe("A3 1|1");
+    expect(track(0).clips.find((c) => c.from === 20)?.notes).toBe(
+      "v100 n/4 A3 1|1",
+    );
   });
 
   it("clears a killed run's leftover, but no unnamed clip out there", async () => {
