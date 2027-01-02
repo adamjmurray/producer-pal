@@ -1018,6 +1018,16 @@ into one step, so a script that sends writes in parallel now needs an undo for
 each call that changed something.
 [A few calls are two steps](/support/known-issues#undo-redo-behavior).
 
+## Results changed in 2.7.1
+
+- **`ppal-read-track`'s `audio` is now `audioAnalysis`.** The include that asks
+  for it is `audio-analysis`; `audio` still works.
+- **Its params are renamed to match:** `analysisRange`, `analysisCompare`,
+  `analysisReference` and `analysisReferenceRange`. The old names (`audioRange`,
+  `audioCompare`, `audioReference`, `audioReferenceRange`) still work, with a
+  warning, but sending both names of one param is refused.
+- **`ppal-playback`'s `listeners` is now `analyzers`.**
+
 ## Deprecated params
 
 Every param below still works and emits a deprecation warning saying what to use

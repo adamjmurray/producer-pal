@@ -51,6 +51,7 @@ const TOP_CONTRIBUTORS = 3;
  * @param range - The mix's bars
  * @param ref - The reference
  * @param ref.path - Path of the reference track
+ * @param ref.param - The param the path was sent under
  * @param ref.range - The reference's bars; default the mix's
  * @param canPlay - Whether the caller can use ppal-playback
  * @returns Lines to add to the audio report
@@ -59,14 +60,18 @@ export function compareToReference(
   mixId: string,
   mine: AudioMetrics,
   range: BarRange,
-  { path: reference, range: referenceRange }: { path: string; range?: string },
+  {
+    path: reference,
+    param,
+    range: referenceRange,
+  }: { path: string; param: string; range?: string },
   canPlay: boolean,
 ): string {
   const [rFrom, rTo] = parseBarRange(referenceRange) ?? range;
   let refTrack: LiveAPI;
 
   try {
-    refTrack = trackApiAtPath(reference, "audioReference");
+    refTrack = trackApiAtPath(reference, param);
   } catch (error) {
     return (error as Error).message;
   }
@@ -108,11 +113,11 @@ export function compareToReference(
   }
 
   if (ref.lufs < SILENCE_LUFS) {
-    return `Reference ${reference} ${heard} is silent. Set audioReferenceRange to bars where it has audio.`;
+    return `Reference ${reference} ${heard} is silent. Set analysisReferenceRange to bars where it has audio.`;
   }
 
   if (mine.lufs < SILENCE_LUFS) {
-    return `Nothing to compare with reference ${reference}: this track is silent in these bars. Set audioRange to bars where it has audio.`;
+    return `Nothing to compare with reference ${reference}: this track is silent in these bars. Set analysisRange to bars where it has audio.`;
   }
 
   const lines = [

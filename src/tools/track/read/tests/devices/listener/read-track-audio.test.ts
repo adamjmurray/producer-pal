@@ -19,13 +19,14 @@ const LINE =
   "bars 1-4 (7.3 s): pk -3 lufs -16 cr 15 | corr 0.8 low 1 | S/M lo -20 mid -10 hi -8 | dBFS sub -30 bass -24 lmid -26 mid -27 pres -30 bril -33 air -36 | tilt -3 | flags none";
 
 const songBars = (range: string): string =>
-  `Bars count song time, which runs on while Session clips loop, so read audioRange "${range}" now.`;
+  `Bars count song time, which runs on while Session clips loop, so read analysisRange "${range}" now.`;
 
 function audioOf(args: Record<string, unknown> = {}): unknown {
-  return readOneTrack({ trackIndex: 0, include: ["audio"], ...args }).audio;
+  return readOneTrack({ trackIndex: 0, include: ["audio-analysis"], ...args })
+    .audioAnalysis;
 }
 
-describe("readOneTrack include audio", () => {
+describe("readOneTrack include audio-analysis", () => {
   it("reads every measured bar by default, in one request", () => {
     const heard = setupListenerTracks([
       { path: T0, id: "t0", listener: listenerOf() },
@@ -37,12 +38,14 @@ describe("readOneTrack include audio", () => {
     ]);
   });
 
-  it("reads the bars audioRange names", () => {
+  it("reads the bars analysisRange names", () => {
     const heard = setupListenerTracks([
       { path: T0, id: "t0", listener: listenerOf() },
     ]);
 
-    expect(audioOf({ audioRange: "3" })).toMatch(/^bar 3 \(7\.3 s\): pk -3 /);
+    expect(audioOf({ analysisRange: "3" })).toMatch(
+      /^bar 3 \(7\.3 s\): pk -3 /,
+    );
     expect(heard[0]).toStrictEqual(expect.objectContaining({ from: 3, to: 3 }));
   });
 
@@ -84,9 +87,9 @@ describe("readOneTrack include audio", () => {
     // It can't play the bars itself, so every hint sends it to the user.
     const audio = (): unknown =>
       readOneTrack(
-        { trackIndex: 0, include: ["audio"], audioRange: "9" },
+        { trackIndex: 0, include: ["audio-analysis"], analysisRange: "9" },
         { playbackAvailable: false },
-      ).audio;
+      ).audioAnalysis;
 
     it("asks the user to play, with no listener", () => {
       setupListenerTracks([{ path: T0, id: "t0", otherMaxEffect: true }]);
@@ -163,7 +166,7 @@ describe("readOneTrack include audio", () => {
       { path: T0, id: "t0", listener: listenerOf({ measuredBars: "1-2" }) },
     ]);
 
-    expect(audioOf({ audioRange: "1-8" })).toMatch(
+    expect(audioOf({ analysisRange: "1-8" })).toMatch(
       /^bars 1-8 \(measured 1-2, 7\.3 s\): /,
     );
   });
@@ -176,7 +179,7 @@ describe("readOneTrack include audio", () => {
   ])("says when its bars were heard only in part: %o", (times, label) => {
     setupListenerTracks([{ path: T0, id: "t0", listener: listenerOf(times) }]);
 
-    expect(audioOf({ audioRange: "5" })).toMatch(`${label}: pk`);
+    expect(audioOf({ analysisRange: "5" })).toMatch(`${label}: pk`);
   });
 
   // Song bars keep counting while Session clips loop: point at the latest run.
@@ -198,7 +201,7 @@ describe("readOneTrack include audio", () => {
       },
     ]);
 
-    expect(audioOf({ audioRange: "5-6" })).toBe(
+    expect(audioOf({ analysisRange: "5-6" })).toBe(
       `bars 5-6: nothing measured (measured: ${all}). ${songBars(latest)}\n${FADER_AFTER}\n${CLEAN_UP}`,
     );
   });
@@ -219,7 +222,7 @@ describe("readOneTrack include audio", () => {
       },
     ]);
 
-    expect(audioOf({ audioRange: "5-6" })).toBe(
+    expect(audioOf({ analysisRange: "5-6" })).toBe(
       `bars 5-6: nothing measured (measured: 1-2, 9-12). ${songBars("1-2")}\n${FADER_AFTER}\n${CLEAN_UP}`,
     );
   });
@@ -264,7 +267,7 @@ describe("readOneTrack include audio", () => {
       },
     ]);
 
-    expect(audioOf({ audioRange: "1-4", audioCompare: "5-8" })).toContain(
+    expect(audioOf({ analysisRange: "1-4", analysisCompare: "5-8" })).toContain(
       "second value): no change above thresholds",
     );
   });
@@ -299,7 +302,7 @@ describe("readOneTrack include audio", () => {
     ]);
 
     expect(
-      String(audioOf({ audioRange: "1-4", audioCompare: "5-8" })).split(
+      String(audioOf({ analysisRange: "1-4", analysisCompare: "5-8" })).split(
         "\n",
       )[2],
     ).toBe(
@@ -370,7 +373,9 @@ describe("readOneTrack include audio", () => {
     ]);
 
     expect(
-      String(audioOf({ audioRange: "1-4", audioCompare: "5-8" })).split("\n"),
+      String(audioOf({ analysisRange: "1-4", analysisCompare: "5-8" })).split(
+        "\n",
+      ),
     ).toStrictEqual([
       LINE,
       expect.stringMatching(/^bars 5-8 \(7\.3 s\): pk -3 lufs -12\.5 cr 12 /),
@@ -397,7 +402,7 @@ describe("readOneTrack include audio", () => {
     ]);
 
     const lines = String(
-      audioOf({ audioRange: "1-4", audioCompare: "5-8" }),
+      audioOf({ analysisRange: "1-4", analysisCompare: "5-8" }),
     ).split("\n");
 
     expect(lines[0]).toContain(
@@ -418,7 +423,9 @@ describe("readOneTrack include audio", () => {
     ]);
 
     expect(
-      String(audioOf({ audioRange: "1", audioCompare: "2" })).split("\n")[2],
+      String(audioOf({ analysisRange: "1", analysisCompare: "2" })).split(
+        "\n",
+      )[2],
     ).toBe(
       "bar 1 → bar 2 (each change shown as first value → second value): no change above thresholds",
     );
@@ -427,7 +434,7 @@ describe("readOneTrack include audio", () => {
   it("says when a second range changed nothing worth naming", () => {
     setupListenerTracks([{ path: T0, id: "t0", listener: listenerOf() }]);
 
-    expect(String(audioOf({ audioCompare: "1-4" })).split("\n")[2]).toBe(
+    expect(String(audioOf({ analysisCompare: "1-4" })).split("\n")[2]).toBe(
       "bars 1-4 → bars 1-4 (each change shown as first value → second value): no change above thresholds",
     );
   });
@@ -444,22 +451,24 @@ describe("readOneTrack include audio", () => {
       },
     ]);
 
-    expect(String(audioOf({ audioCompare: "9" })).split("\n")).toStrictEqual([
-      LINE,
-      `bar 9: nothing measured (measured: 1). ${songBars("1")}`,
-      FADER_AFTER,
-      CLEAN_UP,
-    ]);
+    expect(String(audioOf({ analysisCompare: "9" })).split("\n")).toStrictEqual(
+      [
+        LINE,
+        `bar 9: nothing measured (measured: 1). ${songBars("1")}`,
+        FADER_AFTER,
+        CLEAN_UP,
+      ],
+    );
   });
 
   const NOT_A_RANGE =
     'is not a bar range or clip slot. Use "5", "1-8" (bars start at 1) or "s2" (a Session clip slot).';
 
   it.each([
-    ["audioRange", "soon", NOT_A_RANGE],
-    ["audioCompare", "8-3", NOT_A_RANGE],
+    ["analysisRange", "soon", NOT_A_RANGE],
+    ["analysisCompare", "8-3", NOT_A_RANGE],
     [
-      "audioReferenceRange",
+      "analysisReferenceRange",
       "s2",
       'is not a bar range. Use "5" or "1-8" (bars start at 1).',
     ],
@@ -482,12 +491,14 @@ describe("readOneTrack include audio", () => {
       },
     ]);
 
-    expect(String(audioOf({ audioCompare: "9" })).split("\n")).toStrictEqual([
-      LINE,
-      "bar 9: nothing measured. Play them (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter), then read again.",
-      FADER_AFTER,
-      CLEAN_UP,
-    ]);
+    expect(String(audioOf({ analysisCompare: "9" })).split("\n")).toStrictEqual(
+      [
+        LINE,
+        "bar 9: nothing measured. Play them (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter), then read again.",
+        FADER_AFTER,
+        CLEAN_UP,
+      ],
+    );
   });
 
   it("compares with nothing when its own bars have nothing measured", () => {
@@ -505,7 +516,7 @@ describe("readOneTrack include audio", () => {
       },
     ]);
 
-    expect(audioOf({ audioRange: "5", audioCompare: "1" })).toBe(
+    expect(audioOf({ analysisRange: "5", analysisCompare: "1" })).toBe(
       `bar 5: nothing measured (measured: 1). ${songBars("1")}\n${FADER_AFTER}\n${CLEAN_UP}`,
     );
     expect(heard).toHaveLength(1);
@@ -516,7 +527,7 @@ describe("readOneTrack include audio", () => {
       { path: T0, id: "t0", listener: listenerOf() },
     ]);
 
-    expect(readOneTrack({ trackIndex: 0 })).not.toHaveProperty("audio");
+    expect(readOneTrack({ trackIndex: 0 })).not.toHaveProperty("audioAnalysis");
     expect(heard).toStrictEqual([]);
   });
 });

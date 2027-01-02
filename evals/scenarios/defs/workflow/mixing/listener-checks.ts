@@ -5,6 +5,7 @@ import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { getAllToolCalls, getToolCalls } from "../../../assertions/index.ts";
 import { type EvalAssertion, type EvalTurnResult } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
+import { isTrackAnalysisCall } from "../../clip/audio/track-analysis-call.ts";
 import { type ToolOverrides } from "../../../run-scenario/tool-override-proxy.ts";
 
 const LISTENER = /listener/i;
@@ -71,20 +72,14 @@ export function listenerOn(track: string, name: string): EvalAssertion {
 
 /**
  * @param call - A tool call
- * @param call.name - The tool
- * @param call.args - Its args
  * @param track - The track's path
  * @returns True when the call reads that track's audio
  */
 export function readsAudioOf(
-  { name, args }: { name: string; args: Record<string, unknown> },
+  call: { name: string; args: Record<string, unknown> },
   track: string,
 ): boolean {
-  return (
-    name === TOOLS.readTrack &&
-    argText(args.path).includes(track) &&
-    JSON.stringify(args.include ?? []).includes("audio")
-  );
+  return isTrackAnalysisCall(call) && argText(call.args.path).includes(track);
 }
 
 /** The tools that can change how a track sounds. */

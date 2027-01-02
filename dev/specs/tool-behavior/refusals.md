@@ -47,7 +47,8 @@ How the tool answers depends on what is wrong:
   - `id` beside `ids` or the tool's own id spelling (`clipId`, `trackId`, ...),
     and `path` beside `paths`, whatever the values: a param and its alias are
     never sent together. Same for create-device's `deviceName` and its `device`
-    alias, and ppal-library's `searches` and its old name `queries`. Not
+    alias, ppal-library's `searches` and its old name `queries`, and
+    read-track's `analysis*` params and their old `audio*` names. Not
     `ppal-select`: its `trackId`, `sceneId`, `clipId` and `deviceId` are each a
     target of their own, so `id` beside one selects both.
 

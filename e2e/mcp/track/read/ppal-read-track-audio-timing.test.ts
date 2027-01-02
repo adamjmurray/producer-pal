@@ -77,8 +77,8 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio timing", () => {
   function readBar(bar: number): Promise<string> {
     return call("ppal-read-track", {
       path,
-      include: ["audio"],
-      audioRange: String(bar),
+      include: ["audio-analysis"],
+      analysisRange: String(bar),
     });
   }
 

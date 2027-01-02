@@ -101,14 +101,14 @@ describe("monitoring on a frozen track", () => {
 
 describe("ppal-read-track audio on a frozen track", () => {
   it("says a listener can't hear it", async () => {
-    const { audio } = parseToolResult<{ audio: string }>(
+    const { audioAnalysis } = parseToolResult<{ audioAnalysis: string }>(
       await call("ppal-read-track", {
         path: `t${FROZEN_AUDIO}`,
-        include: ["audio"],
+        include: ["audio-analysis"],
       }),
     );
 
-    expect(audio).toMatch(/^A listener can't hear a frozen track/);
+    expect(audioAnalysis).toMatch(/^A listener can't hear a frozen track/);
   });
 });
 

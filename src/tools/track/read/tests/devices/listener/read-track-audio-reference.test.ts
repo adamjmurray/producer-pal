@@ -19,10 +19,10 @@ const REF = String(livePath.track(3));
 function compare(args: Record<string, unknown> = {}): string[] {
   const audio = readOneTrack({
     path: "mt",
-    include: ["audio"],
-    audioReference: "t3",
+    include: ["audio-analysis"],
+    analysisReference: "t3",
     ...args,
-  }).audio;
+  }).audioAnalysis;
 
   // Between the reading and the two closing lines.
   return String(audio).split("\n").slice(1, -2);
@@ -58,7 +58,7 @@ function setupLmidMix(parts: Parameters<typeof setupListenerTracks>[0]): void {
   ]);
 }
 
-describe("readOneTrack include audio with audioReference", () => {
+describe("readOneTrack include audio-analysis with analysisReference", () => {
   it("says no band differs when the mix matches the reference, level aside", () => {
     setupListenerTracks([
       { path: MAIN, id: "main", listener: listenerOf() },
@@ -454,9 +454,9 @@ describe("readOneTrack include audio with audioReference", () => {
 
     const audio = readOneTrack({
       path: "t0",
-      include: ["audio"],
-      audioReference: "t3",
-    }).audio;
+      include: ["audio-analysis"],
+      analysisReference: "t3",
+    }).audioAnalysis;
 
     // After the not-in-the-mix line, the reading and the reference line.
     return String(audio).split("\n").slice(3, -2);
@@ -505,14 +505,14 @@ describe("readOneTrack include audio with audioReference", () => {
     );
   });
 
-  it("reads the reference's own bars when audioReferenceRange names them", () => {
+  it("reads the reference's own bars when analysisReferenceRange names them", () => {
     const heard = setupListenerTracks([
       { path: MAIN, id: "main", listener: listenerOf() },
       { path: REF, id: "ref", mute: true, listener: listenerOf() },
     ]);
 
     expect(
-      compare({ audioRange: "1-4", audioReferenceRange: "9-12" })[0],
+      compare({ analysisRange: "1-4", analysisReferenceRange: "9-12" })[0],
     ).toMatch(/^vs reference t3 bars 9-12 \(7\.3 s\): /);
     expect(heard.at(-1)).toStrictEqual(
       expect.objectContaining({ deviceId: "ref-listener", from: 9, to: 12 }),
@@ -525,7 +525,7 @@ describe("readOneTrack include audio with audioReference", () => {
       { path: REF, id: "ref", mute: true, listener: listenerOf() },
     ]);
 
-    const lines = compare({ audioRange: "1-2", audioCompare: "3-4" });
+    const lines = compare({ analysisRange: "1-2", analysisCompare: "3-4" });
 
     expect(lines.map((line) => line.split(" ")[0])).toStrictEqual([
       "bars",
@@ -558,7 +558,7 @@ describe("readOneTrack include audio with audioReference", () => {
     ]);
 
     expect(compare()).toStrictEqual([
-      "Nothing to compare with reference t3: this track is silent in these bars. Set audioRange to bars where it has audio.",
+      "Nothing to compare with reference t3: this track is silent in these bars. Set analysisRange to bars where it has audio.",
     ]);
   });
 
@@ -584,7 +584,7 @@ describe("readOneTrack include audio with audioReference", () => {
       },
     ]);
 
-    return compare({ audioReferenceRange: "9-12" });
+    return compare({ analysisReferenceRange: "9-12" });
   }
 
   it("compares with a reference at -70 LUFS", () => {
@@ -595,7 +595,7 @@ describe("readOneTrack include audio with audioReference", () => {
 
   it("calls a reference below -70 LUFS silent", () => {
     expect(compareWithReferenceAt(-70.1)).toStrictEqual([
-      "Reference t3 bars 9-12 (7.3 s) is silent. Set audioReferenceRange to bars where it has audio.",
+      "Reference t3 bars 9-12 (7.3 s) is silent. Set analysisReferenceRange to bars where it has audio.",
     ]);
   });
 
@@ -624,7 +624,9 @@ describe("readOneTrack include audio with audioReference", () => {
     setupListenerTracks([{ path: MAIN, id: "main", listener: listenerOf() }]);
     registerMockObject("0", { path: livePath.track(9) });
 
-    expect(compare({ audioReference: "t9" })[0]).toMatch(/audioReference/);
+    expect(compare({ analysisReference: "t9" })[0]).toMatch(
+      /analysisReference/,
+    );
   });
 
   describe("a reference the mix hears", () => {
@@ -661,9 +663,9 @@ describe("readOneTrack include audio with audioReference", () => {
 
       const audio = readOneTrack({
         path: "t0",
-        include: ["audio"],
-        audioReference: "t3",
-      }).audio;
+        include: ["audio-analysis"],
+        analysisReference: "t3",
+      }).audioAnalysis;
 
       expect(String(audio)).toContain(`${UNMUTED} ${REPLAY}`);
     });
@@ -686,9 +688,9 @@ describe("readOneTrack include audio with audioReference", () => {
 
       const audio = readOneTrack({
         path,
-        include: ["audio"],
-        audioReference: "t3",
-      }).audio;
+        include: ["audio-analysis"],
+        analysisReference: "t3",
+      }).audioAnalysis;
 
       expect(String(audio)).toContain("vs reference t3 bars 1-4");
     });

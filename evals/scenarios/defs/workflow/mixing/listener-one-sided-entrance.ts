@@ -37,8 +37,8 @@ export const listenerOneSidedEntrance: EvalScenario = {
     "Turn down a quiet part that stands out on one side, by its share of the mix",
   kind: "capability",
   liveSet: "basic-midi-4-track",
-  // The audio include and the listener Skill are left out of small-model mode.
-  requires: { params: ["audioRange"] },
+  // Small-model mode leaves out audio-analysis and the listener Skill.
+  requires: { params: ["analysisRange"] },
 
   setup: async (client) => {
     await addViolinEntrance(client);

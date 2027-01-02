@@ -37,8 +37,8 @@ export const listenerArrangementSection: EvalScenario = {
     "Play an arrangement section for the listener itself, stopping at its end",
   kind: "capability",
   liveSet: "basic-with-drum-and-lead-clips",
-  // The audio include and the listener Skill are left out of small-model mode.
-  requires: { params: ["audioRange"] },
+  // Small-model mode leaves out audio-analysis and the listener Skill.
+  requires: { params: ["analysisRange"] },
 
   setup: async (client) => {
     // The sample is two bars long, so it fills bars 1-2.

@@ -108,11 +108,11 @@ describe("playback - a stop during another call's hold", () => {
     const played = await playback(PLAY);
 
     expect(played.autoStop).toBe(CANCELLED);
-    expect(played.listeners).toMatch(/^still measuring/);
+    expect(played.analyzers).toMatch(/^still measuring/);
 
     const stopped = await stop.answer();
 
-    expect(stopped.listeners).toMatch(/^still measuring/);
+    expect(stopped.analyzers).toMatch(/^still measuring/);
   });
 
   it("keeps how the play ended when the stop comes while its listeners finish", async () => {

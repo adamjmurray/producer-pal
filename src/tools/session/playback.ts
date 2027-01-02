@@ -162,7 +162,7 @@ function playbackResult(
     scene,
     sync,
     autoStop,
-    listeners,
+    analyzers,
     loop,
   } = run.outcome ?? {};
 
@@ -174,7 +174,7 @@ function playbackResult(
     ...(scene && { scene }),
     ...(sync != null && { sync }),
     ...(autoStop != null && { autoStop }),
-    ...(listeners != null && { listeners }),
+    ...(analyzers != null && { analyzers }),
     // One entry per clip slot the call named, in the order it named them
     ...(Array.isArray(clip) && clip.length === 0 ? {} : { clip }),
     ...loop,

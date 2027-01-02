@@ -143,14 +143,20 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("PPal MPE Adapter", () => {
     ];
   }
 
-  async function readAudio(track: string, audioRange: string): Promise<string> {
-    const { audio } = await call<{ audio?: string }>("ppal-read-track", {
-      path: track,
-      include: ["audio"],
-      audioRange,
-    });
+  async function readAudio(
+    track: string,
+    analysisRange: string,
+  ): Promise<string> {
+    const { audioAnalysis } = await call<{ audioAnalysis?: string }>(
+      "ppal-read-track",
+      {
+        path: track,
+        include: ["audio-analysis"],
+        analysisRange,
+      },
+    );
 
-    return audio ?? "";
+    return audioAnalysis ?? "";
   }
 
   it("bends the pitch its curve names, and no other", async () => {

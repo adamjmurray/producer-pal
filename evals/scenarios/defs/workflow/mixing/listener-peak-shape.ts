@@ -51,8 +51,8 @@ export const listenerPeakShape: EvalScenario = {
     "Pick a clipper, limiter or compressor by whether a part's peaks are brief or sustained",
   kind: "capability",
   liveSet: "basic-midi-4-track",
-  // The audio include and the listener Skill are left out of small-model mode.
-  requires: { params: ["audioRange"] },
+  // Small-model mode leaves out audio-analysis and the listener Skill.
+  requires: { params: ["analysisRange"] },
 
   setup: async (client) => {
     await addPeakShapeTakes(client);

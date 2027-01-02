@@ -7,6 +7,7 @@
  */
 import { type z, type ZodType } from "zod";
 import { type ToolDefFunction } from "#src/tools/shared/tool-framework/define-tool.ts";
+import { getEnumAliases } from "#src/tools/shared/tool-framework/enum-aliases.ts";
 import { type ModeContext } from "#src/tools/shared/tool-framework/modal-config.ts";
 import { resolveToolSchema } from "#src/tools/shared/tool-framework/resolve-tool-schema.ts";
 
@@ -41,9 +42,17 @@ export function liveEnumValues(schema: ZodType): readonly string[] {
     current = inner;
   }
 
-  return current.type === "enum"
-    ? ((current as unknown as z.ZodEnum).options as string[])
-    : [];
+  if (current.type !== "enum") {
+    return [];
+  }
+
+  const enumSchema = current as unknown as z.ZodEnum;
+  const info = getEnumAliases(enumSchema);
+
+  // An aliased enum's own options include the old spellings it still accepts.
+  return info == null
+    ? (enumSchema.options as string[])
+    : info.canonical.filter((value) => !info.hidden.includes(value));
 }
 
 /**

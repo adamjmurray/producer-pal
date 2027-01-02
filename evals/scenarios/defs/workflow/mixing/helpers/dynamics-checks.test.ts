@@ -21,8 +21,8 @@ describe("readsBarsOf", () => {
   const read = (heading: string, path = "t5,t6"): EvalTurnResult[] =>
     turnsWith({
       name: TOOLS.readTrack,
-      args: { path, include: ["audio"] },
-      result: `[{audio:"${heading}: pk -2 lufs -9"}]`,
+      args: { path, include: ["audio-analysis"] },
+      result: `[{audioAnalysis:"${heading}: pk -2 lufs -9"}]`,
       isError: false,
     });
 

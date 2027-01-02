@@ -13,7 +13,8 @@ models that.
 ## Trying it
 
 Put a `PPal Listener` on each track to measure (it keeps itself last: see
-below), play the bars, then `ppal-read-track` with `include: ["audio"]`.
+below), play the bars, then `ppal-read-track` with
+`include: ["audio-analysis"]`.
 
 ## Who plays the bars
 
@@ -99,7 +100,7 @@ committed.
   The read itself doesn't wait: by then a later call could have moved its track
   or started the next play. The wait is counted in polls, about a second of
   them, since a busy Max holds up the listener and the polls alike. If it runs
-  out, the result says so in `listeners`. A listener switched off gives up on
+  out, the result says so in `analyzers`. A listener switched off gives up on
   its last bar, which keeps its older reading.
 - **Not covered:** a read sent while Live still plays, or right after a stop
   made by hand with no call waiting for it.
@@ -281,15 +282,15 @@ The layout of a piece in the buffer is in the comment at the top of
 together. `BUFFER_MS` must hold all the pieces at 32 kHz. A device is one file
 with its gen~ and script together, so an older device in a Set has the old
 script and doesn't send the newer fields; a read leaves them out and the rest is
-unchanged. They are not part of the `audioCompare` differences, but the second
-range's line of an `audioCompare` shows its own.
+unchanged. They are not part of the `analysisCompare` differences, but the
+second range's line of an `analysisCompare` shows its own.
 
 ### Session clips
 
 The listener also tags each bar with the Session clip slot playing on its track
-(`playing_slot_index`), so `audioRange: "s2"` reads that clip: the latest run of
-bars heard while it alone played. Each bar is tagged with the transport start it
-was heard in. The latest run is the last run of consecutive bar numbers among
+(`playing_slot_index`), so `analysisRange: "s2"` reads that clip: the latest run
+of bars heard while it alone played. Each bar is tagged with the transport start
+it was heard in. The latest run is the last run of consecutive bar numbers among
 the bars from the most recent start that has any of them, with no time
 threshold. A loop is one start, so its bars stay one run however often it wraps.
 After a stop and restart from bar 1, a clip read gives the new bars 1-2, not the
@@ -344,27 +345,27 @@ one for the whole Set, so a change on one track marks every reading older;
 removing a listener counts as a change; and the time is lost when the Producer
 Pal device reloads.
 
-- `audioCompare` adds a second range and the changes worth naming. A before and
-  after pair told models which track changed every time in evals; a single
+- `analysisCompare` adds a second range and the changes worth naming. A before
+  and after pair told models which track changed every time in evals; a single
   snapshot didn't
   ([the numbers](../quality/eval-findings/listener-comparisons.md)).
-- `audioReference` compares the track (normally the main track) with a reference
-  track's listener, such as a muted track holding a reference song. It names
-  each band that differs by 1.5 dB or more and the tracks behind most of it.
-  With `audioCompare` too, both are added. A band that is a ceiling on both
-  sides is left out, since its gap is mostly leakage. With one ceiling, a gap
-  away from it reads "(or more)", and a gap toward it is left out.
+- `analysisReference` compares the track (normally the main track) with a
+  reference track's listener, such as a muted track holding a reference song. It
+  names each band that differs by 1.5 dB or more and the tracks behind most of
+  it. With `analysisCompare` too, both are added. A band that is a ceiling on
+  both sides is left out, since its gap is mostly leakage. With one ceiling, a
+  gap away from it reads "(or more)", and a gap toward it is left out.
 
 A reference song file takes no tool of its own: a muted audio track, the file at
 the section's first bar, listeners there and on the main track. The Skills text
 alone wasn't enough in evals: models said they couldn't read the file, or left
 the reference unmuted and compared each track against it. So the
-`audioReference` description says how, and a read refuses a reference the
+`analysisReference` description says how, and a read refuses a reference the
 compared track hears (it's the main track or a group the reference is in, and
 nothing on the way is muted or silenced by a solo), since those numbers are off.
 Output routing isn't checked. A track is a reference only by being passed as
-`audioReference`, so comparing one track with another is never flagged; it just
-names no contributors. A one-call shortcut was turned down: it would cost a
+`analysisReference`, so comparing one track with another is never flagged; it
+just names no contributors. A one-call shortcut was turned down: it would cost a
 param description on every request and still need the same steering.
 
 ### Mixing before the listener

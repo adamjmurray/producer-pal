@@ -13,7 +13,7 @@ type Profile = NonNullable<Parameters<typeof createMcpServer>[1]>;
 
 const CLIP_HINT = " To hear an audio clip, use include sample-audio.";
 const TRACK_HINT =
-  "; to hear a clip's source audio, use ppal-read-clip with include sample-audio";
+  "; to hear a clip's sample instead, use ppal-read-clip with include sample-audio";
 
 /**
  * @param profile - Server options
@@ -77,7 +77,7 @@ describe("sample-audio in the tool descriptions", () => {
         `"description":"Read clip settings, MIDI notes, audio properties, and automation.${CLIP_HINT} Returns overview by default.`,
       );
       expect(on["ppal-read-track"]).toContain(
-        `audio = measurements from the track's PPal Listener device (not part of *)${TRACK_HINT}. \\"*\\" = all`,
+        `audio-analysis = measurements from the track's PPal Listener device (not part of *)${TRACK_HINT}. \\"*\\" = all`,
       );
       expect(on["ppal-read-track"]?.replace(TRACK_HINT, "")).toBe(
         off["ppal-read-track"],

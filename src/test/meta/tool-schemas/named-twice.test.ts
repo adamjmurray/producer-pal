@@ -479,6 +479,14 @@ const OLD_NAME_VALUES: Record<string, unknown> = {
   loopEnd: "5|1",
   searches: [{ query: "a" }],
   queries: [{ query: "b" }],
+  analysisRange: "1-2",
+  audioRange: "3-4",
+  analysisCompare: "1-2",
+  audioCompare: "3-4",
+  analysisReference: "t1",
+  audioReference: "t2",
+  analysisReferenceRange: "1-2",
+  audioReferenceRange: "3-4",
 };
 
 const ARRANGEMENT = { action: "update-arrangement", path: undefined };

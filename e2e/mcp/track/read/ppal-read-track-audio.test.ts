@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * E2E test for ppal-read-track's `audio` include: a PPal Listener measures a
- * drum loop while the arrangement plays, the read reports it (a range, a
- * compare, a reference), and ppal-delete takes the listener off again. A
+ * E2E test for ppal-read-track's `audio-analysis` include: a PPal Listener
+ * measures a drum loop while the arrangement plays, the read reports it (a
+ * range, a compare, a reference), and ppal-delete takes the listener off again. A
  * listener keeps itself last: devices of any kind added with `d+` land before
  * it. Moved to another track, it leaves its old track's bars behind.
  * Needs the companion devices installed and the remote script, which loads
@@ -28,6 +28,7 @@ import {
   createTestDeviceAt,
   type CreateTrackResult,
   parseToolResult,
+  parseToolResultWithWarnings,
   setupMcpTestContext,
 } from "../../mcp-test-helpers";
 import {
@@ -43,11 +44,11 @@ const BAR_MS = (4 * 60_000) / 108;
 const PLAY_MS = Math.ceil(4 * BAR_MS) + 1500;
 
 interface TrackRead {
-  audio?: string;
+  audioAnalysis?: string;
   devices?: { id?: string; name: string; path?: string }[];
 }
 
-describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
+describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
   requireRemoteScript();
 
   const ctx = setupMcpTestContext();
@@ -61,11 +62,11 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
   async function readAudio(path: string, args: object = {}): Promise<string> {
     const read = await call<TrackRead>("ppal-read-track", {
       path,
-      include: ["audio"],
+      include: ["audio-analysis"],
       ...args,
     });
 
-    return read.audio ?? "";
+    return read.audioAnalysis ?? "";
   }
 
   // A new track comes with the machine's default track preset, and a device
@@ -182,13 +183,13 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     // as the two with the loop.
     const lufs = (text: string): number =>
       Number(/ lufs (-?[\d.]+) /.exec(text)?.[1]);
-    const loopOnly = lufs(await readAudio(mix, { audioRange: "1-2" }));
+    const loopOnly = lufs(await readAudio(mix, { analysisRange: "1-2" }));
 
     expect(Math.abs(lufs(await readAudio(mix)) - loopOnly)).toBeLessThan(1);
 
     // The level spread: quiet, typical and loud loudness in order, and the
     // share of samples above each level, which grows as the level drops.
-    const loop = await readAudio(mix, { audioRange: "1-2" });
+    const loop = await readAudio(mix, { analysisRange: "1-2" });
     const spread = /\| spread (-\d+)\/(-\d+)\/(-\d+) \|/.exec(loop);
 
     expect(spread).not.toBeNull();
@@ -213,32 +214,48 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
     // The silent half differs from the loop.
     const compared = await readAudio(mix, {
-      audioRange: "1-2",
-      audioCompare: "3-4",
+      analysisRange: "1-2",
+      analysisCompare: "3-4",
     });
 
     expect(compared).toMatch(/^bars 1-2 \([\d.]+ s\): pk /);
     expect(compared).toMatch(/\nbars 3-4 \([\d.]+ s\): .*flags silent/);
     expect(compared).toContain("bars 1-2 → bars 3-4");
 
+    // The names these had before read the same.
+    const { data, warnings } = parseToolResultWithWarnings<TrackRead>(
+      await ctx.client!.callTool({
+        name: "ppal-read-track",
+        arguments: {
+          path: mix,
+          include: ["audio"],
+          audioRange: "1-2",
+          audioCompare: "3-4",
+        },
+      }),
+    );
+
+    expect(data.audioAnalysis).toBe(compared);
+    expect(warnings).toHaveLength(2);
+
     // A bar with nothing in it has no width, rather than reading mono.
-    expect(await readAudio(mix, { audioRange: "4" })).toContain(
+    expect(await readAudio(mix, { analysisRange: "4" })).toContain(
       "S/M lo silent mid silent hi silent",
     );
 
     // The same loop on the reference: no band differs.
     const referenced = await readAudio(mix, {
-      audioRange: "1-2",
-      audioReference: reference,
+      analysisRange: "1-2",
+      analysisReference: reference,
     });
 
     expect(referenced).toContain(`vs reference ${reference} bars 1-2`);
     expect(referenced).toContain("no band differs");
 
     const silent = await readAudio(mix, {
-      audioRange: "1-2",
-      audioReference: reference,
-      audioReferenceRange: "4",
+      analysisRange: "1-2",
+      analysisReference: reference,
+      analysisReferenceRange: "4",
     });
 
     expect(silent).toContain(`Reference ${reference} bar 4`);
@@ -248,7 +265,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     // A change after the bars were heard: the read says so.
     await call("ppal-update-track", { path: mix, gainDb: -3 });
 
-    const stale = await readAudio(mix, { audioRange: "1-2" });
+    const stale = await readAudio(mix, { analysisRange: "1-2" });
 
     expect(stale).toMatch(/^bars 1-2 \([\d.]+ s, before your last change\): /);
     expect(stale).toContain("play them again (ppal-playback");
@@ -258,13 +275,13 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
     const after = await call<TrackRead>("ppal-read-track", {
       path: mix,
-      include: ["devices", "audio"],
+      include: ["devices", "audio-analysis"],
     });
 
     expect(after.devices ?? []).not.toContainEqual(
       expect.objectContaining({ name: LISTENER }),
     );
-    expect(after.audio).toMatch(/^No listener on this track/);
+    expect(after.audioAnalysis).toMatch(/^No listener on this track/);
   });
 
   it("credits a measured group once, and says when a bar was heard in part", async () => {
@@ -317,8 +334,8 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     await call("ppal-playback", { action: "stop" });
 
     const referenced = await readAudio("mt", {
-      audioRange: "1-2",
-      audioReference: reference,
+      analysisRange: "1-2",
+      analysisReference: reference,
     });
 
     // The Parent group's listener already hears Inner Loop.
@@ -329,7 +346,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     );
 
     // With no reference, mt gives its balance and the tracks behind every band.
-    const plain = await readAudio("mt", { audioRange: "1-2" });
+    const plain = await readAudio("mt", { analysisRange: "1-2" });
 
     expect(plain).toMatch(/ \| L-R \w+ /);
     expect(plain).toMatch(
@@ -339,7 +356,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
 
     // The bar it stopped in is filed a moment after the stop.
     await expect
-      .poll(async () => await readAudio(loop, { audioRange: "3" }), {
+      .poll(async () => await readAudio(loop, { analysisRange: "3" }), {
         timeout: 5_000,
       })
       .toMatch(/^bar 3 \(heard in part: [\d.]+ of [\d.]+ s\): pk /);
@@ -377,11 +394,11 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     await call("ppal-playback", { action: "stop" });
 
     // Its listener heard the loop, but the mix didn't.
-    expect(await readAudio(silenced, { audioRange: "1-2" })).toMatch(
+    expect(await readAudio(silenced, { analysisRange: "1-2" })).toMatch(
       /^Not in the mix right now: another track is soloed\./,
     );
 
-    const shares = await readAudio("mt", { audioRange: "1-2" });
+    const shares = await readAudio("mt", { analysisRange: "1-2" });
 
     expect(shares).toMatch(
       /^Tracks behind each band \(after fader and pan\): \w+ Audio 2 100%/m,
@@ -416,8 +433,8 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     await sleep(PLAY_MS);
     await call("ppal-playback", { action: "stop" });
 
-    const plainRead = await readAudio(plain, { audioRange: "1-2" });
-    const flippedRead = await readAudio(flipped, { audioRange: "1-2" });
+    const plainRead = await readAudio(plain, { analysisRange: "1-2" });
+    const flippedRead = await readAudio(flipped, { analysisRange: "1-2" });
 
     expect(plainRead).toContain("| corr 1 ");
     expect(plainRead).toContain("S/M lo mono mid mono hi mono");
@@ -460,7 +477,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
         path: `${track}/${slot}`,
       });
       await expect
-        .poll(async () => await readAudio(track, { audioRange: slot }), {
+        .poll(async () => await readAudio(track, { analysisRange: slot }), {
           timeout: 20_000,
           interval: 200,
         })
@@ -470,7 +487,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     await call("ppal-playback", { action: "stop" });
 
     const lines = (
-      await readAudio(track, { audioRange: "s1", audioCompare: "s2" })
+      await readAudio(track, { analysisRange: "s1", analysisCompare: "s2" })
     ).split("\n");
 
     expect(lines[0]).toMatch(/^clip s1 \(bars \d+-\d+, [\d.]+ s\): pk /);
@@ -491,7 +508,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
     await createTestDeviceAt(ctx.client!, LISTENER, track);
 
     await expect
-      .poll(async () => await readAudio(track, { audioRange: "s1" }), {
+      .poll(async () => await readAudio(track, { analysisRange: "s1" }), {
         timeout: 20_000,
         interval: 200,
       })
@@ -541,7 +558,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track include audio", () => {
       .toMatch(/^bars? \d/m);
     await call("ppal-playback", { action: "stop" });
 
-    expect(await readAudio(to, { audioRange: "1-2" })).toMatch(
+    expect(await readAudio(to, { analysisRange: "1-2" })).toMatch(
       /^bars 1-2: nothing measured \(measured: [3-9]/m,
     );
   });

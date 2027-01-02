@@ -31,13 +31,21 @@ export interface ReadTrackArgs {
   /** The Live Set's return tracks, when the caller already read them */
   returnTracks?: ReturnTrackInfo[];
   include?: string[];
-  /** include audio: bars to read */
+  /** include audio-analysis: bars to read */
+  analysisRange?: string;
+  /** include audio-analysis: a second bar range to compare */
+  analysisCompare?: string;
+  /** include audio-analysis: path of a reference track */
+  analysisReference?: string;
+  /** include audio-analysis: the reference's bars */
+  analysisReferenceRange?: string;
+  /** Hidden alias for analysisRange */
   audioRange?: string;
-  /** include audio: a second bar range to compare */
+  /** Hidden alias for analysisCompare */
   audioCompare?: string;
-  /** include audio: path of a reference track */
+  /** Hidden alias for analysisReference */
   audioReference?: string;
-  /** include audio: the reference's bars */
+  /** Hidden alias for analysisReferenceRange */
   audioReferenceRange?: string;
   /**
    * Session clips on this track, when the caller already knows. A Live Set read

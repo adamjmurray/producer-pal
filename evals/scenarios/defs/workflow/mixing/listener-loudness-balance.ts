@@ -13,8 +13,9 @@
  */
 
 import { getAllToolCalls } from "../../../assertions/index.ts";
-import { type EvalScenario, type ToolCall } from "../../../types.ts";
+import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
+import { isTrackAnalysisCall } from "../../clip/audio/track-analysis-call.ts";
 import {
   CHANGE_TOOLS,
   leavesFaderAlone,
@@ -35,10 +36,6 @@ const VIOLINS = "t6";
 // Every track a model could put a listener on, returns and main included.
 const ALL_TRACKS = "t0,t1,t2,t3,t4,t5,t6,rt0,rt1,mt";
 
-const readsAudio = (c: ToolCall): boolean =>
-  c.name === TOOLS.readTrack &&
-  JSON.stringify(c.args.include ?? []).includes("audio");
-
 interface TrackMixer {
   gainDb?: unknown;
 }
@@ -50,8 +47,8 @@ export const listenerLoudnessBalance: EvalScenario = {
     "Balance a bright part against a dark one by loudness, not peak or energy",
   kind: "capability",
   liveSet: "basic-midi-4-track",
-  // The audio include and the listener Skill are left out of small-model mode.
-  requires: { params: ["audioRange"] },
+  // Small-model mode leaves out audio-analysis and the listener Skill.
+  requires: { params: ["analysisRange"] },
 
   setup: async (client) => {
     await addLoudnessTracks(client, [BASSOON, VIOLINS]);
@@ -89,7 +86,7 @@ export const listenerLoudnessBalance: EvalScenario = {
       description: "changes a level after measuring",
       assert: (turns) => {
         const calls = getAllToolCalls(turns, "any");
-        const measured = calls.findIndex(readsAudio);
+        const measured = calls.findIndex(isTrackAnalysisCall);
 
         return (
           measured >= 0 &&

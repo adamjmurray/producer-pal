@@ -195,7 +195,7 @@ function gatherReport(
     sync: syncReport(checked),
     autoStop: stopLine,
     // Playing again, by hand, a listener is busy with that play, not this one.
-    listeners:
+    analyzers:
       measured || playing
         ? undefined
         : "still measuring: the last bar can read as an earlier play",

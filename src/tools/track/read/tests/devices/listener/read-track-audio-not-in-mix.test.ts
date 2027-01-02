@@ -16,12 +16,12 @@ const AFTER =
   ". A listener hears it before the mute, so these numbers aren't what the mix gets from it.";
 
 function firstLine(args: Record<string, unknown>): string {
-  return String(readOneTrack({ include: ["audio"], ...args }).audio).split(
-    "\n",
-  )[0] as string;
+  return String(
+    readOneTrack({ include: ["audio-analysis"], ...args }).audioAnalysis,
+  ).split("\n")[0] as string;
 }
 
-describe("readOneTrack include audio on a track the mix doesn't hear", () => {
+describe("readOneTrack include audio-analysis on a track the mix doesn't hear", () => {
   it("says a muted track isn't in the mix", () => {
     setupListenerTracks([
       { path: T0, id: "t0", mute: true, listener: listenerOf() },

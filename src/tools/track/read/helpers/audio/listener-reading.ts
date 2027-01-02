@@ -358,12 +358,12 @@ function unheardNext(
   }
 
   if (first != null) {
-    return `This track played Session clips${slotsHeard(reading, " (", ")")}: read one with audioRange "s${first}".`;
+    return `This track played Session clips${slotsHeard(reading, " (", ")")}: read one with analysisRange "s${first}".`;
   }
 
   return reading.allBars === ""
     ? `${sentence(playBars(canPlay))}, then read again.`
-    : `Bars count song time, which runs on while Session clips loop, so read audioRange "${reading.latestBars ?? latestRange(reading.allBars)}" now.`;
+    : `Bars count song time, which runs on while Session clips loop, so read analysisRange "${reading.latestBars ?? latestRange(reading.allBars)}" now.`;
 }
 
 /**

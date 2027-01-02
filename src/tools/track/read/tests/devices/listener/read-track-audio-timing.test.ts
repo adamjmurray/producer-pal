@@ -27,7 +27,11 @@ const REPLAY =
 const CHANGE_AT = 5000;
 
 function audioLines(args: Record<string, unknown> = {}): string[] {
-  const audio = readOneTrack({ path: "t0", include: ["audio"], ...args }).audio;
+  const audio = readOneTrack({
+    path: "t0",
+    include: ["audio-analysis"],
+    ...args,
+  }).audioAnalysis;
 
   // Without the two closing lines.
   return String(audio).split("\n").slice(0, -2);
@@ -37,7 +41,7 @@ function heard(first: number, last: number): Partial<ListenerReply> {
   return { firstHeardAt: first, lastHeardAt: last };
 }
 
-describe("readOneTrack include audio, heard before or after a change", () => {
+describe("readOneTrack include audio-analysis, heard before or after a change", () => {
   beforeEach(() => {
     resetMixChange();
     noteMixChange("ppal-update-device", {}, CHANGE_AT);
@@ -80,7 +84,7 @@ describe("readOneTrack include audio, heard before or after a change", () => {
       },
     ]);
 
-    const lines = audioLines({ audioRange: "1-4", audioCompare: "5-8" });
+    const lines = audioLines({ analysisRange: "1-4", analysisCompare: "5-8" });
 
     expect(lines[0]).toMatch(/^bars 1-4 \(7\.3 s, before your last change\): /);
     expect(lines[1]).toMatch(/^bars 5-8 \(7\.3 s, after your last change\): /);
@@ -97,7 +101,7 @@ describe("readOneTrack include audio, heard before or after a change", () => {
       },
     ]);
 
-    expect(audioLines({ audioReference: "t3" })[1]).toMatch(
+    expect(audioLines({ analysisReference: "t3" })[1]).toMatch(
       /^vs reference t3 bars 1-4 \(7\.3 s\): /,
     );
   });

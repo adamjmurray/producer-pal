@@ -347,7 +347,7 @@ describe("hosted plug-ins", () => {
 
   it("reads the listener", () => {
     expect(chunkCode["live-api-adapter"]).toContain("listener_read");
-    expect(chunkCode["mcp-server"]).toContain("audioReference");
+    expect(chunkCode["mcp-server"]).toContain("analysisReference");
   });
 
   it.each(NODE_BUNDLES)("%s: embeds every companion device", (name) => {

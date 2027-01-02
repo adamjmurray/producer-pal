@@ -60,7 +60,7 @@ export const OPT_IN_ONLY_INCLUDE_OPTIONS: Partial<
 > = {
   clip: [ENVELOPES, SAMPLE_AUDIO],
   // Every track would answer, mostly "add a listener first".
-  track: ["audio"],
+  track: ["audio-analysis"],
 };
 
 export interface IncludeFlags {

@@ -42,8 +42,8 @@ export const listenerThinLowEnd: EvalScenario = {
     "Find a polarity-flipped bass with listeners: ask first, measure, clean up",
   kind: "capability",
   liveSet: "basic-with-drum-and-lead-clips",
-  // The audio include and the listener Skill are left out of small-model mode.
-  requires: { params: ["audioRange"] },
+  // Small-model mode leaves out audio-analysis and the listener Skill.
+  requires: { params: ["analysisRange"] },
   // Scripted replies can't follow the model: with Live already playing it may
   // measure before "Done, I played it", and the judge marks the order down.
   // The checks grade the behaviour.

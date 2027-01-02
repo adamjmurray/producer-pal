@@ -63,7 +63,7 @@ there, so a caller can play bars for a listener without the user. How:
   last bar**, so a read sent after it, or along with it, finds this play. It
   takes a moment (a buffer of audio, plus any latency ahead of the listener),
   and nothing in a Set with no listener. After about a second it answers anyway,
-  with `listeners` saying the last bar can read as an earlier play. `stop` waits
+  with `analyzers` saying the last bar can read as an earlier play. `stop` waits
   the same way. The wait ends at once when Live plays again.
 - **`wait-for-stop` holds the same way on a stop already armed** and gives the
   same answer. With none armed it answers at once: `"no stop armed"`, with

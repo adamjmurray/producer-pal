@@ -118,10 +118,11 @@ describe("library-listen", () => {
   });
 
   it.each([
+    [["audio-analysis"], false],
+    [["devices", "audio-analysis"], false],
+    ["audio-analysis", false],
+    ['["audio-analysis"]', false],
     [["audio"], false],
-    [["devices", "audio"], false],
-    ["audio", false],
-    ['["audio"]', false],
     [["sample-audio"], true],
     [["session-clips", "sample"], true],
     [undefined, true],
@@ -132,7 +133,7 @@ describe("library-listen", () => {
   });
 
   it("counts a track read that failed, and no other tool", () => {
-    const args = { include: ["audio"] };
+    const args = { include: ["audio-analysis"] };
 
     expect(grade(readNoMeasurements, "ppal-read-track", args, "no", true)).toBe(
       false,

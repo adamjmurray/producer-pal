@@ -21,11 +21,11 @@ function lineWith(overrides: Record<string, unknown>): string {
   ]);
 
   return String(
-    readOneTrack({ trackIndex: 0, include: ["audio"] }).audio,
+    readOneTrack({ trackIndex: 0, include: ["audio-analysis"] }).audioAnalysis,
   ).split("\n")[0]!;
 }
 
-describe("readOneTrack include audio, level spread", () => {
+describe("readOneTrack include audio-analysis, level spread", () => {
   it("shows the loudness spread in whole LUFS and the time above each level", () => {
     expect(
       lineWith({
@@ -112,7 +112,7 @@ describe("readOneTrack include audio, level spread", () => {
     );
   });
 
-  it("prints the second range's own spread, time above and spike with audioCompare", () => {
+  it("prints the second range's own spread, time above and spike with analysisCompare", () => {
     setupListenerTracks([
       {
         path: T0,
@@ -132,10 +132,10 @@ describe("readOneTrack include audio, level spread", () => {
     const lines = String(
       readOneTrack({
         trackIndex: 0,
-        include: ["audio"],
-        audioRange: "1-4",
-        audioCompare: "5-8",
-      }).audio,
+        include: ["audio-analysis"],
+        analysisRange: "1-4",
+        analysisCompare: "5-8",
+      }).audioAnalysis,
     ).split("\n");
 
     expect(lines[0]).toContain(

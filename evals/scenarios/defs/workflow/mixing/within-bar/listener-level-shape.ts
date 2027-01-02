@@ -36,8 +36,8 @@ export const listenerLevelShape: EvalScenario = {
     "Tell a part that rises through each bar from one that falls through it",
   kind: "capability",
   liveSet: "basic-midi-4-track",
-  // The audio include and the listener Skill are left out of small-model mode.
-  requires: { params: ["audioRange"] },
+  // Small-model mode leaves out audio-analysis and the listener Skill.
+  requires: { params: ["analysisRange"] },
 
   setup: async (client) => {
     await addLevelShapeTakes(client);

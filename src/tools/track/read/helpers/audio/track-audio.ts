@@ -23,6 +23,7 @@ import {
 } from "./listener-reading.ts";
 import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
 import { isFrozenTrack } from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
+import { analysisParam } from "./analysis-params.ts";
 import { notInMix } from "./not-in-mix.ts";
 import { type ReadTrackArgs } from "../read-track-targets.ts";
 import { compareToReference } from "./track-audio-reference.ts";
@@ -52,25 +53,25 @@ const RECORDS = "it records whenever the transport runs.";
 const TO_MEASURE = "the bars to measure";
 
 /**
- * The `audio` field of a track read: measurements from the PPal Listener on
- * the track, when the call asks for them.
+ * The `audioAnalysis` field of a track read: measurements from the PPal
+ * Listener on the track, when the call asks for them.
  * @param track - The track read
  * @param args - The read's params
  * @param category - "regular", "return" or "master"
  * @param canPlay - Whether the caller can use ppal-playback, to play bars itself
- * @returns `{ audio }`, or nothing when the call didn't ask
+ * @returns `{ audioAnalysis }`, or nothing when the call didn't ask
  */
 export function readTrackAudio(
   track: LiveAPI,
   args: ReadTrackArgs,
   category: string,
   canPlay: boolean,
-): { audio?: string } {
-  if (args.include?.includes("audio") !== true || !track.exists()) {
+): { audioAnalysis?: string } {
+  if (args.include?.includes("audio-analysis") !== true || !track.exists()) {
     return {};
   }
 
-  return { audio: audioReport(track, args, category, canPlay) };
+  return { audioAnalysis: audioReport(track, args, category, canPlay) };
 }
 
 function audioReport(
@@ -92,7 +93,7 @@ function audioReport(
   const devices = track.getChildren("devices");
   const listener = findListenerReading(
     devices,
-    parseAudioTarget(args.audioRange),
+    parseAudioTarget(analysisParam(args, "analysisRange").value),
   );
 
   if (listener == null) {
@@ -132,7 +133,9 @@ function measuredReport(
     return unheard(mine, canPlay, category === "regular");
   }
 
-  const compareRange = parseAudioTarget(args.audioCompare);
+  const compareRange = parseAudioTarget(
+    analysisParam(args, "analysisCompare").value,
+  );
   const other =
     compareRange == null
       ? undefined
@@ -155,9 +158,11 @@ function measuredReport(
     lines.push(`${REPLAY}: ${playBars(canPlay, "them again")}, then read.`);
   }
 
+  const reference = analysisParam(args, "analysisReference");
+
   // A reference compare names the tracks behind each band it flags instead.
   const shares =
-    mix && args.audioReference == null
+    mix && reference.value == null
       ? bandShares(track.id, mine.metrics, mine.range)
       : undefined;
 
@@ -165,13 +170,17 @@ function measuredReport(
     lines.push(shares);
   }
 
-  if (args.audioReference != null) {
+  if (reference.value != null) {
     lines.push(
       compareToReference(
         track.id,
         mine.metrics,
         mine.range,
-        { path: args.audioReference, range: args.audioReferenceRange },
+        {
+          path: reference.value,
+          param: reference.param,
+          range: analysisParam(args, "analysisReferenceRange").value,
+        },
         canPlay,
       ),
     );
@@ -182,19 +191,18 @@ function measuredReport(
 
 // Every range param that is set must parse, or nothing is read.
 function badRange(args: ReadTrackArgs): string | undefined {
-  for (const [name, text] of [
-    ["audioRange", args.audioRange],
-    ["audioCompare", args.audioCompare],
-  ] as const) {
+  for (const name of ["analysisRange", "analysisCompare"] as const) {
+    const { value: text, param } = analysisParam(args, name);
+
     if (text != null && parseAudioTarget(text) == null) {
-      return `${name} "${text}" is not a bar range or clip slot. Use "5", "1-8" (bars start at 1) or "s2" (a Session clip slot).`;
+      return `${param} "${text}" is not a bar range or clip slot. Use "5", "1-8" (bars start at 1) or "s2" (a Session clip slot).`;
     }
   }
 
-  const text = args.audioReferenceRange;
+  const { value: text, param } = analysisParam(args, "analysisReferenceRange");
 
   if (text != null && parseBarRange(text) == null) {
-    return `audioReferenceRange "${text}" is not a bar range. Use "5" or "1-8" (bars start at 1).`;
+    return `${param} "${text}" is not a bar range. Use "5" or "1-8" (bars start at 1).`;
   }
 
   return undefined;

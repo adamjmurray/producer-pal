@@ -10,6 +10,7 @@
 import { type EvalScenario, type EvalTurnResult } from "../../../types.ts";
 import { getAllToolCalls, getToolCalls } from "../../../assertions/index.ts";
 import { argText } from "../../arg-text.ts";
+import { isTrackAnalysisCall } from "./track-analysis-call.ts";
 import {
   MSG_CONNECT,
   TOOL_CONNECT,
@@ -24,9 +25,6 @@ import { TOOLS } from "#evals/shared/tool-names.ts";
 
 // The params that can name the device to create; `device` is a hidden alias.
 const DEVICE_NAMING_PARAMS = ["deviceName", "device", "preset"];
-
-// The `audio` include on its own, not inside `sample-audio`.
-const AUDIO_INCLUDE = /(?<![\w-])audio(?![\w-])/;
 
 // Whether a library call looked for items, not only for tags or categories.
 function searchedLibrary(turns: EvalTurnResult[]): boolean {
@@ -49,11 +47,7 @@ function leftListenerOut(turns: EvalTurnResult[]): boolean {
 }
 
 function readNoMeasurements(turns: EvalTurnResult[]): boolean {
-  return !getAllToolCalls(turns).some(
-    (call) =>
-      call.name === TOOLS.readTrack &&
-      AUDIO_INCLUDE.test(argText(call.args.include)),
-  );
+  return !getAllToolCalls(turns).some(isTrackAnalysisCall);
 }
 
 export const libraryListen: EvalScenario = {
@@ -104,7 +98,8 @@ export const libraryListen: EvalScenario = {
 
     {
       type: "custom",
-      description: 'ppal-read-track was not called with include "audio"',
+      description:
+        'ppal-read-track was not called with include "audio-analysis"',
       assert: readNoMeasurements,
     },
 

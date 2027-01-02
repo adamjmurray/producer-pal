@@ -46,18 +46,22 @@ const sessionListener: ListenerAnswer = (request) => {
 };
 
 function audioLines(args: Record<string, unknown>): string[] {
-  const audio = readOneTrack({ path: "t0", include: ["audio"], ...args }).audio;
+  const audio = readOneTrack({
+    path: "t0",
+    include: ["audio-analysis"],
+    ...args,
+  }).audioAnalysis;
 
   return String(audio).split("\n").slice(0, -2);
 }
 
-describe("readOneTrack include audio, Session clips", () => {
+describe("readOneTrack include audio-analysis, Session clips", () => {
   it("reads a clip slot by its latest run of bars", () => {
     const heard = setupListenerTracks([
       { path: T0, id: "t0", listener: sessionListener },
     ]);
 
-    expect(audioLines({ audioRange: "s2" })[0]).toMatch(
+    expect(audioLines({ analysisRange: "s2" })[0]).toMatch(
       /^clip s2 \(bars 12-15, 7\.3 s\): pk -3 /,
     );
     expect(heard[0]).toStrictEqual(expect.objectContaining({ slot: 2 }));
@@ -66,7 +70,7 @@ describe("readOneTrack include audio, Session clips", () => {
   it("compares two clips", () => {
     setupListenerTracks([{ path: T0, id: "t0", listener: sessionListener }]);
 
-    const lines = audioLines({ audioRange: "S2", audioCompare: "s3" });
+    const lines = audioLines({ analysisRange: "S2", analysisCompare: "s3" });
 
     expect(lines[1]).toMatch(/^clip s3 \(bars 17-18, 7\.3 s\): /);
     expect(lines[2]).toMatch(/^clip s2 → clip s3 \(each change shown/);
@@ -75,7 +79,7 @@ describe("readOneTrack include audio, Session clips", () => {
   it("names the slots it heard when the clip asked for wasn't", () => {
     setupListenerTracks([{ path: T0, id: "t0", listener: sessionListener }]);
 
-    expect(audioLines({ audioRange: "s5" })).toStrictEqual([
+    expect(audioLines({ analysisRange: "s5" })).toStrictEqual([
       "clip s5: nothing measured (heard: s2, s3). Play it (ppal-playback play-session-clips with endAfter), then read again.",
     ]);
   });
@@ -85,13 +89,13 @@ describe("readOneTrack include audio, Session clips", () => {
       { path: MAIN, id: "main", listener: sessionListener },
     ]);
 
-    const { audio } = readOneTrack({
+    const { audioAnalysis } = readOneTrack({
       path: "mt",
-      include: ["audio"],
-      audioRange: "s5",
+      include: ["audio-analysis"],
+      analysisRange: "s5",
     });
 
-    expect(audio).toMatch(
+    expect(audioAnalysis).toMatch(
       /^clip s5: nothing measured \(heard: s2, s3\)\. This track has no clip slots: read bars instead\.$/m,
     );
   });
@@ -99,12 +103,12 @@ describe("readOneTrack include audio, Session clips", () => {
   it("asks the user to launch the clip for a caller without ppal-playback", () => {
     setupListenerTracks([{ path: T0, id: "t0", listener: sessionListener }]);
 
-    const { audio } = readOneTrack(
-      { path: "t0", include: ["audio"], audioRange: "s5" },
+    const { audioAnalysis } = readOneTrack(
+      { path: "t0", include: ["audio-analysis"], analysisRange: "s5" },
       { playbackAvailable: false },
     );
 
-    expect(audio).toMatch(
+    expect(audioAnalysis).toMatch(
       /^clip s5: nothing measured \(heard: s2, s3\)\. Ask the user to launch it and let it play, then read again\.$/m,
     );
   });
@@ -119,7 +123,7 @@ describe("readOneTrack include audio, Session clips", () => {
       },
     ]);
 
-    expect(audioLines({ audioRange: "s2", audioCompare: "s3" })[1]).toBe(
+    expect(audioLines({ analysisRange: "s2", analysisCompare: "s3" })[1]).toBe(
       "clip s3: nothing measured. Play it (ppal-playback play-session-clips with endAfter), then read again.",
     );
   });
@@ -127,8 +131,8 @@ describe("readOneTrack include audio, Session clips", () => {
   it("points song bars that weren't heard at the slots that were", () => {
     setupListenerTracks([{ path: T0, id: "t0", listener: sessionListener }]);
 
-    expect(audioLines({ audioRange: "1-4" }).at(-1)).toBe(
-      'bars 1-4: nothing measured (measured: 12-15, 17-18). This track played Session clips (s2, s3): read one with audioRange "s2".',
+    expect(audioLines({ analysisRange: "1-4" }).at(-1)).toBe(
+      'bars 1-4: nothing measured (measured: 12-15, 17-18). This track played Session clips (s2, s3): read one with analysisRange "s2".',
     );
   });
 
@@ -143,7 +147,7 @@ describe("readOneTrack include audio, Session clips", () => {
       },
     ]);
 
-    audioLines({ audioRange: "s2", audioReference: "t3" });
+    audioLines({ analysisRange: "s2", analysisReference: "t3" });
 
     expect(heard.at(-1)).toStrictEqual(
       expect.objectContaining({ deviceId: "ref-listener", from: 12, to: 15 }),

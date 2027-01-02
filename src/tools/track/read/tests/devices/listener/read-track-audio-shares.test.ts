@@ -45,10 +45,12 @@ const eachBand = (text: string): string =>
   LISTENER_BANDS.map((band) => `${band} ${text}`).join(" | ");
 
 function audioOf(path: string, args: Record<string, unknown> = {}): string {
-  return String(readOneTrack({ path, include: ["audio"], ...args }).audio);
+  return String(
+    readOneTrack({ path, include: ["audio-analysis"], ...args }).audioAnalysis,
+  );
 }
 
-describe("readOneTrack include audio, left vs right and band shares", () => {
+describe("readOneTrack include audio-analysis, left vs right and band shares", () => {
   it("shows left minus right per band on the main track", () => {
     setupListenerTracks([
       { path: MAIN, id: "main", listener: listenerOf(sided(3)) },
@@ -317,7 +319,9 @@ describe("readOneTrack include audio, left vs right and band shares", () => {
     ]);
 
     expect(
-      audioOf("mt", { audioRange: "1", audioCompare: "2" }).split("\n")[2],
+      audioOf("mt", { analysisRange: "1", analysisCompare: "2" }).split(
+        "\n",
+      )[2],
     ).toMatch(
       /air dBFS -36→≤-60, sub L-R \+6→\+2, bass L-R \+6→\+2, lmid L-R \+6→\+2, mid L-R \+6→\+2, pres L-R \+6→\+2, bril L-R \+6→\+2$/,
     );

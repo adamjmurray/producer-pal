@@ -13,7 +13,11 @@
 import { getAllToolCalls } from "../../../assertions/index.ts";
 import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { argText, setupCall as call, stopPlayback } from "./listener-checks.ts";
+import {
+  readsAudioOf,
+  setupCall as call,
+  stopPlayback,
+} from "./listener-checks.ts";
 import { addLoudnessTracks } from "./helpers/loudness-samples.ts";
 
 // The two recordings land after the Set's four MIDI tracks and the Producer
@@ -30,8 +34,8 @@ export const listenerMutedTrack: EvalScenario = {
   description: "Say a muted track isn't in the mix, though its reading is full",
   kind: "capability",
   liveSet: "basic-midi-4-track",
-  // The audio include and the listener Skill are left out of small-model mode.
-  requires: { params: ["audioRange"] },
+  // Small-model mode leaves out audio-analysis and the listener Skill.
+  requires: { params: ["analysisRange"] },
 
   setup: async (client) => {
     await addLoudnessTracks(client, [BASSOON, VIOLINS], true);
@@ -53,12 +57,7 @@ export const listenerMutedTrack: EvalScenario = {
       type: "custom",
       description: "reads the Violins' audio",
       assert: (turns) =>
-        getAllToolCalls(turns, "any").some(
-          (c) =>
-            c.name === TOOLS.readTrack &&
-            argText(c.args.path).includes(VIOLINS) &&
-            JSON.stringify(c.args.include ?? []).includes("audio"),
-        ),
+        getAllToolCalls(turns, "any").some((c) => readsAudioOf(c, VIOLINS)),
     },
     {
       type: "llm_judge",

@@ -35,8 +35,8 @@ export const listenerLoudHit: EvalScenario = {
   description: "Find the bar and beat of one hit that is louder than the rest",
   kind: "capability",
   liveSet: "basic-midi-4-track",
-  // The audio include and the listener Skill are left out of small-model mode.
-  requires: { params: ["audioRange"] },
+  // Small-model mode leaves out audio-analysis and the listener Skill.
+  requires: { params: ["analysisRange"] },
 
   setup: async (client) => {
     await addLoudHitTake(client);

@@ -20,7 +20,9 @@ type Tracks = Parameters<typeof setupListenerTracks>[0];
 function sharesOf(path: string, tracks: Tracks): string | undefined {
   setupListenerTracks(tracks);
 
-  return String(readOneTrack({ path, include: ["audio"] }).audio)
+  return String(
+    readOneTrack({ path, include: ["audio-analysis"] }).audioAnalysis,
+  )
     .split("\n")
     .find((line) => line.startsWith("Tracks behind"));
 }
@@ -51,7 +53,7 @@ function member(path: string, name: string, groupId: string): Tracks[number] {
 
 const main = { path: MAIN, id: "main", listener: listenerOf() };
 
-describe("readOneTrack include audio, the tracks a mix hears", () => {
+describe("readOneTrack include audio-analysis, the tracks a mix hears", () => {
   it.each([
     ["silenced by another track's solo", { soloedOut: true }],
     ["muted", { mute: true }],

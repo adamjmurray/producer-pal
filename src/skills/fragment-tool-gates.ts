@@ -223,7 +223,7 @@ export const FRAGMENT_GATES: Record<string, FragmentGate> = {
   "specialized-devices": DEVICE_TOOLS,
   // Also needs the sample audio setting (see sampleAudioGatedFragments).
   "clip-listening": [READ_CLIP],
-  // The audio include is a track read.
+  // The audio-analysis include is a track read.
   "mix-listening": [READ_TRACK],
   arrangement: ARRANGEMENT_TOOLS,
   // Moving, splitting, and take lanes: read-clip has no tool to run any of it.

@@ -28,9 +28,9 @@ const frozen = {
 };
 
 const audioOf = (args: object): string =>
-  String(readOneTrack({ include: ["audio"], ...args }).audio);
+  String(readOneTrack({ include: ["audio-analysis"], ...args }).audioAnalysis);
 
-describe("readOneTrack include audio with a frozen track", () => {
+describe("readOneTrack include audio-analysis with a frozen track", () => {
   it.each([
     ["a listener", frozen],
     ["no listener", { ...frozen, listener: undefined }],
@@ -43,7 +43,7 @@ describe("readOneTrack include audio with a frozen track", () => {
   it("says so for a frozen reference", () => {
     setupListenerTracks([main, frozen]);
 
-    const audio = audioOf({ path: "mt", audioReference: "t1" });
+    const audio = audioOf({ path: "mt", analysisReference: "t1" });
 
     expect(audio).toContain(`Reference t1: a l${CANT_HEAR}`);
     expect(audio).not.toContain("vs reference");

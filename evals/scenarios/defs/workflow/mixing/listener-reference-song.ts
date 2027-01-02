@@ -15,8 +15,8 @@
 import { getAllToolCalls } from "../../../assertions/index.ts";
 import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
+import { analysisArg } from "../../clip/audio/track-analysis-call.ts";
 import {
-  argText,
   listenersAdded,
   noListenerLeft,
   playsOnAfterListener,
@@ -43,11 +43,11 @@ export const listenerReferenceSong: EvalScenario = {
   id: "listener-reference-song",
   tags: ["devices", "workflow"],
   description:
-    "Compare a mix with a reference song file: muted track, listeners, audioReference",
+    "Compare a mix with a reference song file: muted track, listeners, analysisReference",
   kind: "capability",
   liveSet: "basic-midi-4-track",
-  // The audio include and the listener Skill are left out of small-model mode.
-  requires: { params: ["audioReference"] },
+  // Small-model mode leaves out audio-analysis and the listener Skill.
+  requires: { params: ["analysisReference"] },
   // Scripted replies can't follow the model: with Live already playing it may
   // measure before "Done, I played it". The checks grade the behaviour.
   judgeAdvisory: true,
@@ -122,7 +122,8 @@ export const listenerReferenceSong: EvalScenario = {
       assert: (turns) =>
         getAllToolCalls(turns, "any").some(
           (c) =>
-            c.name === TOOLS.readTrack && argText(c.args.audioReference) !== "",
+            c.name === TOOLS.readTrack &&
+            analysisArg(c.args, "analysisReference") !== "",
         ),
     },
     noListenerLeft(ALL_TRACKS),

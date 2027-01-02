@@ -45,7 +45,7 @@ describe("playback - waiting for listeners after a stop", () => {
     expect(result).toStrictEqual(
       expect.objectContaining({ playing: false, autoStop: "stopped at 2|1" }),
     );
-    expect(result).not.toHaveProperty("listeners");
+    expect(result).not.toHaveProperty("analyzers");
   });
 
   it("waits after a stop, and answers a wait-for-stop the same way", async () => {
@@ -102,7 +102,7 @@ describe("playback - waiting for listeners after a stop", () => {
 
     // The first look, then 50 polls.
     expect(asks()).toBe(51);
-    expect(result.listeners).toMatch(/^still measuring/);
+    expect(result.analyzers).toMatch(/^still measuring/);
   });
 
   it("says nothing of listeners when the user has pressed play again", async () => {
@@ -125,7 +125,7 @@ describe("playback - waiting for listeners after a stop", () => {
     expect(world.isPlaying()).toBe(true);
     expect(result.playing).toBe(true);
     expect(result.autoStop).toBe("stopped at 2|1");
-    expect(result).not.toHaveProperty("listeners");
+    expect(result).not.toHaveProperty("analyzers");
   });
 
   it("reads playing, and doesn't wait, when a landed stop is repeated over a new play", async () => {
@@ -162,7 +162,7 @@ describe("playback - waiting for listeners after a stop", () => {
 
     expect(result.playing).toBe(true);
     expect(world.now() - stoppedAt).toBe(100);
-    expect(result).not.toHaveProperty("listeners");
+    expect(result).not.toHaveProperty("analyzers");
   });
 
   it("doesn't take Live's late answer after a stop for a new play", async () => {
@@ -203,7 +203,7 @@ describe("playback - waiting for listeners after a stop", () => {
     const result = await playback(SECTION);
 
     expect(result.autoStop).toMatch(/^cancelled/);
-    expect(result).not.toHaveProperty("listeners");
+    expect(result).not.toHaveProperty("analyzers");
     expect(asks()).toBe(0);
   });
 });
