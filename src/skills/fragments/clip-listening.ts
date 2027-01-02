@@ -16,4 +16,4 @@ To hear a clip, call \`ppal-read-clip\` with \`include: ["sample-audio"]\`. If y
 
 You hear the whole source file: no clip start/end or loop, no warp, pitch or gain, and no track devices. To hear those, or several tracks together, record a short section to an audio track, then listen to the new clip.
 
-Getting the audio back isn't hearing it: if your app needs you to pass it to your audio input, do that. If \`sampleAudio\` says \`attached\` and you still can't hear it, say so. If it says the file may be unreadable, try it, and say so if you can't hear it. \`not attached\` means there is nothing to hear.`;
+Getting the audio back isn't hearing it: if your app needs you to pass it to your audio input, do that. If \`sampleAudio\` says \`attached\` and you still can't hear it, say so. If it says the file may be unreadable, try it, and say so if you can't hear it. \`not attached\` means there is nothing to hear, and says why: if the clip is still recording, read it again once it stops.`;

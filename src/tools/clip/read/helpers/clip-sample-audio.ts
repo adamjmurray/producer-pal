@@ -114,7 +114,7 @@ function decodeFile(
 
 /**
  * Group the clips by source file, so one they share is checked, counted and
- * sent once. A clip with no file gets its note here.
+ * sent once. A clip with no file to send gets its note here.
  * @param entries - The clips the call read, in result order
  * @returns The clips using each file, in result order
  */
@@ -124,7 +124,11 @@ function groupByFile(entries: ReadClipResult[]): Map<string, ReadClipResult[]> {
   for (const entry of entries) {
     const file = sourceFile(entry);
 
-    if (file != null) {
+    if (entry.type === "audio" && entry.recording) {
+      // Live writes the file's header when the take ends: until then, no player
+      // can open it.
+      entry.sampleAudio = notAttached("the clip is still recording");
+    } else if (file != null) {
       clipsByFile.set(file, [...(clipsByFile.get(file) ?? []), entry]);
     } else if (entry.type === "audio") {
       entry.sampleAudio = notAttached("the clip has no file");

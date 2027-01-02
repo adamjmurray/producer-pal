@@ -18,6 +18,10 @@ import {
   setupMcpTestContext,
   sleep,
 } from "../../mcp-test-helpers";
+import {
+  expectOneWav,
+  readSampleAudio,
+} from "../../clip/read/sample-audio-test-helpers.ts";
 import { playbackCalls } from "../../control/helpers/playback-test-helpers.ts";
 import {
   createTestTrack,
@@ -121,6 +125,33 @@ describe("ppal-playback play-session-clips with record", () => {
       expect(second.beats).toBeCloseTo(8, 3);
       expect(first.sampleFile).toMatch(/\.(wav|aif|aiff)$/i);
       expect(second.sampleFile).toMatch(/\.(wav|aif|aiff)$/i);
+    },
+    TEST_MS,
+  );
+
+  it(
+    "sends a take's audio only once it has stopped recording",
+    async (testCtx) => {
+      await skipWithCountIn(ctx.client!, testCtx);
+      const slot = `${await track("audio")}/s0`;
+
+      await playback({ action: PLAY, path: slot, record: true });
+      await sleep(1500);
+
+      const during = await readSampleAudio(slot);
+
+      expect(parseToolResult(during)).toStrictEqual(
+        expect.objectContaining({
+          recording: true,
+          sampleAudio: "not attached: the clip is still recording",
+        }),
+      );
+      expect(during.content.some(({ type }) => type === "audio")).toBe(false);
+
+      await callPlayback({ action: "stop" });
+      await sleep(500);
+
+      expectOneWav(await readSampleAudio(slot));
     },
     TEST_MS,
   );

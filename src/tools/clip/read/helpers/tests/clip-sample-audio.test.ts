@@ -157,6 +157,35 @@ describe("readClip include sample-audio", () => {
     expect(context.audioFiles).toStrictEqual(["/takes/ok.wav"]);
   });
 
+  it("holds back a take that is still recording, and sends the rest", async () => {
+    setupAudioClipMock({
+      trackIndex: 0,
+      sceneIndex: 0,
+      clipProps: { file_path: "/takes/partial.wav", is_recording: 1 },
+    });
+    setupMidiClipMock({
+      trackIndex: 0,
+      sceneIndex: 1,
+      clipProps: { is_recording: 1 },
+    });
+    audioClip(2, "/takes/ok.wav");
+    answerCheck([null]);
+
+    const { result, context } = await readAudio("t0/s0,t0/s1,t0/s2");
+
+    expect(
+      (result as ReadClipResult[]).map((e) => e.sampleAudio),
+    ).toStrictEqual([
+      "not attached: the clip is still recording",
+      NOT_AUDIO,
+      "attached",
+    ]);
+    expect(vi.mocked(requestNode).mock.calls[0]?.[1]).toStrictEqual({
+      files: ["/takes/ok.wav"],
+    });
+    expect(context.audioFiles).toStrictEqual(["/takes/ok.wav"]);
+  });
+
   it("sends a file once, however many clips use it", async () => {
     audioClip(0, "/takes/a.wav");
     audioClip(1, "/takes/b.wav");

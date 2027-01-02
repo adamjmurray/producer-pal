@@ -12,6 +12,10 @@ clips.
 - **Every clip's entry says what happened to its file**, in `sampleAudio`. A
   clip with no file to send is still read, and the others still get theirs. A
   target that can't be read keeps its usual skip entry, with no `sampleAudio`.
+- **A clip that is still recording isn't sent.** Live writes the file's header
+  when the take ends, so a partial file can't be played. The clip's `recording`
+  flag goes away once the file is complete. An arrangement take isn't a clip
+  until it ends.
 - **Audio blocks follow the text, in entry order**, one per file sent.
 - **Files are sent as stored, except FLAC and two kinds of AIFF.** Uncompressed
   AIFF is repackaged as WAV (same samples, `audio/wav`) so more models can
@@ -62,6 +66,7 @@ clips.
 | `attached: compressed AIFF, which your model may not be able to read`                        | AIFF-C that neither we nor Live convert       |
 | `attached: same file as clip 123`                                                            | An earlier entry, clip 123, has the same file |
 | `not attached: not an audio clip`                                                            | MIDI, envelope or step sequencer clip         |
+| `not attached: the clip is still recording`                                                  | An audio take that hasn't ended               |
 | `not attached: the clip has no file`                                                         | Live gives no path for it                     |
 | `not attached: file not found`                                                               | The path leads nowhere                        |
 | `not attached: can't read the file`                                                          | No permission, or not a file                  |
