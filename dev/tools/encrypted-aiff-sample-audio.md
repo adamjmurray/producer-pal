@@ -179,11 +179,12 @@ with it.
   starts. Our step is still the one undone, but that write may end up as two
   undo steps. Not tested.
 
-- **The locked-file check on macOS.** It now opens every file it might send, two
-  at a time; before, it opened only AIFFs and FLACs. `EBUSY` isn't expected
-  there, so new takes should go as stored, as before. Worth trying: a new take,
-  several files in one call, and files that are online-only or on a network
-  drive.
+- **The locked-file check on macOS**, on Live 12.4.17: a new Session take and a
+  new arrangement take opened without `EBUSY` and went as stored, byte for byte.
+  A WAV, MP3, FLAC, AIFF and encrypted AIFF in one call were all sent, in order.
+  24 encrypted AIFFs (6.2 MB) took about a third of a second, and one undo after
+  those reads still took back the user's last edit. Not tested: files that are
+  online-only or on a network drive.
 - A drive that really hangs, on either platform. Only simulated.
 
 ## Rejected
