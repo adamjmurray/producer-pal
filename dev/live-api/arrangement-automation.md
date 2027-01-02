@@ -136,7 +136,8 @@ cleared this way either; a flat line overwrites it.
 parameter has a lane, at any playhead position, and 2 when the user has
 overridden it. It reads 0 while the track plays a session clip or is stopped in
 Session (`Song.back_to_arranger` lit, `playing_slot_index` not -1). Session clip
-automation also sets it while the clip plays. It's cheap.
+automation also sets it while the clip plays. It's cheap. `Track.mute` has no
+state of its own: read its mixer's `track_activator` (not probed yet).
 
 **Writing an automated parameter overrides it.** Setting the value of a
 parameter whose state reads 1 (a `DeviceParameter` `value`, a send,

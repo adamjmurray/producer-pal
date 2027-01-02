@@ -174,6 +174,89 @@ describe("readOneTrack - mixer automation", () => {
     expect(result).not.toHaveProperty("detail");
     expect(slotIndexReads(track)).toBe(0);
   });
+
+  describe("mute", () => {
+    it.each([
+      ["muted at the playhead", 1, 1, "muted", "mute"],
+      ["active at the playhead", 0, 1, undefined, "mute"],
+      ["overridden", 1, 2, "muted", "mute (overridden)"],
+    ])(
+      "names an automated mute on a track that is %s",
+      (_label, mute, automationState, state, name) => {
+        setupTrackMixerMocks({
+          trackProperties: { mute },
+          activatorProperties: { automation_state: automationState },
+        });
+
+        const result = readOneTrack({ trackIndex: 0, include: ["mixer"] });
+
+        expect(result.automation).toStrictEqual([name]);
+        expect(result.state).toBe(state);
+        expect(result).not.toHaveProperty("detail");
+      },
+    );
+
+    it("comes after the other fields", () => {
+      setupTrackMixerMocks({
+        volumeProperties: { automation_state: 1 },
+        sendIds: ["send_1"],
+        sendValues: [0],
+        sendProperties: [{ automation_state: 1 }],
+        activatorProperties: { automation_state: 1 },
+      });
+
+      const result = readOneTrack({
+        trackIndex: 0,
+        include: ["mixer"],
+        returnTracks: RETURN_TRACKS.slice(0, 1),
+      });
+
+      expect(result.automation).toStrictEqual([
+        "gainDb",
+        "send A-Echo",
+        "mute",
+      ]);
+    });
+
+    it("is named on a return track", () => {
+      setupTrackMixerMocks({
+        trackPath: String(livePath.returnTrack(0)),
+        trackId: "return1",
+        trackProperties: { has_midi_input: 0, name: "A-Echo" },
+        activatorProperties: { automation_state: 1 },
+      });
+
+      const result = readOneTrack({
+        trackIndex: 0,
+        trackType: "return",
+        include: ["mixer"],
+        returnTracks: RETURN_TRACKS,
+      });
+
+      expect(result.automation).toStrictEqual(["mute"]);
+    });
+
+    it("is never named on the main track, which has none", () => {
+      setupTrackMixerMocks({
+        trackPath: String(livePath.masterTrack()),
+        trackId: "master",
+        trackProperties: { has_midi_input: 0, name: "Master" },
+        activatorProperties: { automation_state: 1 },
+      });
+
+      const result = readOneTrack({ trackType: "master", include: ["mixer"] });
+
+      expect(result).not.toHaveProperty("automation");
+    });
+
+    it("is left out when the mixer has no activator", () => {
+      setupTrackMixerMocks({ activatorExists: false });
+
+      const result = readOneTrack({ trackIndex: 0, include: ["mixer"] });
+
+      expect(result).not.toHaveProperty("automation");
+    });
+  });
 });
 
 /**
