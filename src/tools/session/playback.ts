@@ -129,7 +129,7 @@ export function playback(
  * @param ctx - Internal context object, for the request deadline
  * @returns Result with transport state, as a promise only when the call had
  *   to wait: a synced launch for its loop start, a hold for the stop, or a
- *   PPal Listener to save what it heard before the stop
+ *   PPal Analyzer to save what it measured before the stop
  */
 export function playback(
   args: PlaybackArgs = {},

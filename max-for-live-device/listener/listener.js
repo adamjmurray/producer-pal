@@ -8,7 +8,8 @@
 // `listener_read`, and asks for the Keep Last setting with `listener_info`.
 // Only the addressed device answers those. Every listener answers
 // `listener_status`, which names no device. It ignores every other op, so
-// nothing mistakes it for a plug-in host wrapper.
+// nothing mistakes it for a plug-in host wrapper. The ops and the reply's
+// `listener` keep the device's old name: 2.7.0 devices in saved Sets speak them.
 //
 // With Keep Last on, the device moves itself to the end of its chain whenever a
 // device is added after it, so it hears the whole chain.
@@ -178,6 +179,7 @@ let barSlot = NO_SLOT;
 // every listener holding their device ids, so each can tell the others from
 // other devices even after a rename.
 const KEEP_LAST = "keeplast";
+// The old name stays, or this device and a 2.7.0 one in a chain miss each other.
 const REGISTRY = "ppal-listener-ids";
 const MAX_AUDIO_EFFECT = "MxDeviceAudioEffect";
 let devicesApi = null;

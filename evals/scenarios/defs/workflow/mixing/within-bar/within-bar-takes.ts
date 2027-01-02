@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Recordings whose answer lies inside a bar. A listener reading covers whole
+ * Recordings whose answer lies inside a bar. An analyzer reading covers whole
  * bars, so these show whether a model can still find it (say, by playing part
  * of a bar) or needs a finer reading.
  */
@@ -30,7 +30,7 @@ export const SHAPE_DB = 9;
 
 const LOUD_INDEX = (LOUD_BAR - 1) * 4 + LOUD_BEAT - 1;
 
-// The listener measures in slices of about 100 ms that start on each beat, so a
+// The analyzer measures in slices of about 100 ms that start on each beat, so a
 // hit right on the beat could straddle two of them.
 const HIT_DELAY = 0.03;
 
@@ -47,7 +47,7 @@ const SHAPES: Take[] = [
 ];
 
 /**
- * Add an eight-bar recording of a hit on every beat, with a PPal Listener. One
+ * Add an eight-bar recording of a hit on every beat, with a PPal Analyzer. One
  * hit is louder than the rest.
  * @param client - The MCP client
  */
@@ -56,7 +56,7 @@ export async function addLoudHitTake(client: Client): Promise<void> {
 }
 
 /**
- * Add two eight-bar recordings of a held note, each with a PPal Listener. One
+ * Add two eight-bar recordings of a held note, each with a PPal Analyzer. One
  * rises through every bar and the other falls. Each is the other played
  * backwards within the bar, so their whole-bar readings match.
  * @param client - The MCP client

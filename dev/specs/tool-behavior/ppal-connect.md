@@ -49,10 +49,14 @@ Not installed, not running and another program on the port stay.
 ### The companion device line
 
 `companionDevices:` names each companion device (the plug-in host wrappers, the
-MPE adapter and the listener) in the User Library that is missing or differs
+MPE adapter and the analyzer) in the User Library that is missing or differs
 from this build, and says to call `ppal-manage install-producer-pal`, or, for a
 caller without `ppal-manage`, to have the user install them in the Chat UI's
-Settings → Installation. Devices that are in place add no line.
+Settings → Installation. Devices that are in place add no line. Nor does a file
+under an old name (`PPal Listener.amxd`): a model might delete it, and a Live
+Set can still need it. The install results leave it out too. `ppal-library` and
+the similar names in a refusal list whatever files the library has, that one
+included.
 
 It stays out while the remote script line still has something to install or
 start (the script isn't running, or its copy is behind this build): the tools

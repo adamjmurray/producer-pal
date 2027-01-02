@@ -17,10 +17,10 @@ import {
 export const KEEP_LAST_VARNAME = "keeplast";
 
 /** The device's file name, which is also the name Live's browser shows. */
-export const LISTENER_FILE = "PPal Listener.amxd";
+export const LISTENER_FILE = "PPal Analyzer.amxd";
 
 /**
- * Build the listener audio effect: gen~ measures the audio beat by beat, told
+ * Build the PPal Analyzer audio effect: gen~ measures the audio beat by beat, told
  * where the song is by plugphasor~ and plugsync~, and the v8 code files it by
  * bar, answers Producer Pal's requests and, with the Keep Last toggle on, keeps
  * the device last in its chain. Audio passes through unchanged.
@@ -53,7 +53,7 @@ export function buildListenerDevice(genCode: string, code: string): Buffer {
       ),
       newObject("req", "r ppal-plugin-host-req", 0, 1, [520, 20]),
       v8CodeBox("code", code, [300, 60]),
-      deviceLabel("Producer Pal Listener"),
+      deviceLabel("Producer Pal Audio Analyzer", 180),
       presentationLabel("keeplastlabel", "Keep Last", [20, 280], [8, 34]),
       // listener.js reads it by this varname.
       parameterToggle(

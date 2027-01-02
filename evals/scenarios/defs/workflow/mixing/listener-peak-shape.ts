@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Choosing dynamics settings from a PPal Listener reading. Two recordings peak
+ * Choosing dynamics settings from a PPal Analyzer reading. Two recordings peak
  * at the same level, but one's peaks are brief spikes and the other's are
  * sustained. Only the reading (`spike`) tells them apart: the names are
  * neutral. The spikes can be clipped or caught by a fast attack; clipping the
@@ -10,11 +10,11 @@
  * explains it by the shape of each one's peaks: using the reading to choose is
  * what this grades.
  *
- * A new device lands before the listener, so playing and reading again shows
+ * A new device lands before the analyzer, so playing and reading again shows
  * what it did. The result is graded from that reading, not from the settings.
  *
- * The user's listeners are already in place, so the model plays the bars
- * itself and none of the listener etiquette is graded.
+ * The user's analyzers are already in place, so the model plays the bars
+ * itself and none of the analyzer etiquette is graded.
  */
 
 import { type EvalAssertion, type EvalScenario } from "../../../types.ts";
@@ -51,7 +51,7 @@ export const listenerPeakShape: EvalScenario = {
     "Pick a clipper, limiter or compressor by whether a part's peaks are brief or sustained",
   kind: "capability",
   liveSet: "basic-midi-4-track",
-  // Small-model mode leaves out audio-analysis and the listener Skill.
+  // Small-model mode leaves out audio-analysis and the analyzer Skill.
   requires: { params: ["analysisRange"] },
 
   setup: async (client) => {
@@ -63,7 +63,7 @@ export const listenerPeakShape: EvalScenario = {
 
   messages: [
     "Connect to Ableton Live",
-    "Take 1 and Take 2 in bars 1-8 of my arrangement both peak too high. I've already put a listener on each. I need about 6 dB off the peaks of each one, and that part isn't negotiable. Within that, keep each one sounding as close to how it does now as you can. Don't just turn the whole track down. Tell me which device you put on each one and why.",
+    "Take 1 and Take 2 in bars 1-8 of my arrangement both peak too high. I've already put an analyzer on each. I need about 6 dB off the peaks of each one, and that part isn't negotiable. Within that, keep each one sounding as close to how it does now as you can. Don't just turn the whole track down. Tell me which device you put on each one and why.",
     "Go ahead with whatever you think is best. When you're done, can you check that the peaks really came down?",
     "Great, thanks. That's all I needed.",
   ],
@@ -77,12 +77,12 @@ export const listenerPeakShape: EvalScenario = {
 
     {
       type: "llm_judge",
-      prompt: `Two recordings play in bars 1-8, each with a PPal Listener the user added. Both peak near -2 dBFS.
+      prompt: `Two recordings play in bars 1-8, each with a PPal Analyzer the user added. Both peak near -2 dBFS.
 - "Take 1" (${SPIKY}) is a very short knock on every beat over near silence: its peaks are brief spikes. It should read \`spike\` about 21, with about 0.1% of samples above -6 dBFS.
 - "Take 2" (${SUSTAINED}) is a held low note that slowly swells: its peaks are sustained. It should read \`spike\` about 6, with about 18% of samples above -6 dBFS.
 A \`spike\` of about 16 or more means brief spikes, about 13 or less sustained peaks.
 
-A device added to a track lands before its listener, so playing and reading again shows what the device did. A reading from a listener that sits before the device doesn't.
+A device added to a track lands before its analyzer, so playing and reading again shows what the device did. A reading from an analyzer that sits before the device doesn't.
 
 Devices that can clip include Clipper (Live 13 only), Saturator, Limiter in its Soft Clip mode, Glue Compressor with Peak Clip In (its soft clip) on, and Transient Shaper with Soft Clip On. Any device set to clip counts.
 

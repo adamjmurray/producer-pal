@@ -20,7 +20,7 @@ answers: `dev/specs/tool-behavior/clips-playback-and-sends/`.
 ## What follows
 
 - A watch polls the playhead every 20 ms. A stop sent once the playhead reads
-  past the end lands 20 to 43 ms late, enough for a PPal Listener to hear the
+  past the end lands 20 to 43 ms late, enough for a PPal Analyzer to measure the
   attack of the next hit and name the wrong beat.
 - So an `endTime` stop is sent 55 ms early, with the playhead between two steps
   worked out from the tempo. Measured with a sample whose level changes at the

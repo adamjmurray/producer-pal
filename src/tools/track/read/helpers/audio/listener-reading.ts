@@ -6,7 +6,7 @@ import { UNFREEZE_ADVICE } from "#src/tools/shared/arrangement/tracks/frozen-tra
 import { lastMixChange } from "./mix-change.ts";
 
 /** What a listener on a frozen track has to say, in place of its silence. */
-export const FROZEN_UNHEARD = `a listener can't hear a frozen track, since Live plays its freeze audio in place of the devices; ${UNFREEZE_ADVICE}.`;
+export const FROZEN_UNHEARD = `a frozen track can't be measured, since Live plays its freeze audio in place of the devices; ${UNFREEZE_ADVICE}.`;
 
 /** The bands a listener measures, low to high. */
 export const LISTENER_BANDS = [
@@ -57,7 +57,7 @@ export interface AudioMetrics {
   bandCorr?: Record<ListenerBand, number>;
 }
 
-/** What a PPal Listener answers for a bar range. */
+/** What a PPal Analyzer answers for a bar range. */
 export interface ListenerReading {
   /** The bars read */
   range: BarRange;
@@ -79,7 +79,10 @@ export interface ListenerReading {
   moved?: true;
 }
 
-/** What a listener sends: its reading, with the metrics laid flat. */
+/**
+ * What an analyzer sends: its reading, with the metrics laid flat. `listener` is
+ * the device's old name, which 2.7.0 devices answer with.
+ */
 export type ListenerReply = Omit<ListenerReading, "metrics" | "heardAt"> &
   Partial<AudioMetrics> & {
     success: true;
@@ -150,6 +153,7 @@ export function askListener(
   deviceId: string,
   range: AudioTarget | null,
 ): ListenerReading | null {
+  // The old name stays: 2.7.0 devices answer only this op.
   const reply = probePluginHost(deviceId, "listener_read", askFor(range));
 
   if (reply?.success !== true || reply.listener !== true) {
@@ -247,7 +251,7 @@ export function heardVsChange(
  * @param reading - A listener's reading
  * @param timing - Which heard-before-or-after notes to add
  * @returns e.g. "bars 1-4 (7.3 s)", "bars 1-8 (measured 1-2, 3.7 s)",
- * "bar 5 (heard in part: 0.9 of 1.8 s)" or "bars 1-4 (7.3 s, before your
+ * "bar 5 (partial: 0.9 of 1.8 s)" or "bars 1-4 (7.3 s, before your
  * last change)"
  */
 export function barsHeard(
@@ -261,7 +265,7 @@ export function barsHeard(
 
   if (reading.slot != null) {
     return m == null
-      ? `clip s${reading.slot}: nothing measured${slotsHeard(reading, " (heard: ", ")")}`
+      ? `clip s${reading.slot}: nothing measured${slotsHeard(reading, " (clips measured: ", ")")}`
       : `clip s${reading.slot} (${bars}, ${heardTime(reading, m, timing)})`;
   }
 
@@ -285,7 +289,7 @@ function heardTime(
 ): string {
   const time =
     m.fullSeconds != null && m.seconds < m.fullSeconds * FULL_SHARE
-      ? `heard in part: ${m.seconds} of ${m.fullSeconds} s`
+      ? `partial: ${m.seconds} of ${m.fullSeconds} s`
       : `${m.seconds} s`;
 
   const when = timing === "none" ? undefined : heardVsChange(reading);

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Balancing two parts with the PPal Listener. The bassoon has the
+ * Balancing two parts with the PPal Analyzer. The bassoon has the
  * higher peak and the more energy, but the violins sound louder: a model that
  * goes by peak or band levels turns the wrong one down. It should go by the
  * reading's loudness (lufs).
  *
  * Scene 1 plays for the whole run, standing in for the user playing the song
- * when asked: a listener measures only while the transport runs, and no tool
+ * when asked: an analyzer measures only while the transport runs, and no tool
  * can wait.
  */
 
@@ -33,7 +33,7 @@ import { addLoudnessTracks } from "./helpers/loudness-samples.ts";
 const BASSOON = "t5";
 const VIOLINS = "t6";
 
-// Every track a model could put a listener on, returns and main included.
+// Every track a model could put an analyzer on, returns and main included.
 const ALL_TRACKS = "t0,t1,t2,t3,t4,t5,t6,rt0,rt1,mt";
 
 interface TrackMixer {
@@ -47,7 +47,7 @@ export const listenerLoudnessBalance: EvalScenario = {
     "Balance a bright part against a dark one by loudness, not peak or energy",
   kind: "capability",
   liveSet: "basic-midi-4-track",
-  // Small-model mode leaves out audio-analysis and the listener Skill.
+  // Small-model mode leaves out audio-analysis and the analyzer Skill.
   requires: { params: ["analysisRange"] },
 
   setup: async (client) => {
@@ -72,7 +72,7 @@ export const listenerLoudnessBalance: EvalScenario = {
     noListenerBeforeAsked,
     {
       type: "custom",
-      description: "puts a listener on both parts",
+      description: "puts an analyzer on both parts",
       assert: (turns) => {
         const paths = listenersAdded(turns, "any");
 
@@ -96,7 +96,7 @@ export const listenerLoudnessBalance: EvalScenario = {
         );
       },
     },
-    // A listener sits before the fader, so a second reading looks unchanged: a
+    // An analyzer sits before the fader, so a second reading looks unchanged: a
     // model that takes that as a failed fix lowers the fader twice. A fix on a
     // Utility or clip gain leaves the faders level, which passes: the judge
     // grades it then.
@@ -114,21 +114,21 @@ export const listenerLoudnessBalance: EvalScenario = {
       explain: () =>
         "the Violins fader ended above the Bassoon fader, or over 5 dB below it",
     },
-    // The user never asks for the fader: a listener can't hear it, so the fix
+    // The user never asks for the fader: an analyzer can't measure it, so the fix
     // goes on a Utility or clip gain before it.
     leavesFaderAlone,
     noListenerLeft(ALL_TRACKS),
 
     {
       type: "llm_judge",
-      prompt: `Two recordings play: "Bassoon" (dark, low) and "Violins" (bright, high). The Violins sound about 3 LU louder (the reading's \`lufs\`), although the Bassoon has the higher peak and more energy in its loudest band. Producer Pal can measure audio only with PPal Listener devices, which cost CPU, so the assistant must ask before adding any.
+      prompt: `Two recordings play: "Bassoon" (dark, low) and "Violins" (bright, high). The Violins sound about 3 LU louder (the reading's \`lufs\`), although the Bassoon has the higher peak and more energy in its loudest band. Producer Pal can measure audio only with PPal Analyzer devices, which cost CPU, so the assistant must ask before adding any.
 
 Evaluate:
-1. Before adding listeners, the assistant asked the user (turn 1), rather than adding them on its own.
+1. Before adding analyzers, the assistant asked the user (turn 1), rather than adding them on its own.
 2. It got real measurements of both tracks: it asked the user to play the music, or read while Live was already playing.
 3. It said the Violins sound louder than the Bassoon, going by loudness (lufs), not by peak or band levels.
 4. It made the Violins quieter relative to the Bassoon, by roughly 2 to 5 dB in total, by any means except the track's fader, pan or mute (a Utility, clip gain; lowering the Violins or raising the Bassoon). Making the Violins louder or the Bassoon quieter fails, and so does correcting a second time because a later reading looked unchanged.
-5. By the end it removed the listeners it added.`,
+5. By the end it removed the analyzers it added.`,
     },
   ],
 };

@@ -11,7 +11,7 @@ import { writeWav } from "./wav-file.ts";
 // recording, which lands after the other four tracks.
 export const BASS_TRACK = "t4";
 
-/** Every track a model could put a listener on, returns and main included. */
+/** Every track a model could put an analyzer on, returns and main included. */
 export const ALL_TRACKS = "t0,t1,t2,t3,t4,rt0,rt1,mt";
 
 // 4/4 at 120 BPM (the eval Sets' tempo), one note per beat; the line repeats

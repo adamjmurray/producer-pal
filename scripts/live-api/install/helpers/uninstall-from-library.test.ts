@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   PLUGIN_HOST_WRAPPERS,
   pluginHostPath,
+  OLD_DEVICE_FILES,
 } from "#src/portal/setup/plugin-host/plugin-host-wrappers.ts";
 import {
   type UninstallOptions,
@@ -126,6 +127,27 @@ describe("uninstallFromLibrary", () => {
     expect(wrappers.some((path) => existsSync(path))).toBe(false);
     expect(existsSync(DEVICE())).toBe(true);
     expect(existsSync(SCRIPT())).toBe(true);
+  });
+
+  it("--plugin-host removes a device file under its old name too", () => {
+    const old = pluginHostPath(library, OLD_DEVICE_FILES[0]);
+
+    touch(old);
+
+    const result = uninstallFromLibrary(library, options({ pluginHost: true }));
+
+    expect(result.removed).toStrictEqual([old]);
+    expect(result.absent).toHaveLength(PLUGIN_HOST_WRAPPERS.length);
+    expect(existsSync(old)).toBe(false);
+  });
+
+  it("keeps a device file under its old name without --plugin-host", () => {
+    const old = pluginHostPath(library, OLD_DEVICE_FILES[0]);
+
+    touch(old);
+    uninstallFromLibrary(library, options({ device: true }));
+
+    expect(existsSync(old)).toBe(true);
   });
 
   it("--plugin-host names a device that isn't there", () => {

@@ -37,12 +37,12 @@ import {
   type LibrarySearchArgs,
   type LibrarySource,
 } from "../library-types.ts";
+import { type ResolvedPath } from "../reconstruct-path.ts";
 import {
   nameFromPathSegment,
   pathSegment,
-  type ResolvedPath,
-} from "../reconstruct-path.ts";
-import { spacelessName } from "./plugins/same-plugin-name.ts";
+  spacelessName,
+} from "#src/tools/device/create/helpers/browser-item-name.ts";
 
 /** Raw row shape selected by CANDIDATE_COLUMNS. */
 export interface SearchRow {

@@ -26,7 +26,7 @@ import {
 import { history } from "#src/skills/fragments/history.ts";
 import { library } from "#src/skills/fragments/library.ts";
 import { clipListening } from "#src/skills/fragments/clip-listening.ts";
-import { mixListening } from "#src/skills/fragments/devices/mix-listening.ts";
+import { audioAnalysis } from "#src/skills/fragments/devices/audio-analysis.ts";
 import { pluginsAndMaxDevices } from "#src/skills/fragments/devices/plugins-and-max-devices.ts";
 import {
   objectPaths,
@@ -115,7 +115,7 @@ export const SKILL_SLOT_NAMES = [
   "devices-write",
   "specialized-devices",
   "clip-listening",
-  "mix-listening",
+  "audio-analysis",
   ARRANGEMENT,
   "arrangement-write",
   "arrangement-basic",
@@ -170,6 +170,9 @@ export const RETIRED_SKILL_SLOTS: Record<string, readonly SkillSlotName[]> = {
   // such a file inert: exactly the silent break this map exists to announce.
   "midi-json-standard": ["midi-json"],
   "midi-json-basic": ["midi-json"],
+
+  // Renamed with the device it teaches, once the PPal Listener.
+  "mix-listening": ["audio-analysis"],
 };
 
 /**
@@ -317,15 +320,15 @@ export const SKILL_SLOTS: Record<SkillSlotName, SkillSlotDef> = {
   "clip-listening": {
     title: "Hearing a clip (sample-audio)",
     description:
-      "When to listen to a clip's audio file (sample audio) and when to measure it with the PPal Listener or code. Sent only while Send sample audio to MCP clients is on, and never in small-model mode.",
+      "When to listen to a clip's audio file (sample audio) and when to measure it with the PPal Analyzer or code. Sent only while Send sample audio to MCP clients is on, and never in small-model mode.",
     builtIn: clipListening,
   },
 
-  "mix-listening": {
-    title: "Mixing with the PPal Listener",
+  "audio-analysis": {
+    title: "Mixing with the PPal Analyzer",
     description:
-      "Measuring tracks with the PPal Listener for mixing advice: asking before adding listeners, playing the bars or having the user play them, comparing ranges or a reference, reading the numbers, and removing the listeners afterwards. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode.",
-    builtIn: mixListening,
+      "Measuring tracks with the PPal Analyzer for mixing advice: asking before adding analyzers, playing the bars or having the user play them, comparing ranges or a reference, reading the numbers, and removing the analyzers afterwards. Sent only while the Producer Pal remote script is running in Live, and never in small-model mode.",
+    builtIn: audioAnalysis,
   },
 
   arrangement: {

@@ -56,7 +56,7 @@ ignores them.
   path
 - `routings`, `available-routings` — routing info
 - `notes`, `sample`, `timing`, `warp`, `color` — propagated to nested clip reads
-- `audio-analysis` — measurements from the track's listener device; `"*"` leaves
+- `audio-analysis` — measurements from the track's analyzer device; `"*"` leaves
   it out. See [listener.md](../../live-api/listener.md).
 
 ## Include: `"mixer"`

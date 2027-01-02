@@ -566,7 +566,7 @@ function loadFailure(
  * @param target - Where it goes
  * @param deviceName - The device as the call named it
  * @param path - The path as the call wrote it
- * @param listener - Whether the item is the PPal Listener, which can't be
+ * @param listener - Whether the item is the PPal Analyzer, which can't be
  *   asked yet
  */
 function moveIntoPlace(

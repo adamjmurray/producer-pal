@@ -171,7 +171,7 @@ export function checkMoveDestination(
  * @param destination - The container, and the index in it (null appends)
  * @param destination.container - Where the device goes
  * @param destination.position - Index in the container, or null to append
- * @param destination.listener - The device is known to be a PPal Listener, so
+ * @param destination.listener - The device is known to be a PPal Analyzer, so
  *   it isn't asked
  * @param source - As in moveDeviceToPath
  * @param reportPath - How to spell the destination back to the caller

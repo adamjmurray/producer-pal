@@ -577,7 +577,7 @@ describe("updateTrack - convert, values the call set", () => {
         convert: "drum-rack",
       });
 
-      expect((entry as { detail: string }).detail).not.toContain("Listener");
+      expect((entry as { detail: string }).detail).not.toContain("Analyzer");
     });
 
     it("is named, where it sits, when Live kept the source", async () => {
@@ -588,7 +588,7 @@ describe("updateTrack - convert, values the call set", () => {
       ).toStrictEqual(
         expect.objectContaining({
           detail: expect.stringContaining(
-            "the PPal Listener at t0/d0 can't hear gainDb",
+            "the PPal Analyzer at t0/d0 comes before the track's gainDb",
           ),
         }),
       );
@@ -628,7 +628,7 @@ describe("updateTrack - convert, values the call set", () => {
         id: "src",
         path: "t0",
         detail: expect.stringContaining(
-          "the PPal Listener at t0/d0 can't hear gainDb",
+          "the PPal Analyzer at t0/d0 comes before the track's gainDb",
         ),
       });
     });

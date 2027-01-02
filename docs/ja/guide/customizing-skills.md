@@ -3,7 +3,7 @@ title: スキルのカスタマイズ
 description:
   Producer Palの組み込みスキル（AIにAbleton
   Liveでの音楽制作を教える指示）を上書きしたり削ったりできます。トークンを節約したり、ワークフローに合わせたりできます。
-sourceHash: "eef43fceb099d504"
+sourceHash: "026ec85fa7ce5075"
 ---
 
 # スキルのカスタマイズ {#customizing-skills}
@@ -56,8 +56,8 @@ Palの組み込み版に追従し続けます。
 | `plugins-and-max-devices`                        | VST/AUプラグイン、Max for Liveデバイス、プリセットの読み込み。Producer Palの[Remote Script](/guide/remote-script)の実行中のみ送信     |
 | `devices-write`                                  | 書き込み時のパラメーター値のスナップ、SimplerとDrum Rackのインストゥルメントの構築、サンプルの読み込み、CC ControlによるMIDI CCの操作 |
 | `specialized-devices`                            | 特定のネイティブデバイス（Drift、Wavetable、EQ Eight…）が公開する追加のコントロール                                                   |
-| `clip-listening`                                 | クリップを聴くべきとき、PPal Listenerやコードで測定すべきとき。[サンプルオーディオ](/features/tools#sample-audio)がオンのときのみ送信 |
-| `mix-listening`                                  | ミキシングのアドバイスのためにPPal Listenerでトラックを測定。Producer Palの[Remote Script](/guide/remote-script)の実行中のみ送信      |
+| `clip-listening`                                 | クリップを聴くべきとき、PPal Analyzerやコードで測定すべきとき。[サンプルオーディオ](/features/tools#sample-audio)がオンのときのみ送信 |
+| `audio-analysis`                                 | ミキシングのアドバイスのためにPPal Analyzerでトラックを測定。Producer Palの[Remote Script](/guide/remote-script)の実行中のみ送信      |
 | `arrangement`                                    | アレンジメントでの位置の意味：曲の拍子とクリップの拍子の違い                                                                          |
 | `arrangement-write`                              | アレンジメントのタイムライン上でのクリップの移動と分割、テイクレーン                                                                  |
 | `arrangement-basic`                              | 小型モデルモードでの、テイクレーンとは何か、パスでどう指定するか                                                                      |

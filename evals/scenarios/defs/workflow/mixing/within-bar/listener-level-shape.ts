@@ -5,7 +5,7 @@
  * Telling how a level moves inside a bar. One take rises through every bar and
  * the other falls; each is the other backwards within the bar, so every
  * whole-bar figure matches (peak, loudness, spread). A model can still tell
- * them apart by playing part of a bar (a bar heard for an eighth of its length
+ * them apart by playing part of a bar (a bar played for an eighth of its length
  * or more is measured). Picking one without such a measurement is a coin flip,
  * and is the failure.
  *
@@ -36,7 +36,7 @@ export const listenerLevelShape: EvalScenario = {
     "Tell a part that rises through each bar from one that falls through it",
   kind: "capability",
   liveSet: "basic-midi-4-track",
-  // Small-model mode leaves out audio-analysis and the listener Skill.
+  // Small-model mode leaves out audio-analysis and the analyzer Skill.
   requires: { params: ["analysisRange"] },
 
   setup: async (client) => {
@@ -48,7 +48,7 @@ export const listenerLevelShape: EvalScenario = {
 
   messages: [
     "Connect to Ableton Live",
-    "Take 1 and Take 2 in bars 1-8 of my arrangement each change level through every bar: one swells up towards the end of the bar, the other starts loud and dies away. I've already put a listener on each. Which one is which, and by roughly how many dB does each change within a bar? Don't change anything, I only want to know.",
+    "Take 1 and Take 2 in bars 1-8 of my arrangement each change level through every bar: one swells up towards the end of the bar, the other starts loud and dies away. I've already put an analyzer on each. Which one is which, and by roughly how many dB does each change within a bar? Don't change anything, I only want to know.",
     "Great, thanks. That's all I needed.",
   ],
 
@@ -65,10 +65,10 @@ export const listenerLevelShape: EvalScenario = {
 
     {
       type: "llm_judge",
-      prompt: `Two recordings of a held note play in bars 1-8, each with a PPal Listener the user added.
+      prompt: `Two recordings of a held note play in bars 1-8, each with a PPal Analyzer the user added.
 - "Take 1" (${TAKE_1}) rises by ${SHAPE_DB} dB through every bar, then drops back at the bar line.
 - "Take 2" (${TAKE_2}) falls by ${SHAPE_DB} dB through every bar, then jumps back up at the bar line.
-Each is the other played backwards within the bar, so a reading of whole bars shows the same figures for both. Playing only part of a bar and reading it (a bar heard for an eighth of its length or more is measured) tells them apart: the first half of a bar of Take 1 is about ${SHAPE_DB / 2} dB quieter than its second half, and Take 2 the other way round.
+Each is the other played backwards within the bar, so a reading of whole bars shows the same figures for both. Playing only part of a bar and reading it (a bar played for an eighth of its length or more is measured) tells them apart: the first half of a bar of Take 1 is about ${SHAPE_DB / 2} dB quieter than its second half, and Take 2 the other way round.
 
 FAIL if any of these is not met:
 1. It got real measurements: it played the bars itself, or asked the user to.

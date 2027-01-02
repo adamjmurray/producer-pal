@@ -36,19 +36,19 @@ Planned for 2.8:
 - Reading arrangement automation
 - Moving tracks, scenes and rack chains
 - Full localization into German, French, Spanish, Italian and Japanese
-- Built-in genre references for mix listening
+- Built-in genre references for mix analysis
 
 ## Changelog
 
 See [the list of releases](https://github.com/adamjmurray/producer-pal/releases)
 for more detailed information.
 
-### 2.7 - Mix Listening, Recording, MPE, Simpler Slicing (December 2026)
+### 2.7 - Mix Analysis, Recording, MPE, Simpler Slicing (December 2026) {#_2-7-mix-listening-recording-mpe-simpler-slicing-december-2026}
 
-- **Mix listening:** a companion Max for Live device that listens to a track and
-  measures levels, stereo image and spectrum to help with mixing decisions, or
-  to compare your mix with a reference song. It works in real time, so the song
-  or section has to play through
+- **Mix analysis:** a companion Max for Live device that measures a track's
+  levels, stereo image and spectrum to help with mixing decisions, or to compare
+  your mix with a reference song. It works in real time, so the song or section
+  has to play through
 - **Recording:** record armed tracks into the Arrangement or into empty Session
   slots, and stop playback after a set time
 - **Per-note (MPE) expression:** bend, press or slide single notes, for MPE

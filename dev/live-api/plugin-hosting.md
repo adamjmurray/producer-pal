@@ -1183,7 +1183,9 @@ applies to all three; user-facing text calls them "companion devices".
 - **Chat UI button.** `GET /device-install` also reports each wrapper
   (`pluginHost`: missing, current or differs), and the Installation tab offers
   Install when the device or any wrapper needs it, even with the device current.
-  A failed wrapper's message says "click Install", not `install-producer-pal`. A
+  A file an older release installed under another name (`OLD_DEVICE_FILES`) is
+  listed apart, in `oldDevices`, and never asks for an install. A failed
+  wrapper's message says "click Install", not `install-producer-pal`. A
   development device can't be copied, but the wrappers don't need it:
   `POST /device-install/plugin-host` installs only them (same `userLibrary` body
   and 400s as the install route; answers `{ detail, pluginHost }`), and the tab

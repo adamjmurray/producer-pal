@@ -21,7 +21,7 @@ export interface Take {
 
 /**
  * Add a recording to the arrangement at 1|1 on a new audio track, with a PPal
- * Listener after it and nothing else on the track.
+ * Analyzer after it and nothing else on the track.
  * @param client - The MCP client
  * @param take - The recording
  * @param take.name - Track name
@@ -51,14 +51,14 @@ export async function addListenedTake(
   // A default track preset can set the fader, so set it here.
   await call(client, TOOLS.updateTrack, { path, gainDb: 0, pan: 0 });
   await call(client, TOOLS.createDevice, {
-    deviceName: "PPal Listener",
+    deviceName: "PPal Analyzer",
     path: `${path}/d+`,
   });
 }
 
 /**
  * Delete every device on a new track. A default track preset can put some
- * there: an EQ ahead of the listener changes the readings, and a Utility offers
+ * there: an EQ ahead of the analyzer changes the readings, and a Utility offers
  * a way to turn the part down without choosing anything.
  * @param client - The MCP client
  * @param path - The track's path

@@ -35,6 +35,7 @@ export type PluginHostOp =
   | "map"
   | "unmap"
   | "slots"
+  // The PPal Analyzer's ops: its old name, since 2.7.0 devices answer only these.
   | "listener_read"
   | "listener_info";
 
@@ -140,7 +141,7 @@ export function probePluginHost(
   return channel.probe(payload) as PluginHostResponse | null;
 }
 
-/** Where one PPal Listener is in measuring a play. */
+/** Where one PPal Analyzer is in measuring a play. */
 interface ListenerStatus {
   /** It hasn't heard the transport stop */
   playing: boolean;
@@ -149,12 +150,13 @@ interface ListenerStatus {
 }
 
 /**
- * Ask every PPal Listener in the Set where it is. The request names no device,
- * so plug-in host wrappers ignore it, and a Set with no listener answers with
- * nothing at once.
+ * Ask every PPal Analyzer in the Set where it is. The request names no device,
+ * so plug-in host wrappers ignore it, and a Set with none answers with nothing
+ * at once.
  * @returns One status per listener
  */
 export function askListenerStatus(): ListenerStatus[] {
+  // The old name stays: 2.7.0 devices answer only this op.
   return channel
     .probeAll(JSON.stringify({ op: "listener_status" }))
     .filter((reply) => reply.success)

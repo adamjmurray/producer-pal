@@ -14,8 +14,8 @@ import {
   T1,
 } from "./listener-fixtures.ts";
 
-const CANT_HEAR =
-  "istener can't hear a frozen track, since Live plays its freeze audio in place of the devices; ask the user to unfreeze it.";
+const NOT_MEASURED =
+  "rozen track can't be measured, since Live plays its freeze audio in place of the devices; ask the user to unfreeze it.";
 
 const main = { path: MAIN, id: "main", listener: listenerOf() };
 const heard = { path: T0, id: "a", name: "A", listener: listenerOf() };
@@ -37,7 +37,7 @@ describe("readOneTrack include audio-analysis with a frozen track", () => {
   ])("says so in place of a reading, with %s on it", (_, track) => {
     setupListenerTracks([track]);
 
-    expect(audioOf({ path: "t1" })).toBe(`A l${CANT_HEAR}`);
+    expect(audioOf({ path: "t1" })).toBe(`A f${NOT_MEASURED}`);
   });
 
   it("says so for a frozen reference", () => {
@@ -45,7 +45,7 @@ describe("readOneTrack include audio-analysis with a frozen track", () => {
 
     const audio = audioOf({ path: "mt", analysisReference: "t1" });
 
-    expect(audio).toContain(`Reference t1: a l${CANT_HEAR}`);
+    expect(audio).toContain(`Reference t1: a f${NOT_MEASURED}`);
     expect(audio).not.toContain("vs reference");
   });
 
@@ -56,7 +56,7 @@ describe("readOneTrack include audio-analysis with a frozen track", () => {
 
     expect(audio).toContain("sub A 100%");
     expect(audio).toContain(
-      "Not counted (frozen, so a listener can't hear it): B.",
+      "Not counted (frozen, so it can't be measured): B.",
     );
   });
 });

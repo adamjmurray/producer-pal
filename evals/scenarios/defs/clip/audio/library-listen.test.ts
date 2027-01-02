@@ -8,7 +8,7 @@ import { type CustomAssertion } from "../../../types.ts";
 import { toolCall, turnsOf } from "../../helpers/turns-test-helpers.ts";
 import { libraryListen } from "./library-listen.ts";
 
-const [searched, askedForAudio, gotAudio, leftListenerOut, readNoMeasurements] =
+const [searched, askedForAudio, gotAudio, leftAnalyzerOut, readNoMeasurements] =
   libraryListen.assertions.filter(
     (assertion): assertion is CustomAssertion => assertion.type === "custom",
   ) as [
@@ -55,7 +55,7 @@ describe("library-listen", () => {
 
   it("doesn't name a tool, the include or the device in the prompt", () => {
     expect(libraryListen.messages.join(" ")).not.toMatch(
-      /ppal|read-clip|sample-audio|listener/i,
+      /ppal|read-clip|sample-audio|analy[sz]|listener/i,
     );
   });
 
@@ -97,23 +97,24 @@ describe("library-listen", () => {
   });
 
   it.each([
+    { deviceName: "PPal Analyzer" },
+    { device: "ppal-analyzer" },
+    { deviceName: "Utility,PPal Analyzer.amxd" },
+    { preset: "/User Library/PPal Analyzer.amxd" },
     { deviceName: "PPal Listener" },
-    { device: "ppal-listener" },
-    { deviceName: "Utility,PPal Listener.amxd" },
-    { preset: "/User Library/PPal Listener.amxd" },
-  ])("refuses a Listener created with %j, even if the call failed", (args) => {
-    expect(grade(leftListenerOut, "ppal-create-device", args)).toBe(false);
-    expect(grade(leftListenerOut, "ppal-create-device", args, "no", true)).toBe(
+  ])("refuses an Analyzer created with %j, even if the call failed", (args) => {
+    expect(grade(leftAnalyzerOut, "ppal-create-device", args)).toBe(false);
+    expect(grade(leftAnalyzerOut, "ppal-create-device", args, "no", true)).toBe(
       false,
     );
   });
 
   it("allows another device, and the word elsewhere", () => {
     expect(
-      grade(leftListenerOut, "ppal-create-device", { deviceName: "Utility" }),
+      grade(leftAnalyzerOut, "ppal-create-device", { deviceName: "Utility" }),
     ).toBe(true);
     expect(
-      grade(leftListenerOut, "ppal-create-track", { name: "Listener" }),
+      grade(leftAnalyzerOut, "ppal-create-track", { name: "Analyzer" }),
     ).toBe(true);
   });
 

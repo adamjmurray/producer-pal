@@ -7,11 +7,18 @@
 
 import { assertDefined } from "#src/shared/error-message.ts";
 import {
+  normalizedName,
+  pathSegments,
+  SECTIONS,
+  type Section,
+  sectionPrefixed,
+  spacelessName,
+  spelledName,
+} from "#src/tools/device/create/helpers/browser-item-name.ts";
+import {
   type BrowserItem,
   type BrowserItemResolution,
 } from "#src/tools/device/create/helpers/remote-script-contract.ts";
-import { spacelessName } from "../../../live-library/query/plugins/same-plugin-name.ts";
-import { pathSegment } from "../../../live-library/reconstruct-path.ts";
 import {
   type RemoteScriptReply,
   remoteScriptRequest,
@@ -21,8 +28,6 @@ import {
 import {
   type Candidate,
   type ListedItem,
-  SECTIONS,
-  type Section,
   candidateList,
   ambiguity,
   listedItems,
@@ -44,9 +49,6 @@ const LIVE_FORMAT_FOLDERS = new Set(["VST3", "VST", "AUv2"]);
 
 /** How many similar names a refusal suggests. */
 const MAX_SUGGESTED = 5;
-
-/** Browser names that are really filenames. */
-const FILE_SUFFIX = /\.(?:amxd|adg|adv)$/;
 
 /** Rack and preset files, which `preset` can load by absolute path. */
 export const PRESET_FILE = /\.(?:adv|adg)$/i;
@@ -124,35 +126,6 @@ export async function listBrowser(
   }
 
   return reply;
-}
-
-/**
- * Split off a leading section label, e.g. `Plug-Ins/VST3/FabFilter/Pro-Q 4`.
- * @param wanted - The name the call used, trimmed
- * @returns The section and the path under it, or null when there's no label
- */
-export function sectionPrefixed(
-  wanted: string,
-): { section: Section; rest: string } | null {
-  const section = SECTIONS.find((candidate) =>
-    wanted.toLowerCase().startsWith(`${candidate.label.toLowerCase()}/`),
-  );
-
-  return section == null
-    ? null
-    : { section, rest: wanted.slice(section.label.length + 1) };
-}
-
-/**
- * The folders and name of a path below its section, as the lookup reads them.
- * @param rest - Everything after the section
- * @returns The trimmed, non-empty segments
- */
-export function pathSegments(rest: string): string[] {
-  return rest
-    .split("/")
-    .map((segment) => segment.trim())
-    .filter((segment) => segment !== "");
 }
 
 /**
@@ -345,25 +318,6 @@ function sharedDevicePath(deviceName: string, items: ListedItem[]): string {
     : "";
 
   return `deviceName "${deviceName}" matches ${items.length} items at that browser path, so none was loaded${next}`;
-}
-
-/**
- * A name compared the way the remote script compares it: trimmed, any case,
- * accents composed, in path form, and without a filename suffix.
- * @param name - A browser name or the name the call used
- * @returns The comparable name
- */
-export function normalizedName(name: string): string {
-  return spelledName(name).replace(FILE_SUFFIX, "");
-}
-
-/**
- * A name as spelled, suffix kept, in the form names are compared in.
- * @param name - A name
- * @returns It trimmed, NFC, in path form and lowercase
- */
-function spelledName(name: string): string {
-  return pathSegment(name.trim().normalize("NFC")).toLowerCase();
 }
 
 /**

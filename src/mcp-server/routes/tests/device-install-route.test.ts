@@ -13,6 +13,7 @@ import Max from "max-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installPluginHostParts } from "#src/portal/setup/plugin-host/plugin-host-part.ts";
 import {
+  OLD_DEVICE_FILES,
   PLUGIN_HOST_WRAPPERS,
   pluginHostPath,
 } from "#src/portal/setup/plugin-host/plugin-host-wrappers.ts";
@@ -175,7 +176,7 @@ describe("device-install routes", () => {
             state: "missing",
           },
           {
-            name: "PPal Listener",
+            name: "PPal Analyzer",
             path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[3]),
             state: "missing",
           },
@@ -211,11 +212,33 @@ describe("device-install routes", () => {
           state: "current",
         },
         {
-          name: "PPal Listener",
+          name: "PPal Analyzer",
           path: pluginHostPath(library, PLUGIN_HOST_WRAPPERS[3]),
           state: "current",
         },
       ]);
+    });
+
+    it("reports a device file under its old name, apart from the wrappers", async () => {
+      const { library, runFromDownloads } = scratch();
+      const path = pluginHostPath(library, OLD_DEVICE_FILES[0]);
+
+      runFromDownloads(frozenDevice(VERSION));
+      installPluginHostParts(library);
+      writeFileSync(path, "2.7.0");
+
+      const res = await fetch(`${server.baseUrl}/device-install`);
+      const body = (await res.json()) as {
+        pluginHost: { state: string }[];
+        oldDevices: unknown;
+      };
+
+      expect(body.oldDevices).toStrictEqual([
+        { fileName: "PPal Listener.amxd", path, replacedBy: "PPal Analyzer" },
+      ]);
+      expect(body.pluginHost.map(({ state }) => state)).toStrictEqual(
+        PLUGIN_HOST_WRAPPERS.map(() => "current"),
+      );
     });
 
     it("has no wrapper field without a User Library to look in", async () => {
@@ -279,7 +302,7 @@ describe("device-install routes", () => {
       const body = (await res.json()) as { detail: string };
 
       expect(body.detail).toBe(
-        "Installed the device. Companion devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed; PPal MPE Adapter installed; PPal Listener installed.",
+        "Installed the device. Companion devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed; PPal MPE Adapter installed; PPal Analyzer installed.",
       );
     });
 
@@ -479,7 +502,7 @@ describe("device-install routes", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toStrictEqual({
         detail:
-          "Companion devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed; PPal MPE Adapter installed; PPal Listener installed.",
+          "Companion devices: PPal Plug-in Effect installed; PPal Plug-in Instrument installed; PPal MPE Adapter installed; PPal Analyzer installed.",
         pluginHost: PLUGIN_HOST_WRAPPERS.map(() =>
           expect.objectContaining({ status: "installed" }),
         ),
@@ -500,7 +523,7 @@ describe("device-install routes", () => {
       const body = (await res.json()) as { detail: string };
 
       expect(body.detail).toBe(
-        "Companion devices: PPal Plug-in Effect already installed; PPal Plug-in Instrument already installed; PPal MPE Adapter already installed; PPal Listener already installed.",
+        "Companion devices: PPal Plug-in Effect already installed; PPal Plug-in Instrument already installed; PPal MPE Adapter already installed; PPal Analyzer already installed.",
       );
     });
 

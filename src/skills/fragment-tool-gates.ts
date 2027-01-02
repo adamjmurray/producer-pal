@@ -69,7 +69,7 @@ const CONVERSATION_ONLY = "conversation-only";
  */
 const REMOTE_SCRIPT_FRAGMENTS = [
   "plugins-and-max-devices",
-  "mix-listening",
+  "audio-analysis",
   "automation",
   "automation-write",
 ] as const;
@@ -224,7 +224,7 @@ export const FRAGMENT_GATES: Record<string, FragmentGate> = {
   // Also needs the sample audio setting (see sampleAudioGatedFragments).
   "clip-listening": [READ_CLIP],
   // The audio-analysis include is a track read.
-  "mix-listening": [READ_TRACK],
+  "audio-analysis": [READ_TRACK],
   arrangement: ARRANGEMENT_TOOLS,
   // Moving, splitting, and take lanes: read-clip has no tool to run any of it.
   "arrangement-write": ARRANGEMENT_WRITE_TOOLS,

@@ -70,7 +70,7 @@ describe("installPluginHostWrappers", () => {
         outcome: "installed",
       },
       {
-        name: "PPal Listener",
+        name: "PPal Analyzer",
         fileName: LISTENER,
         path: listenerPath(),
         outcome: "installed",
@@ -202,7 +202,7 @@ describe("pluginHostStatus", () => {
         state: "differs",
       },
       { name: "PPal MPE Adapter", path: adapterPath(), state: "current" },
-      { name: "PPal Listener", path: listenerPath(), state: "current" },
+      { name: "PPal Analyzer", path: listenerPath(), state: "current" },
     ]);
     expect(existsSync(effectPath())).toBe(false);
     expect(readFileSync(instrumentPath(), "utf8")).toBe("something else");

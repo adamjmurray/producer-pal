@@ -313,6 +313,19 @@ describe("buildSkills - overrides", () => {
     ]);
   });
 
+  it("warns about an override file under the audio-analysis slot's old name", () => {
+    const { result, warnings } = buildWithWarnings(
+      { remoteScript: true },
+      { fragments: { "mix-listening": "MY MIXING OVERRIDE" } },
+    );
+
+    expect(result).not.toContain("MY MIXING OVERRIDE");
+    expect(result).toContain("### Mixing with the PPal Analyzer");
+    expect(warnings).toStrictEqual([
+      `skills override "mix-listening.md" is no longer used — that fragment is now audio-analysis`,
+    ]);
+  });
+
   it("survives an override file named after an Object.prototype member", () => {
     // Override keys are FILENAMES from ~/.producer-pal/skills, so `toString.md`
     // reaches the retired-slot lookup as "toString" and a naive `map[name]`

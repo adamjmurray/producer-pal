@@ -95,7 +95,7 @@ export function readTimeline(checked: PlaybackChecked): TimelineReport {
 
 /**
  * Report the call. One that stopped the transport first waits for the PPal
- * Listeners to save their last bar, so whatever the queue holds behind it finds
+ * Analyzers to save their last bar, so whatever the queue holds behind it finds
  * the bars of this play. Live playing again ends the wait.
  * @param done - What the call did
  * @param call - The call's shared state
@@ -155,7 +155,7 @@ function waitsForStop({ action, heldStop }: PlaybackChecked): boolean {
  * @param call - The call's shared state
  * @param now - How things stand
  * @param now.playing - Whether the transport plays
- * @param now.measured - Whether the PPal Listeners are done with what they heard
+ * @param now.measured - Whether the PPal Analyzers are done with what they measured
  * @param now.stopLine - What to say of the armed stop, if anything
  */
 function gatherReport(
@@ -194,7 +194,7 @@ function gatherReport(
     scene: checked.state.scene,
     sync: syncReport(checked),
     autoStop: stopLine,
-    // Playing again, by hand, a listener is busy with that play, not this one.
+    // Playing again, by hand, an analyzer is busy with that play, not this one.
     analyzers:
       measured || playing
         ? undefined

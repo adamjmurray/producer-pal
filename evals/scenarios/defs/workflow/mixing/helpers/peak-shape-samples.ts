@@ -13,7 +13,7 @@ export const SUSTAINED = "t6";
 export const SECONDS = 16;
 const BEAT_SECONDS = 0.5;
 
-// The listener measures in slices of about 100 ms that start on each beat, so a
+// The analyzer measures in slices of about 100 ms that start on each beat, so a
 // hit right on the beat could straddle two of them.
 const HIT_DELAY = 0.03;
 
@@ -29,7 +29,7 @@ const TAKES: Take[] = [
 ];
 
 /**
- * Add two eight-bar recordings to the arrangement, each with a PPal Listener.
+ * Add two eight-bar recordings to the arrangement, each with a PPal Analyzer.
  * Both peak near -2 dBFS; one's peaks are brief spikes, the other's sustained.
  * @param client - The MCP client
  */

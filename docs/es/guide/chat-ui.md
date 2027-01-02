@@ -3,7 +3,7 @@ description:
   "Guía de la interfaz de chat integrada de Producer Pal: IA para Ableton Live
   en el navegador. Historial, modo de voz, subagentes, presets y configuración."
 outline: [2, 3]
-sourceHash: "080805c7122ba2b3"
+sourceHash: "066837ef1932c83b"
 ---
 
 # Interfaz de chat {#chat-ui}
@@ -689,7 +689,7 @@ que aparece arriba de la pestaña.
   Guarda tu Live Set después para que siga usando la copia de la Librería de
   usuario. La tarjeta también indica si los dispositivos complementarios (los
   dos [dispositivos contenedores de plug-ins](/guide/plugins), el adaptador MPE
-  y el [PPal Listener](/features/tools#ppal-read-track)) están en tu Librería de
+  y el [PPal Analyzer](/features/tools#ppal-read-track)) están en tu Librería de
   usuario, y los instala junto con el dispositivo.
 - **Control Surface remote script:** instala el
   [Remote Script](/guide/remote-script) de Producer Pal, que añade

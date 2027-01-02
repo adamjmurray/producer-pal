@@ -175,9 +175,24 @@ describe("askKeepLast", () => {
 });
 
 describe("isListenerItem", () => {
-  it("names the listener's browser item, with or without its extension", () => {
-    expect(isListenerItem("PPal Listener")).toBe(true);
-    expect(isListenerItem("PPal Listener.amxd")).toBe(true);
-    expect(isListenerItem("Utility")).toBe(false);
+  it.each([
+    "PPal Analyzer",
+    "PPal Analyzer.amxd",
+    "PPal Listener",
+    "PPal Listener.amxd",
+  ])("knows %s, under its current and old names", (name) => {
+    expect(isListenerItem(name)).toBe(true);
+  });
+
+  it.each([
+    "Utility",
+    "PPal Analyzer 2",
+    "My PPal Analyzer",
+    "Analyzer",
+    "PPalAnalyzer",
+    "PPal Analyzer.adg",
+    "PPal MPE Adapter.amxd",
+  ])("doesn't take %s for it", (name) => {
+    expect(isListenerItem(name)).toBe(false);
   });
 });

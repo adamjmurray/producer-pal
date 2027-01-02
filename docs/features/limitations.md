@@ -109,7 +109,7 @@ clip's span. That comes with limits:
 
 Producer Pal can manage audio clips (set gain, pitch, and warp settings, change
 clip length, arrange clips in the Arrangement, and load and manage samples on
-Simpler instruments, Drum Rack pads included). With a PPal Listener on a track
+Simpler instruments, Drum Rack pads included). With a PPal Analyzer on a track
 it can measure level, stereo width, phase and frequency balance while Live
 plays, for mixing advice. It can't recognize what the audio is: no detecting key
 or tempo from a waveform, no synthesizing audio from scratch. The one

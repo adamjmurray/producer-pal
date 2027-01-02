@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Every tool that places a device runs its index through one rule: never past
-// a PPal Listener whose Keep Last is on. One case per route.
+// a PPal Analyzer whose Keep Last is on. One case per route.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestNode } from "#src/live-api-adapter/protocols/node-request-v8-protocol.ts";
@@ -176,27 +176,30 @@ describe("placing a device before a Keep Last listener", () => {
     it("tells a listener it was placed, so it looks at its new chain", async () => {
       const heard = installListeners({ listener: true, loaded: true });
 
-      answerRemoteScript("PPal Listener");
+      answerRemoteScript("PPal Analyzer");
       registerWrapperDevice({
         id: "loaded",
         path: String(TEMP_TRACK.device(0)),
       });
-      await createDevice({ device: "PPal Listener", path: "t0/d+" });
+      await createDevice({ device: "PPal Analyzer", path: "t0/d+" });
 
       expect(heard).toContainEqual({ deviceId: "loaded", op: "listener_info" });
     });
 
-    it("puts a second listener last", async () => {
-      answerRemoteScript("PPal Listener");
-      await createDevice({ device: "PPal Listener", path: "t0/d+" });
+    it.each(["PPal Analyzer", "PPal Listener", "PPal Listener.amxd"])(
+      "puts a second listener last, loaded as %s",
+      async (name) => {
+        answerRemoteScript(name);
+        await createDevice({ device: name, path: "t0/d+" });
 
-      expect(liveSet.call).toHaveBeenCalledWith(
-        "move_device",
-        "id loaded",
-        "id track-0",
-        2,
-      );
-    });
+        expect(liveSet.call).toHaveBeenCalledWith(
+          "move_device",
+          "id loaded",
+          "id track-0",
+          2,
+        );
+      },
+    );
   });
 
   describe("update-device", () => {

@@ -3,15 +3,16 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Build the listener device in max-for-live-device/listener/ from
+ * Build the PPal Analyzer device in max-for-live-device/listener/ from
  * listener.genexpr and listener.js beside it. The built .amxd is gitignored;
  * installs copy it into the User Library with the other companion devices.
  *
  * Usage: npm run listener:build
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { OLD_ANALYZER_NAME } from "#src/tools/device/placement/analyzer-device-name.ts";
 import { buildListenerDevice, LISTENER_FILE } from "./listener-device.ts";
 
 const dir = join(
@@ -23,5 +24,7 @@ const built = buildListenerDevice(
   readFileSync(join(dir, "listener.js"), "utf8"),
 );
 
+// An earlier checkout's build, gitignored: nothing else would remove it.
+rmSync(join(dir, `${OLD_ANALYZER_NAME}.amxd`), { force: true });
 writeFileSync(join(dir, LISTENER_FILE), built);
 console.log(`${LISTENER_FILE} ${built.length}`);

@@ -4,7 +4,7 @@ description:
   Remplacez ou allégez les skills de Producer Pal, qui apprennent à l'IA à faire
   de la musique dans Ableton Live, pour économiser des tokens ou suivre votre
   méthode.
-sourceHash: "6677e2f51188a1a3"
+sourceHash: "04b1948b96a3257f"
 ---
 
 # Personnaliser les skills {#customizing-skills}
@@ -70,8 +70,8 @@ permet de retirer tout un domaine que vous n'utilisez jamais :
 | `plugins-and-max-devices`                        | Charger des plug-ins VST/AU, des périphériques Max for Live et des presets, envoyé uniquement quand le [Remote Script](/guide/remote-script) de Producer Pal est actif                |
 | `devices-write`                                  | Comment les valeurs de paramètres s'ajustent à l'écriture, construire des instruments Simpler et Drum Rack, charger des samples, et atteindre les CC MIDI via CC Control              |
 | `specialized-devices`                            | Les contrôles supplémentaires propres à certains périphériques natifs (Drift, Wavetable, EQ Eight…)                                                                                   |
-| `clip-listening`                                 | Quand écouter un clip, et quand le mesurer avec le PPal Listener ou du code, envoyé uniquement quand [sample audio](/features/tools#sample-audio) est activé                          |
-| `mix-listening`                                  | Mesurer les pistes avec le PPal Listener pour des conseils de mixage, envoyé uniquement quand le [Remote Script](/guide/remote-script) de Producer Pal est actif                      |
+| `clip-listening`                                 | Quand écouter un clip, et quand le mesurer avec le PPal Analyzer ou du code, envoyé uniquement quand [sample audio](/features/tools#sample-audio) est activé                          |
+| `audio-analysis`                                 | Mesurer les pistes avec le PPal Analyzer pour des conseils de mixage, envoyé uniquement quand le [Remote Script](/guide/remote-script) de Producer Pal est actif                      |
 | `arrangement`                                    | Ce que signifie une position dans l'Arrangement : métrique du morceau ou métrique du clip                                                                                             |
 | `arrangement-write`                              | Déplacer et scinder des clips sur la timeline de l'Arrangement, et les take lanes                                                                                                     |
 | `arrangement-basic`                              | Ce qu'est une take lane et comment un chemin la désigne, en mode petit modèle                                                                                                         |

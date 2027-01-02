@@ -59,15 +59,15 @@ interface ListenerTrack {
 /** dBFS per band in a default reading. */
 /** The line before the last: where a change goes, since the fader is after it. */
 export const FADER_AFTER =
-  "To change what a listener measures, use a device before it (a Utility for level or pan): the track's fader, pan and mute come after it.";
+  "To change an analyzer's readings, use a device before it (a Utility for level or pan): the track's fader, pan and mute come after it.";
 
 /** The line that ends every audio reply with a reading. */
 export const CLEAN_UP =
-  "When the user is done, delete the listeners you added (ppal-delete): they cost CPU while Live plays.";
+  "When the user is done, delete the analyzers you added (ppal-delete): they cost CPU while Live plays.";
 
 /** The line a reading gets when devices sit after the listener. */
 export const NOT_LAST =
-  "This listener isn't last in the chain, so it doesn't hear the devices after it: move it to the end (ppal-update-device toPath), unless you're measuring the input to the device after it.";
+  "This analyzer isn't last in the chain, so it misses the devices after it: move it to the end (ppal-update-device toPath), unless you're measuring the input to the device after it.";
 
 export const BANDS: Record<ListenerBand, number> = {
   sub: -30,
@@ -154,7 +154,7 @@ export function setupListenerTracks(tracks: ListenerTrack[]): WrapperMessage[] {
       registerWrapperDevice({
         id,
         path: `${track.path} devices ${devices.length}`,
-        name: "PPal Listener",
+        name: "PPal Analyzer",
       });
       answers.set(id, track.listener);
       devices.push(id);

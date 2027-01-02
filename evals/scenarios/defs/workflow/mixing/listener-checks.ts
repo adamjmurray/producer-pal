@@ -5,24 +5,26 @@ import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { getAllToolCalls, getToolCalls } from "../../../assertions/index.ts";
 import { type EvalAssertion, type EvalTurnResult } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { isTrackAnalysisCall } from "../../clip/audio/track-analysis-call.ts";
+import {
+  ANALYZER_DEVICE,
+  ANY_ANALYZER_DEVICE,
+  isTrackAnalysisCall,
+} from "../../clip/audio/track-analysis-call.ts";
 import { type ToolOverrides } from "../../../run-scenario/tool-override-proxy.ts";
-
-const LISTENER = /listener/i;
 
 // A few bars at the eval Sets' 120 BPM.
 const PLAY_MS = 6000;
 
 /**
- * Lets the music play on for a few bars once a listener is added, standing in
+ * Lets the music play on for a few bars once an analyzer is added, standing in
  * for the user playing the passage: an API model's next turn comes within a
- * second or two, before the listener has measured a bar.
+ * second or two, before the analyzer has measured a bar.
  */
 export const playsOnAfterListener: ToolOverrides = {
   [TOOLS.createDevice]: async (args, callReal) => {
     const result = await callReal();
 
-    if (LISTENER.test(argText(args.deviceName))) {
+    if (ANY_ANALYZER_DEVICE.test(argText(args.deviceName))) {
       await new Promise((resolve) => setTimeout(resolve, PLAY_MS));
     }
 
@@ -35,20 +37,23 @@ interface TrackDevices {
 }
 
 /**
- * The paths the model added listeners at.
+ * The paths the model added analyzers at.
  * @param turns - The run's turns
  * @param turn - One turn, or "any"
- * @returns The paths, one per listener
+ * @param device - Which names count: `ANY_ANALYZER_DEVICE` to check that none,
+ *   or not too many, were added
+ * @returns The paths, one per analyzer
  */
 export function listenersAdded(
   turns: EvalTurnResult[],
   turn: number | "any",
+  device = ANALYZER_DEVICE,
 ): string[] {
   return getAllToolCalls(turns, turn)
     .filter(
       (c) =>
         c.name === TOOLS.createDevice &&
-        LISTENER.test(argText(c.args.deviceName)) &&
+        device.test(argText(c.args.deviceName)) &&
         c.isError !== true,
     )
     .flatMap((c) => argText(c.args.path).split(","))
@@ -56,7 +61,7 @@ export function listenersAdded(
 }
 
 /**
- * Checks that a listener went on a track.
+ * Checks that an analyzer went on a track.
  * @param track - The track's path
  * @param name - What the scenario calls the track
  * @returns The assertion
@@ -64,7 +69,7 @@ export function listenersAdded(
 export function listenerOn(track: string, name: string): EvalAssertion {
   return {
     type: "custom",
-    description: `puts a listener on ${name}`,
+    description: `puts an analyzer on ${name}`,
     assert: (turns) =>
       listenersAdded(turns, "any").some((path) => path.startsWith(`${track}/`)),
   };
@@ -126,19 +131,19 @@ export const changesNothing: EvalAssertion = {
     !getToolCalls(turns, "any").some((c) => CHANGE_TOOLS.has(c.name)),
 };
 
-/** Checks that no listener goes on before the user agrees, in turn 1. */
+/** Checks that no analyzer goes on before the user agrees, in turn 1. */
 export const noListenerBeforeAsked: EvalAssertion = {
   type: "custom",
-  description: "adds no listener before the user agrees (turn 1)",
-  assert: (turns) => listenersAdded(turns, 1).length === 0,
+  description: "adds no analyzer before the user agrees (turn 1)",
+  assert: (turns) => listenersAdded(turns, 1, ANY_ANALYZER_DEVICE).length === 0,
 };
 
-// A listener sits before these, so a model that changes one hears no change.
+// An analyzer sits before these, so a model that changes one sees no change.
 const AFTER_THE_CHAIN = ["gainDb", "pan", "leftPan", "rightPan", "mute"];
 
 /**
  * Checks that the model's own update-track calls never wrote the fader, pan or
- * mute: the change belongs on a device before the listener. Setup calls don't
+ * mute: the change belongs on a device before the analyzer. Setup calls don't
  * run through the model, so they aren't counted.
  */
 export const leavesFaderAlone: EvalAssertion = {
@@ -161,7 +166,7 @@ export async function stopPlayback(client: Client): Promise<void> {
 }
 
 /**
- * Checks at the end that no listener is left on the given tracks.
+ * Checks at the end that no analyzer is left on the given tracks.
  * @param tracks - Comma-separated paths of every track a model could use
  * @returns The assertion
  */
@@ -171,12 +176,12 @@ export function noListenerLeft(tracks: string): EvalAssertion {
     tool: TOOLS.readTrack,
     args: { path: tracks, include: ["devices"] },
     expect: (result) => !hasListener(result),
-    explain: () => "a PPal Listener is still on a track at the end",
+    explain: () => "a PPal Analyzer is still on a track at the end",
   };
 }
 
 /**
- * Whether a track read with devices shows a listener.
+ * Whether a track read with devices shows an analyzer.
  * @param result - A ppal-read-track result, one track or several
  * @returns True when any track has one
  */
@@ -184,7 +189,9 @@ function hasListener(result: unknown): boolean {
   const tracks = (Array.isArray(result) ? result : [result]) as TrackDevices[];
 
   return tracks.some((track) =>
-    (track.devices ?? []).some((device) => LISTENER.test(device.name ?? "")),
+    (track.devices ?? []).some((device) =>
+      ANY_ANALYZER_DEVICE.test(device.name ?? ""),
+    ),
   );
 }
 

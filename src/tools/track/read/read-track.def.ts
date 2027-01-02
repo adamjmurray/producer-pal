@@ -103,7 +103,7 @@ export const toolDefReadTrack = defineTool("ppal-read-track", {
     }),
     analysisReference: param(z.coerce.string().optional(), {
       default:
-        "with include audio-analysis: path of a reference track with a listener; compares this track to it and names the tracks behind each band that differs. For a song file: load it onto a muted audio track and read mt against it",
+        "with include audio-analysis: path of a reference track with an analyzer; compares this track to it and names the tracks behind each band that differs. For a song file: load it onto a muted audio track and read mt against it",
       smallModel: null,
     }),
     analysisReferenceRange: param(z.coerce.string().optional(), {
@@ -134,5 +134,5 @@ function oldAnalysisParam(canonical: string): z.ZodType<string | undefined> {
  * @returns The `include` description for a large model
  */
 function includeDescription(sampleAudio: string): string {
-  return `session-clips, arrangement-clips = clip lists (arrangement-clips also lists take lanes). notes, timing, sample, warp = clip detail (use with clips). devices, routings, available-routings, mixer = track data. drum-map = the kit's actual pad pitches and names, plus drumRackPath (a pad path is <drumRackPath>/p<note>); read it before writing drums. color = track + clip color. audio-analysis = measurements from the track's PPal Listener device (not part of *)${sampleAudio}. "*" = all`;
+  return `session-clips, arrangement-clips = clip lists (arrangement-clips also lists take lanes). notes, timing, sample, warp = clip detail (use with clips). devices, routings, available-routings, mixer = track data. drum-map = the kit's actual pad pitches and names, plus drumRackPath (a pad path is <drumRackPath>/p<note>); read it before writing drums. color = track + clip color. audio-analysis = measurements from the track's PPal Analyzer device (not part of *)${sampleAudio}. "*" = all`;
 }

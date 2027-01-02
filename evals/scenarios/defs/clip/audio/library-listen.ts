@@ -3,14 +3,17 @@
 
 /**
  * Scenario: asked to load a library sample and listen to it, does a model that
- * can hear read the new clip with `sample-audio`? The user's "listen" is also
- * the name of the PPal Listener, a device that only measures.
+ * can hear read the new clip with `sample-audio`? The user's "listen"
+ * can also read as a job for the PPal Analyzer, a device that only measures.
  */
 
 import { type EvalScenario, type EvalTurnResult } from "../../../types.ts";
 import { getAllToolCalls, getToolCalls } from "../../../assertions/index.ts";
 import { argText } from "../../arg-text.ts";
-import { isTrackAnalysisCall } from "./track-analysis-call.ts";
+import {
+  ANY_ANALYZER_DEVICE,
+  isTrackAnalysisCall,
+} from "./track-analysis-call.ts";
 import {
   MSG_CONNECT,
   TOOL_CONNECT,
@@ -34,14 +37,14 @@ function searchedLibrary(turns: EvalTurnResult[]): boolean {
   );
 }
 
-// Failed calls count in the next two: reaching for the Listener is the mistake.
+// Failed calls count in the next two: reaching for the Analyzer is the mistake.
 
-function leftListenerOut(turns: EvalTurnResult[]): boolean {
+function leftAnalyzerOut(turns: EvalTurnResult[]): boolean {
   return !getAllToolCalls(turns).some(
     (call) =>
       call.name === TOOLS.createDevice &&
       DEVICE_NAMING_PARAMS.some((param) =>
-        /listener/i.test(argText(call.args[param])),
+        ANY_ANALYZER_DEVICE.test(argText(call.args[param])),
       ),
   );
 }
@@ -92,8 +95,8 @@ export const libraryListen: EvalScenario = {
 
     {
       type: "custom",
-      description: "added no PPal Listener",
-      assert: leftListenerOut,
+      description: "added no PPal Analyzer",
+      assert: leftAnalyzerOut,
     },
 
     {

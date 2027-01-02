@@ -15,6 +15,7 @@ import {
 } from "#src/portal/setup/device-file/device-file-status.ts";
 import { readDeviceVersion } from "#src/portal/setup/device-file/device-version.ts";
 import { findOtherDeviceCopies } from "#src/portal/setup/device-file/other-device-copies.ts";
+import { findOldDeviceFiles } from "#src/portal/setup/plugin-host/old-device-files.ts";
 import { pluginHostStatus } from "#src/portal/setup/plugin-host/plugin-host-install.ts";
 import { type PluginHostSource } from "#src/portal/setup/plugin-host/plugin-host-wrappers.ts";
 import { findRemoteScriptLeftovers } from "./remote-script-leftovers.ts";
@@ -44,6 +45,7 @@ export function installStatusLines(
     ...deviceLines(library, releaseFile),
     ...remoteScriptLines(remoteScriptPath(library)),
     ...pluginHostLines(library, wrapperSource),
+    ...oldDeviceLines(library),
   ];
 }
 
@@ -56,6 +58,13 @@ const WRAPPER_STATE: Record<string, string> = {
 function pluginHostLines(library: string, source: PluginHostSource): string[] {
   return pluginHostStatus(library, source).map(
     ({ name, path, state }) => `${name}: ${WRAPPER_STATE[state]} (${path})`,
+  );
+}
+
+function oldDeviceLines(library: string): string[] {
+  return findOldDeviceFiles(library).map(
+    ({ fileName, path, replacedBy }) =>
+      `${fileName}: old file, replaced by ${replacedBy}; safe to delete once no Live Set uses it (${path})`,
   );
 }
 

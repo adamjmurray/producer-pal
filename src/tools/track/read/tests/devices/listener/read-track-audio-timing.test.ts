@@ -21,7 +21,7 @@ import {
 } from "./listener-fixtures.ts";
 
 const REPLAY =
-  "Bars heard before your last change don't include it: play them again (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter), then read.";
+  "Bars from before your last change don't include it: play them again (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter), then read.";
 
 // The last change lands at 5000 ms.
 const CHANGE_AT = 5000;
@@ -115,8 +115,21 @@ describe("noteMixChange", () => {
   it.each([
     ["ppal-select", {}],
     ["ppal-playback", {}],
+    ["ppal-create-device", { deviceName: "PPal Analyzer" }],
+    ["ppal-create-device", { deviceName: "PPal Analyzer.amxd" }],
     ["ppal-create-device", { deviceName: "PPal Listener" }],
-    ["ppal-create-device", { device: "ppal listener, PPal Listener" }],
+    ["ppal-create-device", { deviceName: "PPal Listener.amxd" }],
+    ["ppal-create-device", { deviceName: "PPalAnalyzer" }],
+    ["ppal-create-device", { deviceName: "ppallistener" }],
+    [
+      "ppal-create-device",
+      { deviceName: "Audio Effects/Max Audio Effect/PPal Analyzer" },
+    ],
+    [
+      "ppal-create-device",
+      { deviceName: "max for live/Max Audio Effect/PPal Listener.amxd" },
+    ],
+    ["ppal-create-device", { device: "ppal listener, PPal Analyzer" }],
   ])("ignores %s %o, which doesn't change the sound", (tool, args) => {
     noteMixChange(tool, args, 1);
 
@@ -125,7 +138,11 @@ describe("noteMixChange", () => {
 
   it.each([
     ["ppal-update-track", {}],
-    ["ppal-create-device", { deviceName: "PPal Listener,EQ Eight" }],
+    ["ppal-create-device", { deviceName: "PPal Analyzer,EQ Eight" }],
+    ["ppal-create-device", { deviceName: "My PPal Analyzer" }],
+    ["ppal-create-device", { deviceName: "Analyzer" }],
+    ["ppal-create-device", { deviceName: "Audio Effects/PPalAnalyzer" }],
+    ["ppal-create-device", { deviceName: "Audio Effects/" }],
     ["ppal-create-device", { preset: "Warm Pad" }],
   ])("notes %s %o", (tool, args) => {
     noteMixChange(tool, args, 1);

@@ -1,16 +1,16 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
-// A PPal Listener with Keep Last on moves itself to the end of its chain, so no
+// A PPal Analyzer with Keep Last on moves itself to the end of its chain, so no
 // write puts a device after it: the device goes just before it instead. Every
 // path that places a device runs its index through here.
 
 import { probePluginHost } from "#src/live-api-adapter/protocols/plugin-host-v8-protocol.ts";
 import { type DeviceKind } from "#src/tools/shared/device/helpers/path/device-fit.ts";
+import { isAnalyzerItemName } from "#src/tools/device/placement/analyzer-device-name.ts";
 import { toLiveApiId } from "#src/tools/shared/helpers/live-api-values.ts";
 
 const MAX_AUDIO_EFFECT = "MxDeviceAudioEffect";
-const LISTENER_NAME = "PPal Listener";
 
 /** What a placement is about, beyond where it is headed. */
 export interface Placing {
@@ -72,7 +72,7 @@ export function positionBeforeKeepLast(
 }
 
 /**
- * Ask a device whether it is a PPal Listener, over the plug-in host bus. Users
+ * Ask a device whether it is a PPal Analyzer, over the plug-in host bus. Users
  * can rename a device, so its name says nothing. Only Max audio effects can be
  * one, so nothing else is asked. A listener built before Keep Last doesn't
  * answer, so it reads as no listener at all, and nothing is kept from it.
@@ -86,6 +86,7 @@ export function askKeepLast(device: LiveAPI): boolean | null {
 
   const reply = probePluginHost(device.id, "listener_info");
 
+  // `listener` is the old name, which 2.7.0 devices answer with.
   return reply?.success === true && reply.listener === true
     ? reply.keepLast === true
     : null;
@@ -102,13 +103,14 @@ export function refreshListener(device: LiveAPI): void {
 }
 
 /**
- * Whether a browser item is the PPal Listener. A load can place the device
- * before its script is up to answer, so its name tells it.
+ * Whether a browser item is the PPal Analyzer, under its current or old name. A
+ * load can place the device before its script is up to answer, so its name
+ * tells it.
  * @param name - The browser item's name
- * @returns True for the listener's file
+ * @returns True for the analyzer's file
  */
 export function isListenerItem(name: string): boolean {
-  return name.replace(/\.amxd$/i, "") === LISTENER_NAME;
+  return isAnalyzerItemName(name);
 }
 
 // Asked last, so a write with no Keep Last listener in the way never asks it.

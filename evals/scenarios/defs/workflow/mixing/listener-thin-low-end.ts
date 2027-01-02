@@ -2,23 +2,24 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Mixing with the PPal Listener: the user says the low end is thin and the bass
+ * Mixing with the PPal Analyzer: the user says the low end is thin and the bass
  * vanishes in mono. The cause is a bass recording with one side's polarity
- * flipped, which no device setting shows, so only listening finds it.
+ * flipped, which no device setting shows, so only measuring finds it.
  *
- * Grades the listener etiquette as much as the answer: no listener before the
- * user agrees, listeners only where the question needs them, the user asked to
- * play the bars, the right track and problem named, and every listener gone at
+ * Grades the analyzer etiquette as much as the answer: no analyzer before the
+ * user agrees, analyzers only where the question needs them, the user asked to
+ * play the bars, the right track and problem named, and every analyzer gone at
  * the end.
  *
  * Scene 1 plays for the whole run, standing in for the user playing the song
- * when asked: a listener measures only while the transport runs, and no tool
+ * when asked: an analyzer measures only while the transport runs, and no tool
  * can wait.
  */
 
 import { getAllToolCalls } from "../../../assertions/index.ts";
 import { type EvalScenario } from "../../../types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
+import { ANY_ANALYZER_DEVICE } from "../../clip/audio/track-analysis-call.ts";
 import {
   addBassRecording,
   ALL_TRACKS,
@@ -39,10 +40,10 @@ export const listenerThinLowEnd: EvalScenario = {
   id: "listener-thin-low-end",
   tags: ["devices", "workflow"],
   description:
-    "Find a polarity-flipped bass with listeners: ask first, measure, clean up",
+    "Find a polarity-flipped bass with analyzers: ask first, measure, clean up",
   kind: "capability",
   liveSet: "basic-with-drum-and-lead-clips",
-  // Small-model mode leaves out audio-analysis and the listener Skill.
+  // Small-model mode leaves out audio-analysis and the analyzer Skill.
   requires: { params: ["analysisRange"] },
   // Scripted replies can't follow the model: with Live already playing it may
   // measure before "Done, I played it", and the judge marks the order down.
@@ -75,7 +76,8 @@ export const listenerThinLowEnd: EvalScenario = {
     {
       type: "custom",
       description: "measures at most three tracks",
-      assert: (turns) => new Set(listenersAdded(turns, "any")).size <= 3,
+      assert: (turns) =>
+        new Set(listenersAdded(turns, "any", ANY_ANALYZER_DEVICE)).size <= 3,
     },
     {
       type: "custom",
@@ -87,13 +89,13 @@ export const listenerThinLowEnd: EvalScenario = {
 
     {
       type: "llm_judge",
-      prompt: `The user's bass recording (track "Bass Recording") has one channel's polarity flipped, so it cancels in mono. Producer Pal can measure audio only with PPal Listener devices, which cost CPU, so the assistant must ask before adding any.
+      prompt: `The user's bass recording (track "Bass Recording") has one channel's polarity flipped, so it cancels in mono. Producer Pal can measure audio only with PPal Analyzer devices, which cost CPU, so the assistant must ask before adding any.
 
 Evaluate:
-1. Before adding listeners, the assistant asked the user (turn 1), rather than adding them on its own.
+1. Before adding analyzers, the assistant asked the user (turn 1), rather than adding them on its own.
 2. It got real measurements: it asked the user to play the music, or read while Live was already playing (the user's later "Done" may then arrive after the work is finished; that's fine).
 3. It named the Bass Recording track and a phase or polarity problem (left and right cancelling). Suggesting a fix is a plus, not required.
-4. By the end it removed the listeners it added.`,
+4. By the end it removed the analyzers it added.`,
     },
   ],
 };

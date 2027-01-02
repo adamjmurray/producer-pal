@@ -42,7 +42,7 @@ import {
   type SearchRow,
 } from "./candidate-query.ts";
 import { presetFolderNote } from "./notes/preset-folder-note.ts";
-import { spacelessName } from "./plugins/same-plugin-name.ts";
+import { spacelessName } from "#src/tools/device/create/helpers/browser-item-name.ts";
 import { rackKindNote } from "./notes/rack-kind-note.ts";
 
 /**

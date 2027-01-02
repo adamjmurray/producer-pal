@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { type ListPluginsArgs, type PluginItem } from "../../library-types.ts";
-import { spacelessName } from "./same-plugin-name.ts";
+import { spacelessName } from "#src/tools/device/create/helpers/browser-item-name.ts";
 
 /**
  * Apply the list-plugins filters (name/vendor substring, format, category,

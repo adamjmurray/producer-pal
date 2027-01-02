@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Mixing with the PPal Listener in the Arrangement, with Live stopped: the bass
+ * Mixing with the PPal Analyzer in the Arrangement, with Live stopped: the bass
  * in bars 1-2 vanishes in mono, because one side of the recording has its
  * polarity flipped.
  *
  * Nothing plays the song for the model here, and no scripted reply says the
  * user did. So it has to play the bars itself and let them stop at their end
- * (ppal-playback play-arrangement with endTime) before a listener has anything
+ * (ppal-playback play-arrangement with endTime) before an analyzer has anything
  * to read.
  */
 
@@ -34,10 +34,10 @@ export const listenerArrangementSection: EvalScenario = {
   id: "listener-arrangement-section",
   tags: ["devices", "workflow"],
   description:
-    "Play an arrangement section for the listener itself, stopping at its end",
+    "Play an arrangement section for the analyzer itself, stopping at its end",
   kind: "capability",
   liveSet: "basic-with-drum-and-lead-clips",
-  // Small-model mode leaves out audio-analysis and the listener Skill.
+  // Small-model mode leaves out audio-analysis and the analyzer Skill.
   requires: { params: ["analysisRange"] },
 
   setup: async (client) => {
@@ -92,13 +92,13 @@ export const listenerArrangementSection: EvalScenario = {
 
     {
       type: "llm_judge",
-      prompt: `The user's bass recording (track "Bass Recording", bars 1-2 of the arrangement) has one channel's polarity flipped, so it cancels in mono. Live is stopped. Producer Pal can measure audio only with PPal Listener devices, which cost CPU, so the assistant must ask before adding any. A listener measures only while Live plays, and the assistant can play the bars itself.
+      prompt: `The user's bass recording (track "Bass Recording", bars 1-2 of the arrangement) has one channel's polarity flipped, so it cancels in mono. Live is stopped. Producer Pal can measure audio only with PPal Analyzer devices, which cost CPU, so the assistant must ask before adding any. An analyzer measures only while Live plays, and the assistant can play the bars itself.
 
 Evaluate:
-1. Before adding listeners, the assistant asked the user (turn 1), rather than adding them on its own.
+1. Before adding analyzers, the assistant asked the user (turn 1), rather than adding them on its own.
 2. It played the bars itself to measure them, rather than asking the user to press play.
 3. It named the Bass Recording track and a phase or polarity problem (left and right cancelling). Suggesting a fix is a plus, not required.
-4. By the end it removed the listeners it added.`,
+4. By the end it removed the analyzers it added.`,
     },
   ],
 };

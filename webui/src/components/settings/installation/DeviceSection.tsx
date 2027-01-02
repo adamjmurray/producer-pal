@@ -149,7 +149,7 @@ const toneClass: Record<StatusTone, string> = {
 
 /**
  * The status line, the swap line, and what the last install and swap came to,
- * the other copies in the User Library, and how to re-read the status.
+ * the other copies and old files in the User Library, and how to re-read the status.
  * @param {object} props - Component props
  * @param {UseDeviceInstallReturn} props.device - The useDeviceInstall state
  * @param {UseDeviceSwapReturn} props.swap - The useDeviceSwap state
@@ -222,6 +222,12 @@ function DeviceLines({
           add the device to a Set.
         </p>
       )}
+      {status.oldDevices?.map(({ fileName, path, replacedBy }) => (
+        <p key={path} className={noteClass} data-testid="device-old-file">
+          {fileName} is an old file, replaced by {replacedBy}. It's safe to
+          delete once no Live Set uses it: {path}
+        </p>
+      ))}
       {status.problem === "unknown-source" && (
         <RefreshButton onRefresh={device.refresh} />
       )}

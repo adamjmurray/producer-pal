@@ -85,7 +85,7 @@ Part of [Skip entries, tool by tool](README.md).
   wording, for a group track's slot), a listed one is a skip, and `read-scene`
   and `read-track` leave it out of their clip lists.
 - **read-track's `include: ["audio-analysis"]` adds `audioAnalysis`**, a report
-  of what the track's PPal Listener measured. `analysisRange` picks the bars,
+  of what the track's PPal Analyzer measured. `analysisRange` picks the bars,
   `analysisCompare` adds a second range, and `analysisReference` (with
   `analysisReferenceRange`) compares with another track. The names they had
   before (include `audio`, `audioRange`, `audioCompare`, `audioReference`,
@@ -100,10 +100,10 @@ Part of [Skip entries, tool by tool](README.md).
   with two significant digits, listing only levels at 0.01% or more; with none
   it reads `above none`. `spike` is the crest at the highest peaks in whole dB:
   the median peak minus K-weighted level of the ~100 ms slices whose peak is
-  within 3 dB of the range's highest. All always show on a reading from a
-  listener that sends them: there is no opt-in, and each range of an
+  within 3 dB of the range's highest. All always show on a reading from an
+  analyzer that sends them: there is no opt-in, and each range of an
   `analysisCompare` shows its own. A field is left out, and nothing else
-  changes, only when the listener didn't send a valid one: it is older, it sent
+  changes, only when the analyzer didn't send a valid one: it is older, it sent
   the wrong shape, (`spread`) under two windows are over the gate, or (`spike`)
   there are no slices or only digital silence. A missing field alone never says
   a part is quiet: go by `lufs` and the `silent` flag. None is part of the
@@ -112,11 +112,11 @@ Part of [Skip entries, tool by tool](README.md).
   shares** once after all differing bands. Only measured tracks count toward
   percentages. `Not counted (nothing measured)` and frozen tracks stay separate,
   even when no tracks were measured.
-- **read-track's `audioAnalysis` on a frozen track says a listener can't hear
-  it**, with or without a listener there, in place of a reading: Live plays the
-  freeze audio in place of the devices, so a listener reads silence. A frozen
+- **read-track's `audioAnalysis` on a frozen track says it can't be measured**,
+  with or without an analyzer there, in place of a reading: Live plays the
+  freeze audio in place of the devices, so an analyzer reads silence. A frozen
   `analysisReference` gets the same line, and a mix's shares list a frozen track
-  as `Not counted (frozen, so a listener can't hear it)`.
+  as `Not counted (frozen, so it can't be measured)`.
 - **read-track skips comparison with a silent `analysisReference`** (below -70
   LUFS). It identifies the silent bars and gives no band differences or
   contributors. A silent mix is skipped the same way, with a line pointing at
@@ -135,4 +135,4 @@ Part of [Skip entries, tool by tool](README.md).
 - **read-track's `audioAnalysis` band levels are the mean of left and right
   power**, so a band whose sides cancel (`all-side`) reads its real level, not
   the floor. Tilt, the reference compare and its contributor shares follow the
-  same rule. An older listener sends mid only, and its levels are shown as sent.
+  same rule. An older analyzer sends mid only, and its levels are shown as sent.

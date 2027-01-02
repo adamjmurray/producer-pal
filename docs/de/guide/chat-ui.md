@@ -3,7 +3,7 @@ description:
   "Anleitung zur Chat-Oberfläche von Producer Pal: KI-Chat im Browser für
   Ableton Live. Verlauf, Sprachmodus, Subagenten, Presets und Einstellungen."
 outline: [2, 3]
-sourceHash: "206185a3a3663b0d"
+sourceHash: "c8ef8b79e3397b28"
 ---
 
 # Chat-Oberfläche {#chat-ui}
@@ -694,7 +694,7 @@ Library ab. Beide Karten nutzen den einen User-Library-Pfad oben im Tab.
   neue Gerät startet. Speichere dein Live-Set danach, damit es weiter die Kopie
   aus der User Library nutzt. Die Karte zeigt auch, ob die Begleitgeräte (die
   beiden [Plug-in-Wrapper-Geräte](/guide/plugins), der MPE-Adapter und der
-  [PPal Listener](/features/tools#ppal-read-track)) in deiner User Library
+  [PPal Analyzer](/features/tools#ppal-read-track)) in deiner User Library
   liegen, und installiert sie zusammen mit dem Gerät.
 - **Control Surface remote script:** installiert das
   [Remote Script](/guide/remote-script) von Producer Pal, das Clip-Automation,

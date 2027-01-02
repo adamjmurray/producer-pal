@@ -1,13 +1,12 @@
 // Copyright (C) Producer Pal contributors
 // SPDX-License-Identifier: MIT
 
+import { namesAnalyzer } from "#src/tools/device/placement/analyzer-device-name.ts";
 import { splitEntries } from "#src/tools/shared/validation/lists/split-entries.ts";
 
 // When Producer Pal last changed the Set in a way that can change its sound,
-// so a listener read can say its bars were measured before it. Edits made by
+// so an analyzer read can say its bars were measured before it. Edits made by
 // hand in Live aren't seen.
-
-const LISTENER = "ppal listener";
 
 // Tools whose writes never change the sound: selection and the transport.
 const SILENT_TOOLS = new Set(["ppal-select", "ppal-playback"]);
@@ -45,7 +44,7 @@ export function resetMixChange(): void {
   lastChangeAt = undefined;
 }
 
-// Adding a listener doesn't change what anything sounds like.
+// Adding an analyzer doesn't change what anything sounds like.
 function addsOnlyListeners(
   tool: string,
   args: Record<string, unknown>,
@@ -55,6 +54,6 @@ function addsOnlyListeners(
   return (
     tool === "ppal-create-device" &&
     typeof names === "string" &&
-    splitEntries(names).every((name) => name.trim().toLowerCase() === LISTENER)
+    splitEntries(names).every(namesAnalyzer)
   );
 }

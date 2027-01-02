@@ -36,7 +36,7 @@ the loop.
   reshape the region, and arrange them on the timeline. Producer Pal manages
   audio but can't listen to it; see [Limitations](/features/limitations). It can
   [send a clip's source file](/features/tools#sample-audio) to an AI that can,
-  and with a PPal Listener on a track it can
+  and with a [PPal Analyzer](#ppal-analyzer) on a track it can
   [measure the sound](/features/tools#ppal-read-track) for mixing advice.
   [Clip tools →](/features/tools#clip-tools)
 - **Arrangement**: place, move, split, and duplicate clips along the timeline,
@@ -75,6 +75,14 @@ Every tool, with its full parameter list:
 
 What it can't do (recognizing or generating audio, seeing time signature
 changes, grouping tracks): **[Limitations →](/features/limitations)**
+
+### PPal Analyzer {#ppal-analyzer}
+
+A companion audio effect that measures a track while Live plays: level, stereo
+width, phase and frequency balance. The AI uses the numbers for mixing advice,
+and asks before adding one. By default it keeps itself the last device on the
+track, so it measures all the others.
+[Read Track →](/features/tools#ppal-read-track)
 
 ## MIDI Notation {#custom-music-notation}
 

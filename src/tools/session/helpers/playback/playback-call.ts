@@ -136,7 +136,7 @@ export interface PlaybackResult {
   sync?: string;
   /** With endTime or endAfter, wait-for-stop: how the stop stands */
   autoStop?: string;
-  /** Only when a PPal Listener didn't finish measuring in time */
+  /** Only when a PPal Analyzer didn't finish measuring in time */
   analyzers?: string;
   /** One entry per clip slot named, in order; a lone one is unwrapped */
   clip?: PipelineResult<ClipSlotEntry>;

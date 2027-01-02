@@ -28,12 +28,12 @@ export function writeLoudnessSamples(): { dark: string; bright: string } {
  * from {@link writeLoudnessSamples}, with no other devices on them.
  * @param client - The MCP client
  * @param paths - Where the two tracks land: Bassoon, then Violins
- * @param listeners - Put a PPal Listener on each
+ * @param analyzers - Put a PPal Analyzer on each
  */
 export async function addLoudnessTracks(
   client: Client,
   paths: [bassoon: string, violins: string],
-  listeners = false,
+  analyzers = false,
 ): Promise<void> {
   const { dark, bright } = writeLoudnessSamples();
 
@@ -50,9 +50,9 @@ export async function addLoudnessTracks(
     });
     await call(client, TOOLS.updateClip, { path: `${path}/s0`, looping: true });
 
-    if (listeners) {
+    if (analyzers) {
       await call(client, TOOLS.createDevice, {
-        deviceName: "PPal Listener",
+        deviceName: "PPal Analyzer",
         path: `${path}/d+`,
       });
     }

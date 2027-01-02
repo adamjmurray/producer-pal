@@ -5,7 +5,7 @@
  * E2E tests for the PPal MPE Adapter: a clip envelope on `E2 Bend` bends that
  * pitch and no other, and the curves follow the clip through copies and undo.
  *
- * The bend is heard, not only read back: a PPal Listener on the track measures
+ * The bend is measured, not only read back: a PPal Analyzer on the track measures
  * each bar. C2 (131 Hz) and E2 (165 Hz) are both in its `bass` band, and E2 up
  * 36 semitones (1319 Hz) is in `mid`.
  *
@@ -162,7 +162,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("PPal MPE Adapter", () => {
   it("bends the pitch its curve names, and no other", async () => {
     const { track, adapter } = await createMpeTrack();
 
-    await createTestDeviceAt(ctx.client!, "PPal Listener", `${track}/d+`);
+    await createTestDeviceAt(ctx.client!, "PPal Analyzer", `${track}/d+`);
 
     // With no curve, the adapter passes both notes through as they are.
     expect(await hearBars(track)).toStrictEqual(["bass", "bass"]);

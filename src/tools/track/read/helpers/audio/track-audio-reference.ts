@@ -88,12 +88,12 @@ export function compareToReference(
   const problems = [
     ...(mixHearsReference(mixId, refTrack)
       ? [
-          `Reference ${reference} isn't muted, so this track hears it too: mute it.`,
+          `Reference ${reference} isn't muted, so this track includes it: mute it.`,
         ]
       : []),
     ...(listener == null
       ? [
-          `No listener on reference ${reference}: ask the user before adding one there.`,
+          `No analyzer on reference ${reference}: ask the user before adding one there.`,
         ]
       : []),
   ];
@@ -212,7 +212,7 @@ function differingBands(
 
 function shares(parts: Contributor[], band: ListenerBand): string {
   if (parts.length === 0) {
-    return "No track the mix hears was measured to say which tracks.";
+    return "No track in the mix has a reading, so none can be named.";
   }
 
   const top = rankContributors(parts, band)

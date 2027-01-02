@@ -29,7 +29,7 @@ export interface WrapperReaders {
 
 /**
  * Wrap a callLiveApi so a successful ppal-connect response says when a
- * companion device (plug-in host wrapper, MPE adapter, listener) in the User
+ * companion device (plug-in host wrapper, MPE adapter, analyzer) in the User
  * Library is missing or differs from this build. Devices in place add no line.
  *
  * @param inner - The underlying callLiveApi to wrap
@@ -108,5 +108,5 @@ export function pluginHostLine(
     ? `To install them, call ${INSTALL_WITH_TOOL}.`
     : "Tell the user to install them (Chat UI > Settings > Installation).";
 
-  return `companionDevices: ${each}. Hosted plug-ins, per-note expression and mix listening need them. ${fix}`;
+  return `companionDevices: ${each}. Hosted plug-ins, per-note expression and mix analysis need them. ${fix}`;
 }

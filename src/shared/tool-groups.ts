@@ -69,7 +69,7 @@ export function manageToolOffered(
   return !smallModelMode && (tools == null || tools.includes(MANAGE_TOOL_ID));
 }
 
-/** The tool that plays bars, which a listener hint points at only while it is on. */
+/** The tool that plays bars, which an analyzer hint points at only while it is on. */
 export const PLAYBACK_TOOL_ID = "ppal-playback";
 
 /**

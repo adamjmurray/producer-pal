@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * E2E test for where a PPal Listener splits what it hears: each bar, and each
+ * E2E test for where a PPal Analyzer splits what it measures: each bar, and each
  * beat played by itself, reads its own level with nothing from its neighbours.
  * The gen~ code that splits the audio runs only in Live, so this is the one test
  * that shows it agrees with the model the unit tests use
@@ -121,7 +121,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio timing", () => {
       warping: false,
     });
     await call("ppal-create-device", {
-      deviceName: "PPal Listener",
+      deviceName: "PPal Analyzer",
       path: `${path}/d+`,
     });
   }, 60_000);
@@ -131,7 +131,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio timing", () => {
 
     for (const [i, level] of BARS.entries()) {
       expect(await peakOf(i + 1), `bar ${i + 1}`).toBeCloseTo(level, 0);
-      expect(await readBar(i + 1)).not.toContain("heard in part");
+      expect(await readBar(i + 1)).not.toContain("partial");
     }
   });
 

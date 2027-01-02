@@ -4,7 +4,7 @@ description:
   "Toutes les fonctionnalités de Producer Pal, serveur MCP pour Ableton qui
   apporte l'IA à Live : 22 outils pour pistes, clips MIDI/audio, périphériques
   et arrangements."
-sourceHash: "ec2f2ccdbac63c55"
+sourceHash: "022aba6a5998e160"
 ---
 
 # Fonctionnalités {#features}
@@ -41,7 +41,7 @@ dans la boucle.
   Producer Pal gère l'audio mais ne peut pas l'écouter ; voir
   [Limitations](/features/limitations). Il peut
   [envoyer le fichier source d'un clip](/features/tools#sample-audio) à une IA
-  qui le peut, et avec un PPal Listener sur une piste, il peut
+  qui le peut, et avec un [PPal Analyzer](#ppal-analyzer) sur une piste, il peut
   [mesurer le son](/features/tools#ppal-read-track) pour donner des conseils de
   mixage. [Outils de clip →](/features/tools#clip-tools)
 - **Arrangement** : placer, déplacer, scinder et dupliquer des clips le long de
@@ -86,6 +86,14 @@ Chaque outil, avec la liste complète de ses paramètres :
 Ce qu'il ne peut pas faire (reconnaître ou générer de l'audio, voir les
 changements de métrique, grouper des pistes) :
 **[Limitations →](/features/limitations)**
+
+### PPal Analyzer {#ppal-analyzer}
+
+Un effet audio compagnon qui mesure une piste pendant la lecture de Live :
+niveau, largeur stéréo, phase et équilibre fréquentiel. L'IA se sert des
+chiffres pour donner des conseils de mixage et demande avant d'en ajouter un.
+Par défaut, il reste le dernier périphérique de la piste, et mesure donc tous
+les autres. [Read Track →](/features/tools#ppal-read-track)
 
 ## Notation MIDI {#custom-music-notation}
 

@@ -100,7 +100,7 @@ describe("monitoring on a frozen track", () => {
 });
 
 describe("ppal-read-track audio on a frozen track", () => {
-  it("says a listener can't hear it", async () => {
+  it("says it can't be measured", async () => {
     const { audioAnalysis } = parseToolResult<{ audioAnalysis: string }>(
       await call("ppal-read-track", {
         path: `t${FROZEN_AUDIO}`,
@@ -108,7 +108,7 @@ describe("ppal-read-track audio on a frozen track", () => {
       }),
     );
 
-    expect(audioAnalysis).toMatch(/^A listener can't hear a frozen track/);
+    expect(audioAnalysis).toMatch(/^A frozen track can't be measured/);
   });
 });
 

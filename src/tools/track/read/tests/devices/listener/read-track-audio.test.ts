@@ -79,7 +79,7 @@ describe("readOneTrack include audio-analysis", () => {
     setupListenerTracks([{ path: T0, id: "t0", otherMaxEffect: true }]);
 
     expect(audioOf()).toBe(
-      'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+". Then play the bars to measure (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter).',
+      'No analyzer on this track. Each one costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Analyzer" path="<track path>/d+". Then play the bars to measure (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter).',
     );
   });
 
@@ -115,7 +115,7 @@ describe("readOneTrack include audio-analysis", () => {
       ]);
 
       expect(audio()).toMatch(
-        /^Listener has measured nothing yet: it records whenever the transport runs\. Ask the user to play the bars to measure, then read again\.$/m,
+        /^Analyzer has measured nothing yet: it records whenever the transport runs\. Ask the user to play the bars to measure, then read again\.$/m,
       );
     });
   });
@@ -136,7 +136,7 @@ describe("readOneTrack include audio-analysis", () => {
     ]);
 
     expect(audioOf()).toMatch(
-      /^Listener has measured nothing yet: it records whenever the transport runs\. Play the bars to measure \(ppal-playback play-arrangement with endTime/,
+      /^Analyzer has measured nothing yet: it records whenever the transport runs\. Play the bars to measure \(ppal-playback play-arrangement with endTime/,
     );
   });
 
@@ -157,7 +157,7 @@ describe("readOneTrack include audio-analysis", () => {
     ]);
 
     expect(audioOf()).toMatch(
-      /^Listener has measured nothing since it moved here: it records whenever the transport runs\. Play the bars to measure/,
+      /^Analyzer has measured nothing since it moved here: it records whenever the transport runs\. Play the bars to measure/,
     );
   });
 
@@ -173,7 +173,7 @@ describe("readOneTrack include audio-analysis", () => {
 
   // A bar heard from a quarter of the way in counts, so say it was partial.
   it.each([
-    [{ seconds: 0.9, fullSeconds: 2 }, "bar 5 (heard in part: 0.9 of 2 s)"],
+    [{ seconds: 0.9, fullSeconds: 2 }, "bar 5 (partial: 0.9 of 2 s)"],
     [{ seconds: 1.95, fullSeconds: 2 }, "bar 5 (1.95 s)"],
     [{ seconds: 0.9 }, "bar 5 (0.9 s)"],
   ])("says when its bars were heard only in part: %o", (times, label) => {

@@ -8,6 +8,7 @@ import {
 } from "#src/mcp-server/rpc/remote-script/user-library/user-library-fs.ts";
 import { deviceFilePath } from "#src/portal/setup/device-file/device-file-status.ts";
 import { findOtherDeviceCopies } from "#src/portal/setup/device-file/other-device-copies.ts";
+import { findOldDeviceFiles } from "#src/portal/setup/plugin-host/old-device-files.ts";
 import {
   PLUGIN_HOST_WRAPPERS,
   pluginHostPath,
@@ -22,7 +23,7 @@ export interface UninstallOptions {
   remoteScript: boolean;
   /** With `device`: also remove every other Producer_Pal .amxd copy */
   otherCopies: boolean;
-  /** Remove the companion devices (plug-in host wrappers, MPE adapter) */
+  /** Remove the companion devices, and their files from older releases */
   pluginHost: boolean;
 }
 
@@ -124,6 +125,9 @@ function collectPluginHost(library: string, result: UninstallResult): string[] {
       result.absent.push(path);
     }
   }
+
+  // Not named when absent: most installs never had one.
+  paths.push(...findOldDeviceFiles(library).map(({ path }) => path));
 
   return paths;
 }

@@ -12,7 +12,7 @@ const POLL_MS = 20;
 const MAX_POLLS = 50;
 
 /**
- * Wait for every PPal Listener to hear that the transport stopped and save its
+ * Wait for every PPal Analyzer to hear that the transport stopped and save its
  * last bar. Await it before a call that stopped the transport answers: the
  * write queue then holds the next read, change and play until the listeners are
  * done. A Set with no listener doesn't wait.

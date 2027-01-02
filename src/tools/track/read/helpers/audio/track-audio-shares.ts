@@ -80,7 +80,7 @@ export function bandShares(
 export function notCountedLines(mix: MixParts): string[] {
   return [
     notCounted("nothing measured", mix.unheard),
-    notCounted("frozen, so a listener can't hear it", mix.frozen),
+    notCounted("frozen, so it can't be measured", mix.frozen),
   ].filter((line) => line != null);
 }
 

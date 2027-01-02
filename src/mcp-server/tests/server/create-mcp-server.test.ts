@@ -77,7 +77,7 @@ describe("sample-audio in the tool descriptions", () => {
         `"description":"Read clip settings, MIDI notes, audio properties, and automation.${CLIP_HINT} Returns overview by default.`,
       );
       expect(on["ppal-read-track"]).toContain(
-        `audio-analysis = measurements from the track's PPal Listener device (not part of *)${TRACK_HINT}. \\"*\\" = all`,
+        `audio-analysis = measurements from the track's PPal Analyzer device (not part of *)${TRACK_HINT}. \\"*\\" = all`,
       );
       expect(on["ppal-read-track"]?.replace(TRACK_HINT, "")).toBe(
         off["ppal-read-track"],

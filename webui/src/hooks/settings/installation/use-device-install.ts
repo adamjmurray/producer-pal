@@ -6,6 +6,7 @@ import {
   type DeviceInstallProblem,
   type DeviceInstallStatus as ServerDeviceInstallStatus,
   type DeviceState,
+  type OldDeviceFile,
 } from "#src/shared/max/device-install-status";
 import {
   getDeviceInstallActionUrl,
@@ -28,6 +29,8 @@ export interface DeviceInstallStatus extends ServerDeviceInstallStatus {
   swap: { allowed: boolean; reason: string | null };
   /** Each plug-in host wrapper's state. */
   pluginHost?: PluginHostWrapperState[];
+  /** Companion device files from a release that named them differently. */
+  oldDevices?: OldDeviceFile[];
 }
 
 export type { DeviceInstallProblem, DeviceState };

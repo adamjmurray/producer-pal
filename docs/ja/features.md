@@ -3,7 +3,7 @@ title: 機能一覧：Ableton MCPサーバーProducer Pal
 description:
   AIをAbleton Liveにもたらすインストール型のAbleton MCPサーバー、Producer
   Palの全機能一覧。トラック、MIDI/オーディオクリップ、デバイス、アレンジメントを扱う22個のツール。
-sourceHash: "d0bddc9a5110b8f8"
+sourceHash: "2db084ff72255704"
 ---
 
 # 機能 {#features}
@@ -21,8 +21,7 @@ MCPサーバーです。やりたいことをAIに伝えると、AIは20個以�
 - **トラックとミキシング**：MIDIトラック、オーディオトラック、リターントラックを追加し、ゲイン、パン、センド、ルーティング、モニタリング、ミュート/ソロ/アーム、名前、色を設定します。[トラックツール →](/features/tools#track-tools)
 - **MIDIクリップ**：言語モデル向けに作られた[テキスト記法](#custom-music-notation)でノートを書き込み、編集します。ベロシティの範囲、確率、複雑なリズムに対応し、[トランスフォーム](#transforms)で形を変えられます。[クリップツール →](/features/tools#clip-tools)
 - **オーディオクリップ**：サンプルを配置し、ゲイン、ピッチシフト、ワープ設定を指定し、範囲を調整して、タイムライン上に並べます。Producer
-  Palはオーディオを扱えますが、聴くことはできません。[制限事項](/features/limitations)を参照してください。聴けるAIには[クリップの元ファイルを送る](/features/tools#sample-audio)ことができ、トラックにPPal
-  Listenerを置けば、ミキシングのアドバイスのために[音を測定](/features/tools#ppal-read-track)できます。[クリップツール →](/features/tools#clip-tools)
+  Palはオーディオを扱えますが、聴くことはできません。[制限事項](/features/limitations)を参照してください。聴けるAIには[クリップの元ファイルを送る](/features/tools#sample-audio)ことができ、トラックに[PPal Analyzer](#ppal-analyzer)を置けば、ミキシングのアドバイスのために[音を測定](/features/tools#ppal-read-track)できます。[クリップツール →](/features/tools#clip-tools)
 - **アレンジメント**：タイムライン上でクリップを配置、移動、分割、複製し、ロケーターを追加し、別バージョンを[テイクレーン](#take-lanes)に重ねます。[クリップツール →](/features/tools#clip-tools)
 - **オートメーション**：クリップにミキサーやデバイスのパラメータのエンベロープを描きます。ランプ、ジャンプ、カーブに対応します。アレンジメントのクリップでは、制限付きで、クリップの範囲にトラックのオートメーションを書き込みます。[Remote Script](/guide/remote-script)が必要です。[クリップのオートメーション](/guide/automation)と[制限事項](/features/limitations)を参照してください。
 - **セッションビュー**：シーンを作成し、再生中の内容を新しいシーンにキャプチャし、シーンごとにテンポと拍子記号を設定します。[シーンツール →](/features/tools#scene-tools)
@@ -39,6 +38,10 @@ MCPサーバーです。やりたいことをAIに伝えると、AIは20個以�
 すべてのツールとその全パラメータ一覧：**[ツールリファレンス →](/features/tools)**
 
 できないこと（オーディオの認識や生成、拍子記号の変更の把握、トラックのグループ化）：**[制限事項 →](/features/limitations)**
+
+### PPal Analyzer {#ppal-analyzer}
+
+Liveの再生中にトラックを測定するコンパニオンのオーディオエフェクトです。レベル、ステレオ幅、位相、周波数バランスを測ります。AIはその数値をミキシングのアドバイスに使い、追加する前に確認を求めます。デフォルトでは常にトラックの最後のデバイスに留まるため、ほかのすべてのデバイスを含めて測定します。[Read Track →](/features/tools#ppal-read-track)
 
 ## MIDI記法 {#custom-music-notation}
 

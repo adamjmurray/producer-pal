@@ -5,7 +5,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { PLUGIN_HOST_WRAPPERS } from "#src/portal/setup/plugin-host/plugin-host-wrappers.ts";
+import {
+  OLD_DEVICE_FILES,
+  PLUGIN_HOST_WRAPPERS,
+} from "#src/portal/setup/plugin-host/plugin-host-wrappers.ts";
 import { installStatusLines } from "./install-status-report.ts";
 
 const NO_WRAPPERS = {};
@@ -62,6 +65,24 @@ describe("installStatusLines", () => {
     expect(text).toContain(
       "PPal Plug-in Instrument: installed, differs from the repo's",
     );
+  });
+
+  it("says what replaced a device file under its old name", () => {
+    const [old] = OLD_DEVICE_FILES;
+    const path = join(library, ...old.folder, old.fileName);
+
+    expect(
+      installStatusLines(library, release, NO_WRAPPERS).join("\n"),
+    ).not.toContain("PPal Listener");
+
+    write(path, "2.7.0");
+
+    const lines = installStatusLines(library, release, NO_WRAPPERS);
+
+    expect(lines).toContain(
+      `PPal Listener.amxd: old file, replaced by PPal Analyzer; safe to delete once no Live Set uses it (${path})`,
+    );
+    expect(lines.join("\n")).toContain("PPal Analyzer: not installed");
   });
 
   it("reports versions, build commit, other copies and leftovers", () => {

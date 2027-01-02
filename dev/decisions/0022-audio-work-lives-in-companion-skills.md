@@ -17,7 +17,7 @@ API exposes no audio content, Live has no render API, and V8 has no filesystem.
 Generation is possible (a sample is arithmetic and a WAV header), so it needed a
 real decision.
 
-Two later features stay inside this: a PPal Listener device measures a track's
+Two later features stay inside this: a PPal Analyzer device measures a track's
 level, width, phase and band balance while Live plays, and `ppal-playback` can
 record. Neither reads or writes a file from the device, and what the audio is
 (key, tempo, how it sounds) still takes a companion skill.

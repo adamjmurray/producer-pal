@@ -164,9 +164,10 @@ export function v8CodeBox(
 
 /**
  * @param text - The device's name as shown on its face
+ * @param width - Its width there; text past it wraps out of sight
  * @returns A comment shown in presentation mode
  */
-export function deviceLabel(text: string): Box {
+export function deviceLabel(text: string, width = 160): Box {
   return {
     id: "label",
     maxclass: "comment",
@@ -175,7 +176,7 @@ export function deviceLabel(text: string): Box {
     numoutlets: 0,
     patching_rect: [20, 240, 200, 20],
     presentation: 1,
-    presentation_rect: [8, 8, 160, 20],
+    presentation_rect: [8, 8, width, 20],
   };
 }
 

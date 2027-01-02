@@ -23,6 +23,7 @@ import {
 } from "./listener-reading.ts";
 import { isGroupTrack } from "#src/tools/shared/arrangement/tracks/tracks-inside-group.ts";
 import { isFrozenTrack } from "#src/tools/shared/arrangement/tracks/frozen-track.ts";
+import { ANALYZER_NAME } from "#src/tools/device/placement/analyzer-device-name.ts";
 import { analysisParam } from "./analysis-params.ts";
 import { notInMix } from "./not-in-mix.ts";
 import { type ReadTrackArgs } from "../read-track-targets.ts";
@@ -31,22 +32,21 @@ import { bandShares } from "./track-audio-shares.ts";
 import { levelFields } from "./track-audio-levels.ts";
 import { sideChanges, sidesLine } from "./track-audio-sides.ts";
 
-// Models left listeners on in evals even with the Skill saying to remove them.
+// Models left analyzers on in evals even with the Skill saying to remove them.
 const CLEAN_UP =
-  "When the user is done, delete the listeners you added (ppal-delete): they cost CPU while Live plays.";
+  "When the user is done, delete the analyzers you added (ppal-delete): they cost CPU while Live plays.";
 
 // It measures what reaches it, so it goes last in the chain.
-const ADD_LISTENER =
-  'No listener on this track. Each listener costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="PPal Listener" path="<track path>/d+".';
+const ADD_LISTENER = `No analyzer on this track. Each one costs CPU while Live plays, so ask the user before adding one, last in the chain: ppal-create-device deviceName="${ANALYZER_NAME}" path="<track path>/d+".`;
 
 const NOT_LAST =
-  "This listener isn't last in the chain, so it doesn't hear the devices after it: move it to the end (ppal-update-device toPath), unless you're measuring the input to the device after it.";
+  "This analyzer isn't last in the chain, so it misses the devices after it: move it to the end (ppal-update-device toPath), unless you're measuring the input to the device after it.";
 
 // The fader comes after the listener, so a model that turns it sees no change.
 const FADER_AFTER =
-  "To change what a listener measures, use a device before it (a Utility for level or pan): the track's fader, pan and mute come after it.";
+  "To change an analyzer's readings, use a device before it (a Utility for level or pan): the track's fader, pan and mute come after it.";
 
-const REPLAY = "Bars heard before your last change don't include it";
+const REPLAY = "Bars from before your last change don't include it";
 
 const RECORDS = "it records whenever the transport runs.";
 
@@ -54,7 +54,7 @@ const TO_MEASURE = "the bars to measure";
 
 /**
  * The `audioAnalysis` field of a track read: measurements from the PPal
- * Listener on the track, when the call asks for them.
+ * Analyzer on the track, when the call asks for them.
  * @param track - The track read
  * @param args - The read's params
  * @param category - "regular", "return" or "master"
@@ -126,7 +126,7 @@ function measuredReport(
   if (mine.allBars === "") {
     const since = mine.moved ? "since it moved here" : "yet";
 
-    return `Listener has measured nothing ${since}: ${RECORDS} ${sentence(playBars(canPlay, TO_MEASURE))}, then read again.`;
+    return `Analyzer has measured nothing ${since}: ${RECORDS} ${sentence(playBars(canPlay, TO_MEASURE))}, then read again.`;
   }
 
   if (mine.metrics == null) {

@@ -12,6 +12,18 @@ import { argText } from "../../arg-text.ts";
 // Not the `audio` inside `sample-audio`.
 const ANALYSIS_INCLUDE = /(?<![\w-])audio(-analysis)?(?![\w-])/;
 
+/**
+ * The PPal Analyzer, in any spelling a model sends. For a check that the model
+ * added one: the retired name fails it, so a prompt that leaks it shows.
+ */
+export const ANALYZER_DEVICE = /analyzer/i;
+
+/**
+ * The same, or its retired name, PPal Listener, whose file can still load. For
+ * a check that none was added or is left.
+ */
+export const ANY_ANALYZER_DEVICE = /analyzer|listener/i;
+
 type AnalysisParam =
   | "analysisRange"
   | "analysisCompare"

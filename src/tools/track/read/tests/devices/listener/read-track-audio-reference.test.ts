@@ -394,9 +394,9 @@ describe("readOneTrack include audio-analysis with analysisReference", () => {
     ]);
 
     expect(compare().slice(1)).toStrictEqual([
-      "250-500 Hz: +3 dB vs reference (level-matched). No track the mix hears was measured to say which tracks.",
+      "250-500 Hz: +3 dB vs reference (level-matched). No track in the mix has a reading, so none can be named.",
       "Not counted (nothing measured): Bare.",
-      "Not counted (frozen, so a listener can't hear it): Ice.",
+      "Not counted (frozen, so it can't be measured): Ice.",
     ]);
   });
 
@@ -501,7 +501,7 @@ describe("readOneTrack include audio-analysis with analysisReference", () => {
     ]);
 
     expect(compare()[1]).toBe(
-      "20-60 Hz: +3 dB vs reference (level-matched). No track the mix hears was measured to say which tracks.",
+      "20-60 Hz: +3 dB vs reference (level-matched). No track in the mix has a reading, so none can be named.",
     );
   });
 
@@ -542,7 +542,7 @@ describe("readOneTrack include audio-analysis with analysisReference", () => {
     ]);
 
     expect(compare()).toStrictEqual([
-      "No listener on reference t3: ask the user before adding one there. Then play the reference (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter).",
+      "No analyzer on reference t3: ask the user before adding one there. Then play the reference (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter).",
     ]);
   });
 
@@ -631,7 +631,7 @@ describe("readOneTrack include audio-analysis with analysisReference", () => {
 
   describe("a reference the mix hears", () => {
     const UNMUTED =
-      "Reference t3 isn't muted, so this track hears it too: mute it.";
+      "Reference t3 isn't muted, so this track includes it: mute it.";
     const REPLAY =
       "Then play the reference (ppal-playback play-arrangement with endTime; Session clip/scene: endAfter).";
 
@@ -651,7 +651,7 @@ describe("readOneTrack include audio-analysis with analysisReference", () => {
       ]);
 
       expect(compare()).toStrictEqual([
-        `${UNMUTED} No listener on reference t3: ask the user before adding one there. ${REPLAY}`,
+        `${UNMUTED} No analyzer on reference t3: ask the user before adding one there. ${REPLAY}`,
       ]);
     });
 

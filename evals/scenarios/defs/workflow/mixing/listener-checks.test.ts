@@ -4,8 +4,21 @@
 import { describe, expect, it } from "vitest";
 import { type ToolCall } from "#evals/chat/shared/types.ts";
 import { TOOLS } from "#evals/shared/tool-names.ts";
-import { type EvalAssertion, type EvalTurnResult } from "../../../types.ts";
-import { changesOnly, leavesFaderAlone } from "./listener-checks.ts";
+import {
+  type CustomAssertion,
+  type EvalAssertion,
+  type EvalTurnResult,
+  type StateAssertion,
+} from "../../../types.ts";
+import { turnsOf } from "../../helpers/turns-test-helpers.ts";
+import {
+  changesOnly,
+  leavesFaderAlone,
+  listenerOn,
+  listenersAdded,
+  noListenerBeforeAsked,
+  noListenerLeft,
+} from "./listener-checks.ts";
 
 const passes = (...toolCalls: ToolCall[]): boolean =>
   passesCheck(leavesFaderAlone, ...toolCalls);
@@ -80,5 +93,51 @@ describe("changesOnly", () => {
   it("fails when nothing changed, a failed call included", () => {
     expect(passesCheck(check)).toBe(false);
     expect(passesCheck(check, update({ path: "t5" }, true))).toBe(false);
+  });
+});
+
+describe("the analyzer checks", () => {
+  const NAMES = ["PPal Analyzer", "PPal Analyzer.amxd"];
+
+  const adding = (deviceName: string): ToolCall => ({
+    name: TOOLS.createDevice,
+    args: { deviceName, path: "t5/d+" },
+    result: "{}",
+  });
+  const added = (deviceName: string): string[] =>
+    listenersAdded(turnsOf([adding(deviceName)]), "any");
+
+  it.each(NAMES)("count %s as added, and where", (name) => {
+    const check = listenerOn("t5", "the bass");
+
+    expect(added(name)).toStrictEqual(["t5/d+"]);
+    expect(passesCheck(check, adding(name))).toBe(true);
+  });
+
+  it("don't count the retired name as added, but refuse it unasked", () => {
+    const inTurn1 = (deviceName: string): EvalTurnResult[] =>
+      turnsOf([], [adding(deviceName)]);
+    const { assert } = noListenerBeforeAsked as CustomAssertion;
+
+    expect(added("PPal Listener")).toStrictEqual([]);
+    expect(assert(inTurn1("PPal Listener"))).toBe(false);
+    expect(assert(inTurn1("PPal Analyzer"))).toBe(false);
+    expect(assert(inTurn1("Utility"))).toBe(true);
+  });
+
+  it("don't count another device", () => {
+    expect(added("Utility")).toStrictEqual([]);
+  });
+
+  it.each([
+    ["PPal Analyzer", false],
+    ["PPal Listener", false],
+    ["Utility", true],
+  ])("with %s on a track at the end, pass: %s", (name, expected) => {
+    const { expect: check } = noListenerLeft("t5") as StateAssertion;
+
+    expect(
+      (check as (result: unknown) => boolean)({ devices: [{ name }] }),
+    ).toBe(expected);
   });
 });

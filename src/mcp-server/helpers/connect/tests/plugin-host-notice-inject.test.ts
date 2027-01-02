@@ -72,7 +72,7 @@ describe("withPluginHostNotice", () => {
     expect(await connectThrough()).toStrictEqual([
       "companionDevices: PPal Plug-in Effect is not installed; " +
         "PPal Plug-in Instrument differs from this build. " +
-        `Hosted plug-ins, per-note expression and mix listening need them. To install them, call ${INSTALL}.`,
+        `Hosted plug-ins, per-note expression and mix analysis need them. To install them, call ${INSTALL}.`,
     ]);
   });
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * E2E test for ppal-read-track's `audio-analysis` include: a PPal Listener
+ * E2E test for ppal-read-track's `audio-analysis` include: a PPal Analyzer
  * measures a drum loop while the arrangement plays, the read reports it (a
  * range, a compare, a reference), and ppal-delete takes the listener off again. A
  * listener keeps itself last: devices of any kind added with `d+` land before
@@ -36,7 +36,7 @@ import {
   requireRemoteScript,
 } from "../../device/helpers/remote-script-test-helpers";
 
-const LISTENER = "PPal Listener";
+const LISTENER = "PPal Analyzer";
 
 // One bar of 4/4 at the test Set's 108 BPM.
 const BAR_MS = (4 * 60_000) / 108;
@@ -160,7 +160,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     // The listener answers a moment after it loads.
     await expect
       .poll(async () => await readAudio(mix), { timeout: 10_000 })
-      .toMatch(/^Listener has measured nothing yet/);
+      .toMatch(/^Analyzer has measured nothing yet/);
 
     await call("ppal-playback", {
       action: "play-arrangement",
@@ -281,10 +281,10 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     expect(after.devices ?? []).not.toContainEqual(
       expect.objectContaining({ name: LISTENER }),
     );
-    expect(after.audioAnalysis).toMatch(/^No listener on this track/);
+    expect(after.audioAnalysis).toMatch(/^No analyzer on this track/);
   });
 
-  it("credits a measured group once, and says when a bar was heard in part", async () => {
+  it("credits a measured group once, and says when a bar was partial", async () => {
     const loop = `t${AUDIO_TRACK}`;
 
     // Its solo in the test Set would keep Parent out of the mix.
@@ -315,7 +315,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
 
     await expect
       .poll(async () => await readAudio(loop), { timeout: 10_000 })
-      .toMatch(/^Listener has measured nothing yet/);
+      .toMatch(/^Analyzer has measured nothing yet/);
 
     // Two bars, then about half of bar 3. Playback starts late, so wait until
     // bar 2 is filed rather than sleeping a fixed time.
@@ -359,7 +359,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
       .poll(async () => await readAudio(loop, { analysisRange: "3" }), {
         timeout: 5_000,
       })
-      .toMatch(/^bar 3 \(heard in part: [\d.]+ of [\d.]+ s\): pk /);
+      .toMatch(/^bar 3 \(partial: [\d.]+ of [\d.]+ s\): pk /);
   });
 
   it("leaves a track silenced by another track's solo out of the main track's shares", async () => {
@@ -377,7 +377,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
 
     await expect
       .poll(async () => await readAudio(silenced), { timeout: 10_000 })
-      .toMatch(/^Listener has measured nothing yet/m);
+      .toMatch(/^Analyzer has measured nothing yet/m);
     await call("ppal-playback", {
       action: "play-arrangement",
       startTime: "1|1",
@@ -424,7 +424,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
 
     await expect
       .poll(async () => await readAudio(flipped), { timeout: 10_000 })
-      .toMatch(/^Listener has measured nothing yet/m);
+      .toMatch(/^Analyzer has measured nothing yet/m);
     await call("ppal-playback", {
       action: "play-arrangement",
       startTime: "1|1",
@@ -468,7 +468,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
 
     await expect
       .poll(async () => await readAudio(track), { timeout: 10_000 })
-      .toMatch(/^Listener has measured nothing yet/);
+      .toMatch(/^Analyzer has measured nothing yet/);
 
     // Two bars or more of each clip; a launch waits for the next bar line.
     for (const slot of ["s1", "s2"]) {
@@ -530,7 +530,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
 
     await expect
       .poll(async () => await readAudio(from), { timeout: 10_000 })
-      .toMatch(/^Listener has measured nothing yet/m);
+      .toMatch(/^Analyzer has measured nothing yet/m);
 
     // Moved while playing, once bars 1-2 are filed for the first track.
     await call("ppal-playback", {
@@ -547,7 +547,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     await call("ppal-update-device", { path: listener, toPath: `${to}/d+` });
 
     expect(await readAudio(to)).toMatch(
-      /^Listener has measured nothing since it moved here/m,
+      /^Analyzer has measured nothing since it moved here/m,
     );
 
     await expect
@@ -563,7 +563,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
     );
   });
 
-  it("tells a fader change the listener can't hear, only on a track that has one", async () => {
+  it("tells a fader change the listener won't show, only on a track that has one", async () => {
     const heard = await createBareTrack();
     const other = await createBareTrack();
     const listener = await createTestDeviceAt(ctx.client!, LISTENER, heard);
@@ -574,7 +574,7 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
       });
 
     expect((await update(heard, { gainDb: -3 })).detail).toBe(
-      `the PPal Listener at ${listener} can't hear gainDb, so this change won't show in its readings`,
+      `the PPal Analyzer at ${listener} comes before the track's gainDb, so this change won't show in its readings`,
     );
     expect((await update(other, { gainDb: -3 })).detail).toBeUndefined();
   });
@@ -632,6 +632,60 @@ describe.skipIf(!REMOTE_SCRIPT_E2E)("ppal-read-track audio-analysis", () => {
       .poll(async () => (await order()).slice(-2), { timeout: 10_000 })
       .toStrictEqual([LISTENER, LISTENER]);
     expect(await order()).toHaveLength(count + 1);
+  });
+
+  // Renamed, not loaded from the 2.7.0 file, which a clean install doesn't have:
+  // this shows that a device on a track counts whatever its name, not that the
+  // old file's own script still answers or that loading it by name works.
+  it("treats one named PPal Listener the same, beside a new one", async () => {
+    // A track in the test Set is soloed, so each read opens with a line saying
+    // this one isn't in the mix.
+    const track = await createBareTrack();
+
+    await addLoop(track);
+
+    const older = await create(LISTENER, `${track}/d+`);
+
+    await call("ppal-update-device", { id: older.id, name: "PPal Listener" });
+
+    const utility = await create("Utility", `${track}/d+`);
+
+    expect(await deviceOrder(track)).toStrictEqual([utility.id, older.id]);
+
+    await create(LISTENER, `${track}/d+`);
+
+    const eq = await create("EQ Eight", `${track}/d+`);
+
+    // Neither moves past the other.
+    expect(await deviceOrder(track)).toStrictEqual([
+      utility.id,
+      eq.id,
+      older.id,
+      LISTENER,
+    ]);
+
+    await expect
+      .poll(async () => await readAudio(track), { timeout: 10_000 })
+      .toMatch(/^Analyzer has measured nothing yet/m);
+    await call("ppal-playback", {
+      action: "play-arrangement",
+      startTime: "1|1",
+      endTime: "3|1",
+      loop: false,
+    });
+
+    // The first in the chain answers: the one with the old name, which has one
+    // after it.
+    const read = await readAudio(track);
+
+    expect(read).toMatch(/^bars 1-2 \([\d.]+ s\): pk /m);
+    expect(read).toContain("This analyzer isn't last in the chain");
+    expect(await deviceOrder(track)).toStrictEqual([
+      utility.id,
+      eq.id,
+      older.id,
+      LISTENER,
+    ]);
   });
 
   it("appends a MIDI effect, a wrapped one and an instrument beside a listener", async () => {

@@ -206,7 +206,7 @@ describe("manage.installProducerPal", () => {
         status: "installed",
       }),
       expect.objectContaining({
-        name: "PPal Listener",
+        name: "PPal Analyzer",
         status: "installed",
       }),
     ]);

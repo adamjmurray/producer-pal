@@ -32,8 +32,8 @@ the standard Live "routing object" used elsewhere (Track inputs, etc.).
 **No gain reduction.** Compressor, Glue Compressor, Limiter and Multiband
 Dynamics expose no gain reduction or meter value: `info` on each in Live 12.4
 lists none, and no such property name is in the 12.3, 12.4 or 13 beta binaries.
-To check what a dynamics device did, read a listener after it against one before
-it (see [listener.md](../listener.md)).
+To check what a dynamics device did, read an analyzer after it against one
+before it (see [listener.md](../listener.md)).
 
 **Producer Pal interface** (as built; design probed 2026-05-21):
 

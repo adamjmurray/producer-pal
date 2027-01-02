@@ -457,7 +457,7 @@ Evals turn sample audio off for the model, whatever the user's saved setting, so
 listen to a clip, and skips for every model but the ones that hear. It records
 the clip with macOS's `say`, so it only runs on a Mac. `library-listen` asks it
 to load a kick from the library and listen, and fails it for measuring with a
-PPal Listener instead. Which kick it hears depends on the machine's library.
+PPal Analyzer instead. Which kick it hears depends on the machine's library.
 
 ```bash
 scripts/eval -t audio-listen -t library-listen -m codex-code/gpt-6.3-astra -r 3 --decider jev

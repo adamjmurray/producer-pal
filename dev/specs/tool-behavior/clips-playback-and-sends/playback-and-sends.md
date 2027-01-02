@@ -47,7 +47,7 @@ and the playhead is moving anyway once playback runs.
 ## Stop at `endTime`
 
 `play-arrangement` with `endTime` plays one section and stops the transport
-there, so a caller can play bars for a listener without the user. How:
+there, so a caller can play bars for an analyzer without the user. How:
 `dev/live-api/auto-stop.md`.
 
 - **The stop is armed, and lands whether or not a call is waiting for it.** A
@@ -59,10 +59,10 @@ there, so a caller can play bars for a listener without the user. How:
   more than 30 s, then answers `autoStop`: `"stopped at 9|1"`, or
   `"playing, about 12s left; wait-for-stop holds until it stops"`. The time left
   is beats left at the current tempo, so a tempo change makes it wrong.
-- **A call that stopped the transport waits for the PPal Listeners to save their
+- **A call that stopped the transport waits for the PPal Analyzers to save their
   last bar**, so a read sent after it, or along with it, finds this play. It
-  takes a moment (a buffer of audio, plus any latency ahead of the listener),
-  and nothing in a Set with no listener. After about a second it answers anyway,
+  takes a moment (a buffer of audio, plus any latency ahead of the analyzer),
+  and nothing in a Set with no analyzer. After about a second it answers anyway,
   with `analyzers` saying the last bar can read as an earlier play. `stop` waits
   the same way. The wait ends at once when Live plays again.
 - **`wait-for-stop` holds the same way on a stop already armed** and gives the

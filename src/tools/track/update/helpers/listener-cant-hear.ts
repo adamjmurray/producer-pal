@@ -8,7 +8,7 @@ import {
 } from "#src/tools/shared/helpers/target-notes.ts";
 import { objectPathForApi } from "#src/tools/shared/validation/object-path-for-api.ts";
 
-/** What a call can set that a listener never hears: the fader, pan (stereo or
+/** What a call can set that an analyzer never measures: the fader, pan (stereo or
  * split) and mute come after every device in the chain. */
 interface AfterTheChain {
   gainDb?: number;
@@ -27,10 +27,10 @@ const AFTER_THE_CHAIN = [
 ] as const;
 
 /**
- * Say on the track's entry that a PPal Listener on it can't hear the fader,
- * pan (any kind) or mute the call just wrote, and that a Utility before it can. The write
- * stands: this is only information. Nothing is asked of the track's devices
- * unless the call wrote one of the three.
+ * Say on the track's entry that a PPal Analyzer on it comes before the fader,
+ * pan (any kind) or mute the call just wrote. The write stands: this is only
+ * information. Nothing is asked of the track's devices unless the call wrote one
+ * of the three.
  * @param track - The track written
  * @param args - The call's values
  * @param notes - What the track's entry has to say, added to; also says which
@@ -64,7 +64,7 @@ export function noteListenerCantHear(
 
       noteTarget(
         notes,
-        `the PPal Listener ${listener} can't hear ${nameList(written)}, so this change won't show in its readings`,
+        `the PPal Analyzer ${listener} comes before the track's ${nameList(written)}, so this change won't show in its readings`,
       );
 
       return;

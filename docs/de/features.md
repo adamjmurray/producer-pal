@@ -4,7 +4,7 @@ description:
   Alle Funktionen von Producer Pal, dem Ableton MCP-Server, der KI in Ableton
   Live bringt, mit 22 Tools für Spuren, MIDI- und Audio-Clips, Geräte und
   Arrangements.
-sourceHash: "3ef2d76e591395fd"
+sourceHash: "2bcd1478bfab0677"
 ---
 
 # Funktionen {#features}
@@ -38,9 +38,9 @@ einfaches HTTP bereit, ganz ohne KI dazwischen.
   Pal verwaltet Audio, kann es aber nicht hören; siehe
   [Einschränkungen](/features/limitations). Es kann
   [die Quelldatei eines Clips senden](/features/tools#sample-audio), und zwar an
-  eine KI, die hören kann, und mit einem PPal Listener auf einer Spur kann es
-  [den Klang messen](/features/tools#ppal-read-track), um Tipps zum Mixing zu
-  geben. [Clip-Tools →](/features/tools#clip-tools)
+  eine KI, die hören kann, und mit einem [PPal Analyzer](#ppal-analyzer) auf
+  einer Spur kann es [den Klang messen](/features/tools#ppal-read-track), um
+  Tipps zum Mixing zu geben. [Clip-Tools →](/features/tools#clip-tools)
 - **Arrangement**: Clips auf der Timeline platzieren, verschieben, teilen und
   duplizieren, Locators hinzufügen und alternative Versionen auf
   [Take-Lanes](#take-lanes) stapeln. [Clip-Tools →](/features/tools#clip-tools)
@@ -81,6 +81,14 @@ Jedes Tool mit seiner vollständigen Parameterliste:
 
 Was es nicht kann (Audio erkennen oder erzeugen, Taktartwechsel sehen, Spuren
 gruppieren): **[Einschränkungen →](/features/limitations)**
+
+### PPal Analyzer {#ppal-analyzer}
+
+Ein Begleitgerät (Audioeffekt), das eine Spur misst, während Live spielt: Pegel,
+Stereobreite, Phase und Frequenzbalance. Die KI nutzt die Werte für Tipps zum
+Mixing und fragt, bevor sie eines hinzufügt. Standardmäßig bleibt es das letzte
+Gerät auf der Spur und misst so alle anderen mit.
+[Read Track →](/features/tools#ppal-read-track)
 
 ## MIDI-Notation {#custom-music-notation}
 

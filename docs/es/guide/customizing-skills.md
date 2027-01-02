@@ -3,7 +3,7 @@ title: Personalizar las skills
 description:
   Sobrescribe o recorta las skills integradas de Producer Pal, que enseñan a la
   IA a hacer música en Ableton Live. Ahorra tokens o adáptalas a tu flujo.
-sourceHash: "a8a233f34d5bf7f5"
+sourceHash: "83702f8086b045d0"
 ---
 
 # Personalizar las skills {#customizing-skills}
@@ -67,8 +67,8 @@ quitar un área entera que nunca usas:
 | `plugins-and-max-devices`                        | Cargar plug-ins VST/AU, dispositivos Max for Live y presets; solo se envía mientras el [Remote Script](/guide/remote-script) de Producer Pal está en marcha            |
 | `devices-write`                                  | Cómo se ajustan los valores de los parámetros al escribirlos, construir instrumentos Simpler y Drum Rack, cargar samples y llegar a los MIDI CC a través de CC Control |
 | `specialized-devices`                            | Los controles extra que exponen ciertos dispositivos nativos (Drift, Wavetable, EQ Eight…)                                                                             |
-| `clip-listening`                                 | Cuándo escuchar un clip y cuándo medirlo con el PPal Listener o con código; solo se envía mientras [sample audio](/features/tools#sample-audio) está activado          |
-| `mix-listening`                                  | Medir pistas con el PPal Listener para dar consejos de mezcla; solo se envía mientras el [Remote Script](/guide/remote-script) de Producer Pal está en marcha          |
+| `clip-listening`                                 | Cuándo escuchar un clip y cuándo medirlo con el PPal Analyzer o con código; solo se envía mientras [sample audio](/features/tools#sample-audio) está activado          |
+| `audio-analysis`                                 | Medir pistas con el PPal Analyzer para dar consejos de mezcla; solo se envía mientras el [Remote Script](/guide/remote-script) de Producer Pal está en marcha          |
 | `arrangement`                                    | Qué significa una posición en el Arrangement: compás de la canción frente a compás del clip                                                                            |
 | `arrangement-write`                              | Mover y dividir clips en la línea de tiempo del Arrangement, y las take lanes                                                                                          |
 | `arrangement-basic`                              | Qué es una take lane y cómo la nombra una ruta, en el modo de modelo pequeño                                                                                           |

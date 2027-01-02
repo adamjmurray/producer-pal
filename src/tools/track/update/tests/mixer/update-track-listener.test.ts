@@ -53,7 +53,7 @@ function registerTrack(
 }
 
 const CANT_HEAR = (where: string, what: string): string =>
-  `the PPal Listener at ${where} can't hear ${what}, so this change won't show in its readings`;
+  `the PPal Analyzer at ${where} comes before the track's ${what}, so this change won't show in its readings`;
 
 describe("updateTrack - a listener can't hear the fader, pan or mute", () => {
   let heard: WrapperMessage[];
@@ -240,7 +240,7 @@ describe("updateTrack - a listener can't hear the fader, pan or mute", () => {
     };
 
     expect(result.detail).toMatch(
-      /^.*; the PPal Listener at t0\/d1 can't hear gainDb/,
+      /^.*; the PPal Analyzer at t0\/d1 comes before the track's gainDb/,
     );
   });
 
@@ -252,7 +252,7 @@ describe("updateTrack - a listener can't hear the fader, pan or mute", () => {
       id: "t-2",
       path: "t1",
       detail: expect.stringMatching(
-        /^the PPal Listener on this track can't hear gainDb, /,
+        /^the PPal Analyzer on this track comes before the track's gainDb, /,
       ),
     });
   });

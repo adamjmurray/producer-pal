@@ -87,6 +87,27 @@ describe("InstallationTab device section: plug-in host devices", () => {
     );
   });
 
+  it("names an old file, without asking for an install", async () => {
+    await renderDevice({
+      pluginHost: [...CURRENT],
+      oldDevices: [
+        {
+          fileName: "PPal Listener.amxd",
+          path: "/lib/PPal Listener.amxd",
+          replacedBy: "PPal Analyzer",
+        },
+      ],
+    });
+
+    expect(screen.getByTestId("device-old-file").textContent).toBe(
+      "PPal Listener.amxd is an old file, replaced by PPal Analyzer. It's safe to delete once no Live Set uses it: /lib/PPal Listener.amxd",
+    );
+    expect(installLabel()).toBeNull();
+    expect(screen.getByTestId("device-plugin-host").textContent).toBe(
+      "Companion devices: installed",
+    );
+  });
+
   it("keeps the device's own label when the device needs installing too", async () => {
     await renderDevice({ state: "not-installed", pluginHost: [...MISSING] });
 
@@ -136,6 +157,7 @@ describe("InstallationTab device section: plug-in host devices", () => {
 
     expect(installLabel()).toBeNull();
     expect(screen.queryByTestId("device-plugin-host")).toBeNull();
+    expect(screen.queryByTestId("device-old-file")).toBeNull();
   });
 
   it("shows what the install did to each wrapper, then drops the button", async () => {

@@ -11,7 +11,7 @@ export const clipListening = `### Hearing a Clip (sample-audio)
 To hear a clip, call \`ppal-read-clip\` with \`include: ["sample-audio"]\`. If you can hear audio, that gives you the clip's audio to listen to in one call, no file access needed. Pick by the question:
 
 - **Listen** for what the audio is, and first for "what do you hear?" or "what does this sound like?": what's played or said, instrument, rhythm, key, tempo, recording quality.
-- **A PPal Listener** measures how a track sits in the mix while Live plays: levels, balance, stereo width, frequency balance, what a device changed.
+- **A PPal Analyzer** measures how a track sits in the mix while Live plays: levels, balance, stereo width, frequency balance, what a device changed.
 - **Code on the \`sampleFile\`** (from \`include: ["sample"]\`; coding agents only) measures exact numbers: length, tempo estimate, spectrum.
 
 You hear the whole source file: no clip start/end or loop, no warp, pitch or gain, and no track devices. To hear those, or several tracks together, record a short section to an audio track, then listen to the new clip.

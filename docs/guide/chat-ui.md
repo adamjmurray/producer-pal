@@ -626,7 +626,7 @@ cards use the one User Library path at the top of the tab.
   device starts. Save your Live Set afterwards so it keeps using the User
   Library copy. The card also says whether the companion devices (the two
   [plug-in wrapper devices](/guide/plugins), the MPE adapter and the
-  [PPal Listener](/features/tools#ppal-read-track)) are in your User Library,
+  [PPal Analyzer](/features/tools#ppal-read-track)) are in your User Library,
   and installs them along with the device.
 - **Control Surface remote script:** installs the Producer Pal
   [remote script](/guide/remote-script), which adds clip automation, undo and

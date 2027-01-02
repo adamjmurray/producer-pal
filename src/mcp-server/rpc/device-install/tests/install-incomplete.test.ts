@@ -8,6 +8,10 @@ import {
   installPluginHostParts,
   pluginHostStates,
 } from "#src/portal/setup/plugin-host/plugin-host-part.ts";
+import {
+  OLD_DEVICE_FILES,
+  pluginHostPath,
+} from "#src/portal/setup/plugin-host/plugin-host-wrappers.ts";
 import { VERSION } from "#src/shared/config.ts";
 import { installedRemoteScript } from "../../remote-script/remote-script-status.ts";
 import { installRemoteScript } from "../../remote-script/install/remote-script-install.ts";
@@ -134,6 +138,16 @@ describe("installIncomplete", () => {
 
       rmSync(wrapper?.path ?? "");
     }
+
+    it("isn't made incomplete by a device file under its old name", () => {
+      installScript(VERSION);
+      writeFileSync(
+        pluginHostPath(scratch().library, OLD_DEVICE_FILES[0]),
+        "2.7.0",
+      );
+
+      expect(installIncomplete(device())).toBe(false);
+    });
 
     it("is incomplete when a wrapper is missing", () => {
       installScript(VERSION);

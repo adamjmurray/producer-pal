@@ -13,7 +13,7 @@ import {
 } from "./listener-fixtures.ts";
 
 const AFTER =
-  ". A listener hears it before the mute, so these numbers aren't what the mix gets from it.";
+  ". The analyzer comes before the track's mute, so it still reads the track in full: these numbers aren't what the mix gets.";
 
 function firstLine(args: Record<string, unknown>): string {
   return String(
@@ -89,6 +89,6 @@ describe("readOneTrack include audio-analysis on a track the mix doesn't hear", 
     ]);
 
     expect(firstLine({ path: "mt" })).toMatch(/^bars 1-4 /);
-    expect(firstLine({ trackIndex: 0 })).toMatch(/^No listener on this track/);
+    expect(firstLine({ trackIndex: 0 })).toMatch(/^No analyzer on this track/);
   });
 });

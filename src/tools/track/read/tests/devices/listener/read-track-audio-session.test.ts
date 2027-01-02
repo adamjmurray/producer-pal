@@ -80,7 +80,7 @@ describe("readOneTrack include audio-analysis, Session clips", () => {
     setupListenerTracks([{ path: T0, id: "t0", listener: sessionListener }]);
 
     expect(audioLines({ analysisRange: "s5" })).toStrictEqual([
-      "clip s5: nothing measured (heard: s2, s3). Play it (ppal-playback play-session-clips with endAfter), then read again.",
+      "clip s5: nothing measured (clips measured: s2, s3). Play it (ppal-playback play-session-clips with endAfter), then read again.",
     ]);
   });
 
@@ -96,7 +96,7 @@ describe("readOneTrack include audio-analysis, Session clips", () => {
     });
 
     expect(audioAnalysis).toMatch(
-      /^clip s5: nothing measured \(heard: s2, s3\)\. This track has no clip slots: read bars instead\.$/m,
+      /^clip s5: nothing measured \(clips measured: s2, s3\)\. This track has no clip slots: read bars instead\.$/m,
     );
   });
 
@@ -109,7 +109,7 @@ describe("readOneTrack include audio-analysis, Session clips", () => {
     );
 
     expect(audioAnalysis).toMatch(
-      /^clip s5: nothing measured \(heard: s2, s3\)\. Ask the user to launch it and let it play, then read again\.$/m,
+      /^clip s5: nothing measured \(clips measured: s2, s3\)\. Ask the user to launch it and let it play, then read again\.$/m,
     );
   });
 
