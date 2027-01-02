@@ -19,6 +19,9 @@ export interface FrozenEntry {
 /** The first four bytes of a frozen body. */
 export const FROZEN_BODY_MAGIC = "mx@c";
 
+/** Flag Max sets on the main patcher. */
+export const FLAG_MAIN_PATCHER = 0x11;
+
 const BODY_HEADER_BYTES = 16;
 
 /**
@@ -52,6 +55,20 @@ export function buildFrozenBody(entries: FrozenEntry[]): Buffer {
   );
 
   return Buffer.concat([header, ...entries.map((e) => e.data), directory]);
+}
+
+/**
+ * The four-character type Max records for a file in a frozen body.
+ *
+ * @param name - The file's name
+ * @returns Its type
+ */
+export function frozenFileType(name: string): string {
+  if (name.endsWith(".maxpat") || name.endsWith(".amxd")) {
+    return "JSON";
+  }
+
+  return name.endsWith(".svg") ? "svg " : "TEXT";
 }
 
 // Encode one directory entry's fields.

@@ -12,13 +12,17 @@ import {
   parseAmxd,
 } from "./amxd-container.ts";
 import { listDeviceFiles } from "./device-file-list.ts";
-import { buildFrozenBody, type FrozenEntry } from "./frozen-body.ts";
+import {
+  buildFrozenBody,
+  FLAG_MAIN_PATCHER,
+  type FrozenEntry,
+  frozenFileType,
+} from "./frozen-body.ts";
 
 /** Where the unfrozen device and the files it uses live, under the repo root. */
 export const DEVICE_DIR_NAME = "max-for-live-device";
 
-/** Flag Max sets on the main patcher and on the file a `node.script` runs. */
-const FLAG_MAIN_PATCHER = 0x11;
+/** Flag Max sets on the file a `node.script` runs. */
 const FLAG_NODE_SCRIPT = 0x08;
 
 /** Seconds between the Mac epoch (1904-01-01) and the Unix epoch. */
@@ -68,7 +72,7 @@ export function freezeDeviceFromRoot(
     },
     ...files.map((file) => ({
       name: file.name,
-      type: fileType(file.name),
+      type: frozenFileType(file.name),
       data: readFileSync(file.path),
       flag: file.nodeScript ? FLAG_NODE_SCRIPT : 0,
       mdat: macTime(file.path),
@@ -102,13 +106,4 @@ export function freezeDeviceFromRoot(
 // A file's modified time as Max stores it.
 function macTime(path: string): number {
   return Math.floor(statSync(path).mtimeMs / 1000) + MAC_EPOCH_OFFSET_SECONDS;
-}
-
-// The four-character type Max records for a file.
-function fileType(name: string): string {
-  if (name.endsWith(".maxpat") || name.endsWith(".amxd")) {
-    return "JSON";
-  }
-
-  return name.endsWith(".svg") ? "svg " : "TEXT";
 }

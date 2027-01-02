@@ -51,6 +51,14 @@ leaves the spelling to the hints.
 beside it (`npm run listener:build`, part of `plugin-host:build`) and is not
 committed.
 
+The device face has the Producer Pal logo, the device's name, the Keep Last
+toggle and a button that opens its section of the docs. The button is not a Live
+parameter, so it adds no undo step. The logo is `producer-pal-logo.svg`, the
+main device's. Installs copy one file, so the build stores the SVG inside the
+`.amxd` the way Max's Freeze button does (`frozen` in `generated-device.ts`),
+and the `fpic` finds it by name. The face is 190 wide because Live's title bar
+is as wide as the device: at 100 it cut the name to "PPal…".
+
 - **gen~** (`listener.genexpr`) passes audio through and adds each sample into
   running sums: power per channel, L/R correlation, the same below 150 Hz, peak,
   clipped samples, mid power in 7 bands (sub 20-60 Hz up to air 6-20 kHz), side
@@ -411,11 +419,12 @@ fader. Two notes cover it, the second where the model decides:
   fader.
 - An update-track call that writes `gainDb`, `pan`, `leftPan`, `rightPan` or
   `mute` on a track holding an analyzer says so on that track's entry: "the PPal
-  Analyzer at t6/d0 is before gainDb, so this change won't show in its
-  readings". It states the fact and gives no instruction, because a model that
-  read "put a Utility before it" added one on top of the fader move. The write
-  still happens. Each device on the track is asked whether it is an analyzer (a
-  renamed one counts), and only when the call writes one of those params.
+  Analyzer at t6/d0 comes before the track's gainDb, so this change won't show
+  in its readings". It states the fact and gives no instruction, because a model
+  that read "put a Utility before it" added one on top of the fader move. The
+  write still happens. Each device on the track is asked whether it is an
+  analyzer (a renamed one counts), and only when the call writes one of those
+  params.
 
 A client that cuts the Skills out of the connect result doesn't get the workflow
 at all: fix that at the client.

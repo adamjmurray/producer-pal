@@ -4,12 +4,15 @@
 import {
   type Box,
   buildGeneratedDevice,
-  deviceLabel,
+  deviceTitle,
+  launchBrowserMessage,
   MAX_VERSION,
   newObject,
   parameterToggle,
   patchCord,
+  picture,
   presentationLabel,
+  textButton,
   v8CodeBox,
 } from "../generated-device.ts";
 
@@ -19,6 +22,13 @@ export const KEEP_LAST_VARNAME = "keeplast";
 /** The device's file name, which is also the name Live's browser shows. */
 export const LISTENER_FILE = "PPal Analyzer.amxd";
 
+/** The logo's file name in max-for-live-device/, and inside the device. */
+export const LOGO_FILE = "producer-pal-logo.svg";
+
+/** The docs page the device face links to. */
+export const ANALYZER_DOCS_URL =
+  "https://producer-pal.org/features#ppal-analyzer";
+
 /**
  * Build the PPal Analyzer audio effect: gen~ measures the audio beat by beat, told
  * where the song is by plugphasor~ and plugsync~, and the v8 code files it by
@@ -27,9 +37,14 @@ export const LISTENER_FILE = "PPal Analyzer.amxd";
  *
  * @param genCode - listener.genexpr, the gen~ codebox's DSP
  * @param code - listener.js, embedded in the device's v8.codebox
+ * @param logo - The logo's SVG, stored inside the device
  * @returns The device file
  */
-export function buildListenerDevice(genCode: string, code: string): Buffer {
+export function buildListenerDevice(
+  genCode: string,
+  code: string,
+  logo: Buffer,
+): Buffer {
   return buildGeneratedDevice({
     type: "aaaa",
     boxes: [
@@ -53,16 +68,27 @@ export function buildListenerDevice(genCode: string, code: string): Buffer {
       ),
       newObject("req", "r ppal-plugin-host-req", 0, 1, [520, 20]),
       v8CodeBox("code", code, [300, 60]),
-      deviceLabel("Producer Pal Audio Analyzer", 180),
-      presentationLabel("keeplastlabel", "Keep Last", [20, 280], [8, 34]),
+      picture("logo", LOGO_FILE, [520, 240], [12, 24, 70, 49]),
+      // Its right edge sets the device's width. Any narrower and Live's title
+      // bar cuts the name short.
+      deviceTitle(["Producer Pal", "Audio", "Analyzer"], [92, 22, 98, 52]),
+      presentationLabel("keeplastlabel", "Keep Last", [20, 300], [52, 92]),
       // listener.js reads it by this varname.
       parameterToggle(
         KEEP_LAST_VARNAME,
         "Keep Last",
         true,
-        [100, 280],
-        [78, 37],
+        [100, 300],
+        [122, 95],
       ),
+      textButton(
+        "docs",
+        "📚  Docs",
+        "Open the PPal Analyzer documentation website",
+        [300, 240],
+        [55, 128, 80, 20],
+      ),
+      launchBrowserMessage("opendocs", ANALYZER_DOCS_URL, [300, 280]),
     ],
     lines: [
       patchCord("in", "dsp"),
@@ -77,7 +103,12 @@ export function buildListenerDevice(genCode: string, code: string): Buffer {
       patchCord("dsp", "out", 1, 1),
       patchCord("thisdevice", "code"),
       patchCord("req", "code"),
+      patchCord("docs", "opendocs"),
     ],
+    frozen: {
+      fileName: LISTENER_FILE,
+      files: [{ name: LOGO_FILE, data: logo }],
+    },
   });
 }
 

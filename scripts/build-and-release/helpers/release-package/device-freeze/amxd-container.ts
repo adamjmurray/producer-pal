@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 // The .amxd wrapper: a 32-byte header, then the patcher body. Max writes meta
-// 1 for a device you edit and meta 7 for a frozen one.
+// 1 for a device you edit and meta 7 for a frozen one. The devices built from
+// code have 0, which Live loads too.
 
 import { FROZEN_BODY_MAGIC } from "./frozen-body.ts";
 
+export const AMXD_META_GENERATED = 0;
 export const AMXD_META_UNFROZEN = 1;
 export const AMXD_META_FROZEN = 7;
 
-const HEADER_BYTES = 32;
+/** Size of the .amxd file header. */
+export const HEADER_BYTES = 32;
 const META_OFFSET = 20;
 const LENGTH_OFFSET = 28;
 
@@ -44,16 +47,22 @@ export function parseAmxd(bytes: Buffer): { meta: number; body: Buffer } {
 /**
  * Wrap a body in the .amxd header.
  *
- * @param meta - The meta value (1 unfrozen, 7 frozen)
+ * @param meta - The meta value (`AMXD_META_*`)
  * @param body - The patcher body
+ * @param typeCode - The four-letter device type: `mmmm` a MIDI effect (the
+ *   main device), `aaaa` an audio effect, `iiii` an instrument
  * @returns The whole file
  */
-export function buildAmxd(meta: number, body: Buffer): Buffer {
+export function buildAmxd(
+  meta: number,
+  body: Buffer,
+  typeCode = "mmmm",
+): Buffer {
   const header = Buffer.alloc(HEADER_BYTES);
 
   header.write("ampf", 0, "latin1");
   header.writeUInt32LE(4, 4);
-  header.write("mmmmmeta", 8, "latin1");
+  header.write(`${typeCode}meta`, 8, "latin1");
   header.writeUInt32LE(4, 16);
   header.writeUInt32LE(meta, META_OFFSET);
   header.write("ptch", 24, "latin1");
