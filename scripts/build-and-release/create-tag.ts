@@ -6,13 +6,10 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  checkBuildMatchesCheckout,
-  readBuildInfo,
-  readCheckout,
-} from "./helpers/release-package/build-info.ts";
-import { checkMcpbPackaged } from "./helpers/release-package/packaged/packaged-mcpb.ts";
-import { checkPackagedPortals } from "./helpers/release-package/packaged/packaged-portals.ts";
+import { fail } from "./helpers/release-package/fail.ts";
+import { readCheckout } from "./helpers/release-package/build-info.ts";
+import { checkPackagedRelease } from "./helpers/release-package/packaged/packaged-release.ts";
+import { existingTagHelp, releaseTag } from "./helpers/version/release-tag.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(__dirname, "../..");
@@ -31,7 +28,7 @@ const version =
   pkg != null && typeof pkg === "object" && "version" in pkg
     ? String(pkg.version)
     : fail("No version field in package.json.");
-const tag = `v${version}`;
+const tag = releaseTag(version);
 
 // The build reads its version from config.ts, not package.json, so this is the
 // one disagreement that would put a tag on artifacts calling themselves
@@ -61,41 +58,20 @@ if (configVersion !== version) {
 // ahead made every installed copy think it had been superseded, permanently.
 // That comparison is gone, but the tag should still mean what it says.
 const checkout = readCheckout(git);
-const mismatch = checkBuildMatchesCheckout({
-  build: readBuildInfo(join(rootDir, "release")),
-  version,
-  checkout,
-});
+const refusal = checkPackagedRelease({ rootDir, version, checkout });
 
-if (mismatch != null) {
-  fail(...mismatch);
-}
-
-// release:amxd wipes release/, so amxd then tag would tag an unpackaged release.
-const unpackaged = checkMcpbPackaged(join(rootDir, "release"));
-
-if (unpackaged != null) {
-  fail(...unpackaged);
-}
-
-// The mcpb is a zip, so check the portal it was packed from, and npm's copy.
-const devPortal = checkPackagedPortals([
-  join(rootDir, "claude-desktop-extension"),
-  join(rootDir, "npm"),
-]);
-
-if (devPortal != null) {
-  fail(...devPortal.split("\n"));
+if (refusal != null) {
+  fail(...refusal);
 }
 
 const head = checkout.head;
 
 if (git("tag", "--list", tag) !== "") {
-  fail(`${tag} already exists locally.`, ...existingTagHelp(tag, version));
+  fail(`${tag} already exists locally.`, ...existingTagHelp(version));
 }
 
 if (existsOnRemote(tag)) {
-  fail(`${tag} already exists on origin.`, ...existingTagHelp(tag, version));
+  fail(`${tag} already exists on origin.`, ...existingTagHelp(version));
 }
 
 // -s signs it, which makes it annotated, which is why -m is required.
@@ -105,7 +81,9 @@ console.log(
   `\n✅ Created ${tag} at ${head}, the commit release/ was built from`,
 );
 console.log("\nPush it (nothing is public until you do):");
-console.log(`   git push origin HEAD ${tag}\n`);
+console.log(`   git push origin HEAD ${tag}`);
+console.log("\nThen draft the GitHub release:");
+console.log("   npm run release:github\n");
 
 // --- Helpers below ---
 
@@ -146,44 +124,4 @@ function existsOnRemote(name: string): boolean {
 
     return false;
   }
-}
-
-/**
- * Explains what to do when the tag already exists.
- * @param name - The tag name
- * @param ver - The version being tagged
- * @returns Detail lines for fail()
- */
-function existingTagHelp(name: string, ver: string): string[] {
-  // A candidate is handed out once pushed, so a moved tag would leave testers
-  // with files nothing can tell apart.
-  if (ver.includes("-")) {
-    return [
-      "Don't move a candidate's tag. Cut the next one: npm run version:bump:rc",
-    ];
-  }
-
-  return [
-    "If the release PR isn't merged yet, delete the old tag and re-run:",
-    `   git push origin --delete ${name}`,
-    `   git tag -d ${name}`,
-    "Otherwise the version is spent: it's a patch release. See",
-    '"Urgent fix after a release" in dev/process/releasing.md.',
-  ];
-}
-
-/**
- * Prints a failure and exits.
- * @param lines - The first line is the headline; the rest are indented detail
- * @returns Never — the process exits
- */
-function fail(...lines: string[]): never {
-  console.error(`\n❌ ${lines[0]}`);
-
-  for (const line of lines.slice(1)) {
-    console.error(`   ${line}`);
-  }
-
-  console.error("");
-  process.exit(1);
 }

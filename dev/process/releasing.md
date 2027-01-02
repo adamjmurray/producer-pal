@@ -4,8 +4,8 @@ A release cycle, start to finish. Everything happens on `dev`.
 
 1. [Pre-flight](#1-pre-flight) — checks, e2e, evals
 2. [Build](#2-build) — `npm run release`
-3. [Tag and pre-release](#3-tag-and-pre-release) — `npm run tag`, GitHub
-   pre-release
+3. [Tag and pre-release](#3-tag-and-pre-release) — `npm run tag`,
+   `npm run release:github`
 4. [Test](#4-test) — macOS and Windows, from the downloaded files
 5. [Ship](#5-ship) — GA bump, rebuild, tag, merge, release, npm, MCP Registry
 6. [Start the next cycle](#6-start-the-next-cycle) — sync `main`, bump `dev` to
@@ -67,12 +67,24 @@ It checks the tag matches what was built, creates it locally, and prints the
 push command. Run that. Don't commit or bump between build and tag, and don't
 let GitHub create the tag (it would be unsigned).
 
-Then on [GitHub Releases](https://github.com/adamjmurray/producer-pal/releases):
+Once the tag is pushed, draft the GitHub release (needs `gh auth login`):
 
-1. Draft a new release, title `X.Y.Z-rcN`, tag `vX.Y.Z-rcN`
-2. Upload `Producer_Pal.amxd` and `Producer_Pal.mcpb` from `release/`
-3. Check **Set as a pre-release**
-4. Write release notes and publish
+```sh
+npm run release:github -- --dry-run   # optional: leaves GitHub alone
+npm run release:github
+```
+
+It attaches these files from `release/`, and marks an `-rcN` version as a
+pre-release:
+
+- `Producer_Pal.amxd` and `Producer_Pal.mcpb`
+- `producer-pal-codex.zip` — the ChatGPT plugin, pinned to this version. The
+  docs site's copy runs `producer-pal@latest` instead.
+- `producer-pal-X.Y.Z-rcN.tgz` — the npm package, which the pinned plugin
+  downloads from the release. Candidates are never published to npm.
+
+Open the draft it links to, write the release notes under the download links,
+and publish. The links and the pinned plugin only work once it's published.
 
 Pre-releases never trigger the in-app update prompt, so tell testers directly.
 
@@ -100,13 +112,18 @@ fresh Live Set with the downloaded `.amxd`.
       "Invalid type for 'input'" means an OpenAI-compatible provider is using
       the Responses API instead of Chat Completions.
 
-**npm portal** (from a local tarball — candidates are never published to npm)
+**ChatGPT desktop app**
+
+- [ ] Upload the pre-release's `producer-pal-codex.zip` in Codex mode, connect
+      and read the Live Set
+
+**npm portal** (from the tarball `npm run release:github` left in `release/`, or
+the same file downloaded from the pre-release — candidates are never published
+to npm)
 
 ```sh
-cd npm
-npm pack                              # → producer-pal-X.Y.Z-rcN.tgz
-tar -tzf producer-pal-*.tgz           # Producer_Pal.amxd must be listed
-npm install -g ./producer-pal-*.tgz
+tar -tzf release/producer-pal-*.tgz   # Producer_Pal.amxd must be listed
+npm install -g ./release/producer-pal-*.tgz
 ```
 
 Point an MCP client at it:
@@ -128,8 +145,6 @@ Clean up:
 
 ```sh
 npm uninstall -g producer-pal
-rm producer-pal-*.tgz
-cd ..
 ```
 
 ## 5. Ship
@@ -152,8 +167,8 @@ cd ..
    npm run tag               # vX.Y.Z; run the push command it prints
    ```
 
-3. Draft a GitHub release for `vX.Y.Z` (**not** a pre-release) and upload the
-   fresh files. Don't publish it yet.
+3. Draft the GitHub release with `npm run release:github`, as in
+   [step 3](#3-tag-and-pre-release), and write its notes. Don't publish it yet.
 
 4. Merge the release PR in the GitHub UI. A squash merge prefills the body with
    every commit message: delete the one line with a private ticket number
@@ -168,22 +183,20 @@ cd ..
 
 5. Publish the GitHub release. This is what prompts everyone to update.
 
-6. Publish to npm. Test the tarball as in [Test](#4-test), then publish that
-   same file:
+6. Publish to npm. Test the tarball in `release/` as in [Test](#4-test), then
+   publish that same file, which is the one attached to the GitHub release:
 
    ```sh
    npm login
-   npm run guard:device
    cd npm
    npm run guard:no-prerelease
-   npm pack                              # → producer-pal-X.Y.Z.tgz; test it
-   npm publish ./producer-pal-X.Y.Z.tgz
-   rm producer-pal-X.Y.Z.tgz
    cd ..
+   npm publish ./release/producer-pal-X.Y.Z.tgz   # keep the leading ./
    ```
 
-   Publishing a tarball skips the publish guard, so the two guards are run by
-   hand. A published version can never be replaced.
+   Publishing a tarball skips the pre-release guard, so it's run by hand. (The
+   device guard ran when the tarball was packed.) A published version can never
+   be replaced.
 
 7. Publish to the [MCP Registry](https://registry.modelcontextprotocol.io),
    after npm (it checks the published package):
@@ -248,10 +261,11 @@ git commit -m "bump version to X.Y.Z-rcN"
 git push origin dev
 npm run release
 npm run tag               # then run the push command it prints
+npm run release:github    # drafts a new pre-release
 ```
 
-Publish a new pre-release ([step 3](#3-tag-and-pre-release)), tell the testers,
-and retest. Old pre-releases can be deleted once nobody is on them.
+Review and publish the draft ([step 3](#3-tag-and-pre-release)), tell the
+testers, and retest. Old pre-releases can be deleted once nobody is on them.
 
 ## Fixing the GA build before it's public
 
@@ -265,12 +279,13 @@ git push origin --delete vX.Y.Z
 git tag -d vX.Y.Z
 npm run release
 npm run tag               # then run the push command it prints
+npm run release:github    # replaces the draft's files, keeps its notes
 ```
 
 `npm run tag` refuses while the old tag exists, locally or on `origin`, so
-delete both first. Then, in the draft GitHub release, delete the old files and
-upload the new ones. Push the tag before publishing, or GitHub creates an
-unsigned one.
+delete both first. `npm run release:github` refuses until the new tag is pushed,
+or if the release is already published. Don't publish the draft while the tag is
+off `origin`: GitHub would create an unsigned one.
 
 Anyone who already installed the first `X.Y.Z` build (you included) has to
 reinstall by hand: both builds carry the same version, so the installer can't

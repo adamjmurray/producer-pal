@@ -94,6 +94,7 @@
     "release:mcpb": "node scripts/build-and-release/helpers/release-package/package-release.ts",
     "guard:device": "node scripts/build-and-release/helpers/release-package/package-release.ts --verify-npm",
     "tag": "node scripts/build-and-release/create-tag.ts",
+    "release:github": "node scripts/build-and-release/helpers/release-package/github-release/create-github-release.ts",
     "tc": "npm run typecheck",
     "typecheck": "echo 'Typechecking...' && node scripts/npm/run-parallel.ts typecheck:src typecheck:scripts typecheck:evals typecheck:webui typecheck:config typecheck:e2e:webui typecheck:e2e:ui typecheck:e2e:mcp typecheck:e2e:portal typecheck:e2e:docs && echo 'No typecheck violations.\n'",
     "typecheck:src": "tsc --project src/tsconfig.json",
