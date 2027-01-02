@@ -15,8 +15,12 @@ const SAMPLE_AUDIO = "sample-audio";
 
 export const toolDefReadClip = defineTool("ppal-read-clip", {
   title: "Read Clip",
-  description:
-    "Read clip settings, MIDI notes, audio properties, and automation. Returns overview by default. Use include to add detail. An arrangement clip reports its path as where it starts - 't0[5|1]', or 't0/l0[5|1]' on a take lane; read one by id or by any path covering it. A MIDI clip shows `scale` only when it differs from the Live Set's (\"\" = off).",
+  description: {
+    default: toolDescription(
+      ` To hear an audio clip, use include ${SAMPLE_AUDIO}.`,
+    ),
+    sampleAudioOff: toolDescription(""),
+  },
   annotations: {
     readOnlyHint: true,
     destructiveHint: false,
@@ -65,6 +69,14 @@ export const toolDefReadClip = defineTool("ppal-read-clip", {
     ),
   },
 });
+
+/**
+ * @param sampleAudio - The sentence on sample-audio, or "" when it isn't offered
+ * @returns The tool's own description
+ */
+function toolDescription(sampleAudio: string): string {
+  return `Read clip settings, MIDI notes, audio properties, and automation.${sampleAudio} Returns overview by default. Use include to add detail. An arrangement clip reports its path as where it starts - 't0[5|1]', or 't0/l0[5|1]' on a take lane; read one by id or by any path covering it. A MIDI clip shows \`scale\` only when it differs from the Live Set's ("" = off).`;
+}
 
 /**
  * @param sampleAudio - The sentence on sample-audio, or "" when it isn't offered

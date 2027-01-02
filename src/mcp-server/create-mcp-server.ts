@@ -152,8 +152,17 @@ export function createMcpServer(
     tools,
     notation,
   } = options;
-  const modes = { smallModelMode, notation, sampleAudioEnabled };
   const includedSet = tools ? new Set(tools) : null;
+  const modes = {
+    smallModelMode,
+    notation,
+    // On only when ppal-read-clip offers sample-audio to this caller, since
+    // ppal-read-track points at it.
+    sampleAudioEnabled:
+      sampleAudioEnabled &&
+      !smallModelMode &&
+      (!includedSet || includedSet.has(toolDefReadClip.toolName)),
+  };
 
   // The setting rides in the initialize result so a portal can read it over
   // /mcp (see SMALL_MODEL_MODE_CAPABILITY).

@@ -62,8 +62,10 @@ export const toolDefReadTrack = defineTool("ppal-read-track", {
         )
         .default([]),
       {
-        default:
-          "session-clips, arrangement-clips = clip lists (arrangement-clips also lists take lanes). notes, timing, sample, warp = clip detail (use with clips). devices, routings, available-routings, mixer = track data. drum-map = the kit's actual pad pitches and names, plus drumRackPath (a pad path is <drumRackPath>/p<note>); read it before writing drums. color = track + clip color. audio = measurements from the track's PPal Listener device (not part of *). \"*\" = all",
+        default: includeDescription(
+          "; to hear a clip's source audio, use ppal-read-clip with include sample-audio",
+        ),
+        sampleAudioOff: includeDescription(""),
         // `routings` joins `available-routings`: small mode hides all four
         // routing write params, so it could see the state, not the choices, and
         // change neither. `warp` is dropped to match read-clip.
@@ -102,3 +104,11 @@ export const toolDefReadTrack = defineTool("ppal-read-track", {
     }),
   },
 });
+
+/**
+ * @param sampleAudio - Where to hear a clip, or "" when sample-audio isn't offered
+ * @returns The `include` description for a large model
+ */
+function includeDescription(sampleAudio: string): string {
+  return `session-clips, arrangement-clips = clip lists (arrangement-clips also lists take lanes). notes, timing, sample, warp = clip detail (use with clips). devices, routings, available-routings, mixer = track data. drum-map = the kit's actual pad pitches and names, plus drumRackPath (a pad path is <drumRackPath>/p<note>); read it before writing drums. color = track + clip color. audio = measurements from the track's PPal Listener device (not part of *)${sampleAudio}. "*" = all`;
+}

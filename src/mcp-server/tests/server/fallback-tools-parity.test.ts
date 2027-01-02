@@ -27,6 +27,7 @@ const VARIANTS: FallbackToolsOptions[] = [
   { smallModelMode: true, liveApiEnabled: true },
   { notation: "midi-json" },
   { notation: "stark" },
+  { sampleAudioEnabled: true },
 ];
 
 interface JsonSchemaObject {

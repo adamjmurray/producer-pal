@@ -178,7 +178,7 @@ behavior and a warning. On any other mode it also refuses the value, as defense
 in depth against a small model hallucinating one it was not shown.
 
 The tool's own `description` field takes the same shapes:
-`{ default, smallModel?, <notation>?, "smallModel:<notation>"? }`.
+`{ default, smallModel?, <notation>?, "smallModel:<notation>"?, sampleAudioOff? }`.
 
 There are two axes — model size (large or `smallModel`) and notation — giving
 six cells. `default` is large × bar|beat, `smallModel` is small × bar|beat, a
@@ -186,9 +186,15 @@ bare notation key (`stark`) is large × that notation, and the compound
 (`"smallModel:stark"`) is small × that notation.
 
 Resolution walks most-specific-first: `smallModel:<notation>` → `<notation>` →
-`smallModel` → `default`. The first key present wins, and `null` there hides the
-param. bar|beat is the default notation and has no key of its own. Only add a
-compound cell when small × notation genuinely needs different text.
+`smallModel` → `sampleAudioOff` → `default`. The first key present wins, and
+`null` there hides the param. bar|beat is the default notation and has no key of
+its own. Only add a compound cell when small × notation genuinely needs
+different text.
+
+`sampleAudioOff` sits just above `default`: it is in effect unless
+`ppal-read-clip` offers `sample-audio`. Put text that mentions `sample-audio` on
+`default` and the text without it on `sampleAudioOff`. The other keys beat it,
+so never mention `sample-audio` in a notation or `smallModel` text.
 
 Use notation keys only for params whose text describes how note content is
 encoded — chiefly `notes` on create-clip and update-clip. Timing and position
