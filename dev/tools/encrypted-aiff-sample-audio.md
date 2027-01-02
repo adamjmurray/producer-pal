@@ -64,6 +64,15 @@ edit is then the next undo again.
 - `getvalueof()` is non-empty after a `set` exactly when the `set` added a step.
   A missing file leaves it empty and adds none.
 - Undoing the `set` also empties `live.drop`, so no `clear` is needed after.
+- **The undo of our `set` is checked.** It empties `live.drop`, and
+  `getvalueof()` shows that as soon as `undo` returns. If a file is still there,
+  the undo took back someone else's step, so V8 calls `redo` once and stops.
+  Nothing is known to cause that. Forced in Live, the redo put the user's edit
+  back whole.
+- The undo of our `clear` can't be checked the same way: when the old file has
+  been deleted, it leaves `live.drop` empty.
+- V8 undoes nothing while `can_undo` is 0. A redo after an undo that did nothing
+  would bring back an edit the user had undone.
 - **The user's redo history is replaced by our `set`** (`can_redo` is 1 after
   the call). A Redo right after a read loads the file into `live.drop` instead
   of redoing the user's own edit. That is harmless: the next decode clears a
@@ -89,7 +98,9 @@ edit is then the next undo again.
 - Checked on Live 12.4.17 on macOS only. Not tested: Windows, including the path
   forms `set` and `writewave` take there, and the oldest Live we support.
 - Not tested: whether Live marks the Set as changed.
-- Not tested: calling `undo` while Live is recording.
+- A read while Live records into the arrangement was checked once on macOS: the
+  take kept running, and undo afterwards took back the take, then the edit
+  before it. Not tested: Session recording.
 - A write call that arrives during the check can be running when the decode
   starts. Our steps are still the ones undone, but that write may end up as two
   undo steps. Not tested.

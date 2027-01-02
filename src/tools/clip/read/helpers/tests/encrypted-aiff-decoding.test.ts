@@ -41,14 +41,25 @@ class FakePatch {
   readonly files = new Map<string, number | null>([[SOURCE, 1000]]);
   /** What `live.drop` answers when it holds nothing. */
   emptyValue: unknown = [""];
+  /** The user's steps, under ours or (`userStepOnTop`) over them. */
+  userSteps = 1;
+  userStepOnTop = false;
+  /** A `set` that loads the file but adds no undo step. */
+  setAddsNoStep = false;
   /** A message that throws. */
   broken?: string;
   /** Which reading of `live.drop`'s value throws, counting from 1. */
   brokenReading?: number;
   #readings = 0;
 
+  /** Deleted files: the drop shows one it holds, but an undo can't load it. */
+  readonly deleted = new Set<string>();
+  #unloadable = new Set<string>();
+
   get held(): string {
-    return this.history.at(-1) as string;
+    const file = this.history.at(-1) as string;
+
+    return this.#unloadable.has(file) ? "" : file;
   }
 
   getnamed(name: string): object | null {
@@ -73,7 +84,16 @@ class FakePatch {
       throw new Error("no undo");
     }
 
-    this.history.pop();
+    if (this.history.length > 1 && !this.userStepOnTop) {
+      this.history.pop();
+    } else {
+      this.userSteps--;
+    }
+  }
+
+  redo(): void {
+    this.log.push("redo");
+    this.userSteps++;
   }
 
   #value(): unknown {
@@ -98,8 +118,13 @@ class FakePatch {
     if (name === "sizeinsamps") {
       this.bufferFrames = value as number;
     } else if (name === "clear") {
+      this.#unloadable = new Set(this.deleted);
       this.history.push("");
     } else if (name === "set" && this.files.has(value as string)) {
+      if (this.setAddsNoStep) {
+        this.history.pop();
+      }
+
       this.history.push(value as string);
       // A load that fails leaves the audio as it was.
       this.bufferFrames = this.files.get(value as string) ?? this.bufferFrames;
@@ -117,7 +142,7 @@ describe("decodeEncryptedAiff", () => {
     globals.patcher = patch;
     liveSet = registerMockObject("live_set", {
       path: livePath.liveSet,
-      methods: { undo: () => patch.undo() },
+      methods: { undo: () => patch.undo(), redo: () => patch.redo() },
     });
     vi.stubGlobal(
       "Buffer",
@@ -234,6 +259,67 @@ describe("decodeEncryptedAiff", () => {
       expect(patch.log.filter((entry) => entry === "undo")).toHaveLength(undos);
       expect(patch.log.at(-1)).toBe("buffer sizeinsamps 1");
       expect(patch.bufferFrames).toBe(1);
+    },
+  );
+
+  // Seen in Live with an undo too many forced: the redo put the edit back.
+  it.each([
+    { what: "a set that added no step", flag: "setAddsNoStep" },
+    { what: "a step on top of ours", flag: "userStepOnTop" },
+  ])("redoes an undo that took back $what, and stops", ({ flag }) => {
+    Object.assign(patch, { [flag]: true });
+
+    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
+    expect(patch.log.slice(-3)).toStrictEqual([
+      "undo",
+      "redo",
+      "buffer sizeinsamps 1",
+    ]);
+    expect(patch.userSteps).toBe(1);
+    expect(patch.held).toBe(SOURCE);
+  });
+
+  it("stops at the redo, with a step of its own still to undo", () => {
+    patch.history = ["/packs/old.aif"];
+    patch.userStepOnTop = true;
+
+    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
+    expect(patch.log.slice(-3)).toStrictEqual([
+      "undo",
+      "redo",
+      "buffer sizeinsamps 1",
+    ]);
+    expect(patch.log.filter((entry) => entry === "undo")).toHaveLength(1);
+  });
+
+  // Seen in Live: undoing the clear leaves the drop empty then.
+  it("undoes both steps when the file it cleared is gone", () => {
+    patch.history = ["/packs/old.aif"];
+    patch.deleted.add("/packs/old.aif");
+
+    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
+    expect(patch.log.filter((entry) => entry === "undo")).toHaveLength(2);
+    expect(patch.log).not.toContain("redo");
+    expect(patch.held).toBe("");
+  });
+
+  it("undoes nothing when Live has nothing to undo", () => {
+    liveSet.get.mockImplementation((property: string) =>
+      property === "can_undo" ? [0] : [1],
+    );
+
+    expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
+    expect(liveSet.call).not.toHaveBeenCalled();
+  });
+
+  it.each([3, 4])(
+    "undoes as counted when reading %i of the value throws",
+    (brokenReading) => {
+      patch.brokenReading = brokenReading;
+
+      expect(decodeEncryptedAiff(SOURCE, DECODE)).toBe(true);
+      expect(patch.log).not.toContain("redo");
+      expect(patch.history).toStrictEqual([""]);
     },
   );
 

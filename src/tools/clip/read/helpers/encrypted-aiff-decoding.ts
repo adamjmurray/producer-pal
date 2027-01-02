@@ -102,7 +102,7 @@ function decodeThenUndo(
     return true;
   } finally {
     try {
-      undoSteps(steps);
+      undoSteps(drop, steps);
     } finally {
       emptyBuffer(buffer);
     }
@@ -138,9 +138,14 @@ function emptyBuffer(buffer: MaxObject): void {
 }
 
 /**
+ * Take back our own steps, and only ours. Undoing our `set` empties
+ * `live.drop`, so an undo that leaves a file there took back someone else's
+ * step: that one is redone, and ours are left in the history. Undoing our
+ * `clear` isn't checked: it leaves the drop empty when the old file is gone.
+ * @param drop - The `live.drop`
  * @param count - How many of Live's undo steps to take back
  */
-function undoSteps(count: number): void {
+function undoSteps(drop: MaxObject, count: number): void {
   if (count === 0) {
     return;
   }
@@ -148,6 +153,33 @@ function undoSteps(count: number): void {
   const liveSet = LiveAPI.from(livePath.liveSet);
 
   for (let i = 0; i < count; i++) {
+    // With nothing to undo, a redo below would bring back an edit the user
+    // had undone.
+    if ((liveSet.getProperty("can_undo") as number) <= 0) {
+      return;
+    }
+
+    const file = heldFile(drop);
+
     liveSet.call("undo");
+
+    if (file != null && file !== "" && heldFile(drop) === file) {
+      liveSet.call("redo");
+      maxError("Sample decode left a step in the undo history");
+
+      return;
+    }
+  }
+}
+
+/**
+ * @param drop - The `live.drop`
+ * @returns The file it holds, "" for none, or null when it can't be read
+ */
+function heldFile(drop: MaxObject): string | null {
+  try {
+    return String(drop.getvalueof() ?? "");
+  } catch {
+    return null;
   }
 }
